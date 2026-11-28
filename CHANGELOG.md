@@ -16,6 +16,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
   The search now sends its requests through this module too, so the crawler no longer calls `axios` itself.
+- Added `node scripts/test/keybinding.test.js`. It starts the VS Code that `npm run test:ext` downloads and reports what
+  that VS Code does with each chord keybinding in `package.json`. Its first run confirmed a defect that is not fixed yet:
+  on macOS with VS Code 1.148.0 and its default keybindings, the default shortcut `Cmd+D Cmd+L` takes `Cmd+D` (Add Selection
+  To Next Find Match) away from every editor. No change to the extension's behaviour.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is

@@ -22,6 +22,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npx vsce ls` | Files that would ship in the VSIX. |
 | `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
+| `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reports, from VS Code's own keybinding log, what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. Not part of `npm run check`. |
 | `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally. |
 
 ## Layout
@@ -42,6 +43,7 @@ handoff/                evidence from the 2026-11-28 investigation (repros, fixt
                         verified toolchain files). Delete once BACKLOG has consumed it.
 .claude/                loop skill, reviewer agent, guard hook, project settings
 scripts/loop.sh         unattended driver for the loop
+scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 ```
 
 ## Data flow
@@ -92,7 +94,10 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
   field got HTTP 400 + JSON `errors` (200 + `errors` was never observed); daily problem query uses
   `questionId` (not `frontendQuestionId`).
 - `nameToSlug` mangles apostrophes (`Pascal's Triangle` → wrong slug): always prefer the API's `titleSlug`.
-- The default keybinding `cmd+d cmd+l` likely shadows VS Code's Cmd+D (see P0-11).
+- With VS Code's default keybindings, `cmd+d cmd+l` takes Cmd+D (Add Selection To Next Find Match) away from every editor:
+  VS Code gives the extension's chord priority over its own single-key binding (reproduced in VS Code 1.148.0 on macOS;
+  P0-11b moves it). Keybindings are invisible to the extension API and to unit tests — only `scripts/test/keybinding.test.js`
+  checks them.
 - `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space).
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
