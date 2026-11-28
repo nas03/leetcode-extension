@@ -7,7 +7,8 @@ src/**
 tsconfig*.json
 **/*.map
 **/*.ts
-!out/**/*.js
+!out/*.js
+out/test/**
 node_modules/@types/**
 node_modules/@vscode/**
 node_modules/typescript/**
@@ -16,7 +17,8 @@ node_modules/typescript/**
 bun.lock
 
 # Development-only: autonomous-loop tooling, docs and test/lint configs never ship.
-# P0-1: switch `!out/**/*.js` to `!out/*.js` and add `out/test/**` (see handoff/toolchain/vscodeignore.final).
+# `!out/**/*.js` would re-include everything under out/, so only `out/*.js` is un-ignored
+# and the compiled tests (`out/test/**`) stay excluded.
 CLAUDE.md
 BACKLOG.md
 HANDOFF.md

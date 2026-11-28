@@ -2,6 +2,12 @@
 
 All notable changes to the "LeetCode Problem Fetcher" extension will be documented in this file.
 
+## [Unreleased]
+
+### Development
+- Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
+  No change to the extension's behaviour.
+
 ## [1.0.4] - 2024-12-28
 
 ### Added

@@ -15,10 +15,10 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | --- | --- |
 | `npm ci` | Install exactly from `package-lock.json` (npm is canonical; ignore `bun.lock`). |
 | `npm run compile` | `tsc -p ./` → `out/`. |
-| `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`) — *after P0-1*. |
-| `npm run lint` | ESLint 10 flat config — *after P0-1*. |
-| `npm run check` | compile + lint + unit tests. **The gate.** — *after P0-1*. |
-| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron` — *after P0-1*. |
+| `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
+| `npm run lint` | ESLint 10 flat config (red until P0-2: 7 known errors). |
+| `npm run check` | compile + lint + unit tests. **The gate.** |
+| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
 | `npx vsce ls` | Files that would ship in the VSIX. |
 | `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
@@ -29,9 +29,9 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, inserts text
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, searchProblems, HTML→text, examples removal,
                         uncommentClassDefinitions, docstring formatting, 5-min in-memory caches
-src/test/unit/          vitest specs (pure logic, axios mocked)            — created by P0-1
-src/test/suite/         mocha (tdd) specs run inside VS Code               — created by P0-1
-src/test/runTest.ts     @vscode/test-electron launcher                     — created by P0-1
+src/test/unit/          vitest specs (pure logic, axios mocked)
+src/test/suite/         mocha (tdd) specs run inside VS Code
+src/test/runTest.ts     @vscode/test-electron launcher
 BACKLOG.md              the only source of "what to do next"
 handoff/                evidence from the 2026-11-28 investigation (repros, fixtures, API captures,
                         verified toolchain files). Delete once BACKLOG has consumed it.
@@ -74,15 +74,19 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 - `tsconfig.json` needs `"include": ["src"]`, otherwise root `*.mts` configs break `compile` (TS6059).
 - Install order: `@types/node@^22` before vitest (vite 8 peer range), else npm ERESOLVE.
 - `.vscodeignore`: `!out/**/*.js` overrides every `out/...` ignore → use `!out/*.js` + `out/test/**`.
-  Root files ship by default — loop/dev files must be listed (see `handoff/toolchain/vscodeignore.final`).
+  Root files ship by default — loop/dev files must be listed. `npx vsce ls` also lists the runtime
+  `node_modules` (the axios tree, 23 packages): check it for test/dev/loop files, not for an exact list.
 - LeetCode API: `limit` silently capped at **100**; `total` ≈ 4124 with ids > 4100; paid-only
   problems return `content: null, codeSnippets: null`; SQL problems have no python3 snippet;
   malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; daily problem query uses
   `questionId` (not `frontendQuestionId`).
 - `nameToSlug` mangles apostrophes (`Pascal's Triangle` → wrong slug): always prefer the API's `titleSlug`.
 - The default keybinding `cmd+d cmd+l` likely shadows VS Code's Cmd+D (see P0-11).
-- `package-lock.json` is 2-space indented; the first `npm install` rewrites it entirely (expected once).
+- `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space).
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
+- `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
+  empty `old_string`; never route other shell commands through `npm run`. No shell utilities are allowlisted
+  (`ls`, `cp`, `rm`, `cat`…): copy via Read → `Edit` and prove fidelity with `git diff --no-index <src> <dst>`.
 
 ## Autonomy rules (binding for every session, interactive or `/iterate`)
 

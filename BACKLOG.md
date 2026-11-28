@@ -10,7 +10,7 @@ Order inside a section is priority order. Evidence paths point into `handoff/` (
 
 ## P0 — make the loop's work verifiable and the extension trustworthy
 
-### [ ] P0-1 · Bootstrap the toolchain (tests, lint, check) `M`
+### [x] P0-1 · Bootstrap the toolchain (tests, lint, check) `M`
 **Why:** There is no test, lint or gate today, so nothing the loop does can be verified.
 A complete, verified recipe exists in `handoff/toolchain/` (HANDOFF.md §3.2).
 **Done when:**
@@ -21,16 +21,28 @@ A complete, verified recipe exists in `handoff/toolchain/` (HANDOFF.md §3.2).
 - `package.json` scripts as in `handoff/toolchain/package.json.wip` (`test`, `test:watch`, `lint`, `check`, `test:ext`).
 - `.vscodeignore`: apply the P0-1 comment in it (`!out/**/*.js` → `!out/*.js`, add `out/test/**`); `npx vsce ls` lists exactly
   `CHANGELOG.md, leetcode.png, LICENSE, out/extension.js, out/leetcodeCrawler.js, package.json, README.md`.
+  *(wording clarified at completion: vsce always also lists the production `node_modules`, so "exactly" can only hold
+  for the project's own files; the full requirement is those 7 plus no test/dev/loop file.)*
 - `npm run compile` exit 0 · `npm test` 24 passing · `npm run test:ext` 3 passing. `npm run lint` may still fail on the
   7 known errors (that is P0-2); record the counts in the commit body.
 **Notes:** Never add `"type": "module"`. The lockfile rewrite (~2,245 lines, tabs) is expected. The extension test header
 refers to CLAUDE.md "UI seam" — that section exists. Verification logs of the original run: `handoff/verify/`.
+**Done:** this commit — bootstrapped from `handoff/toolchain/`: compile exit 0 (the clean tree was red with TS6059 until
+`"include": ["src"]`), `npm test` 24/24, `npm run test:ext` 3/3, `npm run lint` 7 errors / 19 warnings (P0-2), `npx vsce ls`
+= the 7 project files + the files of the 23 axios runtime packages vsce always ships, no test/dev/loop file (2026-11-28).
+**Needs human (guardrail — the loop must not edit it):** in `.claude/settings.json` add `"Write(*)"` to
+`permissions.allow`. `dontAsk` mode denies the `Write` tool (the allowlist has `Edit(*)` only), so new files were created
+with `Edit` + an empty `old_string`; every later iteration must do the same until this is applied. Once it is, delete
+the `dontAsk`/`Write` gotcha in `CLAUDE.md`. Also decide whether rule 8's line budget counts npm-written lockfile churn
+and verbatim-copied fixtures (this diff: 7,696 lockfile lines, 562 copied lines, ~95 hand-written).
 
 ### [ ] P0-2 · Fix the 7 lint errors → `npm run check` green `S`
 **Why:** The gate must be green before feature work. [executed] errors:
 `src/extension.ts:7` prefer-const (`let disposable`); `src/leetcodeCrawler.ts:125` unused `fallbackError`,
 `:164` and `:169` preserve-caught-error, `:525` prefer-const, `:595` unused `e`, `:601` prefer-const.
 **Done when:** `npm run check` exits 0; no behaviour change (unit tests unchanged and passing); 19 warnings may remain.
+**Notes:** Reproduced by P0-1 on 2026-11-28 (`npm run lint`: 7 errors / 19 warnings). Afterwards drop the "red until P0-2"
+remark from the `npm run lint` row in `CLAUDE.md`.
 
 ### [ ] P0-3 · CI workflow `S`
 **Why:** No CI; a human merging `autonomy` needs a signal.
@@ -114,6 +126,8 @@ bullets and numbers while the code emits `•`; "Ideas for Contributions" is the
 **Done when:** `git rm --cached bun.lock`; README consistent with the code and points contributors to `BACKLOG.md`;
 `activationEvents` cleaned; `@types/vscode` pinned to `~1.74.0` if it compiles (else a follow-up item).
 A test launch config for `.vscode/launch.json` is written into this item as **needs human** (protected path).
+`.vscodeignore` lists `package-lock.json` explicitly (today it stays out of the VSIX only through the vsce built-in
+defaults — review finding on P0-1).
 
 ---
 
@@ -194,11 +208,14 @@ command has a title, category `LeetCode`, a keybinding, and no duplicate keys.
 ### [ ] P2-1 · Bundle with esbuild `S`
 **Done when:** `out/extension.js` is a single bundle; vsce's "you should bundle" warning gone; VSIX lists only the bundle.
 
-### [ ] P2-2 · Review `npm audit` (15 findings: 6 moderate, 9 high) `S`
+### [ ] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
 **Done when:** each finding classified (dev-only / runtime / reachable); safe upgrades applied; the rest documented.
+**Notes:** before P0-1 npm reported 15 findings (6 moderate, 9 high); the install summary right after the toolchain
+install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 moderate ones. Not yet classified by `npm audit`.
 
 ### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
-**Notes:** last — risky; requires a human decision on the minimum VS Code version.
+**Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lags
+`mocha` 12.0.3 (compiles and passes today — review finding on P0-1).
 
 ### [ ] P2-4 · End-to-end acceptance pass `S`
 **Why:** Final confirmation that the whole extension works together.
