@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { axiosTransport, CodeSnippet, LeetCodeError, QuestionData, responseData, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, CodeSnippet, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
 
 export interface LeetCodeProblem {
   title: string;
@@ -45,16 +44,39 @@ function hasLeetCodeShape(question: unknown): boolean {
     && (typeof content === 'string' || content === null) && snippets;
 }
 
+/** True for an entry of the problem list: an object with string `frontendQuestionId`, `title`, `titleSlug` and `difficulty`. */
+function isListEntry(value: unknown): value is QuestionListEntry {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { frontendQuestionId, title, titleSlug, difficulty } = value as QuestionListEntry;
+  return [frontendQuestionId, title, titleSlug, difficulty].every(field => typeof field === 'string');
+}
+
+/**
+ * The entries of a `problemsetQuestionList` answer. Throws a LeetCodeError when LeetCode sent no
+ * list or one of another shape: neither may be shown, or cached, as a search without matches.
+ */
+function questionListEntries(data: QuestionListData): QuestionListEntry[] {
+  const list: unknown = data.problemsetQuestionList;
+  if (list === null || typeof list !== 'object') {
+    throw new LeetCodeError('blocked', 'LeetCode did not return the problem list. Try again in a few minutes.');
+  }
+  const { questions } = list as { questions?: unknown };
+  if (!Array.isArray(questions) || !questions.every(isListEntry)) {
+    throw new LeetCodeError('blocked', `LeetCode's answer to the search has an unexpected shape — the extension may need an update.`);
+  }
+  return questions;
+}
+
 export class LeetCodeCrawler {
-  private readonly graphqlUrl = 'https://leetcode.com/graphql/';
-  
   // Cache for search results and problem details
   private searchCache: Map<string, CacheEntry<LeetCodeProblemInfo[]>> = new Map();
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
   private readonly transport: Transport;
 
-  /** `transport` sends the request of `fetchProblem` (axios unless a test injects a fake one); `searchProblems` still calls axios itself. */
+  /** `transport` sends every request to LeetCode (axios, unless a test injects a fake one). */
   constructor({ transport = axiosTransport }: { transport?: Transport } = {}) {
     this.transport = transport;
   }
@@ -77,7 +99,7 @@ export class LeetCodeCrawler {
 
   /**
    * Send a GraphQL query and resolve with its `data` object. Rejects with a LeetCodeError for
-   * every failure, so a failed request is never mistaken for a missing problem.
+   * every failure, so a failed request is never mistaken for a missing problem or an empty search.
    */
   private async request<T extends object>(query: string, variables: Record<string, unknown>): Promise<T> {
     try {
@@ -85,6 +107,15 @@ export class LeetCodeCrawler {
     } catch (error) {
       throw transportError(error);
     }
+  }
+
+  /**
+   * Request one window of the problem list and resolve with its entries. Rejects with a
+   * LeetCodeError when the request fails or the answer has no usable list.
+   */
+  private async requestQuestionList(query: string, limit: number, skip: number, filters: QuestionListFilters): Promise<QuestionListEntry[]> {
+    const data = await this.request<QuestionListData>(query, { categorySlug: '', limit, skip, filters });
+    return questionListEntries(data);
   }
 
   /**
@@ -460,6 +491,8 @@ export class LeetCodeCrawler {
 
   /**
    * Search for LeetCode problems by query (supports number, title, or "number. title" format)
+   * @throws LeetCodeError For every failure (network, timeout, rate-limited, blocked, graphql): a failed
+   *   search rejects instead of resolving without matches, and nothing is cached
    */
   async searchProblems(query: string, limit: number = 10): Promise<LeetCodeProblemInfo[]> {
     // Check cache first
@@ -518,217 +551,144 @@ export class LeetCodeCrawler {
       }
     `;
 
-    try {
-      // If we have a number prefix (e.g., "8" should match 8, 80, 81, ..., 89, 800, etc.)
-      if (numberPrefix !== null && !searchQuery) {
-        // For numeric prefix searches, we need to find all problems starting with this prefix
-        // E.g., "8" → 8, 80, 81, 82, ..., 89, 800, 801, etc.
-        // E.g., "84" → 84, 840, 841, 842, etc.
-        
-        const allQuestions: any[] = [];
-        const seen = new Set<string>();
-        
-        // Calculate the range of problem numbers we need to cover
-        // For prefix "8": covers 8, and 80-89, and 800-899, etc.
-        // For prefix "84": covers 84, and 840-849, and 8400-8499, etc.
-        const prefixNum = parseInt(numberPrefix);
-        
-        // Calculate positions to search based on prefix
-        // We need to cover: prefix itself, prefix*10 to prefix*10+9, etc.
-        const positionsToSearch: number[] = [];
-        
-        // Add the exact number position
-        positionsToSearch.push(Math.max(0, prefixNum - 20));
-        
-        // Add positions for prefix*10, prefix*100, etc.
-        let multiplier = 10;
-        while (prefixNum * multiplier <= 4000) { // LeetCode has ~3000+ problems
-          const rangeStart = prefixNum * multiplier;
-          positionsToSearch.push(Math.max(0, rangeStart - 20));
-          multiplier *= 10;
-        }
-        
-        // Also scan from beginning to catch all matching problems
-        positionsToSearch.unshift(0);
-        
-        // Fetch problems from calculated positions
-        const batchSize = 200;
-        const maxRequests = 8;
-        let requestsMade = 0;
-        
-        // Remove duplicates and sort
-        const uniquePositions = [...new Set(positionsToSearch)].sort((a, b) => a - b);
-        
-        for (const skipValue of uniquePositions) {
-          if (requestsMade >= maxRequests) break;
-          
-          try {
-            const resp = await axios.post(
-              this.graphqlUrl,
-              {
-                query: searchQueryGraphQL,
-                variables: {
-                  categorySlug: '',
-                  limit: batchSize,
-                  skip: skipValue,
-                  filters: {}
-                }
-              },
-              {
-                headers: {
-                  'Content-Type': 'application/json',
-                  'User-Agent': 'Mozilla/5.0'
-                }
-              }
-            );
+    // If we have a number prefix (e.g., "8" should match 8, 80, 81, ..., 89, 800, etc.)
+    if (numberPrefix !== null && !searchQuery) {
+      // For numeric prefix searches, we need to find all problems starting with this prefix
+      // E.g., "8" → 8, 80, 81, 82, ..., 89, 800, 801, etc.
+      // E.g., "84" → 84, 840, 841, 842, etc.
 
-            requestsMade++;
-            const qs = resp.data.data?.problemsetQuestionList?.questions || [];
-            
-            for (const q of qs) {
-              if (!seen.has(q.frontendQuestionId)) {
-                allQuestions.push(q);
-                seen.add(q.frontendQuestionId);
-              }
-            }
-            
-            // If this batch had no results, stop
-            if (qs.length === 0) break;
-            
-          } catch {
-            // Continue with other positions
-          }
-        }
-        
-        // Filter to only include problems whose number STARTS WITH the prefix
-        const filtered = allQuestions.filter((q: any) => {
-          const numStr = q.frontendQuestionId.toString();
-          return numStr.startsWith(numberPrefix!);
-        });
+      const allQuestions: QuestionListEntry[] = [];
+      const seen = new Set<string>();
 
-        // Sort by problem number (ascending)
-        // This gives: 8, 80, 81, 82, ..., 89, 800, 801, etc.
-        filtered.sort((a: any, b: any) => {
-          const aNum = parseInt(a.frontendQuestionId);
-          const bNum = parseInt(b.frontendQuestionId);
-          return aNum - bNum;
-        });
+      // Calculate the range of problem numbers we need to cover
+      // For prefix "8": covers 8, and 80-89, and 800-899, etc.
+      // For prefix "84": covers 84, and 840-849, and 8400-8499, etc.
+      const prefixNum = parseInt(numberPrefix);
 
-        const results = filtered.slice(0, limit).map((q: any) => ({
-          questionId: q.frontendQuestionId,
-          title: q.title,
-          titleSlug: q.titleSlug,
-          difficulty: q.difficulty
-        }));
-        
-        // Store in cache
-        this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
-        return results;
-        
-      } else if (numberPrefix !== null && searchQuery) {
-        // Have both number prefix and title - search by title and filter by number prefix
-        const filters: any = {
-          searchKeywords: searchQuery
-        };
-        
-        const response = await axios.post(
-          this.graphqlUrl,
-          {
-            query: searchQueryGraphQL,
-            variables: {
-              categorySlug: '',
-              limit: 50,
-              skip: 0,
-              filters: filters
-            }
-          },
-          {
-            headers: {
-              'Content-Type': 'application/json',
-              'User-Agent': 'Mozilla/5.0'
-            }
-          }
-        );
+      // Calculate positions to search based on prefix
+      // We need to cover: prefix itself, prefix*10 to prefix*10+9, etc.
+      const positionsToSearch: number[] = [];
 
-        const questions = response.data.data?.problemsetQuestionList?.questions || [];
-        
-        // Filter by number prefix (e.g., "8" matches 8, 80, 81, etc.)
-        let filtered = questions.filter((q: any) => {
-          const numStr = q.frontendQuestionId.toString();
-          return numStr.startsWith(numberPrefix!);
-        });
-        
-        // If no prefix match found, return all title matches
-        if (filtered.length === 0) {
-          filtered = questions;
-        }
+      // Add the exact number position
+      positionsToSearch.push(Math.max(0, prefixNum - 20));
 
-        // Sort by problem number
-        filtered.sort((a: any, b: any) => {
-          const aNum = parseInt(a.frontendQuestionId);
-          const bNum = parseInt(b.frontendQuestionId);
-          return aNum - bNum;
-        });
-
-        const results = filtered.slice(0, limit).map((q: any) => ({
-          questionId: q.frontendQuestionId,
-          title: q.title,
-          titleSlug: q.titleSlug,
-          difficulty: q.difficulty
-        }));
-        
-        // Store in cache
-        this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
-        return results;
-        
-      } else {
-        // Search by title/keywords only
-        const filters: any = {
-          searchKeywords: searchQuery
-        };
-        
-        const response = await axios.post(
-          this.graphqlUrl,
-          {
-            query: searchQueryGraphQL,
-            variables: {
-              categorySlug: '',
-              limit: limit,
-              skip: 0,
-              filters: filters
-            }
-          },
-          {
-            headers: {
-              'Content-Type': 'application/json',
-              'User-Agent': 'Mozilla/5.0'
-            }
-          }
-        );
-
-        const questions = response.data.data?.problemsetQuestionList?.questions || [];
-        
-        // Sort by problem number (ascending)
-        questions.sort((a: any, b: any) => {
-          const aNum = parseInt(a.frontendQuestionId);
-          const bNum = parseInt(b.frontendQuestionId);
-          return aNum - bNum;
-        });
-        
-        const results = questions.map((q: any) => ({
-          questionId: q.frontendQuestionId,
-          title: q.title,
-          titleSlug: q.titleSlug,
-          difficulty: q.difficulty
-        }));
-        
-        // Store in cache
-        this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
-        return results;
+      // Add positions for prefix*10, prefix*100, etc.
+      let multiplier = 10;
+      while (prefixNum * multiplier <= 4000) { // LeetCode has ~3000+ problems
+        const rangeStart = prefixNum * multiplier;
+        positionsToSearch.push(Math.max(0, rangeStart - 20));
+        multiplier *= 10;
       }
-    } catch (error: any) {
-      console.error('Error searching problems:', error);
-      return [];
+
+      // Also scan from beginning to catch all matching problems
+      positionsToSearch.unshift(0);
+
+      // Fetch problems from calculated positions
+      const batchSize = 200;
+      const maxRequests = 8;
+      let requestsMade = 0;
+
+      // Remove duplicates and sort
+      const uniquePositions = [...new Set(positionsToSearch)].sort((a, b) => a - b);
+        
+      for (const skipValue of uniquePositions) {
+        if (requestsMade >= maxRequests) break;
+
+        const qs = await this.requestQuestionList(searchQueryGraphQL, batchSize, skipValue, {});
+        requestsMade++;
+
+        for (const q of qs) {
+          if (!seen.has(q.frontendQuestionId)) {
+            allQuestions.push(q);
+            seen.add(q.frontendQuestionId);
+          }
+        }
+
+        // If this batch had no results, stop
+        if (qs.length === 0) break;
+      }
+        
+      // Filter to only include problems whose number STARTS WITH the prefix
+      const filtered = allQuestions.filter(q => q.frontendQuestionId.startsWith(numberPrefix!));
+
+      // Sort by problem number (ascending)
+      // This gives: 8, 80, 81, 82, ..., 89, 800, 801, etc.
+      filtered.sort((a, b) => {
+        const aNum = parseInt(a.frontendQuestionId);
+        const bNum = parseInt(b.frontendQuestionId);
+        return aNum - bNum;
+      });
+
+      const results = filtered.slice(0, limit).map(q => ({
+        questionId: q.frontendQuestionId,
+        title: q.title,
+        titleSlug: q.titleSlug,
+        difficulty: q.difficulty
+      }));
+        
+      // Store in cache
+      this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
+      return results;
+
+    } else if (numberPrefix !== null && searchQuery) {
+      // Have both number prefix and title - search by title and filter by number prefix
+      const filters: QuestionListFilters = {
+        searchKeywords: searchQuery
+      };
+
+      const questions = await this.requestQuestionList(searchQueryGraphQL, 50, 0, filters);
+        
+      // Filter by number prefix (e.g., "8" matches 8, 80, 81, etc.)
+      let filtered = questions.filter(q => q.frontendQuestionId.startsWith(numberPrefix!));
+
+      // If no prefix match found, return all title matches
+      if (filtered.length === 0) {
+        filtered = questions;
+      }
+
+      // Sort by problem number
+      filtered.sort((a, b) => {
+        const aNum = parseInt(a.frontendQuestionId);
+        const bNum = parseInt(b.frontendQuestionId);
+        return aNum - bNum;
+      });
+
+      const results = filtered.slice(0, limit).map(q => ({
+        questionId: q.frontendQuestionId,
+        title: q.title,
+        titleSlug: q.titleSlug,
+        difficulty: q.difficulty
+      }));
+
+      // Store in cache
+      this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
+      return results;
+        
+    } else {
+      // Search by title/keywords only
+      const filters: QuestionListFilters = {
+        searchKeywords: searchQuery
+      };
+
+      const questions = await this.requestQuestionList(searchQueryGraphQL, limit, 0, filters);
+        
+      // Sort by problem number (ascending)
+      questions.sort((a, b) => {
+        const aNum = parseInt(a.frontendQuestionId);
+        const bNum = parseInt(b.frontendQuestionId);
+        return aNum - bNum;
+      });
+
+      const results = questions.map(q => ({
+        questionId: q.frontendQuestionId,
+        title: q.title,
+        titleSlug: q.titleSlug,
+        difficulty: q.difficulty
+      }));
+
+      // Store in cache
+      this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
+      return results;
     }
   }
 }

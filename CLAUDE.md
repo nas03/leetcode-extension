@@ -16,7 +16,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm ci` | Install exactly from `package-lock.json` (npm is canonical; ignore `bun.lock`). |
 | `npm run compile` | `tsc -p ./` → `out/`. |
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
-| `npm run lint` | ESLint 10 flat config. Exit 0; 17 known `no-explicit-any` warnings: 2 in `extension.ts`, 15 in `searchProblems` (P0-4c removes those). |
+| `npm run lint` | ESLint 10 flat config. Exit 0; 2 known `no-explicit-any` warnings, both in `extension.ts` (its two `catch` blocks). |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
 | `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
 | `npx vsce ls` | Files that would ship in the VSIX. |
@@ -28,11 +28,11 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 
 ```
 src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, inserts text
-src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem (through the seam since P0-4b), searchProblems
-                        (still bare axios until P0-4c), HTML→text, examples removal,
-                        uncommentClassDefinitions, docstring formatting, 5-min in-memory caches
+src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem and searchProblems (both through the seam since
+                        P0-4b/P0-4c), HTML→text, examples removal, uncommentClassDefinitions,
+                        docstring formatting, 5-min in-memory caches
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
-                        GraphQL response types. Used by `fetchProblem` (P0-4b); `searchProblems` follows in P0-4c.
+                        GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
 src/test/suite/         mocha (tdd) specs run inside VS Code
 src/test/runTest.ts     @vscode/test-electron launcher
@@ -63,8 +63,9 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
   `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
   a body too large to copy is an inlined excerpt that names its source file.
-- `fetchProblem` rejects with a `LeetCodeError` and nothing else (P0-4b): a new failure class gets a
-  `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
+- `fetchProblem` and `searchProblems` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c),
+  cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
+  failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
 - User-facing strings and settings go through `package.json` `contributes`; document them in README.
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 

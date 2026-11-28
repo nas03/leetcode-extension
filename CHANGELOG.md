@@ -14,7 +14,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   because GitHub Actions cannot be run locally.
 - Added `src/leetcodeApi.ts`, the HTTP seam for LeetCode's GraphQL API: an injectable transport and a typed
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
-  rate limit, block, GraphQL error). `fetchProblem` reports these errors: see "Fixed".
+  rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
+  The search now sends its requests through this module too, so the crawler no longer calls `axios` itself.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
@@ -22,6 +23,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the languages LeetCode offers, when there are any), LeetCode could not be reached or did not answer, LeetCode
   rate-limited or refused the request, or LeetCode's API answered with an error or in an unknown shape.
   See "Troubleshooting" in the README.
+- A failed search no longer looks like "no matches". When LeetCode cannot be reached, rate-limits the
+  request or answers with an error, the search now reports the cause (`Search error: …`, see
+  "Troubleshooting" in the README) instead of showing an empty list. A failed search is no longer
+  remembered for 5 minutes: before, a search by problem number kept an empty or partial list after a
+  failure, and a search by title kept an empty list after an answer without the problem list. A
+  search by problem number that fails part-way through now reports the failure instead of listing
+  only the problems it had received so far. When LeetCode answers a search without the problem list,
+  the search reports that instead of showing no problems.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

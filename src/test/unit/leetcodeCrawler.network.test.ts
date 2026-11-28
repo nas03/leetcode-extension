@@ -37,6 +37,30 @@ function questionListResponse(questions: RawQuestion[]) {
   return graphqlResponse({ problemsetQuestionList: { total: questions.length, questions } });
 }
 
+/**
+ * First entry of the problem list LeetCode answered for `categorySlug: "", limit: 200, skip: 0,
+ * filters: {}` — an excerpt, the capture is too large to copy
+ * (handoff/repro/api-probe/responses/r03-list-200.json, HTTP 200). LeetCode sends more fields than
+ * the extension reads, and the id as a string.
+ */
+const capturedListEntry = {
+  acRate: 58.164140379075256,
+  difficulty: 'Easy',
+  freqBar: null,
+  frontendQuestionId: '1',
+  isFavor: false,
+  paidOnly: false,
+  status: null,
+  title: 'Two Sum',
+  titleSlug: 'two-sum',
+  topicTags: [
+    { name: 'Array', id: 'VG9waWNUYWdOb2RlOjU=', slug: 'array' },
+    { name: 'Hash Table', id: 'VG9waWNUYWdOb2RlOjY=', slug: 'hash-table' },
+  ],
+  hasSolution: true,
+  hasVideoSolution: true,
+};
+
 /** Awaits a promise that must reject and returns what it was rejected with. */
 async function rejectionOf(promise: Promise<unknown>): Promise<Error> {
   return promise.then(
@@ -307,14 +331,152 @@ describe('searchProblems', () => {
     expect(results.map(r => r.questionId)).toEqual(['1']);
   });
 
-  it('returns [] (does not throw) when the request fails', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    post.mockRejectedValue(new Error('Network Error'));
+  it('reads a list entry as LeetCode sends it (excerpt of a captured answer)', async () => {
+    post.mockResolvedValue(graphqlResponse({ problemsetQuestionList: { total: 4124, questions: [capturedListEntry] } }));
 
     const results = await new LeetCodeCrawler().searchProblems('Two Sum', 10);
 
-    expect(results).toEqual([]);
-    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(results).toEqual([{ questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' }]);
+  });
+
+  it('sends its requests through an injected transport instead of axios', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(questionListResponse(questionListFixture).data);
+
+    const results = await new LeetCodeCrawler({ transport }).searchProblems('Sum', 10);
+
+    expect(post).not.toHaveBeenCalled();
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport.mock.calls[0][0]).toContain('query problemsetQuestionList(');
+    expect(transport.mock.calls[0][1]).toEqual({ categorySlug: '', limit: 10, skip: 0, filters: { searchKeywords: 'Sum' } });
+    expect(results.map(r => r.questionId)).toEqual(['1', '4', '8', '80', '85', '86', '800']);
+  });
+
+  // Used to resolve with [] (after a console.error), which the QuickPick shows as "no matches".
+  // The extension shows this message as "Search error: …"
+  it('rejects when the request fails instead of resolving with [] as if nothing matched', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    post.mockRejectedValue(new Error('Network Error'));
+
+    const error = await rejectionOf(new LeetCodeCrawler().searchProblems('Two Sum', 10));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'network',
+      message: 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.',
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  // Which message a kind carries is pinned by leetcodeApi.test.ts. Here only the class matters:
+  // a failed search must reject as a typed error and keep the request error as `cause`
+  it.each([
+    ['a network failure', new Error('Network Error'), 'network'],
+    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout'],
+    ['HTTP 429', httpError(429), 'rate-limited'],
+    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked'],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql'],
+  ])('rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind) => {
+    post.mockRejectedValue(rejection);
+
+    const error = await rejectionOf(new LeetCodeCrawler().searchProblems('Two Sum', 10));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind });
+    expect(error.cause).toBe(rejection);
+  });
+
+  it.each([
+    ['an HTML page', csrfPage, 'blocked'],
+    ['GraphQL `errors` (captured body)', graphqlErrorsResponse, 'graphql'],
+  ])('rejects with a typed error for %s served with HTTP 200', async (_, body, kind) => {
+    post.mockResolvedValue({ data: body });
+
+    await expect(new LeetCodeCrawler().searchProblems('Two Sum', 10)).rejects.toMatchObject({ kind });
+  });
+
+  // A number search needs several windows; "1. Two Sum" is the number + title form
+  it.each(['1', '1. Two Sum'])('a "%s" query rejects as a typed error too, after one request', async (query) => {
+    post.mockRejectedValue(new Error('Network Error'));
+
+    await expect(new LeetCodeCrawler().searchProblems(query, 10)).rejects.toMatchObject({ kind: 'network' });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails a number search when one of its windows fails, instead of returning a partial list', async () => {
+    // Windows for "8": skip 0 answers, skip 60 is rate-limited, so skip 780 is never asked for
+    const rejection = httpError(429);
+    post.mockImplementation(async (_url, body) => {
+      const { skip } = (body as { variables: { skip: number } }).variables;
+      if (skip === 60) {
+        throw rejection;
+      }
+      return questionListResponse(skip === 0 ? [questionListFixture[1]] : [questionListFixture[2]]);
+    });
+    const crawler = new LeetCodeCrawler();
+
+    const error = await rejectionOf(crawler.searchProblems('8', 10));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind: 'rate-limited' });
+    expect(error.cause).toBe(rejection);
+    expect(post.mock.calls.map(call => (call[1] as { variables: { skip: number } }).variables.skip)).toEqual([0, 60]);
+
+    // Nothing of the failed search is cached: the same search asks LeetCode again, all three windows
+    post.mockResolvedValue(questionListResponse(questionListFixture));
+    const results = await crawler.searchProblems('8', 10);
+
+    expect(post).toHaveBeenCalledTimes(5);
+    expect(results.map(r => r.questionId)).toEqual(['8', '80', '85', '86', '800']);
+  });
+
+  it('caches nothing from a failed search: the same query is asked again once LeetCode answers', async () => {
+    const crawler = new LeetCodeCrawler();
+    post.mockRejectedValueOnce(new Error('Network Error'));
+    post.mockResolvedValue(questionListResponse(questionListFixture));
+
+    await expect(crawler.searchProblems('Sum', 10)).rejects.toBeInstanceOf(LeetCodeError);
+    const results = await crawler.searchProblems('Sum', 10);
+
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(results.map(r => r.questionId)).toEqual(['1', '4', '8', '80', '85', '86', '800']);
+  });
+
+  // Used to be shown, and cached for 5 minutes, as "no matches"
+  it('reports an answer without a problem list as an error instead of "no matches", and caches nothing', async () => {
+    post.mockResolvedValueOnce(graphqlResponse({ problemsetQuestionList: null }));
+    post.mockResolvedValue(questionListResponse(questionListFixture));
+    const crawler = new LeetCodeCrawler();
+
+    const error = await rejectionOf(crawler.searchProblems('Sum', 10));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: 'LeetCode did not return the problem list. Try again in a few minutes.',
+    });
+
+    const results = await crawler.searchProblems('Sum', 10);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(results.map(r => r.questionId)).toEqual(['1', '4', '8', '80', '85', '86', '800']);
+  });
+
+  // Reading such an answer used to crash, or list a problem without a title
+  it.each([
+    ['a list without entries', { total: 1 }],
+    ['entries that are not a list', { total: 1, questions: {} }],
+    ['an entry that is not an object', { total: 1, questions: [null] }],
+    ['an entry without an id', { total: 1, questions: [{ title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' }] }],
+    ['an entry without a title', { total: 1, questions: [{ frontendQuestionId: '1', titleSlug: 'two-sum', difficulty: 'Easy' }] }],
+  ])('rejects with a typed "blocked" error for an unexpected shape: %s', async (_, list) => {
+    post.mockResolvedValue(graphqlResponse({ problemsetQuestionList: list }));
+
+    const error = await rejectionOf(new LeetCodeCrawler().searchProblems('Sum', 10));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
+    });
   });
 
   it('caches by normalised query and limit', async () => {

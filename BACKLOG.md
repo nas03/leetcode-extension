@@ -133,7 +133,7 @@ above) — CHANGELOG, here and a test title corrected; README: "starts with" →
 and the shape message is a suffix) and a no-snippet answer without snippets lists no languages. Deferred: Symbol `message`
 → P0-4d; real-capture happy path → P2-4; nls → P0-12. Second pass: APPROVE.
 
-### [ ] P0-4c · Search errors propagate `M`
+### [x] P0-4c · Search errors propagate `M`
 **Why:** Third slice. [executed] `searchProblems` returns `[]` on **any** error — network, 429, GraphQL `errors` — which
 looks like "no matches", and in the numeric branch the empty result is cached for 5 minutes; one failed window silently
 drops its problems ("Continue with other positions"). 15 `any` remain in `searchProblems` (API data, request filters, `catch`).
@@ -149,6 +149,23 @@ again. P0-9 then refines how the QuickPick shows search errors (today: one error
 From the review of P0-4a: decide what `problemsetQuestionList: null` means (today it is silently "no matches") and add the
 list's response types to `src/leetcodeApi.ts`. The search's axios call sites still carry their own copy of the URL and headers;
 once the last one is gone, delete `graphqlUrl` and the crawler's `axios` import.
+**Done:** this commit — `searchProblems` sends all three request forms through the P0-4a transport (`requestQuestionList`); the
+crawler no longer imports axios and rejects with a `LeetCodeError` and nothing else. The swallowing `try`/`catch` blocks and the
+`console.error` are gone, a failed window fails a number search, and nothing is cached on error. Types `QuestionListData`,
+`QuestionListEntry`, `QuestionListFilters` are in `src/leetcodeApi.ts`; no `any` is left in the crawler (lint 17 → 2 warnings).
+Decisions: `problemsetQuestionList: null` is `blocked` ("LeetCode did not return the problem list. Try again in a few minutes."),
+not "no matches" — neither shape was captured, so this is a judgement; an answer of another shape is `blocked` with the
+"unexpected shape" message, as in `fetchProblem`; the list query stays inside `searchProblems` (moving it cost ~60 diff lines for
+no logic change). 20 new or flipped specs in `leetcodeCrawler.network.test.ts`: network, timeout, 429, the 499 HTML page, GraphQL
+`errors` with HTTP 400 (captured `r10-daily.json`) and 200, all three query forms, a window failing at skip 60, "not cached" for
+number, title and null-list searches, the null list, 5 unexpected shapes, the injected transport, an excerpt of `r03-list-200.json`;
+19 were red against the old code (the excerpt spec passed there too). `npm run check` exit 0 (0 errors / 2 warnings, 99/99),
+`npm run test:ext` 3/3, `npx vsce ls` unchanged. Size, code and tests only: raw 357 added + 210 removed, `git diff -w` 244 + 97 —
+counted with `-w`, as the Notes above allow; the measure itself is still "needs human" (see P0-4a) (2026-11-28).
+**Review (loop-reviewer): APPROVE.** Fixed: the CHANGELOG claimed that no failed search had been cached before; a title search whose
+request threw never was — only number searches (as an empty or partial list) and answers without the list were. Deferred: the
+"unexpected shape" message of a search names no query (the query is in the QuickPick input above the toast) → P0-9; no capture
+with a non-numeric id → P2-4.
 
 ### [ ] P0-4d · `transportError` hardening leftovers `S`
 **Why:** Follow-ups of the two review passes on P0-4a. They change the seam, not `fetchProblem`, and did not fit P0-4b's
@@ -199,6 +216,10 @@ overwrites newer results and clears `busy`; `activeTextEditor` is read after the
 boolean result is ignored.
 **Done when:** one crawler per activation; stale responses ignored (test with a delayed fake transport); search errors
 shown as a QuickPick item/message; no editor or a rejected edit → a clear error message. Tests through the P0-5 seam.
+**Notes:** since P0-4c a failed search rejects instead of resolving `[]`, so being offline now gives one error toast per debounced
+search (`Search error: …`, `extension.ts:44–46`), and a stale rejection can be shown after a newer search succeeded. The spec that
+a rejected search is shown belongs here, through the P0-5 seam (review of P0-4c). That toast's "unexpected shape" message names no
+query; name it here if the toast survives.
 
 ### [ ] P0-10 · Exact search from a cached full problem list `M`
 **Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:552`); hard ceiling
@@ -334,6 +355,8 @@ new file, daily, hints, open-in-browser, run examples on a known-good and a know
 `package.json`; CHANGELOG `[Unreleased]` summarises everything. Any gap found → new item, not a silent fix.
 **Notes:** review of P0-4b: drive the happy path with the real python3 captures
 `handoff/repro/api-probe/responses/r01-details-two-sum.json` and `r02-details-btit.json` too.
+Review of P0-4c: none of the 14 captures has a list entry with a non-numeric id (`LCP …`), although `isListEntry` now checks four
+string fields on every entry of every search. Capture one and make it a fixture here — needs human (the loop is offline).
 
 ### [ ] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `S`
 **Why:** [read] `npm run test:ext` always runs the newest stable VS Code (`.vscode-test/` holds 1.148.0 on 2026-11-28), so

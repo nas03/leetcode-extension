@@ -214,9 +214,9 @@ display.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched</strong></summary>
+<summary><strong>A problem cannot be fetched, or a search shows "Search error: …"</strong></summary>
 
-The error message names the cause:
+The error message names the cause. A failed search reports it too, instead of showing an empty list as if nothing matched:
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|
@@ -224,7 +224,7 @@ The error message names the cause:
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
 | `"…" (…) has no Python3 starter code` | LeetCode has no Python3 code for it (database and Pandas problems); when it offers other languages, the message lists them | This extension inserts Python3 only |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
-| `LeetCode refused the request`, `LeetCode did not return data` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
+| `LeetCode refused the request`, `LeetCode did not return data`, `LeetCode did not return the problem list` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 
 </details>
@@ -244,6 +244,7 @@ The error message names the cause:
 - Check your internet connection
 - LeetCode API may be temporarily unavailable
 - Try again in a few minutes
+- A search that fails reports the cause (`Search error: Could not reach LeetCode …`) instead of showing no problems
 
 </details>
 

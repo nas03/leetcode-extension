@@ -57,6 +57,31 @@ export interface QuestionData {
 	} | null;
 }
 
+/** The filters of the problem-list query. The extension searches by keywords only. */
+export interface QuestionListFilters {
+	searchKeywords?: string;
+}
+
+/** One problem as the problem-list query returns it: the fields the extension reads. */
+export interface QuestionListEntry {
+	frontendQuestionId: string;
+	title: string;
+	titleSlug: string;
+	difficulty: string;
+}
+
+/**
+ * `data` of the `problemsetQuestionList` query. `problemsetQuestionList` is null when LeetCode
+ * answers without a list (never seen in the 2026-11-28 captures); the crawler reports it as an
+ * error rather than as a search without matches.
+ */
+export interface QuestionListData {
+	problemsetQuestionList: {
+		total: number;
+		questions: QuestionListEntry[];
+	} | null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
