@@ -30,7 +30,9 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, inserts text
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, searchProblems, HTML→text, examples removal,
                         uncommentClassDefinitions, docstring formatting, 5-min in-memory caches
-src/test/unit/          vitest specs (pure logic, axios mocked)
+src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
+                        GraphQL response types. Unused until P0-4b/P0-4c wire it in.
+src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
 src/test/suite/         mocha (tdd) specs run inside VS Code
 src/test/runTest.ts     @vscode/test-electron launcher
 .github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
@@ -57,7 +59,9 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 - **UI seam:** extension tests drive the command through a function seam (`fetchAndInsert`, P0-5)
   instead of simulating QuickPick input; never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
-  or the injected transport (P0-4). Fixtures of real responses live in `handoff/repro/api-probe/`.
+  or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
+  `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
+  a body too large to copy is an inlined excerpt that names its source file.
 - User-facing strings and settings go through `package.json` `contributes`; document them in README.
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 
@@ -80,7 +84,8 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
   `node_modules` (the axios tree, 23 packages): check it for test/dev/loop files, not for an exact list.
 - LeetCode API: `limit` silently capped at **100**; `total` ≈ 4124 with ids > 4100; paid-only
   problems return `content: null, codeSnippets: null`; SQL problems have no python3 snippet;
-  malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; daily problem query uses
+  malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; a query for an unknown
+  field got HTTP 400 + JSON `errors` (200 + `errors` was never observed); daily problem query uses
   `questionId` (not `frontendQuestionId`).
 - `nameToSlug` mangles apostrophes (`Pascal's Triangle` → wrong slug): always prefer the API's `titleSlug`.
 - The default keybinding `cmd+d cmd+l` likely shadows VS Code's Cmd+D (see P0-11).

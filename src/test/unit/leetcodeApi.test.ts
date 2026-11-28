@@ -1,0 +1,136 @@
+import axios from 'axios';
+import { describe, expect, it, vi } from 'vitest';
+import { axiosTransport, LeetCodeError, LeetCodeErrorKind, responseData, transportError } from '../../leetcodeApi';
+// Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
+// handoff/repro/api-probe/responses/r10-daily.json — the body that came with HTTP 400 for an invalid query.
+import graphqlErrorsResponse from './responses/r10-daily.json';
+
+// axios is a CommonJS package consumed via a default import; the factory must expose the same `default` shape.
+vi.mock('axios', () => ({
+  default: { post: vi.fn() },
+}));
+
+const post = vi.mocked(axios.post);
+
+/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
+function httpError(status: number, data?: unknown): Error {
+  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+}
+
+/**
+ * Opening of the 83 KB HTML page LeetCode sent for a malformed query, as HTTP 499 — an excerpt, not a copy
+ * (handoff/repro/api-probe/responses/r13-malformed.txt: Django's "403 Forbidden — CSRF verification failed").
+ */
+const csrfPage = '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta http-equiv="content-type" content="text/html; charset=utf-8">';
+
+describe('axiosTransport', () => {
+  it('POSTs query and variables as JSON to the GraphQL endpoint and resolves with the body', async () => {
+    const body = { data: { question: null } };
+    post.mockResolvedValue({ data: body });
+
+    const result = await axiosTransport('query q { a }', { titleSlug: 'two-sum' });
+
+    expect(post).toHaveBeenCalledWith(
+      'https://leetcode.com/graphql/',
+      { query: 'query q { a }', variables: { titleSlug: 'two-sum' } },
+      { headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' } },
+    );
+    expect(result).toBe(body);
+  });
+
+  it('rejects with the request error untouched', async () => {
+    const failure = httpError(503);
+    post.mockRejectedValue(failure);
+
+    await expect(axiosTransport('query q { a }', {})).rejects.toBe(failure);
+  });
+});
+
+describe('LeetCodeError', () => {
+  const kinds: LeetCodeErrorKind[] = ['not-found', 'paid-only', 'no-snippet', 'network', 'timeout', 'rate-limited', 'blocked', 'graphql'];
+
+  it.each(kinds.map(kind => [kind]))('is an Error named LeetCodeError that carries its kind (%s) and its cause', (kind) => {
+    const cause = new Error('underlying');
+
+    const error = new LeetCodeError(kind, 'what happened', { cause });
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({ name: 'LeetCodeError', kind, message: 'what happened' });
+    expect(error.cause).toBe(cause);
+  });
+
+  it('has no cause when none is given', () => {
+    expect(new LeetCodeError('network', 'what happened').cause).toBeUndefined();
+  });
+});
+
+describe('transportError', () => {
+  it.each([
+    ['a network failure', new Error('Network Error'), 'network', 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.'],
+    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout', 'LeetCode did not answer in time. Try again.'],
+    // No request sets a timeout today (P1-14), so the OS's code is the one that can really occur.
+    ['an OS timeout', Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }), 'timeout', 'LeetCode did not answer in time. Try again.'],
+    ['HTTP 429', httpError(429), 'rate-limited', 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.'],
+    ['HTTP 429 with a GraphQL-shaped body', httpError(429, graphqlErrorsResponse), 'rate-limited', 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.'],
+    ['HTTP 404', httpError(404), 'blocked', 'LeetCode refused the request (HTTP 404) and returned no data. This is usually temporary — wait a minute, then try again.'],
+    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked', 'LeetCode refused the request (HTTP 499) and returned no data. This is usually temporary — wait a minute, then try again.'],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql', 'LeetCode rejected the query (HTTP 400) — the extension may need an update. LeetCode said: Cannot query field "frontendQuestionId" on type "QuestionNode". Did you mean "frontendPreviews", "canSeeQuestion", "questionId", "randomQuestionUrl" or "challengeQuestion"?'],
+    ['HTTP 503', httpError(503), 'blocked', 'LeetCode had a server error (HTTP 503). Try again in a few minutes.'],
+    // An outage is not an answer about the query, whatever its body says.
+    ['HTTP 502 with a GraphQL-shaped body', httpError(502, graphqlErrorsResponse), 'blocked', 'LeetCode had a server error (HTTP 502). Try again in a few minutes.'],
+  ])('reports %s as a typed error that keeps the request error as `cause`', (_, rejection, kind, message) => {
+    const error = transportError(rejection);
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind, message });
+    expect(error.cause).toBe(rejection);
+  });
+
+  it('keeps a LeetCodeError it is given', () => {
+    const error = new LeetCodeError('rate-limited', 'slow down');
+
+    expect(transportError(error)).toBe(error);
+  });
+
+  it.each([
+    ['a string', 'string failure', 'string failure'],
+    ['a plain object', { foo: 1 }, 'unknown error'],
+    ['an Error without a message', new Error(), 'unknown error'],
+  ])('reports %s as a network failure', (_, rejection, detail) => {
+    expect(transportError(rejection)).toMatchObject({
+      kind: 'network',
+      message: `Could not reach LeetCode (${detail}). Check your internet connection, then try again.`,
+    });
+  });
+});
+
+describe('responseData', () => {
+  it("returns the response's `data` object", () => {
+    const data = { question: { title: 'Two Sum' } };
+
+    expect(responseData({ data })).toBe(data);
+  });
+
+  it.each([
+    // The captured body: LeetCode's answer to a query for a field that does not exist.
+    [graphqlErrorsResponse, 'LeetCode said: Cannot query field "frontendQuestionId" on type "QuestionNode"'],
+    // Entries that are not objects with a message are still reported, not dropped.
+    [{ errors: [{ message: 'Oops' }, 'broke'] }, 'LeetCode said: Oops broke'],
+    // `errors` win over `data`: a partial answer is not returned as if it were complete.
+    [{ errors: [{ message: 'Oops' }], data: { question: { title: 'Two Sum' } } }, 'LeetCode said: Oops'],
+  ])('throws a graphql error for a body with `errors`', (body, said) => {
+    expect(() => responseData(body)).toThrow(LeetCodeError);
+    expect(() => responseData(body)).toThrow('LeetCode rejected the query — the extension may need an update. ' + said);
+  });
+
+  it.each([
+    ['an HTML page', csrfPage],
+    ['an empty body', ''],
+    ['a bare null', null],
+    ['a body without data', {}],
+    ['null data without errors', { data: null }],
+  ])('throws a blocked error for %s', (_, body) => {
+    expect(() => responseData(body)).toThrow(LeetCodeError);
+    expect(() => responseData(body)).toThrow('LeetCode did not return data, but an error page or an empty body. This is usually temporary — wait a minute, then try again.');
+  });
+});

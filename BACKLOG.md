@@ -70,23 +70,85 @@ concurrency.
 needs on `ubuntu-latest`) becomes a new item. `actions/*` are pinned to `@v4`, the newest major the loop could vouch for
 offline — bump if newer ones exist (P2-6), then make `CI / Node 22` and `CI / Node 24` required checks on `main`.
 
-### [ ] P0-4 · HTTP seam + honest error messages `M`
-**Why:** [executed] Every failure becomes *"Problem … not found. Please verify the problem name matches LeetCode's exact title."*:
-`question` null, GraphQL `errors`, the HTML CSRF page (HTTP 499), `codeSnippets` null/empty. `content: null` (paid-only,
-e.g. 163 "Missing Ranges") crashes with `Cannot read properties of null (reading 'match')`. SQL problems
-(e.g. 175 "Combine Two Tables") have no python3 snippet. `searchProblems` returns `[]` on **any** error and, in the
-numeric branch, caches the empty result for 5 minutes. The slug fallback (`leetcodeCrawler.ts:103–128`) is dead weight.
+<!-- P0-4 was split in place on 2026-11-28 into three ordered slices: 4a, then 4b, then 4c. -->
+<!-- Measured while building "seam + fetchProblem" as one change: ~500 raw changed lines (125 of them deletions), so no
+     slice that rewrites fetchProblem fits the ~400-line budget once its bookkeeping is counted. -->
+
+### [x] P0-4a · HTTP seam module: transport, typed errors, response types `M`
+**Why:** First slice of the former P0-4. [executed] Every failure becomes *"Problem … not found. Please verify the problem
+name matches LeetCode's exact title."*: `question` null, GraphQL `errors`, the HTML CSRF page (HTTP 499), `codeSnippets`
+null/empty; `content: null` (paid-only) crashes with `Cannot read properties of null (reading 'match')`. All requests are
+bare `axios.post` calls whose responses are typed `any`.
 **Done when:**
-- The crawler takes an injectable transport (`(query, variables) => Promise<data>`), default axios; GraphQL response
-  types at the boundary replace `any` there.
+- `src/leetcodeApi.ts` (no `vscode` import) exports: `Transport` = `(query, variables) => Promise<data>`; the default
+  `axiosTransport` (same URL, headers and body as today); `LeetCodeError` with a `kind` per class (not-found, paid-only,
+  no-snippet, network, timeout, rate-limited, blocked, graphql) that keeps the underlying error as `cause`; GraphQL
+  response types; and the two boundary functions that turn a rejection or a response body into a typed error.
+- Direct unit tests cover every class, including HTTP 400 + JSON `errors` (captured `r10-daily.json`) and the HTML page
+  with HTTP 499.
+- Nothing uses the module yet: the extension's behaviour is unchanged and `npx vsce ls` gains only `out/leetcodeApi.js`.
+**Notes:** repro scripts `handoff/repro/correctness/errors.js`, `blocked.js`. Captured shapes: `r07-details-paid-missing-ranges.json`
+(HTTP 200, `content`/`codeSnippets` null), `r10-daily.json` (HTTP **400** + JSON `errors`; 200 + `errors` never appeared
+in the 14 captures), `r13-malformed.txt` (HTTP 499 + 83 KB HTML), `handoff/repro/text-pipeline/live/combine-two-tables.json`
+(SQL: five snippets, none python3). Decisions taken here: `timeout` is its own kind although no request sets a timeout
+(see P1-14); one `LeetCodeError` class with a `kind`, not a class per error; HTTP 5xx is reported as an outage and HTTP
+429 as rate limiting, whatever the body says; `responseData<T>` only checks that `data` is an object (documented cast).
+**Done:** this commit — `src/leetcodeApi.ts`, unused so far: `Transport`, `axiosTransport`, `LeetCodeError` (8 kinds),
+`QuestionData`, `transportError`, `responseData`; 34 direct specs in `leetcodeApi.test.ts`; `r10-daily.json` copied byte
+for byte. `npm run check` exit 0 (0 errors / 19 warnings, 65/65), `npm run test:ext` exit 0, `npx vsce ls` = the 7 project
+files + `out/leetcodeApi.js`. ≈375 raw changed lines, ≈100 of them in this file (the split and the hand-over notes)
+(2026-11-28).
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed:** specs for the three kinds no code produces yet (plus `name`, `cause`);
+429 is checked before the body (a 429 with GraphQL `errors` was reported as `graphql`); HTTP 5xx now reads "LeetCode had a
+server error" instead of "usually a temporary block"; a thrown string keeps its detail; an `ETIMEDOUT` row; the unchecked
+cast of `responseData` is documented; overstated doc statements made precise. The reviewer's follow-ups are noted in
+P0-4b, P0-4c and P1-14.
+**Needs human:** rule 8's line budget has no agreed measure. Counted raw (added + removed) it forced three slices where one
+would do: deleting `fetchProblem`'s `try/catch` alone costs ≈125 lines and the bookkeeping ≈50.
+
+### [ ] P0-4b · `fetchProblem` through the seam: honest errors `M`
+**Why:** Second slice. `fetchProblem` still hides the cause of every failure behind one message and still retries with a
+name-derived slug (`leetcodeCrawler.ts:103–128`, dead weight since the QuickPick always passes LeetCode's `titleSlug`).
+**Done when:**
+- `fetchProblem` takes an injectable transport (default axios) via `new LeetCodeCrawler({ transport })`; GraphQL response
+  types replace `any` there.
 - Distinct, typed errors and messages for: not found · paid-only (premium) · no python3 snippet (offer the language list) ·
-  network/timeout · rate limited (429) · blocked/HTML response · GraphQL errors.
-- Search errors propagate (no empty-on-error, nothing cached on error).
-- Slug fallback removed. Unit tests cover each error class using fixtures from `handoff/repro/api-probe/responses/`.
-**Notes:** repro scripts `handoff/repro/correctness/errors.js`, `blocked.js`. Messages are user-facing → README/CHANGELOG.
-P0-2 added two tests that pin today's rethrow messages and assert `error.cause` (`leetcodeCrawler.network.test.ts`,
-"keeps a failed request as `cause`…"): change them on purpose with the new messages and keep the `cause` assertions on the
-typed errors. It also added `"ES2022.Error"` to `tsconfig.json` `lib` — keep it or replace it when typing the errors.
+  network/timeout · rate limited (429) · blocked/HTML response · GraphQL errors. `fetchProblem` rejects with nothing else.
+- Slug fallback removed. Unit tests cover each error class with responses captured from LeetCode (`r07`, `r10`, SQL 175,
+  an excerpt of the 499 HTML page).
+**Notes:** Messages are user-facing → README Troubleshooting and CHANGELOG; also update the `npm run lint` row in CLAUDE.md
+(19 → 2 warnings). P0-2 added two tests that pin the old rethrow messages and assert `error.cause`: change them on purpose
+and keep the `cause` assertions. `"ES2022.Error"` in `tsconfig.json` `lib` stays (the typed errors use `Error` `cause`).
+**WIP, finished but unreviewed:** branch `wip/P0-4b` (commit `8a4afc4`) holds the whole slice, green on 2026-11-28
+(`npm run check` 62/62, `npm run test:ext` 3/3) before P0-4 was split a second time. Resume with
+`git restore --source=wip/P0-4b -- src/leetcodeCrawler.ts src/test/unit/leetcodeCrawler.network.test.ts src/test/unit/responses`,
+then gate and review as usual. Its transport-level table duplicates what `leetcodeApi.test.ts` covers since P0-4a — one
+row is enough. Do not restore its `BACKLOG.md`. Delete the branch once P0-4b is committed.
+**From the review of P0-4a, for this slice:** the WIP predates that review's fixes (429 before the body, 5xx = outage,
+"usually temporary", a thrown string kept as detail) — re-derive its table's expected messages from `leetcodeApi.test.ts`.
+`codeSnippets` elements are not validated (`[null]` → a TypeError that is not a `LeetCodeError`); a missing `content` is
+reported as `graphql` ("LeetCode rejected the query") although it is a shape surprise — use `blocked`; delete the
+then-dead `graphqlUrl` field of the crawler.
+**Second review pass on P0-4a: APPROVE.** Left for this slice too: `Number.isFinite(response.status)` (a NaN status would
+print "HTTP NaN"; unreachable with axios); map HTTP 408 to `timeout`; a 4xx with a non-JSON body (the 499 CSRF page means
+the query itself is malformed) should not say "usually temporary"; ignore a 2xx `status` on a rejection; if cancellation is
+ever added, a `CanceledError` must not read "Check your internet connection".
+
+### [ ] P0-4c · Search errors propagate `M`
+**Why:** Third slice. [executed] `searchProblems` returns `[]` on **any** error — network, 429, GraphQL `errors` — which
+looks like "no matches", and in the numeric branch the empty result is cached for 5 minutes; one failed window silently
+drops its problems ("Continue with other positions"). 15 `any` remain in `searchProblems` (API data, request filters, `catch`).
+**Done when:**
+- `searchProblems` sends its requests through the P0-4a transport and rejects with a `LeetCodeError`; the extension's
+  existing `catch` shows it.
+- Nothing is cached on error and a failed window fails the search; the swallowing `try`/`catch` blocks are gone.
+- GraphQL response types replace `any` in `searchProblems`; unit tests cover network, 429, GraphQL errors, "not cached"
+  and a partially failing numeric search.
+**Notes:** The spec "returns [] (does not throw) when the request fails" pins the old behaviour — flip it here. Removing
+the outer `try`/`catch` de-indents ~200 lines: count them in the budget (`git diff -w` shows the real change) or split
+again. P0-9 then refines how the QuickPick shows search errors (today: one error toast per debounced search).
+From the review of P0-4a: decide what `problemsetQuestionList: null` means (today it is silently "no matches") and add the
+list's response types to `src/leetcodeApi.ts`. The search's axios call sites still carry their own copy of the URL and headers.
 
 ### [ ] P0-5 · Extract pure modules + a `fetchAndInsert` seam `M`
 **Why:** 700-line crawler class mixes network, parsing and formatting; private methods are only testable indirectly.
@@ -222,6 +284,15 @@ config; manual verification steps written into the commit body.
 **Done when:** every command has a default chord under one non-conflicting prefix (chosen in P0-11), listed in a README
 table and in `contributes.keybindings` with sensible `when` clauses; a unit test parses `package.json` and asserts every
 command has a title, category `LeetCode`, a keybinding, and no duplicate keys.
+
+### [ ] P1-14 · Request timeout `S`
+**Why:** [read] No request sets a timeout (the axios call in `src/leetcodeApi.ts`), so a hung connection leaves the
+"Fetching LeetCode problem…" notification — `cancellable: false` in `extension.ts` — spinning until the OS gives up. The
+`timeout` error kind of P0-4a is reachable only through OS-level timeouts.
+**Done when:** every request sets a timeout (setting `leetcode.requestTimeoutSeconds`, default 15); a hanging fake
+transport yields the typed `timeout` error; README documents the setting.
+**Notes:** from the review of P0-4a: with `timeout` set, axios 1.13.2 rejects with `ECONNABORTED` ("timeout of Nms
+exceeded"), which `transportError` already reports as `timeout` — use that real message in the test.
 
 ---
 
