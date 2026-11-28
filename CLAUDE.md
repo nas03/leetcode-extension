@@ -27,10 +27,13 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ## Layout
 
 ```
-src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, inserts text
+src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, formats the
+                        docstring (formatProblemContent), inserts text
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem and searchProblems (both through the seam since
-                        P0-4b/P0-4c), HTML→text, examples removal, uncommentClassDefinitions,
-                        docstring formatting, 5-min in-memory caches
+                        P0-4b/P0-4c), uncommentClassDefinitions, 5-min in-memory caches
+src/text/html.ts        htmlToText: LeetCode's HTML → plain text (pure)
+src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
+                        after htmlToText (pure)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
@@ -48,8 +51,9 @@ scripts/loop.sh         unattended driver for the loop
 
 QuickPick input → debounce → `searchProblems(query)` (numeric prefix → `problemsetQuestionList`
 windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, slug)` →
-`question(titleSlug)` → `cleanHtmlContent` → `removeExamplesSection*` → `formatProblemContent`
-(docstring) + `uncommentClassDefinitions(python3 snippet)` → `editor.edit` insert at (0,0).
+`question(titleSlug)` → `htmlToText` (removes the Examples on the way: `removeExamplesFromHtml`,
+`removeExamples`) → `formatProblemContent` (docstring) + `uncommentClassDefinitions(python3
+snippet)` → `editor.edit` insert at (0,0).
 
 ## Conventions
 
@@ -86,6 +90,8 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 - `.vscodeignore`: `!out/**/*.js` overrides every `out/...` ignore → use `!out/*.js` + `out/test/**`.
   Root files ship by default — loop/dev files must be listed. `npx vsce ls` also lists the runtime
   `node_modules` (the axios tree, 23 packages): check it for test/dev/loop files, not for an exact list.
+  Nothing else under `out/` is ignored (`out/text/*.js` ship since P0-5a), so a spec must live under
+  `src/test/`: compiled anywhere else, it ships too.
 - LeetCode API: `limit` silently capped at **100**; `total` ≈ 4124 with ids > 4100; paid-only
   problems return `content: null, codeSnippets: null`; SQL problems have no python3 snippet;
   malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; a query for an unknown

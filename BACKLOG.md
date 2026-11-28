@@ -201,11 +201,75 @@ an empty body (the 404 spec reaches that message without one); the Troubleshooti
 LeetCode`, a gap that predates this item. Deferred to the lane inbox: the kind of a rejection that throws only after its
 `response` was read (P2-9); the uncaptured answers (P2-8).
 
-### [ ] P0-5 · Extract pure modules + a `fetchAndInsert` seam `M`
-**Why:** 700-line crawler class mixes network, parsing and formatting; private methods are only testable indirectly.
-**Done when:** `src/text/html.ts` (html→text), `src/text/examples.ts`, `src/text/python.ts` (uncomment + docstring),
-`src/search/query.ts` (query parsing) are pure, exported and tested directly; `extension.ts` delegates to an exported
-`fetchAndInsert(editor, problem, deps)`; an extension test drives it. No behaviour change: all existing tests pass unchanged.
+<!-- P0-5 was split in place on 2026-11-28 into three ordered slices: 5a, then 5b, then 5c. -->
+<!-- Estimated before building, not measured: the four modules, the seam and their specs touch more than 15 files and
+     about 1,000 raw changed lines, more than one iteration may change. Each slice is one module group — the file a
+     later item rewrites (P0-7 → html, P0-8 → examples, P0-6 → python) — and ends green. -->
+
+### [x] P0-5a · `src/text/examples.ts` + `src/text/html.ts`: the description pipeline leaves the crawler `M`
+**Why:** First slice of the former P0-5. `removeExamplesSectionFromHtml`, `cleanHtmlContent` and `removeExamplesSection`
+are `private` methods of `LeetCodeCrawler` (`leetcodeCrawler.ts:280–490`, 211 of its 695 lines), and their specs reach
+them through a structural cast.
+**Done when:**
+- `src/text/examples.ts` exports `removeExamplesFromHtml` and `removeExamples` (the Examples removal, before and after
+  the conversion to text); `src/text/html.ts` exports `htmlToText` (the former `cleanHtmlContent`), which calls them.
+  Pure: no `vscode` import, no I/O.
+- The three functions move unchanged — the same statements and comments; a class method became a module function (two
+  spaces less indentation, `private` → `export function`, no `this.`) and `cleanHtmlContent` is renamed. The crawler
+  calls `htmlToText` and keeps no copy.
+- Tested directly: the five `cleanHtmlContent` specs keep every assertion and call `htmlToText`
+  (`src/test/unit/text/html.test.ts`); `src/test/unit/text/examples.test.ts` covers both removal functions, with the
+  defects P0-8 fixes tagged `KNOWN QUIRK (pinned, not endorsed)`.
+- `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` lists `out/text/examples.js` and `out/text/html.js`.
+**Notes:** The 211 moved lines appear twice in a raw diff (deleted here, added there); the Done line reports both counts
+(the measure of rule 8 is still "needs human", see P0-4a). P0-7 and P0-8 cite these two files now: the `leetcodeCrawler.ts`
+line numbers they used to carry predated P0-4b and had stopped pointing at the moved code before this slice.
+**Done:** this commit — resumed from the staged work of the lane round that was stopped (no `wip/` branch). `removeExamplesFromHtml`
+and `removeExamples` are in `src/text/examples.ts`, `htmlToText` (the former `cleanHtmlContent`) in `src/text/html.ts`: pure modules,
+no `vscode` import. The crawler's one call is `htmlToText(content)` and it keeps no copy. Author and reviewer each compared old and new
+statement by statement: identical apart from the two-space de-indent, `private` → `export function`, no `this.` and no trailing whitespace
+on blank lines. The five `cleanHtmlContent` specs keep every assertion in `src/test/unit/text/html.test.ts`; `src/test/unit/text/examples.test.ts`
+adds 13 specs (the `twoSumQuestion` cut, three example headings, input without examples, three section ends, and four of the defects P0-8
+fixes pinned as `KNOWN QUIRK`s). `npm run check` exit 0 (0 errors / 2 warnings, 121/121), `npm run test:ext` 3/3, `npx vsce ls` = the 10
+project files (P0-1's seven, `out/leetcodeApi.js`, `out/text/examples.js`, `out/text/html.js`) + the axios tree, no test/dev/loop file.
+Size: raw 422 added + 278 removed; code and tests only 348 + 266, in which the 211 moved lines appear twice; bookkeeping 74 + 12 — the
+measure of rule 8 is still "needs human" (see P0-4a) (2026-11-28).
+**Review (loop-reviewer): APPROVE, no must-fix.** Fixed: the notes under P0-7 and P0-8 called their old line numbers the crawler's "before the
+move" (they predated P0-4b) — both items now cite the new files; the Why above said 210 moved lines (211); CLAUDE.md's Layout no longer
+lists docstring formatting under the crawler (`formatProblemContent` is in `extension.ts` until P0-5b); the two module headers are `//`
+comments; CLAUDE.md Gotchas says that only `out/test/**` stays out of the VSIX, so specs must live under `src/test/`. Deferred: none.
+
+### [ ] P0-5b · `src/text/python.ts`: uncomment + docstring `S`
+**Why:** Second slice of the former P0-5. `uncommentClassDefinitions` is a `private` method of the crawler and
+`formatProblemContent` (the docstring) a private function of `extension.ts`; neither is exported, and the docstring
+format has no test at all.
+**Done when:**
+- `src/text/python.ts` exports `uncommentClassDefinitions(code)` and `formatProblemContent(problem)` (docstring +
+  starter code). Pure: no `vscode` import, no I/O.
+- Both move unchanged, as in P0-5a; the crawler and `extension.ts` call the exports and keep no copy. No behaviour change.
+- Tested directly in `src/test/unit/text/python.test.ts`: the four `uncommentClassDefinitions` specs keep every
+  assertion; new specs state the exact text `formatProblemContent` returns for a small problem (every line, the blank
+  lines, the trailing newline) for P0-6 to flip.
+- `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` lists `out/text/python.js`.
+**Notes:** `leetcodeCrawler.pure.test.ts` then keeps only its `nameToSlug` spec.
+
+### [ ] P0-5c · `src/search/query.ts` + the `fetchAndInsert` seam `M`
+**Why:** Last slice of the former P0-5. The QuickPick input is parsed inside `searchProblems` (number prefix and title
+text), and `extension.ts` fetches, formats and inserts inside the command callback, behind the QuickPick, where no test
+reaches it.
+**Done when:**
+- `src/search/query.ts` exports the query parsing as a pure function, with direct specs; `searchProblems` calls it.
+  No behaviour change.
+- An exported `fetchAndInsert(editor, problem, deps)` in its own module does the fetch, the formatting and the insert;
+  the fetch is injected through `deps`, so a test never reaches LeetCode. The command callback runs the QuickPick and
+  calls it; messages and the inserted text are unchanged.
+- An extension test drives `fetchAndInsert` in VS Code with a fake `deps`: the text a successful fetch inserts, and
+  what a rejected fetch does. It is registered in `src/test/suite/index.ts`.
+- `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` lists `out/search/query.js` and the seam module, and
+  no test file.
+**Notes:** Decide in that iteration when `activeTextEditor` is read for the `editor` argument: today that happens after
+the fetch; reading it earlier is P0-9's change, not this slice's. Together the three slices meet the former item's
+"pure, exported and tested directly" and "no behaviour change".
 
 ### [ ] P0-6 · Docstring safety `S`
 **Why:** [executed with Python `ast.parse`] a description containing `"""` → SyntaxError; `\N`/`\U` → SyntaxError;
@@ -216,16 +280,20 @@ needed at test time).
 
 ### [ ] P0-7 · HTML → text fixes `M`
 **Why:** [executed] undecoded entities (`&#x27;`, `&hellip;`, `&minus;`, `&ndash;`, `&mdash;`, `&rarr;`, `&isin;`); U+200B kept;
-`<pre>` indent added at `leetcodeCrawler.ts:256–259` is erased by the cleanup at 303–307; `<ol>` loses numbers; nested
+`<pre>` indent added at `src/text/html.ts:17–20` is erased by the whitespace cleanup at 66–67; `<ol>` loses numbers; nested
 lists flattened; table cells run together; `<img>` removed (URL lost); CRLF kept; 3–4 newlines survive "max 2".
+Since P0-5a this is the work of `htmlToText`; the line numbers above are in `src/text/html.ts`.
 **Done when:** each defect has a fixture-based test from `handoff/repro/text-pipeline/` (cases + `live/*.json` of 5 real
 problems) and passes; the pinned pre-indentation KNOWN QUIRK test is flipped. Likely split into a/b (entities+whitespace / structure).
 
 ### [ ] P0-8 · Rewrite examples removal + `keepExamples` setting `M`
-**Why:** [executed] the "aggressive" pattern (`leetcodeCrawler.ts:366–369`) deletes innocent paragraphs when "Example N:"
+**Why:** [executed] the "aggressive" pattern (`src/text/examples.ts:62`) deletes innocent paragraphs when "Example N:"
 appears in prose or an `<img alt>`; without a Constraints heading, Follow-up/Note text is deleted; `Follow up:` (no hyphen)
 is not a section end; text phase: mid-line "Example 1:" kills the line; the 50-line cap deletes real content; headless
 examples leave `Input:/Output:` lines. Fixtures: `handoff/repro/text-pipeline/` (examples cases).
+Since P0-5a the functions are `removeExamplesFromHtml` and `removeExamples` in `src/text/examples.ts`; its spec pins
+four of these defects as `KNOWN QUIRK`s. The 50-line one shows the cap keeping the tail of a long Examples section: what
+deletes real lines is a false start (a mid-line "Example 1:"), which drops that line and up to 50 lines after it.
 **Done when:** removal cuts only between an example heading and the next section heading (never to end of text), images
 outside examples survive, `leetcode.keepExamples` (default false) keeps them; all fixtures pass; README documents the setting.
 

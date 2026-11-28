@@ -16,6 +16,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
   The search now sends its requests through this module too, so the crawler no longer calls `axios` itself.
+- The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
+  `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
