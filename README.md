@@ -46,8 +46,28 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 
 | Platform | Shortcut |
 |----------|----------|
-| **Mac** | `Cmd+D+L` |
-| **Windows/Linux** | `Ctrl+D+L` |
+| **Mac** | `Option+Cmd+J Cmd+L` |
+| **Windows/Linux** | `Ctrl+Alt+J Ctrl+L` |
+
+Each is a chord: press the first pair, release it, then press the second while the status bar reads
+"Waiting for second key of chord".
+
+**Changed from `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`**, the default up to version 1.0.4. While this extension was installed,
+`Cmd+D` / `Ctrl+D` no longer added the next occurrence to the selection, in any editor: VS Code gives an extension's
+chord priority over its own command for the same first key. (Confirmed on macOS with VS Code 1.148.0. `Ctrl+D` is the
+same command in VS Code's default Windows/Linux keybindings; there this was not measured.) The new Mac first key,
+`Option+Cmd+J`, is one that VS Code does not use in an editor, so nothing of VS Code's is switched off. `Ctrl+Alt+J` is
+its Windows/Linux counterpart; that key has not been measured yet.
+
+To get the old shortcut back — together with that conflict — open *Preferences: Open Keyboard Shortcuts (JSON)* and
+add the line for your platform (only the Mac line was measured):
+
+```json
+// Mac
+{ "key": "cmd+d cmd+l", "command": "leetcode.fetchProblem", "when": "editorTextFocus" }
+// Windows/Linux
+{ "key": "ctrl+d ctrl+l", "command": "leetcode.fetchProblem", "when": "editorTextFocus" }
+```
 
 ### Quick Start
 
@@ -125,7 +145,7 @@ class Solution:
 7. **Time: 2-3 minutes per problem**
 
 ### After (With This Extension)
-1. Press `Cmd+L Cmd+E` → Search → Select
+1. Press `Option+Cmd+J Cmd+L` (Mac) or `Ctrl+Alt+J Ctrl+L` (Windows/Linux) → Search → Select
 2. **Time: 5 seconds**
 
 Perfect for:

@@ -22,6 +22,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npx vsce ls` | Files that would ship in the VSIX. |
 | `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
+| `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reads from VS Code's own keybinding log what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. It exits 1 when a check fails, controls included — e.g. when VS Code binds a chord's first key itself, when a chord does not run its command, or when, with the extension, `cmd+d` / `ctrl+d` is no longer Add Selection To Next Find Match. Not part of `npm run check`. |
 | `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally. |
 
 ## Layout
@@ -47,6 +48,7 @@ handoff/                evidence from the 2026-11-28 investigation (repros, fixt
                         verified toolchain files). Delete once BACKLOG has consumed it.
 .claude/                loop skill, reviewer agent, guard hook, project settings
 scripts/loop.sh         unattended driver for the loop
+scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 ```
 
 ## Data flow
@@ -100,7 +102,12 @@ snippet)` → `editor.edit` insert at (0,0).
   field got HTTP 400 + JSON `errors` (200 + `errors` was never observed); daily problem query uses
   `questionId` (not `frontendQuestionId`).
 - `nameToSlug` mangles apostrophes (`Pascal's Triangle` → wrong slug): always prefer the API's `titleSlug`.
-- The default keybinding `cmd+d cmd+l` likely shadows VS Code's Cmd+D (see P0-11).
+- The first key of a contributed chord must be one VS Code binds to nothing: VS Code gives an extension's chord priority
+  over its own single-key binding for that key. `cmd+d cmd+l` (up to 1.0.4) so took Cmd+D (Add Selection To Next Find
+  Match) away from every editor; the default is now `alt+cmd+j cmd+l` / `ctrl+alt+j ctrl+l` (P0-11b), measured in VS Code
+  1.148.0 on macOS only. Observed once in a throwaway profile (the code was not kept): a user `keybindings.json` took the
+  old chord from `key`; the same entry with the chord only in `mac` did not take effect. Keybindings are invisible to the
+  extension API and to unit tests — only `scripts/test/keybinding.test.js` checks them.
 - `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space).
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an

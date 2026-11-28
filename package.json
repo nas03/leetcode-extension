@@ -46,8 +46,8 @@
 		"keybindings": [
 			{
 				"command": "leetcode.fetchProblem",
-				"key": "ctrl+d ctrl+l",
-				"mac": "cmd+d cmd+l",
+				"key": "ctrl+alt+j ctrl+l",
+				"mac": "alt+cmd+j cmd+l",
 				"when": "editorTextFocus"
 			}
 		]
