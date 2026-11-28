@@ -7,6 +7,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.
+- `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
+  original error as `cause`; their messages, and so what the extension shows, are unchanged.
 
 ## [1.0.4] - 2024-12-28
 

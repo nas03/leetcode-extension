@@ -4,7 +4,9 @@
     "target": "ES2020",
     "outDir": "out",
     "lib": [
-      "ES2020"
+      "ES2020",
+      // Typing for `new Error(message, { cause })` only (Node >= 16.9); not the rest of ES2022.
+      "ES2022.Error"
     ],
     "sourceMap": true,
     "rootDir": "src",

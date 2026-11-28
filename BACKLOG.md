@@ -36,13 +36,17 @@ with `Edit` + an empty `old_string`; every later iteration must do the same unti
 the `dontAsk`/`Write` gotcha in `CLAUDE.md`. Also decide whether rule 8's line budget counts npm-written lockfile churn
 and verbatim-copied fixtures (this diff: 7,696 lockfile lines, 562 copied lines, ~95 hand-written).
 
-### [ ] P0-2 · Fix the 7 lint errors → `npm run check` green `S`
+### [x] P0-2 · Fix the 7 lint errors → `npm run check` green `S`
 **Why:** The gate must be green before feature work. [executed] errors:
 `src/extension.ts:7` prefer-const (`let disposable`); `src/leetcodeCrawler.ts:125` unused `fallbackError`,
 `:164` and `:169` preserve-caught-error, `:525` prefer-const, `:595` unused `e`, `:601` prefer-const.
 **Done when:** `npm run check` exits 0; no behaviour change (unit tests unchanged and passing); 19 warnings may remain.
 **Notes:** Reproduced by P0-1 on 2026-11-28 (`npm run lint`: 7 errors / 19 warnings). Afterwards drop the "red until P0-2"
 remark from the `npm run lint` row in `CLAUDE.md`.
+**Done:** this commit — no message changed: 3× `prefer-const` → `const`; 2× unused catch binding → optional `catch {}`;
+2× `preserve-caught-error` → `{ cause: error }`, which needed `"ES2022.Error"` added to `tsconfig.json` `lib`
+(`target` stays `ES2020`). `npm run check` exit 0 (0 errors / 19 `any` warnings), `npm test` 26/26 (24 unchanged + 2 new
+`cause` tests), `npm run test:ext` 3/3 (2026-11-28).
 
 ### [ ] P0-3 · CI workflow `S`
 **Why:** No CI; a human merging `autonomy` needs a signal.
@@ -65,6 +69,9 @@ numeric branch, caches the empty result for 5 minutes. The slug fallback (`leetc
 - Search errors propagate (no empty-on-error, nothing cached on error).
 - Slug fallback removed. Unit tests cover each error class using fixtures from `handoff/repro/api-probe/responses/`.
 **Notes:** repro scripts `handoff/repro/correctness/errors.js`, `blocked.js`. Messages are user-facing → README/CHANGELOG.
+P0-2 added two tests that pin today's rethrow messages and assert `error.cause` (`leetcodeCrawler.network.test.ts`,
+"keeps a failed request as `cause`…"): change them on purpose with the new messages and keep the `cause` assertions on the
+typed errors. It also added `"ES2022.Error"` to `tsconfig.json` `lib` — keep it or replace it when typing the errors.
 
 ### [ ] P0-5 · Extract pure modules + a `fetchAndInsert` seam `M`
 **Why:** 700-line crawler class mixes network, parsing and formatting; private methods are only testable indirectly.
@@ -223,6 +230,14 @@ install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 mode
 new file, daily, hints, open-in-browser, run examples on a known-good and a known-bad solution); `npm run check`,
 `npm run test:ext`, `npm run package` all exit 0; README feature list, settings table and shortcut table match
 `package.json`; CHANGELOG `[Unreleased]` summarises everything. Any gap found → new item, not a silent fix.
+
+### [ ] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `S`
+**Why:** [read] `npm run test:ext` always runs the newest stable VS Code (`.vscode-test/` holds 1.148.0 on 2026-11-28), so
+nothing exercises the declared minimum `^1.74.0` at runtime — e.g. `Error.cause`, which P0-2 started relying on (believed
+safe on Electron 19 / Node 16.14; not verified). Review finding on P0-2.
+**Done when:** an opt-in script (e.g. `npm run test:ext:floor`) runs the same suite with `version` set to the
+`engines.vscode` floor (the switch `src/test/runTest.ts` documents), outside `npm run check` (a second ~370 MB download);
+CLAUDE.md lists it; the result is recorded here. Worth re-running after P2-3 moves the floor.
 
 ---
 

@@ -17,6 +17,16 @@ function questionListResponse(questions: RawQuestion[]) {
   return graphqlResponse({ problemsetQuestionList: { total: questions.length, questions } });
 }
 
+/** Awaits a promise that must reject and returns what it was rejected with. */
+async function rejectionOf(promise: Promise<unknown>): Promise<Error> {
+  return promise.then(
+    () => {
+      throw new Error('expected the promise to reject, but it resolved');
+    },
+    (reason: unknown) => reason as Error,
+  );
+}
+
 beforeEach(() => {
   post.mockReset();
 });
@@ -94,6 +104,28 @@ describe('fetchProblem', () => {
     await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toThrow(
       /Problem "Two Sum" \(1\) not found/,
     );
+  });
+
+  it('keeps a failed request as `cause` of the "Failed to fetch problem" error', async () => {
+    const networkError = new Error('Network Error');
+    post.mockRejectedValue(networkError);
+
+    const error = await rejectionOf(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum'));
+
+    expect(error.message).toBe('Failed to fetch problem: Network Error');
+    expect(error.cause).toBe(networkError);
+  });
+
+  it('keeps a failed request as `cause` of the "not found" error', async () => {
+    const httpError = Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } });
+    post.mockRejectedValue(httpError);
+
+    const error = await rejectionOf(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum'));
+
+    expect(error.message).toBe(
+      'Problem "Two Sum" (1) not found. Please verify the problem name matches LeetCode\'s exact title.',
+    );
+    expect(error.cause).toBe(httpError);
   });
 
   it('retries with the name-derived slug when the given slug returns nothing', async () => {

@@ -4,7 +4,7 @@ import { LeetCodeCrawler, LeetCodeProblem } from './leetcodeCrawler';
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
 
-    let disposable = vscode.commands.registerCommand('leetcode.fetchProblem', async () => {
+    const disposable = vscode.commands.registerCommand('leetcode.fetchProblem', async () => {
         const crawler = new LeetCodeCrawler();
         
         // Use QuickPick with dynamic search

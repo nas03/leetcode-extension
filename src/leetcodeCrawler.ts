@@ -122,7 +122,7 @@ export class LeetCodeCrawler {
           if (question) {
             problemSlug = fallbackSlug; // Update for logging
           }
-        } catch (fallbackError) {
+        } catch {
           // Ignore fallback error, use original error
         }
       }
@@ -163,10 +163,11 @@ export class LeetCodeCrawler {
       if (error.response?.status === 404 || error.message?.includes('not found')) {
         throw new Error(
           `Problem "${problemName}" (${problemNumber}) not found. ` +
-          `Please verify the problem name matches LeetCode's exact title.`
+          `Please verify the problem name matches LeetCode's exact title.`,
+          { cause: error }
         );
       }
-      throw new Error(`Failed to fetch problem: ${error.message}`);
+      throw new Error(`Failed to fetch problem: ${error.message}`, { cause: error });
     }
   }
 
@@ -522,7 +523,7 @@ export class LeetCodeCrawler {
         // E.g., "8" → 8, 80, 81, 82, ..., 89, 800, 801, etc.
         // E.g., "84" → 84, 840, 841, 842, etc.
         
-        let allQuestions: any[] = [];
+        const allQuestions: any[] = [];
         const seen = new Set<string>();
         
         // Calculate the range of problem numbers we need to cover
@@ -592,13 +593,13 @@ export class LeetCodeCrawler {
             // If this batch had no results, stop
             if (qs.length === 0) break;
             
-          } catch (e) {
+          } catch {
             // Continue with other positions
           }
         }
         
         // Filter to only include problems whose number STARTS WITH the prefix
-        let filtered = allQuestions.filter((q: any) => {
+        const filtered = allQuestions.filter((q: any) => {
           const numStr = q.frontendQuestionId.toString();
           return numStr.startsWith(numberPrefix!);
         });

@@ -16,7 +16,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm ci` | Install exactly from `package-lock.json` (npm is canonical; ignore `bun.lock`). |
 | `npm run compile` | `tsc -p ./` → `out/`. |
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
-| `npm run lint` | ESLint 10 flat config (red until P0-2: 7 known errors). |
+| `npm run lint` | ESLint 10 flat config. Exit 0; 19 known `no-explicit-any` warnings (API data, request filters, `catch` clauses — P0-4 removes only some). |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
 | `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
 | `npx vsce ls` | Files that would ship in the VSIX. |
