@@ -1,8 +1,10 @@
 .vscode/**
 .vscode-test/**
+.claude/**
+.github/**
 src/**
 .gitignore
-tsconfig.json
+tsconfig*.json
 **/*.map
 **/*.ts
 !out/**/*.js
@@ -12,3 +14,15 @@ node_modules/typescript/**
 .git/**
 *.vsix
 bun.lock
+
+# Development-only: autonomous-loop tooling, docs and test/lint configs never ship.
+# P0-1: switch `!out/**/*.js` to `!out/*.js` and add `out/test/**` (see handoff/toolchain/vscodeignore.final).
+CLAUDE.md
+BACKLOG.md
+HANDOFF.md
+handoff/**
+docs/**
+scripts/**
+coverage/
+vitest.config.mts
+eslint.config.mjs

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Edit(*)",
+      "Skill(iterate)",
+      "Skill(iterate *)",
+      "Agent",
+      "Bash(npm ci)",
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(npm run *)",
+      "Bash(npm install --save-dev *)",
+      "Bash(npm uninstall --save-dev *)",
+      "Bash(npm ls *)",
+      "Bash(npx tsc *)",
+      "Bash(npx vitest *)",
+      "Bash(npx eslint *)",
+      "Bash(npx vsce ls*)",
+      "Bash(npx vsce package*)",
+      "Bash(node scripts/test/*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch*)",
+      "Bash(git rev-parse *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git switch *)",
+      "Bash(git checkout -b *)",
+      "Bash(git restore *)",
+      "Bash(git rm --cached *)",
+      "Bash(git mv *)",
+      "Bash(mkdir *)",
+      "Bash(chmod +x *)"
+    ],
+    "deny": [
+      "Bash(git push*)",
+      "Bash(vsce publish*)",
+      "Bash(npx vsce publish*)",
+      "Bash(npx @vscode/vsce publish*)",
+      "Bash(bunx vsce publish*)",
+      "Bash(ovsx publish*)",
+      "Bash(npx ovsx publish*)",
+      "Bash(npm publish*)",
+      "Bash(npm run publish*)",
+      "Bash(gh pr create*)",
+      "Bash(gh release*)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/scripts/loop.sh)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-outward-actions.js\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

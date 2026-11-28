@@ -4,3 +4,10 @@ out
 .DS_Store
 *.log
 bun.lock
+.vscode-test/
+coverage/
+
+# Autonomous loop: run logs, and investigation evidence until BACKLOG P0-1 has consumed it
+.claude/loop/
+handoff/
+HANDOFF.md

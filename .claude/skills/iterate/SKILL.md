@@ -1,0 +1,124 @@
+---
+description: Run exactly one autonomous development iteration on this repo — pick the next BACKLOG.md item, build it with tests, get it independently reviewed, and commit it on the loop branch. `/iterate status` reports without changing anything.
+argument-hint: "[item-id | status]"
+disable-model-invocation: true
+---
+
+# /iterate — one bounded development iteration
+
+Arguments: `$ARGUMENTS` (empty → next item · an item id such as `P0-4` → that item · `status` → report only).
+
+You run unattended, possibly in `-p` mode with `--permission-mode dontAsk`. Nobody will answer
+questions: never ask, decide with the conventions in `CLAUDE.md` and record the decision in the
+commit body. State lives **only** in `BACKLOG.md` and git; assume no memory of earlier iterations.
+
+Hard limits: **one item** · ≤ ~400 changed lines · stay well inside the turn budget. If you are
+about to exceed a limit → park the work (step 8) and finish with `BLOCKED`.
+
+## 0. Orient
+
+1. Read `BACKLOG.md` and `CLAUDE.md` ("Autonomy rules" are binding).
+2. `git status --short`, `git branch --show-current`, `git log --oneline -10`.
+   `status` argument → skip straight to item 5 (no branch switch, no edits).
+3. Branch: work only on the loop branch (`autonomy` unless `LOOP_BRANCH` names another one in the
+   environment). If it is missing, `git switch -c autonomy` from the current HEAD; otherwise
+   `git switch autonomy`. **Never commit on `main`.**
+4. Dirty tree: if the changes match the `[~]` item → resume it. Anything else → stop with
+   `ITERATION_RESULT: BLOCKED UNKNOWN dirty working tree not created by the loop`.
+   Never delete, reset, checkout-over or stash work you did not create.
+5. `status` argument → change nothing. Print branch, HEAD, counts of Ready / In Progress /
+   Blocked / Done, the next item and the last 5 commits, then the STATUS line (step 9). Stop.
+
+## 1. Baseline gate
+
+`npm ci` if `node_modules/` is missing. Then `npm run check` (or `npm run compile` while `check`
+does not exist yet), plus `npm run test:ext` when that script exists.
+Red on a clean tree → this iteration's item is "restore green": fix forward. **Never delete,
+skip or weaken a test to get green.**
+
+## 2. Select exactly one item
+
+The explicit item id wins; else the first `### [~]`; else the first `### [ ]` in file order.
+Skip `[!]` items. None left → `ITERATION_RESULT: NOTHING_TO_DO`.
+Too big (size `L`, or you estimate > ~300 changed lines or > ~8 files) → split it **in place** into
+ordered slices `P0-7a`, `P0-7b`… each with its own **Done when:**, then take the first slice.
+
+## 3. Claim
+
+Change the item's checkbox to `[~]` in `BACKLOG.md` (it is committed with the work in step 8).
+
+## 4. Build
+
+- Read the item's **Why / Done when / Notes** and the code they point at. Evidence for many items
+  lives in `handoff/` (repro scripts, fixtures, live API captures) — use it, cite it.
+- Tests first for logic: write the failing unit test in `src/test/unit/`, see it fail, then fix.
+- Unit tests never touch the live network: `vi.mock('axios', …)` or the injected transport.
+- Smallest clean change. No drive-by refactors, no reformatting of untouched code.
+- New devDependencies are fine; **new runtime dependencies are not** (record as a backlog item).
+- A `KNOWN QUIRK (pinned, not endorsed)` test is flipped deliberately when its defect is fixed.
+- Protected paths (`.vscode/**`, `.claude/**`, `.git/**`) cannot be written in unattended mode:
+  write the exact proposed change into the item's Notes and mark it `needs human`.
+
+## 5. Gate
+
+All must hold before review: `npm run check` exits 0 · `npm run test:ext` exits 0 (when present) ·
+when `package.json`, `.vscodeignore` or files at the repo root changed: `npx vsce ls` lists no
+test/dev/loop files · user-facing behaviour has evidence (a test through the command seam, or the
+exact output you observed).
+
+## 6. Independent review
+
+Launch the `loop-reviewer` subagent (fallback: `general-purpose` with the same brief). Give it the
+item id, its **Done when:** text, the list of changed files, and `git diff` of the work (plus the
+full text of new files). Ask it to try to break the change. Then:
+- fix every confirmed **must-fix** finding and re-run the gate (step 5);
+- a disagreement you can justify with evidence → note it in the commit body;
+- valid but out-of-scope findings → new backlog items, not more code now.
+
+## 7. Bookkeeping (same commit)
+
+- `BACKLOG.md`: item → `[x]` and append `**Done:** <short-sha-of-this-commit-or "this commit"> — <summary> (YYYY-MM-DD)`.
+  Discoveries → new items in the right priority section with Why / Done when.
+  More than 10 `[x]` items → delete the oldest Done items until 5 remain.
+- `CHANGELOG.md` → under `## [Unreleased]` (create it above the newest version if missing).
+- `README.md` when user-facing behaviour changed.
+- `CLAUDE.md` only when a durable fact changed. **Never weaken or remove "Autonomy rules".**
+
+## 8. Commit or park
+
+**Green + reviewed** → `git add <specific files>` (never `git add -A` here) →
+`git commit` with a Conventional Commit subject that names the item, e.g.
+`fix(fetch): honest error messages (P0-4)`, and a body:
+
+```
+What: …
+Verified: <commands run and their results>
+Review: <reviewer verdict, what was fixed, what was deferred>
+Follow-ups: <new backlog ids or "none">
+Next: <next Ready item id>
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+```
+
+**No push. No tag. No version bump. No publish.**
+
+**Blocked** (2 genuine attempts failed, or the blocker is outside the repo: network, credentials,
+a human decision, a protected path):
+1. If there is WIP: `git switch -c wip/<item-id>` → `git add -A` → `git commit -m "wip(<item-id>): <state>"`
+   → `git switch autonomy`. **Never `git stash`** (the stash is shared across worktrees).
+2. In `BACKLOG.md` mark the item `[!]`, add `**Blocked:** <reason> — unblocked when <condition>`,
+   `**Attempts:** <n>` and the WIP branch name.
+3. Commit only `BACKLOG.md`: `chore(loop): block <item-id> — <reason>`.
+
+An item with `**Attempts:** 2` stays Blocked and is skipped by later iterations.
+
+## 9. Finish
+
+Final message ≤ 12 lines. The **last line** is exactly one of:
+
+```
+ITERATION_RESULT: DONE <item-id> <commit-sha> <one-line summary>
+ITERATION_RESULT: BLOCKED <item-id> <reason>
+ITERATION_RESULT: NOTHING_TO_DO
+ITERATION_RESULT: STATUS <n> ready, <n> blocked, next <item-id|none>
+```
