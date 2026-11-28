@@ -263,7 +263,7 @@ current directory is; the docs say "default keybindings" and separate what is as
 Withdrawn by the reviewer: "`key` cannot be measured on this machine" is right — on macOS VS Code reads `mac` — so that half
 needs a Windows or Linux run (INFRA-1). The remaining findings → INFRA-2.
 
-### [ ] P0-11b · Default chord off Cmd+D / Ctrl+D `S`
+### [x] P0-11b · Default chord off Cmd+D / Ctrl+D `S`
 **Why:** Second slice. P0-11a confirmed that, with VS Code's default keybindings, the default chord takes Add Selection To
 Next Find Match away from every editor for as long as this extension is installed (Cmd+D measured; the Windows/Linux default
 for Ctrl+D is the same command, not measured here).
@@ -280,6 +280,28 @@ are free in VS Code but belong to macOS (hide, hide others, minimize). The Windo
 here — see INFRA-1. The probe has no control for its third outcome, "bound to nothing" (review of P0-11a): add one in this
 change — a key that VS Code's default keybindings do not use and that is not the new chord's first key, such as `alt+l` on
 macOS, or the control would only repeat the flipped check — so that the outcome this item relies on is seen, not just parsed.
+**Done:** this commit — the default chord is `alt+cmd+j cmd+l` (Mac) / `ctrl+alt+j ctrl+l` (Windows/Linux). Measured in VS Code
+1.148.0 on macOS, `node scripts/test/keybinding.test.js` (7 checks, exit 0): without the extension `alt+cmd+j` is bound to nothing;
+with it, `cmd+d` runs `editor.action.addSelectionToNextFindMatch` again, and `alt+cmd+j cmd+l` starts a chord and runs
+`leetcode.fetchProblem` with its QuickPick open. The pinned `KNOWN QUIRK` check is now that requirement. Against the old chord it
+read `FAIL … cmd+d runs editor.action.addSelectionToNextFindMatch` while the new control already read `alt+l is bound to nothing`.
+One check was added beyond "Done when": with the extension, `cmd+d` / `ctrl+d` must still be Add Selection To Next Find Match —
+the defect as a user sees it; before the move it read `cmd+d waits for the rest of the chord`. README: the shortcut table, the
+line in "Why This Extension?" (it still showed the 1.0.1 chord) and how to get the old chord back; CHANGELOG: "Changed". That user
+keybinding was tried once, in a throwaway profile (code not kept): `{ "key": "cmd+d cmd+l", "command": "leetcode.fetchProblem",
+"when": "editorTextFocus" }` gives `cmd+d` → "waits for the rest of the chord" (status bar confirms), `cmd+l` → `leetcode.fetchProblem`,
+and `cmd+d` is no longer Add Selection To Next Find Match. The same entry with the chord in `mac` and `ctrl+d ctrl+l` in `key`
+changed nothing on macOS. `npm run check` exit 0 (0 errors / 2 warnings, 99/99), `npm run test:ext` 3/3, `npx vsce ls` = the 8 project files (those of
+P0-1 plus `out/leetcodeApi.js`) + the axios tree, unchanged (2026-11-29).
+**Review (loop-reviewer): APPROVE.** It re-ran the probe (same 7 lines), the gate and `npx vsce ls` itself. Fixed, all
+should-fix: the README now says the Windows/Linux key and recipe line were not measured; INFRA-1's stale `ctrl+d` is
+corrected; the CLAUDE.md row no longer presents two exit conditions as the only ones, and the user-keybinding gotcha is marked
+as observed once; both Cmd+D checks also require that no chord started. Deferred to INFRA-3: the first key is measured in one
+focused plaintext editor only.
+**Needs human (final approval of the chord):** proposed Mac `alt+cmd+j cmd+l` (first key measured free) and Windows/Linux
+`ctrl+alt+j ctrl+l`. The Windows/Linux half is only the mirror of the measured Mac key: it was neither measured nor read from
+VS Code's keybindings (the probe cannot run those platforms here and the bundle was not searchable under the allowlist) — INFRA-1
+measures it. Also not measured: keyboard layouts that use Ctrl+Alt as AltGr, and Cursor, which the README names.
 
 ### [ ] P0-12 · Hygiene and docs `S`
 **Why:** `bun.lock` is tracked though ignored and stale (`bun install --frozen-lockfile` fails); README says
@@ -293,6 +315,7 @@ A test launch config for `.vscode/launch.json` is written into this item as **ne
 defaults — review finding on P0-1).
 Messages are hardcoded in TypeScript although CLAUDE.md routes user-facing strings through `contributes` (review of P0-4b):
 adopt that rule or drop it.
+**Notes:** P0-11b already made the README name one default shortcut (the table and the line that still showed `Cmd+L Cmd+E`).
 
 ---
 
@@ -442,9 +465,12 @@ quick succession queue runs that cancel nothing.
 `package.json` (Windows/Linux) is what most users press. CI already has a display for `npm run test:ext`.
 **Done when:** `.github/workflows/ci.yml` runs `xvfb-run -a node scripts/test/keybinding.test.js` after the extension tests;
 `src/test/unit/ciWorkflow.test.ts` covers the step; the CI row in CLAUDE.md mentions it.
-**Notes:** From P0-11a. P2-7 edits the same workflow file — do this there or after it. Also press the `key` half's first key
-(`ctrl+d`) once on macOS with the extension and record what it does: that VS Code reads `mac` and ignores `key` there is
-documented behaviour, not a measurement (review of P0-11a).
+**Notes:** From P0-11a. P2-7 edits the same workflow file — do this there or after it. Also press the first key of the `key` half
+(it was `ctrl+d` when this was written and is `ctrl+alt+j` since P0-11b) once on macOS with the extension
+and record what it does: that VS Code reads `mac` and ignores `key` there is documented behaviour, not a measurement
+(review of P0-11a).
+From P0-11b: nothing the probe presses is measured off macOS — the controls `ctrl+d`, `ctrl+k` and `alt+l`, and `ctrl+alt+j`,
+the first key of the Windows/Linux chord. The probe exits 1 if one of them turns out bound on Linux.
 
 ### [ ] INFRA-2 · Keybinding probe: no hang, no leak, no weak pass `S`
 **Why:** Should-fix findings of the P0-11a review on `scripts/test/keybinding.test.js`, left out for that item's line budget.
@@ -461,6 +487,13 @@ documented behaviour, not a measurement (review of P0-11a).
 **Notes:** Before anyone runs the probe on Windows (INFRA-1 covers Linux only): `child.kill('SIGTERM')` ends the main process
 alone and the profile is deleted right after it, so helper processes still holding files would make `close()` throw after all
 checks passed.
+
+### [ ] INFRA-3 · Keybinding probe: the first key in more editor contexts `S`
+**Why:** Review finding on P0-11b. The README says the new first key is one that "VS Code does not use in an editor, so nothing
+of VS Code's is switched off", but the probe measures that in one focused plaintext editor. Whether a default binding with a
+narrower `when` clause (suggest or find widget open, snippet mode, another language) uses that key was not looked for.
+**Done when:** the probe presses each chord's first key with the suggest widget and the find widget open, in snippet mode and
+in a Python file, and expects "bound to nothing" each time; a context in which VS Code binds the key fails the probe.
 
 ---
 

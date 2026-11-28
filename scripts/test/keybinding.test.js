@@ -11,7 +11,14 @@
 // How: the instance is driven over the DevTools protocol (a port on 127.0.0.1 that lives as long
 // as that instance, whose profile and folders are temporary). After switching on VS Code's own
 // "Toggle Keyboard Shortcuts Troubleshooting" log, each key is sent as a key press and read back
-// from that log: the command VS Code matched for it, or that it waits for the rest of a chord.
+// from that log: the command VS Code matched for it, that it waits for the rest of a chord, or that
+// it binds the key to nothing.
+//
+// It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing, and, with
+// the extension, each chord runs its command and Cmd+D / Ctrl+D is still VS Code's own Add Selection To Next Find Match.
+// VS Code gives an extension's chord priority over its own binding for the same first key, so a first key it binds
+// itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
+//
 // The wording of that log and VS Code's internal element names are not a stable interface: when
 // a new VS Code changes them, this fails (its controls, with an error message) — it never passes.
 'use strict';
@@ -294,18 +301,19 @@ async function main() {
 
   let app = await launch(executable, version, null);
   try {
-    // Controls: without them the checks below could pass because the probe sees nothing at all.
+    // Controls: without them the checks below could pass because the probe sees nothing at all. Each is a key whose
+    // outcome does not depend on this extension: it runs a command, it starts a chord, or VS Code binds it to nothing.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
-    check(single.command === 'editor.action.addSelectionToNextFindMatch', 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`);
+    check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`);
     const chord = await app.resolve(MAC ? ['cmd', 'k'] : ['ctrl', 'k']);
     check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}, and the status bar says so`);
-    for (const { keys } of chords) {
+    const unbound = await app.resolve(['alt', 'l']); // free on macOS (1.148.0); not yet measured on Windows and Linux
+    check(unbound.command === null && !unbound.chord, 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`);
+    for (const { command, keys } of chords) {
       const first = await app.resolve(keys[0]);
-      // KNOWN QUIRK (pinned, not endorsed): the first key of the default chord is a built-in editor shortcut, and VS Code
-      // gives the extension's chord priority over it: with this extension installed that shortcut no longer works.
-      // Only the first half is asserted here; the run with the extension pins the second ("starts with a chord").
-      // P0-11b moves the chord.
-      check(first.command !== null && !first.chord, `KNOWN QUIRK (pinned, not endorsed): ${first.label} is a built-in shortcut that the default chord takes away`, `${first.label} ${outcome(first)}`);
+      // A first key that VS Code binds itself no longer runs VS Code's command while the extension is installed.
+      const free = first.command === null && !first.chord;
+      check(free, `${first.label}, the first key of ${command}, is bound to nothing in VS Code`, `${first.label} ${outcome(first)}${free ? '' : ': with the extension installed, that no longer works'}`);
     }
   } finally {
     await app.close();
@@ -313,6 +321,9 @@ async function main() {
 
   app = await launch(executable, version, REPO);
   try {
+    // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
+    const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
+    check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`);
     for (const { command, keys } of chords) {
       const label = keys.map((key) => key.join('+')).join(' ');
       const results = [];
