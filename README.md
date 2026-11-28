@@ -214,11 +214,18 @@ display.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>Problem not found</strong></summary>
+<summary><strong>A problem cannot be fetched</strong></summary>
 
-- Verify the problem number exists on LeetCode
-- Check your internet connection
-- Premium-only problems may not be accessible
+The error message names the cause:
+
+| The message contains | Cause | What to do |
+|-------------------------|-------|------------|
+| `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title |
+| `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
+| `"…" (…) has no Python3 starter code` | LeetCode has no Python3 code for it (database and Pandas problems); when it offers other languages, the message lists them | This extension inserts Python3 only |
+| `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
+| `LeetCode refused the request`, `LeetCode did not return data` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
+| `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 
 </details>
 

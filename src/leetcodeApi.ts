@@ -28,7 +28,7 @@ export type LeetCodeErrorKind =
 	| 'network'       // the request could not reach LeetCode
 	| 'timeout'       // LeetCode did not answer in time
 	| 'rate-limited'  // HTTP 429
-	| 'blocked'       // LeetCode answered with an HTTP error or without data (e.g. an HTML page)
+	| 'blocked'       // LeetCode answered with an HTTP error, without usable data (e.g. an HTML page) or in an unexpected shape
 	| 'graphql';      // LeetCode rejected the query (GraphQL `errors`)
 
 /** The typed error every failure is reported as. `cause` keeps the underlying error. */

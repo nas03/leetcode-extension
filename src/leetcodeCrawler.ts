@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { axiosTransport, CodeSnippet, LeetCodeError, QuestionData, responseData, transportError, Transport } from './leetcodeApi';
 
 export interface LeetCodeProblem {
   title: string;
@@ -20,6 +21,30 @@ interface CacheEntry<T> {
   timestamp: number;
 }
 
+/** True for an entry of `codeSnippets`: an object with string `lang`, `langSlug` and `code`. */
+function isSnippet(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { lang, langSlug, code } = value as CodeSnippet;
+  return [lang, langSlug, code].every(field => typeof field === 'string');
+}
+
+/**
+ * True for a `question` as LeetCode sends it: strings `questionId`, `title` and `difficulty`, a `content`
+ * that is a string or null (null for Premium-only problems), and `codeSnippets` null or a list of snippets.
+ * Anything else is a shape the extension must not read.
+ */
+function hasLeetCodeShape(question: unknown): boolean {
+  if (typeof question !== 'object' || question === null) {
+    return false;
+  }
+  const { questionId, title, difficulty, content, codeSnippets } = question as Record<string, unknown>;
+  const snippets = codeSnippets === null || (Array.isArray(codeSnippets) && codeSnippets.every(isSnippet));
+  return [questionId, title, difficulty].every(field => typeof field === 'string')
+    && (typeof content === 'string' || content === null) && snippets;
+}
+
 export class LeetCodeCrawler {
   private readonly graphqlUrl = 'https://leetcode.com/graphql/';
   
@@ -27,6 +52,12 @@ export class LeetCodeCrawler {
   private searchCache: Map<string, CacheEntry<LeetCodeProblemInfo[]>> = new Map();
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
+  private readonly transport: Transport;
+
+  /** `transport` sends the request of `fetchProblem` (axios unless a test injects a fake one); `searchProblems` still calls axios itself. */
+  constructor({ transport = axiosTransport }: { transport?: Transport } = {}) {
+    this.transport = transport;
+  }
 
   /**
    * Check if cache entry is still valid
@@ -45,10 +76,24 @@ export class LeetCodeCrawler {
   }
 
   /**
+   * Send a GraphQL query and resolve with its `data` object. Rejects with a LeetCodeError for
+   * every failure, so a failed request is never mistaken for a missing problem.
+   */
+  private async request<T extends object>(query: string, variables: Record<string, unknown>): Promise<T> {
+    try {
+      return responseData<T>(await this.transport(query, variables));
+    } catch (error) {
+      throw transportError(error);
+    }
+  }
+
+  /**
    * Fetch problem details from LeetCode using problem number and name
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
+   * @throws LeetCodeError For every failure: not-found, paid-only, no-snippet, or a failed request
+   *   (network, timeout, rate-limited, blocked, graphql)
    */
   async fetchProblem(problemNumber: number, problemName: string, titleSlug?: string): Promise<LeetCodeProblem> {
     // Use provided titleSlug if available, otherwise convert problem name to slug format
@@ -83,92 +128,49 @@ export class LeetCodeCrawler {
       }
     `;
 
-    try {
-      let response = await axios.post(
-        this.graphqlUrl,
-        {
-          query: query,
-          variables: { titleSlug: problemSlug }
-        },
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'User-Agent': 'Mozilla/5.0'
-          }
-        }
-      );
-
-      let question = response.data.data?.question;
-      
-      // If the provided titleSlug didn't work and we have a fallback, try it
-      if (!question && titleSlug && titleSlug !== this.nameToSlug(problemName)) {
-        // Try with the converted slug as fallback
-        const fallbackSlug = this.nameToSlug(problemName);
-        try {
-          response = await axios.post(
-            this.graphqlUrl,
-            {
-              query: query,
-              variables: { titleSlug: fallbackSlug }
-            },
-            {
-              headers: {
-                'Content-Type': 'application/json',
-                'User-Agent': 'Mozilla/5.0'
-              }
-            }
-          );
-          question = response.data.data?.question;
-          if (question) {
-            problemSlug = fallbackSlug; // Update for logging
-          }
-        } catch {
-          // Ignore fallback error, use original error
-        }
-      }
-      
-      if (!question) {
-        throw new Error(`Problem not found: ${problemName} (${problemNumber}) with slug: ${problemSlug}`);
-      }
-
-      // Find Python3 code snippet
-      const pythonSnippet = question.codeSnippets?.find(
-        (snippet: any) => snippet.langSlug === 'python3' || snippet.lang === 'Python3'
-      );
-
-      if (!pythonSnippet) {
-        throw new Error(`Python3 code snippet not found for problem: ${problemName}`);
-      }
-
-      // Clean HTML content and convert to plain text/markdown
-      const description = this.cleanHtmlContent(question.content);
-      
-      // Uncomment class definitions (TreeNode, ListNode, etc.)
-      const processedCode = this.uncommentClassDefinitions(pythonSnippet.code);
-
-      const result: LeetCodeProblem = {
-        title: question.title,
-        description: description,
-        difficulty: question.difficulty,
-        codeSnippet: processedCode,
-        problemNumber: parseInt(question.questionId) || problemNumber
-      };
-
-      // Store in cache
-      this.problemCache.set(cacheKey, { data: result, timestamp: Date.now() });
-      
-      return result;
-    } catch (error: any) {
-      // If slug-based search fails, try alternative approach
-      if (error.response?.status === 404 || error.message?.includes('not found')) {
-        throw new Error(
-          `Problem "${problemName}" (${problemNumber}) not found. ` +
-          `Please verify the problem name matches LeetCode's exact title.`,
-          { cause: error }
-        );
-      }
-      throw new Error(`Failed to fetch problem: ${error.message}`, { cause: error });
+    const data = await this.request<QuestionData>(query, { titleSlug: problemSlug });
+    const question = data.question;
+    if (!question) {
+      throw new LeetCodeError('not-found', `LeetCode has no problem "${problemName}" (${problemNumber}). It may have been removed or renamed.`);
     }
+    // Reading an answer of another shape would crash, or insert "undefined" into the file
+    if (!hasLeetCodeShape(question)) {
+      throw new LeetCodeError('blocked', `LeetCode's answer for "${problemName}" (${problemNumber}) has an unexpected shape — the extension may need an update.`);
+    }
+    const { content, codeSnippets } = question;
+    if (content === null) {
+      // LeetCode serves the description of Premium-only problems to subscribers only
+      throw new LeetCodeError('paid-only', `"${question.title}" (${question.questionId}) is a LeetCode Premium problem: its description is only available to subscribers.`);
+    }
+
+    // Find Python3 code snippet
+    const snippets = codeSnippets ?? [];
+    const pythonSnippet = snippets.find(snippet => snippet.langSlug === 'python3' || snippet.lang === 'Python3');
+
+    if (!pythonSnippet) {
+      const languages = snippets.map(snippet => snippet.lang).join(', ');
+      const offered = languages ? ` (it offers: ${languages})` : '';
+      throw new LeetCodeError('no-snippet', `"${question.title}" (${question.questionId}) has no Python3 starter code on LeetCode${offered}. This extension inserts Python3 only.`);
+    }
+
+    // Clean HTML content and convert to plain text/markdown
+    const description = this.cleanHtmlContent(content);
+
+    // Uncomment class definitions (TreeNode, ListNode, etc.)
+    const processedCode = this.uncommentClassDefinitions(pythonSnippet.code);
+
+    const result: LeetCodeProblem = {
+      title: question.title,
+      description: description,
+      difficulty: question.difficulty,
+      codeSnippet: processedCode,
+      problemNumber: parseInt(question.questionId) || problemNumber
+    };
+
+    // Store in cache
+    this.problemCache.set(cacheKey, { data: result, timestamp: Date.now() });
+
+    return result;
   }
 
   /**

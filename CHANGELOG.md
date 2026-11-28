@@ -8,13 +8,24 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
-  original error as `cause`; their messages, and so what the extension shows, are unchanged.
+  original error as `cause` (since "Fixed" below, `fetchProblem` throws typed errors instead).
 - Added continuous integration (`.github/workflows/ci.yml`): every push and pull request runs `npm ci`,
   `npm run check` and the extension tests on Node 22 and 24. A unit test checks the workflow file,
   because GitHub Actions cannot be run locally.
 - Added `src/leetcodeApi.ts`, the HTTP seam for LeetCode's GraphQL API: an injectable transport and a typed
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
-  rate limit, block, GraphQL error). Nothing uses it yet, so the extension's behaviour is unchanged.
+  rate limit, block, GraphQL error). `fetchProblem` reports these errors: see "Fixed".
+
+### Fixed
+- A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
+  Premium-only (LeetCode's answer to it was reported as "not found"), it has no Python3 starter code (the message lists
+  the languages LeetCode offers, when there are any), LeetCode could not be reached or did not answer, LeetCode
+  rate-limited or refused the request, or LeetCode's API answered with an error or in an unknown shape.
+  See "Troubleshooting" in the README.
+
+### Removed
+- The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,
+  so the retry could only delay the real error.
 
 ## [1.0.4] - 2024-12-28
 

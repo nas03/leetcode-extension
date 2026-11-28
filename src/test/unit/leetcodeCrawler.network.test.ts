@@ -1,10 +1,19 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { graphqlResponse, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
+// Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
+//   handoff/repro/api-probe/responses/r07-details-paid-missing-ranges.json (HTTP 200)
+//   handoff/repro/api-probe/responses/r10-daily.json (HTTP 400)
+//   handoff/repro/text-pipeline/live/combine-two-tables.json
+import paidOnlyResponse from './responses/r07-details-paid-missing-ranges.json';
+import graphqlErrorsResponse from './responses/r10-daily.json';
+import sqlProblemResponse from './responses/combine-two-tables.json';
+
 // axios is a CommonJS package consumed via a default import. Vitest replaces
-// the module for every importer (including src/leetcodeCrawler.ts) and the
+// the module for every importer (including src/leetcodeApi.ts) and the
 // factory must expose the same `default` shape the product code relies on.
 vi.mock('axios', () => ({
   default: { post: vi.fn() },
@@ -12,6 +21,17 @@ vi.mock('axios', () => ({
 
 const post = vi.mocked(axios.post);
 const GRAPHQL_URL = 'https://leetcode.com/graphql/';
+
+/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
+function httpError(status: number, data?: unknown): Error {
+  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+}
+
+/**
+ * Opening of the 83 KB HTML page LeetCode sent for a malformed query, as HTTP 499
+ * (handoff/repro/api-probe/responses/r13-malformed.txt: Django's "403 Forbidden — CSRF verification failed").
+ */
+const csrfPage = '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta http-equiv="content-type" content="text/html; charset=utf-8">';
 
 function questionListResponse(questions: RawQuestion[]) {
   return graphqlResponse({ problemsetQuestionList: { total: questions.length, questions } });
@@ -86,59 +106,119 @@ describe('fetchProblem', () => {
     expect(problem.problemNumber).toBe(94);
   });
 
-  it('rejects with a "not found" error when the question is null', async () => {
+  it('rejects with a typed "not found" error when the question is null', async () => {
     post.mockResolvedValue(graphqlResponse({ question: null }));
 
-    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toThrow(
-      /Problem "Two Sum" \(1\) not found/,
-    );
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
+      kind: 'not-found',
+      message: 'LeetCode has no problem "Two Sum" (1). It may have been removed or renamed.',
+    });
   });
 
-  it('rejects when there is no python3 snippet', async () => {
+  it('rejects with a typed "paid-only" error instead of "not found" (captured response, problem 163)', async () => {
+    // LeetCode answers HTTP 200 with `content: null, codeSnippets: null` for a Premium-only problem.
+    post.mockResolvedValue({ data: paidOnlyResponse });
+
+    await expect(new LeetCodeCrawler().fetchProblem(163, 'Missing Ranges', 'missing-ranges')).rejects.toMatchObject({
+      kind: 'paid-only',
+      message: '"Missing Ranges" (163) is a LeetCode Premium problem: its description is only available to subscribers.',
+    });
+  });
+
+  it('rejects with a typed "no snippet" error when there is no python3 snippet', async () => {
     post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, codeSnippets: [] } }));
 
-    // KNOWN QUIRK (pinned, not endorsed): fetchProblem raises
-    // "Python3 code snippet not found for problem: ..." but its catch block
-    // rewrites any message containing "not found" into the generic
-    // "Problem ... not found" message, hiding the real cause.
-    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toThrow(
-      /Problem "Two Sum" \(1\) not found/,
-    );
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
+      kind: 'no-snippet',
+      message: '"Two Sum" (1) has no Python3 starter code on LeetCode. This extension inserts Python3 only.',
+    });
   });
 
-  it('keeps a failed request as `cause` of the "Failed to fetch problem" error', async () => {
-    const networkError = new Error('Network Error');
-    post.mockRejectedValue(networkError);
+  it('lists the languages LeetCode does offer for a problem without python3 (captured SQL problem 175)', async () => {
+    post.mockResolvedValue({ data: sqlProblemResponse });
+
+    await expect(new LeetCodeCrawler().fetchProblem(175, 'Combine Two Tables', 'combine-two-tables')).rejects.toMatchObject({
+      kind: 'no-snippet',
+      message: '"Combine Two Tables" (175) has no Python3 starter code on LeetCode (it offers: MySQL, MS SQL Server, PostgreSQL, Oracle, Pandas). This extension inserts Python3 only.',
+    });
+  });
+
+  // Which message a kind carries is pinned by leetcodeApi.test.ts. Here only the class matters:
+  // a failed request must reject as a typed error and keep the request error as `cause`
+  it.each([
+    ['a network failure', new Error('Network Error'), 'network'],
+    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout'],
+    ['HTTP 404', httpError(404), 'blocked'],
+    ['HTTP 429', httpError(429), 'rate-limited'],
+    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked'],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql'],
+  ])('rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind) => {
+    post.mockRejectedValue(rejection);
 
     const error = await rejectionOf(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum'));
 
-    expect(error.message).toBe('Failed to fetch problem: Network Error');
-    expect(error.cause).toBe(networkError);
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind });
+    expect(error.cause).toBe(rejection);
   });
 
-  it('keeps a failed request as `cause` of the "not found" error', async () => {
-    const httpError = Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } });
-    post.mockRejectedValue(httpError);
+  it('reports GraphQL `errors` served with HTTP 200 (captured body) instead of "not found"', async () => {
+    post.mockResolvedValue({ data: graphqlErrorsResponse });
+
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
+      kind: 'graphql',
+      message: expect.stringContaining('LeetCode rejected the query — the extension may need an update.'),
+    });
+  });
+
+  it.each([
+    ['an HTML page', csrfPage],
+    ['no data', {}],
+  ])('reports %s served with HTTP 200 as a blocked response', async (_, body) => {
+    post.mockResolvedValue({ data: body });
+
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
+      kind: 'blocked',
+    });
+  });
+
+  it('does not retry with a name-derived slug when the given slug returns nothing', async () => {
+    post.mockResolvedValue(graphqlResponse({ question: null }));
+
+    await expect(new LeetCodeCrawler().fetchProblem(118, "Pascal's Triangle", 'pascals-triangle')).rejects.toMatchObject({
+      kind: 'not-found',
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  // Reading such an answer used to crash (`[null]` is not a snippet) or insert "undefined" into the file
+  it.each([
+    ['no description', { content: undefined }],
+    ['no title', { title: undefined }],
+    ['a snippet list that is not a list', { codeSnippets: {} }],
+    ['a snippet that is not an object', { codeSnippets: [null] }],
+    ['a snippet without code', { codeSnippets: [{ lang: 'Python3', langSlug: 'python3' }] }],
+  ])('rejects with a typed "blocked" error for an unexpected shape: %s', async (_, override) => {
+    post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, ...override } }));
 
     const error = await rejectionOf(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum'));
 
-    expect(error.message).toBe(
-      'Problem "Two Sum" (1) not found. Please verify the problem name matches LeetCode\'s exact title.',
-    );
-    expect(error.cause).toBe(httpError);
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: 'LeetCode\'s answer for "Two Sum" (1) has an unexpected shape — the extension may need an update.',
+    });
   });
 
-  it('retries with the name-derived slug when the given slug returns nothing', async () => {
-    post
-      .mockResolvedValueOnce(graphqlResponse({ question: null }))
-      .mockResolvedValueOnce(graphqlResponse({ question: twoSumQuestion }));
+  it('sends its request through an injected transport instead of axios', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: twoSumQuestion }).data);
 
-    const problem = await new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'wrong-slug');
+    const problem = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
 
+    expect(post).not.toHaveBeenCalled();
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport.mock.calls[0][1]).toEqual({ titleSlug: 'two-sum' });
     expect(problem.title).toBe('Two Sum');
-    expect(post).toHaveBeenCalledTimes(2);
-    const retry = post.mock.calls[1][1] as { variables: { titleSlug: string } };
-    expect(retry.variables.titleSlug).toBe('two-sum');
   });
 
   it('serves a repeated fetch from cache without touching the network', async () => {

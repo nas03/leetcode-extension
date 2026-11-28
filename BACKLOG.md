@@ -106,7 +106,7 @@ P0-4b, P0-4c and P1-14.
 **Needs human:** rule 8's line budget has no agreed measure. Counted raw (added + removed) it forced three slices where one
 would do: deleting `fetchProblem`'s `try/catch` alone costs ≈125 lines and the bookkeeping ≈50.
 
-### [ ] P0-4b · `fetchProblem` through the seam: honest errors `M`
+### [x] P0-4b · `fetchProblem` through the seam: honest errors `M`
 **Why:** Second slice. `fetchProblem` still hides the cause of every failure behind one message and still retries with a
 name-derived slug (`leetcodeCrawler.ts:103–128`, dead weight since the QuickPick always passes LeetCode's `titleSlug`).
 **Done when:**
@@ -117,22 +117,21 @@ name-derived slug (`leetcodeCrawler.ts:103–128`, dead weight since the QuickPi
 - Slug fallback removed. Unit tests cover each error class with responses captured from LeetCode (`r07`, `r10`, SQL 175,
   an excerpt of the 499 HTML page).
 **Notes:** Messages are user-facing → README Troubleshooting and CHANGELOG; also update the `npm run lint` row in CLAUDE.md
-(19 → 2 warnings). P0-2 added two tests that pin the old rethrow messages and assert `error.cause`: change them on purpose
+(19 → 17 warnings). P0-2 added two tests that pin the old rethrow messages and assert `error.cause`: change them on purpose
 and keep the `cause` assertions. `"ES2022.Error"` in `tsconfig.json` `lib` stays (the typed errors use `Error` `cause`).
-**WIP, finished but unreviewed:** branch `wip/P0-4b` (commit `8a4afc4`) holds the whole slice, green on 2026-11-28
-(`npm run check` 62/62, `npm run test:ext` 3/3) before P0-4 was split a second time. Resume with
-`git restore --source=wip/P0-4b -- src/leetcodeCrawler.ts src/test/unit/leetcodeCrawler.network.test.ts src/test/unit/responses`,
-then gate and review as usual. Its transport-level table duplicates what `leetcodeApi.test.ts` covers since P0-4a — one
-row is enough. Do not restore its `BACKLOG.md`. Delete the branch once P0-4b is committed.
-**From the review of P0-4a, for this slice:** the WIP predates that review's fixes (429 before the body, 5xx = outage,
-"usually temporary", a thrown string kept as detail) — re-derive its table's expected messages from `leetcodeApi.test.ts`.
-`codeSnippets` elements are not validated (`[null]` → a TypeError that is not a `LeetCodeError`); a missing `content` is
-reported as `graphql` ("LeetCode rejected the query") although it is a shape surprise — use `blocked`; delete the
-then-dead `graphqlUrl` field of the crawler.
-**Second review pass on P0-4a: APPROVE.** Left for this slice too: `Number.isFinite(response.status)` (a NaN status would
-print "HTTP NaN"; unreachable with axios); map HTTP 408 to `timeout`; a 4xx with a non-JSON body (the 499 CSRF page means
-the query itself is malformed) should not say "usually temporary"; ignore a 2xx `status` on a rejection; if cancellation is
-ever added, a `CanceledError` must not read "Check your internet connection".
+**Done:** this commit — resumed from `wip/P0-4b` (branch deleted). `fetchProblem` sends one request through
+`new LeetCodeCrawler({ transport })`, the slug fallback is gone, and it rejects with a `LeetCodeError` and nothing else:
+`not-found`, `paid-only`, `no-snippet` with the languages LeetCode offers, or the request's `network` / `timeout` /
+`rate-limited` / `blocked` / `graphql`; an answer of another shape (no `content`, `codeSnippets: [null]`, a snippet
+without `code`, no `title`) is `blocked` instead of a TypeError or "undefined" in the file. Captured answers used: `r07`
+(problem 163: the old code reported it as "not found"; the crash described under P0-4a needs `content: null` beside a python3
+snippet), `r10`, SQL 175, an excerpt of the 499 page; all copied byte for byte. `npm run check` exit 0 (0 errors / 17
+warnings, 80/80), `npm run test:ext` 3/3, `npx vsce ls` unchanged; with the shape guard disabled exactly its 5 specs
+fail (2026-11-28). Decision: the seam-level leftovers of the two P0-4a reviews are parked as P0-4d, not folded in here.
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed:** "Premium-only used to crash" was wrong for the captured answer (see
+above) — CHANGELOG, here and a test title corrected; README: "starts with" → "contains" (the toast has an `Error: ` prefix
+and the shape message is a suffix) and a no-snippet answer without snippets lists no languages. Deferred: Symbol `message`
+→ P0-4d; real-capture happy path → P2-4; nls → P0-12. Second pass: APPROVE.
 
 ### [ ] P0-4c · Search errors propagate `M`
 **Why:** Third slice. [executed] `searchProblems` returns `[]` on **any** error — network, 429, GraphQL `errors` — which
@@ -148,7 +147,22 @@ drops its problems ("Continue with other positions"). 15 `any` remain in `search
 the outer `try`/`catch` de-indents ~200 lines: count them in the budget (`git diff -w` shows the real change) or split
 again. P0-9 then refines how the QuickPick shows search errors (today: one error toast per debounced search).
 From the review of P0-4a: decide what `problemsetQuestionList: null` means (today it is silently "no matches") and add the
-list's response types to `src/leetcodeApi.ts`. The search's axios call sites still carry their own copy of the URL and headers.
+list's response types to `src/leetcodeApi.ts`. The search's axios call sites still carry their own copy of the URL and headers;
+once the last one is gone, delete `graphqlUrl` and the crawler's `axios` import.
+
+### [ ] P0-4d · `transportError` hardening leftovers `S`
+**Why:** Follow-ups of the two review passes on P0-4a. They change the seam, not `fetchProblem`, and did not fit P0-4b's
+line budget, so they were parked here instead of being folded into that slice.
+**Done when:**
+- `Number.isFinite(response.status)`: a status that is not a number no longer prints "HTTP NaN" (unreachable with axios).
+- HTTP 408 is reported as `timeout`.
+- A 4xx with a non-JSON body (the captured 499 page answers a malformed query) no longer claims to be "usually temporary".
+- A rejection whose `response.status` is 2xx does not read "LeetCode refused the request (HTTP 200)".
+- `transportError` never throws: an `Error` whose `message` is a Symbol (an injected transport can reject with one) must
+  not turn into a TypeError.
+- Each change has a row in `leetcodeApi.test.ts`, and README Troubleshooting stays true for every message.
+**Notes:** Independent of P0-4c: search only surfaces what the seam reports. If cancellation is ever added (P1-14), an
+axios `CanceledError` must not read "Check your internet connection".
 
 ### [ ] P0-5 · Extract pure modules + a `fetchAndInsert` seam `M`
 **Why:** 700-line crawler class mixes network, parsing and formatting; private methods are only testable indirectly.
@@ -212,6 +226,8 @@ bullets and numbers while the code emits `•`; "Ideas for Contributions" is the
 A test launch config for `.vscode/launch.json` is written into this item as **needs human** (protected path).
 `.vscodeignore` lists `package-lock.json` explicitly (today it stays out of the VSIX only through the vsce built-in
 defaults — review finding on P0-1).
+Messages are hardcoded in TypeScript although CLAUDE.md routes user-facing strings through `contributes` (review of P0-4b):
+adopt that rule or drop it.
 
 ---
 
@@ -316,6 +332,8 @@ install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 mode
 new file, daily, hints, open-in-browser, run examples on a known-good and a known-bad solution); `npm run check`,
 `npm run test:ext`, `npm run package` all exit 0; README feature list, settings table and shortcut table match
 `package.json`; CHANGELOG `[Unreleased]` summarises everything. Any gap found → new item, not a silent fix.
+**Notes:** review of P0-4b: drive the happy path with the real python3 captures
+`handoff/repro/api-probe/responses/r01-details-two-sum.json` and `r02-details-btit.json` too.
 
 ### [ ] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `S`
 **Why:** [read] `npm run test:ext` always runs the newest stable VS Code (`.vscode-test/` holds 1.148.0 on 2026-11-28), so
