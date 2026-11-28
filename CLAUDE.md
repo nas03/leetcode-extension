@@ -22,6 +22,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npx vsce ls` | Files that would ship in the VSIX. |
 | `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
+| `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally. |
 
 ## Layout
 
@@ -32,6 +33,7 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, searchProblems, HTML→te
 src/test/unit/          vitest specs (pure logic, axios mocked)
 src/test/suite/         mocha (tdd) specs run inside VS Code
 src/test/runTest.ts     @vscode/test-electron launcher
+.github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
 BACKLOG.md              the only source of "what to do next"
 handoff/                evidence from the 2026-11-28 investigation (repros, fixtures, API captures,
                         verified toolchain files). Delete once BACKLOG has consumed it.
@@ -85,8 +87,9 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 - `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space).
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
-  empty `old_string`; never route other shell commands through `npm run`. No shell utilities are allowlisted
-  (`ls`, `cp`, `rm`, `cat`…): copy via Read → `Edit` and prove fidelity with `git diff --no-index <src> <dst>`.
+  empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.
+  No shell utilities are allowlisted (`ls`, `cp`, `rm`, `cat`…): copy via Read → `Edit` and prove fidelity with
+  `git diff --no-index <src> <dst>`.
 
 ## Autonomy rules (binding for every session, interactive or `/iterate`)
 

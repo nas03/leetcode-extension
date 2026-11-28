@@ -193,6 +193,19 @@ npm run package
 2. Press `F5` to launch Extension Development Host
 3. In the new window, run `Fetch LeetCode Problem`
 
+### Automated Tests and CI
+
+```bash
+npm test            # Unit tests (Vitest), no network
+npm run test:ext    # Extension tests inside a downloaded VS Code (~370 MB on first run)
+npm run check       # Compile + lint + unit tests
+```
+
+Every push and pull request also runs
+[`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
+on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check` and the extension tests on a virtual
+display.
+
 ## 📋 Requirements
 
 - **Editor**: Cursor IDE or VS Code 1.74+

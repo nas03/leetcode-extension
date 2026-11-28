@@ -9,6 +9,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   No change to the extension's behaviour.
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
   original error as `cause`; their messages, and so what the extension shows, are unchanged.
+- Added continuous integration (`.github/workflows/ci.yml`): every push and pull request runs `npm ci`,
+  `npm run check` and the extension tests on Node 22 and 24. A unit test checks the workflow file,
+  because GitHub Actions cannot be run locally.
 
 ## [1.0.4] - 2024-12-28
 

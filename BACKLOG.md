@@ -48,12 +48,27 @@ remark from the `npm run lint` row in `CLAUDE.md`.
 (`target` stays `ES2020`). `npm run check` exit 0 (0 errors / 19 `any` warnings), `npm test` 26/26 (24 unchanged + 2 new
 `cause` tests), `npm run test:ext` 3/3 (2026-11-28).
 
-### [ ] P0-3 · CI workflow `S`
+### [x] P0-3 · CI workflow `S`
 **Why:** No CI; a human merging `autonomy` needs a signal.
 **Done when:** `.github/workflows/ci.yml` runs on push/PR: Node 22 + 24 matrix, `npm ci`, `npm run check`,
 `npm run test:ext` on Linux under `xvfb-run -a` (research the current recommended way for `@vscode/test-electron`
 on GitHub Actions and cite it in the commit), caches `.vscode-test/`. Validate YAML locally (no push).
 **Notes:** The loop cannot run CI itself; mark the item Done once the file is valid and documented.
+**Done:** this commit — `.github/workflows/ci.yml`: one job, Node 22 + 24 on `ubuntu-latest` (`setup-node` with npm
+caching → `npm ci` → `actions/cache` for `.vscode-test/` (per-run key + `restore-keys`) → `npm run check` → Xvfb guard →
+`xvfb-run -a npm run test:ext`), also on manual dispatch. Research was offline (rule 9), from the installed
+`@vscode/test-electron` 3.1.0: its `README.md` defers GitHub Actions setup to a sample workflow on GitHub (not readable
+here), its own Azure DevOps `pipeline.yml` runs the Linux tests on an Xvfb display, and its `engines.node >= 22` sets the
+matrix floor. Local validation = `src/test/unit/ciWorkflow.test.ts` (parses the file; checks triggers, runner, matrix, step
+order, cache and that every `npm run` script exists — the mutation `check` → `chek` fails 2 specs). `npm run check` exit 0
+(31/31), `npm run test:ext` 3/3, `npx vsce ls` unchanged (2026-11-28).
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** `runs-on` had no spec; the cache key was a stale snapshot (`test:ext`
+always resolves the newest VS Code, so after each release it re-downloaded and an exact key hit suppressed the re-save);
+specs added for step order, the `setup-node` input, the cache key and unfiltered triggers. Deferred to P2-7: job timeout,
+concurrency.
+**Needs human:** the workflow has never run. Push and watch the first run; a Linux-only failure (e.g. a shared library VS Code
+needs on `ubuntu-latest`) becomes a new item. `actions/*` are pinned to `@v4`, the newest major the loop could vouch for
+offline — bump if newer ones exist (P2-6), then make `CI / Node 22` and `CI / Node 24` required checks on `main`.
 
 ### [ ] P0-4 · HTTP seam + honest error messages `M`
 **Why:** [executed] Every failure becomes *"Problem … not found. Please verify the problem name matches LeetCode's exact title."*:
@@ -238,6 +253,21 @@ safe on Electron 19 / Node 16.14; not verified). Review finding on P0-2.
 **Done when:** an opt-in script (e.g. `npm run test:ext:floor`) runs the same suite with `version` set to the
 `engines.vscode` floor (the switch `src/test/runTest.ts` documents), outside `npm run check` (a second ~370 MB download);
 CLAUDE.md lists it; the result is recorded here. Worth re-running after P2-3 moves the floor.
+
+### [ ] P2-6 · Keep CI actions and dev dependencies current (Dependabot) `S`
+**Why:** P0-3 pinned `actions/checkout`, `actions/setup-node` and `actions/cache` to `@v4` without being able to check for
+newer majors offline; nothing tracks devDependency updates either.
+**Done when:** `.github/dependabot.yml` has weekly schedules for the `github-actions` and `npm` ecosystems (devDependencies
+only, grouped); a unit test validates it the way `src/test/unit/ciWorkflow.test.ts` validates the workflow. Merging the
+version PRs is a human step (the loop never pushes).
+
+### [ ] P2-7 · CI hardening: job timeout and concurrency `S`
+**Why:** Review finding on P0-3. A hung VS Code download or launch burns GitHub's 360-minute job default, and pushes in
+quick succession queue runs that cancel nothing.
+**Done when:** the `ci` job has `timeout-minutes` (about 30) and a `concurrency` group keyed on the ref with
+`cancel-in-progress`; `src/test/unit/ciWorkflow.test.ts` covers both. Optional: a content-addressed VS Code cache
+(restore/save split keyed on the resolved version) instead of P0-3's per-run snapshot, or a pinned `version` in
+`src/test/runTest.ts` (see P2-5).
 
 ---
 

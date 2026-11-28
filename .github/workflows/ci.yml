@@ -1,0 +1,53 @@
+# CI for every push and pull request: the local gate (`npm run check`) plus the extension tests
+# inside a downloaded VS Code, on Node 22 and 24. src/test/unit/ciWorkflow.test.ts parses this
+# file, so it must stay valid YAML and only call npm scripts that exist in package.json.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - run: npm ci
+
+      # `npm run test:ext` downloads VS Code (~370 MB) into .vscode-test/ on first use, always the
+      # newest stable release. The key is new for every run, so the post-job save always happens
+      # and caches that build; `restore-keys` first restores the previous run's snapshot. Both
+      # matrix jobs share the key: the second save is skipped with a warning.
+      - name: Cache the downloaded VS Code build
+        uses: actions/cache@v4
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          restore-keys: |
+            vscode-test-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - run: npm run check
+
+      # VS Code needs a display even to run tests. The Linux runner has none, so Xvfb provides a
+      # virtual one; it is installed only if the runner image lacks it.
+      - name: Ensure Xvfb
+        run: command -v xvfb-run > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb; }
+
+      # `-a` picks a free display number instead of failing on one that is taken.
+      - name: Extension tests
+        run: xvfb-run -a npm run test:ext
