@@ -383,6 +383,30 @@ quick succession queue runs that cancel nothing.
 
 ---
 
+## Inbox — lane core
+
+<!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+---
+
+## Inbox — lane infra
+
+<!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
+
+---
+
+## Inbox — lane features
+
+<!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+---
+
+## Inbox — lane final
+
+<!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
+
+---
+
 ## Done
 
 <!-- /iterate moves finished items here or marks them [x] in place; keep at most 5 after pruning. -->

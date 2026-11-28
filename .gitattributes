@@ -1,0 +1,2 @@
+# Parallel lanes both append to [Unreleased]; keep both sides.
+CHANGELOG.md merge=union

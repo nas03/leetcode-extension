@@ -105,7 +105,8 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 1. **Never push, publish, tag, release, or open PRs.** No `git push`, `vsce publish`,
    `npm publish`, `gh pr create`, `gh release`. A human does these. Enforced by
    `.claude/settings.json` deny rules + `.claude/hooks/block-outward-actions.js`.
-2. **Never commit on `main`.** The loop works on branch `autonomy`; a human reviews and merges.
+2. **Never commit on `main`.** The loop works on branch `autonomy` (parallel lanes on
+   `autonomy-<lane>`, merged into `autonomy` by `scripts/lanes.sh`); a human reviews and merges to `main`.
 3. **Never bump `version`** in `package.json` and never edit the published CHANGELOG sections —
    only `## [Unreleased]`.
 4. **Never delete, skip or weaken a test** to get green. Fix forward or park the item.
@@ -113,7 +114,7 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 6. **Never destroy unknown work**: no `git reset --hard`, `git clean`, `git checkout -- .`, or stash
    on a tree you did not dirty. Park your own WIP on `wip/<item-id>`, never in `git stash`.
 7. **Do not modify the guardrails**: `.claude/settings.json`, `.claude/hooks/**`, `scripts/loop.sh`,
-   and this section. Propose changes in `BACKLOG.md` as "needs human".
+   `scripts/lanes.sh`, `scripts/lanes.conf`, and this section. Propose changes in `BACKLOG.md` as "needs human".
 8. **One backlog item per iteration**, ≤ ~400 changed lines, every change independently reviewed.
 9. Unit tests are offline. The only network the loop uses is the npm registry and VS Code download.
 
@@ -122,6 +123,10 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 - One step: `/iterate` · `/iterate P0-4` · `/iterate status` (skill: `.claude/skills/iterate/SKILL.md`).
 - Unattended: `scripts/loop.sh` (fresh `claude -p` per iteration, `dontAsk` allowlist, stops on
   `NOTHING_TO_DO`, repeated failures, or the iteration cap). Logs: `.claude/loop/logs/`.
+- Parallel: `scripts/lanes.sh run` — one worktree per lane in `../leetcode-extension-lanes/<lane>`, lane
+  items in `scripts/lanes.conf`, rounds of `LANE_ROUND_ITERS` iterations, then each lane is merged into
+  `autonomy` behind `npm run check` + `npm run test:ext`. `scripts/lanes.sh status` shows open,
+  blocked and unassigned items. In lane mode `/iterate` sees `LOOP_ITEMS` / `LOOP_LANE`.
 - Reviewer subagent: `.claude/agents/loop-reviewer.md`.
 - Backlog format: `### [ ] P0-3 · Title \`S\`` + **Why:** / **Done when:** / **Notes:** /
   **Attempts:**. Status `[ ]` Ready · `[~]` In progress · `[x]` Done · `[!]` Blocked.

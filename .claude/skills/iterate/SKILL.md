@@ -21,8 +21,8 @@ about to exceed a limit → park the work (step 8) and finish with `BLOCKED`.
 2. `git status --short`, `git branch --show-current`, `git log --oneline -10`.
    `status` argument → skip straight to item 5 (no branch switch, no edits).
 3. Branch: work only on the loop branch (`autonomy` unless `LOOP_BRANCH` names another one in the
-   environment). If it is missing, `git switch -c autonomy` from the current HEAD; otherwise
-   `git switch autonomy`. **Never commit on `main`.**
+   environment). If it is missing, `git switch -c <loop branch>` from the current HEAD; otherwise
+   `git switch <loop branch>`. **Never commit on `main`.**
 4. Dirty tree: if the changes match the `[~]` item → resume it. Anything else → stop with
    `ITERATION_RESULT: BLOCKED UNKNOWN dirty working tree not created by the loop`.
    Never delete, reset, checkout-over or stash work you did not create.
@@ -40,6 +40,13 @@ skip or weaken a test to get green.**
 
 The explicit item id wins; else the first `### [~]`; else the first `### [ ]` in file order.
 Skip `[!]` items. None left → `ITERATION_RESULT: NOTHING_TO_DO`.
+
+**Lane mode** (parallel loops, `scripts/lanes.sh`): when the environment variable `LOOP_ITEMS` is set
+(space-separated ids), consider **only** items whose id equals one of them or is a slice of one
+(`P0-7` covers `P0-7a`, `P0-7b`; it does not cover `P0-70`). No such item Ready or In progress →
+`ITERATION_RESULT: NOTHING_TO_DO`, even if other items are Ready. `LOOP_LANE` names your lane.
+Other lanes work on the same code base in parallel and are merged after every round, so stay inside
+your item's files: no renames, moves or reformatting of files your item does not need.
 Too big (size `L`, or you estimate > ~300 changed lines or > ~8 files) → split it **in place** into
 ordered slices `P0-7a`, `P0-7b`… each with its own **Done when:**, then take the first slice.
 
@@ -78,8 +85,11 @@ full text of new files). Ask it to try to break the change. Then:
 ## 7. Bookkeeping (same commit)
 
 - `BACKLOG.md`: item → `[x]` and append `**Done:** <short-sha-of-this-commit-or "this commit"> — <summary> (YYYY-MM-DD)`.
-  Discoveries → new items in the right priority section with Why / Done when.
-  More than 10 `[x]` items → delete the oldest Done items until 5 remain.
+  Discoveries → new items in the right priority section with Why / Done when — in lane mode instead
+  directly under the `## Inbox — lane <LOOP_LANE>` heading (avoids merge conflicts between lanes;
+  the integrator files them).
+  More than 10 `[x]` items → delete the oldest Done items until 5 remain (**not in lane mode** —
+  the integrator prunes).
 - `CHANGELOG.md` → under `## [Unreleased]` (create it above the newest version if missing).
 - `README.md` when user-facing behaviour changed.
 - `CLAUDE.md` only when a durable fact changed. **Never weaken or remove "Autonomy rules".**
@@ -105,7 +115,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>
 **Blocked** (2 genuine attempts failed, or the blocker is outside the repo: network, credentials,
 a human decision, a protected path):
 1. If there is WIP: `git switch -c wip/<item-id>` → `git add -A` → `git commit -m "wip(<item-id>): <state>"`
-   → `git switch autonomy`. **Never `git stash`** (the stash is shared across worktrees).
+   → `git switch <loop branch>`. **Never `git stash`** (the stash is shared across worktrees).
 2. In `BACKLOG.md` mark the item `[!]`, add `**Blocked:** <reason> — unblocked when <condition>`,
    `**Attempts:** <n>` and the WIP branch name.
 3. Commit only `BACKLOG.md`: `chore(loop): block <item-id> — <reason>`.
