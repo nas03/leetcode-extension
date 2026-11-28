@@ -18,6 +18,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   The search now sends its requests through this module too, so the crawler no longer calls `axios` itself.
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
+- The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and
+  the crawler into a third pure module, `src/text/python.ts`, which is tested directly. No change to the extension's behaviour.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is

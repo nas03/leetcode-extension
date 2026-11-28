@@ -239,7 +239,7 @@ move" (they predated P0-4b) — both items now cite the new files; the Why above
 lists docstring formatting under the crawler (`formatProblemContent` is in `extension.ts` until P0-5b); the two module headers are `//`
 comments; CLAUDE.md Gotchas says that only `out/test/**` stays out of the VSIX, so specs must live under `src/test/`. Deferred: none.
 
-### [ ] P0-5b · `src/text/python.ts`: uncomment + docstring `S`
+### [x] P0-5b · `src/text/python.ts`: uncomment + docstring `S`
 **Why:** Second slice of the former P0-5. `uncommentClassDefinitions` is a `private` method of the crawler and
 `formatProblemContent` (the docstring) a private function of `extension.ts`; neither is exported, and the docstring
 format has no test at all.
@@ -252,6 +252,22 @@ format has no test at all.
   lines, the trailing newline) for P0-6 to flip.
 - `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` lists `out/text/python.js`.
 **Notes:** `leetcodeCrawler.pure.test.ts` then keeps only its `nameToSlug` spec.
+**Done:** this commit — `uncommentClassDefinitions` and `formatProblemContent` are in `src/text/python.ts`: a pure module, no `vscode` import, no
+I/O (`LeetCodeProblem` is a type-only import, erased when compiled). The crawler's one call is `uncommentClassDefinitions(pythonSnippet.code)`,
+`extension.ts`'s one call is `formatProblemContent(problem)`; neither keeps a copy. A throwaway spec compared old and new line by line with HEAD and
+was removed before the commit: `uncommentClassDefinitions` (61 lines) is identical to the crawler method apart from the two-space de-indent,
+`private` → `export function` and no trailing whitespace (8 blank lines, one doc-comment line); `formatProblemContent` (28 lines) is identical to
+the `extension.ts` function apart from `export`, no trailing whitespace (5 blank lines) and its indentation halved (4 and 8 spaces → 2 and 4).
+Decision: that last change is one more than P0-5a's list allows for a move; it was kept because the other `src/text/` files are indented by two
+spaces. The four `uncommentClassDefinitions` specs keep every assertion in `src/test/unit/text/python.test.ts`; its new `formatProblemContent` specs
+state the exact text for a small problem, line by line (the blank lines, the one trailing newline), and pin as `KNOWN QUIRK`s that a description with
+`"""`, a backslash or an escape is copied unchanged (P0-6: see its Why). `leetcodeCrawler.pure.test.ts` keeps only its `nameToSlug` spec. The pointers of
+P0-9 and P0-10 follow the moved lines (P0-10's had predated P0-4b). `npm run check` exit 0 (0 errors / 2 warnings, 127/127), `npm run test:ext`
+3/3, `npx vsce ls` = the 11 project files (P0-5a's ten + `out/text/python.js`) + the axios tree, no test/dev/loop file. Size: raw 247 added + 147
+removed, of which code and tests 206 + 138 (the 89 moved lines appear twice); the measure of rule 8 is still "needs human" (see P0-4a) (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix.** The reviewer compared both functions with HEAD itself and accepted the four decisions above. Fixed on
+its follow-up: the note under P0-6 now says that only the `"""` quirk row needs new expected text and that the other three only lose their tag.
+Deferred to the lane inbox: `LeetCodeProblem` lives in the crawler although pure modules import its type (P2-10).
 
 ### [ ] P0-5c · `src/search/query.ts` + the `fetchAndInsert` seam `M`
 **Why:** Last slice of the former P0-5. The QuickPick input is parsed inside `searchProblems` (number prefix and title
@@ -274,6 +290,10 @@ the fetch; reading it earlier is P0-9's change, not this slice's. Together the t
 ### [ ] P0-6 · Docstring safety `S`
 **Why:** [executed with Python `ast.parse`] a description containing `"""` → SyntaxError; `\N`/`\U` → SyntaxError;
 a trailing backslash is lost; `\n`, `\x41`, tabs/CR are escape-processed (text altered). Repro: `handoff/repro/correctness/docstring.js`.
+Since P0-5b the text is built by `formatProblemContent` in `src/text/python.ts`. `src/test/unit/text/python.test.ts` states the exact text
+it returns today: its two exact-text specs (first line `'"""`) are the ones to flip. It also pins as `KNOWN QUIRK`s that a description with
+`"""`, a backslash or an escape is copied unchanged — the `"""` row then needs new expected text; the other three only lose the tag, because
+a raw docstring still copies the text unchanged, so their assertion keeps passing.
 **Done when:** output uses a raw docstring `r"""…"""`; `"""` inside content is neutralised; a trailing backslash is safe;
 the 12 verified cases are unit tests whose output is checked to parse as Python (assert on the escaped text; no Python
 needed at test time).
@@ -298,20 +318,20 @@ deletes real lines is a false start (a mid-line "Example 1:"), which drops that 
 outside examples survive, `leetcode.keepExamples` (default false) keeps them; all fixtures pass; README documents the setting.
 
 ### [ ] P0-9 · Command-flow fixes `S`
-**Why:** [executed/read] `new LeetCodeCrawler()` per invocation (`extension.ts:8`) → caches die with the QuickPick, so the
-README's "5-minute caching" is false; the debounce (`extension.ts:19–51`) has no sequence token → a slow old response
+**Why:** [executed/read] `new LeetCodeCrawler()` per invocation (`extension.ts:9`) → caches die with the QuickPick, so the
+README's "5-minute caching" is false; the debounce (`extension.ts:20–52`) has no sequence token → a slow old response
 overwrites newer results and clears `busy`; `activeTextEditor` is read after the QuickPick closes; `editor.edit`'s
 boolean result is ignored.
 **Done when:** one crawler per activation; stale responses ignored (test with a delayed fake transport); search errors
 shown as a QuickPick item/message; no editor or a rejected edit → a clear error message. Tests through the P0-5 seam.
 **Notes:** since P0-4c a failed search rejects instead of resolving `[]`, so being offline now gives one error toast per debounced
-search (`Search error: …`, `extension.ts:44–46`), and a stale rejection can be shown after a newer search succeeded. The spec that
+search (`Search error: …`, `extension.ts:45–47`), and a stale rejection can be shown after a newer search succeeded. The spec that
 a rejected search is shown belongs here, through the P0-5 seam (review of P0-4c). That toast's "unexpected shape" message names no
 query; name it here if the toast survives.
 
 ### [ ] P0-10 · Exact search from a cached full problem list `M`
-**Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:552`); hard ceiling
-`prefixNum * multiplier <= 4000` (:542) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt`
+**Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:315`); hard ceiling
+`prefixNum * multiplier <= 4000` (:305) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt`
 → NaN for non-numeric ids (unstable sort); `3Sum` parsed as number 3 + "Sum" [read]; `searchKeywords` is token-OR,
 relevance-ranked and slow (~5 s). Repro: `handoff/repro/correctness/pagination.js`.
 **Done when:** the full list (id, title, slug, difficulty, paidOnly) is fetched in pages of 100, stored in `globalState`,
@@ -494,6 +514,14 @@ throws): LeetCode did answer then, so `blocked` ("its answer could not be read")
 axios; only an injected transport can produce it.
 **Done when:** a human decides — leave it (the rejection is kept as `cause`) or make the fallback report `blocked` once
 `response` is known to be a record, flipping the spec "reports a rejection that cannot be read" into two.
+
+### [ ] P2-10 · `LeetCodeProblem` is declared in the crawler although pure modules import its type `S`
+**Why:** Review of P0-5b (hygiene, optional). `src/text/python.ts` imports the type `LeetCodeProblem` from `src/leetcodeCrawler.ts`, which imports
+`./text/python` in turn: a cycle at type level only. It is erased when compiled (`out/text/python.js` has no `require`), so nothing is wrong at run
+time; but a pure `src/text/*` module depends on the crawler in the type graph.
+**Done when:** the type lives where neither side imports the other for it (next to the other response types in `src/leetcodeApi.ts`, or in a small
+types module); the crawler, `extension.ts` and the pure modules import it from there; no behaviour change; `npm run check` and `npm run test:ext`
+exit 0. After P0-5c, which moves code out of `extension.ts`.
 
 ---
 

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { LeetCodeCrawler, LeetCodeProblem } from './leetcodeCrawler';
+import { LeetCodeCrawler } from './leetcodeCrawler';
+import { formatProblemContent } from './text/python';
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
@@ -126,36 +127,6 @@ export function activate(context: vscode.ExtensionContext) {
 
     context.subscriptions.push(disposable);
 }
-
-/**
- * Format problem content as Python docstring with code
- */
-function formatProblemContent(problem: LeetCodeProblem): string {
-    const lines: string[] = [];
-    
-    // Start triple-quoted docstring
-    lines.push('"""');
-    lines.push(`${problem.title}`);
-    lines.push(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`);
-    lines.push('');
-    
-    // Description as docstring content
-    const descriptionLines = problem.description.split('\n');
-    for (const line of descriptionLines) {
-        lines.push(line);
-    }
-    
-    // End triple-quoted docstring
-    lines.push('"""');
-    lines.push('');
-    
-    // Code snippet
-    lines.push(problem.codeSnippet);
-    lines.push('');
-    
-    return lines.join('\n');
-}
-
 
 export function deactivate() {}
 

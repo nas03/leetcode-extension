@@ -27,13 +27,15 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ## Layout
 
 ```
-src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, formats the
-                        docstring (formatProblemContent), inserts text
+src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, inserts the
+                        formatted problem
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem and searchProblems (both through the seam since
-                        P0-4b/P0-4c), uncommentClassDefinitions, 5-min in-memory caches
+                        P0-4b/P0-4c), 5-min in-memory caches
 src/text/html.ts        htmlToText: LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
+src/text/python.ts      formatProblemContent (docstring + starter code) and uncommentClassDefinitions
+                        (pure)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies

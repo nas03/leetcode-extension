@@ -1,5 +1,6 @@
 import { axiosTransport, CodeSnippet, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
 import { htmlToText } from './text/html';
+import { uncommentClassDefinitions } from './text/python';
 
 export interface LeetCodeProblem {
   title: string;
@@ -189,7 +190,7 @@ export class LeetCodeCrawler {
     const description = htmlToText(content);
 
     // Uncomment class definitions (TreeNode, ListNode, etc.)
-    const processedCode = this.uncommentClassDefinitions(pythonSnippet.code);
+    const processedCode = uncommentClassDefinitions(pythonSnippet.code);
 
     const result: LeetCodeProblem = {
       title: question.title,
@@ -214,68 +215,6 @@ export class LeetCodeCrawler {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
-  }
-
-  /**
-   * Uncomment class definitions in the code snippet (TreeNode, ListNode, etc.)
-   * LeetCode provides these as comments, but we want them as actual code
-   * 
-   * LeetCode format:
-   * # Definition for a binary tree node.
-   * # class TreeNode:
-   * #     def __init__(self, val=0, left=None, right=None):
-   * #         self.val = val
-   */
-  private uncommentClassDefinitions(code: string): string {
-    const lines = code.split('\n');
-    const result: string[] = [];
-    let inDefinitionBlock = false;
-    
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      
-      // Check if this is the start of a definition comment block
-      // Matches: "# Definition for ...", "# Definition of ...", etc.
-      if (line.match(/^#\s*Definition\s+(for|of)\s+/i)) {
-        inDefinitionBlock = true;
-        // Keep the definition comment as a regular comment
-        result.push(line);
-        continue;
-      }
-      
-      // If we're in a definition block, uncomment class-related lines
-      if (inDefinitionBlock) {
-        // Check if line starts with "# class"
-        if (line.match(/^#\s*class\s+/)) {
-          // Remove only "# " (hash + single space) to preserve any following content
-          result.push(line.replace(/^# /, ''));
-          continue;
-        }
-        
-        // Indented line inside class (starts with "# " followed by spaces)
-        // e.g., "#     def __init__" -> "    def __init__"
-        if (line.match(/^# {4}/)) {
-          // Remove only "# " to preserve indentation
-          result.push(line.replace(/^# /, ''));
-          continue;
-        }
-        
-        // Empty comment line in definition block
-        if (line.match(/^#\s*$/)) {
-          result.push('');
-          continue;
-        }
-        
-        // End of definition block (non-commented line or different type of comment)
-        if (!line.startsWith('#')) {
-          inDefinitionBlock = false;
-        }
-      }
-      
-      result.push(line);
-    }
-    
-    return result.join('\n');
   }
 
   /**
