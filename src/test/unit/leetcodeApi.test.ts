@@ -72,18 +72,41 @@ describe('transportError', () => {
     ['an OS timeout', Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }), 'timeout', 'LeetCode did not answer in time. Try again.'],
     ['HTTP 429', httpError(429), 'rate-limited', 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.'],
     ['HTTP 429 with a GraphQL-shaped body', httpError(429, graphqlErrorsResponse), 'rate-limited', 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.'],
-    ['HTTP 404', httpError(404), 'blocked', 'LeetCode refused the request (HTTP 404) and returned no data. This is usually temporary — wait a minute, then try again.'],
-    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked', 'LeetCode refused the request (HTTP 499) and returned no data. This is usually temporary — wait a minute, then try again.'],
+    // The status decides before the body does, as for 429.
+    ['HTTP 408', httpError(408), 'timeout', 'LeetCode did not answer in time (HTTP 408). Try again.'],
+    ['HTTP 408 with a GraphQL-shaped body', httpError(408, graphqlErrorsResponse), 'timeout', 'LeetCode did not answer in time (HTTP 408). Try again.'],
+    // A page or an empty body is how LeetCode's website answers a request it does not accept (the captured
+    // 499 page came for a malformed query). Waiting does not help, so the message does not suggest it might.
+    ['HTTP 404', httpError(404), 'blocked', 'LeetCode refused the request (HTTP 404) and returned no data. Try again later; if it keeps happening, the extension may need an update.'],
+    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked', 'LeetCode refused the request (HTTP 499) and returned no data. Try again later; if it keeps happening, the extension may need an update.'],
+    ['HTTP 403 with a JSON body that has no GraphQL `errors`', httpError(403, { detail: 'Nope.' }), 'blocked', 'LeetCode refused the request (HTTP 403) and returned no data. This is usually temporary — wait a minute, then try again.'],
     ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql', 'LeetCode rejected the query (HTTP 400) — the extension may need an update. LeetCode said: Cannot query field "frontendQuestionId" on type "QuestionNode". Did you mean "frontendPreviews", "canSeeQuestion", "questionId", "randomQuestionUrl" or "challengeQuestion"?'],
     ['HTTP 503', httpError(503), 'blocked', 'LeetCode had a server error (HTTP 503). Try again in a few minutes.'],
     // An outage is not an answer about the query, whatever its body says.
     ['HTTP 502 with a GraphQL-shaped body', httpError(502, graphqlErrorsResponse), 'blocked', 'LeetCode had a server error (HTTP 502). Try again in a few minutes.'],
+    // Unreachable with axios, which resolves on 2xx: a transport that still rejects was not refused.
+    ['a rejection with a 2xx status', httpError(200, { data: { question: null } }), 'blocked', 'LeetCode answered the request (HTTP 200), but its answer could not be read. Try again.'],
+    ['a rejection with a 2xx status and GraphQL `errors`', httpError(200, graphqlErrorsResponse), 'graphql', 'LeetCode rejected the query (HTTP 200) — the extension may need an update. LeetCode said: Cannot query field "frontendQuestionId" on type "QuestionNode". Did you mean "frontendPreviews", "canSeeQuestion", "questionId", "randomQuestionUrl" or "challengeQuestion"?'],
   ])('reports %s as a typed error that keeps the request error as `cause`', (_, rejection, kind, message) => {
     const error = transportError(rejection);
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind, message });
     expect(error.cause).toBe(rejection);
+  });
+
+  // Unreachable with axios, which reports a finite number
+  it.each([
+    ['NaN', NaN],
+    ['Infinity', Infinity],
+  ])('reports a status of %s as a request without a status, so the message never prints it', (_, status) => {
+    const error = transportError(httpError(status, { detail: 'Nope.' }));
+
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: 'LeetCode refused the request and returned no data. This is usually temporary — wait a minute, then try again.',
+    });
+    expect(error.cause).toMatchObject({ response: { status } });
   });
 
   it('keeps a LeetCodeError it is given', () => {
@@ -96,11 +119,30 @@ describe('transportError', () => {
     ['a string', 'string failure', 'string failure'],
     ['a plain object', { foo: 1 }, 'unknown error'],
     ['an Error without a message', new Error(), 'unknown error'],
+    // A Symbol cannot be put into a message; this used to throw a TypeError
+    ['an Error whose message is a Symbol', Object.assign(new Error('replaced'), { message: Symbol('failure') }), 'unknown error'],
   ])('reports %s as a network failure', (_, rejection, detail) => {
     expect(transportError(rejection)).toMatchObject({
       kind: 'network',
       message: `Could not reach LeetCode (${detail}). Check your internet connection, then try again.`,
     });
+  });
+
+  // transportError runs inside the crawler's catch: an error it threw would escape as a plain Error
+  it('reports a rejection that cannot be read as a network failure, instead of throwing', () => {
+    const rejection = {
+      get response(): object {
+        throw new Error('the getter threw');
+      },
+    };
+
+    const error = transportError(rejection);
+
+    expect(error).toMatchObject({
+      kind: 'network',
+      message: 'Could not reach LeetCode (unknown error). Check your internet connection, then try again.',
+    });
+    expect(error.cause).toBe(rejection);
   });
 });
 

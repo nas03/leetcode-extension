@@ -28,7 +28,7 @@ export type LeetCodeErrorKind =
 	| 'network'       // the request could not reach LeetCode
 	| 'timeout'       // LeetCode did not answer in time
 	| 'rate-limited'  // HTTP 429
-	| 'blocked'       // LeetCode answered with an HTTP error, without usable data (e.g. an HTML page) or in an unexpected shape
+	| 'blocked'       // LeetCode answered, but without usable data (an HTTP error, an HTML page) or in an unexpected shape
 	| 'graphql';      // LeetCode rejected the query (GraphQL `errors`)
 
 /** The typed error every failure is reported as. `cause` keeps the underlying error. */
@@ -87,6 +87,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const TEMPORARY = 'This is usually temporary — wait a minute, then try again.';
+const UPDATE_HINT = 'Try again later; if it keeps happening, the extension may need an update.';
 
 /**
  * A `graphql` error when the body carries GraphQL `errors`, else undefined. LeetCode reports
@@ -119,28 +120,45 @@ export function responseData<T extends object>(body: unknown): T {
 	return body.data as T;
 }
 
+/** The error for a request that failed without an HTTP error to classify it: LeetCode could not be reached. */
+function networkError(error: unknown, detail: string): LeetCodeError {
+	return new LeetCodeError('network', `Could not reach LeetCode (${detail || 'unknown error'}). Check your internet connection, then try again.`, { cause: error });
+}
+
 /**
- * Turns whatever a transport rejected with into a LeetCodeError. A LeetCodeError is kept as it
- * is; an HTTP error (axios shape: `response.status`, `response.data`) is classified by its
- * status and body; anything else means LeetCode could not be reached.
+ * The classification of a rejection, read from whatever of it can be read. Throws only when the
+ * rejection itself cannot be read; `transportError` reports that as an error too.
  */
-export function transportError(error: unknown): LeetCodeError {
+function classifyRejection(error: unknown): LeetCodeError {
 	if (error instanceof LeetCodeError) {
 		return error;
 	}
 	const response = isRecord(error) && isRecord(error.response) ? error.response : undefined;
 	if (response) {
-		const status = typeof response.status === 'number' ? response.status : undefined;
+		// axios reports a finite number; anything else (an injected transport) counts as no status
+		const status = typeof response.status === 'number' && Number.isFinite(response.status) ? response.status : undefined;
 		if (status === 429) {
 			return new LeetCodeError('rate-limited', 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.', { cause: error });
 		}
+		if (status === 408) {
+			return new LeetCodeError('timeout', 'LeetCode did not answer in time (HTTP 408). Try again.', { cause: error });
+		}
 		const http = status === undefined ? '' : ` (HTTP ${status})`;
+		// A 2xx answer is not a refusal: LeetCode answered, but the transport did not deliver the answer
+		// (unreachable with axios, which resolves on 2xx)
+		if (status !== undefined && status >= 200 && status < 300) {
+			return graphqlError(response.data, status, error)
+				?? new LeetCodeError('blocked', `LeetCode answered the request${http}, but its answer could not be read. Try again.`, { cause: error });
+		}
 		// A server error is an outage, not an answer about the query — whatever its body says
 		const outage = status !== undefined && status >= 500;
+		// A page or an empty body is not an answer from LeetCode's API: the captured 499 page is what its
+		// website sends for a request it does not accept (a malformed query), so it is not called temporary
+		const advice = isRecord(response.data) ? TEMPORARY : UPDATE_HINT;
 		return (outage ? undefined : graphqlError(response.data, status, error))
 			?? new LeetCodeError('blocked', outage
 				? `LeetCode had a server error${http}. Try again in a few minutes.`
-				: `LeetCode refused the request${http} and returned no data. ${TEMPORARY}`, { cause: error });
+				: `LeetCode refused the request${http} and returned no data. ${advice}`, { cause: error });
 	}
 	const code = isRecord(error) ? error.code : undefined;
 	if (code === 'ECONNABORTED' || code === 'ETIMEDOUT') {
@@ -148,5 +166,21 @@ export function transportError(error: unknown): LeetCodeError {
 	}
 	// Keep the detail of what was thrown: the message of an Error, or a string as it is
 	const detail = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
-	return new LeetCodeError('network', `Could not reach LeetCode (${detail || 'unknown error'}). Check your internet connection, then try again.`, { cause: error });
+	// A detail that is not a string (a Symbol) cannot be put into a message
+	return networkError(error, typeof detail === 'string' ? detail : '');
+}
+
+/**
+ * Turns whatever a transport rejected with into a LeetCodeError. A LeetCodeError is kept as it
+ * is; an HTTP error (axios shape: `response.status`, `response.data`) is classified by its
+ * status and body; anything else means LeetCode could not be reached. Never throws itself, so a
+ * caller's `catch` always ends up with a LeetCodeError.
+ */
+export function transportError(error: unknown): LeetCodeError {
+	try {
+		return classifyRejection(error);
+	} catch {
+		// A rejection that cannot even be read (an object whose getter throws) is reported like one without a detail
+		return networkError(error, '');
+	}
 }

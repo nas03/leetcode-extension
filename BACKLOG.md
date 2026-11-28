@@ -167,7 +167,7 @@ request threw never was — only number searches (as an empty or partial list) a
 "unexpected shape" message of a search names no query (the query is in the QuickPick input above the toast) → P0-9; no capture
 with a non-numeric id → P2-4.
 
-### [ ] P0-4d · `transportError` hardening leftovers `S`
+### [x] P0-4d · `transportError` hardening leftovers `S`
 **Why:** Follow-ups of the two review passes on P0-4a. They change the seam, not `fetchProblem`, and did not fit P0-4b's
 line budget, so they were parked here instead of being folded into that slice.
 **Done when:**
@@ -180,6 +180,26 @@ line budget, so they were parked here instead of being folded into that slice.
 - Each change has a row in `leetcodeApi.test.ts`, and README Troubleshooting stays true for every message.
 **Notes:** Independent of P0-4c: search only surfaces what the seam reports. If cancellation is ever added (P1-14), an
 axios `CanceledError` must not read "Check your internet connection".
+**Done:** this commit — `transportError` reads every field defensively and never throws (its classification moved to
+`classifyRejection`; a rejection that cannot be read at all, e.g. an object whose getter throws, becomes the `network` error
+without a detail and stays as `cause`). HTTP 408 → `timeout` ("LeetCode did not answer in time (HTTP 408). Try again.", status
+before body, as for 429); a 4xx whose body is not JSON (a page, text, nothing) → "LeetCode refused the request (HTTP …) and
+returned no data. Try again later; if it keeps happening, the extension may need an update." (a 4xx with a JSON body keeps
+"usually temporary"); a rejection with a 2xx status → `blocked` "LeetCode answered the request (HTTP 200), but its answer could
+not be read. Try again." (GraphQL `errors` in its body still win); a status that is not a finite number counts as no status (the
+old code printed "HTTP NaN" and "LeetCode had a server error (HTTP Infinity)"); a Symbol message → "unknown error". 7 specs added and
+2 flipped (404, the 499 page) in `leetcodeApi.test.ts`, all 9 red against the old code (the Symbol message threw `TypeError: Cannot
+convert a Symbol value to a string`), plus 2 new specs that pass before and after and pin unchanged behaviour (4xx with a JSON body,
+2xx with `errors`). README Troubleshooting: a row for the "LeetCode did not answer in time" message (it had none), the "refused" row
+split by its advice, a row for the 2xx message.
+`npm run check` exit 0 (0 errors / 2 warnings, 108/108), `npm run test:ext` 3/3, `npx vsce ls` unchanged (2026-11-28).
+Decisions: the `try`/`catch` goes beyond the Symbol message because this item asks that the function never throws. 1xx/3xx
+statuses still read "refused" and a 504 still reads "server error": no evidence either way, not in this item. "Unreachable with
+axios" was read from axios 1.13.2's source (`lib/defaults/index.js`: 2xx resolves), not reproduced.
+**Review (loop-reviewer): APPROVE, no must-fix.** Fixed: the README's cause for the "may need an update" message now also covers
+an empty body (the 404 spec reaches that message without one); the Troubleshooting table gained a row for `Could not reach
+LeetCode`, a gap that predates this item. Deferred to the lane inbox: the kind of a rejection that throws only after its
+`response` was read (P2-9); the uncaptured answers (P2-8).
 
 ### [ ] P0-5 · Extract pure modules + a `fetchAndInsert` seam `M`
 **Why:** 700-line crawler class mixes network, parsing and formatting; private methods are only testable indirectly.
@@ -386,6 +406,26 @@ quick succession queue runs that cancel nothing.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
+**Why:** Found while doing P0-4d. Two messages in `src/leetcodeApi.ts` still say "This is usually temporary" without a capture
+to back it: "LeetCode refused the request … and returned no data" when the 4xx carries a JSON body without GraphQL `errors`
+(the branch P0-4d kept), and `responseData`'s "LeetCode did not return data, but an error page or an empty body" (a 2xx answer
+without data). Neither answer is among the captures; the one page captured (HTTP 499) came for a malformed query, i.e. it
+answered that request, not a passing condition. The reverse is an inference too (review of P0-4d): the new advice for a 4xx
+with an error page rests on that single capture, and a block page from LeetCode's CDN (an HTML 403) was never captured. That
+advice starts with "Try again later", so it is safe either way.
+**Done when:** a human decides for each message — a capture that shows the answer goes away by waiting (the loop is offline:
+needs human), or a wording that claims nothing (e.g. "Try again later."); specs and README Troubleshooting follow.
+
+### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
+**Why:** Review of P0-4d. `transportError` never throws (P0-4d): when reading the rejection throws, it reports the `network`
+error "Could not reach LeetCode (unknown error)". That is faithful for an object without a readable `response`, less so when
+`response` was a record and only a later read threw (a `status` or `data` getter, a GraphQL `errors` entry whose `String()`
+throws): LeetCode did answer then, so `blocked` ("its answer could not be read") would be the honest kind. Unreachable with
+axios; only an injected transport can produce it.
+**Done when:** a human decides — leave it (the rejection is kept as `cause`) or make the fallback report `blocked` once
+`response` is known to be a record, flipping the spec "reports a rejection that cannot be read" into two.
 
 ---
 

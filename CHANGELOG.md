@@ -31,6 +31,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   search by problem number that fails part-way through now reports the failure instead of listing
   only the problems it had received so far. When LeetCode answers a search without the problem list,
   the search reports that instead of showing no problems.
+- Two error messages are more accurate. HTTP 408 is reported as "LeetCode did not answer in time" instead of
+  "LeetCode refused the request". When LeetCode answers with an error page, the message no longer claims that this
+  is usually temporary — the one page captured came for a request LeetCode does not accept — but suggests updating
+  the extension if the error keeps coming back.
+- Every failure of a request is reported as a typed error, whatever a transport rejects with. A rejection without a
+  readable message (for example a Symbol) used to turn into a `TypeError`; one that carries a 2xx status used to read
+  "LeetCode refused the request (HTTP 200)"; a status that is not a finite number used to be printed ("HTTP NaN").
+  None of these is reachable with the built-in `axios` transport.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,
