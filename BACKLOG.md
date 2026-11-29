@@ -619,11 +619,87 @@ the example inputs as sample calls.
 ### [ ] P1-8 · Status-bar item and cache TTL setting `S`
 **Done when:** status-bar button runs the command; `leetcode.cacheTtlMinutes` controls the detail cache.
 
-### [ ] P1-9 · Create a solution file per problem `S`
-**Why:** The common workflow is one file per problem, not inserting into whatever editor is open.
-**Done when:** command `LeetCode: New Problem File` (same QuickPick) creates `<id>-<slug>.<ext>` in setting
-`leetcode.workspaceFolder` (default: first workspace folder, subfolder `leetcode/`), fills it via the same pipeline and
-opens it; an existing file is opened, never overwritten. Tested through the P0-5 seam with a temp folder.
+<!-- P1-9 was split in place on 2026-11-29 into three ordered slices: 9a (the file's name and folder), 9b (the seam that creates -->
+<!-- or opens the file), then 9c (the command, the setting and the docs). The first cut was two slices, seam and command; measured -->
+<!-- while building, the seam with its unit specs is 412 lines (141 code, 271 specs) before its bookkeeping, over rule 8's ~400 — -->
+<!-- as P1-2 was. The former item read: command `LeetCode: New Problem File` (same QuickPick) creates `<id>-<slug>.<ext>` in -->
+<!-- setting `leetcode.workspaceFolder` (default: first workspace folder, subfolder `leetcode/`), fills it via the same pipeline -->
+<!-- and opens it; an existing file is opened, never overwritten. Tested through the P0-5 seam with a temp folder. -->
+
+### [x] P1-9a · The name and the folder of a problem file `S`
+**Why:** First slice of the former P1-9. The common workflow is one file per problem, not inserting into whatever editor is open.
+Before anything can create such a file, two decisions need a home and a test: what it is called and where it goes.
+**Done when:**
+- `src/problemFile.ts` (pure: no `vscode` import, no I/O) exports `solutionFileName(number, slug)`, the file's name —
+  `<id>-<slug>.py`, with LeetCode's own slug — and `solutionFolder(setting, workspaceFolders)`, the folder as an absolute path
+  or undefined when there is none: the setting `leetcode.workspaceFolder` is an absolute path as it is or a relative one inside
+  the workspace's first folder; empty (the default) means a folder named `leetcode` in the workspace's first folder.
+- Unit specs in `src/test/unit/problemFile.test.ts` cover each rule, including a slug that would otherwise name a path outside
+  the folder.
+- Nothing uses the module yet (P1-9b adds the seam, P1-9c the command): `npm run check` and `npm run test:ext` exit 0;
+  `npx vsce ls` gains only `out/problemFile.js`.
+**Notes:** The number is not padded (`1-two-sum.py`): the item says `<id>`. The QuickPick's labels pad to four digits
+(`0001. Two Sum`) so that they sort by number; whether the file names should too (`0001-two-sum.py`) is not decided — a
+human's call, to take before P1-9c or as a later item.
+**Done:** this commit — `src/problemFile.ts` (36 lines; of Node's modules it imports `path` only): `solutionFileName(number,
+slug)` gives `<id>-<slug>.py` (`1-two-sum.py`); in the slug whatever is not a letter, a digit or a hyphen becomes a hyphen
+(`'../../two/sum'` → `1-------two-sum.py`); a number that is not a whole number is left out (`NaN` → `two-sum.py`).
+`solutionFolder(setting, workspaceFolders)`: a blank setting means a folder named `leetcode` in the first workspace folder; an
+absolute one is used as written, blanks around it ignored; a relative one lies inside the first workspace folder; without an open
+folder the answer is `undefined`, unless the setting is absolute. 11 specs in `src/test/unit/problemFile.test.ts`, red first (no
+module to import). Mutations, each red where expected: four at once — the slug's sanitisation off, the whole-number check off,
+`trim` off, the absolute check off — turned 5 of then 10 specs red, each the mutated rule's; the review's ("blank means unset,
+real values are not trimmed") turns only the row it asked for. `npm run check` exit 0 (0 errors / 1 warning, 195/195),
+`npm run test:ext` 10/10, `npx vsce ls` = the 15 project files (P1-2's 14 + `out/problemFile.js`) + the axios tree, no test file.
+Size: 165 added + 5 deleted — code and specs 78, the rest this file, CHANGELOG.md and CLAUDE.md (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix.** It re-ran `npm run check` and `npx vsce ls`. Its should-fix is applied: a row for
+an absolute setting with blanks around it. Its follow-ups are the notes under P1-9b and P1-9c below.
+
+### [ ] P1-9b · The problem-file seam: create or open `M`
+**Why:** Second slice. A name and a folder decide nothing yet: no step fetches the problem, writes the file or opens it.
+**Done when:**
+- `src/problemFile.ts` also exports `createProblemFile(problem, deps)`, with `deps` (the fetch; the folder; whether a file
+  exists; a write that creates the file and must not overwrite one; the open; progress and messages). An existing file is opened
+  and left as it is, without asking LeetCode; a new one gets the problem as a picked one is inserted (`formatProblemContent`) and
+  is opened; with no folder it is an error message and no request; a failed fetch, write or open is reported as `Error: <message>`;
+  a file that turns up between the test and the write is opened, not written over.
+- Unit specs cover each of these on fakes that record their calls, with a problem whose slug is not what its title would give.
+- Nothing runs the seam yet (P1-9c wires the command): `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` is unchanged.
+**Notes:** The file is named after what was picked — the number and the slug the search returned — so that an existing file is
+found before LeetCode is asked. `ProblemSelection.titleSlug` is optional in its type although the search has returned a slug for
+every entry since P0-4c; P1-9c makes it required, since a pick cannot be named without one.
+The seam and its specs are written and were green once (11 specs of their own); they are parked, unmutated and unreviewed, on
+branch `wip/P1-9b` (`8b5e99f`: the full `src/problemFile.ts` and `src/test/unit/problemFile.test.ts`). To resume:
+`git restore --source=wip/P1-9b -- src/problemFile.ts src/test/unit/problemFile.test.ts` and read `git diff`. Only the seam is
+wanted from it: in the module everything from the comment `/** What a problem must tell` on, in the spec everything from the
+comment `/** What the user may have written` on, plus its import lines and its header comment. Above that, keep what
+`autonomy-features` has — the parked copy predates this slice's last edit and its review. Delete the branch once the seam is
+committed.
+From the review of P1-9a: (1) that the pick's own slug names the file is the seam's to prove — the name takes a slug as given —
+so its pick is one whose title would give another slug (the parked spec's is "Pascal's Triangle"). (2) The search checks only
+that `titleSlug` is a string: `''` gets through, and `solutionFileName(1, '')` is `1-.py`; anything but a string makes the name
+throw a `TypeError`. Decide here where that is caught — the seam reports it, or the name refuses it — with a spec.
+(3) For a later item that lets the daily command create a file: `fetchDailyProblem` hands an id that is not a number on as `0`
+(`parseInt(questionId) || 0`, `src/leetcodeCrawler.ts`), so such a file would be `0-<slug>.py`: the name's rule for `NaN` holds
+for the QuickPick's picks only.
+
+### [ ] P1-9c · The command `LeetCode: New Problem File` and `leetcode.workspaceFolder` `M`
+**Why:** Third slice. P1-9b's seam is not reachable: no command runs it.
+**Done when:**
+- `package.json` contributes `leetcode.newProblemFile` ("LeetCode: New Problem File") and the setting
+  `leetcode.workspaceFolder` (string, default empty); README documents the command and the setting.
+- The command shows the QuickPick of `Fetch LeetCode Problem` and runs `createProblemFile` on the pick with the crawler's
+  `fetchProblem`. The folder is `solutionFolder` of the setting and of the workspace folders; the file is written so that an
+  existing one is never overwritten, a missing folder is created, and the file is opened in an editor.
+- Extension tests in `src/test/suite/newFile.test.ts` drive the command's function with a temp folder: a new file is created,
+  filled and opened; an existing file is opened and left as it is; with no folder it reports that.
+- `ProblemSelection.titleSlug` is required (see P1-9b's Notes); `npm run check` and `npm run test:ext` exit 0; `npx vsce ls`
+  lists `out/newFile.js` and no test file; CHANGELOG "Added"; CLAUDE.md's Layout and Data flow.
+**Notes:** The README says what the setting accepts (review of P1-9a; `[executed]` through Node's `path` on 2026-11-29, its
+`win32` half on this Mac): `~` is not expanded — `~/leetcode` is a folder named `~` inside the first workspace folder; a relative
+setting with `..` leaves that folder (`join('/ws', '../x')` is `/x`); on Windows a rooted path without a drive letter (`/foo`)
+counts as absolute and is used as written, and a drive-relative one (`C:rel`) is joined into the first folder, to `C:\ws\C:rel`,
+a path Windows cannot have.
 
 ### [ ] P1-10 · Problem metadata header + utilities `S`
 **Why:** The API exposes `difficulty`, `topicTags`, `hints`, `similarQuestions`, `stats` (acceptance) and the problem URL.

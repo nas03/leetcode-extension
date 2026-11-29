@@ -41,6 +41,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the
   compiler rejects APIs that older VS Code lacks. A unit test, `src/test/unit/manifest.test.ts`, checks the types range,
   the absent `activationEvents` and the two ignore files. No change to the extension's behaviour.
+- Added `src/problemFile.ts`: how the file of a problem is named — `1-two-sum.py`, after LeetCode's number of the problem
+  and its own slug — and where it goes: in the folder of the setting `leetcode.workspaceFolder` (an absolute path, or a
+  path inside the workspace's first folder), by default in a folder named `leetcode` there. No command uses it yet, and
+  the setting is not contributed yet. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was
