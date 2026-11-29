@@ -827,6 +827,8 @@ focused plaintext editor only.
 `ctrl+alt+j ctrl+l`. The Windows/Linux half is only the mirror of the measured Mac key: it was neither measured nor read from
 VS Code's keybindings (the probe cannot run those platforms here and the bundle was not searchable under the allowlist) — INFRA-1
 measures it. Also not measured: keyboard layouts that use Ctrl+Alt as AltGr, and Cursor, which the README names.
+(2026-11-29: INFRA-1 runs the probe in CI, which has yet to run; on macOS `ctrl+alt+j` starts no chord with the extension, and
+VS Code holds one entry of its own for that key — INFRA-3.)
 
 <!-- P0-12 was split in place on 2026-11-29 into two ordered slices: 12a (manifest and packaging), then 12b (README, strings rule). -->
 <!-- Measured before starting: seven goals that do not depend on each other, in nine files — bun.lock, package.json, package-lock.json,
@@ -1938,7 +1940,7 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-1 · Run the keybinding probe in CI, on Linux `S`
+### [x] INFRA-1 · Run the keybinding probe in CI, on Linux `S`
 **Why:** `scripts/test/keybinding.test.js` (P0-11a) has only run on macOS, yet the `key` half of the keybindings in
 `package.json` (Windows/Linux) is what most users press. CI already has a display for `npm run test:ext`.
 **Done when:** `.github/workflows/ci.yml` runs `xvfb-run -a node scripts/test/keybinding.test.js` after the extension tests;
@@ -1949,6 +1951,35 @@ and record what it does: that VS Code reads `mac` and ignores `key` there is doc
 (review of P0-11a).
 From P0-11b: nothing the probe presses is measured off macOS — the controls `ctrl+d`, `ctrl+k` and `alt+l`, and `ctrl+alt+j`,
 the first key of the Windows/Linux chord. The probe exits 1 if one of them turns out bound on Linux.
+**Done:** this commit — `.github/workflows/ci.yml` runs `xvfb-run -a node scripts/test/keybinding.test.js` as a step of its own,
+"Keybinding probe", after "Extension tests", so that it reuses the VS Code build the tests left in `.vscode-test` (a release
+published in between is downloaded again), and so that Linux reads the `key` half of the chord — which has not happened yet:
+CI has not run (below). A spec in `src/test/unit/ciWorkflow.test.ts` holds the step: its command, its place after the
+extension tests, that the script exists, and that the step has neither `continue-on-error` nor `if`, so a failure of the
+probe fails the job. [executed] Red without the step, with the two steps' commands swapped, with `continue-on-error: true` on
+the step and with `if: false` on it; a misspelled path in the existence check is red too. CLAUDE.md: the rows of the probe and
+of CI, and a measured fact in the keybinding gotcha. README: the CI paragraph. CHANGELOG: its CI bullet names the probe
+(2026-11-30).
+The macOS half of the Notes, [executed 2026-11-29, VS Code 1.148.0, six runs with a throwaway press in the probe, which is
+restored]: `ctrl+alt+j`, the first key of the `key` half, starts no chord, runs no command and shows no message, with the
+extension and without it. VS Code's log reads `From 1 keybinding entries, no when clauses matched the context.` both times:
+the count does not move when the extension is installed, so the `key` half adds no entry where VS Code reads `mac`, and the
+one entry is VS Code's own — something of VS Code does use `ctrl+alt+j`, in a context a focused editor is not. Which
+entry was not found: a throwaway look at "Preferences: Open Default Keyboard Shortcuts" searched the wrong editor. It is
+INFRA-3's first lead, noted there.
+**Not verified:** nothing of this ran on Linux — CI has never run (P0-3). How the probe behaves on a runner, under Xvfb,
+without a GPU, and what `ctrl+d`, `ctrl+k`, `alt+l` and `ctrl+alt+j` resolve to there is unknown until a human watches the
+first run. Both matrix jobs run it; on macOS it takes about half a minute, on a runner that is not measured.
+**Needs human:** push and read the first run. The step prints one `PASS` / `FAIL` line per check. Read a `FAIL` as a verdict
+on a key only when the three control lines passed and the same `FAIL` is there on a re-run: on a slow runner the probe can
+be wrong itself (it gives the extension 3 s to register; INFRA-2, INFRA-4), and a `FAIL` on a control names no key of the
+chord. A `FAIL` that holds — on `ctrl+alt+j`, `alt+l`, `ctrl+d` or `ctrl+k` — means VS Code on Linux binds a key the chord
+needs free, and its line says what ran there: the `key` half then needs another first key, which belongs to the approval of
+the chord (P0-11b). An `Error:` line is the probe's own failure, not a verdict on a key — a start that is not ready
+(INFRA-4) or a hang (INFRA-2) — so run the job again before reading it. A failed probe, like any failed step, also skips
+the post-job save of the VS Code cache (from memory of the action; INFRA-12), so the next run downloads again. Once the step
+passes on Linux: README still says of `Ctrl+Alt+J` "that key has not been measured yet" (Keyboard Shortcut), and P0-11b's
+"Needs human" asks for the Linux half; both then get their update. CLAUDE.md is two lines longer.
 
 ### [ ] INFRA-2 · Keybinding probe: no hang, no leak, no weak pass `S`
 **Why:** Should-fix findings of the P0-11a review on `scripts/test/keybinding.test.js`, left out for that item's line budget.
@@ -1972,6 +2003,12 @@ of VS Code's is switched off", but the probe measures that in one focused plaint
 narrower `when` clause (suggest or find widget open, snippet mode, another language) uses that key was not looked for.
 **Done when:** the probe presses each chord's first key with the suggest widget and the find widget open, in snippet mode and
 in a Python file, and expects "bound to nothing" each time; a context in which VS Code binds the key fails the probe.
+**Notes:** A first lead, from INFRA-1 [executed 2026-11-29, macOS, VS Code 1.148.0]: without the extension the log counts one VS Code
+entry for `ctrl+alt+j`, the first key of the Windows/Linux chord — `From 1 keybinding entries, no when clauses matched the context` —
+so VS Code itself binds that key somewhere, as a single key or as the first key of one of its own chords. Find the command
+and its `when` (Preferences: Open Default Keyboard Shortcuts, search `"ctrl+alt+j` with its quote; a probe must focus that
+editor first — one that searched the file it was started with found nothing), and whether the same
+entry exists on Linux. There the extension's chord would take that key from VS Code's command, in the context its `when` names.
 
 ### [ ] INFRA-4 · Keybinding probe: a run that is not ready fails its first check `S`
 **Why:** Observed on 2026-11-29 while verifying P0-12a (VS Code 1.148.0, macOS): the run without the extension passed its 4 checks,
@@ -1985,6 +2022,12 @@ recorded here.
 **Notes:** Seen once in 5 runs that day (the first; the four after it passed); the cause is not established. Guess: the launch with the extension is busier and the palette had not
 filtered the typed title within the fixed 800 ms, so Enter ran another command — `runCommand` checks only that the palette closed.
 Related: INFRA-2 (deadlines, weak passes).
+From the review of INFRA-1: on a slow machine (a CI runner) the same fixed waits can fail a chord check instead — the
+extension's keybinding is given 3 s to register — so wait for it rather than sleep, or that `FAIL` reads as a bound key.
+Seen once more [executed 2026-11-29, macOS, VS Code 1.148.0], in a throwaway probe while doing INFRA-1:
+`runCommand('Preferences: Open Keyboard Shortcuts')` opened "Default Keybindings" — another command, whose title holds the
+same words — and reported nothing, because the palette had closed. The cause is still not established: timing, or the
+palette's ranking of words that are no command's exact title.
 
 ### [ ] INFRA-6 · `package-lock.json`: 134 of 407 entries record neither `resolved` nor `integrity` `S`
 **Why:** Review of P0-12a. [executed] `git grep -c -F '"resolved"' -- package-lock.json` → 273 and `"node_modules/` → 407

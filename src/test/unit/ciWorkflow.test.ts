@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { load } from 'js-yaml';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
- * runs the gate and the extension tests, and that no job hangs or calls an npm script that does not exist.
+ * runs the gate, the extension tests and the keybinding probe, and that no job hangs or calls an npm script that
+ * does not exist.
  */
 
 interface Step {
@@ -14,6 +15,8 @@ interface Step {
 	uses?: string;
 	run?: string;
 	with?: Record<string, string>;
+	'continue-on-error'?: boolean | string;
+	if?: string;
 }
 
 /** Any job of any workflow file: what these specs read in each. */
@@ -127,6 +130,21 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		const tests = commands.indexOf('xvfb-run -a npm run test:ext');
 		expect(gate).toBeGreaterThan(-1);
 		expect(tests).toBeGreaterThan(gate);
+	});
+
+	it('runs the keybinding probe after the extension tests, and lets it fail the job', () => {
+		// `scripts/test/keybinding.test.js` reuses the VS Code build the tests left in .vscode-test, so it runs after them.
+		// On Linux it is the only run that measures the `key` half of a chord. A path that does not exist fails the job
+		// when it reaches the step, on GitHub alone.
+		const tests = commands.indexOf('xvfb-run -a npm run test:ext');
+		const probe = commands.indexOf('xvfb-run -a node scripts/test/keybinding.test.js');
+		expect(tests).toBeGreaterThan(-1);
+		expect(probe).toBeGreaterThan(tests);
+		expect(existsSync(resolve(root, 'scripts/test/keybinding.test.js'))).toBe(true);
+		// Either would let a bound key through: a step that cannot fail the job, or that never runs, measures nothing.
+		const step = job.steps[stepIndex((candidate) => candidate.run === 'xvfb-run -a node scripts/test/keybinding.test.js')];
+		expect(step).not.toHaveProperty('continue-on-error');
+		expect(step).not.toHaveProperty('if');
 	});
 
 	it('restores the VS Code build before the tests and saves a fresh snapshot after them', () => {

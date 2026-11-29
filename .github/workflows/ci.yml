@@ -1,7 +1,7 @@
 # CI for every push and pull request: the local gate (`npm run check`) plus the extension tests
-# inside a downloaded VS Code, on Node 22 and 24. src/test/unit/ciWorkflow.test.ts parses this
-# file, so it must stay valid YAML and only call npm scripts that exist in package.json. It reads
-# every workflow file here for both, and for the timeout each job must declare.
+# inside a downloaded VS Code and the keybinding probe on that VS Code, on Node 22 and 24.
+# src/test/unit/ciWorkflow.test.ts parses this file, so it must stay valid YAML and only call npm scripts
+# that exist in package.json. It reads every workflow file for both, and for the timeout each job must declare.
 name: CI
 
 on:
@@ -65,3 +65,11 @@ jobs:
       # `-a` picks a free display number instead of failing on one that is taken.
       - name: Extension tests
         run: xvfb-run -a npm run test:ext
+
+      # What a real VS Code does with the keybindings of package.json (scripts/test/keybinding.test.js), read
+      # from its own keybinding log. It runs after the tests so that it reuses the build they left in
+      # .vscode-test (a release published in between is downloaded again); on Linux it is the only run that
+      # measures the `key` half of a chord (VS Code reads `mac` on macOS). A first key that VS Code binds
+      # here fails the job.
+      - name: Keybinding probe
+        run: xvfb-run -a node scripts/test/keybinding.test.js
