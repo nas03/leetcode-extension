@@ -74,6 +74,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   Node 22 or later and says so at once; it refuses to run without a compiled `out/extension.js`; and with the extension a
   chord counts as running its command only when the command's list opens, so an extension that fails to activate fails the probe.
   A unit test, `src/test/unit/keybindingProbe.test.ts`, tries its deadlines and its refusals without starting a VS Code.
+- The keybinding probe no longer takes a list for the one thing a chord's command can show. It keeps a table of what it can
+  see of each command — a QuickPick, for the two list commands — and presses a chord to the end only for those. A chord for
+  any other command (the daily command asks LeetCode and shows no list) gets no further than its first key and is reported as
+  `SKIP`, never `PASS`; a run in which the probe judges no chord fails. That unit test holds the table to the manifest.
+  Measured with two throwaway chords, since `package.json` contributes one. No change to the extension's behaviour.
 - `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
   `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the

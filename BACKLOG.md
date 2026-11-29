@@ -2351,13 +2351,54 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
+### [x] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
 **Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is
 open — the one effect the probe can see, and what `leetcode.fetchProblem` shows. A chord for any other command would fail with
 "its QuickPick is not open", which says nothing about the key: P1-13 wants a shortcut for every command, and the daily command
 shows no list.
 **Done when:** the probe says what each contributed chord's command shows and checks that, or names the commands it can judge and
 skips the others saying so; measured once a second chord is contributed.
+**Done:** this commit — the probe names the commands it can judge in `SHOWN` (`scripts/test/keybinding.test.js`): `leetcode.fetchProblem` and
+`leetcode.newProblemFile`, each showing "its QuickPick". With the extension it presses a chord to the end only for a command there (`pressedKeys`),
+and that chord's last key counts only when VS Code logged the command *and* the probe sees what the table says. Any other chord gets its first key
+pressed and checked as every chord's is, and nothing more: the last key *runs* the command, which may ask LeetCode, open a browser or write the
+clipboard, and the log would not say whether it ran; a key before the last would complete a shorter chord that starts the same way. The probe prints
+`SKIP  with the extension: <chord>, the chord for <command> — only its first key is pressed: the probe cannot see what that command shows, and the
+log would not say whether it ran`, and its last line counts them (`all checks passed; 1 chord(s) not pressed to the end`). One check beyond "Done
+when", because a skipped chord is not a failed one: `with the extension: at least one chord is pressed to the end` — a run in which the table names
+the command of no chord fails, where it would otherwise pass on first keys alone.
+[executed 2026-11-30, macOS, VS Code 1.148.0] Measured with two throwaway chords under the real prefix, since `package.json` contributes one:
+`alt+cmd+j ctrl+q` for `leetcode.newProblemFile` and `alt+cmd+j ctrl+y` for `leetcode.fetchDailyProblem`, both removed again (the manifest is as it
+was committed). 13 checks pass and one chord is skipped, exit 0: without the extension `alt+cmd+j` is bound to nothing (asked three times); with it
+`alt+cmd+j cmd+l` runs `leetcode.fetchProblem` and `alt+cmd+j ctrl+q` runs `leetcode.newProblemFile`, "and its QuickPick is open" both times, and
+`alt+cmd+j ctrl+y` starts a chord and is skipped. LeetCode was not asked in any of it: the daily command never ran, and the two list commands, which
+did, search nothing until something is typed into their lists (`pickProblem`, `src/pickProblem.ts`), which the probe does not do. With the two table
+entries renamed, so that the table names none: `FAIL  with the extension: at least one chord is pressed to the end`, all three chords skipped,
+`1 check(s) failed; 3 chord(s) not pressed to the end`, exit 1. With the manifest as committed: 8 checks, exit 0, the lines of the one chord as before.
+`src/test/unit/keybindingProbe.test.ts` (2 specs): `pressedKeys` presses a chord to the end for a command of the table — two keys or three — and
+no further than the first key for the daily command, for a command it never heard of and for a chord of three keys; the table names exactly the two
+list commands, each one `package.json` contributes, and each `seen` is the QuickPick's expression. [executed] Both red before the probe had them
+(`pressedKeys is not a function`); with `keys.slice(0, -1)` in place of the first key alone, the expectation for three keys alone is red; with
+`seen: 'true'` on one entry, the table's spec is red. `npm run check` exit 0 (496/496), `npm run test:ext` 55/55; `npx vsce ls --no-dependencies`
+lists what it did. CLAUDE.md: the probe's row. CHANGELOG: Development. Follow-up: INFRA-19. 157 raw lines, over an `S` by rule 8's count.
+**Review (loop-reviewer): APPROVE, no must-fix, 3 should-fix — all taken.** The table's `seen` is held to the QuickPick's expression (an always-true
+one would let a chord pass on the log alone); `pressedKeys` is tried on a chord of three keys; the record says why the list commands asked nothing.
+Its follow-up went in as well: a skipped chord's keys before the last were pressed although no check read them, and one completes a shorter chord that
+starts the same way — the daily command's, were such a chord a prefix of another. Only the first key is pressed now.
+**Not verified:** nothing ran on Linux (INFRA-1), and no real second chord exists yet: when P1-13 contributes one, read what the probe prints for it.
+
+### [!] INFRA-19 · A chord the probe skips has its last key checked by nobody `S`
+**Why:** Found while doing INFRA-17. The probe presses a chord to the end only for a command whose effect it can see (`SHOWN` in
+`scripts/test/keybinding.test.js`); for any other it checks the first key and prints `SKIP`. So a chord for `leetcode.fetchDailyProblem` — which
+P1-13 is to contribute, and which asks LeetCode — would be reported as skipped while its last key could be bound wrong, and nothing would fail.
+**Done when:** a human decides: either that is enough for the daily command — the chord is pressed by hand once on each platform and the result is
+recorded under P1-13 — or the probe is given something to see of that command that needs no network (first find out, in a throwaway spec on both VS
+Code versions, whether it shows a message before asking LeetCode in some state, e.g. with no file open and a `when` clause that admits it), and the
+chord is judged. Either way, when P1-13 contributes its chords, what the probe prints for each of them is recorded under P1-13: INFRA-17 was
+measured with throwaway chords, not with those.
+**Blocked:** a human's decision — unblocked when a human chooses between the two, or asks for the measurement the second names first. The daily
+command has no chord yet (P1-13), so nothing is unchecked today.
+**Attempts:** 0 — nothing was built. Not in `scripts/lanes.conf` yet: the integrator assigns it, once it is Ready again.
 
 ### [ ] INFRA-18 · The probe's download of VS Code has no deadline `S`
 **Why:** Review of INFRA-2, which gave every DevTools call and every `waitFor` read one. The one wait left without is

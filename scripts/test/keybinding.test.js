@@ -15,9 +15,14 @@
 // it binds the key to nothing.
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing, and, with
-// the extension, each chord runs its command and Cmd+D / Ctrl+D is still VS Code's own Add Selection To Next Find Match.
-// VS Code gives an extension's chord priority over its own binding for the same first key, so a first key it binds
-// itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
+// the extension, each chord starts, each chord whose command the probe can see the effect of runs its command, and Cmd+D /
+// Ctrl+D is still VS Code's own Add Selection To Next Find Match. VS Code gives an extension's chord priority over its own
+// binding for the same first key, so a first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in
+// every editor while the extension is installed.
+//
+// A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
+// key runs the command, which may ask LeetCode, open a browser or write the clipboard, and the log would not say whether
+// it ran. The probe reports such a chord as skipped, never as passed, and fails a run in which it can see the effect of none.
 //
 // The wording of that log and VS Code's internal element names are not a stable interface: when
 // a new VS Code changes them, this fails (its controls, with an error message) — it never passes.
@@ -155,6 +160,26 @@ async function connect(url, deadline = DEADLINE) {
 const FOCUS_EDITOR = `document.querySelector('.monaco-editor .native-edit-context, .monaco-editor textarea.inputarea')?.focus()`;
 const CHORD_MESSAGE = `document.body.innerText.includes('Waiting for second key of chord')`; // the status bar
 const QUICK_INPUT_OPEN = `[...document.querySelectorAll('.quick-input-widget')].some((w) => w.getBoundingClientRect().height > 0)`;
+
+/**
+ * What the probe can see of a command, to tell that its chord ran it: `seen`, an expression of the workbench page that is
+ * true while the command shows what it does, and `what` that is. The two list commands open the QuickPick. A command
+ * missing here is not judged: its chord is not pressed to the end.
+ */
+const SHOWN = {
+  'leetcode.fetchProblem': { seen: QUICK_INPUT_OPEN, what: 'its QuickPick' },
+  'leetcode.newProblemFile': { seen: QUICK_INPUT_OPEN, what: 'its QuickPick' },
+};
+
+/**
+ * The keys of a chord the probe presses with the extension. All of them for a command of SHOWN, whose effect it waits for
+ * on the last. The first key alone for any other command: the last runs the command, which may ask LeetCode, open a
+ * browser or write the clipboard, and VS Code's log would not say whether it ran; a key before it would complete a
+ * shorter chord that starts the same way. Such a chord is reported as skipped, not passed.
+ */
+function pressedKeys(command, keys) {
+  return SHOWN[command] ? keys : keys.slice(0, 1);
+}
 
 /** The chords package.json contributes, as VS Code reads them here: 'cmd+d cmd+l' → { command, keys: [['cmd', 'd'], ['cmd', 'l']] }. */
 function contributedChords() {
@@ -344,11 +369,11 @@ async function launch(executable, version, extension) {
     },
     /**
      * Presses one key (["cmd", "d"]) in the editor and reports what VS Code did with it. Escape then leaves chord mode
-     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `list` set, the key's
-     * command is expected to open a QuickPick, and the probe waits for it: the command's first run is an extension's
-     * first activation, which a slow machine takes longer than the pause below.
+     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `until` set, an
+     * expression that is true once the key's command has shown what it does, the probe waits for it and reports it as
+     * `shown`: the command's first run is an extension's first activation, which a slow machine takes longer than the pause below.
      */
-    async resolve(parts, { stay = false, list = false } = {}) {
+    async resolve(parts, { stay = false, until } = {}) {
       const label = parts.join('+');
       await evaluate(FOCUS_EDITOR);
       const before = cdp.consoleLines().length;
@@ -358,10 +383,11 @@ async function launch(executable, version, extension) {
       await sleep(400); // the status bar and the command's own widget follow
       // So can the line that names the command, in a message of VS Code's own: the log is read again before it is judged.
       Object.assign(logged ?? {}, lines());
-      if (list) {
-        await waitFor(() => evaluate(QUICK_INPUT_OPEN), 5000);
+      if (until) {
+        await waitFor(() => evaluate(until), 5000);
       }
-      const shown = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, quickInputOpen: ${QUICK_INPUT_OPEN} })`);
+      // `shown`: whether `until` is true now; null when nothing was waited for.
+      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'} })`);
       if (!stay) {
         await app.press(['escape']);
         await sleep(400);
@@ -369,7 +395,7 @@ async function launch(executable, version, extension) {
       if (!logged) {
         throw new Error(`VS Code ${version} logged no keybinding resolution for "${label}": its troubleshooting log has changed.\n${cdp.consoleLines().slice(before).join('\n')}`);
       }
-      return { label, ...logged, ...shown };
+      return { label, ...logged, ...seen };
     },
     close: instance.close,
   };
@@ -428,28 +454,39 @@ async function main() {
   }
 
   app = await launch(executable, version, REPO);
+  let skipped = 0; // chords not pressed to the end: the probe cannot see what their commands show
   try {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`);
+    // A chord skipped is not failed, so a run in which every chord is would pass on first keys alone.
+    const judged = chords.filter(({ command, keys }) => pressedKeys(command, keys).length === keys.length).length;
+    check(judged > 0, 'with the extension: at least one chord is pressed to the end', judged ? `the probe sees what the command of ${judged} of ${chords.length} chords shows` : 'the probe sees what the command of none shows: without this check the run would pass on first keys alone. Add what a command shows to SHOWN in this script');
     for (const { command, keys } of chords) {
       const label = keys.map((key) => key.join('+')).join(' ');
+      const shown = SHOWN[command];
+      const pressed = pressedKeys(command, keys);
       const results = [];
-      for (const [index, key] of keys.entries()) {
-        const runs = index === keys.length - 1; // the key that runs the command, and opens the list
-        results.push(await app.resolve(key, { stay: !runs, list: runs }));
+      for (const [index, key] of pressed.entries()) {
+        const lastKey = index === pressed.length - 1; // for a chord pressed to the end, the key that runs the command
+        results.push(await app.resolve(key, { stay: !lastKey, until: lastKey ? shown?.seen : undefined }));
       }
       const first = results[0];
-      const last = results[results.length - 1];
       check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}, and the status bar says so`);
+      if (!shown) {
+        skipped += 1;
+        console.log(`SKIP  with the extension: ${label}, the chord for ${command} — only its first key is pressed: the probe cannot see what that command shows, and the log would not say whether it ran`);
+        continue;
+      }
+      const last = results[results.length - 1];
       // VS Code writes "Invoking command" before it runs the command, as it does for an extension that fails to activate:
-      // only the list the command opens shows that this build's did.
-      check(last.invoked === command && last.quickInputOpen, `with the extension: ${label} runs ${command}`, `${outcome(last)}${last.quickInputOpen ? ', and its QuickPick is open' : ', but its QuickPick is not open: the build in out/ is stale, the extension did not activate, or the command shows no list'}`);
+      // only what the command shows tells that this build's did.
+      check(last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, `${outcome(last)}${last.shown ? `, and ${shown.what} is open` : `, but the probe does not see ${shown.what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it`}`);
     }
   } finally {
     await app.close();
   }
-  console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
+  console.log(`${failures ? `${failures} check(s) failed` : 'all checks passed'}${skipped ? `; ${skipped} chord(s) not pressed to the end` : ''}`);
   return failures;
 }
 
@@ -491,5 +528,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, resolution, removeProfile };
+  module.exports = { waitFor, connect, resolution, removeProfile, SHOWN, pressedKeys };
 }

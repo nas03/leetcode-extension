@@ -1,6 +1,6 @@
 import { spawnSync } from 'child_process';
 import { createHash } from 'crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { createRequire } from 'module';
 import { AddressInfo } from 'net';
@@ -27,6 +27,11 @@ interface Probe {
   /** What VS Code logged for the last key it received, or undefined while the log has not caught up. */
   resolution(lines: string[]): { chord: boolean; command: string | null; invoked: string | null } | undefined;
   removeProfile(dir: string, delays?: number[]): Promise<boolean>;
+  /** What the probe can see of a command, to tell that a chord ran it: an expression of the workbench page that is true while
+   * the command shows it, and what it is. */
+  SHOWN: Record<string, { seen: string; what: string }>;
+  /** The keys of a chord the probe presses with the extension: all of them for a command of SHOWN, the first key alone for any other. */
+  pressedKeys(command: string, keys: string[][]): string[][];
 }
 
 // Loaded by Node itself, not transformed: the script is CommonJS, and it starts VS Code only where it is `require.main`.
@@ -112,6 +117,31 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // The line can come in a later message than the summary, which is why the probe reads the log again after a pause.
     expect(probe.resolution([received, summary])).toEqual({ chord: false, command: null, invoked: null });
     expect(probe.resolution([received, summary, invoking])).toEqual({ chord: false, command: null, invoked: 'leetcode.fetchProblem' });
+  });
+
+  it('pressedKeys: presses a chord to the end for a command the probe can see, and no further than its first key for any other', () => {
+    const keys = [['alt', 'cmd', 'j'], ['cmd', 'l']];
+    const three = [...keys, ['ctrl', 'y']];
+    expect(probe.pressedKeys('leetcode.fetchProblem', keys)).toEqual(keys);
+    expect(probe.pressedKeys('leetcode.fetchProblem', three)).toEqual(three);
+    // VS Code logs "Invoking command" before the command runs, and a command may ask LeetCode, open a browser or write the
+    // clipboard: pressing its chord to the end proves nothing the probe could read. Such a chord is reported as skipped.
+    expect(probe.pressedKeys('leetcode.fetchDailyProblem', keys)).toEqual([['alt', 'cmd', 'j']]);
+    // A key before the last would run nothing itself, but it completes a shorter chord that starts the same way.
+    expect(probe.pressedKeys('leetcode.fetchDailyProblem', three)).toEqual([['alt', 'cmd', 'j']]);
+    expect(probe.pressedKeys('probe.nothing', keys)).toEqual([['alt', 'cmd', 'j']]);
+  });
+
+  it('SHOWN: names the two commands that open a list — commands package.json contributes — and says what it sees of each', () => {
+    // A chord whose command is not here is never pressed to the end, and one that is no longer contributed would be waited for.
+    expect(Object.keys(probe.SHOWN)).toEqual(['leetcode.fetchProblem', 'leetcode.newProblemFile']);
+    const { contributes } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    for (const [command, { seen, what }] of Object.entries(probe.SHOWN)) {
+      expect(contributes.commands.map((entry: { command: string }) => entry.command)).toContain(command);
+      expect(what).toMatch(/\S/);
+      // An expression that is always true would let the chord pass on the log alone.
+      expect(seen).toContain('quick-input-widget');
+    }
   });
 
   it('removeProfile: removes the profile of an ended instance', () =>
