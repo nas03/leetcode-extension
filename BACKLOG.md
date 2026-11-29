@@ -2072,7 +2072,7 @@ on GitHub). Whether a job whose tests failed should still save the download is f
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
 
-### [!] INFRA-13 · Name the audit findings that are left after P2-40 `S`
+### [ ] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
 (2 moderate, 3 high)` to `4 vulnerabilities (3 moderate, 1 high)`. The line counts and does not name, and how npm counts is
 not known here, so which of the four belong to the mocha chain — which did not change — and which, if any, are new is open.
@@ -2085,8 +2085,20 @@ version: `brace-expansion` 5.1.0, `commander` 12.1.0, `entities` 9.0.0, `minimat
 are dev-only: none is in the VSIX (`npx vsce ls`).
 **Done when:** a human pastes the output of `npm audit` here; each finding is classified as P2-2 did (dev-only / runtime /
 reachable); what can move within its range moves, and the rest is recorded as accepted.
-**Blocked:** `npm audit` is not on the allowlist of `.claude/settings.json` (P2-2) — unblocked when a human adds
-`"Bash(npm audit)"` there or pastes the output here.
+**Audit (2026-11-29, run in an interactive session on `autonomy` @ `39d4de3`, at the user's request):** `npm audit` →
+`4 vulnerabilities (3 moderate, 1 high)`, `npm audit --json`:
+- `minimatch` moderate, range 7.0.0 - 11.0.0, node `node_modules/minimatch` — GHSA-g3hv-75wg-m249 (DoS via globparts
+  amplification, >=7.0.0 <11.0.1). `npm ls minimatch` shows `minimatch@10.2.6` (vsce's), plus 11.0.9 and 5.1.9 elsewhere.
+  npm's fix: `npm audit fix --force` → `@vscode/vsce@3.9.1` (a downgrade, "breaking change").
+- `@vscode/vsce` moderate, range 3.9.2-0 - 4.1.1 — only via `minimatch` (the finding above, counted again).
+- `serialize-javascript` high, `<=7.1.2`, installed 6.0.2 (mocha's) — GHSA-5c6j-r48x-rmvq (RCE via RegExp.flags and
+  Date.prototype.toISOString, <=7.0.2), GHSA-qj8w-gfj5-8c6v (CPU DoS, >=5.0.0 <7.0.5), GHSA-m5mm-p8h7-m29v (XSS, <7.1.3).
+  npm's fix: `npm audit fix --force` → `mocha@12.0.3` (breaking).
+- `mocha` moderate, range 8.2.0 - 12.0.0-beta-2 — only via `serialize-javascript` (counted again).
+So two real findings (minimatch in vsce's tree, serialize-javascript in mocha's), each counted twice; none in the runtime tree.
+`npm audit fix` without `--force` has nothing left to fix.
+**Blocked (until 2026-11-29):** `npm audit` is not on the allowlist of `.claude/settings.json` (P2-2) — unblocked when a human adds
+`"Bash(npm audit)"` there or pastes the output here. The output is pasted above.
 **Attempts:** 0 — nothing was built; the loop cannot run the command that names them.
 **Needs human (guardrail):** this item is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it.
 
