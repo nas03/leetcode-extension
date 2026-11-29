@@ -27,9 +27,13 @@ describe('parseSearchQuery', () => {
     expect(parseSearchQuery('  8  ')).toEqual({ numberPrefix: '8', searchQuery: '' });
   });
 
-  // KNOWN QUIRK (pinned, not endorsed): "3Sum" is read as the number 3 followed by the title "Sum", so the search
-  // asks LeetCode for "Sum" and keeps the problems whose number starts with 3 (P0-10).
-  it('splits "3Sum" into a number and a title', () => {
-    expect(parseSearchQuery('3Sum')).toEqual({ numberPrefix: '3', searchQuery: 'Sum' });
+  // Used to be read as the number 3 followed by the title "Sum" (a pinned KNOWN QUIRK until P0-10a), so that the search
+  // asked LeetCode for "Sum" and kept the problems whose number starts with 3
+  it('reads a title that starts with digits as the title: "3Sum" is neither the number 3 nor "Sum"', () => {
+    expect(parseSearchQuery('3Sum')).toEqual({ numberPrefix: null, searchQuery: '3Sum' });
+    expect(parseSearchQuery('1-bit and 2-bit Characters')).toEqual({ numberPrefix: null, searchQuery: '1-bit and 2-bit Characters' });
+    // After the number, the title may start with digits as well
+    expect(parseSearchQuery('15. 3Sum')).toEqual({ numberPrefix: '15', searchQuery: '3Sum' });
+    expect(parseSearchQuery('15 3Sum')).toEqual({ numberPrefix: '15', searchQuery: '3Sum' });
   });
 });

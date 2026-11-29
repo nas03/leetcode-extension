@@ -48,6 +48,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The parsing of a search query moved out of the crawler into a pure module, `src/search/query.ts`, and the step that fetches
   a picked problem and inserts it moved out of the command into `src/fetchAndInsert.ts`. Extension tests drive that
   function with a fake fetch. No change to the extension's behaviour.
+- Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
+  number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
+  number last). Nothing uses it yet: the search still asks LeetCode for every query. No change to the extension's behaviour.
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the
@@ -174,6 +177,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   does not take the problem — it was closed or switched away from while LeetCode answered, or the file changed at
   that moment — an error message says so, where the extension said "Successfully fetched problem" and nothing had
   been inserted (see "Troubleshooting" in the README).
+- A title that starts with digits which no dot or whitespace follows, such as `3Sum` or `1-bit and 2-bit Characters`, is
+  no longer read as a problem number followed by a title: the search asks LeetCode for `3Sum`. Before, it asked for
+  "Sum" and kept the problems whose number starts with 3 or — when there were none — every problem LeetCode found for
+  "Sum". A title such as `24 Game` is read as before: as the number 24 and the title "Game".
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

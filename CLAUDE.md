@@ -49,6 +49,8 @@ src/newFile.ts          newProblemFile(crawler, problem, deps): what "LeetCode: 
                         createProblemFile with the setting's folder, the disk, the editor, VS Code's progress and
                         messages; folder, progress and messages are injectable (P1-9d; no command runs it yet: P1-9f)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
+src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
+                        (pure; P0-10a; nothing uses it yet)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
                         seam), 5-min in-memory caches; `keepExamples`, a reader of `leetcode.keepExamples`
                         given at construction, is read at every fetch
