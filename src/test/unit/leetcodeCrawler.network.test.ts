@@ -97,8 +97,99 @@ describe('fetchProblem', () => {
       problemNumber: 1,
       description: expect.stringContaining("Given an array of integers 'nums'"),
       codeSnippet: twoSumQuestion.codeSnippets[1].code,
+      topics: ['Array', 'Hash Table'],
+      url: 'https://leetcode.com/problems/two-sum/',
     });
     expect(problem.description).not.toContain('Example 1');
+  });
+
+  // BACKLOG P1-10a. The topics and the URL are handed on with the problem; nothing shows them until P1-10b
+  it('asks LeetCode for the problem\'s topics', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: twoSumQuestion }).data);
+
+    await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    // Each on a line of its own, so that a mistyped field (`topicTag`) cannot pass as part of another
+    const query = transport.mock.calls[0][0];
+    expect(query).toMatch(/^[ \t]+topicTags \{$/m);
+    expect(query).toMatch(/^[ \t]+name$/m);
+  });
+
+  it('gives the URL by the slug the fetch asked LeetCode with', async () => {
+    // The transport answers every slug with Two Sum: that LeetCode answers a slug at all is what makes the slug its own
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: twoSumQuestion }).data);
+    const crawler = new LeetCodeCrawler({ transport });
+
+    // LeetCode's own slug, not "pascal-s-triangle", the one its title would give
+    const bySlug = await crawler.fetchProblem(118, "Pascal's Triangle", 'pascals-triangle');
+    // With no slug given, the one the crawler makes of the name
+    const byName = await crawler.fetchProblem(94, 'Binary Tree Inorder Traversal');
+
+    expect(bySlug.url).toBe('https://leetcode.com/problems/pascals-triangle/');
+    expect(byName.url).toBe('https://leetcode.com/problems/binary-tree-inorder-traversal/');
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['null', null],
+  ])('gives no topics for %s', async (_, topicTags) => {
+    post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, topicTags } }));
+
+    const problem = await new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(problem.topics).toEqual([]);
+  });
+
+  it('gives the topics in LeetCode\'s order, not sorted', async () => {
+    // An order no sort gives back: not alphabetical, not by length, and the reverse of neither. Two Sum's topics (the
+    // first spec) are alphabetical already, so they cannot tell LeetCode's order from a sorted one
+    const topicTags = [{ name: 'Depth-First Search' }, { name: 'Tree' }, { name: 'Binary Tree' }];
+    post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, topicTags } }));
+
+    const problem = await new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(problem.topics).toEqual(['Depth-First Search', 'Tree', 'Binary Tree']);
+  });
+
+  // Reading such an answer would crash, or put "undefined" into the topics
+  it.each([
+    ['topics that are not a list', 'Array'],
+    ['no `topicTags` field', undefined],
+    ['a topic that is not an object', [null]],
+    ['a topic without a name', [{ slug: 'array' }]],
+    ['a topic whose name is not a string', [{ name: 7 }]],
+  ])('rejects with a typed "blocked" error for an unexpected shape: %s', async (_, topicTags) => {
+    post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, topicTags } }));
+
+    const error = await rejectionOf(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum'));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: 'LeetCode\'s answer for "Two Sum" (1) has an unexpected shape — the extension may need an update.',
+    });
+  });
+
+  // Read once the problem can be inserted: a Premium-only problem and one without a Python3 snippet keep their kinds. The two
+  // captured answers are answers to a query that asked for no topics (their specs above)
+  it('reports why a problem cannot be inserted before it reads the topics', async () => {
+    post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, topicTags: 'Array', codeSnippets: [] } }));
+
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'no-snippet' });
+  });
+
+  it('caches nothing of an answer whose topics it cannot read', async () => {
+    const transport = vi.fn<Transport>()
+      .mockResolvedValueOnce(graphqlResponse({ question: { ...twoSumQuestion, topicTags: 'Array' } }).data)
+      .mockResolvedValue(graphqlResponse({ question: twoSumQuestion }).data);
+    const crawler = new LeetCodeCrawler({ transport });
+
+    await expect(crawler.fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'blocked' });
+    const problem = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    // Asked for again: the answer that could not be read was not kept
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(problem.topics).toEqual(['Array', 'Hash Table']);
   });
 
   it('derives the slug from the name when no titleSlug is given', async () => {
@@ -119,6 +210,7 @@ describe('fetchProblem', () => {
           difficulty: 'Easy',
           content: '<p>Given the root of a binary tree, return the inorder traversal of its nodes.</p>',
           codeSnippets: [{ lang: 'Python3', langSlug: 'python3', code: treeSnippet }],
+          topicTags: [{ name: 'Tree' }, { name: 'Depth-First Search' }],
         },
       }),
     );

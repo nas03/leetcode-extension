@@ -23,6 +23,9 @@ const problem: LeetCodeProblem = {
     difficulty: 'Easy',
     codeSnippet: 'class Solution:\n    def inorderTraversal(self, root: Optional[TreeNode]) -> List[int]:\n        ',
     problemNumber: 94,
+    // Not shown until BACKLOG P1-10b: the two are on the problem since P1-10a
+    topics: ['Tree', 'Depth-First Search'],
+    url: 'https://leetcode.com/problems/binary-tree-inorder-traversal/',
 };
 
 /** What the fake `deps` was asked to do. */

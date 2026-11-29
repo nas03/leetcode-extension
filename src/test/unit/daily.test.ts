@@ -77,6 +77,9 @@ describe('fetchDailyProblem', () => {
       problemNumber: 118,
       description: expect.stringContaining("Given an array of integers 'nums'"),
       codeSnippet: twoSumQuestion.codeSnippets[1].code,
+      // The fixture's topics, and the URL by LeetCode's own slug
+      topics: ['Array', 'Hash Table'],
+      url: 'https://leetcode.com/problems/pascals-triangle/',
     });
   });
 

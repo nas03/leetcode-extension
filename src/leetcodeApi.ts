@@ -46,7 +46,15 @@ export interface CodeSnippet {
 	code: string;
 }
 
-/** `data` of the `question(titleSlug:)` query. `content` and `codeSnippets` are null for Premium-only problems. */
+/** A topic LeetCode files a problem under. The extension asks for the topic's name alone. */
+export interface TopicTag {
+	name: string;
+}
+
+/**
+ * `data` of the `question(titleSlug:)` query. `content` and `codeSnippets` are null for Premium-only problems.
+ * `topicTags` is a list or null (BACKLOG P1-10a: no capture of this query's answer holds the field; P2-46).
+ */
 export interface QuestionData {
 	question: {
 		questionId: string;
@@ -54,6 +62,7 @@ export interface QuestionData {
 		content: string | null;
 		difficulty: string;
 		codeSnippets: CodeSnippet[] | null;
+		topicTags: TopicTag[] | null;
 	} | null;
 }
 

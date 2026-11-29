@@ -47,6 +47,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
   The search now sends its requests through this module too, so the crawler no longer calls `axios` itself.
+- `fetchProblem` now asks LeetCode for a problem's topics (`topicTags`) as well, and the problem it resolves with carries them
+  and its URL (`https://leetcode.com/problems/<slug>/`). Nothing shows the two yet: the inserted docstring is as it was. The
+  field is not yet verified against LeetCode (BACKLOG P2-46).
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and

@@ -31,6 +31,9 @@ const pascalsTriangleProblem: LeetCodeProblem = {
     difficulty: 'Easy',
     codeSnippet: 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        ',
     problemNumber: 118,
+    // Not shown until BACKLOG P1-10b: the two are on the problem since P1-10a
+    topics: ['Array', 'Dynamic Programming'],
+    url: 'https://leetcode.com/problems/pascals-triangle/',
 };
 
 /** The list the command works on: what the command sets, and what the test can make the user do with it. */

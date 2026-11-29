@@ -9,6 +9,10 @@ export interface LeetCodeProblem {
   difficulty: string;
   codeSnippet: string;
   problemNumber: number;
+  /** The names of the topics LeetCode files the problem under, in LeetCode's order; none for a problem it files under none. */
+  topics: string[];
+  /** Where LeetCode shows the problem: `https://leetcode.com/problems/<slug>/`, by the slug the fetch asked LeetCode with. */
+  url: string;
 }
 
 export interface LeetCodeProblemInfo {
@@ -32,10 +36,49 @@ function isSnippet(value: unknown): boolean {
   return [lang, langSlug, code].every(field => typeof field === 'string');
 }
 
+/** True for an entry of `topicTags`: an object with a string `name`. */
+function isTopicTag(value: unknown): value is { name: string } {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  return typeof (value as { name?: unknown }).name === 'string';
+}
+
+/** The error for an answer of a shape the extension must not read: reading it would crash, or insert "undefined" into the file. */
+function unexpectedShapeError(problemName: string, problemNumber: number): LeetCodeError {
+  return new LeetCodeError('blocked', `LeetCode's answer for "${problemName}" (${problemNumber}) has an unexpected shape — the extension may need an update.`);
+}
+
+/**
+ * The names of a question's `topicTags`, in LeetCode's order: none for null, as for an empty list. Throws a
+ * LeetCodeError when LeetCode sent anything else — a list it is not, an entry without a name, no field at all.
+ * Checked apart from `hasLeetCodeShape`, and only once the problem can be inserted: the captured answers to
+ * the query as it was (src/test/unit/responses/) carry no `topicTags`, and a Premium-only problem or one
+ * without a Python3 snippet keeps the kind of its own error.
+ */
+function topicNames(topicTags: unknown, problemName: string, problemNumber: number): string[] {
+  if (topicTags === null) {
+    return [];
+  }
+  if (!Array.isArray(topicTags) || !topicTags.every(isTopicTag)) {
+    throw unexpectedShapeError(problemName, problemNumber);
+  }
+  return topicTags.map(topic => topic.name);
+}
+
+/**
+ * Where LeetCode shows a problem: `https://leetcode.com/problems/<slug>/`. The slug is the one the fetch asked
+ * LeetCode with, one made from the name included: LeetCode answered a problem to it, so it is one of the problem's.
+ */
+function problemUrl(titleSlug: string): string {
+  return `https://leetcode.com/problems/${titleSlug}/`;
+}
+
 /**
  * True for a `question` as LeetCode sends it: strings `questionId`, `title` and `difficulty`, a `content`
  * that is a string or null (null for Premium-only problems), and `codeSnippets` null or a list of snippets.
- * Anything else is a shape the extension must not read.
+ * Anything else is a shape the extension must not read. `topicTags` is not among them: `topicNames` reads
+ * it, and only once the problem can be inserted (BACKLOG P1-10a).
  */
 function hasLeetCodeShape(question: unknown): boolean {
   if (typeof question !== 'object' || question === null) {
@@ -152,7 +195,8 @@ export class LeetCodeCrawler {
 
   /**
    * Fetch problem details from LeetCode using problem number and name. The examples stay in the description
-   * when `keepExamples` says so at this call; the problem is cached under that value.
+   * when `keepExamples` says so at this call; the problem is cached under that value. The problem carries
+   * its topics and its URL too (BACKLOG P1-10a).
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
@@ -192,6 +236,9 @@ export class LeetCodeCrawler {
             langSlug
             code
           }
+          topicTags {
+            name
+          }
         }
       }
     `;
@@ -203,7 +250,7 @@ export class LeetCodeCrawler {
     }
     // Reading an answer of another shape would crash, or insert "undefined" into the file
     if (!hasLeetCodeShape(question)) {
-      throw new LeetCodeError('blocked', `LeetCode's answer for "${problemName}" (${problemNumber}) has an unexpected shape — the extension may need an update.`);
+      throw unexpectedShapeError(problemName, problemNumber);
     }
     const { content, codeSnippets } = question;
     if (content === null) {
@@ -221,6 +268,9 @@ export class LeetCodeCrawler {
       throw new LeetCodeError('no-snippet', `"${question.title}" (${question.questionId}) has no Python3 starter code on LeetCode${offered}. This extension inserts Python3 only.`);
     }
 
+    // LeetCode's topics for the problem: read now that the problem can be inserted, and before anything is cached
+    const topics = topicNames(question.topicTags, problemName, problemNumber);
+
     // Clean HTML content and convert to plain text/markdown
     const description = htmlToText(content, { keepExamples });
 
@@ -232,7 +282,9 @@ export class LeetCodeCrawler {
       description: description,
       difficulty: question.difficulty,
       codeSnippet: processedCode,
-      problemNumber: parseInt(question.questionId) || problemNumber
+      problemNumber: parseInt(question.questionId) || problemNumber,
+      topics: topics,
+      url: problemUrl(problemSlug)
     };
 
     // Store in cache
