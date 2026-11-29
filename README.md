@@ -243,8 +243,12 @@ The error message names the cause. A failed search reports it too, instead of sh
 | `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title |
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
 | `"…" (…) has no Python3 starter code` | LeetCode has no Python3 code for it (database and Pandas problems); when it offers other languages, the message lists them | This extension inserts Python3 only |
+| `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
-| `LeetCode refused the request`, `LeetCode did not return data`, `LeetCode did not return the problem list` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
+| `LeetCode did not answer in time` | LeetCode took too long to answer | Try again |
+| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
+| `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
+| `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 
 </details>
