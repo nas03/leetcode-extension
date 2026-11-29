@@ -327,10 +327,11 @@ failed search left the list empty, as if nothing matched:
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
 | `LeetCode did not answer in time` | LeetCode took too long to answer | Try again |
-| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
+| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
+| `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |

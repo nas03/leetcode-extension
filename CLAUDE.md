@@ -29,7 +29,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ## Layout
 
 ```
-src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`
+src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`; globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "Fetch LeetCode Problem", which New Problem File shows too;
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then fetchAndInsert
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
@@ -54,7 +54,7 @@ src/search/local.ts     searchProblemList(problems, query, limit): the search ov
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, searchProblems and fetchProblemList
                         (each through the seam), 5-min in-memory caches; `keepExamples`, a reader of
                         `leetcode.keepExamples` given at construction, is read at every fetch; fetchProblemList
-                        asks the whole problem list in pages of 100, one after the other (P0-10b; nothing uses it yet)
+                        asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); nothing uses it yet
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)

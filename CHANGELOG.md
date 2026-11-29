@@ -116,9 +116,15 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   hands `createProblemFile` the folder of the setting `leetcode.workspaceFolder`, the disk, the editor and VS Code's progress and
   messages; a value of the setting that is not a string counts as unset. Until P1-9f no command ran it, and the setting was not
   contributed yet. No change to the extension's behaviour.
+- The crawler keeps the list `fetchProblemList()` fetched for 24 hours, in its memory and in the extension's
+  `globalState`: a list fetched less than a day ago is served without a request, also to a later activation, and calls
+  made while the list is being fetched share that download. The list is whole or there is none: an answer that counts
+  no problems is an error (`LeetCode did not return the problem list`), one that lists fewer problems than LeetCode
+  counts — a page that comes back short — is an error (`has an unexpected shape`), and a count above 10,000 problems
+  is refused (`LeetCode says it lists`). No command uses the list yet, so nothing changes for the user.
 - Added `LeetCodeCrawler.fetchProblemList()`: every problem LeetCode lists — its number, title, slug, difficulty and whether
-  it is Premium-only — asked for in pages of 100, one page after the other, until LeetCode's count is reached or a page
-  comes back empty (42 requests for the 4,124 problems of 2026-11-28). No command uses it yet: the search still asks
+  it is Premium-only — asked for in pages of 100, one page after the other, until LeetCode's count is reached
+  (42 requests for the 4,124 problems of 2026-11-28). No command uses it yet: the search still asks
   LeetCode for every query. A search now also reports an answer as an error when an entry does not say whether the
   problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 

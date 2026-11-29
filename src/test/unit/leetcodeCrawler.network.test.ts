@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
-import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
 import { graphqlResponse, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
@@ -609,8 +609,29 @@ describe('fetchProblemList', () => {
   }
 
   /**
-   * A `vi.fn` that answers the first request with the one page `list` and every later one with an empty page — what the
-   * Done-when names as what ends the requests; no capture shows what LeetCode answers past the end of a list.
+   * A store as VS Code's `globalState` is to the crawler (BACKLOG P0-10c): values by key, and what is kept is read back
+   * the way a later activation reads it — as JSON keeps it, a copy that shares nothing with what was kept. `values` is
+   * what it holds, `update` a record of its writes.
+   */
+  function fakeStore() {
+    const values = new Map<string, unknown>();
+    const update = vi.fn<ProblemListStore['update']>(async (key, value) => {
+      values.set(key, value);
+    });
+    const store: ProblemListStore = {
+      get: key => {
+        const value = values.get(key);
+        return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+      },
+      update,
+    };
+    return { store, values, update };
+  }
+
+  /**
+   * A `vi.fn` that answers the first request with the one page `list` and every later one with an empty page. Every
+   * spec that uses it is over on that page; an empty one is an error (BACKLOG P0-10c), so a loop that failed to stop
+   * would end in a red spec, not in one that never ends.
    */
   function answeringOnePage(list: unknown) {
     const page = graphqlResponse({ problemsetQuestionList: list }).data;
@@ -638,13 +659,14 @@ describe('fetchProblemList', () => {
     expect(problems[4123]).toEqual({ questionId: '4124', title: 'Problem 4124', titleSlug: 'problem-4124', difficulty: 'Easy', paidOnly: false });
   });
 
-  // The short last page is asked for, and no page beyond the last: 4200 is 42 pages exactly
+  // The short last page is asked for, and no page beyond the last: 4200 is 42 pages exactly. 10,000 is the most this
+  // version reads (BACKLOG P0-10c): 100 pages. No list of 0: LeetCode's is never empty (below)
   it.each([
-    [0, 1],
     [1, 1],
     [100, 1],
     [101, 2],
     [4200, 42],
+    [10000, 100],
   ])('a list of %i problem(s) is fetched in %i request(s), and comes back whole', async (count, requests) => {
     const transport = vi.fn<Transport>(leetCodeListing(count));
 
@@ -652,20 +674,68 @@ describe('fetchProblemList', () => {
 
     expect(transport).toHaveBeenCalledTimes(requests);
     expect(problems).toHaveLength(count);
-    expect(problems[problems.length - 1]?.questionId).toBe(count === 0 ? undefined : String(count));
+    expect(problems[problems.length - 1]?.questionId).toBe(String(count));
   });
 
-  it('stops at a page that comes back empty, before `total` is reached', async () => {
-    // LeetCode counts 300 problems but lists one: the second page is empty, and a third is not asked for
-    const transport = vi.fn<Transport>(async (_query, variables) => {
+  // BACKLOG P0-10c. One fetched list is kept for a day, and LeetCode's is never empty: it held about 4,100 problems on
+  // 2026-11-28. An empty one would hide every problem for that long, so it is reported like an answer without the
+  // list, and kept nowhere. Never captured
+  it('rejects a list LeetCode counts as empty, as one it did not return, and keeps nothing of it', async () => {
+    const transport = vi.fn<Transport>(leetCodeListing(0));
+    const { store, values } = fakeStore();
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport, listStore: store }).fetchProblemList());
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind: 'blocked', message: 'LeetCode did not return the problem list. Try again in a few minutes.' });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(values.size).toBe(0);
+  });
+
+  // BACKLOG P0-10c. The list is whole or there is none: one that is fetched is kept for a day, and one that silently
+  // lacked problems would hide them for that long. No capture shows LeetCode answering a page that comes back short —
+  // its pages are full to the last —, so these pages are written by hand
+  /** A fake LeetCode that counts `count` problems, but answers the page of index `skip / 100` with `lengths[index]` entries. */
+  function listingShortPages(count: number, lengths: Record<number, number>): Transport {
+    const questions = Array.from({ length: count }, (_, index) => listed(index + 1));
+    return async (_query, variables) => {
       const { skip } = variables as { skip: number };
-      return graphqlResponse({ problemsetQuestionList: { total: 300, questions: skip === 0 ? [listed(1)] : [] } }).data;
+      const length = lengths[skip / 100] ?? 100;
+      return graphqlResponse({ problemsetQuestionList: { total: count, questions: questions.slice(skip, skip + length) } }).data;
+    };
+  }
+
+  it.each([
+    ['a page that holds 50 of its 100 problems', 300, { 0: 50 }, [0]],
+    ['a page that comes back empty before `total` is reached', 300, { 1: 0 }, [0, 100]],
+    ['a last page that holds fewer than `total` leaves', 250, { 2: 49 }, [0, 100, 200]],
+    ['a last page that comes back empty', 250, { 2: 0 }, [0, 100, 200]],
+  ])('rejects for %s, and asks for no page after it: the list would not be whole', async (_, count, lengths, skips) => {
+    const transport = vi.fn<Transport>(listingShortPages(count, lengths));
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblemList());
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
     });
+    expect(skipsOf(transport)).toEqual(skips);
+  });
 
-    const problems = await new LeetCodeCrawler({ transport }).fetchProblemList();
+  // A count that is no true count would be paged through, 100 entries a request. 100 pages — 10,000 problems — is
+  // the most this version reads: LeetCode listed about 4,100 on 2026-11-28
+  it('rejects a `total` above 10,000 at the first page, before a second is asked for', async () => {
+    const transport = vi.fn<Transport>(leetCodeListing(10_001));
 
-    expect(skipsOf(transport)).toEqual([0, 100]);
-    expect(problems.map(problem => problem.questionId)).toEqual(['1']);
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblemList());
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: 'LeetCode says it lists 10001 problems, more than the 10000 this version of the extension can read. The extension may need an update.',
+    });
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 
   it('asks for one page at a time: the next request starts once the one before is answered', async () => {
@@ -738,7 +808,9 @@ describe('fetchProblemList', () => {
       }
       return leetCode(query, variables);
     });
-    const crawler = new LeetCodeCrawler({ transport });
+    // With a store: a failed fetch must leave nothing there either (BACKLOG P0-10c)
+    const { store, values } = fakeStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
 
     const error = await rejectionOf(crawler.fetchProblemList());
 
@@ -746,6 +818,7 @@ describe('fetchProblemList', () => {
     expect(error).toMatchObject({ kind: 'rate-limited' });
     expect(error.cause).toBe(rejection);
     expect(skipsOf(transport)).toEqual([0, 100]);
+    expect(values.size).toBe(0);
 
     failing = false;
     const problems = await crawler.fetchProblemList();
@@ -754,6 +827,7 @@ describe('fetchProblemList', () => {
     expect(problems).toHaveLength(250);
     expect(problems[0].questionId).toBe('1');
     expect(problems[249].questionId).toBe('250');
+    expect(values.get('problemList')).toMatchObject({ problems });
   });
 
   it('reports an answer without a problem list as an error, with the message the search gives', async () => {
@@ -789,6 +863,228 @@ describe('fetchProblemList', () => {
     expect(error).toMatchObject({
       kind: 'blocked',
       message: "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
+    });
+  });
+
+  // BACKLOG P0-10c. A fetched list is kept for 24 hours — in the crawler's memory, and in a store given at construction
+  // (VS Code's `globalState`, which `src/extension.ts` hands it) —, so that no window downloads it, in 42 requests,
+  // before its first result more than once a day. The clock is the spec's here.
+  describe('kept from one call to the next', () => {
+    const NOW = Date.parse('2026-11-30T12:00:00Z');
+    const DAY = 24 * 60 * 60 * 1000;
+    const KEY = 'problemList';
+    const entry = { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false };
+
+    beforeEach(() => {
+      // The clock alone: promises settle as they always do
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('with no store, a fetched list is kept in memory: a second call is answered without a request, and clearCache() forgets it', async () => {
+      const transport = vi.fn<Transport>(leetCodeListing(250));
+      const crawler = new LeetCodeCrawler({ transport });
+
+      const first = await crawler.fetchProblemList();
+      const second = await crawler.fetchProblemList();
+
+      expect(transport).toHaveBeenCalledTimes(3);
+      expect(second).toEqual(first);
+
+      crawler.clearCache();
+      await crawler.fetchProblemList();
+
+      expect(transport).toHaveBeenCalledTimes(6);
+    });
+
+    it('a fetched list is stored with the time it was fetched, and a new crawler — a later activation — reads it from there', async () => {
+      const transport = vi.fn<Transport>(leetCodeListing(250));
+      const { store, values, update } = fakeStore();
+
+      const problems = await new LeetCodeCrawler({ transport, listStore: store }).fetchProblemList();
+
+      expect([...values.keys()]).toEqual([KEY]);
+      expect(values.get(KEY)).toEqual({ fetchedAt: NOW, problems });
+      const later = vi.fn<Transport>(leetCodeListing(250));
+      const read = await new LeetCodeCrawler({ transport: later, listStore: store }).fetchProblemList();
+
+      expect(later).not.toHaveBeenCalled();
+      expect(read).toEqual(problems);
+      // What was read is not stored again
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    // Two places, each asked on its own: the memory of the same crawler, and the store by a new one — as a later
+    // activation would
+    it.each([
+      ['a moment', 'is', 0],
+      ['23 hours, 59 minutes and 59.999 seconds', 'is', DAY - 1],
+      ['a day', 'is not', DAY],
+      ['three days', 'is not', 3 * DAY],
+    ])('a list fetched %s ago %s served without a request', async (_, served, age) => {
+      const memory = vi.fn<Transport>(leetCodeListing(250));
+      const sameCrawler = new LeetCodeCrawler({ transport: memory });
+      const { store } = fakeStore();
+      await sameCrawler.fetchProblemList();
+      await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(250)), listStore: store }).fetchProblemList();
+      vi.setSystemTime(NOW + age);
+
+      const fromMemory = await sameCrawler.fetchProblemList();
+      const later = vi.fn<Transport>(leetCodeListing(250));
+      const fromStore = await new LeetCodeCrawler({ transport: later, listStore: store }).fetchProblemList();
+
+      // Three pages each time a list is fetched
+      expect(memory).toHaveBeenCalledTimes(served === 'is' ? 3 : 6);
+      expect(later).toHaveBeenCalledTimes(served === 'is' ? 0 : 3);
+      expect(fromStore).toEqual(fromMemory);
+      expect(fromStore).toHaveLength(250);
+    });
+
+    it('a list the store dates in the future is fetched again: the clock was put back', async () => {
+      const { store, values } = fakeStore();
+      values.set(KEY, { fetchedAt: NOW + 60_000, problems: [entry] });
+      const transport = vi.fn<Transport>(leetCodeListing(150));
+
+      const problems = await new LeetCodeCrawler({ transport, listStore: store }).fetchProblemList();
+
+      expect(transport).toHaveBeenCalledTimes(2);
+      expect(values.get(KEY)).toEqual({ fetchedAt: NOW, problems });
+    });
+
+    // Reading such a value would crash, or list a problem without a title. One field of a problem at a time, so that
+    // no check can go unnoticed
+    it.each([
+      ['a value that is not an object', 'a list'],
+      ['no time it was fetched at', { problems: [entry] }],
+      ['a time that is not a number', { fetchedAt: 'today', problems: [entry] }],
+      ['no problems', { fetchedAt: NOW }],
+      ['no problem in its list, where LeetCode\'s is never empty', { fetchedAt: NOW, problems: [] }],
+      ['problems that are not a list', { fetchedAt: NOW, problems: {} }],
+      ['a problem that is not an object', { fetchedAt: NOW, problems: [null] }],
+      ['a problem without an id', { fetchedAt: NOW, problems: [{ title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false }] }],
+      ['a problem without a title', { fetchedAt: NOW, problems: [{ questionId: '1', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false }] }],
+      ['a problem without a slug', { fetchedAt: NOW, problems: [{ questionId: '1', title: 'Two Sum', difficulty: 'Easy', paidOnly: false }] }],
+      ['a problem without a difficulty', { fetchedAt: NOW, problems: [{ questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', paidOnly: false }] }],
+      ['a problem that does not say whether it is Premium-only', { fetchedAt: NOW, problems: [{ questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' }] }],
+    ])('a stored list with %s is fetched again, and the fetched list replaces it', async (_, stored) => {
+      const { store, values } = fakeStore();
+      values.set(KEY, stored);
+      const transport = vi.fn<Transport>(leetCodeListing(150));
+
+      const problems = await new LeetCodeCrawler({ transport, listStore: store }).fetchProblemList();
+
+      expect(transport).toHaveBeenCalledTimes(2);
+      expect(problems).toHaveLength(150);
+      expect(values.get(KEY)).toEqual({ fetchedAt: NOW, problems });
+    });
+
+    it('calls made while a fetch is on its way share it: one request a page, however many callers are waiting', async () => {
+      let inFlight = 0;
+      let mostInFlight = 0;
+      const leetCode = leetCodeListing(250);
+      const transport = vi.fn<Transport>(async (query, variables) => {
+        inFlight++;
+        mostInFlight = Math.max(mostInFlight, inFlight);
+        await Promise.resolve();
+        inFlight--;
+        return leetCode(query, variables);
+      });
+      const crawler = new LeetCodeCrawler({ transport });
+
+      const lists = await Promise.all([crawler.fetchProblemList(), crawler.fetchProblemList(), crawler.fetchProblemList()]);
+
+      expect(transport).toHaveBeenCalledTimes(3);
+      expect(mostInFlight).toBe(1);
+      expect(lists[1]).toEqual(lists[0]);
+      expect(lists[2]).toEqual(lists[0]);
+    });
+
+    it('and when the fetch they share fails, each caller is told; nothing is kept, and the next call fetches again', async () => {
+      const rejection = httpError(429);
+      let failing = true;
+      const leetCode = leetCodeListing(150);
+      const transport = vi.fn<Transport>(async (query, variables) => {
+        if (failing) {
+          throw rejection;
+        }
+        return leetCode(query, variables);
+      });
+      const { store, values } = fakeStore();
+      const crawler = new LeetCodeCrawler({ transport, listStore: store });
+
+      const errors = await Promise.all([1, 2].map(() => rejectionOf(crawler.fetchProblemList())));
+
+      expect(errors.map(error => (error as LeetCodeError).kind)).toEqual(['rate-limited', 'rate-limited']);
+      expect(transport).toHaveBeenCalledTimes(1);
+      expect(values.size).toBe(0);
+
+      failing = false;
+      await crawler.fetchProblemList();
+
+      expect(transport).toHaveBeenCalledTimes(3);
+      expect(values.get(KEY)).toMatchObject({ fetchedAt: NOW });
+    });
+
+    it('a refresh that fails leaves the store\'s list as it was', async () => {
+      const { store, values } = fakeStore();
+      await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
+      vi.setSystemTime(NOW + 2 * DAY);
+      // Stated first, so that the line below compares the store's list to one: with nothing ever written it would
+      // hold for the wrong reason
+      const before = values.get(KEY);
+      expect(before).toMatchObject({ fetchedAt: NOW, problems: expect.arrayContaining([expect.objectContaining({ questionId: '150' })]) });
+      expect((before as { problems: unknown[] }).problems).toHaveLength(150);
+
+      const failing = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
+      const error = await rejectionOf(new LeetCodeCrawler({ transport: failing, listStore: store }).fetchProblemList());
+
+      expect(error).toBeInstanceOf(LeetCodeError);
+      expect(values.get(KEY)).toBe(before);
+    });
+
+    it('gives every caller a list of its own: what a caller changes is in no later list, and not in the store', async () => {
+      const { store, values } = fakeStore();
+      const crawler = new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store });
+      const mine = await crawler.fetchProblemList();
+
+      mine[0].title = 'Changed';
+      mine.pop();
+
+      expect(mine[0].title).toBe('Changed');
+      expect((await crawler.fetchProblemList())[0].title).toBe('Problem 1');
+      const stored = (values.get(KEY) as { problems: { title: string }[] }).problems;
+      expect(stored).toHaveLength(150);
+      expect(stored[0].title).toBe('Problem 1');
+    });
+
+    it('a store that cannot keep the list is no failure of the fetch: the list is resolved with, and kept in memory', async () => {
+      const update = vi.fn<ProblemListStore['update']>().mockRejectedValue(new Error('The storage is full.'));
+      const store: ProblemListStore = { get: () => undefined, update };
+      const transport = vi.fn<Transport>(leetCodeListing(150));
+      const crawler = new LeetCodeCrawler({ transport, listStore: store });
+
+      const problems = await crawler.fetchProblemList();
+
+      expect(problems).toHaveLength(150);
+      expect(await crawler.fetchProblemList()).toEqual(problems);
+      expect(transport).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('clearCache() forgets the list in memory alone: with a store, the next call is answered from there', async () => {
+      const { store } = fakeStore();
+      const transport = vi.fn<Transport>(leetCodeListing(150));
+      const crawler = new LeetCodeCrawler({ transport, listStore: store });
+      await crawler.fetchProblemList();
+
+      crawler.clearCache();
+      await crawler.fetchProblemList();
+
+      expect(transport).toHaveBeenCalledTimes(2);
     });
   });
 });

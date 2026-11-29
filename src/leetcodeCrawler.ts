@@ -133,6 +133,22 @@ const PROBLEM_LIST_PAGE = 100;
 /** The error message for an answer to `PROBLEM_LIST_QUERY` whose list is not a list of entries. */
 const UNEXPECTED_LIST_SHAPE = `LeetCode's answer to the search has an unexpected shape — the extension may need an update.`;
 
+/** The error message for an answer to `PROBLEM_LIST_QUERY` without a problem list — or with one LeetCode counts as empty. */
+const NO_PROBLEM_LIST = 'LeetCode did not return the problem list. Try again in a few minutes.';
+
+/**
+ * The most problems this version pages through: 100 pages. LeetCode listed about 4,100 on 2026-11-28, so a `total`
+ * above it is no true count. Every page holds `PROBLEM_LIST_PAGE` entries but the last (BACKLOG P0-10c), so this is
+ * what bounds the requests.
+ */
+const PROBLEM_LIST_MAX = 100 * PROBLEM_LIST_PAGE;
+
+/** How long a fetched problem list is served without a request. */
+const PROBLEM_LIST_TTL = 24 * 60 * 60 * 1000;
+
+/** The key the problem list is kept under, in the store a crawler is given. */
+const PROBLEM_LIST_STORE_KEY = 'problemList';
+
 /**
  * True for an entry of the problem list: an object with string `frontendQuestionId`, `title`, `titleSlug` and
  * `difficulty`, and a boolean `paidOnly`.
@@ -145,6 +161,55 @@ function isListEntry(value: unknown): value is QuestionListEntry {
   return [frontendQuestionId, title, titleSlug, difficulty].every(field => typeof field === 'string') && typeof paidOnly === 'boolean';
 }
 
+/** True for a problem as the list holds it: an object with string `questionId`, `title`, `titleSlug` and `difficulty`, and a boolean `paidOnly`. */
+function isListedProblem(value: unknown): value is ListedProblem {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { questionId, title, titleSlug, difficulty, paidOnly } = value as ListedProblem;
+  return [questionId, title, titleSlug, difficulty].every(field => typeof field === 'string') && typeof paidOnly === 'boolean';
+}
+
+/** The problem list as the store keeps it: when LeetCode answered it, in milliseconds since the epoch, and the problems. */
+interface StoredProblemList {
+  fetchedAt: number;
+  problems: ListedProblem[];
+}
+
+/**
+ * True for a stored problem list: when it was fetched, a number, and its problems — at least one, as LeetCode's list
+ * is never empty —, each of the list's shape. Anything else is of another shape and is not read: the fetch that
+ * follows puts a new list in its place.
+ */
+function isStoredList(value: unknown): value is StoredProblemList {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { fetchedAt, problems } = value as StoredProblemList;
+  return typeof fetchedAt === 'number' && Array.isArray(problems) && problems.length > 0 && problems.every(isListedProblem);
+}
+
+/**
+ * Whether a list fetched at `fetchedAt` — milliseconds since the epoch — is still served without a request: it was
+ * fetched less than `PROBLEM_LIST_TTL` ago. One dated in the future was not: the clock was put back, and asking
+ * LeetCode again dates the list right.
+ */
+function isFresh(fetchedAt: number): boolean {
+  const age = Date.now() - fetchedAt;
+  return age >= 0 && age < PROBLEM_LIST_TTL;
+}
+
+/**
+ * Keeps the problem list from one activation of the extension to the next (BACKLOG P0-10c). VS Code's `globalState`
+ * is one — `src/extension.ts` hands it to the crawler —, and a test gives a fake. A value is kept as JSON keeps it.
+ */
+export interface ProblemListStore {
+  /** The value kept under `key`; `undefined` for none. It must not throw. */
+  get<T>(key: string): T | undefined;
+  /** Keeps `value` under `key`, and resolves once it is kept; rejects when it cannot be. */
+  update(key: string, value: unknown): PromiseLike<void>;
+}
+
 /**
  * The list of a `problemsetQuestionList` answer: its entries, checked, and the `total` LeetCode sent with them —
  * not checked here, as a search does not read it. Throws a LeetCodeError when LeetCode sent no list or one of
@@ -153,7 +218,7 @@ function isListEntry(value: unknown): value is QuestionListEntry {
 function questionList(data: QuestionListData): { total: unknown; questions: QuestionListEntry[] } {
   const list: unknown = data.problemsetQuestionList;
   if (list === null || typeof list !== 'object') {
-    throw new LeetCodeError('blocked', 'LeetCode did not return the problem list. Try again in a few minutes.');
+    throw new LeetCodeError('blocked', NO_PROBLEM_LIST);
   }
   const { questions, total } = list as { questions?: unknown; total?: unknown };
   if (!Array.isArray(questions) || !questions.every(isListEntry)) {
@@ -191,16 +256,24 @@ export class LeetCodeCrawler {
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
   private readonly transport: Transport;
   private readonly keepExamples: () => boolean;
+  /** The problem list as it was last fetched, or read from the store, and when LeetCode answered it (BACKLOG P0-10c). */
+  private keptList?: StoredProblemList;
+  /** The fetch of the problem list that is on its way, while one is: every call until it arrives shares it. */
+  private listFetch?: Promise<ListedProblem[]>;
+  private readonly listStore?: ProblemListStore;
 
   /**
    * `transport` sends every request to LeetCode (axios, unless a test injects a fake one).
    * `keepExamples` says whether the examples stay in a problem's description (the setting
    * `leetcode.keepExamples`, which `src/extension.ts` reads for it). It is asked at every fetch of a
    * problem, never here once, so that a changed setting applies at once. It must not throw.
+   * `listStore` keeps the problem list from one activation of the extension to the next; with none given, the
+   * list lives in the crawler's memory for as long as the crawler does.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved }: { transport?: Transport; keepExamples?: () => boolean } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, listStore }: { transport?: Transport; keepExamples?: () => boolean; listStore?: ProblemListStore } = {}) {
     this.transport = transport;
     this.keepExamples = keepExamples;
+    this.listStore = listStore;
   }
 
   /**
@@ -212,11 +285,13 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Clear all caches
+   * Clear all caches. The problem list is forgotten in memory alone (BACKLOG P0-10c): the store keeps it, and the
+   * next call takes it from there while it is younger than a day.
    */
   public clearCache(): void {
     this.searchCache.clear();
     this.problemCache.clear();
+    this.keptList = undefined;
   }
 
   /**
@@ -546,14 +621,86 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Fetch every problem LeetCode lists: the problem list query with no filters, one page of `PROBLEM_LIST_PAGE` after
-   * the other, until the answer's `total` is reached or a page comes back empty. Resolves with the whole list in
-   * LeetCode's order, each problem with its `paidOnly`. Nothing is kept between two calls, so one that fails after its
-   * first page leaves nothing behind: the next asks from the first page on.
-   * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql) and
-   *   an answer without a list or in another shape (blocked)
+   * Every problem LeetCode lists, in LeetCode's order, each problem with its `paidOnly` (BACKLOG P0-10b).
+   *
+   * A list fetched less than 24 hours ago is served without a request, from memory or from the store, which keeps
+   * it from one activation to the next (P0-10c). None, an older one or one of another shape is fetched again and
+   * stored, and calls made while that fetch is on its way share it, its failure included. Nothing of a failed fetch
+   * is kept. Each call resolves with a list of its own: changing it changes nothing the crawler keeps. `clearCache()`
+   * forgets the list in memory alone.
+   *
+   * The list is whole or there is none: an empty one is refused like one LeetCode did not return, no page comes back
+   * empty or short of what `total` leaves it, and a `total` above `PROBLEM_LIST_MAX` is refused at the first page. A
+   * fetched list is kept for a day, and one that silently lacked problems would hide them for that long.
+   * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an
+   *   answer without a list, with an empty one or in another shape, and one that lists fewer problems than it counts
+   *   (blocked)
    */
   async fetchProblemList(): Promise<ListedProblem[]> {
+    return (await this.currentProblemList()).map(problem => ({ ...problem }));
+  }
+
+  /**
+   * The kept problem list itself, for `fetchProblemList` alone to copy: the one fetched less than a day ago — from
+   * memory, or from the store —, else the one every call fetches until it has arrived.
+   */
+  private async currentProblemList(): Promise<ListedProblem[]> {
+    const kept = this.freshList(this.keptList) ?? this.storedList();
+    if (kept !== undefined) {
+      return kept.problems;
+    }
+    // Nothing younger than a day: one fetch for every call until it has arrived, and for its failure too
+    if (this.listFetch === undefined) {
+      this.listFetch = this.fetchAndKeepProblemList().finally(() => {
+        this.listFetch = undefined;
+      });
+    }
+    return this.listFetch;
+  }
+
+  /** `list` when it was fetched less than a day ago, else `undefined`. */
+  private freshList(list: StoredProblemList | undefined): StoredProblemList | undefined {
+    return list !== undefined && isFresh(list.fetchedAt) ? list : undefined;
+  }
+
+  /**
+   * The store's list when it was fetched less than a day ago — kept in memory from now on —, else `undefined`: no
+   * store, nothing stored, a value of another shape, or one older than a day.
+   */
+  private storedList(): StoredProblemList | undefined {
+    const stored: unknown = this.listStore?.get(PROBLEM_LIST_STORE_KEY);
+    if (!isStoredList(stored) || !isFresh(stored.fetchedAt)) {
+      return undefined;
+    }
+    this.keptList = stored;
+    return stored;
+  }
+
+  /**
+   * Asks LeetCode for the problem list and keeps what came: in memory, and in the store when the crawler has one.
+   * Resolves with the list kept; nothing is kept when LeetCode fails to list it.
+   */
+  private async fetchAndKeepProblemList(): Promise<ListedProblem[]> {
+    const problems = await this.downloadProblemList();
+    const fetched: StoredProblemList = { fetchedAt: Date.now(), problems };
+    // Kept in memory first: a store that cannot keep the list is no failure of the fetch
+    this.keptList = fetched;
+    if (this.listStore !== undefined) {
+      try {
+        await this.listStore.update(PROBLEM_LIST_STORE_KEY, fetched);
+      } catch {
+        // In memory for as long as the crawler lives; the next activation asks LeetCode again
+      }
+    }
+    return problems;
+  }
+
+  /**
+   * The problem list query with no filters, one page of `PROBLEM_LIST_PAGE` after the other, until the answer's
+   * `total` is reached. Resolves with the whole list; one that fails after its first page rejects and leaves nothing
+   * behind.
+   */
+  private async downloadProblemList(): Promise<ListedProblem[]> {
     const problems: ListedProblem[] = [];
     for (let skip = 0; ; skip += PROBLEM_LIST_PAGE) {
       const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit: PROBLEM_LIST_PAGE, skip, filters: {} });
@@ -562,11 +709,25 @@ export class LeetCodeCrawler {
       if (!(typeof total === 'number' && Number.isInteger(total) && total >= 0)) {
         throw new LeetCodeError('blocked', UNEXPECTED_LIST_SHAPE);
       }
+      // A count that is no true count: refused here, so that no more than 100 pages are ever asked for
+      if (total > PROBLEM_LIST_MAX) {
+        throw new LeetCodeError('blocked', `LeetCode says it lists ${total} problems, more than the ${PROBLEM_LIST_MAX} this version of the extension can read. The extension may need an update.`);
+      }
+      // Not LeetCode's list, which is never empty: it held about 4,100 problems on 2026-11-28. One fetched is kept
+      // for a day, and an empty one would hide every problem for that long. Never captured
+      if (total === 0) {
+        throw new LeetCodeError('blocked', NO_PROBLEM_LIST);
+      }
+      // Whole or none: no page comes back empty, and each holds at least as many entries as `total` leaves it — 100,
+      // but fewer on the last page. One that holds more is taken: LeetCode's list grew while it was being asked for.
+      // Never captured: LeetCode's pages come back full
+      if (questions.length === 0 || questions.length < Math.min(PROBLEM_LIST_PAGE, total - skip)) {
+        throw new LeetCodeError('blocked', UNEXPECTED_LIST_SHAPE);
+      }
       for (const { frontendQuestionId, title, titleSlug, difficulty, paidOnly } of questions) {
         problems.push({ questionId: frontendQuestionId, title, titleSlug, difficulty, paidOnly });
       }
-      // An empty page ends the requests too, in case LeetCode lists fewer than it counts
-      if (questions.length === 0 || skip + PROBLEM_LIST_PAGE >= total) {
+      if (skip + PROBLEM_LIST_PAGE >= total) {
         return problems;
       }
     }
