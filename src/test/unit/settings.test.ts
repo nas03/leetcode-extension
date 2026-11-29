@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The settings where no other spec looks for them: what `package.json` contributes and where the README documents them.
- * Of `leetcode.keepExamples` (BACKLOG P0-8b) also, that the one crawler the commands share reads it. What that setting
+ * Of `leetcode.keepExamples` (BACKLOG P0-8b) also, that the one crawler the commands share reads it, and (BACKLOG P0-10c)
+ * that the crawler's store of the problem list is the activation's `globalState`. What that setting
  * does to a description is in `src/test/unit/text/html.test.ts` and in `leetcodeCrawler.network.test.ts`; read from VS
  * Code's configuration, it is in `src/test/suite/extension.test.ts`, and the folder of `leetcode.workspaceFolder` (P1-9e),
  * as `newProblemFile` reads it, in `src/test/suite/newFile.test.ts`.
@@ -44,7 +45,7 @@ describe('leetcode.keepExamples', () => {
     const source = read('src/extension.ts');
     const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
 
-    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples })']);
+    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, listStore })']);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
@@ -69,5 +70,21 @@ describe('leetcode.workspaceFolder (BACKLOG P1-9e)', () => {
     // An empty string cannot be shown in a code span, so the row names it in words: the default is empty
     expect(setting('leetcode.workspaceFolder')?.default).toBe('');
     expect(row).toContain('| *(empty)* |');
+  });
+});
+
+// BACKLOG P0-10c. The crawler keeps the problem list it fetched in a store given at construction, so that it is
+// downloaded at most once a day. The store the one crawler gets is this extension's `globalState`, which outlives the
+// activation. Read here as above, from the source: the crawler is made inside `activate`. What the crawler does with a
+// store is in `src/test/unit/leetcodeCrawler.network.test.ts`, and on VS Code's own `globalState` in
+// `src/test/suite/problemList.test.ts`.
+describe('the store of the problem list', () => {
+  it('is the globalState VS Code gave activate, kept where the suite can read it', () => {
+    const source = read('src/extension.ts');
+
+    expect(source).toMatch(/^let globalStateOf: vscode\.Memento \| undefined;$/m);
+    expect(source).toMatch(/^ {4}const listStore = context\.globalState;$/m);
+    expect(source).toMatch(/^ {4}globalStateOf = listStore;$/m);
+    expect(source).toMatch(/^ {4}return globalStateOf;$/m);
   });
 });

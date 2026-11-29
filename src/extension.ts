@@ -13,12 +13,25 @@ export function keepExamples(): boolean {
     return vscode.workspace.getConfiguration('leetcode').get<unknown>('keepExamples', false) === true;
 }
 
+// This extension's `globalState` as VS Code gave it to `activate`: where the one crawler keeps the problem list from
+// one activation to the next (BACKLOG P0-10c). Kept here because a test cannot be given a context — VS Code calls
+// `activate` for the extension and `run` for the suite (src/test/suite/problemList.test.ts) —, so the suite reads
+// the store of the real activation from here to run a crawler of its own on it.
+let globalStateOf: vscode.Memento | undefined;
+
+/** This extension's `globalState`: where the problem list is kept from one activation to the next. `undefined` until `activate` ran. */
+export function globalState(): vscode.Memento | undefined {
+    return globalStateOf;
+}
+
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
 
     // One crawler for as long as the extension is active, for every command: what one of them fetched or found in
     // a search, another answers from its cache
-    const crawler = new LeetCodeCrawler({ keepExamples });
+    const listStore = context.globalState;
+    globalStateOf = listStore;
+    const crawler = new LeetCodeCrawler({ keepExamples, listStore });
     context.subscriptions.push(registerFetchProblem(crawler));
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));

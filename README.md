@@ -31,12 +31,12 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 
 | Feature | Description |
 |---------|-------------|
-| 🔍 **Smart Autocomplete** | Type the start of a problem number and see its matches, lowest number first (e.g., "8" → 8, 80, 81, 82, ...). At most 10 problems are listed, so type more digits to narrow it down |
+| 🔍 **Smart Autocomplete** | Type the start of a problem number and see its matches, lowest number first (e.g., "8" → 8, 80, 81, 82, ...), from LeetCode's whole problem list, the newest problems included. At most 10 problems are listed, so type more digits to narrow it down |
 | 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings |
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | 🎯 **Prefix Search** | Search by problem number, title, or "number. title" format |
-| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; an answer is kept for 5 minutes, so a search you repeat — also after closing the list — needs no second request |
+| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; an answer is kept for 5 minutes, so a search you repeat — also after closing the list — needs no second request. A search by number runs over LeetCode's problem list, which the extension keeps for 24 hours: the first one each day downloads the list (about 42 requests) and every later one asks LeetCode for nothing. A search by title still asks LeetCode each time |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`) and opens it. A file that exists already is opened, never overwritten |
@@ -242,7 +242,7 @@ leetcode-extension/
 │   ├── problemFile.ts          # The name and the folder of a problem's own file; opens it or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
 │   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title
-│   ├── search/local.ts         # searchProblemList: the search over a list of problems in memory (no command uses it yet)
+│   ├── search/local.ts         # searchProblemList: the search over a list of problems in memory (the search by number uses it)
 │   ├── leetcodeCrawler.ts      # The requests to LeetCode, and a cache of their answers
 │   ├── text/html.ts            # LeetCode's HTML as plain text
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
@@ -327,10 +327,11 @@ failed search left the list empty, as if nothing matched:
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
 | `LeetCode did not answer in time` | LeetCode took too long to answer | Try again |
-| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
+| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
+| `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |
@@ -344,8 +345,9 @@ failed search left the list empty, as if nothing matched:
 <details>
 <summary><strong>Autocomplete is slow</strong></summary>
 
-- A search starts 300 ms after you stop typing, then asks LeetCode: a few requests in a row for a number, one for a title
-- A search by title is the slowest; it can take a few seconds
+- A search starts 300 ms after you stop typing, then asks LeetCode: the first search by number of a day downloads LeetCode's problem
+  list (about 42 requests in a row) and a later one asks for nothing; a search by title makes one request
+- A search by title can take a few seconds
 - An answer LeetCode gave in the last 5 minutes is not asked for again, also after the list was closed and reopened
 - An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last
 

@@ -59,7 +59,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   function with a fake fetch. No change to the extension's behaviour.
 - Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
   number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
-  number last). Nothing uses it yet: the search still asks LeetCode for every query. No change to the extension's behaviour.
+  number last). A search by number uses it (see "Changed"); a search by title still asks LeetCode for every query.
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the
@@ -116,9 +116,15 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   hands `createProblemFile` the folder of the setting `leetcode.workspaceFolder`, the disk, the editor and VS Code's progress and
   messages; a value of the setting that is not a string counts as unset. Until P1-9f no command ran it, and the setting was not
   contributed yet. No change to the extension's behaviour.
+- The crawler keeps the list `fetchProblemList()` fetched for 24 hours, in its memory and in the extension's
+  `globalState`: a list fetched less than a day ago is served without a request, also to a later activation, and calls
+  made while the list is being fetched share that download. The list is whole or there is none: an answer that counts
+  no problems is an error (`LeetCode did not return the problem list`), one that lists fewer problems than LeetCode
+  counts — a page that comes back short — is an error (`has an unexpected shape`), and a count above 10,000 problems
+  is refused (`LeetCode says it lists`). A search by number takes the list (see "Changed").
 - Added `LeetCodeCrawler.fetchProblemList()`: every problem LeetCode lists — its number, title, slug, difficulty and whether
-  it is Premium-only — asked for in pages of 100, one page after the other, until LeetCode's count is reached or a page
-  comes back empty (42 requests for the 4,124 problems of 2026-11-28). No command uses it yet: the search still asks
+  it is Premium-only — asked for in pages of 100, one page after the other, until LeetCode's count is reached
+  (42 requests for the 4,124 problems of 2026-11-28). A search by number takes the list (see "Changed"); a search by title still asks
   LeetCode for every query. A search now also reports an answer as an error when an entry does not say whether the
   problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 
@@ -132,6 +138,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Searches and fetched problems are cached for 5 minutes for as long as the extension is active, not only while
   the list is open. Before, the extension made a new cache for each run of `Fetch LeetCode Problem`, so closing and
   reopening the list asked LeetCode again for the same search, and `LeetCode: Fetch Daily Problem` had a cache of its own.
+- **A search by problem number runs over LeetCode's whole problem list**, which the extension keeps for 24 hours, instead of
+  asking LeetCode for a few windows of its list on every search. Every problem whose number starts with what you typed is found,
+  up to the newest ones: before, a prefix such as `41` never listed the problems above number 4000 (4100, 4101, …), because the
+  windows were placed by the number's value and stopped at 4000. The first search by number each day downloads the list —
+  42 requests for the 4,124 problems of 2026-11-28, against two to four per search before — and every
+  later one asks LeetCode for nothing. When the list cannot be downloaded — LeetCode cannot be reached, rate-limits one of its
+  pages, answers with an error or in an unknown shape — the search reports the cause as its `Search error` row and keeps nothing;
+  the next search downloads the list again. A search by title, and "number. title", still ask LeetCode for every search.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
