@@ -36,7 +36,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | 🎯 **Prefix Search** | Search by problem number, title, or "number. title" format |
-| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; a search you repeat while the list is open is answered from a 5-minute cache |
+| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; an answer is kept for 5 minutes, so a search you repeat — also after closing the list — needs no second request |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 
@@ -299,7 +299,8 @@ The error message names the cause. A failed search reports it too, instead of sh
 
 - A search starts 300 ms after you stop typing, then asks LeetCode: a few requests in a row for a number, one for a title
 - A search by title is the slowest; it can take a few seconds
-- Repeating a search while the list is open needs no request to LeetCode (the answer is kept for 5 minutes)
+- An answer LeetCode gave in the last 5 minutes is not asked for again, also after the list was closed and reopened
+- An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last
 
 </details>
 

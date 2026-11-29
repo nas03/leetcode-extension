@@ -35,6 +35,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The parsing of a search query moved out of the crawler into a pure module, `src/search/query.ts`, and the step that fetches
   a picked problem and inserts it moved out of the command into `src/fetchAndInsert.ts`. Extension tests drive that
   function with a fake fetch. No change to the extension's behaviour.
+- The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
+  out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
+  with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the
+  handling of late answers are tested. `src/extension.ts` now makes one crawler for both commands.
 - Added `node scripts/test/keybinding.test.js`. It starts the VS Code that `npm run test:ext` downloads and checks what
   that VS Code does with each chord keybinding in `package.json`: without the extension, the first key of a chord must be
   one that VS Code binds to nothing; with the extension, the chord must run its command and `Cmd+D` / `Ctrl+D` must still
@@ -67,6 +71,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   new first key that command works again. Measured on macOS with VS Code 1.148.0 and its default keybindings; the
   Windows/Linux chord is the counterpart of the measured one and has not been measured yet. To get the old shortcut
   back (with its conflict), add a user keybinding — see "Keyboard Shortcut" in the README.
+- Searches and fetched problems are cached for 5 minutes for as long as the extension is active, not only while
+  the list is open. Before, the extension made a new cache for each run of `Fetch LeetCode Problem`, so closing and
+  reopening the list asked LeetCode again for the same search, and `LeetCode: Fetch Daily Problem` had a cache of its own.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
@@ -117,6 +124,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   ("Follow-up: Could you …"), and that text was lost. A long Examples section is removed whole: before, the removal on
   the text stopped after 50 lines. An example without a heading, whose `Input:` and `Output:` lines used to stay, is
   removed too.
+- A slow answer to an earlier search no longer overwrites the rows of what you typed last, and no longer ends the
+  spinner while the newer search is still on its way. An answer that arrives after you cleared the input or closed
+  the list is dropped, and so is an error of such a search: before, its message could appear after a newer search
+  had succeeded. Clearing the input now also ends the spinner: before, it stayed on until a search was answered — the
+  next one you typed, when none was on its way.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * `leetcode.keepExamples` (BACKLOG P0-8b) where no other spec looks for it: what `package.json` contributes, where the
- * README documents it, and that every crawler the commands create reads it. What the setting does to a description is
+ * README documents it, and that the one crawler the commands share reads it. What the setting does to a description is
  * in `src/test/unit/text/html.test.ts` and in `leetcodeCrawler.network.test.ts`; read from VS Code's configuration,
  * it is in `src/test/suite/extension.test.ts`.
  */
@@ -34,14 +34,17 @@ describe('leetcode.keepExamples', () => {
     expect(row).toContain(`| \`${property()?.default}\` |`);
   });
 
-  // The crawlers are created inside `activate`, where no test reaches. One made without the reader would remove the
-  // examples whatever the setting says, and nothing else would notice
-  it('is read by every crawler the commands create', () => {
-    const crawlers = read('src/extension.ts').match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
+  // The crawler is made inside `activate`, where no test reaches: VS Code calls it with its context alone, and the
+  // commands then use the crawler they were registered with (`pickAndFetchProblem`, `fetchDailyProblem` — their specs
+  // are in src/test/suite/). A crawler made without the reader would remove the examples whatever the setting says,
+  // and a second one would have a cache of its own. So this reads the source: one crawler, with the reader, handed
+  // to both commands
+  it('is read by the one crawler activate makes for both commands', () => {
+    const source = read('src/extension.ts');
+    const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
 
-    expect(crawlers.length).toBeGreaterThan(0);
-    for (const crawler of crawlers) {
-      expect(crawler).toBe('new LeetCodeCrawler({ keepExamples })');
-    }
+    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples })']);
+    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
+    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
   });
 });

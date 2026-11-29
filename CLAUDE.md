@@ -16,7 +16,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm ci` | Install exactly from `package-lock.json` — the only tracked lockfile (`bun.lock` is untracked and ignored). |
 | `npm run compile` | `tsc -p ./` → `out/`. |
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
-| `npm run lint` | ESLint 10 flat config. Exit 0; 1 known `no-explicit-any` warning, in `extension.ts` (its search `catch`). |
+| `npm run lint` | ESLint 10 flat config. Exit 0. |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
 | `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
 | `npm run test:ext:floor` | The same extension tests on the oldest VS Code `package.json` declares (`engines.vscode`, read from it at run time; 1.74.0 today): `node ./out/test/runTest.js --floor`. Opt-in, outside `npm run check`: a second download (118 MB for 1.74.0) into `.vscode-test/`. Its result so far: BACKLOG P2-5. |
@@ -29,8 +29,8 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ## Layout
 
 ```
-src/extension.ts        activate(): registers the command; its callback runs the QuickPick + 300 ms debounce
-                        and hands the pick to fetchAndInsert; keepExamples() reads `leetcode.keepExamples`
+src/extension.ts        activate(): one crawler for both commands; keepExamples() reads `leetcode.keepExamples`
+src/pickProblem.ts      pickAndFetchProblem(crawler, deps): the list of "Fetch LeetCode Problem", then fetchAndInsert
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
                         The fetch is injected; progress and messages are too (they default to VS Code's)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
@@ -86,9 +86,9 @@ the same path from `fetchProblem(id, title, slug)` on.
   VS Code's extension host (P2-5, see Gotchas).
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
-- **UI seam:** extension tests drive the command through a function seam (`fetchAndInsert`,
-  `src/fetchAndInsert.ts`; the daily command through `fetchDailyProblem`, `src/daily.ts`) with fake `deps`
-  instead of simulating QuickPick input; never block a test on user input.
+- **UI seam:** extension tests drive each command through a function seam (`fetchAndInsert`, `src/fetchAndInsert.ts`; the
+  daily command through `fetchDailyProblem`, `src/daily.ts`; the list through `pickAndFetchProblem`, `src/pickProblem.ts`, on
+  a list of the test's own) with fake `deps` instead of simulating QuickPick input; never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
   `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);

@@ -542,28 +542,120 @@ run from this worktree fails. So the lines the review added to the suite ran on 
 they rest on were not measured on 1.74.0: that `update()` writes a value of another type into the user settings, and what
 `get` answers there on an object obtained before a change. Delete this paragraph once the instance is ended.
 
-### [ ] P0-9 · Command-flow fixes `S`
-**Why:** [executed/read] `new LeetCodeCrawler({ keepExamples })` per invocation (`extension.ts:19`; it took no options
-before P0-8b) → caches die with the QuickPick, so the
-README's "5-minute caching" is false; the debounce (`extension.ts:29–61`) has no sequence token → a slow old response
-overwrites newer results and clears `busy`; `activeTextEditor` is read after the QuickPick closes; `editor.edit`'s
-boolean result is ignored.
-**Done when:** one crawler per activation; stale responses ignored (test with a delayed fake transport); search errors
-shown as a QuickPick item/message; no editor or a rejected edit → a clear error message. Tests through the P0-5 seam.
-**Notes:** since P0-4c a failed search rejects instead of resolving `[]`, so being offline now gives one error toast per debounced
-search (`Search error: …`, `extension.ts:55–57`), and a stale rejection can be shown after a newer search succeeded. The spec that
-a rejected search is shown belongs here, through the P0-5 seam (review of P0-4c). That toast's "unexpected shape" message names no
-query; name it here if the toast survives.
-Since P0-5c the command ends with `fetchAndInsert(() => vscode.window.activeTextEditor, selected, { fetchProblem })`
-(`src/fetchAndInsert.ts`): that function reads the editor after the fetch, and the search's `catch` above is the one
-`any` warning `npm run lint` still reports. Flip the "no editor" spec of `src/test/suite/fetchAndInsert.test.ts` when
-the read moves earlier. The one line of the command that no spec reaches is its adapter
-`fetchProblem: problem => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug)` (`extension.ts:94`): cover it here
-(review of P0-5c).
-Since P0-8b `activate` hands `keepExamples`, the reader of `leetcode.keepExamples`, to both crawlers it makes
-(`extension.ts:19` and `:100`), and only a spec on the source of that file pins that (`src/test/unit/settings.test.ts`): it
-sees no crawler made elsewhere, and a comment that spells `new LeetCodeCrawler()` turns it red. When the command takes its
-crawler through a seam here, replace that spec with one on behaviour.
+<!-- P0-9 was split in place on 2026-11-29 into three ordered slices: 9a (the command through a seam), then 9b (a failed -->
+<!-- search in the list), then 9c (the editor up front, a rejected edit). -->
+<!-- Estimated before building: the command moves into a module of its own with a new spec, and the four defects together
+     touch more than ~400 changed lines. -->
+
+### [x] P0-9a · The pick command through a seam: one crawler, no stale answers `L`
+**Why:** First slice of the former P0-9. [read] The list — the QuickPick, the search after a pause, the hand-over to
+`fetchAndInsert` — is the body of the command callback in `extension.ts`, behind the QuickPick, where no spec reaches:
+neither how a problem becomes a row, nor the call of `crawler.fetchProblem`. `new LeetCodeCrawler({ keepExamples })` per
+invocation (`extension.ts:19`) lets the caches die with the QuickPick, so the 5-minute cache lasts only while the list is
+open. The debounce (`extension.ts:30–62`) has no sequence token: a slow old response overwrites newer rows and clears `busy`.
+**Done when:**
+- An exported `pickAndFetchProblem(crawler, deps)` in a module of its own runs the list: the search once the user stops
+  typing, then `fetchAndInsert` for the row picked. The list and the delay are injected (defaults: VS Code's QuickPick,
+  300 ms), and so is what the command shows. `activate` makes one crawler per activation and hands it to both commands.
+- Stale answers are ignored: the answer of a search that is not the latest one — also after the value was cleared or the
+  list closed — reaches neither the rows nor a message, and does not end the wait (`busy`) of the latest.
+- Specs through the seam, in the extension suite, with a search the test answers by hand: the rows a search gives; the
+  search starts after the delay, for the last value typed; each stale case; the fetch gets number, title and LeetCode's
+  slug; nothing is fetched without a pick; the cache outlives the list (the real crawler on a fake transport: the same
+  search in a second run makes no request).
+- Messages, rows and the inserted text are what they were. A failed search is still one toast per search (P0-9b), and
+  `fetchAndInsert` still reads the editor after the fetch (P0-9c).
+- `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` gains the module's file and no test file.
+**Notes:** The spec on the source of `src/extension.ts` (`src/test/unit/settings.test.ts`) stays for the one crawler,
+rewritten: no test can run the crawler `activate` makes — VS Code calls `activate` with its context alone — and the specs
+of the seam cover what the commands do with the crawler they are given. The search's `catch` was the one `any` warning
+`npm run lint` reported (review of P0-5c): it moves typed.
+For the integrator: lane features adds its command to `activate` (P1-9c). This slice rewrote that function, so expect a
+conflict there: keep its `const crawler = …` and add the new registration under the two.
+**Done:** this commit — `pickAndFetchProblem(crawler, deps)` (`src/pickProblem.ts`) runs the list — VS Code's QuickPick
+unless `deps.createQuickPick` gives one —, searches 300 ms after the last keystroke (`deps.searchDelay`) and hands the
+pick to `fetchAndInsert`; `registerFetchProblem(crawler)` registers the command. `activate` makes one
+`new LeetCodeCrawler({ keepExamples })` for both commands. Only the latest search reaches the list: every search carries
+a number, and its rows, its error or the end of the wait count only while that number is the latest; clearing the input
+or closing the list makes each search on its way stale and cancels a search still waiting for its delay. Also from the
+move: clearing the input ends the wait (before, `busy` stayed on until the next search was answered: cleared before the
+delay was over, no search was on its way to end it); the search's `catch` is
+typed, so `npm run lint` has no warning left; a rejection that is not an `Error` reads `Search error: <its text>`
+(before, `undefined`; the crawler never makes one). Decision: the seam takes the crawler, as `fetchDailyProblem` does,
+so the adapter to `crawler.fetchProblem` stands inside it, where a spec reaches it. `ProblemList.placeholder` is
+`string | undefined`, as VS Code declares it, and `quickPickOfVSCode` is declared to return `ProblemList`, which makes
+the compiler check that VS Code's QuickPick is one: [executed] written inline as a destructuring default it was not
+checked — `placeholder: string` compiled — and with the named function that declaration fails (TS2322).
+15 specs in `src/test/suite/pickProblem.test.ts`, on a list of the test's own and a search the test answers by hand:
+the rows; 300 ms after the last keystroke, for the last value; a late answer neither replaces the newer rows nor ends
+the wait; a failure of an earlier search is not shown once a newer one was typed, nor does it end the wait; an empty
+input; the list closed before the search starts; a late answer and a late failure after the close; the latest failure
+(the row that was on screen goes, and one toast `Search error: <cause>`, for a `LeetCodeError` and for a string); a
+pick fetches by number, title and slug and inserts; nothing fetched after Escape, nor after Enter on an empty list; the
+real crawler on a fake transport asks LeetCode once for the same search in two runs. [executed] Mutations, each red
+where expected: the token check removed from the rows (4 specs), from `finally` (1), from the `catch` (2: a failure of
+an earlier search after a newer one was typed, and one after the close), and the bump after the close (2); the list not
+emptied on a failed search (2); the failure reporting removed (2); no `busy = false` on an empty input (1); no
+`clearTimeout` after the close (1); the slug dropped from the fetch (1); the default delay 0 (1); the debounce reset
+removed (1); `matchOnDescription` not set (1); the number not padded (4); in `src/extension.ts` a second crawler and a
+commented-out registration (the spec in `src/test/unit/settings.test.ts`, 1 each). `npm run check` exit 0 (0 errors /
+0 warnings, 378/378), `npm run test:ext` 28/28 on VS Code 1.148.0, `npx vsce ls` = the 16 project files (P0-8b's 15 +
+`out/pickProblem.js`) + the axios tree, no test file (2026-11-29).
+**Not verified:** `npm run test:ext:floor` could not run — the leftover VS Code 1.74.0 instance still blocks it (P0-8b,
+needs human) — so nothing here ran on the floor. With the real QuickPick only the hide path runs (the activation spec
+of `src/test/suite/extension.test.ts`): Enter on a row and the keystrokes are exercised on the fake list only. The
+extension API has no accept for a QuickPick; its `value` can be written, but whether that fires `onDidChangeValue` is
+neither said by the declarations nor tried. Seen once in about 35 runs, not in the 8 after it: a run that began right
+after another had ended exited 1, and its output was cut — not the leftover-instance gotcha, since the runs after it
+passed.
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** Must-fix: the failure of the *latest* search — the toast and the
+emptied list — had no spec; two were added, and P0-9b flips them. Taken: the doc of the seam said it resolves when the
+list closes, although a pick's fetch and insert come first; CLAUDE.md keeps its 219 lines (over its own 200-line note
+since before this item); the compiler now checks that VS Code's QuickPick is a `ProblemList` (above), which the review
+could not explain and found unchecked. Deferred to the lane inbox: the caches live as long as the extension and are
+never evicted (P2-35).
+**Second pass (loop-reviewer): CHANGES_REQUIRED, fixed.** Must-fix: in the two failure specs the list was empty from
+the start, so "an emptied list" could not fail — a row goes on screen first now, and the mutation that keeps it there
+is red in both. Taken: a spec for the failure of an earlier search after a newer one was typed, while the list is open
+(the case the former P0-9 named); the mutation of the bump after the close, run alone; four sentences of this text
+corrected — the old `busy` defect was larger than written, the API can write a QuickPick's `value`, `activeItems` is the
+focused row. The notes under P0-9b say what it rests on that is not measured.
+Size: `M` at the split, `L` by the count — about 890 raw changed lines: code and tests about 720 (the module, 160, of
+which about 75 are the command moved; its spec, 441; 86 lines of `src/extension.ts` removed; `settings.test.ts`, 23),
+bookkeeping about 170, most of it in this file. The measure of rule 8 is still "needs human" (see P0-1, P0-4a): a
+move counts twice, and a seam that had no spec needed fifteen. A further split would be the move first, with the stale
+answers pinned as quirks and flipped after — more lines, not fewer.
+
+### [ ] P0-9b · A failed search is shown in the list, not as one toast per search `S`
+**Why:** Second slice. Since P0-4c a failed search rejects, so being offline gives one error toast per debounced search
+(`Search error: …`, raised in `pickAndFetchProblem` since P0-9a), and the list is emptied beside each toast.
+**Done when:** the latest failed search leaves the list with one row that says the cause and shows no toast; the row stays
+whatever is typed (VS Code hides rows that do not match the typed text, so a spec on a real QuickPick shows the row
+listed); the row is never picked; an empty input or a newer search replaces it; README Troubleshooting says the new form
+where it says `Search error: …`; a spec states each.
+**Notes:** The toast's "unexpected shape" message names no query (review of P0-4c): the row sits under the input that
+holds the query, so there is nothing to name once the toast is gone.
+The two specs of P0-9a named "a failed search empties the list …" state today's form; flip them here.
+"The row stays whatever is typed" needs a mechanism first [read, `@types/vscode` 1.74; second review of P0-9a]: VS Code
+filters a QuickPick's rows by their label against the typed text (the README says so), and the declarations do not say
+what becomes of a row when `matchOnLabel`, `matchOnDescription` and `matchOnDetail` are all off. Two candidates to
+measure on a real QuickPick: that, and a label that contains the typed text. So far only the activation spec of
+`src/test/suite/extension.test.ts` has opened and closed a real one. Give the seam
+`createQuickPick: () => (pick = vscode.window.createQuickPick())`. A QuickPick's `value` can be written, but whether
+that fires `onDidChangeValue` is not said: try it in a throwaway spec before building on it. `activeItems` is the
+focused row — none or one in a single-choice list — so with a list of one row it says whether that row is listed.
+
+### [ ] P0-9c · The editor up front; a rejected edit is reported `S`
+**Why:** Third slice. `fetchAndInsert` reads `activeTextEditor` after the fetch (`src/fetchAndInsert.ts`), so after the
+QuickPick closes: a user who changes editor while the progress shows gets the problem in another file, and with no editor
+the request is made all the same before "No active editor found". `editor.edit`'s boolean result is ignored: a rejected
+edit shows "Successfully fetched problem" although nothing was inserted.
+**Done when:** the command reads the editor when it runs, before the list opens, and hands it to `fetchAndInsert`, which
+takes the editor up front and reports a missing one before anything is fetched (the "no editor" spec of
+`src/test/suite/fetchAndInsert.test.ts` flips); a rejected edit shows an error message and no success message; the daily
+command hands its editor the same way; README where it says when the problem goes into the active file.
+**Notes:** One message for a missing editor, shared by the command and the seam (P0-5c's note: "Flip the 'no editor' spec
+… when the read moves earlier").
 
 ### [ ] P0-10 · Exact search from a cached full problem list `M`
 **Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:374`); hard ceiling
@@ -1248,6 +1340,14 @@ to have `<p><strong class="example">Explanation:</strong> </p>` followed by `<ul
 the rule to change — and the pinned rows flip with it; `npm run check` and `npm run test:ext` exit 0.
 **Notes:** Also from that review, older than the loop: an `<img>` whose attribute holds `>` is read up to that character, and
 the `<pre>` pattern of `src/text/html.ts` is case-sensitive while that of `examples.ts` is not.
+
+### [ ] P2-35 · The caches live as long as the extension and are never evicted `S`
+**Why:** Review of P0-9a. Since the commands share one crawler per activation, `searchCache` and `problemCache`
+(`src/leetcodeCrawler.ts`) grow for as long as VS Code runs: `isCacheValid` is read when an entry is used, nothing
+removes an entry, and nothing calls `clearCache()`. Bounded in practice — at most ten short entries per search and a
+few KB per problem — but not by design.
+**Done when:** a human decides — `clearCache()` in `deactivate`, a size cap, or leaving it with a comment that says why
+it is safe — and a spec states the decision.
 
 ---
 

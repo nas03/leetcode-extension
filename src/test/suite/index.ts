@@ -33,6 +33,7 @@ export function run(): Promise<void> {
     // suite is small; add more entries here as test files are added.
     mocha.addFile(path.resolve(__dirname, 'extension.test.js'));
     mocha.addFile(path.resolve(__dirname, 'fetchAndInsert.test.js'));
+    mocha.addFile(path.resolve(__dirname, 'pickProblem.test.js'));
     mocha.addFile(path.resolve(__dirname, 'errorCause.test.js'));
     mocha.addFile(path.resolve(__dirname, 'daily.test.js'));
 
