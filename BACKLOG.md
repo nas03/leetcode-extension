@@ -931,6 +931,20 @@ install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 mode
 2026-11-29, after P2-5 pinned `mocha` to 10.x (which depends on the deprecated `glob@8.1.0`): npm's install summary read
 `17 vulnerabilities (7 moderate, 10 high)` — one more high and one fewer moderate. Which finding moved, and whether the pin or a newer
 advisory moved it, is not classified (`npm audit` is still denied).
+**Audit (2026-11-29, run in an interactive session on `autonomy` @ `f12b143`, at the user's request):** `npm audit` →
+17 (7 moderate, 10 high). Runtime tree (`npm ls --omit=dev`: axios and its dependencies, ships in the VSIX):
+- `axios` 1.13.2, high — ~35 advisories (prototype-pollution gadgets, NO_PROXY/SSRF, header injection, DoS); all fixed by 1.20.0,
+  latest 1.21.1. Reachability: the crawler only POSTs a fixed JSON body to `https://leetcode.com/graphql/`, so most gadgets need
+  a polluted prototype or a proxy setup first — still ships, upgrade.
+- `follow-redirects` 1.15.11, moderate (GHSA-r4q5-vmmm-2653, custom auth headers on cross-domain redirect; we send none) → 1.16.3.
+- `form-data` 4.0.5, high (GHSA-hmw2-7cc7-3qxx, CRLF in multipart names; we send no multipart) → 4.0.6.
+Dev-only (never ship): `brace-expansion`, `minimatch`, `qs`, `tmp`, `underscore`, `undici`, `uuid`, `@azure/msal-node`,
+`@azure/identity` — fixed within range; `@vscode/vsce` ≤3.0.0 (via `markdown-it`, `linkify-it`) → needs vsce 4.x (major);
+`mocha` (via `serialize-javascript`) → needs mocha 12.0.3 (major, and P2-5 pinned mocha to 10.x for the floor VS Code's Node).
+`npm audit fix --dry-run` (no `--force`): added 5, removed 1, changed 27 packages — among them `axios 1.13.2 => 1.21.1`,
+`follow-redirects => 1.16.3`, `form-data => 4.0.6`, `undici => 7.30.2`, `minimatch => 3.1.5`, `brace-expansion => 1.1.22`,
+`qs => 6.17.1`, `tmp => 0.2.7`, `underscore => 1.13.8`, `@azure/msal-node 3.8.4 => 7.2.3`; `package.json` unchanged. Left after
+it: 5 dev-only findings that need a major (`@vscode/vsce`, `markdown-it`, `linkify-it`, `mocha`, `serialize-javascript`).
 **Blocked:** `npm audit` is not on the allowlist of `.claude/settings.json`, so `dontAsk` mode denies it (2026-11-29:
 "Permission to use Bash has been denied because Claude Code is running in don't ask mode"). The loop must not edit that file
 (rule 7) and must not reach the command through an allowed one (CLAUDE.md: never route other shell commands through
