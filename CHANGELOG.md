@@ -12,6 +12,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `Fetch LeetCode Problem`. When LeetCode answers without a daily challenge, the message says so
   (`LeetCode did not return today's daily challenge`).
 
+### Security
+- The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
+  1.16.3 and `form-data` 4.0.6. This fixes every advisory `npm audit` reported against the packaged code.
+
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.

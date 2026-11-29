@@ -924,7 +924,7 @@ exceeded"), which `transportError` already reports as `timeout` — use that rea
 ### [ ] P2-1 · Bundle with esbuild `S`
 **Done when:** `out/extension.js` is a single bundle; vsce's "you should bundle" warning gone; VSIX lists only the bundle.
 
-### [!] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
+### [x] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
 **Done when:** each finding classified (dev-only / runtime / reachable); safe upgrades applied; the rest documented.
 **Notes:** before P0-1 npm reported 15 findings (6 moderate, 9 high); the install summary right after the toolchain
 install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 moderate ones. Not yet classified by `npm audit`.
@@ -959,6 +959,19 @@ upgrades and rewrites `package.json`. To decide with the entry: `npm audit fix` 
 apply those or only dev-only upgrades (through `npm install --save-dev <pkg>@<version>`, already allowed) and records a
 runtime one here. Related, read from the allowlist and not tried: `npm install --package-lock-only`, the candidate INFRA-6
 names, is not on it either.
+**Done:** this commit — `npm audit fix` (no `--force`) applied interactively at the user's request: `package-lock.json` only,
+`package.json` unchanged; runtime `axios 1.21.1`, `follow-redirects 1.16.3`, `form-data 4.0.6`. `npm audit` 17 → 5 (2 moderate,
+3 high, all dev-only, all need a major: P2-40). Gate green (361 unit, 11 extension tests); `npx vsce ls` ships no test/dev/loop
+files; a live `searchProblems('two sum')` + `fetchProblem(1, 'Two Sum', 'two-sum')` on axios 1.21.1 returned the problem (2026-11-29).
+
+### [ ] P2-40 · The 5 dev-only audit findings that need a major upgrade `S`
+**Why:** after P2-2, `npm audit` still reports 5 (2 moderate, 3 high), none of which ship: `@vscode/vsce` ≤3.0.0 via
+`markdown-it`/`linkify-it` (quadratic-time DoS on markdown it renders — only our own README/CHANGELOG while packaging), and
+`mocha` 10.x via `serialize-javascript` (fix in mocha 12.0.3).
+**Done when:** `@vscode/vsce` is on 4.x through `npm install --save-dev` with `npx vsce ls` and `npm run package` still
+working, or the reason it cannot move is recorded; for mocha, it is recorded whether mocha 12 runs on the Node of the
+`engines.vscode` floor build (`npm run test:ext:floor`, P2-5) — upgrade if it does, otherwise document the accepted dev-only risk.
+**Notes:** IDs above P2-32 were skipped on purpose (lanes number their inbox items in parallel).
 
 ### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
 **Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lagged
