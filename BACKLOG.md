@@ -1193,7 +1193,7 @@ ended. (2) Confirm the mocha pin, or choose another runner for the floor: 11 was
 `glob@8.1.0` (npm's warning during the install; dev-only, not in the VSIX), and the install summary changed — see P2-2. (3) The
 floor run is not in CI and ran on macOS arm64 only: INFRA-9.
 
-### [ ] P2-6 · Keep CI actions and dev dependencies current (Dependabot) `S`
+### [x] P2-6 · Keep CI actions and dev dependencies current (Dependabot) `M`
 **Why:** P0-3 pinned `actions/checkout`, `actions/setup-node` and `actions/cache` to `@v4` without being able to check for
 newer majors offline; nothing tracks devDependency updates either.
 **Done when:** `.github/dependabot.yml` has weekly schedules for the `github-actions` and `npm` ecosystems (devDependencies
@@ -1201,8 +1201,64 @@ only, grouped); a unit test validates it the way `src/test/unit/ciWorkflow.test.
 version PRs is a human step (the loop never pushes).
 **Notes:** From the review of P0-12a: a Dependabot bump of `@types/vscode` alone fails `src/test/unit/manifest.test.ts` until
 `engines.vscode` moves with it. That is intended (the types follow the floor): close such a bump or take the floor along.
+**Done:** this commit — `.github/dependabot.yml` (`version: 2`) has a weekly entry for `github-actions` at `/`, the actions under
+`.github/workflows/`, and one for `npm` at `/`: one group (`dependency-type: development`, `update-types: minor, patch`) and
+three `ignore` rules — `axios`, the only runtime dependency; `@types/vscode`, every update, because the types follow the
+`engines.vscode` floor as `src/test/unit/manifest.test.ts` pins them; and `mocha`, `version-update:semver-major` only, because 12
+cannot load on the floor (P2-5). `src/test/unit/dependabot.test.ts` (8 specs) parses the file with js-yaml and ties it to what it
+is about: each of the two ecosystems has its one entry at `/`, and every entry is weekly; no workflow uses an action kept in a
+folder of this repository (every `*.yml` under `.github/workflows/`, a `uses` at job or step level; a workflow of its own does
+not count); every name under `dependencies` in `package.json` has one rule and no `update-types`, and the one group is for
+development dependencies; the group's `update-types` are minor and patch, in any order; the rules for the devDependencies are
+exactly the table the spec holds (`@types/vscode`: all; `mocha`: the majors) and no rule names a dependency `package.json`
+lacks; and the file and every entry hold only the keys the other specs read, and so do the group and the rules. Red before the
+file existed; every assertion but one was then seen red by a mutation — not `used.length`, which needs every `uses` of every
+workflow deleted. With the first version of the spec: `version: 1`; `lodash` under `dependencies` in `package.json`; the npm
+directory; `dependency-type: production`; mocha's rule widened to minors; the `axios` rule deleted; a rule named `eslinnt`; a
+second group; the `@types/vscode` rule deleted. With the rewritten one: a daily interval, on a root entry and on one for a folder
+of its own; `github-action` for the ecosystem; a key at the top of the file; `open-pull-requests-limit: 0`, on the npm entry and
+on the actions entry; `applies-to: security-updates` in the group; `versions` on the `@types/vscode` rule; `major` in the group; a
+step of `ci.yml` using `./.github/actions/checkout` — and four changes that must stay green do: an entry for a folder of its own;
+a job that calls a reusable workflow by name; a job that calls one kept under `.github/workflows/`; the group's `update-types`
+the other way round. `npm run check` exit 0 (0 errors / 1 warning, 369/369), `npm run test:ext` exit 0 (11/11), `npx vsce ls`
+unchanged (`.github/**` is in `.vscodeignore`). README: one sentence under "Automated Tests and CI".
+Decisions: (1) A major version is not in the group. The item says "grouped"; a major that fails the gate would hold up every
+minor and patch update in the same pull request, and one major is one decision (TypeScript 5 is P2-3), so a major gets a pull
+request of its own, where a red CI run is that major's alone — one the gate refuses without pinning it (TypeScript 5 may be one)
+is still offered, to be closed by hand. (2) `@types/vscode` is ignored altogether: the Notes above expect a bump to close, but
+`~1.74.0` to `~1.148.0` is a minor update, which the group would take, so it could not be closed on its own — and the gate cannot
+pass it. (3) The GitHub Actions are not grouped: three actions, three decisions, and what Dependabot does without a group.
+(4) Nothing is found by position: the specs look an entry up by ecosystem and directory, so an entry for a folder of its own (an
+action kept in the repository, with dependencies) does not turn them red.
+Size: `S` was the estimate; it is `M` now, as P0-12a and P2-5 — 35 lines the config, 178 the spec, the rest this file,
+CHANGELOG.md, CLAUDE.md and README.md (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix; eight should-fix, all taken.** Reproduced first, as it had derived by reading:
+with `open-pull-requests-limit: 0`, `applies-to: security-updates` in the group and `versions` on the `@types/vscode` rule, the
+spec stayed green, because it read only the keys it knew. The entries are looked up by ecosystem and directory (the first spec had
+pinned exactly two, which the second spec's own message tells the next editor to make three); three specs now fail on any key the
+others do not read — in the file and its entries, in the group, in the rules; the action spec reads every workflow file and a
+`uses` at job or step level, and tests for a path into this repository instead of a shape that refused a reusable workflow
+called by name; an absent dependency list in `package.json` reads as empty, not as a TypeError; this record no longer calls the
+README silent on CI (it describes `ci.yml`), nor every refused major unoffered; "whether" for what was not captured; `M`.
+Its follow-ups → INFRA-11 and a note under P2-7.
+**Second pass (loop-reviewer): APPROVE, no must-fix; four should-fix, all taken.** A reusable workflow kept in this repository is
+one of the files the root entry and the spec read, so a job that calls `./.github/workflows/reusable.yml` no longer counts as an
+action kept in a folder — the red that the first rewrite took as proof was a false one. The weekly interval is read on every
+entry, a folder's own included; the group's list is compared without its order; "every assertion was seen red" was over-claimed
+and is corrected above. Its follow-ups, both from memory, are under "Needs human" and in INFRA-11.
+**Needs human:** Dependabot has never run this file, and it reads the file from the default branch. The options were written from
+memory, offline (rule 9), so nothing here shows that GitHub accepts the keys or reads them as the comments say. After the first
+push and the merge to `main`: the Dependabot page of the repository must list both ecosystems with no configuration error, and a
+weekly run must open what this describes. Not known either, each read from memory and none measured: whether `ignore` also keeps
+Dependabot from opening a *security* update for `axios` — the second review reads that a rule by name without `update-types`
+does, while the alert still shows; whoever decides P2-2 may prefer a rule that lets patches of the only runtime dependency
+through; whether a bump would have widened `~1.74.0` (read from `auto`, the default versioning strategy — the reason for that
+rule); whether ignoring `axios` keeps Dependabot from bumping its own dependencies in `package-lock.json` (`follow-redirects`,
+`form-data`: they ship in the VSIX) — the same review reads that npm updates do bump transitive dependencies, so "devDependencies
+only" is what the file says of the names under `dependencies`, no more (INFRA-11); and whether version updates are switched on
+for this repository at all.
 
-### [ ] P2-7 · CI hardening: job timeout and concurrency `S`
+### [x] P2-7 · CI hardening: job timeout and concurrency `M`
 **Why:** Review finding on P0-3. A hung VS Code download or launch burns GitHub's 360-minute job default, and pushes in
 quick succession queue runs that cancel nothing.
 **Done when:** the `ci` job has `timeout-minutes` (about 30) and a `concurrency` group keyed on the ref with
@@ -1212,6 +1268,51 @@ quick succession queue runs that cancel nothing.
 **Notes:** From the review of P0-12a: the first CI run is also the first `npm run test:ext` on Linux under Xvfb, and its first
 test now opens and closes a QuickPick (budgets of 3 s + 5 s inside mocha's 10 s). If it times out there, record the timing here
 before raising any timeout.
+From the review of P2-6: `src/test/unit/ciWorkflow.test.ts` reads `ci.yml` by name, so a second file under `.github/workflows/`
+would be checked by none of its assertions; read every `*.yml` there, as `src/test/unit/dependabot.test.ts` does.
+**Done:** this commit — `.github/workflows/ci.yml`: the `ci` job declares `timeout-minutes: 30`, and the workflow a `concurrency`
+group, `${{ github.workflow }}-${{ github.ref }}`, with `cancel-in-progress: true`. `src/test/unit/ciWorkflow.test.ts` pins both and, as the
+review of P2-6 asked, reads every `*.yml` and `*.yaml` under `.github/workflows/` for what holds for each job there that runs steps — one
+that only calls a reusable workflow (`uses`) takes no timeout of its own. Such a job declares a
+`timeout-minutes` greater than 0 and less than GitHub's default of 360 (a longer one allows the same six hours that none does), and every
+`npm run <script>` its steps call exists in `package.json`. The five older specs keep every assertion; one now takes its list of scripts from
+`npmScripts`, which the rule for every job shares. [executed] a throwaway spec (gone) wrote `.yml`, `.yaml` and `.txt` files into a temporary
+folder and saw the reader return the first two. 3 specs were red against the workflow at HEAD; the fourth, the scripts of every job, passes
+before and after. Mutations of `ci.yml`, each red where expected: no `timeout-minutes` (2 specs, run again after the review moved the rule into
+`expectBoundedTimeout`: `ci.yml: ci: expected { …(4) } to have property "timeout-minutes"`), `360` (2), no `concurrency` block (1),
+`cancel-in-progress: false` (1), a group without the ref (1), `npm run chek` (3: the two older specs that name the gate's scripts, and the new
+one). Decisions: (1) `concurrency` stands at the workflow level, not on the job as "Done when" reads it: with one job it makes the same runs
+cancel, and whether the two jobs of the matrix would count as rivals of one another in a group on the job cannot be measured here. (2) It
+cancels on every ref, `main` included, as the item asks: after two quick pushes the newest commit's run is the one that matters. What that
+costs, from memory: a cancelled run stays cancelled, so a commit superseded on `main` keeps a cancelled check, and the run queued last is the
+one that survives — a manual dispatch on a ref shares its group with the pushes to it, and re-running an older run cancels the newer one in
+progress. (3) The concurrency rule is asserted of `ci.yml` alone, the timeout and the scripts of every file: a workflow that must run to its
+end (a release) must not cancel in progress, so that rule cannot hold for every file; a second workflow that runs for each push needs the
+group, and a spec that says so. (4) The optional part of this item is not done: INFRA-12. `npm run check` exit 0 (0 errors / 1 warning,
+373/373), `npm run test:ext` 11/11, `npx vsce ls` unchanged (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix; five should-fix, all taken.** It derived its findings by reading and re-ran `npm run check`
+(exit 0); the runs below are this iteration's. (1) The timeout rule ran for a job that only calls a reusable workflow, which — as the
+GitHub documentation is remembered, like everything here about Actions — takes no `timeout-minutes` of its own: the rule skips such a job
+now — [executed] a throwaway spec (gone) saw `expectBoundedTimeout` refuse one before
+the fix and pass it after, and still refuse a job that runs steps without a timeout or with 360. (2) "Queue" described runs that never
+queued: without a group GitHub starts a run per push, side by side — the comment, the spec's title and the CHANGELOG say what happens instead.
+(3) INFRA-12 is not in `scripts/lanes.conf`, so the loop never picks it up — under "Needs human" now. (4) The costs of decision 2 were
+missing; they are in it and under "Needs human". (5) The cache comment in `ci.yml` and the one in the spec said the post-job save "always
+happens"; both now say only what holds either way: a job that succeeded caches the build, and no existing entry skips the save.
+Size: 179 added + 22 removed — code and tests 115 + 20, the rest (64 + 2) this file, CHANGELOG.md and CLAUDE.md. `S` was the estimate; it is `M`
+now, as P0-12a and P2-6.
+**Needs human:** the workflow has never run on GitHub (P0-3), and both keys were written from memory of the workflow syntax, offline (rule 9):
+nothing here shows that GitHub accepts them or does what the comments say. To see at the first runs: (1) the run is not refused for
+`concurrency` or `timeout-minutes`; (2) two pushes to one branch within the first run's duration, or two pushes to one pull request: the
+first run ends cancelled, the second runs to its end, and a run of another branch or pull request is not cancelled — which of two pushes
+that land together counts as the newer one is the order GitHub made the runs in, so the opposite outcome once is no sign that the group is
+wrong; (3) the cancelled run saved no cache entry — `actions/cache` is remembered to save in a post step that runs only when no earlier step
+failed or was cancelled, so that a half-downloaded VS Code build is never what the next run restores through `restore-keys` (the entry saved
+last); if the log of a cancelled run shows a save while the download was still running, the save step of its own that INFRA-12 describes is
+the fix; (4) how long the job takes with and without the cache — 30 was chosen without a measurement. And still from the review of P0-12a
+(the Notes above): if the first run on Linux is cancelled at the 30 minutes, record where its time went here before raising anything.
+INFRA-12 is not in the infra line of `scripts/lanes.conf` (a guardrail, rule 7), like INFRA-7 to INFRA-11: add it there, or the loop never
+picks the item up.
 
 ---
 
@@ -1484,6 +1585,37 @@ gets a fresh profile that the launcher removes on exit); a run piped through `he
 says how to find and end such an instance by hand (the launcher prints the profile).
 **Needs human (now):** look for, and end, the VS Code 1.74.0 instance that the piped run may have left behind — see P2-5. If `ps`/`kill` on the loop's own
 test instances should be allowlisted, that is a change to `.claude/settings.json` (rule 7).
+
+### [ ] INFRA-11 · Dependabot: the ignore rules are tied to nothing; two questions only its reference answers `S`
+**Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
+fails when P2-3 moves the VS Code floor or lets another major of `mocha` in and leaves that dependency's rule in
+`.github/dependabot.yml` behind, and nothing reads what an entry for a folder names as its ecosystem and directory (the second
+review of P2-6). (2) "devDependencies only" is one `ignore` rule per runtime dependency. The second review reads, from memory,
+that Dependabot's npm updates do bump transitive dependencies — so pull requests for `axios`'s own (`follow-redirects`,
+`form-data`, which `npx vsce ls` shows in the VSIX) are likely — and that a rule by `dependency-name` without `update-types`
+suppresses the security-update pull requests as well: `axios`, the only runtime dependency, would get none.
+**Done when:** (1) the spec derives each pinned rule from the manifest — the `@types/vscode` rule is required as long as
+`devDependencies['@types/vscode']` is `~<floor>` and the `mocha` rule as long as the runner is kept on one major — fails when a
+rule outlives its pin, and checks what an entry for a folder names as its ecosystem and directory; (2) a human with Dependabot's
+reference at hand (the loop is offline: rule 9) settles both — whether an option limits the `npm` entry to development
+dependencies as such (the review proposed `allow: - dependency-type: development`, unverified: `allow` is known here only with
+`dependency-name` and `source`), and what `ignore` does to the transitive runtime tree and to security updates — and the config
+follows, with its specs.
+
+### [ ] INFRA-12 · CI's VS Code cache: a snapshot per run `M`
+**Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
+`${{ github.run_id }}`, so its primary key never hits and every job that reaches its end uploads the whole build again (the second matrix
+job's save is skipped with a warning); and a run restores the build of the run before it, which `npm run test:ext` downloads again whenever
+a newer VS Code was released.
+**Done when:** the key names the VS Code build, so that one is saved once and restored by every later run until the next release:
+`actions/cache/restore` before the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach —
+P2-7 made cancelled runs routine — keyed on the version the run resolves (`stable` was 1.148.0 on 2026-11-28), which a step has to find out
+before the restore; `src/test/unit/ciWorkflow.test.ts` follows; the job's duration before and after is recorded here (a human reads the runs
+on GitHub). Whether a job whose tests failed should still save the download is for that change to decide.
+**Notes:** Written from memory of the actions' documentation, offline (rule 9); nothing of it has run. `@vscode/test-electron` resolves
+`stable` inside `runTests`, so a version known before the tests needs either its download code called ahead of time or a request of its own;
+a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
+saves a partial build (P2-7's "Needs human"), this is the fix.
 
 ---
 

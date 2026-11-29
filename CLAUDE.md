@@ -24,7 +24,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
 | `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reads from VS Code's own keybinding log what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. It exits 1 when a check fails, controls included — e.g. when VS Code binds a chord's first key itself, when a chord does not run its command, or when, with the extension, `cmd+d` / `ctrl+d` is no longer Add Selection To Next Find Match. Not part of `npm run check`. |
-| `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally. |
+| `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`; a job gives up after 30 minutes, and a newer push to the same ref cancels the run in progress. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally, and every workflow file for a job timeout and for the npm scripts it calls. |
 
 ## Layout
 
@@ -56,6 +56,9 @@ src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the vers
                         stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
                         for it (pure)
 .github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
+.github/dependabot.yml  Dependabot, weekly (P2-6): the actions of ci.yml and the devDependencies — minor and patch
+                        updates grouped, each major version a pull request of its own; runtime dependencies, and what
+                        manifest.test.ts pins as far as it pins them, are ignored. Checked by src/test/unit/dependabot.test.ts
 BACKLOG.md              the only source of "what to do next"
 handoff/                evidence from the 2026-11-28 investigation (repros, fixtures, API captures,
                         verified toolchain files). Delete once BACKLOG has consumed it.

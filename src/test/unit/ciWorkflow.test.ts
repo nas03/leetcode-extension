@@ -1,12 +1,12 @@
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { load } from 'js-yaml';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * `.github/workflows/ci.yml`. GitHub Actions can be neither run nor read from here, so this is
- * the local check that the file stays valid YAML, keeps its triggers, runs the gate and the
- * extension tests, and only calls npm scripts that exist in package.json.
+ * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
+ * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
+ * runs the gate and the extension tests, and that no job hangs or calls an npm script that does not exist.
  */
 
 interface Step {
@@ -16,21 +16,49 @@ interface Step {
 	with?: Record<string, string>;
 }
 
-interface Workflow {
+/** Any job of any workflow file: what these specs read in each. */
+interface AnyJob {
+	uses?: string;
+	steps?: Step[];
+	'timeout-minutes'?: number;
+}
+
+interface Job extends AnyJob {
+	'runs-on': string;
+	strategy: { matrix: { 'node-version': number[] } };
+	'timeout-minutes': number;
+	steps: Step[];
+}
+
+interface Concurrency {
+	group: string;
+	'cancel-in-progress': boolean;
+}
+
+/** Any workflow file: its jobs, whichever file they are in. */
+interface AnyWorkflow {
+	jobs: Record<string, AnyJob>;
+}
+
+/** `ci.yml`, as these specs read it. */
+interface Workflow extends AnyWorkflow {
 	on: Record<string, unknown>;
-	jobs: Record<
-		string,
-		{
-			'runs-on': string;
-			strategy: { matrix: { 'node-version': number[] } };
-			steps: Step[];
-		}
-	>;
+	concurrency: Concurrency;
+	jobs: Record<string, Job>;
 }
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
 const root = resolve(__dirname, '..', '..', '..');
 const read = (file: string): string => readFileSync(resolve(root, file), 'utf8');
+
+/** Every `*.yml` and `*.yaml` of a directory of workflow files, parsed. */
+const workflowsIn = (dir: string): [string, AnyWorkflow][] =>
+	readdirSync(dir)
+		.filter((file) => /\.ya?ml$/.test(file))
+		.map((file) => [file, load(readFileSync(resolve(dir, file), 'utf8')) as AnyWorkflow]);
+
+// Every workflow file, not only the one these specs know by name: a job of a second file hangs and calls npm scripts too.
+const workflows = workflowsIn(resolve(root, '.github/workflows'));
 
 const workflow = load(read('.github/workflows/ci.yml')) as Workflow;
 const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
@@ -38,6 +66,46 @@ const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string
 const job = workflow.jobs.ci;
 const commands = job.steps.map((step) => step.run).filter((run): run is string => run !== undefined);
 const stepIndex = (predicate: (step: Step) => boolean | undefined): number => job.steps.findIndex(predicate);
+
+/** The npm scripts the `run` steps of a job call. */
+const npmScripts = (job: AnyJob): string[] =>
+	(job.steps ?? []).flatMap((step) => [...(step.run ?? '').matchAll(/npm run ([\w:-]+)/g)].map((match) => match[1]));
+
+/**
+ * Fails unless `job` declares a timeout shorter than GitHub's default of 360 minutes: no hang in it may cost the six
+ * hours. A job that only calls a reusable workflow (`uses`) takes no `timeout-minutes`; the jobs it calls carry their own.
+ */
+const expectBoundedTimeout = (job: AnyJob, where: string): void => {
+	if (job.uses !== undefined) {
+		return;
+	}
+	expect(job, where).toHaveProperty('timeout-minutes');
+	expect(job['timeout-minutes'], where).toBeGreaterThan(0);
+	expect(job['timeout-minutes'], where).toBeLessThan(360);
+};
+
+describe('workflow files (.github/workflows)', () => {
+	// What holds for every job, whichever file it is in; what CI does is read from its file below.
+
+	it('give every job that runs steps a timeout shorter than the default of 360 minutes', () => {
+		for (const [file, { jobs }] of workflows) {
+			for (const [name, job] of Object.entries(jobs)) {
+				expectBoundedTimeout(job, `${file}: ${name}`);
+			}
+		}
+	});
+
+	it('call npm scripts that exist in package.json, in every job', () => {
+		// A name that does not exist fails the job when it reaches the step, on GitHub alone.
+		for (const [file, { jobs }] of workflows) {
+			for (const [name, job] of Object.entries(jobs)) {
+				for (const script of npmScripts(job)) {
+					expect(scripts, `${file}: ${name}: npm run ${script}`).toHaveProperty(script);
+				}
+			}
+		}
+	});
+});
 
 describe('CI workflow (.github/workflows/ci.yml)', () => {
 	it('triggers on every push and pull request, without branch filters', () => {
@@ -68,17 +136,30 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		expect(cache).toBeLessThan(tests);
 
 		expect(job.steps[cache].with?.path).toBe('.vscode-test');
-		// A per-run key never exists yet, so the save after the job always happens and caches a
-		// newer VS Code build; the prefix restores the previous run's snapshot first.
+		// A per-run key never exists yet, so no existing entry skips the save: a job that succeeded
+		// caches its newer VS Code build; the prefix restores the previous run's snapshot first.
 		expect(job.steps[cache].with?.key).toContain('-${{ github.run_id }}');
 		expect(job.steps[cache].with?.['restore-keys']).toContain('vscode-test-${{ runner.os }}-');
 	});
 
 	it('only calls npm scripts that exist in package.json', () => {
-		const called = commands.flatMap((command) => [...command.matchAll(/npm run ([\w:-]+)/g)].map((match) => match[1]));
+		const called = npmScripts(job);
 		expect(called).toEqual(expect.arrayContaining(['check', 'test:ext']));
 		for (const script of called) {
 			expect(scripts, `npm run ${script}`).toHaveProperty(script);
 		}
+	});
+
+	it('gives up on a job after 30 minutes', () => {
+		// Several times what the job takes, the VS Code download being its longest step. Without the limit a hung
+		// download or launch costs the six hours GitHub allows by default.
+		expect(job['timeout-minutes']).toBe(30);
+	});
+
+	it('lets a newer push cancel the run of the same ref instead of running beside it', () => {
+		// The group names the workflow and the ref, so a branch, a tag or a pull request cancels the runs of that
+		// ref only, never those of another.
+		expect(workflow.concurrency.group).toBe('${{ github.workflow }}-${{ github.ref }}');
+		expect(workflow.concurrency['cancel-in-progress']).toBe(true);
 	});
 });
