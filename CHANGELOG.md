@@ -77,6 +77,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   together (`| personId | int |`). Paragraphs are separated by one blank line: three or four line breaks in a row
   could remain. A carriage return, a zero-width space and a NUL no longer end up in the docstring — `&#0;` used to
   become a NUL, which makes Python refuse to run the file.
+- Lists, tables and images in a description are no longer flattened or lost. An ordered list keeps its numbers (before,
+  every list was a run of `•` bullets) and a nested list is indented by two spaces per level (before, it was flat). Every
+  item of a list starts on its own line, also where the HTML has no line break before it (before, such items ran
+  together). Each row of a table is on its own line, its cells separated by ` | ` (before, the cells ran together). An
+  image leaves its address in the text, as `[image: …]` (before, it disappeared without a trace).
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

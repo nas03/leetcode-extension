@@ -259,3 +259,214 @@ describe('htmlToText: a description LeetCode sent (problem 175)', () => {
     ]);
   });
 });
+
+// P0-7b. Before it every list was a run of bullets, whatever its tags: an ordered list lost its numbers and a nested
+// list its nesting.
+describe('htmlToText: lists', () => {
+  it('numbers the items of an ordered list', () => {
+    const text = htmlToText([
+      '<p>Basically, the deletion can be divided into two stages:</p>',
+      '<ol>',
+      '\t<li>Search for a node to remove.</li>',
+      '\t<li>If the node is found, delete the node.</li>',
+      '</ol>',
+    ].join('\n'));
+
+    expect(text).toBe([
+      'Basically, the deletion can be divided into two stages:',
+      '',
+      '1. Search for a node to remove.',
+      '',
+      '2. If the node is found, delete the node.',
+    ].join('\n'));
+  });
+
+  it.each([
+    ['from 1 by default', '<ol><li>a</li></ol>', '1. a'],
+    ['from its start attribute, in double quotes', '<ol start="5"><li>a</li><li>b</li></ol>', '5. a\n\n6. b'],
+    ['from its start attribute, without quotes', '<ol start=5><li>a</li></ol>', '5. a'],
+    ['from 1 when its start attribute is not a number', '<ol start="x"><li>a</li></ol>', '1. a'],
+    ['from 1 again for the next ordered list', '<ol><li>a</li></ol><p>Between.</p><ol><li>b</li></ol>', '1. a\n\nBetween.\n\n1. b'],
+    ['whatever the case of its tags', '<OL START="3"><LI>a</LI></OL>', '3. a'],
+    ['from a negative start attribute', '<ol start=-2><li>a</li><li>b</li></ol>', '-2. a\n\n-1. b'],
+  ])('numbers an ordered list %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  it.each([
+    ['an ordered list nested in an unordered one', '<ul><li>one<ol><li>sub</li></ol></li></ul>', '• one\n\n  1. sub'],
+    ['an unordered list nested in an ordered one, which counts on after it', '<ol><li>one<ul><li>sub</li></ul></li><li>two</li></ol>', '1. one\n\n  • sub\n\n2. two'],
+  ])('gives an item of a nested list the marker of its own list: %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  it('indents the items of a nested list by two spaces per level', () => {
+    const text = htmlToText([
+      '<ul>',
+      '\t<li>Arrays',
+      '\t\t<ul>',
+      '\t\t\t<li>One-dimensional</li>',
+      '\t\t\t<li>Two-dimensional',
+      '\t\t\t\t<ul>',
+      '\t\t\t\t\t<li>Matrices</li>',
+      '\t\t\t\t</ul>',
+      '\t\t\t</li>',
+      '\t\t</ul>',
+      '\t</li>',
+      '\t<li>Strings</li>',
+      '</ul>',
+    ].join('\n'));
+
+    expect(text).toBe([
+      '• Arrays',
+      '',
+      '  • One-dimensional',
+      '',
+      '  • Two-dimensional',
+      '',
+      '    • Matrices',
+      '',
+      '• Strings',
+    ].join('\n'));
+  });
+
+  it('keeps the indentation of a nested list whose HTML has no line break between its tags', () => {
+    expect(htmlToText('<ul><li>Arrays<ul><li>Matrices</li></ul></li><li>Strings</li></ul>')).toBe('• Arrays\n\n  • Matrices\n\n• Strings');
+  });
+
+  it('indents the items of a nested list that is never closed', () => {
+    expect(htmlToText('<ul>\n\t<li>Arrays\n\t\t<ul>\n\t\t\t<li>Matrices</li>\n\t\t\t<li>Tables</li>')).toBe('• Arrays\n\n  • Matrices\n\n  • Tables');
+  });
+
+  it('numbers an item after a closing tag that closes no list', () => {
+    expect(htmlToText('</ul><ol><li>a</li></ol>')).toBe('1. a');
+  });
+
+  // Before P0-7b an item began a line only where the HTML had a line break before it: here the items ran together
+  it.each([
+    ['in an unordered list', '<ul><li>a<li>b</ul>', '• a\n• b'],
+    ['in an ordered list', '<ol><li>a<li>b</ol>', '1. a\n2. b'],
+    ['after a tag that is no list tag', '<ul><li>a<div><li>b</div></ul>', '• a\n• b'],
+  ])('starts every item on its own line %s, with neither a line break nor a closing tag before the next one', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  // As before: the items of an unordered list are bullets, closed or not
+  it.each([
+    ['without the closing tags of its items, which HTML allows', '<ul>\n<li>a\n<li>b\n</ul>', '• a\n\n• b'],
+    ['with attributes on its items', '<ul>\n\t<li class="x">a</li>\n</ul>', '• a'],
+  ])('keeps the bullets of an unordered list %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+});
+
+// P0-7b. Before it the tags of a table were removed like any other, so its cells ran together.
+describe('htmlToText: tables', () => {
+  it('puts each row on its own line, its cells separated by " | "', () => {
+    const text = htmlToText([
+      '<p>The test cases:</p>',
+      '<table class="test-cases">',
+      '\t<thead>',
+      '\t\t<tr>',
+      '\t\t\t<th>nums</th>',
+      '\t\t\t<th>target</th>',
+      '\t\t</tr>',
+      '\t</thead>',
+      '\t<tbody>',
+      '\t\t<tr>',
+      '\t\t\t<td>[2, 7, 11, 15]</td>',
+      '\t\t\t<td>9</td>',
+      '\t\t</tr>',
+      '\t\t<tr>',
+      '\t\t\t<td>[3, 2, 4]</td>',
+      '\t\t\t<td>6</td>',
+      '\t\t</tr>',
+      '\t</tbody>',
+      '</table>',
+      '<p>Return the indices.</p>',
+    ].join('\n'));
+
+    expect(text).toBe([
+      'The test cases:',
+      '',
+      'nums | target',
+      '[2, 7, 11, 15] | 9',
+      '[3, 2, 4] | 6',
+      '',
+      'Return the indices.',
+    ].join('\n'));
+  });
+
+  it('leaves the content of a cell to the steps that decode and convert it', () => {
+    const text = htmlToText('<table><tr><td><code>n</code> &lt; 10<sup>4</sup></td><td><strong>yes</strong></td></tr></table>');
+
+    expect(text).toBe("'n' < 10^4 | yes");
+  });
+
+  it.each([
+    ['keeps an empty cell, so that the columns of its row stay in place', '<table><tr><td>a</td><td></td><td>c</td></tr></table>', 'a | | c'],
+    ['keeps a cell whose closing tag is missing, as HTML allows', '<table><tr><td>a<td>b</tr></table>', 'a | b'],
+    ['gives a caption a line of its own', '<table><caption>Scores</caption><tr><td>a</td></tr></table>', 'Scores\na'],
+    ['keeps the text of a table that has no row', '<table>Just text</table>', 'Just text'],
+    ['separates the cells whatever the case of the tags', '<TABLE><TR><TD>a</TD><TD>b</TD></TR></TABLE>', 'a | b'],
+    ['keeps the text of a row that has no cell', '<table><tr>Just text</tr></table>', 'Just text'],
+    ['leaves no line for a table that holds nothing', '<p>a</p><table></table><p>b</p>', 'a\n\nb'],
+  ])('%s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  // As before: the code block keeps its lines and its indentation, and nothing is appended to its last line
+  it('gives a code block in a cell lines of its own; the other cells follow', () => {
+    expect(htmlToText('<table><tr><td><pre>x\n  y</pre></td><td>b</td></tr></table>')).toBe('    x\n      y\nb');
+  });
+});
+
+// P0-7b. Before it an image lost its address with its tag: nothing in the text said that there had been a picture.
+describe('htmlToText: images', () => {
+  // LeetCode's figure: a paragraph of its own, with the attributes LeetCode writes
+  it('keeps the address of an image', () => {
+    const text = htmlToText(
+      '<p>Given the <code>root</code> of a binary tree:</p>\n' +
+      '<p><img src="https://assets.leetcode.com/uploads/2021/03/12/tree.jpg" alt="A binary tree" style="width: 300px; height: 200px;" /></p>',
+    );
+
+    expect(text).toBe("Given the 'root' of a binary tree:\n\n[image: https://assets.leetcode.com/uploads/2021/03/12/tree.jpg]");
+  });
+
+  it('sets an image off from the text before and after it, and shows its address, not its alt text', () => {
+    const text = htmlToText('<p>Swap <img src="a.png">and <img src=\'b.png\' alt="b, after the swap">then<img src=c.png>stop</p>');
+
+    expect(text).toBe('Swap [image: a.png] and [image: b.png] then [image: c.png] stop');
+  });
+
+  it.each([
+    ['between two paragraphs', '<p>Before.</p>\n<img src="a.png">\n<p>After.</p>', 'Before.\n\n[image: a.png]\n\nAfter.'],
+    ['in a list item', '<ul>\n\t<li>See <img src="a.png"></li>\n</ul>', '• See [image: a.png]'],
+    ['in a table cell', '<table><tr><td><img src="a.png"></td><td>b</td></tr></table>', '[image: a.png] | b'],
+    // The italic passage starts at `<i` and runs to the next `</i>`: `<img …>` began one as well
+    ['before an italic passage', '<p><img src="a.png"> x <i>italic</i></p>', '[image: a.png] x italic'],
+  ])('keeps the address of an image %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  it.each([
+    ['the case of its tag', '<IMG SRC="a.png">', '[image: a.png]'],
+    // A line break inside the tag, and whitespace around the address
+    ['a line break inside its tag', '<img\n  src="a.png"\n  alt="x">', '[image: a.png]'],
+    ['whitespace around its address', '<img src=" a.png ">', '[image: a.png]'],
+    // `srcset` is another attribute; only `src` is the address
+    ['a srcset attribute before its address', '<img srcset="a.png 2x" src="a.png">', '[image: a.png]'],
+  ])('reads the address of an image from %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  it('decodes an entity in the address', () => {
+    expect(htmlToText('<img src="https://example.org/a?x=1&amp;y=2">')).toBe('[image: https://example.org/a?x=1&y=2]');
+  });
+
+  // As before: such an image was removed without a trace
+  it('leaves nothing for an image without an address', () => {
+    expect(htmlToText('<p>a</p><p><img alt="x"></p><p>b</p>')).toBe('a\n\nb');
+    expect(htmlToText('<p>a<img src="">b</p>')).toBe('ab');
+  });
+});

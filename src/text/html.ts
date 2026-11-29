@@ -5,8 +5,9 @@ import { removeExamples, removeExamplesFromHtml } from './examples';
 const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 
 // While the whitespace of a description is cleaned up, each of its code blocks stands in as this mark,
-// its number and the mark again. Nothing else can produce the mark: a NUL in the description is dropped
-// and `&#0;` decodes to the replacement character.
+// its number and the mark again; the indentation of a list item, as the mark, `I`, its level and the mark again.
+// Nothing else can produce the mark: a NUL in the description is dropped and `&#0;` decodes to the replacement
+// character.
 const CODE_BLOCK = '\u0000';
 
 // The named entities of HTML 4.01, with `apos`. `le`, `ge` and `ne` are written the way code writes them.
@@ -83,6 +84,83 @@ function codeBlock(code: string): string {
   return lines.map(line => (line.trim() === '' ? '' : `    ${line}`)).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+/** A list that is open at the tag being converted. `next` is the number of the next item of an ordered list. */
+interface OpenList {
+  ordered: boolean;
+  next: number;
+}
+
+/**
+ * A list tag (`<ul>`, `<ol>`, `<li>` and their closing tags) as plain text, given the lists that are open around it.
+ * An item always starts a line of its own, whether or not the HTML has a line break there: with a bullet, or with
+ * its number in the ordered list it belongs to. An item of a nested list is indented by two spaces per list above
+ * it, written as a mark (see `CODE_BLOCK`) because the cleanup of the whitespace in `htmlToText` would strip the
+ * spaces. An ordered list counts from 1, or from its `start`. The HTML need not be balanced: a closing tag that
+ * closes no list changes nothing, and a list without a closing tag stays open.
+ */
+function listTag(openLists: OpenList[], closing: boolean, name: string, attributes: string): string {
+  const kind = name.toLowerCase();
+  if (kind === 'li') {
+    if (closing) {
+      return '\n';
+    }
+    const list = openLists[openLists.length - 1];
+    const marker = list?.ordered ? `${list.next++}.` : '•';
+    return `\n${CODE_BLOCK}I${Math.max(0, openLists.length - 1)}${CODE_BLOCK}${marker} `;
+  }
+  if (closing) {
+    openLists.pop();
+  } else {
+    const start = parseInt(/\bstart\s*=\s*["']?\s*(-?\d+)/i.exec(attributes)?.[1] ?? '', 10);
+    openLists.push({ ordered: kind === 'ol', next: Number.isNaN(start) ? 1 : start });
+  }
+  return '\n';
+}
+
+/**
+ * A `<table>` as plain text: one line per row, its cells separated by ` | `. The HTML inside a cell is left for
+ * the steps that follow in `htmlToText`. What stands in the table outside of a cell (a caption) gets a line of
+ * its own: nothing is dropped. A row ends at its closing tag and a cell at its own, both of which HTML allows
+ * to be missing. A line break that the content of a cell produces later (a second paragraph, a list) breaks
+ * its row at that point; a cell that holds a code block gets lines of its own.
+ */
+function table(content: string): string {
+  // `text` without its tags and trimmed: empty when it holds nothing else
+  const visible = (text: string): string => text.replace(/<[^>]*>/g, '').trim();
+  const lines: string[] = [];
+  for (const part of content.split(/<tr(?:\s[^>]*)?>/i)) {
+    // What stands after a row's closing tag is outside the row
+    const [row, ...afterRow] = part.split(/<\/tr>/i);
+    const [outside, ...cells] = row
+      .split(/<t[dh](?:\s[^>]*)?>/i)
+      .map(cell => cell.replace(/<\/t[dh]>/gi, ' ').trim());
+    if (visible(outside) !== '') {
+      lines.push(outside.trim());
+    }
+    if (cells.length > 0) {
+      lines.push(cells.join(cells.some(cell => cell.includes(CODE_BLOCK)) ? '\n' : ' | '));
+    }
+    if (visible(afterRow.join('')) !== '') {
+      lines.push(afterRow.join(' ').trim());
+    }
+  }
+  return `\n${lines.join('\n')}\n`;
+}
+
+/**
+ * An `<img>` tag as plain text: a placeholder with the address of the picture, which a docstring cannot show.
+ * A space sets it off from the text before and after it, where there is such text. The `alt` text is not shown.
+ * An image without an address leaves nothing, as its tag did before.
+ */
+function image(tag: string, offset: number, html: string): string {
+  const address = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag)?.slice(1).find(value => value !== undefined)?.trim();
+  if (!address) {
+    return '';
+  }
+  const isText = (neighbour: string | undefined): boolean => neighbour !== undefined && !/[\s<>]/.test(neighbour);
+  return `${isText(html[offset - 1]) ? ' ' : ''}[image: ${address}]${isText(html[offset + tag.length]) ? ' ' : ''}`;
+}
+
 /**
  * Clean HTML content and format as plain readable text for Python docstrings
  */
@@ -96,6 +174,9 @@ export function htmlToText(html: string): string {
   // set aside here and put back after that cleanup.
   const codeBlocks: string[] = [];
 
+  // The lists that are open at each list tag (`listTag`)
+  const openLists: OpenList[] = [];
+
   // Convert HTML to clean, readable plain text (no markdown)
   let text = html
     // Handle code blocks - convert to indented text
@@ -107,6 +188,11 @@ export function htmlToText(html: string): string {
       codeBlocks.push(block);
       return `\n${CODE_BLOCK}${codeBlocks.length - 1}${CODE_BLOCK}\n`;
     })
+    // Handle tables - one row per line, its cells separated by ` | `
+    .replace(/<table(?:\s[^>]*)?>([\s\S]*?)<\/table>/gi, (_, content) => table(content))
+    // Handle images - keep the address of the picture, which a docstring cannot show. It runs before the italic
+    // passage below, whose pattern takes `<img …>` for `<i>` too
+    .replace(/<img(?:\s[^>]*)?>/gi, image)
     // Handle inline code - wrap in single quotes to mark as code/parameter
     .replace(/<code[^>]*>(.*?)<\/code>/g, "'$1'")
     // Handle superscript (like x^2)
@@ -123,13 +209,8 @@ export function htmlToText(html: string): string {
     // Italic/em - just keep the text
     .replace(/<em[^>]*>(.*?)<\/em>/g, '$1')
     .replace(/<i[^>]*>(.*?)<\/i>/g, '$1')
-    // Lists - use simple bullet points
-    .replace(/<li[^>]*>/g, '  • ')
-    .replace(/<\/li>/g, '\n')
-    .replace(/<ul[^>]*>/g, '\n')
-    .replace(/<\/ul>/g, '\n')
-    .replace(/<ol[^>]*>/g, '\n')
-    .replace(/<\/ol>/g, '\n')
+    // Lists - a bullet or its number per item, a nested list indented
+    .replace(/<(\/)?(ul|ol|li)((?:\s[^>]*)?)>/gi, (_, closing, name, attributes) => listTag(openLists, closing !== undefined, name, attributes))
     // Remove remaining HTML tags
     .replace(/<[^>]+>/g, '');
 
@@ -147,6 +228,7 @@ export function htmlToText(html: string): string {
                                   // that holds spaces only is empty by now
     .trim();
 
-  // Put the code blocks back
+  // The indentation of the nested list items, then the code blocks
+  text = text.replace(new RegExp(`${CODE_BLOCK}I(\\d+)${CODE_BLOCK}`, 'g'), (_, level) => '  '.repeat(Number(level)));
   return text.replace(new RegExp(`${CODE_BLOCK}(\\d+)${CODE_BLOCK}`, 'g'), (_, index) => codeBlocks[Number(index)]);
 }

@@ -389,12 +389,33 @@ spec is gone; `git diff` shows the whole change). CLAUDE.md says not to route ot
 `Write` denial is deliberate: decide whether that was acceptable and what the loop may do the next time (a human removes such
 a line, or the allowlist gets one command that can).
 
-### [ ] P0-7b · `htmlToText`: lists, tables and images `M`
+### [x] P0-7b · `htmlToText`: lists, tables and images `M`
 **Why:** Second slice of the former P0-7. [executed] `<ol>` loses numbers; nested lists flattened; table cells run together;
 `<img>` removed (URL lost). Since P0-5a this is the work of `htmlToText` in `src/text/html.ts`.
 **Done when:** an ordered list keeps its numbers, a nested list shows its nesting, each table cell stands on its own, an
 image leaves its address in the text; each defect has a spec; `npm run check` and `npm run test:ext` exit 0.
 **Notes:** Same as P0-7a's: the fixtures under `handoff/repro/text-pipeline/` are not readable by the loop (P2-14).
+**Done:** this commit — `htmlToText` (`src/text/html.ts`) converts the tags of a list with a list of the lists that are open
+(`listTag`), a table with `table` and an image with `image`. An item of an `<ol>` gets its number, from 1 or from `start`; an item of a
+nested list is indented by two spaces per list above it, through a second mark like a code block's (NUL, `I`, the level), because the
+cleanup of the whitespace strips leading spaces; every item starts a line of its own, also where the HTML has neither a line break nor a
+closing tag before it (before: `• a• b`). A table gives one line per row, its cells separated by ` | `, the HTML of a cell left to the
+steps that follow; a caption or stray text gets a line of its own, so nothing is dropped; a cell that holds a code block gets lines of
+its own. An image becomes `[image: <src>]`, set off by a space from text beside it. The tags are read whatever their case, and an image is converted before the italic
+passage, whose pattern takes `<img …>` for `<i>` (P2-20).
+Decisions: a row per line with ` | `, not a cell per line — "each table cell stands on its own" read as "stands apart from the next" —
+so that the rows stay visible; the columns are not padded; two spaces per level; `start` is honoured, `type`, `reversed` and `value`
+are not; `alt` is not shown. 41 specs were added in `src/test/unit/text/html.test.ts`: [executed] against the code at HEAD 35 are red,
+and 6 pass before and after and pin what stays as it was. No captured answer under `src/test/unit/responses/` has an `<ol>`, a
+`<table>`, an `<img>` or a `<ul>`, and the fixture has one `<ul>`, whose output is pinned unchanged: the new specs come from the defects
+(P2-14), not from LeetCode. `npm run check` exit 0 (0 errors / 1 warning, 267/267), `npm run test:ext` 8/8, `npx vsce ls` unchanged
+(2026-11-29). README: one sentence in the paragraph P0-7a added under the demo. For the integrator: the infra lane's README (P0-12b) has
+neither that paragraph nor the lines below it as they are here, so the next sync conflicts there; carry the paragraph over as it stands.
+**Review (loop-reviewer): APPROVE, no must-fix, no should-fix.** It re-ran the gate, `npm run test:ext`, `npx vsce ls` and the measurement
+against HEAD (35 red). Its session had no `Edit` tool, so it traced mutations instead of running them; the author ran one: with every row
+joined by ` | `, exactly the spec of the code block in a cell is red. Its five follow-ups are points 6 to 9 of P2-18.
+Size: raw 367 added + 12 removed, of which code and tests 303 + 10 and bookkeeping 64 + 2; the measure of rule 8 is still
+"needs human" (see P0-4a).
 
 ### [ ] P0-8 · Rewrite examples removal + `keepExamples` setting `M`
 **Why:** [executed] the "aggressive" pattern (`src/text/examples.ts:62`) deletes innocent paragraphs when "Example N:"
@@ -831,6 +852,40 @@ which writes `&lt;` and `&gt;` in code.
 **Done when:** inside a `<pre>` only tags are removed — the ones LeetCode uses there, such as `<strong>`, `<br>` and `<sup>` —
 and a comparison survives; a spec states it; `npm run check` and `npm run test:ext` exit 0. After P0-7b, which changes how
 `htmlToText` handles tags.
+
+### [ ] P2-18 · Lists, tables and images: what P0-7b leaves out `S`
+**Why:** Found while doing P0-7b, each [executed] through a throwaway spec. (1) An image's `alt` text is not shown: `[image: …]` holds
+the address only, and showing it has to wait for P0-8: an alt such as "Example 1:" in the text would start the text-phase removal. (2) `<ol type="a">` (also
+`A`, `i`, `I`), `reversed` and `value` on an item are ignored: such a list is numbered with digits (`<ol type="a">` gives `1. a`).
+(3) A line break inside a cell breaks its row: `<td>a<br>b</td><td>c</td>` gives `a` and `b | c`; a list in a cell ends with the
+row's next cell on a line of its own (`• a`, `• b`, an empty line, `| c`). (4) The columns of a table are not padded, so they align
+only where the cells happen to be as long. (5) A `data:` address is copied in full, however long. From the review of P0-7b, which has
+no spec for any of them: (6) an unquoted `src` on a self-closing tag keeps its slash (`<img src=c.png/>` gives `[image: c.png/]`; a
+browser reads that value the same way, from the HTML tokenizer's rules as read, not verified here). (7) A table inside a cell is
+flattened: the cells of the outer row after it land on lines of their own (`in`, an empty line, `out`). (8) An `<img>` with only a
+`data-src` gives nothing, and one inside a `<pre>` is dropped with the code block's tags, as before. (9) A code block inside a list
+item is not indented to the level of the item (`• item`, then `    x`).
+**Done when:** a human decides per point — follow a browser, pick a plain-text form, or leave it — and a row in
+`src/test/unit/text/html.test.ts` states each decision.
+
+### [ ] P2-19 · Block-level tags other than paragraphs do not end a line `S`
+**Why:** Found while doing P0-7b, whose list items now always start a line. [executed] through a throwaway spec:
+`<div>a</div><div>b</div>` gives `ab`, `<h3>Title</h3>text` gives `Titletext`, `a<hr>b` gives `ab`. In `src/text/html.ts` only `<p>`,
+`<br>`, lists, tables and `<pre>` produce line breaks; the other block-level tags are removed like inline ones. Also a list item
+that holds a paragraph: `<li><p>text</p></li>` gives a line holding only the bullet, then `text`. All of it predates the loop.
+No captured answer under `src/test/unit/responses/` and neither fixture has one of these tags, so whether LeetCode uses them in a
+description is not known.
+**Done when:** `<div>`, `<blockquote>`, `<h1>`–`<h6>` and `<hr>` end the line before and after them, a paragraph that is the whole
+content of a list item stays on the bullet's line, and a spec states each.
+
+### [ ] P2-20 · Tag patterns in `htmlToText` have no boundary after the tag name `S`
+**Why:** Found while doing P0-7b. [executed] `/<i[^>]*>(.*?)<\/i>/` in `src/text/html.ts` takes `<img …>` for `<i>`: while the image was
+still a tag at that step, `<p><img src="a.png"> x <i>italic</i></p>` gave `x italic`, the image gone. P0-7b converts images before that
+step, which closes the hole for images only. [read] The same pattern shape holds for `<b[^>]*>` (`<blockquote>`, `<body>`), `<em[^>]*>`
+(`<embed>`), `<sup[^>]*>` (`<summary>`) and `<p[^>]*>` (`<picture>`, `<progress>`): a tag that shares the first letters opens the passage.
+Predates the loop. No captured answer under `src/test/unit/responses/` has one of these tags.
+**Done when:** every pattern ends its tag name (`<i(?:\s[^>]*)?>`, as the patterns P0-7b added do), and one spec per pattern uses a tag
+that shares its first letters.
 
 ---
 
