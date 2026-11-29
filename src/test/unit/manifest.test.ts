@@ -1,0 +1,140 @@
+import { execFileSync } from 'child_process';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * `package.json`, `.gitignore` and `.vscodeignore` (P0-12a). Each fact below could be undone by a hand edit that
+ * nothing else notices: `npx vsce ls` is read by eye, and the compiler accepts whichever `@types/vscode` a range
+ * happens to install.
+ */
+
+interface Manifest {
+    engines: { vscode: string };
+    activationEvents?: string[];
+    contributes: { commands: { command: string }[] };
+    devDependencies: Record<string, string>;
+}
+
+// __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
+const root = resolve(__dirname, '..', '..', '..');
+const read = (file: string): string => readFileSync(resolve(root, file), 'utf8');
+
+/**
+ * True when an ignore file keeps `name` out: its last line that names `name` exactly is not a `!` negation, which
+ * is how git and vsce decide. A line must be spelled as the file is named: a glob that covers it too (`*.lock`, a
+ * `bun.lock` behind any folder) does not count, on purpose — the ignore files are pinned to the lines they have.
+ */
+function ignoring(text: string, name: string): boolean {
+    const lines = text.split('\n').map((line) => line.trim()).filter((line) => line !== '' && !line.startsWith('#'));
+    const naming = lines.filter((line) => line.replace(/^!/, '') === name);
+    const last = naming[naming.length - 1];
+    return last !== undefined && !last.startsWith('!');
+}
+const ignores = (file: string, name: string): boolean => ignoring(read(file), name);
+
+const manifest = JSON.parse(read('package.json')) as Manifest;
+// The copy `npm ci` installed from package-lock.json: the one the compiler reads.
+const installedTypes = JSON.parse(read('node_modules/@types/vscode/package.json')) as { version: string };
+
+/** The oldest version `engines.vscode` admits; fails the test when the range is neither `^x.y.z` nor `~x.y.z`. */
+function engineFloor(): string {
+    const range = manifest.engines.vscode;
+    const floor = /^[\^~](\d+\.\d+\.\d+)$/.exec(range)?.[1];
+    if (!floor) {
+        throw new Error(`engines.vscode is "${range}": this spec reads only ^x.y.z and ~x.y.z`);
+    }
+    return floor;
+}
+
+/** True when `a.b.c` is at least `want` (`"1.74.0"`). */
+function atLeast(version: string, want: string): boolean {
+    const [major = 0, minor = 0] = version.split('.').map(Number);
+    const [wantMajor = 0, wantMinor = 0] = want.split('.').map(Number);
+    return major > wantMajor || (major === wantMajor && minor >= wantMinor);
+}
+
+describe('package.json', () => {
+    it('compiles against the API of the oldest VS Code it declares support for', () => {
+        // `^1.74.0` installs the newest 1.x of the types (1.107.0 until 2026-11-29), and the compiler then accepts
+        // what only a newer VS Code has. `~` keeps the types on the version named in engines.vscode.
+        const floor = engineFloor();
+        expect(manifest.devDependencies['@types/vscode']).toBe(`~${floor}`);
+        expect(installedTypes.version.startsWith(`${floor.slice(0, floor.lastIndexOf('.'))}.`), installedTypes.version).toBe(true);
+    });
+
+    it('declares no activation event of its own', () => {
+        // Since VS Code 1.74.0 a command under contributes.commands activates the extension that contributes it,
+        // so an onCommand: entry for it only repeats that. An empty list says the same as none.
+        expect(manifest.activationEvents ?? []).toEqual([]);
+        expect(manifest.contributes.commands.map((command) => command.command)).toContain('leetcode.fetchProblem');
+        // On an older VS Code than 1.74.0 the command would need the entry back.
+        expect(atLeast(engineFloor(), '1.74.0'), 'engines.vscode floor').toBe(true);
+    });
+});
+
+describe('bun.lock', () => {
+    it('is no longer in the git index', () => {
+        // `git ls-files --error-unmatch` exits 1 for a path the index does not hold, and 128 outside a repository.
+        let status = 0;
+        try {
+            execFileSync('git', ['ls-files', '--error-unmatch', 'bun.lock'], { cwd: root, stdio: 'pipe' });
+        } catch (error) {
+            const failure = error as { code?: string; status?: number | null };
+            if (failure.code === 'ENOENT') {
+                throw new Error('git was not found on the PATH; this spec reads the git index', { cause: error });
+            }
+            status = failure.status ?? 0;
+        }
+        expect(status, 'exit status of git ls-files --error-unmatch bun.lock; 0 means it is still tracked').toBe(1);
+    });
+
+    it('stays ignored by git and out of the package', () => {
+        // A copy that bun writes again, or that an old checkout still has, must not come back through either door.
+        expect(ignores('.gitignore', 'bun.lock')).toBe(true);
+        expect(ignores('.vscodeignore', 'bun.lock')).toBe(true);
+    });
+});
+
+describe('.vscodeignore', () => {
+    it('lists package-lock.json explicitly', () => {
+        // vsce leaves the lockfile out on its own; listing it keeps the package free of it if that default changes.
+        expect(ignores('.vscodeignore', 'package-lock.json')).toBe(true);
+    });
+
+    it('keeps the tests, the loop tooling and the docs out of the package', () => {
+        // What P0-1 listed. `npx vsce ls` is still the proof; this only catches a deleted line.
+        const entries = [
+            'src/**',
+            'out/test/**',
+            'scripts/**',
+            'handoff/**',
+            'CLAUDE.md',
+            'BACKLOG.md',
+            'vitest.config.mts',
+            'eslint.config.mjs'
+        ];
+        for (const entry of entries) {
+            expect(ignores('.vscodeignore', entry), entry).toBe(true);
+        }
+    });
+});
+
+describe('ignore files', () => {
+    it('are read as git and vsce read them: the last line that names a file decides', () => {
+        const text = '# bun.lock\n\n  bun.lock \n!out\n!package-lock.json\nout';
+        expect(ignoring(text, 'bun.lock')).toBe(true); // a comment is no line, and the spaces do not count
+        expect(ignoring(text, 'package-lock.json')).toBe(false); // negated after it was ignored
+        expect(ignoring(text, 'out')).toBe(true); // ignored after it was negated
+        expect(ignoring(text, 'coverage')).toBe(false); // never named
+    });
+
+    it('negate only what P0-1 negated: out/*.js in .vscodeignore, nothing in .gitignore', () => {
+        // A negation lets files back in, and a broad one (`!out/**`, `!*.lock`) undoes guarded lines without naming
+        // them, so the lists are exact.
+        const negations = (file: string): string[] =>
+            read(file).split('\n').map((line) => line.trim()).filter((line) => line.startsWith('!'));
+        expect(negations('.vscodeignore')).toEqual(['!out/*.js']);
+        expect(negations('.gitignore')).toEqual([]);
+    });
+});

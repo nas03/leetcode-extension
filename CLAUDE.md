@@ -13,7 +13,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 
 | Command | What it does |
 | --- | --- |
-| `npm ci` | Install exactly from `package-lock.json` (npm is canonical; ignore `bun.lock`). |
+| `npm ci` | Install exactly from `package-lock.json` — the only tracked lockfile (`bun.lock` is untracked and ignored). |
 | `npm run compile` | `tsc -p ./` → `out/`. |
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
 | `npm run lint` | ESLint 10 flat config. Exit 0; 2 known `no-explicit-any` warnings, both in `extension.ts` (its two `catch` blocks). |
@@ -57,6 +57,9 @@ windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, 
 
 - TypeScript 4.9 (`strict`), CommonJS output. **Never add `"type": "module"`** to `package.json`.
 - Tabs in `package.json` (npm rewrites it with tabs); match the surrounding style elsewhere.
+- `@types/vscode` stays `~<the `engines.vscode` floor>` (`~1.74.0`), never `^`: a caret range installs the newest types and
+  the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the absent
+  `activationEvents` and the ignore files (P0-12a).
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
 - **UI seam:** extension tests drive the command through a function seam (`fetchAndInsert`, P0-5)
