@@ -75,7 +75,7 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.fetched, [selection]);
         // The document afterwards, line by line: the inserted text, then the line the document started with
         assert.deepStrictEqual(document.getText().split(/\r?\n/), [
-            '"""',
+            'r"""',
             'Binary Tree Inorder Traversal',
             'LeetCode 94 - Difficulty: Easy',
             '',

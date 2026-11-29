@@ -59,6 +59,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   readable message (for example a Symbol) used to turn into a `TypeError`; one that carries a 2xx status used to read
   "LeetCode refused the request (HTTP 200)"; a status that is not a finite number used to be printed ("HTTP NaN").
   None of these is reachable with the built-in `axios` transport.
+- The inserted docstring is now a raw string: it starts with `r"""` instead of `"""`. A backslash in a problem
+  description is inserted as LeetCode wrote it, and three double quotes in a row get a backslash (`""\"`) so
+  that they cannot end the docstring; that backslash stays in the text Python reads. Before, `"""` in a
+  description ended the docstring early, Python read `\n` or `\x41` in it as a line break or an "A", removed a
+  backslash at the end of a line together with the line break, and it refused to run the file when the
+  description contained `\U`, `\u` or `\x` without enough of its hex digits, or a `\N` without a `{…}` name.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

@@ -310,7 +310,7 @@ a throwaway `const` of that fake failed with TS2739 before the change and compil
 tests 340) at the time of the review, 433 and 345 as committed. Deferred: `ProgressTask` drops VS Code's `CancellationToken` (P2-12); the command's
 adapter onto the crawler's three arguments is the one line no spec reaches (P0-9's Notes).
 
-### [ ] P0-6 · Docstring safety `S`
+### [x] P0-6 · Docstring safety `S`
 **Why:** [executed with Python `ast.parse`] a description containing `"""` → SyntaxError; `\N`/`\U` → SyntaxError;
 a trailing backslash is lost; `\n`, `\x41`, tabs/CR are escape-processed (text altered). Repro: `handoff/repro/correctness/docstring.js`.
 Since P0-5b the text is built by `formatProblemContent` in `src/text/python.ts`. `src/test/unit/text/python.test.ts` states the exact text
@@ -321,6 +321,23 @@ states the inserted document line by line too: its first expected line, `"""`, f
 **Done when:** output uses a raw docstring `r"""…"""`; `"""` inside content is neutralised; a trailing backslash is safe;
 the 12 verified cases are unit tests whose output is checked to parse as Python (assert on the escaped text; no Python
 needed at test time).
+**Done:** this commit — `formatProblemContent` (`src/text/python.ts`) writes a raw docstring: `r"""`, then the title, the heading line and
+every description line through `docstringText`, which gives every quote after the second of a run of three or more a backslash (`"""` →
+`""\"`, `""""` → `""\"\"`); nothing else is touched, so each backslash is copied as LeetCode wrote it, one before the closing quotes included,
+since those stand on their own line. Decisions: a backslash before every quote after the second, not one per run — one per run is not enough,
+a run of six written `""\""""` ends the string at its last three quotes — which leaves at most two plain quotes in any run; the title and the
+heading line get the same treatment. The two exact-text specs and the first expected line of `src/test/suite/fetchAndInsert.test.ts` flipped to
+`r"""`; the four `KNOWN QUIRK` rows made way for 22 backslash rows, 6 quote-run rows and a title row that assert every line, and for a generated
+spec (runs of 3–8 quotes in six surroundings, on the first and on the last line) that applies the rule of the reference for a string literal —
+a backslash carries the next character, three quotes in a row end the string — and requires the docstring to end at its closing quotes. Against
+the old code 32 specs of the file were red (the 4 `uncommentClassDefinitions` specs green); with the neutralisation replaced by a backslash before
+every chunk of three quotes, 7 were red, the generated one included. **Not verified here:** Python was not run (nothing allowlisted executes it)
+and `handoff/repro/correctness/docstring.js` was not readable, so the repro's 12 cases are not copied 1:1: the tables come from the item's Why and
+the reference's list of escape sequences, and "parses as Python" rests on the rule the spec re-implements (P2-13, P2-14). README: the demo opens
+with `r"""` and says why. `npm run check` exit 0 (0 errors / 1 warning, 158/158), `npm run test:ext` 7/7, `npx vsce ls` unchanged (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix.** Both should-fix findings applied: the generated spec now also puts a backslash after a run on
+the last line; the CHANGELOG says "without enough of its hex digits". Deferred to the lane inbox: a shebang or an encoding declaration is buried by
+the insert (P2-15); a backslash before every third quote would leave fewer in the text (P2-13); the repro's 12 cases (P2-14).
 
 ### [ ] P0-7 · HTML → text fixes `M`
 **Why:** [executed] undecoded entities (`&#x27;`, `&hellip;`, `&minus;`, `&ndash;`, `&mdash;`, `&rarr;`, `&isin;`); U+200B kept;
@@ -635,6 +652,40 @@ which lane infra owns.
 passes one to every `withProgress` task. Harmless while the progress is `cancellable: false`, as it is today; an item that makes the fetch cancellable
 (P1-9 and P2-4 reuse the seam) would have to change the seam's signature first.
 **Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
+
+### [ ] P2-13 · Parse the inserted docstring with Python itself `S`
+**Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
+literal ("three quotes in a row that no backslash precedes end the string") as `docstringEnd` in `src/test/unit/text/python.test.ts`,
+but Python itself was not run: nothing allowlisted in `dontAsk` mode executes it. So "the output parses as Python" rests on the
+lexical rules of the language reference as the author read them, not on a measurement — unlike the item's Why, which cites `ast.parse`.
+**Done when:** on a machine with Python, `ast.parse` accepts the text `formatProblemContent` returns for every row of its two tables
+and for its generated runs, and the result is recorded here. Who runs it is a human decision (needs human): a one-off run whose
+output is pasted here, or a spec that calls `python3` only where it is installed (CI's `ubuntu-latest` has it). Also to check
+there, neither handled by P0-6: a NUL character in a description (Python source cannot contain one; nothing strips it; no evidence
+that LeetCode sends one) and a carriage return inside a line (Python reads a line break for it; P0-7 is to stop `htmlToText` from
+keeping CR). Also a human's taste (review of P0-6): a backslash before every third quote of a run (`""\"""\"…`) is valid by the same
+rule and leaves fewer backslashes in the text Python reads than P0-6's "every quote after the second"; either way that text differs
+from LeetCode's at the quotes.
+
+### [ ] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
+**Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was
+denied in `dontAsk` mode, as were `head` and `ls` on `handoff/` paths before (P0-4d, P0-5b). The directory is in this worktree and
+git-ignored (`git status --short --ignored` lists it). P0-7 and P0-8 name fixtures under `handoff/repro/text-pipeline/` that the
+loop therefore cannot copy into a spec.
+**Done when:** a human either copies the fixtures those two items cite under `src/test/` (nothing under `src/` ships: `npx vsce ls`
+lists `out/**` and the root files only) or allows the loop to read them (`Read(./handoff/**)` in `.claude/settings.json`, a
+guardrail the loop must not edit — needs human). Until then an iteration of P0-7 or P0-8 writes its own fixtures from the defects'
+descriptions, as P0-5a did, or reports BLOCKED. Whoever reads `handoff/` also compares the 12 cases of the docstring repro with the
+28 table rows of `src/test/unit/text/python.test.ts`: every class the Why of P0-6 enumerates is among them, the 1:1 mapping is unproven.
+
+### [ ] P2-15 · Inserting at (0,0) buries a shebang or an encoding declaration `S`
+**Why:** Review of P0-6, which changes the docstring, not where it goes. `fetchAndInsert` inserts at (0,0) (`src/fetchAndInsert.ts`, "Insert
+at the beginning of the file"), so in a file that starts with `#!…` the shebang stops being its first line (the file no longer runs as a script),
+and a `# -*- coding: … -*-` line leaves the first two lines, where alone Python honours it (a file that really is not UTF-8 then fails to run).
+Predates the loop; no item covered it.
+**Done when:** the text goes below a leading shebang and encoding declaration when the file has them, and the docstring is still the module's
+first statement; an extension test in `src/test/suite/fetchAndInsert.test.ts` covers both lines, alone and together. Decide together with P1-4
+(insert position), which changes the same line.
 
 ---
 
