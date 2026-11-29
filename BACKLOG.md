@@ -1940,6 +1940,22 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
+**Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is
+open — the one effect the probe can see, and what `leetcode.fetchProblem` shows. A chord for any other command would fail with
+"its QuickPick is not open", which says nothing about the key: P1-13 wants a shortcut for every command, and the daily command
+shows no list.
+**Done when:** the probe says what each contributed chord's command shows and checks that, or names the commands it can judge and
+skips the others saying so; measured once a second chord is contributed.
+
+### [ ] INFRA-18 · The probe's download of VS Code has no deadline `S`
+**Why:** Review of INFRA-2, which gave every DevTools call and every `waitFor` read one. The one wait left without is
+`downloadAndUnzipVSCode` (`@vscode/test-electron`): a download that stalls waits for ever, and what ends it is CI's 30 minutes. Ctrl+C
+ends the script since INFRA-2, with nothing to clean up at that point.
+**Done when:** the probe fails with a message after a stated time when the download has not finished — a timeout around the call,
+which removes what it downloaded — and a way to see that failure is described here; `src/test/runTest.ts` is looked at for the same
+wait and either gets the same or a note saying why not.
+
 ### [x] INFRA-1 · Run the keybinding probe in CI, on Linux `S`
 **Why:** `scripts/test/keybinding.test.js` (P0-11a) has only run on macOS, yet the `key` half of the keybindings in
 `package.json` (Windows/Linux) is what most users press. CI already has a display for `npm run test:ext`.
@@ -1981,7 +1997,7 @@ the post-job save of the VS Code cache (from memory of the action; INFRA-12), so
 passes on Linux: README still says of `Ctrl+Alt+J` "that key has not been measured yet" (Keyboard Shortcut), and P0-11b's
 "Needs human" asks for the Linux half; both then get their update. CLAUDE.md is two lines longer.
 
-### [ ] INFRA-2 · Keybinding probe: no hang, no leak, no weak pass `S`
+### [x] INFRA-2 · Keybinding probe: no hang, no leak, no weak pass `S`
 **Why:** Should-fix findings of the P0-11a review on `scripts/test/keybinding.test.js`, left out for that item's line budget.
 **Done when:**
 - Every DevTools call and every `waitFor` read has a deadline: a workbench page that stops answering without closing the
@@ -1996,6 +2012,23 @@ passes on Linux: README still says of `Ctrl+Alt+J` "that key has not been measur
 **Notes:** Before anyone runs the probe on Windows (INFRA-1 covers Linux only): `child.kill('SIGTERM')` ends the main process
 alone and the profile is deleted right after it, so helper processes still holding files would make `close()` throw after all
 checks passed.
+**Done:** this commit — every DevTools call and every `waitFor` read has a deadline (30 s for a call; a read, the rest of its
+wait); SIGINT, SIGTERM and SIGHUP end the instances, remove their profiles and exit 128 + the signal's number; a Node without a
+WebSocket and a missing entry file (the manifest's `main`) are refused before anything starts; with the extension a chord passes
+only when the command's QuickPick opens too — waited for up to 5 s, since the command's first run is the extension's first
+activation, slow on a cold runner; the log is read again after the pause. CLAUDE.md: the probe's row. A spec,
+`src/test/unit/keybindingProbe.test.ts`, requires the script (it exports four functions where it is not `require.main`) and tries
+the deadlines, the closed client, both refusals and the removal without a VS Code. [executed 2026-11-30, macOS, VS Code 1.148.0,
+Node 24.18.0] The probe passes its 7 checks. A workbench page stopped answering (a throwaway busy loop over DevTools): `Error: VS
+Code did not answer DevTools "Runtime.evaluate" within 30000 ms`, status 1, no profile left, 41 s in all. A signal 8 s in:
+SIGINT 130 in 0.6 s, SIGTERM 143 in 0.9 s, SIGHUP 129 in 0.9 s, no profile left, no error printed (SIGINT also at 2 s and 14 s).
+An extension whose `activate` throws: the old check passed it, this one fails it. Found on the way: a message sent on a closing
+socket is dropped without an answer, so a call made after an interrupt waited out its whole deadline — the first Ctrl+C runs took
+31 s to end; the client now fails every call at once once closed.
+**Not verified:** the last bullet has no spec — the race was never reproduced here; by reading. The removal's retries are for
+Windows, where the probe has not run. The review's should-fix findings went in after its pass: the QuickPick is waited for, not read
+after a fixed pause; the port is chosen before the profile exists; the spec that needs permissions is skipped on Windows too.
+435 raw lines, an `M` by rule 8's count (176 of them the spec). Follow-ups: INFRA-17, INFRA-18.
 
 ### [ ] INFRA-3 · Keybinding probe: the first key in more editor contexts `S`
 **Why:** Review finding on P0-11b. The README says the new first key is one that "VS Code does not use in an editor, so nothing
