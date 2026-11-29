@@ -79,6 +79,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   any other command (the daily command asks LeetCode and shows no list) gets no further than its first key and is reported as
   `SKIP`, never `PASS`; a run in which the probe judges no chord fails. That unit test holds the table to the manifest.
   Measured with two throwaway chords, since `package.json` contributes one. No change to the extension's behaviour.
+- The keybinding probe's download of VS Code has a deadline: ten minutes, extracting included. Past it the probe fails with a
+  message — until now such a download waited until something else ended it, CI's limit of 30 minutes among them — and the archive
+  it staged in the temporary folder is removed. @vscode/test-electron's own timeouts end a request, and a pause between two bytes
+  of a download, after 15 s; a download that keeps coming slowly, or an extraction that hangs, has none of its own. A folder the
+  download was extracting into under `.vscode-test` is left as it is: without its `is-complete` file the library never uses it,
+  and it removes it before it downloads into it again. The probe's unit test tries the deadline without a download. No change to
+  the extension's behaviour.
 - `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
   `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the

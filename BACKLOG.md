@@ -2400,13 +2400,54 @@ measured with throwaway chords, not with those.
 command has no chord yet (P1-13), so nothing is unchecked today.
 **Attempts:** 0 — nothing was built. Not in `scripts/lanes.conf` yet: the integrator assigns it, once it is Ready again.
 
-### [ ] INFRA-18 · The probe's download of VS Code has no deadline `S`
+### [x] INFRA-18a · The keybinding probe's download of VS Code has a deadline `S`
 **Why:** Review of INFRA-2, which gave every DevTools call and every `waitFor` read one. The one wait left without is
 `downloadAndUnzipVSCode` (`@vscode/test-electron`): a download that stalls waits for ever, and what ends it is CI's 30 minutes. Ctrl+C
-ends the script since INFRA-2, with nothing to clean up at that point.
+ends the script since INFRA-2, with nothing to clean up at that point — so this said; see INFRA-21. INFRA-18 was one item and is split
+here, in place, into 18a (the probe) and 18b (the launcher), which has the same wait.
 **Done when:** the probe fails with a message after a stated time when the download has not finished — a timeout around the call,
-which removes what it downloaded — and a way to see that failure is described here; `src/test/runTest.ts` is looked at for the same
-wait and either gets the same or a note saying why not.
+which removes what it downloaded — and a way to see that failure is described here.
+**Done:** this commit — the probe's download has a deadline, `DOWNLOAD_DEADLINE` (ten minutes), around
+`downloadAndUnzipVSCode` (`downloadVSCode` in `scripts/test/keybinding.test.js`): past it the probe fails with
+`the download of VS Code did not finish within 600000 ms: …`, status 1, and the archive the call staged in the temporary folder
+since it began is removed. [read, `@vscode/test-electron` 3.1.0, its `download.js`, `request.js` and `download.d.ts`] The
+Why overstated the wait: the library's `timeout` (15 s) ends a request and a pause between two bytes of a download, and a download
+that failed is tried twice more from its start, so what had no end was a download that keeps coming slowly, an extraction that
+hangs, and those three attempts one after the other; its own types say of `timeout` that it "does not enforce the total time".
+[executed 2026-11-30, macOS, VS Code 1.148.0, with throwaway edits that are removed again: the cache folder pointed at an empty
+temporary one, the deadline set by hand] The way to see the failure, then. With the deadline at 8 s: the archive
+`vscode-test-<ms>.zip` grew in the temporary folder, 7.6 MB at 1 s and 72 MB at 7 s; the message at 8006 ms, status 1, no archive
+left, the cache folder still empty. The stated time: the newest release, 372 MB, came at about 10 MB/s on this line, and the probe
+through a whole real download into an empty folder passed its 8 checks (76 s, its own half minute in it); ten minutes is about
+sixteen times that line. With the cache as it is, the probe passes its 8 checks.
+Not removed, on purpose: a folder the call was extracting into under `.vscode-test`. Another run may be extracting the same version
+into that folder at that moment — the lanes share `.vscode-test` — and what is removed under that run it goes on marking complete,
+with files missing. Without `is-complete` the library never uses a folder, and it removes one before it downloads into it again. On
+macOS the archive is staged in the temporary folder and nothing is in the cache folder until the extraction, so nothing is left
+there; on Linux the archive is extracted while it comes, so a slow download leaves a partial folder in `.vscode-test` until the
+next download of that version. INFRA-20; an interrupt is INFRA-21.
+`src/test/unit/keybindingProbe.test.ts` (4 specs more): a download that finishes gives its path; one that does not fails after the
+stated time — not before it — saying so, and its archive is gone while what was in the folder before and a zip of another name stay;
+one that fails by itself gets the same removal and throws its own error; an archive that cannot be removed is named. [executed] Red
+before the helper existed; red again with a sweep that ignores what was in the folder and the archive's name, with no sweep, with a
+message that does not state the time, with the failure swallowed, with a deadline that fires at once, and with a pattern that takes
+any zip. `npm run check` exit 0. CLAUDE.md: the probe's row. CHANGELOG: Development. 210 raw lines, an `M` by rule 8's count.
+**Review (loop-reviewer, of 18a and 18b together): APPROVE, no must-fix, 4 should-fix — all taken.** The library tries a failed
+download twice, not three times, as three `[read]` claims said; a spec titled "after the stated time" had no lower bound; the
+archive's name was pinned by an entry that lacked the digits and the ending both. Two of its follow-ups are new items: INFRA-20
+takes the one about a sweep on a shared temporary folder, and INFRA-22 is the other.
+**Not verified:** nothing ran on Linux, where no archive is staged in the temporary folder, nor on Windows, where the library holds
+it in memory. The library was not made to crawl or to hang: the deadline was seen against a download that came at its usual speed.
+A removal that fails was seen in the spec alone.
+
+### [ ] INFRA-18b · The launcher's download of VS Code gets the same deadline `S`
+**Why:** The second half of INFRA-18, split off while doing 18a. `src/test/runTest.ts` calls `runTests`, which downloads VS Code into
+`.vscode-test` when it is given no executable, through the same `downloadAndUnzipVSCode` and with no deadline of its own [read,
+`@vscode/test-electron`'s `runTest.js`]: in the gate of every iteration a download that keeps coming slowly, or an extraction that
+hangs, waits for the loop's own time limit, and in CI for the job's 30 minutes.
+**Done when:** `npm run test:ext` and the floor run fail with a message after the same stated time when the download has not
+finished, and the archive it staged is removed; a spec tries the deadline without a download and holds the launcher to the two
+statements that hand the download to it; README's tree lists the new module; a way to see that failure is described here.
 
 ### [x] INFRA-1 · Run the keybinding probe in CI, on Linux `S`
 **Why:** `scripts/test/keybinding.test.js` (P0-11a) has only run on macOS, yet the `key` half of the keybindings in
@@ -2653,6 +2694,31 @@ also names what is outside `src/` (`BACKLOG.md`, `scripts/`, `.github/`, `handof
 whether a spec should hold those is for that change to decide. A comment at the top of CLAUDE.md asks to keep it under 200 lines; the file has
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
 (needs human).
+
+### [ ] INFRA-20 · Two runs that download the same VS Code extract into one folder of the shared `.vscode-test` `M`
+**Why:** Found while doing INFRA-18, which is why its helpers remove no folder under `.vscode-test`. @vscode/test-electron extracts
+into `cachePath/vscode-<platform>-<version>`, starts every attempt by removing that folder, and writes `is-complete` when its own
+extraction ends [read, its `download.js`]. The lanes share `.vscode-test` through a symlink (`scripts/lanes.sh`). Two runs that
+begin within a minute of a new release — a lane's `npm run test:ext`, another's probe — download it into that one folder: each
+removes what the other wrote, and the first to finish marks the folder complete while the other is still extracting into it, or
+removing it.
+**Done when:** decided and built: the launcher and the probe hold a lock in the cache folder while one of them downloads and the
+others wait for it within their own deadline, or a download goes into a folder of the run's own and is moved into place once it is
+complete; two runs started together against an empty folder end with one complete install and neither fails; a spec tries the rule
+without a VS Code; INFRA-18's helpers then remove an unmarked folder too.
+**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. A lock that a killed run
+leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
+`scripts/lanes.conf`.
+
+### [ ] INFRA-21 · An interrupt during a download leaves what it staged `S`
+**Why:** Found while doing INFRA-18. Its deadline removes the archive a failed download staged; an interrupt does not. The probe's
+signal handler exits the process, so the library's own cleanup does not run, and the launcher has no handler at all while it
+downloads (`runTests` installs its Ctrl+C handlers for the test run alone), so `vscode-test-<ms>.zip`, up to 372 MB, stays in the
+temporary folder [read; not executed]. The Why of INFRA-18 said Ctrl+C had "nothing to clean up at that point": not so during a
+download.
+**Done when:** the probe removes the archive it staged when a signal ends it, as it removes its instances' profiles; the launcher
+does the same on SIGINT, SIGTERM and SIGHUP and then ends as it would have; CLAUDE.md says so for both; a way to see it — a download
+interrupted by hand — is described here. Needs its line in `scripts/lanes.conf`.
 
 ---
 

@@ -27,9 +27,10 @@
 // The wording of that log and VS Code's internal element names are not a stable interface: when
 // a new VS Code changes them, this fails (its controls, with an error message) — it never passes.
 //
-// A window that stops answering fails the probe after 30 s instead of hanging it. An interrupt (Ctrl+C, a kill) ends
-// the instances and removes their profiles, as a failed check does. src/test/unit/keybindingProbe.test.ts requires this
-// file to try both without a VS Code.
+// A window that stops answering fails the probe after 30 s instead of hanging it, and a download of VS Code that has not
+// finished after ten minutes (DOWNLOAD_DEADLINE). An interrupt (Ctrl+C, a kill) ends the instances and removes their
+// profiles, as a failed check does. src/test/unit/keybindingProbe.test.ts requires this file to try all three without a
+// VS Code.
 'use strict';
 const fs = require('fs');
 const net = require('net');
@@ -50,6 +51,13 @@ for (let code = 65; code < 91; code++) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // ms a DevTools call may take — as long as the slowest wait of the probe, for the file to show while the window starts.
 const DEADLINE = 30_000;
+// ms the download of VS Code may take, extracting included. @vscode/test-electron's own timeouts end a request, and a pause
+// between two bytes of a download, after 15 s, and a download that failed is tried twice more from its start: a download
+// that keeps coming slowly, or an extraction that hangs, has no end of its own. [executed 2026-11-30, macOS] The newest
+// release, 372 MB, came at about 10 MB/s on the line this was measured on: a line sixteen times slower makes it still.
+const DOWNLOAD_DEADLINE = 600_000;
+// What @vscode/test-electron names the archive it stages in the temporary folder while it downloads (its download.js).
+const STAGED_ARCHIVE = /^vscode-test-\d+\.zip$/;
 
 /** `promise` as it settled, or a rejection with `message` when it has not settled after `ms`. */
 function within(ms, message, promise) {
@@ -238,6 +246,42 @@ async function removeProfile(dir, delays = [0, 500, 2000]) {
   return false;
 }
 
+/**
+ * `download()` — @vscode/test-electron's `downloadAndUnzipVSCode` — under a deadline, which the library gives the call none
+ * of as a whole. When the call did not finish — past the deadline, or by its own failure — the archive it staged in `tmp`
+ * since it began is removed: a removal that fails is named, and the download's error is thrown all the same.
+ *
+ * Past the deadline the call goes on in this process until it exits, which the probe does once it has reported. Left to it is
+ * a folder it was extracting into under the cache folder. Another run may be extracting the same version into that folder at
+ * the time — the lanes share `.vscode-test` — and what would be removed under that run it would go on marking complete,
+ * with files missing. Without that mark, `is-complete`, the library never uses a folder, and it removes one before it
+ * downloads into it again.
+ */
+async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD_DEADLINE } = {}) {
+  const names = () => {
+    try {
+      return fs.readdirSync(tmp);
+    } catch {
+      return [];
+    }
+  };
+  const before = names();
+  try {
+    return await within(deadline, `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. The archive it staged is removed; a folder it was extracting into under .vscode-test stays until the next download removes it. Run npm run test:ext in a terminal, which shows how far the download comes, or raise DOWNLOAD_DEADLINE in this script`, download());
+  } catch (error) {
+    for (const name of names()) {
+      if (!before.includes(name) && STAGED_ARCHIVE.test(name)) {
+        try {
+          fs.rmSync(path.join(tmp, name), { force: true });
+        } catch {
+          console.error(`left ${path.join(tmp, name)}: remove it by hand`);
+        }
+      }
+    }
+    throw error;
+  }
+}
+
 // Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
 const live = new Set();
 let interrupted = ''; // the signal that ended the probe early, '' while none did
@@ -419,11 +463,11 @@ async function main() {
   if (missing) {
     throw new Error(`${path.relative(REPO, missing)} is missing: the run with the extension would measure its keybindings without it. Compile first (npm run compile)`);
   }
-  const executable = await downloadAndUnzipVSCode({
+  const executable = await downloadVSCode(() => downloadAndUnzipVSCode({
     extensionDevelopmentPath: REPO,
     cachePath: path.join(REPO, '.vscode-test'), // where `npm run test:ext` keeps it; the default depends on the cwd
     reporter: { report() {}, error: (error) => console.error(error) },
-  });
+  }));
   const version = /vscode-[a-z0-9-]+-(\d+\.\d+\.\d+)/.exec(executable)?.[1] ?? 'unknown version';
   console.log(`VS Code ${version} on ${process.platform}: what a focused text editor does with a key`);
   let failures = 0;
@@ -528,5 +572,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, resolution, removeProfile, SHOWN, pressedKeys };
+  module.exports = { waitFor, connect, resolution, removeProfile, SHOWN, pressedKeys, downloadVSCode };
 }
