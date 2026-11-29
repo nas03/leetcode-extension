@@ -19,6 +19,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
   1.16.3 and `form-data` 4.0.6. This fixes every advisory `npm audit` reported against the packaged code.
+- A development dependency, the packaging tool `@vscode/vsce`, is updated from 2.32.0 to 4.1.1. It no longer brings
+  `markdown-it` and `linkify-it` into the development tree, which `npm audit` had reported through it. No change to the
+  extension's behaviour. npm's audit count for the whole dependency tree went from 5 to 4. The finding for `mocha` 10.x through
+  `serialize-javascript` stays and is accepted: neither is in the package, and the mocha version with the fix cannot run on
+  the oldest VS Code this extension supports. The other findings are not named yet. `.vscodeignore` now names `.vscode-test`
+  and `handoff` themselves, because vsce 4 treats a folder that is a symbolic link as one file.
 
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
