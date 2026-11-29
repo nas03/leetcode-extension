@@ -74,6 +74,23 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   Node 22 or later and says so at once; it refuses to run without a compiled `out/extension.js`; and with the extension a
   chord counts as running its command only when the command's list opens, so an extension that fails to activate fails the probe.
   A unit test, `src/test/unit/keybindingProbe.test.ts`, tries its deadlines and its refusals without starting a VS Code.
+- The keybinding probe no longer takes a list for the one thing a chord's command can show. It keeps a table of what it can
+  see of each command — a QuickPick, for the two list commands — and presses a chord to the end only for those. A chord for
+  any other command (the daily command asks LeetCode and shows no list) gets no further than its first key and is reported as
+  `SKIP`, never `PASS`; a run in which the probe judges no chord fails. That unit test holds the table to the manifest.
+  Measured with two throwaway chords, since `package.json` contributes one. No change to the extension's behaviour.
+- The keybinding probe's download of VS Code has a deadline: ten minutes, extracting included. Past it the probe fails with a
+  message — until now such a download waited until something else ended it, CI's limit of 30 minutes among them — and the archive
+  it staged in the temporary folder is removed. @vscode/test-electron's own timeouts end a request, and a pause between two bytes
+  of a download, after 15 s; a download that keeps coming slowly, or an extraction that hangs, has none of its own. A folder the
+  download was extracting into under `.vscode-test` is left as it is: without its `is-complete` file the library never uses it,
+  and it removes it before it downloads into it again. The probe's unit test tries the deadline without a download. No change to
+  the extension's behaviour.
+- `npm run test:ext` and the floor run get the same deadline for their download of VS Code (`src/test/vscodeDownload.ts`): ten
+  minutes, after which the run fails with a message and the archive it staged is removed. `src/test/runTest.ts` downloads through
+  that module and hands `runTests` the executable, so that `runTests` — which downloads with no deadline when it is given none —
+  downloads nothing itself; VS Code is launched as before. A unit test, `src/test/unit/vscodeDownload.test.ts`, tries the deadline
+  without a download and holds the launcher to those two statements. No change to the extension's behaviour.
 - `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
   `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the

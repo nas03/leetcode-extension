@@ -3,16 +3,17 @@
  * never import 'vscode'. Invoked by `npm run test:ext` as `node ./out/test/runTest.js`, and by
  * `npm run test:ext:floor` with `--floor`.
  *
- * runTests() downloads a VS Code build into ./.vscode-test on first use, launches an
- * Extension Development Host with this extension loaded, and runs the suite found at
- * extensionTestsPath. It resolves 0 on success and REJECTS with TestRunFailedError
- * when VS Code exits non-zero (a failing or crashing test).
+ * runTests() runs the suite found at extensionTestsPath in an Extension Development Host with this extension
+ * loaded. It resolves 0 on success and REJECTS with TestRunFailedError when VS Code exits non-zero (a failing or
+ * crashing test). The VS Code build is downloaded into ./.vscode-test on first use, under a deadline of its own
+ * (src/test/vscodeDownload.ts).
  */
 import { readFileSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { runTests } from '@vscode/test-electron';
+import { downloadAndUnzipVSCode, runTests, TestOptions } from '@vscode/test-electron';
 import { expectedVersionEnv, profileDir, vscodeVersion } from './vscodeVersion';
+import { downloadVSCode } from './vscodeDownload';
 
 async function main(): Promise<void> {
     try {
@@ -42,14 +43,17 @@ async function main(): Promise<void> {
         const userDataDir = profileDir(os.tmpdir(), extensionDevelopmentPath, version);
         console.log(`[test:ext] VS Code ${version ?? 'newest stable release'}, profile ${userDataDir}`);
 
-        await runTests({
+        const options: TestOptions = {
             extensionDevelopmentPath,
             extensionTestsPath,
             version,
             // The suite refuses to pass on another VS Code version than the one asked for.
             extensionTestsEnv: version === undefined ? undefined : { [expectedVersionEnv]: version },
             launchArgs: [`--user-data-dir=${userDataDir}`],
-        });
+        };
+        // runTests downloads VS Code itself when it is given no executable, with no deadline for that.
+        const vscodeExecutablePath = await downloadVSCode(() => downloadAndUnzipVSCode(options));
+        await runTests({ ...options, vscodeExecutablePath });
         process.exit(0);
     } catch (err) {
         console.error('[test:ext] Extension test run FAILED:', err);

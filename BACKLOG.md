@@ -2479,21 +2479,122 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
+### [x] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
 **Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is
 open — the one effect the probe can see, and what `leetcode.fetchProblem` shows. A chord for any other command would fail with
 "its QuickPick is not open", which says nothing about the key: P1-13 wants a shortcut for every command, and the daily command
 shows no list.
 **Done when:** the probe says what each contributed chord's command shows and checks that, or names the commands it can judge and
 skips the others saying so; measured once a second chord is contributed.
+**Done:** this commit — the probe names the commands it can judge in `SHOWN` (`scripts/test/keybinding.test.js`): `leetcode.fetchProblem` and
+`leetcode.newProblemFile`, each showing "its QuickPick". With the extension it presses a chord to the end only for a command there (`pressedKeys`),
+and that chord's last key counts only when VS Code logged the command *and* the probe sees what the table says. Any other chord gets its first key
+pressed and checked as every chord's is, and nothing more: the last key *runs* the command, which may ask LeetCode, open a browser or write the
+clipboard, and the log would not say whether it ran; a key before the last would complete a shorter chord that starts the same way. The probe prints
+`SKIP  with the extension: <chord>, the chord for <command> — only its first key is pressed: the probe cannot see what that command shows, and the
+log would not say whether it ran`, and its last line counts them (`all checks passed; 1 chord(s) not pressed to the end`). One check beyond "Done
+when", because a skipped chord is not a failed one: `with the extension: at least one chord is pressed to the end` — a run in which the table names
+the command of no chord fails, where it would otherwise pass on first keys alone.
+[executed 2026-11-30, macOS, VS Code 1.148.0] Measured with two throwaway chords under the real prefix, since `package.json` contributes one:
+`alt+cmd+j ctrl+q` for `leetcode.newProblemFile` and `alt+cmd+j ctrl+y` for `leetcode.fetchDailyProblem`, both removed again (the manifest is as it
+was committed). 13 checks pass and one chord is skipped, exit 0: without the extension `alt+cmd+j` is bound to nothing (asked three times); with it
+`alt+cmd+j cmd+l` runs `leetcode.fetchProblem` and `alt+cmd+j ctrl+q` runs `leetcode.newProblemFile`, "and its QuickPick is open" both times, and
+`alt+cmd+j ctrl+y` starts a chord and is skipped. LeetCode was not asked in any of it: the daily command never ran, and the two list commands, which
+did, search nothing until something is typed into their lists (`pickProblem`, `src/pickProblem.ts`), which the probe does not do. With the two table
+entries renamed, so that the table names none: `FAIL  with the extension: at least one chord is pressed to the end`, all three chords skipped,
+`1 check(s) failed; 3 chord(s) not pressed to the end`, exit 1. With the manifest as committed: 8 checks, exit 0, the lines of the one chord as before.
+`src/test/unit/keybindingProbe.test.ts` (2 specs): `pressedKeys` presses a chord to the end for a command of the table — two keys or three — and
+no further than the first key for the daily command, for a command it never heard of and for a chord of three keys; the table names exactly the two
+list commands, each one `package.json` contributes, and each `seen` is the QuickPick's expression. [executed] Both red before the probe had them
+(`pressedKeys is not a function`); with `keys.slice(0, -1)` in place of the first key alone, the expectation for three keys alone is red; with
+`seen: 'true'` on one entry, the table's spec is red. `npm run check` exit 0 (496/496), `npm run test:ext` 55/55; `npx vsce ls --no-dependencies`
+lists what it did. CLAUDE.md: the probe's row. CHANGELOG: Development. Follow-up: INFRA-19. 157 raw lines, over an `S` by rule 8's count.
+**Review (loop-reviewer): APPROVE, no must-fix, 3 should-fix — all taken.** The table's `seen` is held to the QuickPick's expression (an always-true
+one would let a chord pass on the log alone); `pressedKeys` is tried on a chord of three keys; the record says why the list commands asked nothing.
+Its follow-up went in as well: a skipped chord's keys before the last were pressed although no check read them, and one completes a shorter chord that
+starts the same way — the daily command's, were such a chord a prefix of another. Only the first key is pressed now.
+**Not verified:** nothing ran on Linux (INFRA-1), and no real second chord exists yet: when P1-13 contributes one, read what the probe prints for it.
 
-### [ ] INFRA-18 · The probe's download of VS Code has no deadline `S`
+### [!] INFRA-19 · A chord the probe skips has its last key checked by nobody `S`
+**Why:** Found while doing INFRA-17. The probe presses a chord to the end only for a command whose effect it can see (`SHOWN` in
+`scripts/test/keybinding.test.js`); for any other it checks the first key and prints `SKIP`. So a chord for `leetcode.fetchDailyProblem` — which
+P1-13 is to contribute, and which asks LeetCode — would be reported as skipped while its last key could be bound wrong, and nothing would fail.
+**Done when:** a human decides: either that is enough for the daily command — the chord is pressed by hand once on each platform and the result is
+recorded under P1-13 — or the probe is given something to see of that command that needs no network (first find out, in a throwaway spec on both VS
+Code versions, whether it shows a message before asking LeetCode in some state, e.g. with no file open and a `when` clause that admits it), and the
+chord is judged. Either way, when P1-13 contributes its chords, what the probe prints for each of them is recorded under P1-13: INFRA-17 was
+measured with throwaway chords, not with those.
+**Blocked:** a human's decision — unblocked when a human chooses between the two, or asks for the measurement the second names first. The daily
+command has no chord yet (P1-13), so nothing is unchecked today.
+**Attempts:** 0 — nothing was built. Not in `scripts/lanes.conf` yet: the integrator assigns it, once it is Ready again.
+
+### [x] INFRA-18a · The keybinding probe's download of VS Code has a deadline `S`
 **Why:** Review of INFRA-2, which gave every DevTools call and every `waitFor` read one. The one wait left without is
 `downloadAndUnzipVSCode` (`@vscode/test-electron`): a download that stalls waits for ever, and what ends it is CI's 30 minutes. Ctrl+C
-ends the script since INFRA-2, with nothing to clean up at that point.
+ends the script since INFRA-2, with nothing to clean up at that point — so this said; see INFRA-21. INFRA-18 was one item and is split
+here, in place, into 18a (the probe) and 18b (the launcher), which has the same wait.
 **Done when:** the probe fails with a message after a stated time when the download has not finished — a timeout around the call,
-which removes what it downloaded — and a way to see that failure is described here; `src/test/runTest.ts` is looked at for the same
-wait and either gets the same or a note saying why not.
+which removes what it downloaded — and a way to see that failure is described here.
+**Done:** this commit — the probe's download has a deadline, `DOWNLOAD_DEADLINE` (ten minutes), around
+`downloadAndUnzipVSCode` (`downloadVSCode` in `scripts/test/keybinding.test.js`): past it the probe fails with
+`the download of VS Code did not finish within 600000 ms: …`, status 1, and the archive the call staged in the temporary folder
+since it began is removed. [read, `@vscode/test-electron` 3.1.0, its `download.js`, `request.js` and `download.d.ts`] The
+Why overstated the wait: the library's `timeout` (15 s) ends a request and a pause between two bytes of a download, and a download
+that failed is tried twice more from its start, so what had no end was a download that keeps coming slowly, an extraction that
+hangs, and those three attempts one after the other; its own types say of `timeout` that it "does not enforce the total time".
+[executed 2026-11-30, macOS, VS Code 1.148.0, with throwaway edits that are removed again: the cache folder pointed at an empty
+temporary one, the deadline set by hand] The way to see the failure, then. With the deadline at 8 s: the archive
+`vscode-test-<ms>.zip` grew in the temporary folder, 7.6 MB at 1 s and 72 MB at 7 s; the message at 8006 ms, status 1, no archive
+left, the cache folder still empty. The stated time: the newest release, 372 MB, came at about 10 MB/s on this line, and the probe
+through a whole real download into an empty folder passed its 8 checks (76 s, its own half minute in it); ten minutes is about
+sixteen times that line. With the cache as it is, the probe passes its 8 checks.
+Not removed, on purpose: a folder the call was extracting into under `.vscode-test`. Another run may be extracting the same version
+into that folder at that moment — the lanes share `.vscode-test` — and what is removed under that run it goes on marking complete,
+with files missing. Without `is-complete` the library never uses a folder, and it removes one before it downloads into it again. On
+macOS the archive is staged in the temporary folder and nothing is in the cache folder until the extraction, so nothing is left
+there; on Linux the archive is extracted while it comes, so a slow download leaves a partial folder in `.vscode-test` until the
+next download of that version. INFRA-20; an interrupt is INFRA-21.
+`src/test/unit/keybindingProbe.test.ts` (4 specs more): a download that finishes gives its path; one that does not fails after the
+stated time — not before it — saying so, and its archive is gone while what was in the folder before and a zip of another name stay;
+one that fails by itself gets the same removal and throws its own error; an archive that cannot be removed is named. [executed] Red
+before the helper existed; red again with a sweep that ignores what was in the folder and the archive's name, with no sweep, with a
+message that does not state the time, with the failure swallowed, with a deadline that fires at once, and with a pattern that takes
+any zip. `npm run check` exit 0. CLAUDE.md: the probe's row. CHANGELOG: Development. 210 raw lines, an `M` by rule 8's count.
+**Review (loop-reviewer, of 18a and 18b together): APPROVE, no must-fix, 4 should-fix — all taken.** The library tries a failed
+download twice, not three times, as three `[read]` claims said; a spec titled "after the stated time" had no lower bound; the
+archive's name was pinned by an entry that lacked the digits and the ending both. Two of its follow-ups are new items: INFRA-20
+takes the one about a sweep on a shared temporary folder, and INFRA-22 is the other.
+**Not verified:** nothing ran on Linux, where no archive is staged in the temporary folder, nor on Windows, where the library holds
+it in memory. The library was not made to crawl or to hang: the deadline was seen against a download that came at its usual speed.
+A removal that fails was seen in the spec alone.
+
+### [x] INFRA-18b · The launcher's download of VS Code gets the same deadline `S`
+**Why:** The second half of INFRA-18, split off while doing 18a. `src/test/runTest.ts` calls `runTests`, which downloads VS Code into
+`.vscode-test` when it is given no executable, through the same `downloadAndUnzipVSCode` and with no deadline of its own [read,
+`@vscode/test-electron`'s `runTest.js`]: in the gate of every iteration a download that keeps coming slowly, or an extraction that
+hangs, waits for the loop's own time limit, and in CI for the job's 30 minutes.
+**Done when:** `npm run test:ext` and the floor run fail with a message after the same stated time when the download has not
+finished, and the archive it staged is removed; a spec tries the deadline without a download and holds the launcher to the two
+statements that hand the download to it; README's tree lists the new module; a way to see that failure is described here.
+**Done:** this commit — `downloadVSCode` in `src/test/vscodeDownload.ts` (pure), with `downloadDeadlineMs`: ten minutes, the time a
+spec holds to the probe's. It does for the launcher what 18a's helper does for the probe. `src/test/runTest.ts` calls it before
+`runTests({ …, vscodeExecutablePath })`, so that `runTests`, which downloads with no deadline when it is given no executable,
+downloads nothing itself; VS Code is launched as before [read, `runTest.js`: the same options give the same arguments, profile,
+environment and handlers]. [executed 2026-11-30, macOS, VS Code 1.148.0, with throwaway edits that are removed again: `cachePath`
+pointed at an empty temporary folder, the deadline set to 8 s] The way to see the failure: the archive `vscode-test-<ms>.zip` grew
+to 79 MB in 8 s; at 8017 ms `[test:ext] Extension test run FAILED: Error: the download of VS Code did not finish within 8000 ms: …`,
+`npm run test:ext` exit 1, no archive left, the folder empty. With the cache as it is: `npm run test:ext` 55/55 and
+`npm run test:ext:floor` 55/55, both exit 0.
+`src/test/unit/vscodeDownload.test.ts` (6 specs): the four of 18a's, for this helper; that it states the time the probe does; and
+that the launcher's source holds the two statements. [executed] Red before the module existed; red again with the mutations of 18a's
+record, with `runTests(options)` in place of the two statements, and with the probe's deadline changed. The two helpers take the
+same options now (`{ tmp, deadline }`). `npm run check` exit 0 (506/506). CLAUDE.md: the row of `npm run test:ext` and the Layout.
+README: its tree and a sentence. CHANGELOG: Development. 265 raw lines, an `M` by rule 8's count; with 18a's, 475 in this one
+iteration, over rule 8's ~400: the item was built whole, and split into 18a and 18b for its commits.
+**Review:** one review, of both halves — see 18a. Its follow-ups are INFRA-20, INFRA-21 and INFRA-22.
+**Not verified:** nothing ran on Linux nor on Windows, and neither run was seen against an empty cache on the floor: the floor's
+launcher is this one with `--floor`, which chooses the version alone. The deadline was seen against a download that came at its usual
+speed.
 
 ### [x] INFRA-1 · Run the keybinding probe in CI, on Linux `S`
 **Why:** `scripts/test/keybinding.test.js` (P0-11a) has only run on macOS, yet the `key` half of the keybindings in
@@ -2740,6 +2841,41 @@ also names what is outside `src/` (`BACKLOG.md`, `scripts/`, `.github/`, `handof
 whether a spec should hold those is for that change to decide. A comment at the top of CLAUDE.md asks to keep it under 200 lines; the file has
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
 (needs human).
+
+### [ ] INFRA-20 · Two runs that download the same VS Code extract into one folder of the shared `.vscode-test` `M`
+**Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.
+@vscode/test-electron extracts into `cachePath/vscode-<platform>-<version>`, starts every attempt by removing that folder, and writes
+`is-complete` when its own extraction ends [read, its `download.js`]. The lanes share `.vscode-test` through a symlink
+(`scripts/lanes.sh`). Two runs that begin within a minute of a new release — a lane's `npm run test:ext`, another's probe — download
+it into that one folder: each removes what the other wrote, and the first to finish marks the folder complete while the other is
+still extracting into it, or removing it. The temporary folder has the same gap, smaller: the sweep of INFRA-18 removes every
+`vscode-test-<ms>.zip` that appeared in it since its own call began, another run's archive in progress among them, whose unzip then
+fails and is tried again.
+**Done when:** decided and built: the launcher and the probe hold a lock in the cache folder while one of them downloads and the
+others wait for it within their own deadline, or a download goes into a folder of the run's own and is moved into place once it is
+complete; two runs started together against an empty folder end with one complete install and neither fails; a spec tries the rule
+without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and tell their own archive from another run's.
+**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. A lock that a killed run
+leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
+`scripts/lanes.conf`.
+
+### [ ] INFRA-21 · An interrupt during a download leaves what it staged `S`
+**Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
+The probe's signal handler exits the process, so the library's own cleanup does not run, and the launcher has no handler at all
+while it downloads (`runTests` installs its Ctrl+C handlers for the test run alone), so `vscode-test-<ms>.zip`, up to 372 MB, stays
+in the temporary folder [read; not executed]. The Why of INFRA-18 said Ctrl+C had "nothing to clean up at that point": not so during
+a download.
+**Done when:** the probe removes the archive it staged when a signal ends it, as it removes its instances' profiles; the launcher
+does the same on SIGINT, SIGTERM and SIGHUP and then ends as it would have; CLAUDE.md says so for both; a way to see it — a download
+interrupted by hand — is described here. Needs its line in `scripts/lanes.conf`.
+
+### [ ] INFRA-22 · A way to see a download's deadline without editing the scripts — needs human `S`
+**Why:** Review of INFRA-18. The deadline is seen in the specs, against a download of the spec's own, or by throwaway edits: the
+cache folder pointed at an empty one and the deadline set by hand (INFRA-18a, INFRA-18b). So nothing of it has run on Linux or on
+Windows, and a human who wants to see it there edits two files first.
+**Done when:** a human decides whether the probe and the launcher take the deadline from an environment variable — one name for both,
+read where the two constants are. If so, they do, each with a spec, and CLAUDE.md names the variable and says what it is for; if
+not, this closes with that decision. Not in `scripts/lanes.conf` until then.
 
 ---
 
