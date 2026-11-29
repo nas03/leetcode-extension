@@ -1,20 +1,196 @@
 // LeetCode's problem HTML → plain text for a Python docstring. Pure: no I/O, no `vscode` import.
-import { removeExamples, removeExamplesFromHtml } from './examples';
+import { CODE_BLOCK, removeExamples, removeExamplesFromHtml } from './examples';
+
+// U+200B, the zero-width space: a browser does not show it, so the docstring does not get it
+const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
+
+// While the whitespace of a description is cleaned up, each of its code blocks stands in as `CODE_BLOCK` (defined in
+// `./examples`, which reads it there), its number and the mark again; the indentation of a list item, as the mark,
+// `I`, its level and the mark again.
+
+// The named entities of HTML 4.01, with `apos`. `le`, `ge` and `ne` are written the way code writes them.
+// `lang` and `rang` are U+27E8 and U+27E9: their look-alikes U+2329 and U+232A are easy to type by mistake.
+const NAMED_ENTITIES = new Map<string, string>(Object.entries({
+  quot: '"', amp: '&', apos: "'", lt: '<', gt: '>', le: '<=', ge: '>=', ne: '!=',
+  OElig: 'Œ', oelig: 'œ', Scaron: 'Š', scaron: 'š', Yuml: 'Ÿ', fnof: 'ƒ', circ: 'ˆ', tilde: '˜',
+  Alpha: 'Α', Beta: 'Β', Gamma: 'Γ', Delta: 'Δ', Epsilon: 'Ε', Zeta: 'Ζ', Eta: 'Η', Theta: 'Θ',
+  Iota: 'Ι', Kappa: 'Κ', Lambda: 'Λ', Mu: 'Μ', Nu: 'Ν', Xi: 'Ξ', Omicron: 'Ο', Pi: 'Π',
+  Rho: 'Ρ', Sigma: 'Σ', Tau: 'Τ', Upsilon: 'Υ', Phi: 'Φ', Chi: 'Χ', Psi: 'Ψ', Omega: 'Ω',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ',
+  iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', omicron: 'ο', pi: 'π',
+  rho: 'ρ', sigmaf: 'ς', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ',
+  omega: 'ω', thetasym: 'ϑ', upsih: 'ϒ', piv: 'ϖ',
+  ensp: String.fromCharCode(0x2002), emsp: String.fromCharCode(0x2003), thinsp: String.fromCharCode(0x2009),
+  zwnj: String.fromCharCode(0x200c), zwj: String.fromCharCode(0x200d), lrm: String.fromCharCode(0x200e), rlm: String.fromCharCode(0x200f),
+  ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„',
+  dagger: '†', Dagger: '‡', bull: '•', hellip: '…', permil: '‰', prime: '′', Prime: '″',
+  lsaquo: '‹', rsaquo: '›', oline: '‾', frasl: '⁄', euro: '€',
+  image: 'ℑ', weierp: '℘', real: 'ℜ', trade: '™', alefsym: 'ℵ',
+  larr: '←', uarr: '↑', rarr: '→', darr: '↓', harr: '↔', crarr: '↵',
+  lArr: '⇐', uArr: '⇑', rArr: '⇒', dArr: '⇓', hArr: '⇔',
+  forall: '∀', part: '∂', exist: '∃', empty: '∅', nabla: '∇', isin: '∈', notin: '∉', ni: '∋',
+  prod: '∏', sum: '∑', minus: '−', lowast: '∗', radic: '√', prop: '∝', infin: '∞', ang: '∠',
+  and: '∧', or: '∨', cap: '∩', cup: '∪', int: '∫', there4: '∴', sim: '∼', cong: '≅',
+  asymp: '≈', equiv: '≡', sub: '⊂', sup: '⊃', nsub: '⊄', sube: '⊆', supe: '⊇',
+  oplus: '⊕', otimes: '⊗', perp: '⊥', sdot: '⋅',
+  lceil: '⌈', rceil: '⌉', lfloor: '⌊', rfloor: '⌋', lang: '⟨', rang: '⟩',
+  loz: '◊', spades: '♠', clubs: '♣', hearts: '♥', diams: '♦',
+}));
+
+// Latin-1 has one name per code point from U+00A0 on, in this order. A no-break space is a space in plain text.
+const LATIN_1 = ('nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest ' +
+  'Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig ' +
+  'agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml'
+).split(' ');
+LATIN_1.forEach((name, index) => {
+  NAMED_ENTITIES.set(name, name === 'nbsp' ? ' ' : String.fromCharCode(0xa0 + index));
+});
+
+/**
+ * Decode the HTML entities of `text`: numeric references in decimal or hex, and the named ones of the table.
+ * One pass, so the text an entity decodes to is not decoded again (`&amp;lt;` gives `&lt;`). As in a browser,
+ * a number that is no character gives the replacement character and a name nobody knows stays as written.
+ * A zero-width space is dropped, raw or written as a reference: a browser does not show it. A line break written as a
+ * reference (`&#13;`, `&#10;`) becomes LF like every other line ending.
+ */
+function decodeEntities(text: string): string {
+  const decoded = text.replace(/&#(\d+);|&#[xX]([0-9a-fA-F]+);|&([a-zA-Z][a-zA-Z0-9]*);/g, (entity, decimal, hex, name) => {
+    if (name) {
+      return NAMED_ENTITIES.get(name) ?? entity;
+    }
+    const code = parseInt(decimal ?? hex, decimal ? 10 : 16);
+    const isCharacter = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+    return isCharacter ? String.fromCodePoint(code) : '�';
+  });
+  return decoded.split(ZERO_WIDTH_SPACE).join('').replace(/\r\n?/g, '\n');
+}
+
+/**
+ * A `<pre>` block as plain text: without its tags, its entities decoded, every line that is not blank indented by four
+ * spaces.
+ * The other lines are left as they are: the spacing of a code block is part of its content. Blank lines stay,
+ * but never more than one in a row.
+ */
+function codeBlock(code: string): string {
+  const lines = decodeEntities(code.replace(/<[^>]+>/g, '')).split('\n');
+  while (lines.length > 0 && lines[0].trim() === '') {
+    lines.shift();
+  }
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') {
+    lines.pop();
+  }
+  return lines.map(line => (line.trim() === '' ? '' : `    ${line}`)).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+/** A list that is open at the tag being converted. `next` is the number of the next item of an ordered list. */
+interface OpenList {
+  ordered: boolean;
+  next: number;
+}
+
+/**
+ * A list tag (`<ul>`, `<ol>`, `<li>` and their closing tags) as plain text, given the lists that are open around it.
+ * An item always starts a line of its own, whether or not the HTML has a line break there: with a bullet, or with
+ * its number in the ordered list it belongs to. An item of a nested list is indented by two spaces per list above
+ * it, written as a mark (see `CODE_BLOCK`) because the cleanup of the whitespace in `htmlToText` would strip the
+ * spaces. An ordered list counts from 1, or from its `start`. The HTML need not be balanced: a closing tag that
+ * closes no list changes nothing, and a list without a closing tag stays open.
+ */
+function listTag(openLists: OpenList[], closing: boolean, name: string, attributes: string): string {
+  const kind = name.toLowerCase();
+  if (kind === 'li') {
+    if (closing) {
+      return '\n';
+    }
+    const list = openLists[openLists.length - 1];
+    const marker = list?.ordered ? `${list.next++}.` : '•';
+    return `\n${CODE_BLOCK}I${Math.max(0, openLists.length - 1)}${CODE_BLOCK}${marker} `;
+  }
+  if (closing) {
+    openLists.pop();
+  } else {
+    const start = parseInt(/\bstart\s*=\s*["']?\s*(-?\d+)/i.exec(attributes)?.[1] ?? '', 10);
+    openLists.push({ ordered: kind === 'ol', next: Number.isNaN(start) ? 1 : start });
+  }
+  return '\n';
+}
+
+/**
+ * A `<table>` as plain text: one line per row, its cells separated by ` | `. The HTML inside a cell is left for
+ * the steps that follow in `htmlToText`. What stands in the table outside of a cell (a caption) gets a line of
+ * its own: nothing is dropped. A row ends at its closing tag and a cell at its own, both of which HTML allows
+ * to be missing. A line break that the content of a cell produces later (a second paragraph, a list) breaks
+ * its row at that point; a cell that holds a code block gets lines of its own.
+ */
+function table(content: string): string {
+  // `text` without its tags and trimmed: empty when it holds nothing else
+  const visible = (text: string): string => text.replace(/<[^>]*>/g, '').trim();
+  const lines: string[] = [];
+  for (const part of content.split(/<tr(?:\s[^>]*)?>/i)) {
+    // What stands after a row's closing tag is outside the row
+    const [row, ...afterRow] = part.split(/<\/tr>/i);
+    const [outside, ...cells] = row
+      .split(/<t[dh](?:\s[^>]*)?>/i)
+      .map(cell => cell.replace(/<\/t[dh]>/gi, ' ').trim());
+    if (visible(outside) !== '') {
+      lines.push(outside.trim());
+    }
+    if (cells.length > 0) {
+      lines.push(cells.join(cells.some(cell => cell.includes(CODE_BLOCK)) ? '\n' : ' | '));
+    }
+    if (visible(afterRow.join('')) !== '') {
+      lines.push(afterRow.join(' ').trim());
+    }
+  }
+  return `\n${lines.join('\n')}\n`;
+}
+
+/**
+ * An `<img>` tag as plain text: a placeholder with the address of the picture, which a docstring cannot show.
+ * A space sets it off from the text before and after it, where there is such text. The `alt` text is not shown.
+ * An image without an address leaves nothing, as its tag did before.
+ */
+function image(tag: string, offset: number, html: string): string {
+  const address = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag)?.slice(1).find(value => value !== undefined)?.trim();
+  if (!address) {
+    return '';
+  }
+  const isText = (neighbour: string | undefined): boolean => neighbour !== undefined && !/[\s<>]/.test(neighbour);
+  return `${isText(html[offset - 1]) ? ' ' : ''}[image: ${address}]${isText(html[offset + tag.length]) ? ' ' : ''}`;
+}
 
 /**
  * Clean HTML content and format as plain readable text for Python docstrings
  */
 export function htmlToText(html: string): string {
+  // One line ending, and no NUL: from here on, a NUL is the mark of a code block and nothing else
+  html = html.replace(/\r\n?/g, '\n').split(CODE_BLOCK).join('');
   // First, remove Examples section from HTML before converting to text
   html = removeExamplesFromHtml(html);
+
+  // A code block keeps its own spacing, which the whitespace cleanup at the end would undo: each one is
+  // set aside here and put back after that cleanup.
+  const codeBlocks: string[] = [];
+
+  // The lists that are open at each list tag (`listTag`)
+  const openLists: OpenList[] = [];
 
   // Convert HTML to clean, readable plain text (no markdown)
   let text = html
     // Handle code blocks - convert to indented text
     .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/g, (_, code) => {
-      const cleanCode = code.replace(/<[^>]+>/g, '').trim();
-      return '\n    ' + cleanCode.split('\n').join('\n    ') + '\n';
+      const block = codeBlock(code);
+      if (block === '') {
+        return '\n';
+      }
+      codeBlocks.push(block);
+      return `\n${CODE_BLOCK}${codeBlocks.length - 1}${CODE_BLOCK}\n`;
     })
+    // Handle tables - one row per line, its cells separated by ` | `
+    .replace(/<table(?:\s[^>]*)?>([\s\S]*?)<\/table>/gi, (_, content) => table(content))
+    // Handle images - keep the address of the picture, which a docstring cannot show. It runs before the italic
+    // passage below, whose pattern takes `<img …>` for `<i>` too
+    .replace(/<img(?:\s[^>]*)?>/gi, image)
     // Handle inline code - wrap in single quotes to mark as code/parameter
     .replace(/<code[^>]*>(.*?)<\/code>/g, "'$1'")
     // Handle superscript (like x^2)
@@ -31,38 +207,26 @@ export function htmlToText(html: string): string {
     // Italic/em - just keep the text
     .replace(/<em[^>]*>(.*?)<\/em>/g, '$1')
     .replace(/<i[^>]*>(.*?)<\/i>/g, '$1')
-    // Lists - use simple bullet points
-    .replace(/<li[^>]*>/g, '  • ')
-    .replace(/<\/li>/g, '\n')
-    .replace(/<ul[^>]*>/g, '\n')
-    .replace(/<\/ul>/g, '\n')
-    .replace(/<ol[^>]*>/g, '\n')
-    .replace(/<\/ol>/g, '\n')
+    // Lists - a bullet or its number per item, a nested list indented
+    .replace(/<(\/)?(ul|ol|li)((?:\s[^>]*)?)>/gi, (_, closing, name, attributes) => listTag(openLists, closing !== undefined, name, attributes))
     // Remove remaining HTML tags
-    .replace(/<[^>]+>/g, '')
-    // Decode HTML entities
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&times;/g, '×')
-    .replace(/&divide;/g, '÷')
-    .replace(/&le;/g, '<=')
-    .replace(/&ge;/g, '>=')
-    .replace(/&ne;/g, '!=')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code)));
+    .replace(/<[^>]+>/g, '');
+
+  // Decode HTML entities
+  text = decodeEntities(text);
 
   // Also remove Examples section from text (in case HTML removal missed something)
   text = removeExamples(text);
 
   // Clean up whitespace
   text = text
-    .replace(/\n{3,}/g, '\n\n')  // Max 2 consecutive newlines
     .replace(/[ \t]+/g, ' ')      // Collapse multiple spaces
     .replace(/\n /g, '\n')        // Remove leading spaces after newlines
+    .replace(/\n{3,}/g, '\n\n')   // Max 2 consecutive newlines. Runs after the two lines above, so a line
+                                  // that holds spaces only is empty by now
     .trim();
 
-  return text;
+  // The indentation of the nested list items, then the code blocks
+  text = text.replace(new RegExp(`${CODE_BLOCK}I(\\d+)${CODE_BLOCK}`, 'g'), (_, level) => '  '.repeat(Number(level)));
+  return text.replace(new RegExp(`${CODE_BLOCK}(\\d+)${CODE_BLOCK}`, 'g'), (_, index) => codeBlocks[Number(index)]);
 }

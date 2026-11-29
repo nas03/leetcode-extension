@@ -70,6 +70,27 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   description ended the docstring early, Python read `\n` or `\x41` in it as a line break or an "A", removed a
   backslash at the end of a line together with the line break, and it refused to run the file when the
   description contained `\U`, `\u` or `\x` without enough of its hex digits, or a `\N` without a `{…}` name.
+- The text of the docstring is closer to what LeetCode's page shows. Every entity of HTML 4.01 is decoded, and every
+  numeric reference, in decimal and in hex (`&hellip;`, `&minus;`, `&ndash;`, `&rarr;`, `&#x27;`, …): before, only ten
+  names and decimal references were, so these stood in the text as written. A code block outside the Examples, such as
+  the schema tables of a database problem, keeps its alignment, indented by four spaces; before, its columns ran
+  together (`| personId | int |`). Paragraphs are separated by one blank line: three or four line breaks in a row
+  could remain. A carriage return, a zero-width space and a NUL no longer end up in the docstring — `&#0;` used to
+  become a NUL, which makes Python refuse to run the file.
+- Lists, tables and images in a description are no longer flattened or lost. An ordered list keeps its numbers (before,
+  every list was a run of `•` bullets) and a nested list is indented by two spaces per level (before, it was flat). Every
+  item of a list starts on its own line, also where the HTML has no line break before it (before, such items ran
+  together). Each row of a table is on its own line, its cells separated by ` | ` (before, the cells ran together). An
+  image leaves its address in the text, as `[image: …]` (before, it disappeared without a trace).
+- The Examples section of a description is removed more carefully. A paragraph, bold words or an image whose text only
+  mentions an example are kept: before, the paragraph was removed with every paragraph up to the next Constraints,
+  Follow-up or Note heading, and a line with "Example 1:" in it could take the lines after it as well. The removal now
+  stops at the heading of the section after the examples. It knows that heading by its form (a label such as
+  `Constraints:` or `Follow up:`, or bold words alone such as `Note`), not by a list of names: before, it ran on to the end of the
+  description when that heading was written as "Follow up:" or when its text stood in the same paragraph as the heading
+  ("Follow-up: Could you …"), and that text was lost. A long Examples section is removed whole: before, the removal on
+  the text stopped after 50 lines. An example without a heading, whose `Input:` and `Output:` lines used to stay, is
+  removed too.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

@@ -132,6 +132,11 @@ The docstring is a raw string (`r"""`): a backslash in a problem description is 
 so it cannot turn into an escape sequence, join two lines or make Python reject the file. Three double quotes in
 a row, which would end the docstring, are written as `""\"`.
 
+Entities in LeetCode's HTML are decoded (`&lt;`, `&hellip;`, `&#x27;`, …), and a code block in a description, such as
+the table schema of a database problem, keeps its alignment, indented by four spaces. An ordered list keeps its
+numbers and a nested list its indentation, each row of a table stands on its own line with its cells separated by
+` | `, and an image leaves its address in the text as `[image: …]`.
+
 ### ✨ Key Features Shown:
 - **Clean docstring**: Problem description without verbose examples
 - **Auto-uncommented `TreeNode`**: Class definition is ready to use (not commented out!)
