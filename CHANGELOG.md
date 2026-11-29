@@ -11,6 +11,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   fetches that problem like a picked one, and reports a failure with the same messages as
   `Fetch LeetCode Problem`. When LeetCode answers without a daily challenge, the message says so
   (`LeetCode did not return today's daily challenge`).
+- **Setting `leetcode.keepExamples`** (default `false`): turn it on to keep the Examples section of a problem in
+  the inserted docstring, as plain text. By default the examples are still removed. The setting is read each time a
+  problem is fetched — by `Fetch LeetCode Problem` and by `LeetCode: Fetch Daily Problem` — so a change applies
+  to the next problem you fetch.
 
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).

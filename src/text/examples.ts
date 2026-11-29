@@ -1,5 +1,6 @@
 // Removal of the Examples section from a problem description: pure string transforms, no I/O.
-// Both run for every problem — `removeExamplesFromHtml` on LeetCode's HTML before it is turned
+// Both run for every problem whose examples are not kept (`keepExamples`, the setting
+// `leetcode.keepExamples`) — `removeExamplesFromHtml` on LeetCode's HTML before it is turned
 // into text, `removeExamples` on that text afterwards, in case the first left something behind.
 
 /**

@@ -51,7 +51,17 @@
 				"mac": "alt+cmd+j cmd+l",
 				"when": "editorTextFocus"
 			}
-		]
+		],
+		"configuration": {
+			"title": "LeetCode Problem Fetcher",
+			"properties": {
+				"leetcode.keepExamples": {
+					"type": "boolean",
+					"default": false,
+					"description": "Keep the Examples section of a problem in the inserted docstring. By default the examples are removed."
+				}
+			}
+		}
 	},
 	"scripts": {
 		"vscode:prepublish": "npm run compile",

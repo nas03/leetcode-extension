@@ -3,11 +3,20 @@ import { registerFetchDailyProblem } from './daily';
 import { fetchAndInsert, ProblemSelection } from './fetchAndInsert';
 import { LeetCodeCrawler } from './leetcodeCrawler';
 
+/**
+ * The setting `leetcode.keepExamples`: on, the examples of a problem stay in its description. Every crawler the
+ * commands use reads it here, each time it fetches a problem, so that a changed setting applies to the next fetch.
+ */
+export function keepExamples(): boolean {
+    // Only a boolean `true` turns it on: a value of another type in settings.json is not one the setting declares
+    return vscode.workspace.getConfiguration('leetcode').get<unknown>('keepExamples', false) === true;
+}
+
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
 
     const disposable = vscode.commands.registerCommand('leetcode.fetchProblem', async () => {
-        const crawler = new LeetCodeCrawler();
+        const crawler = new LeetCodeCrawler({ keepExamples });
         
         // Use QuickPick with dynamic search
         const quickPick = vscode.window.createQuickPick();
@@ -88,7 +97,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     context.subscriptions.push(disposable);
 
-    context.subscriptions.push(registerFetchDailyProblem(new LeetCodeCrawler()));
+    context.subscriptions.push(registerFetchDailyProblem(new LeetCodeCrawler({ keepExamples })));
 }
 
 export function deactivate() {}

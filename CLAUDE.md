@@ -30,7 +30,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 
 ```
 src/extension.ts        activate(): registers the command; its callback runs the QuickPick + 300 ms debounce
-                        and hands the pick to fetchAndInsert
+                        and hands the pick to fetchAndInsert; keepExamples() reads `leetcode.keepExamples`
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
                         The fetch is injected; progress and messages are too (they default to VS Code's)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
@@ -39,8 +39,9 @@ src/problemFile.ts      solutionFileName / solutionFolder: the name and the fold
                         (P1-9; no command uses them yet) (pure)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
-                        seam), 5-min in-memory caches
-src/text/html.ts        htmlToText: LeetCode's HTML → plain text (pure)
+                        seam), 5-min in-memory caches; `keepExamples`, a reader of `leetcode.keepExamples`
+                        given at construction, is read at every fetch
+src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
 src/text/python.ts      formatProblemContent (docstring + starter code) and uncommentClassDefinitions
@@ -68,7 +69,8 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 QuickPick input → debounce → `searchProblems(query)` (`parseSearchQuery`: numeric prefix →
 `problemsetQuestionList` windows; text → `searchKeywords`) → user picks → `fetchAndInsert` →
 `fetchProblem(id, title, slug)` → `question(titleSlug)` → `htmlToText` (removes the Examples on the
-way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(python3 snippet)` →
+way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
+`uncommentClassDefinitions(python3 snippet)` →
 `formatProblemContent` (docstring) → `editor.edit` insert at (0,0).
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem()` to `fetchAndInsert`
 as the fetch, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
@@ -153,7 +155,16 @@ the same path from `fetchProblem(id, title, slug)` on.
   Inferred, not seen (`ps` is not allowlisted): the VS Code of the piped run stayed behind and kept what VS Code 1.74.0
   uses as the profile's lock. Profiles of their own keep the two versions from reading each other's profile and from
   blocking each other; they do not help against a leftover of the same version, which only a human can end (INFRA-10).
-  `tail` reads to the end and is safe.
+  `tail` reads to the end and is safe. Seen again on 2026-11-29 (lane core, P0-8b): one floor run piped through `head`,
+  then five floor runs in a row failed that way, twelve minutes on, while `npm run test:ext` passed — so it is not a
+  one-off.
+- A `WorkspaceConfiguration` object does not see a change made after it was obtained [executed 2026-11-29, VS Code 1.148.0]:
+  after `await configuration.update('leetcode.keepExamples', true, Global)`, `configuration.get(…)` on the object obtained
+  before answered `false`, and a fresh `vscode.workspace.getConfiguration('leetcode').get(…)` answered `true` (the old
+  object's `inspect()` showed the stored value). Read a setting through an object obtained at the read — `keepExamples()` in
+  `src/extension.ts` does — and read a setting that a test has just changed from a fresh object. `update()` stores a value
+  of another type as written (`'true'` for a boolean), which is why that reader accepts only a boolean `true`. Not measured
+  on the floor.
 - `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
   shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
   Contributing section must link `BACKLOG.md`, every piece of an error message its Troubleshooting table names must

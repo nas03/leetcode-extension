@@ -37,7 +37,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | 🎯 **Prefix Search** | Search by problem number, title, or "number. title" format |
 | 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; a search you repeat while the list is open is answered from a 5-minute cache |
-| ✂️ **No Examples Clutter** | Automatically removes verbose example sections |
+| ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 
 ## 🚀 Usage
@@ -100,6 +100,14 @@ No search is needed for the problem LeetCode features today: run `LeetCode: Fetc
 Command Palette. It inserts today's daily coding challenge at the top of the active file, the way
 `Fetch LeetCode Problem` inserts a problem you searched for, and it reports a failure with the same messages
 (see "Troubleshooting"). The command has no default shortcut.
+
+### Settings
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for both commands |
+
+The setting is read each time a problem is fetched, so a change applies to the next problem you fetch.
 
 ## 📸 Demo
 
@@ -199,7 +207,7 @@ Perfect for:
 1. **Parse Input**: Detects if input is a number prefix, title, or combined format
 2. **Smart Search**: Scans LeetCode's problem database with intelligent pagination
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
-4. **Clean & Format**: Removes examples, converts HTML to clean text
+4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text
 5. **Insert**: Places the docstring and the starter code at the top of the active file, before its first line
 
 ## 🛠️ Development

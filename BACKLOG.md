@@ -482,34 +482,92 @@ red without them. The `KNOWN QUIRK` row for a line that reads as a label got the
 A picture in a paragraph of its own is removed with the example also when no section heading follows: it was `empty`, not a
 picture. P2-21 lost a wrong reference to P2-20 and gained what that pass derived. It re-ran `npm run check` (exit 0).
 
-### [ ] P0-8b · `leetcode.keepExamples` setting `S`
+### [x] P0-8b · `leetcode.keepExamples` setting `S`
 **Why:** Second slice of the former P0-8. The examples are removed by default and nothing lets a user keep them.
 **Done when:** `leetcode.keepExamples` (boolean, default false) in `package.json` `contributes.configuration` keeps the
 examples in the inserted description; the crawler reads it each time it fetches a problem, so a problem cached under the
 other value is not served; README documents the setting; an extension test sets the setting in VS Code and fetches with
 a fake transport.
+**Done:** this commit — `leetcode.keepExamples` (boolean, default `false`) is in `package.json` `contributes.configuration`.
+The crawler stays free of `vscode`: it takes `keepExamples`, a function that says whether the examples stay, asks it at
+every fetch of a problem — today's challenge too, which goes through `fetchProblem` — and makes the answer the prefix of
+the problem's cache key (`examples:<slug>`; `problem:<slug>`, as before, when they are removed), so a problem cached under
+the other value is not served and one cached under the same value still is. `src/extension.ts` exports `keepExamples()`,
+which reads the setting with `vscode.workspace.getConfiguration`, and `activate` hands it to both crawlers it makes; only
+a boolean `true` turns it on. `htmlToText(html, { keepExamples })` (`src/text/html.ts`) then runs neither removal, on the
+HTML or on the text. Specs, red first: 9 in `src/test/unit/text/html.test.ts` (the Two Sum description with its examples,
+line by line; an example without a heading, a picture and every section; the captured description of problem 175 with its
+examples, every line of the description without them still there; a description without examples is the same either way —
+5 of the 9 red against the code at HEAD, the other 4 pass before and after); 5 in `leetcodeCrawler.network.test.ts` (on;
+off by default; read at every fetch — three reads, two requests, the
+first entry served again; cached under the setting; today's challenge); 3 in the new `src/test/unit/settings.test.ts`
+(the manifest; the README row with the manifest's default; that every `new LeetCodeCrawler(` of `src/extension.ts` hands
+over the reader — a spec on the source, since the crawlers are made inside `activate`, where no test reaches); 2 in
+`src/test/suite/extension.test.ts`, which write the setting into the user settings of the test's profile and put it back:
+the reader against VS Code's own configuration (default, on, off, the string `"true"` — the test checks that VS Code stored
+it —, two requests), and the daily command
+end to end — the document it leaves, line by line, examples in the docstring. [executed] Mutations, each red where
+expected and green elsewhere: the setting read once at construction (1 spec); the daily crawler without the reader (1);
+no option passed to `htmlToText` (3); the cache key without the setting and the removal on the text still running, run
+together (6: the first turned one spec red, by the request count; the other five); `default: true` in the manifest (1 unit,
+1 suite); `true` in the README row (1); the reader ignoring the setting (1 suite) and taking any truthy value (1 suite).
+`npm run check` exit 0 (0 errors / 1 warning, 378/378), `npm run test:ext` 13/13, `npm run test:ext:floor` 13/13 on
+VS Code 1.74.0, `npx vsce ls` = the 15 project files + the axios tree, no test file. Decisions: the reader is injected,
+not imported (vitest cannot load `vscode`); a reader that throws would let `fetchProblem` reject with a plain `Error`, so it
+is documented as one that must not throw — VS Code's `getConfiguration().get()` does not — and is not wrapped; the cache
+key carries the value as a prefix, which no slug can imitate; a value of another type does not turn the setting on.
+README: a Settings table, a pointer in the feature row and step 4 of "How It Works".
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix findings are taken.** (1) The step with the string
+`"true"` asserted only its outcome, which a VS Code that refused to store such a value would give too: the suite now asserts
+that VS Code stored the string. Adding that found something about VS Code [executed, 1.148.0]: read through the
+configuration object the test had obtained first, `get` answered `false` — the value of that moment — where a fresh
+`vscode.workspace.getConfiguration(...)` answered `'true'`; the same for a change from `false` to `true`. The assertion
+reads from a fresh object, and the gotcha is in CLAUDE.md; the reader obtains its object at every read, so the extension
+was never affected. (2) No spec kept the examples of the one captured description the repo has: one does now
+(problem 175, above). (3) The doc of `htmlToText` said "unless `keepExamples` is set"; it says `true`. No second pass:
+nothing of the logic changed after the review. Its remark on the
+size is the human's call (below). Its follow-ups: the spec on the source of `src/extension.ts` cannot see a crawler made
+elsewhere — noted under P0-9, which reworks that code; a reader that throws is a decision above, not an item.
+`S` was the estimate; the item is
+`M` now. Size: raw 504 changed lines (474 added + 30 deleted), of which code, manifest and tests 395; the measure of rule 8
+is still "needs human" (see P0-4a) (2026-11-29).
+**Needs human (now):** a VS Code 1.74.0 test instance is probably still running, and it blocks this worktree's floor run:
+`npm run test:ext:floor` failed five times within twelve minutes with "Running extension tests from the command line is
+currently only supported if no other instance of Code is running". Cause: right after the passing floor run above, the
+loop piped another one through `head`, which CLAUDE.md's Gotchas forbid — `head` exited first, the launcher died, and its
+VS Code stayed behind (INFRA-10's failure mode; inferred, not seen — `ps` is denied). Profile
+`/var/folders/fy/wdlpgzpn13v5v8vz6ngvltgh0000gn/T/vscode-test-5c3d68ea`, started from `.vscode-test/vscode-darwin-arm64-1.74.0`.
+`npm run test:ext` is not affected (it uses another profile). The loop cannot end the instance; until it is ended, a floor
+run from this worktree fails. So the lines the review added to the suite ran on the newest VS Code only, and the two facts
+they rest on were not measured on 1.74.0: that `update()` writes a value of another type into the user settings, and what
+`get` answers there on an object obtained before a change. Delete this paragraph once the instance is ended.
 
 ### [ ] P0-9 · Command-flow fixes `S`
-**Why:** [executed/read] `new LeetCodeCrawler()` per invocation (`extension.ts:9`) → caches die with the QuickPick, so the
-README's "5-minute caching" is false; the debounce (`extension.ts:20–52`) has no sequence token → a slow old response
+**Why:** [executed/read] `new LeetCodeCrawler({ keepExamples })` per invocation (`extension.ts:19`; it took no options
+before P0-8b) → caches die with the QuickPick, so the
+README's "5-minute caching" is false; the debounce (`extension.ts:29–61`) has no sequence token → a slow old response
 overwrites newer results and clears `busy`; `activeTextEditor` is read after the QuickPick closes; `editor.edit`'s
 boolean result is ignored.
 **Done when:** one crawler per activation; stale responses ignored (test with a delayed fake transport); search errors
 shown as a QuickPick item/message; no editor or a rejected edit → a clear error message. Tests through the P0-5 seam.
 **Notes:** since P0-4c a failed search rejects instead of resolving `[]`, so being offline now gives one error toast per debounced
-search (`Search error: …`, `extension.ts:45–47`), and a stale rejection can be shown after a newer search succeeded. The spec that
+search (`Search error: …`, `extension.ts:55–57`), and a stale rejection can be shown after a newer search succeeded. The spec that
 a rejected search is shown belongs here, through the P0-5 seam (review of P0-4c). That toast's "unexpected shape" message names no
 query; name it here if the toast survives.
 Since P0-5c the command ends with `fetchAndInsert(() => vscode.window.activeTextEditor, selected, { fetchProblem })`
 (`src/fetchAndInsert.ts`): that function reads the editor after the fetch, and the search's `catch` above is the one
 `any` warning `npm run lint` still reports. Flip the "no editor" spec of `src/test/suite/fetchAndInsert.test.ts` when
 the read moves earlier. The one line of the command that no spec reaches is its adapter
-`fetchProblem: problem => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug)` (`extension.ts:84`): cover it here
+`fetchProblem: problem => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug)` (`extension.ts:94`): cover it here
 (review of P0-5c).
+Since P0-8b `activate` hands `keepExamples`, the reader of `leetcode.keepExamples`, to both crawlers it makes
+(`extension.ts:19` and `:100`), and only a spec on the source of that file pins that (`src/test/unit/settings.test.ts`): it
+sees no crawler made elsewhere, and a comment that spells `new LeetCodeCrawler()` turns it red. When the command takes its
+crawler through a seam here, replace that spec with one on behaviour.
 
 ### [ ] P0-10 · Exact search from a cached full problem list `M`
-**Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:303`); hard ceiling
-`prefixNum * multiplier <= 4000` (:293) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt`
+**Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:374`); hard ceiling
+`prefixNum * multiplier <= 4000` (:364) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt`
 → NaN for non-numeric ids (unstable sort); `3Sum` parsed as number 3 + "Sum" [read] — since P0-5c in `parseSearchQuery`
 (`src/search/query.ts`), pinned there as a `KNOWN QUIRK`; `searchKeywords` is token-OR, relevance-ranked and slow (~5 s).
 Repro: `handoff/repro/correctness/pagination.js`.

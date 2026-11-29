@@ -472,3 +472,87 @@ describe('htmlToText: images', () => {
     expect(htmlToText('<p>a<img src="">b</p>')).toBe('ab');
   });
 });
+
+// BACKLOG P0-8b. The setting `leetcode.keepExamples` has the crawler call `htmlToText` with `keepExamples: true`,
+// and neither removal runs: not the one on the HTML, not the one on the text
+describe('htmlToText: keepExamples', () => {
+  // The description of the README's demo, with what the default leaves out
+  it('keeps the Examples section, as plain text, where the rest is', () => {
+    expect(htmlToText(twoSumQuestion.content, { keepExamples: true }).split('\n')).toEqual([
+      "Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.",
+      '',
+      'You may assume that each input would have exactly one solution, and you may not use the same element twice.',
+      '',
+      'You can return the answer in any order.',
+      '',
+      'Example 1:',
+      '',
+      '    Input: nums = [2,7,11,15], target = 9',
+      '    Output: [0,1]',
+      '    Explanation: Because nums[0] + nums[1] == 9, we return [0, 1].',
+      '',
+      'Example 2:',
+      '',
+      '    Input: nums = [3,2,4], target = 6',
+      '    Output: [1,2]',
+      '',
+      'Constraints:',
+      '',
+      "• '2 <= nums.length <= 10^4'",
+      '',
+      "• '-10^9 <= nums[i] <= 10^9'",
+      '',
+      '• Only one valid answer exists.',
+      '',
+      "Follow-up: Can you come up with an algorithm that is less than 'O(n^2)' time complexity?",
+    ]);
+    // Said explicitly, the default is the same as not asking
+    expect(htmlToText(twoSumQuestion.content, { keepExamples: false })).toBe(htmlToText(twoSumQuestion.content));
+  });
+
+  it.each([
+    [
+      'an example without a heading',
+      '<p>Intro</p><pre><strong>Input:</strong> nums = [1]</pre><p>Middle.</p><p>After.</p>',
+      'Intro\n\n    Input: nums = [1]\n\nMiddle.\n\nAfter.',
+    ],
+    [
+      'a picture that belongs to an example',
+      '<p><strong class="example">Example 1:</strong></p><p><img src="a.png" alt="x"></p><p>After.</p>',
+      'Example 1:\n\n[image: a.png]\n\nAfter.',
+    ],
+    [
+      'every section of examples of a description',
+      '<p>Example 1:</p><pre>a = 1</pre><p>In between.</p><p>Example 2:</p><pre>b = 2</pre><p>After.</p>',
+      'Example 1:\n\n    a = 1\n\nIn between.\n\nExample 2:\n\n    b = 2\n\nAfter.',
+    ],
+  ])('keeps %s when asked to', (_, html, kept) => {
+    expect(htmlToText(html, { keepExamples: true })).toBe(kept);
+  });
+
+  // The one captured description the repo has (problem 175): kept, its examples are code blocks, as its schema tables are
+  it('keeps the examples of the captured description of problem 175, and changes nothing else', () => {
+    const removed = htmlToText(sqlProblem.data.question.content);
+    const text = htmlToText(sqlProblem.data.question.content, { keepExamples: true });
+
+    expect(text).toContain('Example 1:');
+    expect(text).toMatch(/^ {4}Input:/m);
+    expect(text).toMatch(/^ {4}Output:/m);
+    expect(text).toMatch(/^ {4}Explanation:/m);
+    // Every line of the description without its examples is still there
+    const lines = new Set(text.split('\n'));
+    for (const line of removed.split('\n')) {
+      expect(lines.has(line), line).toBe(true);
+    }
+  });
+
+  // Pins what stays as it was: nothing else depends on the option
+  it.each([
+    ['a code block outside the examples', '<p>Return the answer.</p><pre>a + b\n  c</pre>'],
+    ['a list and a table', "<p>Given <code>n</code>.</p><ul><li>'1 <= n <= 9'</li></ul><table><tr><td>a</td><td>b</td></tr></table>"],
+    ['a paragraph that only mentions an example', '<p>As in Example 1: the answer is unique.</p>'],
+    ['empty input', ''],
+  ])('gives a description without examples the same text either way: %s', (_, html) => {
+    expect(htmlToText(html, { keepExamples: true })).toBe(htmlToText(html));
+  });
+});

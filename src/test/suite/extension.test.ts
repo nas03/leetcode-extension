@@ -5,6 +5,11 @@
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { Transport } from '../../leetcodeApi';
+import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { fetchDailyProblem } from '../../daily';
+import { keepExamples } from '../../extension';
+import { twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 const COMMAND_ID = 'leetcode.fetchProblem';
@@ -89,5 +94,111 @@ suite('LeetCode Problem Fetcher', () => {
 
         // Clean up so no dirty untitled editor is left open for later tests.
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+});
+
+// BACKLOG P0-8b. The setting `leetcode.keepExamples`, from VS Code's own configuration to the document: the reader
+// the commands hand their crawlers (`keepExamples`), on a crawler whose transport never leaves the machine.
+suite('the setting leetcode.keepExamples', () => {
+    // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever
+    // the test came to, and no dirty editor is left open.
+    teardown(async () => {
+        await vscode.workspace.getConfiguration('leetcode').update('keepExamples', undefined, vscode.ConfigurationTarget.Global);
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    /** A transport that records its requests and answers like LeetCode: today's challenge is Two Sum, a problem whose description has examples. */
+    function leetCode(requests: unknown[] = []): Transport {
+        const challenge = { activeDailyCodingChallengeQuestion: { question: { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' } } };
+        return async (query, variables) => {
+            requests.push({ query, variables });
+            return { data: query.includes('activeDailyCodingChallengeQuestion') ? challenge : { question: twoSumQuestion } };
+        };
+    }
+
+    test('read from VS Code, it decides whether a fetched problem keeps its examples', async () => {
+        const configuration = vscode.workspace.getConfiguration('leetcode');
+        // Contributed by package.json, so VS Code knows the default without a user setting
+        assert.strictEqual(configuration.inspect<boolean>('keepExamples')?.defaultValue, false);
+        await configuration.update('keepExamples', undefined, vscode.ConfigurationTarget.Global);
+
+        const requests: unknown[] = [];
+        const crawler = new LeetCodeCrawler({ transport: leetCode(requests), keepExamples });
+
+        const removed = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+        await configuration.update('keepExamples', true, vscode.ConfigurationTarget.Global);
+        const kept = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+        await configuration.update('keepExamples', false, vscode.ConfigurationTarget.Global);
+        const again = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+        // What a typo in settings.json leaves: not a value the setting declares, so it does not turn it on
+        await configuration.update('keepExamples', 'true', vscode.ConfigurationTarget.Global);
+        // VS Code stored the string as written, so the next lines prove something. It is read from a configuration
+        // object obtained now: `get` on the one this test obtained first answers with the value of that moment
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('keepExamples'), 'true');
+        const mistyped = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+        assert.ok(!removed.description.includes('Example 1'), 'by default the examples are removed');
+        assert.ok(kept.description.includes('Example 1:'), 'with the setting on they are kept');
+        assert.ok(!again.description.includes('Example 1'), 'switched off again, they are removed');
+        assert.ok(!mistyped.description.includes('Example 1'), 'the string "true" does not turn the setting on');
+        // The setting is read at every fetch: asked for under the other value, the problem comes from LeetCode
+        // again, and the fetches under the first value are answered from one entry
+        assert.strictEqual(requests.length, 2);
+    });
+
+    // The daily command as the user runs it — the lookup, the fetch and the insert — with the setting read by VS Code
+    test('on, the examples are in the docstring the daily command inserts', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
+        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        await vscode.window.showTextDocument(document);
+        const shown: string[] = [];
+        await vscode.workspace.getConfiguration('leetcode').update('keepExamples', true, vscode.ConfigurationTarget.Global);
+
+        await fetchDailyProblem(new LeetCodeCrawler({ transport: leetCode(), keepExamples }), {
+            showErrorMessage: (message) => { shown.push(`Error: ${message}`); },
+            showInformationMessage: (message) => { shown.push(message); },
+        });
+
+        assert.deepStrictEqual(shown, ['Successfully fetched problem: Two Sum (Easy)']);
+        // The document afterwards, line by line: the inserted text, then the line the document started with
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [
+            'r"""',
+            'Two Sum',
+            'LeetCode 1 - Difficulty: Easy',
+            '',
+            "Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.",
+            '',
+            'You may assume that each input would have exactly one solution, and you may not use the same element twice.',
+            '',
+            'You can return the answer in any order.',
+            '',
+            'Example 1:',
+            '',
+            '    Input: nums = [2,7,11,15], target = 9',
+            '    Output: [0,1]',
+            '    Explanation: Because nums[0] + nums[1] == 9, we return [0, 1].',
+            '',
+            'Example 2:',
+            '',
+            '    Input: nums = [3,2,4], target = 6',
+            '    Output: [1,2]',
+            '',
+            'Constraints:',
+            '',
+            "• '2 <= nums.length <= 10^4'",
+            '',
+            "• '-10^9 <= nums[i] <= 10^9'",
+            '',
+            '• Only one valid answer exists.',
+            '',
+            "Follow-up: Can you come up with an algorithm that is less than 'O(n^2)' time complexity?",
+            '"""',
+            '',
+            'class Solution:',
+            '    def twoSum(self, nums: List[int], target: int) -> List[int]:',
+            '        ',
+            'x = 1',
+            '',
+        ]);
     });
 });
