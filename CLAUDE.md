@@ -35,8 +35,9 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         The fetch is injected; progress and messages are too (they default to VS Code's)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick
-src/problemFile.ts      solutionFileName / solutionFolder: the name and the folder of a problem's own file
-                        (P1-9; no command uses them yet) (pure)
+src/problemFile.ts      solutionFileName / solutionFolder: the name and the folder of a problem's own file;
+                        createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
+                        writes it — every effect injected, none defaulted (P1-9; no command uses it yet) (pure)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
                         seam), 5-min in-memory caches

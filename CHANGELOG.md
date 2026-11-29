@@ -55,6 +55,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   and its own slug — and where it goes: in the folder of the setting `leetcode.workspaceFolder` (an absolute path, or a
   path inside the workspace's first folder), by default in a folder named `leetcode` there. No command uses it yet, and
   the setting is not contributed yet. No change to the extension's behaviour.
+- `src/problemFile.ts` also holds `createProblemFile`, the step that puts a picked problem into its own file: a file that exists
+  already is opened and left as it is, without asking LeetCode; otherwise the problem is fetched, written to a new file — never
+  over one that appeared meanwhile — and the file is opened. No command runs it yet. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

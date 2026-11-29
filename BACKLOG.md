@@ -831,7 +831,7 @@ Size: 165 added + 5 deleted — code and specs 78, the rest this file, CHANGELOG
 **Review (loop-reviewer): APPROVE, no must-fix.** It re-ran `npm run check` and `npx vsce ls`. Its should-fix is applied: a row for
 an absolute setting with blanks around it. Its follow-ups are the notes under P1-9b and P1-9c below.
 
-### [ ] P1-9b · The problem-file seam: create or open `M`
+### [x] P1-9b · The problem-file seam: create or open `M`
 **Why:** Second slice. A name and a folder decide nothing yet: no step fetches the problem, writes the file or opens it.
 **Done when:**
 - `src/problemFile.ts` also exports `createProblemFile(problem, deps)`, with `deps` (the fetch; the folder; whether a file
@@ -844,20 +844,42 @@ an absolute setting with blanks around it. Its follow-ups are the notes under P1
 **Notes:** The file is named after what was picked — the number and the slug the search returned — so that an existing file is
 found before LeetCode is asked. `ProblemSelection.titleSlug` is optional in its type although the search has returned a slug for
 every entry since P0-4c; P1-9c makes it required, since a pick cannot be named without one.
-The seam and its specs are written and were green once (11 specs of their own); they are parked, unmutated and unreviewed, on
-branch `wip/P1-9b` (`8b5e99f`: the full `src/problemFile.ts` and `src/test/unit/problemFile.test.ts`). To resume:
-`git restore --source=wip/P1-9b -- src/problemFile.ts src/test/unit/problemFile.test.ts` and read `git diff`. Only the seam is
-wanted from it: in the module everything from the comment `/** What a problem must tell` on, in the spec everything from the
-comment `/** What the user may have written` on, plus its import lines and its header comment. Above that, keep what
-`autonomy-features` has — the parked copy predates this slice's last edit and its review. Delete the branch once the seam is
-committed.
-From the review of P1-9a: (1) that the pick's own slug names the file is the seam's to prove — the name takes a slug as given —
-so its pick is one whose title would give another slug (the parked spec's is "Pascal's Triangle"). (2) The search checks only
-that `titleSlug` is a string: `''` gets through, and `solutionFileName(1, '')` is `1-.py`; anything but a string makes the name
-throw a `TypeError`. Decide here where that is caught — the seam reports it, or the name refuses it — with a spec.
-(3) For a later item that lets the daily command create a file: `fetchDailyProblem` hands an id that is not a number on as `0`
+For a later item that lets the daily command create a file: `fetchDailyProblem` hands an id that is not a number on as `0`
 (`parseInt(questionId) || 0`, `src/leetcodeCrawler.ts`), so such a file would be `0-<slug>.py`: the name's rule for `NaN` holds
 for the QuickPick's picks only.
+**Done:** this commit — resumed from the parked `wip/P1-9b` (`8b5e99f`): only its seam was taken, and reworked; the branch is deleted.
+`createProblemFile(problem, deps)` is in `src/problemFile.ts`, which stays pure — of its own it does no I/O and imports no `vscode`;
+[executed] the compiled module requires `path` and `./text/python` only. Every effect is a `deps` function, and none has a default:
+the fetch, the folder, whether a file exists, a write that makes a file only (it rejects with `EEXIST` when something is at the
+path), the open, the progress and the two messages — the parked copy let the last three default to nothing, and a command that
+forgot the error message would have lost every failure. Order: the folder (none: an error message, nothing else asked) → does the
+file exist (yes: opened and reported as "already exists", LeetCode not asked, no progress) → under progress, fetch, write
+`formatProblemContent`'s text, open. A write that rejects with `EEXIST` — something turned up at the path since the test — opens the
+file like an existing one instead of reporting. Decisions: (1) on review point 2 of P1-9a, *the name* refuses a slug that is blank
+or not a string — `solutionFileName` throws "This problem has no slug, so there is no name for its file." — and the seam reports
+that like any other failure, because `1-.py` would be the file of every such problem and the rule then holds for every later caller
+of the name; (2) one `try` around the whole seam: whatever a dependency throws — the folder read, the name, the progress — is
+reported as `Error: <message>`, and the seam does not reject (in the parked copy a throw of `folder()` or of the name escaped it).
+14 specs in `src/test/unit/problemFile.test.ts`: 13 on the seam, on fakes that record every call, and 1 on the refusal. The pick is
+"Pascal's Triangle" (review point 1 of P1-9a: its title would give `118-pascal-s-triangle.py`) and the expected paths are written
+out. The rows: the new file (what is written, the calls, the progress, the message), an existing one, the file that appears after
+the test, no folder, an empty slug, seven failures (a fetch that is rejected and one that rejects with a non-Error, a write, the
+open of the new file, of an existing one and of the file that appeared, the test for the file), a dependency that throws.
+[executed] mutations, red only where they should be: the slug made from the title (11 specs); `folder()` outside the `try` (1) and
+the refusal off (2); the folder check never firing (1) and the `Error: ` prefix dropped (9); the answer of the exists test ignored
+(2) and a non-Error read as an Error (1); an existing file not opened (4); `EEXIST` reported (2) and an extra newline written (2);
+the file that appeared reported instead of opened (2). `npm run check` exit 0 (0 errors / 1 warning, 375/375), `npm run test:ext`
+11/11, `npx vsce ls` unchanged. README untouched: nothing runs the seam yet; its messages get their rows with the command (P1-9c).
+Size: raw 459 added + 21 deleted — code 118 + 2, specs 272 + 4, the rest (69 + 17) this file, CHANGELOG.md and CLAUDE.md; over
+the ~400 of rule 8, whose measure is still open (P0-1). `M` was the estimate: code and tests alone are past the ~300 that CLAUDE.md
+gives an `M`, as the split comment above P1-9a foresaw for this slice (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix; its four should-fix findings are taken.** This record said the parked branch was
+deleted while it still existed: `wip/P1-9b` is deleted in the step that commits this. The size line gives measured numbers and says
+that the item outgrew `M`. The `writeFile` contract now reserves `EEXIST` for something at the path — a `mkdir` whose path is a
+regular file rejects with it too, [executed] here after the review had traced it — and the `folder()` contract says never empty or
+relative. Its follow-ups are in P1-9c's Notes: `ENOTDIR` and the not-found error of `workspace.fs.stat`, a spec on the real binding,
+no cancellation token. It re-ran `npm run check` (exit 0) and `npx vsce ls`, and confirmed that the compiled module requires `path`
+and `./text/python` only.
 
 ### [ ] P1-9c · The command `LeetCode: New Problem File` and `leetcode.workspaceFolder` `M`
 **Why:** Third slice. P1-9b's seam is not reachable: no command runs it.
@@ -876,6 +898,24 @@ for the QuickPick's picks only.
 setting with `..` leaves that folder (`join('/ws', '../x')` is `/x`); on Windows a rooted path without a drive letter (`/foo`)
 counts as absolute and is used as written, and a drive-relative one (`C:rel`) is joined into the first folder, to `C:\ws\C:rel`,
 a path Windows cannot have.
+From P1-9b, what the command binds. `ProblemFileDeps` (`src/problemFile.ts`) has no default, so the command passes VS Code's
+`withProgress` (a title of its own), `showErrorMessage` and `showInformationMessage`; as with `fetchAndInsert` (P2-12), the seam
+takes no cancellation token. `fileExists` must answer false, not reject, for a missing path — the usual case at first use — and
+for a path under a regular file, because the seam reports any rejection: [executed, Node 24.18 on macOS] `fs.promises.stat` then
+rejects with `ENOENT` and with `ENOTDIR`. Bound to `vscode.workspace.fs.stat` instead, it must recognise the error the typings
+call `FileSystemError.FileNotFound` (the 1.74 typings name no code string for it). `writeFile` is to create the folder and to
+write with Node's create-only flag: [executed] `writeFile(path, text, { flag: 'wx' })` over a file rejects with `EEXIST`, and
+`mkdir(folder, { recursive: true })` over a folder that exists gives no error. The seam takes an error with `code: 'EEXIST'` as
+"something is at the path now", so the binding must reject with that code for nothing else: [executed] a `mkdir(…, { recursive:
+true })` whose path is a regular file rejects with `EEXIST` too, and that error must arrive without the code. A spec on the real
+binding in a temp folder belongs here — an existing file rejects with `EEXIST`, a folder error arrives without it — because the
+seam's specs prove only the seam's half of "must not overwrite". `openFile` is `vscode.window.showTextDocument`. A setting whose
+value is not a string makes `solutionFolder` throw (the seam reports `Error: … is not a function`): read it with its type checked
+— whether VS Code passes such a value through was not verified here. The seam's error messages — no folder, the name's refusal,
+`Error: <message>` — get their README Troubleshooting rows here, and `src/test/unit/readme.test.ts` then reads
+`src/problemFile.ts` too: its list names only the two modules that raise `LeetCodeError`s today. Nothing pins that the QuickPick's
+pick carries the search entry's `titleSlug` as it is (that mapping is in the command callback, `extension.ts`); a pure function
+behind it could have a spec.
 
 ### [ ] P1-10 · Problem metadata header + utilities `S`
 **Why:** The API exposes `difficulty`, `topicTags`, `hints`, `similarQuestions`, `stats` (acceptance) and the problem URL.
@@ -1322,6 +1362,16 @@ one small request — but no spec says so: a cache added to the lookup later wou
 yesterday's problem.
 **Done when:** a spec in `src/test/unit/daily.test.ts` runs the fetch twice on one crawler and requires three requests (two lookups, one
 problem), or a human decides the lookup is cached after all and a spec states that instead.
+
+### [ ] P2-33 · A file that exists but is empty is opened empty, not filled `S`
+**Why:** Found while doing P1-9b. `createProblemFile` (`src/problemFile.ts`) treats whatever is at the problem's path alike: it is
+opened and left as it is, and LeetCode is not asked. A file that exists but holds nothing — made by hand to start on the problem,
+or left by a write that was interrupted — is opened empty, and the problem comes into it only through `Fetch LeetCode Problem`
+or after the file is deleted by hand. "An existing file is opened, never overwritten" is the rule the former P1-9 wrote; whether
+an empty file counts as existing is a human's call.
+**Done when:** a human decides — leave it, or fill an empty file (nothing in it) as a new one — and a spec in
+`src/test/unit/problemFile.test.ts` states the decision; `npm run check` and `npm run test:ext` exit 0. It becomes reachable
+with the command (P1-9c).
 
 ---
 
