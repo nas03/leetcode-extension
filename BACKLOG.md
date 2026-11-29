@@ -883,7 +883,7 @@ features' `d557b8f` took while this session ran: it is P2-45 now, and the commit
 which code and tests 314 + 62 — 56 of the raw lines are the query moved from the method to the module —; the rest is bookkeeping, most of it in
 this file. The measure of rule 8 is the human's (see P0-1) (2026-11-30).
 
-### [ ] P0-10c · The list is kept in `globalState` and refreshed at most once a day `M`
+### [x] P0-10c · The list is kept in `globalState` and refreshed at most once a day `L`
 **Why:** Third slice. The searches of 10d and 10e take the list of 10b. Without a store every window of VS Code would
 download it — 42 requests — before its first result, where a number search today makes 2–4; with one, that happens at
 most once a day. The store comes before the searches so that no commit between the slices downloads it on every activation.
@@ -907,8 +907,62 @@ length, so a page that comes back short but not empty, before `total`, leaves a 
 holds 50. Neither case was captured. As the search of P0-4c fails rather than returns part of a list, a short page before `total` could be
 `blocked` — a list that is silently incomplete must not be stored for a day —, or `skip` could move on by what the page holds. And the requests
 have no absolute cap: a `total` that is no true count is bounded only by the empty page.
+**Done:** this commit — `fetchProblemList()` (`src/leetcodeCrawler.ts`) keeps the list for 24 hours. A list fetched less than a day ago is served without
+a request, from the crawler's memory or from the store; none, an older one or one of another shape is fetched again and stored; calls made while that
+fetch is on its way share it, its failure included; nothing of a failed fetch is kept (the store keeps what it had); `clearCache()` forgets the list in
+memory alone. The store is `ProblemListStore` — `get` and `update`, given at construction as `keepExamples` is, never imported —; with none the list
+lives in memory for the crawler's life. `src/extension.ts` hands the crawler `context.globalState`. What is kept: `{ fetchedAt, problems }` under
+`problemList`, read back only as that shape, every field of every problem checked. Each call resolves with a list of its own, so a caller changes
+nothing the crawler keeps. A store whose `update` rejects is no failure of the fetch: the list is in memory, and no plain `Error` escapes. A list
+dated in the future is fetched again: the clock was put back.
+Decisions, from the Notes — the list is whole or there is none: (1) a page that comes back short before `total` is `blocked`, with the "unexpected
+shape" message, as a search of P0-4c fails rather than returns part of a list: a silently incomplete list must not be stored for a day; (2) the
+requests are bounded: a `total` above 10,000 (100 pages) is refused at the first page, with a message of its own (`LeetCode says it lists …`, a
+row in README Troubleshooting); (3) from the review: a list LeetCode counts as empty is refused like an answer without the problem list — an empty
+one kept for a day would hide every problem. None of the three was captured.
+On purpose, two specs of P0-10b are turned around: "stops at a page that comes back empty, before `total` is reached" is now a row of the table that
+rejects, and the row of a list of 0 problems gave way to the spec on the empty list. P0-10b's bullet under CHANGELOG Unreleased no longer says "or
+a page comes back empty".
+Measured [executed 2026-11-30, VS Code 1.148.0 and 1.74.0] by the suite spec on VS Code's own `globalState` — 4,124 entries, with titles and slugs of
+the length of real ones: 604,546 characters as JSON. `update` resolved after 6.7–7.2 ms (1.148.0) and 14.1–14.3 ms (1.74.0), `get` in under 0.01
+ms; the crawler's first call — 42 answered pages and the store — took 8.6–9.4 ms and 16.3–25.4 ms, and a later crawler's read 0.3 and 0.5 ms.
+Storing is fast: the store needs no more compact form. How the suite gets that store: VS Code calls `run()` on the suite's entry and no `activate`
+(one exported there was not called, 1.148.0), so `src/extension.ts` keeps the `globalState` of the activation (`globalState()`), and the spec
+reads it after activating the extension. The spec removes the key before and after.
+Specs — 33 added — in `fetchProblemList` and its suite "kept from one call to the next" (`src/test/unit/leetcodeCrawler.network.test.ts`),
+with the clock the spec's: in memory with no store; stored with its time and read by a new crawler; four ages (a moment, 23 h 59 m 59.999 s, a day,
+three days), each place on its own; dated in the future; twelve stored values of another shape, one field at a time; calls sharing one fetch and its
+failure; a refresh that fails leaving the store as it was; a list of each caller's own; a store that cannot keep; `clearCache()` with a store; four
+short pages; the count above 10,000; the empty list; and the boundary row of 10,000 problems. `settings.test.ts` states what the crawler is made
+with and that its store is the activation's `globalState`. Thirty of the 33 were red before the code that makes them pass (29 at the first run,
+the row of an empty stored list at the second review); the spec on the empty list was written with its code and is red by mutation. The two
+that were not red first: that boundary row, green until the cap is lowered by one (a mutation below), and the spec on a failed refresh, which
+passed with nothing ever written — it states first what the store held.
+[executed] Mutations, each red where expected: the short-page check gone (4 specs); the cap gone (1) and lowered by one (2); calls not sharing a
+fetch (2); the shared fetch never released (5); a list never stale (4); a day-old list still fresh (1); a future date still fresh (1); callers given
+the kept list itself (1); a rejecting store failing the call (1); `clearCache()` keeping the list (1); the store never read (4); memory never read
+(5); the store cleared on failure (2); nothing written to the store (20); a stored problem's slug unchecked (1); its problems unchecked (6); an
+empty list not taken for "no problem list" (1); an empty stored list served (1); and the review's, the loop's stop at `total` gone (33 — red
+specs, where the first version of these specs hung the run under it).
+`npm run check` exit 0 (0 errors / 0 warnings, 525/525), `npm run test:ext` 56/56 on VS Code 1.148.0, `npm run test:ext:floor` 56/56 on VS Code
+1.74.0, `npx vsce ls --no-dependencies` unchanged (the 20 project files). **Not verified:** the loop is offline — no request was sent. That
+LeetCode's pages come back full to the last, and that it lists what it counts, rests on the Done-when and on no capture (P2-47). That a later
+activation finds the list is VS Code's own persistence, not measured across processes: the spec reads it in the window that wrote it. Two
+windows were never run: whether a window whose extension host loaded `globalState` before another window wrote the list sees it is unknown — each
+window then downloads at most once a day.
+**Review (loop-reviewer): APPROVE WITH FIXES; its fixes are taken.** An empty list is refused (decision 3); a page that comes back empty is refused
+in so many words, so that a loop that fails to stop ends in a red spec and not in a hang; the helper `answeringOnePage` answers an empty page past
+the first again; the `clearCache()` doc and the README row are corrected. Not applied: a `try`/`catch` round the store's `get` — it is documented not to
+throw, as `keepExamples` is, and that is unguarded too. Its follow-ups: P2-47 and P2-48 (both need a human), and a note under P0-10f.
+**A second pass (a fresh loop-reviewer): APPROVE, no must-fix; its should-fix findings are taken:** a stored list with no problem is of another
+shape too; the spec on a failed refresh states first what the store held; two comments say "at least" where the code checks a lower bound — a
+last page that holds more than `total` leaves is taken, for LeetCode's list may have grown while it was asked for; the README row of a missing
+list names a count of 0. Its follow-ups are noted under P2-47.
+`M` was the estimate; `L` by the count (the heading is corrected): raw 736 changed lines (702 added, 34 removed), of which code and tests 639
+— code 198, specs 441 —; the rest is bookkeeping, most of it in this file. Over rule 8's ~400, as P0-10b was. The measure of rule 8 is the
+human's (see P0-1) (2026-11-30).
 
-### [ ] P0-10d · A number search runs over the list; the windows and the 4000 ceiling go `M`
+### [x] P0-10d · A number search runs over the list; the windows and the 4000 ceiling go `M`
 **Why:** Fourth slice. Of the former item's defects, those of the numeric branch of `searchProblems`
 (`src/leetcodeCrawler.ts`, `numberPrefix !== null && !searchQuery`): it asks for 200 and gets 100; its ceiling
 `prefixNum * multiplier <= 4000` never reaches the ids above 4100 for a prefix such as `41`; it makes 2–4 requests in a
@@ -921,6 +975,37 @@ row per search; its sort is NaN for an id that is not a number.
   transport's pages; those of a failed request keep their assertions. README's "Smart Autocomplete" and "Fast & Cached"
   rows and CHANGELOG say what a number search does now, and that the first search of a day downloads the list.
 - `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `searchProblems(query, limit)` (`src/leetcodeCrawler.ts`) answers a number alone — "8", "841." — from the problem list that
+`fetchProblemList` keeps (P0-10b, P0-10c) through `searchProblemList` (P0-10a): at most `limit` problems whose id starts with the number, lowest number
+first. The numeric branch's windows, `batchSize`, `maxRequests`, its de-duplication and its sort are gone: the branch is one line. Decisions: (1) the
+search takes the public `fetchProblemList()`, whose entries are copies, not the kept list itself — `searchProblemList` hands out the entries it is
+given, and what a caller changes must not reach a list kept for a day; (2) a number search resolves with the list's entries, `paidOnly` included, under
+the declared `LeetCodeProblemInfo[]`, until P0-10e makes the three branches alike; (3) the branch still reads and writes the 5-minute `searchCache`.
+A download that fails rejects the search with the list's `LeetCodeError`, every class with its `cause`, and caches nothing: the next search asks from the
+first page on.
+Specs (`src/test/unit/leetcodeCrawler.network.test.ts`). Five were red at HEAD: "8" takes the list (three windows of 200 were asked); "41" finds 4100 and
+up — 42 pages, where the old windows reached no further than the 490th entry; the list is downloaded once, for a search repeated and for another number;
+a page that fails rejects the search instead of answering from a partial list (was: a window, its assertions kept); and one row of three on a list of
+another shape — a count above 10,000 resolved with nothing. Kept behaviour, green at HEAD and stated now: the limit; the table of five failed requests
+with their `cause` (its network row and the "1" spec below it state one thing twice: that spec's assertions are the ones the Done-when keeps); two of the
+three rows on another shape; and a caller's change to an entry reaching no later search (the old branch built fresh objects). One pin (KNOWN QUIRK,
+P2-48), added at the review: offline with a day-old list in the store, a number search rejects with the error of the refresh. Three helpers moved to
+module scope, their code unchanged, so that the search's specs can use them. [executed] Mutations, each red where expected, in batches whose red specs did not overlap: the list downloaded per search, `paidOnly` fixed
+to false and a failed search cached (3 specs); the query not handed on (5); a failed search resolving with nothing and the limit off by one (13); the
+error wrapped in a plain `Error` (10); the kept list's own entries handed out (1); the failed search swallowed and the store cleared on a failed refresh,
+for the pin (15). `npm run check` exit 0 (0 errors / 0 warnings, 537/537), `npm run test:ext` 56/56 on VS Code 1.148.0, `npx vsce ls --no-dependencies`
+unchanged (the 20 project files). The floor run was not run: no suite spec was added, and no suite spec drives a real number search through the command —
+the evidence is at `searchProblems`, the method the list calls. **Not verified:** the loop is offline — no request was sent. The first search by number
+of a day sends about 42 requests in a row: how long that takes, whether LeetCode answers every page full to the last, and whether it rate-limits them,
+was not measured. If a page comes back short or a 429 falls among them, every search by number fails until a download succeeds (P1-7 is the retry):
+P2-47, which needs a human, was open when this was built, on P0-10c's decisions. README: "Smart Autocomplete", "Fast & Cached", the tree and
+"Autocomplete is slow". CHANGELOG: "Changed", and three "Development" bullets that said nothing uses the list.
+**Review (loop-reviewer): APPROVE WITH FIXES; no must-fix; its should-fix findings are taken.** A comment had the old windows reach the 590th entry —
+LeetCode answers 100 of 200 asked, so the 490th; the README gave "42 requests" as a fixed count and a duration nobody measured ("about 42", and none);
+two comments say which search proves what, and the branch comment names the limit; this record says which specs were red at HEAD, and the pin answers
+P2-48's "a spec states it" for as long as its decision is open. From its follow-ups: P2-49 is filed, and P0-10e's Notes carry what it inherits. No second
+pass: after the review one pinned spec and comments changed, no product code beyond a comment. `M` by the count: raw 389 changed lines, code and tests
+302 — the crawler 87, the specs 211, 41 of them the three helpers moved —; the rest is documentation and this record (2026-11-30).
 
 ### [ ] P0-10e · A title search runs over the list too; `searchKeywords` and the search cache go `M`
 **Why:** Fifth slice. The other two branches of `searchProblems` still ask LeetCode's `searchKeywords`, which matches
@@ -937,6 +1022,11 @@ the words of a title one at a time, ranked by relevance, slowly (the former item
 **Notes:** From P0-10b: once no search sends `PROBLEM_LIST_QUERY`, the two messages of `questionList` (`src/leetcodeCrawler.ts`) come from
 the fetch of the list alone, and the second still says "LeetCode's answer to the search has an unexpected shape" — P0-10b kept the search's
 wording because its Done-when asks for it. Reword it here, with the specs that state it and its row in README Troubleshooting.
+From P0-10d, to carry over: the number branch resolves with the list's entries, `paidOnly` included, under the declared `LeetCodeProblemInfo[]`, while
+the two remote branches strip it — make the three alike and declare `ListedProblem[]`. Go on taking the list through `fetchProblemList()`, whose
+entries are copies: `searchProblemList` hands out the entries it is given, and the kept list must stay out of a caller's reach (a spec of P0-10d,
+"the entries a number search resolves with are the caller's own", holds it). `parseSearchQuery` then runs once, in `searchProblemList` — today a
+number search parses the query twice. The KNOWN QUIRK pin of P0-10d (a day-old list is not served while offline, P2-48) stays until a human decides.
 
 ### [ ] P0-10f · The command `LeetCode: Refresh Problem List` `S`
 **Why:** Last slice. A list may be a day old: a problem published since then is not found until the next refresh.
@@ -948,6 +1038,9 @@ wording because its Done-when asks for it. Reword it here, with the specs that s
 - README (Usage), CHANGELOG and CLAUDE.md (Commands, Layout, Data flow) say so; `npm run check` and `npm run test:ext`
   exit 0; `npx vsce ls` lists the module's file and no test file.
 **Notes:** For the integrator: lane features adds its command to `activate` and to the manifest as well (P1-9f).
+From P0-10c (its review): `clearCache()` forces no refresh — it forgets the list in memory alone, and the next call takes it from the
+store while that is younger than a day —, and the fetch of the list on its way is not cancelled. "Whatever the store says" needs a way of
+its own: a fetch that skips both, on the crawler.
 
 <!-- P0-11 was split in place on 2026-11-28 into two ordered slices: 11a (reproduce in a real VS Code), then 11b (move the chord). -->
 
@@ -2111,6 +2204,41 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-49 · While the problem list downloads, the list shows neither a problem nor a word `S`
+**Why:** Found in the review of P0-10d. The first search by number of a day downloads the problem list — about 42 requests, one after the other
+(`fetchProblemList`, BACKLOG P0-10c) — before it can answer. All that time the list is busy: for the first number typed it holds no row, and it says
+nothing about why it waits (`src/pickProblem.ts` sets `busy` and leaves the rows as they were until the search answers). How long the download takes was
+not measured (the loop is offline). A page that never answers keeps the list busy until the next keystroke or Escape, as the requests have no timeout.
+A search that fails meanwhile shows its cause as its `Search error` row.
+**Done when:** while a search by number waits for the list, the list says that it is downloading LeetCode's problem list — one row, as a failed
+search leaves one, or the placeholder — and it goes with the answer; a suite spec drives it through `pickProblem` with a search it answers by hand;
+README says so.
+**Notes:** For the integrator, two lines under items of other slices. P1-14 (no timeout): one unanswered page among the 42 keeps every search by
+number waiting. P1-7 (retry): a 429 on page *n* rejects every search waiting for the list, and each later pause in typing starts the download again
+from the first page — P2-47 asks a human whether 42 requests in a row draw one.
+
+### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last — needs human `S`
+**Why:** Found in the review of P0-10c. From P0-10c a fetched list is kept for a day, so the list is whole or there is none: a page that
+comes back short, or a `total` LeetCode does not list, is `blocked`. That rests on P0-10b's Done-when and on no capture — the loop is
+offline. If LeetCode's paging really answers a short page in the middle, P0-10d would make every search by number an error.
+**Done when:** a human sends `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) to LeetCode with `limit: 100` and `skip` 0, 100, … up to and
+one step past `total`, and records here: the length of every page, whether `total` equals the number of entries fetched, what `skip` past
+the end answers, and whether all 42 requests in a row are answered (a 429 among them is P1-7's). If a page is short, P0-10c's decision (1)
+is revisited before P0-10d is built: `skip` could move on by what a page holds instead.
+**Notes:** `handoff/repro/api-probe/` holds the script of the 2026-11-28 captures; its `r03-list-200.json` is one page only. With that capture,
+decide too (the second review of P0-10c): whether a page's length must be exactly what `total` leaves it — today at least that, so a last page
+that holds more is taken —, what a `total` that changes between pages should do, and whether VS Code limits the size of a stored value (the
+604 KB of the list were written on 1.148.0 and on 1.74.0). P0-10d was built on 2026-11-30 while this was open, on P0-10c's decisions: a search by number
+now takes every page, whole, and sends about 42 requests in a row — worth a live run before a release.
+
+### [ ] P2-48 · A list older than a day is not served while LeetCode cannot refresh it — needs human `S`
+**Why:** Found in the review of P0-10c. A list is served for 24 hours; an older one is fetched again, and when that fails the call rejects
+(`Could not reach LeetCode …`) although the day-old list is still in the store. Once P0-10d and P0-10e make the search run over the list,
+a user who is offline the next morning finds no problem, by number or by title, until LeetCode answers again.
+**Done when:** a human decides: the older list is served while it is refreshed, or on a failed refresh (for how long?), or the error stands
+as it does now; either way the decision is a line in the Done-when of the slice that makes a search run over the list (P0-10d,
+P0-10e), and a spec states it.
+
 ### [ ] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
 **Why:** Found while building P0-10b. `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) is the query the search has always sent: beside the
 five fields the crawler reads (`frontendQuestionId`, `paidOnly`, `title`, `titleSlug`, `difficulty`) it asks for `acRate`, `freqBar`, `isFavor`,
@@ -2395,21 +2523,126 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
+### [x] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
 **Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is
 open — the one effect the probe can see, and what `leetcode.fetchProblem` shows. A chord for any other command would fail with
 "its QuickPick is not open", which says nothing about the key: P1-13 wants a shortcut for every command, and the daily command
 shows no list.
 **Done when:** the probe says what each contributed chord's command shows and checks that, or names the commands it can judge and
 skips the others saying so; measured once a second chord is contributed.
+**Done:** this commit — the probe names the commands it can judge in `SHOWN` (`scripts/test/keybinding.test.js`): `leetcode.fetchProblem` and
+`leetcode.newProblemFile`, each showing "its QuickPick". With the extension it presses a chord to the end only for a command there (`pressedKeys`),
+and that chord's last key counts only when VS Code logged the command *and* the probe sees what the table says. Any other chord gets its first key
+pressed and checked as every chord's is, and nothing more: the last key *runs* the command, which may ask LeetCode, open a browser or write the
+clipboard, and the log would not say whether it ran; a key before the last would complete a shorter chord that starts the same way. The probe prints
+`SKIP  with the extension: <chord>, the chord for <command> — only its first key is pressed: the probe cannot see what that command shows, and the
+log would not say whether it ran`, and its last line counts them (`all checks passed; 1 chord(s) not pressed to the end`). One check beyond "Done
+when", because a skipped chord is not a failed one: `with the extension: at least one chord is pressed to the end` — a run in which the table names
+the command of no chord fails, where it would otherwise pass on first keys alone.
+[executed 2026-11-30, macOS, VS Code 1.148.0] Measured with two throwaway chords under the real prefix, since `package.json` contributes one:
+`alt+cmd+j ctrl+q` for `leetcode.newProblemFile` and `alt+cmd+j ctrl+y` for `leetcode.fetchDailyProblem`, both removed again (the manifest is as it
+was committed). 13 checks pass and one chord is skipped, exit 0: without the extension `alt+cmd+j` is bound to nothing (asked three times); with it
+`alt+cmd+j cmd+l` runs `leetcode.fetchProblem` and `alt+cmd+j ctrl+q` runs `leetcode.newProblemFile`, "and its QuickPick is open" both times, and
+`alt+cmd+j ctrl+y` starts a chord and is skipped. LeetCode was not asked in any of it: the daily command never ran, and the two list commands, which
+did, search nothing until something is typed into their lists (`pickProblem`, `src/pickProblem.ts`), which the probe does not do. With the two table
+entries renamed, so that the table names none: `FAIL  with the extension: at least one chord is pressed to the end`, all three chords skipped,
+`1 check(s) failed; 3 chord(s) not pressed to the end`, exit 1. With the manifest as committed: 8 checks, exit 0, the lines of the one chord as before.
+`src/test/unit/keybindingProbe.test.ts` (2 specs): `pressedKeys` presses a chord to the end for a command of the table — two keys or three — and
+no further than the first key for the daily command, for a command it never heard of and for a chord of three keys; the table names exactly the two
+list commands, each one `package.json` contributes, and each `seen` is the QuickPick's expression. [executed] Both red before the probe had them
+(`pressedKeys is not a function`); with `keys.slice(0, -1)` in place of the first key alone, the expectation for three keys alone is red; with
+`seen: 'true'` on one entry, the table's spec is red. `npm run check` exit 0 (496/496), `npm run test:ext` 55/55; `npx vsce ls --no-dependencies`
+lists what it did. CLAUDE.md: the probe's row. CHANGELOG: Development. Follow-up: INFRA-19. 157 raw lines, over an `S` by rule 8's count.
+**Review (loop-reviewer): APPROVE, no must-fix, 3 should-fix — all taken.** The table's `seen` is held to the QuickPick's expression (an always-true
+one would let a chord pass on the log alone); `pressedKeys` is tried on a chord of three keys; the record says why the list commands asked nothing.
+Its follow-up went in as well: a skipped chord's keys before the last were pressed although no check read them, and one completes a shorter chord that
+starts the same way — the daily command's, were such a chord a prefix of another. Only the first key is pressed now.
+**Not verified:** nothing ran on Linux (INFRA-1), and no real second chord exists yet: when P1-13 contributes one, read what the probe prints for it.
 
-### [ ] INFRA-18 · The probe's download of VS Code has no deadline `S`
+### [ ] INFRA-19 · A chord the probe skips has its last key checked by nobody `S`
+**Why:** Found while doing INFRA-17. The probe presses a chord to the end only for a command whose effect it can see (`SHOWN` in
+`scripts/test/keybinding.test.js`); for any other it checks the first key and prints `SKIP`. So a chord for `leetcode.fetchDailyProblem` — which
+P1-13 is to contribute, and which asks LeetCode — would be reported as skipped while its last key could be bound wrong, and nothing would fail.
+**Done when:** a human decides: either that is enough for the daily command — the chord is pressed by hand once on each platform and the result is
+recorded under P1-13 — or the probe is given something to see of that command that needs no network (first find out, in a throwaway spec on both VS
+Code versions, whether it shows a message before asking LeetCode in some state, e.g. with no file open and a `when` clause that admits it), and the
+chord is judged. Either way, when P1-13 contributes its chords, what the probe prints for each of them is recorded under P1-13: INFRA-17 was
+measured with throwaway chords, not with those.
+**Blocked:** a human's decision — unblocked when a human chooses between the two, or asks for the measurement the second names first. The daily
+command has no chord yet (P1-13), so nothing is unchecked today.
+**Attempts:** 0 — nothing was built. Not in `scripts/lanes.conf` yet: the integrator assigns it, once it is Ready again.
+**Decision (2026-11-30, the user):** automate it — the second option. First the throwaway measurement: on both VS Code versions,
+find a state in which `leetcode.fetchDailyProblem` shows something before it asks LeetCode (e.g. no file open). Then give the
+probe that as the command's visible effect, so its chord is pressed to the end and judged, not printed as `SKIP`. If no such
+state exists, record the measurement here and mark the item `[!]` again with what was found. Assigned to lane infra.
+
+### [x] INFRA-18a · The keybinding probe's download of VS Code has a deadline `S`
 **Why:** Review of INFRA-2, which gave every DevTools call and every `waitFor` read one. The one wait left without is
 `downloadAndUnzipVSCode` (`@vscode/test-electron`): a download that stalls waits for ever, and what ends it is CI's 30 minutes. Ctrl+C
-ends the script since INFRA-2, with nothing to clean up at that point.
+ends the script since INFRA-2, with nothing to clean up at that point — so this said; see INFRA-21. INFRA-18 was one item and is split
+here, in place, into 18a (the probe) and 18b (the launcher), which has the same wait.
 **Done when:** the probe fails with a message after a stated time when the download has not finished — a timeout around the call,
-which removes what it downloaded — and a way to see that failure is described here; `src/test/runTest.ts` is looked at for the same
-wait and either gets the same or a note saying why not.
+which removes what it downloaded — and a way to see that failure is described here.
+**Done:** this commit — the probe's download has a deadline, `DOWNLOAD_DEADLINE` (ten minutes), around
+`downloadAndUnzipVSCode` (`downloadVSCode` in `scripts/test/keybinding.test.js`): past it the probe fails with
+`the download of VS Code did not finish within 600000 ms: …`, status 1, and the archive the call staged in the temporary folder
+since it began is removed. [read, `@vscode/test-electron` 3.1.0, its `download.js`, `request.js` and `download.d.ts`] The
+Why overstated the wait: the library's `timeout` (15 s) ends a request and a pause between two bytes of a download, and a download
+that failed is tried twice more from its start, so what had no end was a download that keeps coming slowly, an extraction that
+hangs, and those three attempts one after the other; its own types say of `timeout` that it "does not enforce the total time".
+[executed 2026-11-30, macOS, VS Code 1.148.0, with throwaway edits that are removed again: the cache folder pointed at an empty
+temporary one, the deadline set by hand] The way to see the failure, then. With the deadline at 8 s: the archive
+`vscode-test-<ms>.zip` grew in the temporary folder, 7.6 MB at 1 s and 72 MB at 7 s; the message at 8006 ms, status 1, no archive
+left, the cache folder still empty. The stated time: the newest release, 372 MB, came at about 10 MB/s on this line, and the probe
+through a whole real download into an empty folder passed its 8 checks (76 s, its own half minute in it); ten minutes is about
+sixteen times that line. With the cache as it is, the probe passes its 8 checks.
+Not removed, on purpose: a folder the call was extracting into under `.vscode-test`. Another run may be extracting the same version
+into that folder at that moment — the lanes share `.vscode-test` — and what is removed under that run it goes on marking complete,
+with files missing. Without `is-complete` the library never uses a folder, and it removes one before it downloads into it again. On
+macOS the archive is staged in the temporary folder and nothing is in the cache folder until the extraction, so nothing is left
+there; on Linux the archive is extracted while it comes, so a slow download leaves a partial folder in `.vscode-test` until the
+next download of that version. INFRA-20; an interrupt is INFRA-21.
+`src/test/unit/keybindingProbe.test.ts` (4 specs more): a download that finishes gives its path; one that does not fails after the
+stated time — not before it — saying so, and its archive is gone while what was in the folder before and a zip of another name stay;
+one that fails by itself gets the same removal and throws its own error; an archive that cannot be removed is named. [executed] Red
+before the helper existed; red again with a sweep that ignores what was in the folder and the archive's name, with no sweep, with a
+message that does not state the time, with the failure swallowed, with a deadline that fires at once, and with a pattern that takes
+any zip. `npm run check` exit 0. CLAUDE.md: the probe's row. CHANGELOG: Development. 210 raw lines, an `M` by rule 8's count.
+**Review (loop-reviewer, of 18a and 18b together): APPROVE, no must-fix, 4 should-fix — all taken.** The library tries a failed
+download twice, not three times, as three `[read]` claims said; a spec titled "after the stated time" had no lower bound; the
+archive's name was pinned by an entry that lacked the digits and the ending both. Two of its follow-ups are new items: INFRA-20
+takes the one about a sweep on a shared temporary folder, and INFRA-22 is the other.
+**Not verified:** nothing ran on Linux, where no archive is staged in the temporary folder, nor on Windows, where the library holds
+it in memory. The library was not made to crawl or to hang: the deadline was seen against a download that came at its usual speed.
+A removal that fails was seen in the spec alone.
+
+### [x] INFRA-18b · The launcher's download of VS Code gets the same deadline `S`
+**Why:** The second half of INFRA-18, split off while doing 18a. `src/test/runTest.ts` calls `runTests`, which downloads VS Code into
+`.vscode-test` when it is given no executable, through the same `downloadAndUnzipVSCode` and with no deadline of its own [read,
+`@vscode/test-electron`'s `runTest.js`]: in the gate of every iteration a download that keeps coming slowly, or an extraction that
+hangs, waits for the loop's own time limit, and in CI for the job's 30 minutes.
+**Done when:** `npm run test:ext` and the floor run fail with a message after the same stated time when the download has not
+finished, and the archive it staged is removed; a spec tries the deadline without a download and holds the launcher to the two
+statements that hand the download to it; README's tree lists the new module; a way to see that failure is described here.
+**Done:** this commit — `downloadVSCode` in `src/test/vscodeDownload.ts` (pure), with `downloadDeadlineMs`: ten minutes, the time a
+spec holds to the probe's. It does for the launcher what 18a's helper does for the probe. `src/test/runTest.ts` calls it before
+`runTests({ …, vscodeExecutablePath })`, so that `runTests`, which downloads with no deadline when it is given no executable,
+downloads nothing itself; VS Code is launched as before [read, `runTest.js`: the same options give the same arguments, profile,
+environment and handlers]. [executed 2026-11-30, macOS, VS Code 1.148.0, with throwaway edits that are removed again: `cachePath`
+pointed at an empty temporary folder, the deadline set to 8 s] The way to see the failure: the archive `vscode-test-<ms>.zip` grew
+to 79 MB in 8 s; at 8017 ms `[test:ext] Extension test run FAILED: Error: the download of VS Code did not finish within 8000 ms: …`,
+`npm run test:ext` exit 1, no archive left, the folder empty. With the cache as it is: `npm run test:ext` 55/55 and
+`npm run test:ext:floor` 55/55, both exit 0.
+`src/test/unit/vscodeDownload.test.ts` (6 specs): the four of 18a's, for this helper; that it states the time the probe does; and
+that the launcher's source holds the two statements. [executed] Red before the module existed; red again with the mutations of 18a's
+record, with `runTests(options)` in place of the two statements, and with the probe's deadline changed. The two helpers take the
+same options now (`{ tmp, deadline }`). `npm run check` exit 0 (506/506). CLAUDE.md: the row of `npm run test:ext` and the Layout.
+README: its tree and a sentence. CHANGELOG: Development. 265 raw lines, an `M` by rule 8's count; with 18a's, 475 in this one
+iteration, over rule 8's ~400: the item was built whole, and split into 18a and 18b for its commits.
+**Review:** one review, of both halves — see 18a. Its follow-ups are INFRA-20, INFRA-21 and INFRA-22.
+**Not verified:** nothing ran on Linux nor on Windows, and neither run was seen against an empty cache on the floor: the floor's
+launcher is this one with `--floor`, which chooses the version alone. The deadline was seen against a download that came at its usual
+speed.
 
 ### [x] INFRA-1 · Run the keybinding probe in CI, on Linux `S`
 **Why:** `scripts/test/keybinding.test.js` (P0-11a) has only run on macOS, yet the `key` half of the keybindings in
@@ -2656,6 +2889,41 @@ also names what is outside `src/` (`BACKLOG.md`, `scripts/`, `.github/`, `handof
 whether a spec should hold those is for that change to decide. A comment at the top of CLAUDE.md asks to keep it under 200 lines; the file has
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
 (needs human).
+
+### [ ] INFRA-20 · Two runs that download the same VS Code extract into one folder of the shared `.vscode-test` `M`
+**Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.
+@vscode/test-electron extracts into `cachePath/vscode-<platform>-<version>`, starts every attempt by removing that folder, and writes
+`is-complete` when its own extraction ends [read, its `download.js`]. The lanes share `.vscode-test` through a symlink
+(`scripts/lanes.sh`). Two runs that begin within a minute of a new release — a lane's `npm run test:ext`, another's probe — download
+it into that one folder: each removes what the other wrote, and the first to finish marks the folder complete while the other is
+still extracting into it, or removing it. The temporary folder has the same gap, smaller: the sweep of INFRA-18 removes every
+`vscode-test-<ms>.zip` that appeared in it since its own call began, another run's archive in progress among them, whose unzip then
+fails and is tried again.
+**Done when:** decided and built: the launcher and the probe hold a lock in the cache folder while one of them downloads and the
+others wait for it within their own deadline, or a download goes into a folder of the run's own and is moved into place once it is
+complete; two runs started together against an empty folder end with one complete install and neither fails; a spec tries the rule
+without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and tell their own archive from another run's.
+**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. A lock that a killed run
+leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
+`scripts/lanes.conf`.
+
+### [ ] INFRA-21 · An interrupt during a download leaves what it staged `S`
+**Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
+The probe's signal handler exits the process, so the library's own cleanup does not run, and the launcher has no handler at all
+while it downloads (`runTests` installs its Ctrl+C handlers for the test run alone), so `vscode-test-<ms>.zip`, up to 372 MB, stays
+in the temporary folder [read; not executed]. The Why of INFRA-18 said Ctrl+C had "nothing to clean up at that point": not so during
+a download.
+**Done when:** the probe removes the archive it staged when a signal ends it, as it removes its instances' profiles; the launcher
+does the same on SIGINT, SIGTERM and SIGHUP and then ends as it would have; CLAUDE.md says so for both; a way to see it — a download
+interrupted by hand — is described here. Needs its line in `scripts/lanes.conf`.
+
+### [ ] INFRA-22 · A way to see a download's deadline without editing the scripts — needs human `S`
+**Why:** Review of INFRA-18. The deadline is seen in the specs, against a download of the spec's own, or by throwaway edits: the
+cache folder pointed at an empty one and the deadline set by hand (INFRA-18a, INFRA-18b). So nothing of it has run on Linux or on
+Windows, and a human who wants to see it there edits two files first.
+**Done when:** a human decides whether the probe and the launcher take the deadline from an environment variable — one name for both,
+read where the two constants are. If so, they do, each with a spec, and CLAUDE.md names the variable and says what it is for; if
+not, this closes with that decision. Not in `scripts/lanes.conf` until then.
 
 ---
 

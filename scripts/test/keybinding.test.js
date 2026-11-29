@@ -15,16 +15,22 @@
 // it binds the key to nothing.
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing, and, with
-// the extension, each chord runs its command and Cmd+D / Ctrl+D is still VS Code's own Add Selection To Next Find Match.
-// VS Code gives an extension's chord priority over its own binding for the same first key, so a first key it binds
-// itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
+// the extension, each chord starts, each chord whose command the probe can see the effect of runs its command, and Cmd+D /
+// Ctrl+D is still VS Code's own Add Selection To Next Find Match. VS Code gives an extension's chord priority over its own
+// binding for the same first key, so a first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in
+// every editor while the extension is installed.
+//
+// A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
+// key runs the command, which may ask LeetCode, open a browser or write the clipboard, and the log would not say whether
+// it ran. The probe reports such a chord as skipped, never as passed, and fails a run in which it can see the effect of none.
 //
 // The wording of that log and VS Code's internal element names are not a stable interface: when
 // a new VS Code changes them, this fails (its controls, with an error message) — it never passes.
 //
-// A window that stops answering fails the probe after 30 s instead of hanging it. An interrupt (Ctrl+C, a kill) ends
-// the instances and removes their profiles, as a failed check does. src/test/unit/keybindingProbe.test.ts requires this
-// file to try both without a VS Code.
+// A window that stops answering fails the probe after 30 s instead of hanging it, and a download of VS Code that has not
+// finished after ten minutes (DOWNLOAD_DEADLINE). An interrupt (Ctrl+C, a kill) ends the instances and removes their
+// profiles, as a failed check does. src/test/unit/keybindingProbe.test.ts requires this file to try all three without a
+// VS Code.
 'use strict';
 const fs = require('fs');
 const net = require('net');
@@ -45,6 +51,13 @@ for (let code = 65; code < 91; code++) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // ms a DevTools call may take — as long as the slowest wait of the probe, for the file to show while the window starts.
 const DEADLINE = 30_000;
+// ms the download of VS Code may take, extracting included. @vscode/test-electron's own timeouts end a request, and a pause
+// between two bytes of a download, after 15 s, and a download that failed is tried twice more from its start: a download
+// that keeps coming slowly, or an extraction that hangs, has no end of its own. [executed 2026-11-30, macOS] The newest
+// release, 372 MB, came at about 10 MB/s on the line this was measured on: a line sixteen times slower makes it still.
+const DOWNLOAD_DEADLINE = 600_000;
+// What @vscode/test-electron names the archive it stages in the temporary folder while it downloads (its download.js).
+const STAGED_ARCHIVE = /^vscode-test-\d+\.zip$/;
 
 /** `promise` as it settled, or a rejection with `message` when it has not settled after `ms`. */
 function within(ms, message, promise) {
@@ -156,6 +169,26 @@ const FOCUS_EDITOR = `document.querySelector('.monaco-editor .native-edit-contex
 const CHORD_MESSAGE = `document.body.innerText.includes('Waiting for second key of chord')`; // the status bar
 const QUICK_INPUT_OPEN = `[...document.querySelectorAll('.quick-input-widget')].some((w) => w.getBoundingClientRect().height > 0)`;
 
+/**
+ * What the probe can see of a command, to tell that its chord ran it: `seen`, an expression of the workbench page that is
+ * true while the command shows what it does, and `what` that is. The two list commands open the QuickPick. A command
+ * missing here is not judged: its chord is not pressed to the end.
+ */
+const SHOWN = {
+  'leetcode.fetchProblem': { seen: QUICK_INPUT_OPEN, what: 'its QuickPick' },
+  'leetcode.newProblemFile': { seen: QUICK_INPUT_OPEN, what: 'its QuickPick' },
+};
+
+/**
+ * The keys of a chord the probe presses with the extension. All of them for a command of SHOWN, whose effect it waits for
+ * on the last. The first key alone for any other command: the last runs the command, which may ask LeetCode, open a
+ * browser or write the clipboard, and VS Code's log would not say whether it ran; a key before it would complete a
+ * shorter chord that starts the same way. Such a chord is reported as skipped, not passed.
+ */
+function pressedKeys(command, keys) {
+  return SHOWN[command] ? keys : keys.slice(0, 1);
+}
+
 /** The chords package.json contributes, as VS Code reads them here: 'cmd+d cmd+l' → { command, keys: [['cmd', 'd'], ['cmd', 'l']] }. */
 function contributedChords() {
   const { keybindings } = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).contributes;
@@ -211,6 +244,42 @@ async function removeProfile(dir, delays = [0, 500, 2000]) {
   }
   console.error(`left the temporary profile at ${dir} (${error.message}): remove it by hand`);
   return false;
+}
+
+/**
+ * `download()` — @vscode/test-electron's `downloadAndUnzipVSCode` — under a deadline, which the library gives the call none
+ * of as a whole. When the call did not finish — past the deadline, or by its own failure — the archive it staged in `tmp`
+ * since it began is removed: a removal that fails is named, and the download's error is thrown all the same.
+ *
+ * Past the deadline the call goes on in this process until it exits, which the probe does once it has reported. Left to it is
+ * a folder it was extracting into under the cache folder. Another run may be extracting the same version into that folder at
+ * the time — the lanes share `.vscode-test` — and what would be removed under that run it would go on marking complete,
+ * with files missing. Without that mark, `is-complete`, the library never uses a folder, and it removes one before it
+ * downloads into it again.
+ */
+async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD_DEADLINE } = {}) {
+  const names = () => {
+    try {
+      return fs.readdirSync(tmp);
+    } catch {
+      return [];
+    }
+  };
+  const before = names();
+  try {
+    return await within(deadline, `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. The archive it staged is removed; a folder it was extracting into under .vscode-test stays until the next download removes it. Run npm run test:ext in a terminal, which shows how far the download comes, or raise DOWNLOAD_DEADLINE in this script`, download());
+  } catch (error) {
+    for (const name of names()) {
+      if (!before.includes(name) && STAGED_ARCHIVE.test(name)) {
+        try {
+          fs.rmSync(path.join(tmp, name), { force: true });
+        } catch {
+          console.error(`left ${path.join(tmp, name)}: remove it by hand`);
+        }
+      }
+    }
+    throw error;
+  }
 }
 
 // Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
@@ -344,11 +413,11 @@ async function launch(executable, version, extension) {
     },
     /**
      * Presses one key (["cmd", "d"]) in the editor and reports what VS Code did with it. Escape then leaves chord mode
-     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `list` set, the key's
-     * command is expected to open a QuickPick, and the probe waits for it: the command's first run is an extension's
-     * first activation, which a slow machine takes longer than the pause below.
+     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `until` set, an
+     * expression that is true once the key's command has shown what it does, the probe waits for it and reports it as
+     * `shown`: the command's first run is an extension's first activation, which a slow machine takes longer than the pause below.
      */
-    async resolve(parts, { stay = false, list = false } = {}) {
+    async resolve(parts, { stay = false, until } = {}) {
       const label = parts.join('+');
       await evaluate(FOCUS_EDITOR);
       const before = cdp.consoleLines().length;
@@ -358,10 +427,11 @@ async function launch(executable, version, extension) {
       await sleep(400); // the status bar and the command's own widget follow
       // So can the line that names the command, in a message of VS Code's own: the log is read again before it is judged.
       Object.assign(logged ?? {}, lines());
-      if (list) {
-        await waitFor(() => evaluate(QUICK_INPUT_OPEN), 5000);
+      if (until) {
+        await waitFor(() => evaluate(until), 5000);
       }
-      const shown = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, quickInputOpen: ${QUICK_INPUT_OPEN} })`);
+      // `shown`: whether `until` is true now; null when nothing was waited for.
+      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'} })`);
       if (!stay) {
         await app.press(['escape']);
         await sleep(400);
@@ -369,7 +439,7 @@ async function launch(executable, version, extension) {
       if (!logged) {
         throw new Error(`VS Code ${version} logged no keybinding resolution for "${label}": its troubleshooting log has changed.\n${cdp.consoleLines().slice(before).join('\n')}`);
       }
-      return { label, ...logged, ...shown };
+      return { label, ...logged, ...seen };
     },
     close: instance.close,
   };
@@ -393,11 +463,11 @@ async function main() {
   if (missing) {
     throw new Error(`${path.relative(REPO, missing)} is missing: the run with the extension would measure its keybindings without it. Compile first (npm run compile)`);
   }
-  const executable = await downloadAndUnzipVSCode({
+  const executable = await downloadVSCode(() => downloadAndUnzipVSCode({
     extensionDevelopmentPath: REPO,
     cachePath: path.join(REPO, '.vscode-test'), // where `npm run test:ext` keeps it; the default depends on the cwd
     reporter: { report() {}, error: (error) => console.error(error) },
-  });
+  }));
   const version = /vscode-[a-z0-9-]+-(\d+\.\d+\.\d+)/.exec(executable)?.[1] ?? 'unknown version';
   console.log(`VS Code ${version} on ${process.platform}: what a focused text editor does with a key`);
   let failures = 0;
@@ -428,28 +498,39 @@ async function main() {
   }
 
   app = await launch(executable, version, REPO);
+  let skipped = 0; // chords not pressed to the end: the probe cannot see what their commands show
   try {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`);
+    // A chord skipped is not failed, so a run in which every chord is would pass on first keys alone.
+    const judged = chords.filter(({ command, keys }) => pressedKeys(command, keys).length === keys.length).length;
+    check(judged > 0, 'with the extension: at least one chord is pressed to the end', judged ? `the probe sees what the command of ${judged} of ${chords.length} chords shows` : 'the probe sees what the command of none shows: without this check the run would pass on first keys alone. Add what a command shows to SHOWN in this script');
     for (const { command, keys } of chords) {
       const label = keys.map((key) => key.join('+')).join(' ');
+      const shown = SHOWN[command];
+      const pressed = pressedKeys(command, keys);
       const results = [];
-      for (const [index, key] of keys.entries()) {
-        const runs = index === keys.length - 1; // the key that runs the command, and opens the list
-        results.push(await app.resolve(key, { stay: !runs, list: runs }));
+      for (const [index, key] of pressed.entries()) {
+        const lastKey = index === pressed.length - 1; // for a chord pressed to the end, the key that runs the command
+        results.push(await app.resolve(key, { stay: !lastKey, until: lastKey ? shown?.seen : undefined }));
       }
       const first = results[0];
-      const last = results[results.length - 1];
       check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}, and the status bar says so`);
+      if (!shown) {
+        skipped += 1;
+        console.log(`SKIP  with the extension: ${label}, the chord for ${command} — only its first key is pressed: the probe cannot see what that command shows, and the log would not say whether it ran`);
+        continue;
+      }
+      const last = results[results.length - 1];
       // VS Code writes "Invoking command" before it runs the command, as it does for an extension that fails to activate:
-      // only the list the command opens shows that this build's did.
-      check(last.invoked === command && last.quickInputOpen, `with the extension: ${label} runs ${command}`, `${outcome(last)}${last.quickInputOpen ? ', and its QuickPick is open' : ', but its QuickPick is not open: the build in out/ is stale, the extension did not activate, or the command shows no list'}`);
+      // only what the command shows tells that this build's did.
+      check(last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, `${outcome(last)}${last.shown ? `, and ${shown.what} is open` : `, but the probe does not see ${shown.what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it`}`);
     }
   } finally {
     await app.close();
   }
-  console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
+  console.log(`${failures ? `${failures} check(s) failed` : 'all checks passed'}${skipped ? `; ${skipped} chord(s) not pressed to the end` : ''}`);
   return failures;
 }
 
@@ -491,5 +572,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, resolution, removeProfile };
+  module.exports = { waitFor, connect, resolution, removeProfile, SHOWN, pressedKeys, downloadVSCode };
 }

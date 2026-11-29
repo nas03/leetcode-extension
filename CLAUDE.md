@@ -18,18 +18,18 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
 | `npm run lint` | ESLint 10 flat config. Exit 0. |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
-| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
+| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. The download has a deadline of ten minutes, the floor run's too (`src/test/vscodeDownload.ts`): past it the run fails with a message and the archive it staged is removed. |
 | `npm run test:ext:floor` | The same extension tests on the oldest VS Code `package.json` declares (`engines.vscode`, read from it at run time; 1.74.0 today): `node ./out/test/runTest.js --floor`. Opt-in, outside `npm run check`: a second download (118 MB for 1.74.0) into `.vscode-test/`. Its result so far: BACKLOG P2-5. |
 | `npx vsce ls` | Files that would ship in the VSIX; `--no-dependencies` lists the project's own files alone. |
 | `npm run package` | Build a `.vsix` locally (allowed); `-- --out "$TMPDIR/x.vsix"` leaves none in the worktree, which nothing allowlisted cleans. `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
-| `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reads from VS Code's own keybinding log what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. It exits 1 when a check fails, controls included — e.g. when VS Code binds a chord's first key itself, when a chord does not run its command, or when, with the extension, `cmd+d` / `ctrl+d` is no longer Add Selection To Next Find Match. It needs Node 22 or later (a global `WebSocket`), refuses a missing `out/extension.js`, fails after 30 s when a window stops answering instead of hanging, and on Ctrl+C ends its instances and removes their profiles; with the extension a chord's command counts as run only when its QuickPick opens. Not part of `npm run check`; CI runs it after the extension tests, the only run it gets on Linux; `src/test/unit/keybindingProbe.test.ts` tries its deadlines and refusals without a VS Code. |
+| `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reads from VS Code's own keybinding log what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. It exits 1 when a check fails, controls included — e.g. when VS Code binds a chord's first key itself, when a chord it judges does not run its command, or when, with the extension, `cmd+d` / `ctrl+d` is no longer Add Selection To Next Find Match. It needs Node 22 or later (a global `WebSocket`), refuses a missing `out/extension.js`, fails after 30 s when a window stops answering instead of hanging and after ten minutes when VS Code's download has not finished (`DOWNLOAD_DEADLINE`; the archive it staged is removed), and on Ctrl+C ends its instances and removes their profiles; with the extension a chord counts as run only when the probe sees what its command shows — a QuickPick, for the two list commands (`SHOWN` in the script). A chord for any other command gets no further than its first key — its last key runs a command that may ask LeetCode, open a browser or write the clipboard — and is reported as `SKIP`, never `PASS`; a run that judges no chord fails. Not part of `npm run check`; CI runs it after the extension tests, the only run it gets on Linux; `src/test/unit/keybindingProbe.test.ts` tries its deadlines, its download's included, and its refusals without a VS Code, and holds `SHOWN` to the two commands the manifest contributes. |
 | `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`, then `xvfb-run -a node scripts/test/keybinding.test.js` (the keybinding probe, which reuses the VS Code build in `.vscode-test/`); caches `.vscode-test/`; a job gives up after 30 minutes, and a newer push to the same ref cancels the run in progress. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally, and every workflow file for a job timeout and for the npm scripts it calls. |
 
 ## Layout
 
 ```
-src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`
+src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`; globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "Fetch LeetCode Problem", which New Problem File shows too;
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then fetchAndInsert
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
@@ -50,11 +50,12 @@ src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem F
                         folder, the disk, the editor, VS Code's progress and messages; list, folder, progress, messages injectable
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
-                        (pure; P0-10a; `searchProblems` does not use it yet — the crawler imports its `ListedProblem` type)
+                        (pure; P0-10a; `searchProblems` uses it for a number alone (P0-10d), not yet for a title (P0-10e))
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, searchProblems and fetchProblemList
                         (each through the seam), 5-min in-memory caches; `keepExamples` and `showHeader`, readers of
                         `leetcode.keepExamples` and `leetcode.showHeader` given at construction, are read at every fetch and
-                        key the problem cache; fetchProblemList asks the whole problem list in pages of 100, one after the other (P0-10b; nothing uses it yet)
+                        key the problem cache; fetchProblemList
+                        asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
@@ -69,6 +70,8 @@ src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the old
 src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest
                         stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
                         for it (pure)
+src/test/vscodeDownload.ts  downloadVSCode: the launcher's download of VS Code under a deadline — ten minutes, as the
+                        keybinding probe's — and the archive it staged removed when it did not finish (pure; INFRA-18b)
 .github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
 .github/dependabot.yml  Dependabot, weekly (P2-6): the actions of ci.yml and the devDependencies — minor and patch
                         updates grouped, each major version a pull request of its own; runtime dependencies, and what
@@ -83,8 +86,8 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 ## Data flow
 
-QuickPick input → debounce → `searchProblems(query)` (`parseSearchQuery`: numeric prefix →
-`problemsetQuestionList` windows; text → `searchKeywords`) → user picks → `fetchAndInsert` →
+QuickPick input → debounce → `searchProblems(query)` (`parseSearchQuery`: a number alone → the problem list that
+`fetchProblemList` keeps, searched in memory by `searchProblemList`; a title or "number. title" → `searchKeywords`) → user picks → `fetchAndInsert` →
 `fetchProblem(id, title, slug)` → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` →

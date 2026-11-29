@@ -1,6 +1,6 @@
 // The search over a list of problems that is in memory already — every problem LeetCode lists, fetched once (BACKLOG
-// P0-10): nothing is asked per search. `searchProblems` does not use it yet (P0-10d, P0-10e). Pure: no I/O, no `vscode`
-// import. `LeetCodeProblemInfo` is a type-only import, erased when compiled.
+// P0-10): nothing is asked per search. `searchProblems` uses it for a number alone (P0-10d); for a title it still asks
+// LeetCode (P0-10e). Pure: no I/O, no `vscode` import. `LeetCodeProblemInfo` is a type-only import, erased when compiled.
 import type { LeetCodeProblemInfo } from '../leetcodeCrawler';
 import { parseSearchQuery } from './query';
 
