@@ -30,6 +30,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the
   compiler rejects APIs that older VS Code lacks. A unit test, `src/test/unit/manifest.test.ts`, checks the types range,
   the absent `activationEvents` and the two ignore files. No change to the extension's behaviour.
+- The README now says what the code does. It said the problem is inserted "at cursor position" (it is inserted at
+  the top of the file), and its demo was hand-written with Markdown bullets and a numbered list where the
+  extension emits `•` bullets; the demo is now the text the extension builds. The README also says how many
+  problems a search lists and how long answers are cached, and sends contributors to `BACKLOG.md` instead of a
+  four-line list of ideas. A unit test, `src/test/unit/readme.test.ts`, holds the README to `package.json`, to the
+  error messages the code raises and to the demo's text.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

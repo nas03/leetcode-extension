@@ -77,7 +77,12 @@ snippet)` → `editor.edit` insert at (0,0).
 - `fetchProblem` and `searchProblems` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
-- User-facing strings and settings go through `package.json` `contributes`; document them in README.
+- User-facing **contributions** — command titles, keybindings, settings — go through `package.json` `contributes`; settings
+  are documented in README. **Runtime messages** are string literals in the TypeScript module that raises them, not
+  localized: `contributes` has no place for them, and the modules that raise LeetCode's errors stay free of `vscode`.
+  A spec states each `LeetCodeError` message and README Troubleshooting lists them, so a changed message updates its
+  spec and the README in the same commit. `src/test/unit/readme.test.ts` checks one direction: every message its
+  Troubleshooting table names occurs in the code. That a new message gets its README row is for review to check.
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 
 ## Testing
@@ -112,6 +117,15 @@ snippet)` → `editor.edit` insert at (0,0).
   old chord from `key`; the same entry with the chord only in `mac` did not take effect. Keybindings are invisible to the
   extension API and to unit tests — only `scripts/test/keybinding.test.js` checks them.
 - `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space).
+- `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
+  shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
+  Contributing section must link `BACKLOG.md`, every piece of an error message its Troubleshooting table names must
+  occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts` — extend that list when messages
+  move), and its two `python` blocks must be the text the extension builds for its fixtures: `formatProblemContent` for
+  Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected text. A change to what
+  `htmlToText`, `removeExamples*` or `formatProblemContent` returns, or to an error message, turns `npm run check` red
+  until README shows the new text — budget a few README lines for it. The spec reads the README with CRLF and
+  trailing whitespace normalized, since a reader sees neither.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

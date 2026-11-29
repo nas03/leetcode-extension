@@ -16,7 +16,6 @@
     </a>
   </p>
   <p align="center">
-    <a href="#installation">Installation</a> •
     <a href="#features">Features</a> •
     <a href="#usage">Usage</a> •
     <a href="#demo">Demo</a> •
@@ -32,12 +31,12 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 
 | Feature | Description |
 |---------|-------------|
-| 🔍 **Smart Autocomplete** | Type a number prefix and see all matching problems (e.g., "8" → 8, 80, 81, 82...) |
+| 🔍 **Smart Autocomplete** | Type the start of a problem number and see its matches, lowest number first (e.g., "8" → 8, 80, 81, 82, ...). At most 10 problems are listed, so type more digits to narrow it down |
 | 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings |
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
-| 🌳 **Auto-Uncomment Classes** | `TreeNode`, `ListNode`, etc. are automatically uncommented and ready to use |
+| 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | 🎯 **Prefix Search** | Search by problem number, title, or "number. title" format |
-| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API with 5-minute caching for instant repeated searches |
+| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; a search you repeat while the list is open is answered from a 5-minute cache |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections |
 
 ## 🚀 Usage
@@ -72,66 +71,78 @@ add the line for your platform (only the Mac line was measured):
 ### Quick Start
 
 1. **Open any file** in Cursor/VS Code (preferably a `.py` file)
-2. **Press the shortcut** or open Command Palette (`Cmd+Shift+P`)
+2. **Press the shortcut** or open Command Palette (`Cmd+Shift+P` on Mac, `Ctrl+Shift+P` on Windows/Linux)
 3. **Run**: `Fetch LeetCode Problem`
 4. **Search** for a problem using any of these formats:
    - By number: `841`
-   - By prefix: `8` (shows 8, 80, 81, 82, ..., 800, 801, ...)
+   - By number prefix: `8` (8, 80, 81, 82, ..., the lowest numbers first)
    - By title: `Two Sum`
    - Combined: `1. Two Sum`
-5. **Select** from the autocomplete dropdown
+5. **Select** from the list
 6. **Done!** The problem is inserted at the top of your file
 
 ### Search Examples
 
 | Input | Results |
 |-------|---------|
-| `1` | Problem 0001, 0010, 0011, 0012, ..., 0100, 0101, ... |
-| `84` | Problem 0084, 0840, 0841, 0842, ... |
 | `841` | Problem 0841 |
-| `Two Sum` | Problems with "Two Sum" in the title |
-| `841. Keys` | Problem 841 (if title matches) |
+| `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
+| `Two Sum` | Problems LeetCode's search finds for the words "Two" and "Sum"; either word on its own can match |
+| `841. Keys` | Of the problems LeetCode's search finds for "Keys", those whose number starts with 841; when there are none, the problems it found for "Keys", whatever their number |
+
+The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
+what you typed.
 
 ## 📸 Demo
 
-After fetching problem **450. Delete Node in a BST**, your file will contain:
+After fetching problem **1. Two Sum**, the top of your file starts like this. The block is the text the extension
+builds for the Two Sum answer `src/test/unit/fixtures.ts` keeps (written to mirror LeetCode's markup, not captured
+from it); a unit test compares it with the code, so it shows the extension's real formatting:
 
 ```python
 """
-Delete Node in a BST
-LeetCode 450 - Difficulty: Medium
+Two Sum
+LeetCode 1 - Difficulty: Easy
 
-Given a root node reference of a BST and a key, delete the node with the given key in the BST.
-Return the root node reference (possibly updated) of the BST.
+Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.
 
-Basically, the deletion can be divided into two stages:
-1. Search for a node to remove.
-2. If the node is found, delete the node.
+You may assume that each input would have exactly one solution, and you may not use the same element twice.
+
+You can return the answer in any order.
 
 Constraints:
-- The number of nodes in the tree is in the range [0, 10^4].
-- -10^5 <= Node.val <= 10^5
-- Each node has a unique value.
-- 'root' is a valid binary search tree.
-- -10^5 <= key <= 10^5
+
+• '2 <= nums.length <= 10^4'
+
+• '-10^9 <= nums[i] <= 10^9'
+
+• Only one valid answer exists.
+
+Follow-up: Can you come up with an algorithm that is less than 'O(n^2)' time complexity?
 """
 
+class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+
+```
+
+For tree and linked-list problems, LeetCode's starter code also carries a class definition, as comments; the
+extension uncomments it:
+
+```python
 # Definition for a binary tree node.
 class TreeNode:
     def __init__(self, val=0, left=None, right=None):
         self.val = val
         self.left = left
         self.right = right
-
-class Solution:
-    def deleteNode(self, root: Optional[TreeNode], key: int) -> Optional[TreeNode]:
-        
 ```
 
 ### ✨ Key Features Shown:
-- **Clean docstring**: Problem description without verbose examples
-- **Auto-uncommented `TreeNode`**: Class definition is ready to use (not commented out!)
-- **Parameters marked**: `'root'` is quoted for clarity
+- **Clean docstring**: The description as a docstring, without the Examples section
+- **Plain text, not Markdown**: list items as `•` bullets, inline code in quotes (`'nums'`), superscripts as `^`
+- **Starter code**: LeetCode's Python3 template follows the docstring; for trees and linked lists its class
+  definition is uncommented
 
 ## 🎯 Why This Extension?
 
@@ -139,7 +150,7 @@ class Solution:
 1. Open LeetCode website
 2. Find the problem
 3. Copy the description
-4. Format it as comments
+4. Format it as a docstring
 5. Copy the starter code
 6. Paste everything into your editor
 7. **Time: 2-3 minutes per problem**
@@ -159,7 +170,7 @@ Perfect for:
 ```
 ┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
 │   User Input    │ ──▶ │  LeetCode API    │ ──▶ │  Format &       │
-│   "841"         │     │  (GraphQL)       │     │  Insert         │
+│   "8"           │     │  (GraphQL)       │     │  Insert         │
 └─────────────────┘     └──────────────────┘     └─────────────────┘
          │                       │                        │
          ▼                       ▼                        ▼
@@ -172,7 +183,7 @@ Perfect for:
 2. **Smart Search**: Scans LeetCode's problem database with intelligent pagination
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
 4. **Clean & Format**: Removes examples, converts HTML to clean text
-5. **Insert**: Places formatted docstring + code at cursor position
+5. **Insert**: Places the docstring and the starter code at the top of the active file, before its first line
 
 ## 🛠️ Development
 
@@ -180,13 +191,13 @@ Perfect for:
 
 ```
 leetcode-extension/
-├── src/
-│   ├── extension.ts        # Extension entry point & UI logic
-│   └── leetcodeCrawler.ts  # LeetCode API integration
+├── src/                    # TypeScript: the command, the search and fetch, the HTTP request,
+│                           # pure text modules, and the tests (see "Layout" in CLAUDE.md)
 ├── out/                    # Compiled JavaScript
 ├── package.json            # Extension manifest
 ├── tsconfig.json           # TypeScript configuration
 ├── CHANGELOG.md            # Version history
+├── BACKLOG.md              # What to do next
 ├── LICENSE                 # MIT License
 └── README.md               # You are here!
 ```
@@ -194,8 +205,8 @@ leetcode-extension/
 ### Building
 
 ```bash
-# Install dependencies
-npm install
+# Install dependencies (exactly the versions in package-lock.json)
+npm ci
 
 # Compile TypeScript
 npm run compile
@@ -220,6 +231,10 @@ npm test            # Unit tests (Vitest), no network
 npm run test:ext    # Extension tests inside a downloaded VS Code (~370 MB on first run)
 npm run check       # Compile + lint + unit tests
 ```
+
+`npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
+reads this README: it checks it against `package.json`, its error messages against the code, and the demo above
+against the text the extension builds.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
@@ -256,9 +271,9 @@ The error message names the cause. A failed search reports it too, instead of sh
 <details>
 <summary><strong>Autocomplete is slow</strong></summary>
 
-- The extension needs to fetch problem lists from LeetCode
-- First search may take 1-2 seconds
-- Subsequent searches are faster
+- A search starts 300 ms after you stop typing, then asks LeetCode: a few requests in a row for a number, one for a title
+- A search by title is the slowest; it can take a few seconds
+- Repeating a search while the list is open needs no request to LeetCode (the answer is kept for 5 minutes)
 
 </details>
 
@@ -268,7 +283,7 @@ The error message names the cause. A failed search reports it too, instead of sh
 - Check your internet connection
 - LeetCode API may be temporarily unavailable
 - Try again in a few minutes
-- A search that fails reports the cause (`Search error: Could not reach LeetCode …`) instead of showing no problems
+- A search that fails reports the cause (`Search error: Could not reach LeetCode …`) instead of only showing no problems
 
 </details>
 
@@ -277,17 +292,14 @@ The error message names the cause. A failed search reports it too, instead of sh
 Contributions are welcome! Here's how:
 
 1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Commit changes: `git commit -m 'Add amazing feature'`
-4. Push to branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request
-
-### Ideas for Contributions
-
-- [ ] Support for other languages (Java, C++, JavaScript, etc.)
-- [ ] Problem difficulty filtering
-- [ ] Favorites/bookmarks
-- [ ] Solution templates
+2. Pick an open item in [`BACKLOG.md`](BACKLOG.md), the roadmap: every planned change is an item there, in priority
+   order, with why it matters and when it is done. For something that is not listed yet, open an issue first
+3. Create a feature branch: `git checkout -b feature/amazing-feature`
+4. Make the change with its tests and run `npm run check`: it must pass. A change users can see gets a line under
+   `Unreleased` in `CHANGELOG.md`
+5. Commit changes: `git commit -m 'Add amazing feature'`
+6. Push to branch: `git push origin feature/amazing-feature`
+7. Open a Pull Request
 
 ## 📄 License
 

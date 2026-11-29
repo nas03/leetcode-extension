@@ -484,8 +484,10 @@ the run, as `npm run test:ext` keeps them out with a profile of its own; extensi
 (the reviewer's reading of VS Code, not measured here); the window still uses the developer's profile and settings. The tests path is
 the directory `runTest.ts` passes. Expected:
 `tsc` runs, a window opens, the Debug Console shows `4 passing`, the window closes.
+Once the configuration is in, the README's "Testing Locally" names both configurations and says which one `F5` starts; P0-12b left that
+for then, because the README cannot name a configuration that does not exist yet.
 
-### [ ] P0-12b · README true to the code; the rule on user-facing strings `S`
+### [x] P0-12b · README true to the code; the rule on user-facing strings `S`
 **Why:** Second slice of the former P0-12. README claims "insert at cursor" (the code inserts at the top), its demo shows `-`
 bullets and numbers while the code emits `•`; "Ideas for Contributions" is the only roadmap. Messages are hardcoded in
 TypeScript although CLAUDE.md routes user-facing strings through `contributes` (review of P0-4b): adopt that rule or drop it.
@@ -494,6 +496,49 @@ says what the code does, or the code follows it.
 **Notes:** P0-11b already made the README name one default shortcut (the table and the line that still showed `Cmd+L Cmd+E`).
 From the review of P0-12a: once the "Extension Tests" launch config exists (needs human, P0-12a), "Testing Locally" in the README
 names both configurations and says which one `F5` starts.
+**Done:** this commit — resumed from a stopped iteration's dirty tree. The README says what the code does. The problem is inserted "at the
+top of the active file, before its first line" (it said "at cursor position"). The demo is the text `formatProblemContent` builds for the Two
+Sum fixture, then the `TreeNode` definition `uncommentClassDefinitions` writes for `treeSnippet` (it was hand-written: `-` bullets and a
+numbered list where the code emits `•`), and it says that the fixture mirrors LeetCode's markup instead of being a capture. The search rows no
+longer promise "all matching problems" and "5-minute caching for instant repeated searches": at most 10 problems, lowest number first; the cache
+lives as long as the QuickPick (a crawler is made per invocation — P0-9); the words of a title are matched one at a time (P0-10's Why,
+[executed]) and "841. Keys" falls back to the title matches when no number matches — the first from P0-10's Why, the second read from
+`searchProblems`; neither was measured here. Also gone: the nav link to "Installation" (the README has no such section), `npm install`
+(now `npm ci`), the two-file project tree (it defers to CLAUDE.md's Layout; listing every source file is P2-11, which `autonomy` holds in
+lane core's inbox and assigns to this lane — it is not in this branch yet) and "Ideas for Contributions" (four items; `BACKLOG.md` is the
+roadmap now).
+CLAUDE.md's rule on user-facing strings says what the code does: contributions go through `contributes`, runtime messages are string literals in
+the module that raises them, and a spec plus README Troubleshooting state each `LeetCodeError` message (checked: each is asserted in
+`leetcodeApi.test.ts` or `leetcodeCrawler.network.test.ts`). `src/test/unit/readme.test.ts` (8 specs) holds the README to that, offline: every
+`npm` script it names exists (`npm test` included; `npm ci` is npm's own command), its shortcut table shows each contributed chord, it
+names each command title and the VS Code floor, its Contributing section links `BACKLOG.md`, the 16 message pieces of its Troubleshooting table occur in the module that raises them, and its two
+`python` blocks are the text the code builds for the fixtures. Each assertion was seen red: the five simple ones by mutating the README
+(`npm run chek`, `Option+Cmd+K Cmd+L` in the table, the title misspelt in both places it occurs, `VS Code 1.75+`, `BACKLOG.MD`); the other
+three by the mutations the stopped run left behind (`r"""`, `self.right = None`, `Could not reach LeetCode quickly`), reverted here.
+Decision: the stopped run's transitional exception in the demo spec (README `"""` allowed where the code emits `r"""`) is dropped, not repaired —
+it failed that very case (with the opener in `src/text/python.ts` set to `r"""`: `expected '"""…' to be 'r"""…'`), and it guards a merge that
+stops for a conflict anyway (below). `npm run check` exit 0 (0 errors / 2 warnings, 143/143), `npm run test:ext` 4/4, `npx vsce ls` = the 11
+project files + the axios tree, no test file (2026-11-29).
+**Needs human (one conflict at the next sync):** `autonomy` moved on while this lane was stopped. It holds P0-6 (`6e9cd1b`), which changed the
+old demo's first line to `r"""` and added a paragraph under the demo, and `scripts/lanes.sh` merges `autonomy` into this lane before the next
+round: expect it to stop on a conflict in `README.md`. Keep this lane's demo and "Key Features Shown", give the demo's first line P0-6's `r"""`
+(the code emits it from then on; the rest of the block does not change, because P0-6's `docstringText` only backs up runs of double
+quotes and the Two Sum text has none — read from `git show 6e9cd1b -- src/text/python.ts`) and keep P0-6's paragraph ("The docstring is a
+raw string …") right under the first code block; left as `"""`, the demo spec fails and prints the expected text. The other files of this change merge cleanly by inspection of `git diff HEAD autonomy`
+(CHANGELOG.md, CLAUDE.md and this file change disjoint lines); `git merge` is not in the allowlist of `.claude/settings.json` and
+`scripts/lanes.sh` owns the merge, so the loop did not attempt it.
+**Review (loop-reviewer): APPROVE, no must-fix; its five should-fix findings are taken.** (1) CLAUDE.md's rule said the spec "checks the
+README half" of "README Troubleshooting lists them": the spec ran one way only (README → code), so the rule says so now, and the other way
+is INFRA-8. (2) The project-tree line pointed at P2-11 as if this branch held it (see above). (3) The "How It Works" diagram still paired
+the input "841" with "Prefix Match 8, 80, 81...": it reads "8" now. (4) The message spec read the backticked spans of all three table
+columns, although its comment said the first: it reads the first column now, so prose in "What to do" cannot fail it. (5) The script spec
+skipped `npm test`. Seen for both: a stray code span in the third column of a row left the message spec green; a wrong first-column piece
+(`LeetCode answered the query`) and `npm tast` read red — the latter as `npm tast: … to have property "tast"`.
+Taken from its follow-ups: `lines()` normalizes trailing whitespace on every line, as it did CRLF and whitespace-only lines (`Two Sum   `
+left the demo spec green); "instead of only showing no problems", since the list is emptied next to the error toast; INFRA-7's list grew by
+the "How It Works" steps and Quick Start step 4. Left as is: the README's pointer to CLAUDE.md's Layout is dead on the Marketplace page
+(CLAUDE.md does not ship) — the Development section is for contributors, who have the repository, and P2-11 rewrites that block. The
+reviewer could not verify from the tree that every assertion was seen red: the runs are this iteration's (above).
 
 ---
 
@@ -729,6 +774,24 @@ is the same before and after); `npm ci`, `npm run check` and `npm run test:ext` 
 **Notes:** First find out why they are missing (which tool wrote them — `handoff/toolchain/` holds the P0-1 recipe) and which npm
 command completes them (`npm install --package-lock-only` is the candidate). The rewrite is npm-written churn in tabs: how rule 8
 counts it is still open (P0-1 and P0-4a asked).
+
+### [ ] INFRA-7 · README's search text follows P0-9 and P0-10 `S`
+**Why:** P0-12b made the README describe the search as it is today, where it was wrong before: at most 10 results, lowest number first; the words
+of a title matched one at a time; "841. Keys" falling back to the title matches; 300 ms after the last keystroke; a cache that lives as long as
+the QuickPick. P0-9 (one crawler per activation, so the cache outlives the list; search errors shown as a list item or a message) and P0-10 (a
+local search over one cached list) change each of those facts, and no spec sees it: `src/test/unit/readme.test.ts` checks scripts, shortcuts,
+the command title, the VS Code floor, error messages and the demo, not the search.
+**Done when:** once P0-9 and P0-10 are `[x]` on `autonomy`, the "Smart Autocomplete" and "Fast & Cached" rows, "Search Examples", the
+"How It Works" steps, Quick Start step 4, the "Autocomplete is slow" and "Network errors" sections and the Troubleshooting intro say what the
+search does then — or those items updated them in their own commits, and this item only checks and closes.
+
+### [ ] INFRA-8 · Troubleshooting: no spec checks that a new error message gets its README row `S`
+**Why:** Review of P0-12b. `src/test/unit/readme.test.ts` checks one way: every message piece its Troubleshooting table names occurs in the
+code. A new `LeetCodeError` message without a README row keeps the gate green, although CLAUDE.md asks for the row in the same commit; today
+only a review sees it.
+**Done when:** a spec derives the messages from the sources — every `new LeetCodeError(` in `src/leetcodeApi.ts` and `src/leetcodeCrawler.ts`,
+the one whose message is a ternary included — and fails when one of them has no row in the table; a message without a row is seen red; CLAUDE.md's
+rule then says the spec checks both ways. Keep it simple enough that a message built by a helper cannot fail it for good.
 
 ---
 
