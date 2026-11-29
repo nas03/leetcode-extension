@@ -743,17 +743,210 @@ share the list of `pickAndFetchProblem`, it inherits (1): without an editor the 
 writes a new file does not need. P1-9e's Notes say `readme.test.ts` should read `src/problemFile.ts` too — the list has three
 modules now.
 
-### [ ] P0-10 · Exact search from a cached full problem list `M`
-**Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:374`); hard ceiling
-`prefixNum * multiplier <= 4000` (:364) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt`
-→ NaN for non-numeric ids (unstable sort); `3Sum` parsed as number 3 + "Sum" [read] — since P0-5c in `parseSearchQuery`
-(`src/search/query.ts`), pinned there as a `KNOWN QUIRK`; `searchKeywords` is token-OR, relevance-ranked and slow (~5 s).
-Repro: `handoff/repro/correctness/pagination.js`.
-**Done when:** the full list (id, title, slug, difficulty, paidOnly) is fetched in pages of 100, stored in `globalState`,
-refreshed at most daily or on a "Refresh problem list" command; search is local (id prefix, title substring, `3Sum`
-works, non-numeric ids sort last); the 4000 ceiling and offset windows are gone. Tests with a fake transport.
-**Notes:** `parseSearchQuery` moved unchanged out of the crawler (P0-5c) and keeps a second branch that cannot run: a
-query of digits only already matches the first pattern. Delete it here, whether the parser survives or not.
+<!-- P0-10 was split in place on 2026-11-29 into six ordered slices: 10a (the search over a list, pure, and the parser), -->
+<!-- 10b (the full list, in pages), 10c (kept in `globalState`, refreshed once a day), 10d (a number search over that list), -->
+<!-- 10e (a title search over it), then 10f (the command "Refresh problem list"). The store comes before the searches that -->
+<!-- use the list, so that no commit between the slices makes every activation download it (review of 10a). -->
+<!-- Estimated before splitting, from reading the code: the former item changes the crawler, adds a pure module, a store and -->
+<!-- a command, the manifest, `src/extension.ts` and both suites of specs. The switch of `searchProblems` alone deletes -->
+<!-- about 185 lines of the crawler and flips the specs of the remote search, one per query form; with its README text that -->
+<!-- came to about 480 changed lines, so number and title searches are cut apart and each slice stays near 300. -->
+<!-- The former item read: "P0-10 · Exact search from a cached full problem list `M`". -->
+<!-- **Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:374`); hard ceiling -->
+<!-- `prefixNum * multiplier <= 4000` (:364) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt` -->
+<!-- → NaN for non-numeric ids (unstable sort); `3Sum` parsed as number 3 + "Sum" [read] — since P0-5c in `parseSearchQuery` -->
+<!-- (`src/search/query.ts`), pinned there as a `KNOWN QUIRK`; `searchKeywords` is token-OR, relevance-ranked and slow (~5 s). -->
+<!-- Repro: `handoff/repro/correctness/pagination.js`, not readable by the loop (P2-14). The line numbers held at the split. -->
+<!-- **Done when:** the full list (id, title, slug, difficulty, paidOnly) is fetched in pages of 100, stored in `globalState`, -->
+<!-- refreshed at most daily or on a "Refresh problem list" command; search is local (id prefix, title substring, `3Sum` -->
+<!-- works, non-numeric ids sort last); the 4000 ceiling and offset windows are gone. Tests with a fake transport. -->
+<!-- **Notes:** `parseSearchQuery` moved unchanged out of the crawler (P0-5c) and keeps a second branch that cannot run: a -->
+<!-- query of digits only already matches the first pattern. Delete it here, whether the parser survives or not. -->
+
+### [x] P0-10a · The search over a problem list, as a pure function; the parser `M`
+**Why:** First slice of the former P0-10. The search is to run over every problem LeetCode lists, in memory (10d, 10e);
+what it finds for a query is decided here, without I/O. Of the former item's defects: `3Sum` is read as the number 3
+followed by the title "Sum", and the sort by number has no order for an id that is not a number (`parseInt` gives NaN).
+**Done when:**
+- `src/search/local.ts` exports `searchProblemList(problems, query, limit)`: pure — no `vscode`, no I/O — and nothing
+  uses it yet. A number alone → every problem whose id starts with it. A title → every problem whose title contains the
+  text, whatever the case. "number. title" → the title matches whose id starts with the number, or all the title matches
+  when none does (what `searchProblems` does today and the README's Search Examples says). Lowest number first; an id
+  that is not a number comes after every number, in the order of the ids; at most `limit` problems; a query that is
+  empty or whitespace matches nothing; the list given is left as it is.
+- `parseSearchQuery` (`src/search/query.ts`) reads leading digits as a number only when they end the query or a dot or
+  whitespace follows, so `3Sum` is a title; the branch that cannot run is gone (the former item's Notes); the
+  `KNOWN QUIRK` row of `src/test/unit/search/query.test.ts` flips.
+- Specs in `src/test/unit/search/` state each; `npm run check` and `npm run test:ext` exit 0.
+**Notes:** Until 10e the remote search gets what the parser gives it: `3Sum` is now sent as a title, where it was sent as
+`Sum` with a filter on the number — what LeetCode answers to either was not measured (the loop is offline). The shape
+of a problem in the list is `ListedProblem`: a `LeetCodeProblemInfo` and `paidOnly`, the fields the former item names.
+**Done:** this commit — `searchProblemList(problems, query, limit)` is in `src/search/local.ts`: pure, no `vscode` import,
+no I/O, used by its spec alone. A problem of the list is a `ListedProblem` (a `LeetCodeProblemInfo` and `paidOnly`),
+and a search returns the list's own entries. A number alone lists every id that starts with it; a title, every
+problem whose title contains the text, whatever the case; "number. title", the title matches whose id starts with the
+number and, when there are none, all the title matches (decision: kept; the former item does not ask to drop it).
+Lowest number first; an id that is not a number (`/^\d+$/`) comes after every number, in the order of its id
+(decision: not the list's own order, which was not captured for such ids); at most `limit`, a negative one counting
+as none; an empty query matches nothing; the list given is not sorted. `parseSearchQuery` reads leading digits as a
+number only when they end the query or a dot or whitespace follows (`^(\d+)(?:\.\s*|\s+|$)(.*)$`): `3Sum` and
+`1-bit and 2-bit Characters` are titles and `24 Game` is still 24 and "Game"; the dead branch is gone and the
+`KNOWN QUIRK` row flipped. 13 specs in `src/test/unit/search/local.test.ts`. [executed] Mutations, each red where
+expected, in batches whose red specs did not overlap: the separator optional again (the parser row; locally `3Sum`
+then lists the "Range Sum Query" problems, 303 and 304); the sort by `parseInt` (`1, LCP 42, 15, 18, LCP 07, 16,
+303, 304`); no fallback; an empty query matching; a number matched at the end of ids; `limit` off by one and a
+negative one; the number ignored in "number. title"; ids that are not numbers in the list's order; copies without
+`paidOnly`; the list given sorted in place; a case-sensitive title. (One attempt, `slice(limit)`, emptied nearly
+every result: redone.) **Not verified:** the loop is offline — what LeetCode answers to the title `3Sum`, which the
+remote search is sent since this commit in place of `Sum` and a filter on 3, was not measured — and the spec's list
+is no capture (its two problems with an id that is not a number are made up). README: the tree. CHANGELOG: "Fixed",
+"Development". `npm run check` exit 0 (0 errors / 0 warnings, 441/441), `npm run test:ext` 50/50 on VS Code
+1.148.0, `npx vsce ls` = the 20 project files (19 + `out/search/local.js`) + the axios tree, no test file.
+Size: raw 399 changed lines: code and tests 223, README, CHANGELOG and CLAUDE.md 10, the rest — 166 — in this
+file, most of it the split of P0-10. `S` was the estimate; `M` by the count (the measure of rule 8 is the human's).
+**Review (loop-reviewer): APPROVE, no must-fix; its four should-fix findings are taken.** The CHANGELOG claimed every
+title that starts with digits; one whose digits a space follows (`24 Game`) is still a number and a title: the bullet
+and the doc of `numberPrefix` say which. A negative `limit` made `slice` count from the end. `ids('SUM')` was
+compared with `ids('sum')`, `[]` both for a case-sensitive match: spelled out. The index held three files, the
+staging the mutation runs restore by: all eight are staged. From its follow-ups: the slices are reordered — the store
+(10c) now precedes the searches that use the list (10d, 10e); the first order had every activation download 42 pages
+between two slices —, 10b names the excerpt it reads, P2-43 is filed (leading zeros), and 10c's Notes carry the
+cost of the store and the entries a search hands out. It re-ran `npm run check` itself. No second pass: one clamp,
+one assertion and wording changed after the review, and the two mutations ran again (2026-11-30).
+
+### [x] P0-10b · The crawler fetches the full problem list in pages of 100 `L`
+**Why:** Second slice. The searches of 10d and 10e run over every problem LeetCode lists. Today no request gets more
+than the 100 entries LeetCode answers with, whatever `limit` asks for (the former item's Why).
+**Done when:**
+- `LeetCodeCrawler.fetchProblemList()` asks `problemsetQuestionList` — no filters — for pages of 100 (`limit: 100`;
+  `skip` 0, 100, 200, …) until LeetCode's `total` is reached or a page comes back empty, and resolves with the whole
+  list, one `ListedProblem` per entry with `paidOnly`. Nothing uses it yet.
+- A failed request rejects with a `LeetCodeError` and nothing else; an answer without a list or of another shape is
+  `blocked`, with the messages today's search gives; nothing of a fetch that fails after its first page is kept — the
+  next call asks from the first page on.
+- Unit specs with a fake transport state each, with a list of 4124 (42 requests) and a last page that is short; the
+  excerpt of a captured answer that `src/test/unit/leetcodeCrawler.network.test.ts` holds already (`capturedListEntry`,
+  of `r03-list-200.json`) is read with its `paidOnly`.
+- `npm run check` and `npm run test:ext` exit 0.
+**Notes:** `QuestionListEntry` (`src/leetcodeApi.ts`) gains `paidOnly`, which the query already asks for. The pages are
+asked for one after the other: how long 42 requests take, and whether LeetCode rate-limits them, cannot be measured
+here (the loop is offline); a 429 among them is P1-7's.
+**Done:** this commit — `fetchProblemList()` (`src/leetcodeCrawler.ts`) asks `problemsetQuestionList` with no filters —
+`{ categorySlug: '', limit: 100, skip, filters: {} }` — for pages of 100, `skip` 0, 100, 200, …, one after the other, and stops once the
+page it holds reaches the answer's `total` or a page comes back empty; it resolves with the whole list in LeetCode's order, one
+`ListedProblem` per entry, with `paidOnly`. Nothing uses it yet, and nothing is kept between two calls: a call that fails after its first
+page rejects and leaves nothing, and the next asks from `skip` 0 again. The query is the search's, moved out of `searchProblems` to the
+module (`PROBLEM_LIST_QUERY`: the same tokens, indented four spaces less; `requestQuestionList` no longer takes it as an argument).
+`QuestionListEntry` (`src/leetcodeApi.ts`) gains `paidOnly`, and the one guard of an entry, `isListEntry`, reads it: an entry LeetCode sends
+without it is `blocked` for a search too. `questionListEntries` became `questionList`, which hands over the answer's `total` unchecked — a
+search does not read it. `fetchProblemList` reads it alone and reports a `total` that is missing, not a whole number or negative like a list
+of another shape (decision: it is what ends the requests, so a list without a usable count is not one to page through). An answer without a
+list gives the search's "did not return the problem list" message, one of another shape its "unexpected shape" message, as the Done-when asks.
+Decisions: `skip` moves on by the page size, whatever a page's length — so the requests are bounded by `total` — and a short page does not
+end them, only an empty one or `total`; the entries are not de-duplicated, as the old numeric search's were: the pages follow LeetCode's
+order, and a list that changes between two pages was never captured.
+Specs — 26 red first, 27 with the row the review added — in a `fetchProblemList` suite of `src/test/unit/leetcodeCrawler.network.test.ts`, all
+on an injected transport: 42 requests for 4124 problems — every request's variables, the first entries, the seam between the last two pages, the
+last entry, a Premium-only one — and a table of counts (0, 1, 100, 101 and 4200 problems: 1, 1, 1, 2 and 42 requests); an empty page before
+`total`; one request at a time (the fake counts how many are unanswered at once); the excerpt of the captured answer with `paidOnly`, beside a
+copy with `paidOnly: true`; each class of a failed first request with its `cause`; an HTML page and GraphQL `errors` served with HTTP 200; a
+failure of the second page, then a second call from the first page on; no list; nine shapes — the search's four about the list and the id, an
+entry without `paidOnly`, and four a search never reads: no `total`, one that is not a number, one that is not a whole number (a row added at
+the review), a negative one. The search's table of shapes gains its row for `paidOnly`. 27 were red against the code at HEAD — 26 with
+`fetchProblemList is not a function`, the search's row because the search resolved. The fixtures of an entry (`questionListFixture`, three
+inline entries, the cache spec of `src/test/suite/pickProblem.test.ts`) say `paidOnly: false`.
+[executed] Mutations, each red where expected: the stop at `total` gone (6: four rows of the table, the 4124 spec, one page at a time); the
+pages kept on the crawler from one call to the next (1); `paidOnly` unchecked in an entry (2: the search's row and the list's); pages 50 apart
+(6); the stop at an empty page gone (1); the `total` check gone (3); `paidOnly` fixed to false (2); the query without `paidOnly` (1); a filter
+sent (1); a request not waited for (19); the whole-number check on `total` gone (1: the row the review added). A first batch took the run down
+with it: the stop at `total` and the `total` check were removed together, and a fake that answered the same page to every request turned the row
+"a list without `total`" into a loop that ate the worker's heap. One helper, `answeringOnePage`, now makes the fakes of three specs answer an
+empty page past the first, and those two mutations are not removed together again.
+`npm run check` exit 0 (0 errors / 0 warnings, 469/469), `npm run test:ext` 50/50 on VS Code 1.148.0, `npx vsce ls` unchanged (the 20 project
+files + the axios tree). **Not verified:** the loop is offline — no request was sent. That `limit: 100` is answered with 100 entries, page after
+page, rests on one capture (`r03-list-200.json`: 200 asked, 100 answered) and on the Done-when; what LeetCode answers past the end of its list —
+the empty page of the Done-when — was not captured either; how long the 42 requests take and whether LeetCode rate-limits them is unmeasured
+(P1-7's). The floor run was not run: no suite spec was added, and one fixture entry gained a field.
+CHANGELOG: "Development". CLAUDE.md: Layout (the crawler, `src/search/local.ts`), and the convention on `LeetCodeError`. README untouched: nothing
+it says changed.
+**Review (loop-reviewer): APPROVE, no must-fix; its should-fix findings are taken.** No spec was red without `Number.isInteger`: the row for a
+`total` that is not a whole number is added, and that mutation is red on it alone. Two comments said as a fact that LeetCode answers an empty page
+past the end of its list, which no capture shows: the code says "in case" now, and the helper's doc and the Not-verified paragraph say so. This record
+said the search's new row was red "on its kind" (it was red because the search resolved) and "three fakes" (one helper, used three times), and its
+heading said `M`. Not applied: typing `total` as `unknown` in `QuestionListData` — there the type documents the query's shape, and the seam's doc
+says to read its fields defensively, which `questionList` does. Its follow-ups: the Notes of P0-10c (a page that is short before `total`; no
+absolute cap on the requests), P2-10 (a cycle of types between the crawler and `src/search/local.ts`), P2-45 (a shorter query must keep `total`).
+No second pass: one spec row, two comments and the docs changed after the review. The item was first numbered P2-44, which lane
+features' `d557b8f` took while this session ran: it is P2-45 now, and the commit was amended.
+`S` was the estimate; `L` by the count, over `M`'s ~300 in code and tests alone (the heading is corrected). Size: raw 400 added + 69 removed, of
+which code and tests 314 + 62 — 56 of the raw lines are the query moved from the method to the module —; the rest is bookkeeping, most of it in
+this file. The measure of rule 8 is the human's (see P0-1) (2026-11-30).
+
+### [ ] P0-10c · The list is kept in `globalState` and refreshed at most once a day `M`
+**Why:** Third slice. The searches of 10d and 10e take the list of 10b. Without a store every window of VS Code would
+download it — 42 requests — before its first result, where a number search today makes 2–4; with one, that happens at
+most once a day. The store comes before the searches so that no commit between the slices downloads it on every activation.
+**Done when:**
+- The crawler keeps the list and takes a store as it takes `keepExamples` — given, never imported, so that the crawler
+  stays free of `vscode`. A list fetched less than 24 hours ago is served without a request, from memory or from the
+  store; none, an older one or one of another shape is fetched again (10b) — calls on their way at the same time share
+  one fetch — and stored. Nothing of a failed fetch is kept. `clearCache()` forgets the list in memory.
+- `src/extension.ts` hands the crawler a store on `context.globalState`.
+- Unit specs with a fake store state each; a suite spec runs the crawler on VS Code's own `globalState`, and what it
+  measures of storing the list is recorded here.
+- CHANGELOG says so (Development: no command uses the list yet); `npm run check`, `npm run test:ext` and
+  `npm run test:ext:floor` exit 0.
+**Notes:** The spec of `src/test/unit/settings.test.ts` reads the source of `src/extension.ts` for what the crawler is
+made with. About 4,100 entries are some half a megabyte of JSON (an estimate, review of 10a): if storing them is slow,
+the store gets a more compact form. `searchProblemList` hands out the list's own entries, and `readonly` on the array
+does not make them so: whoever keeps the list makes sure a caller cannot change an entry. Until 10f nothing refreshes a
+list younger than a day by hand.
+From the review of P0-10b, to decide here, before a list lives a day in the store: `fetchProblemList` moves on by 100 entries whatever a page's
+length, so a page that comes back short but not empty, before `total`, leaves a gap — entries 50 to 99 are never asked for if the first page
+holds 50. Neither case was captured. As the search of P0-4c fails rather than returns part of a list, a short page before `total` could be
+`blocked` — a list that is silently incomplete must not be stored for a day —, or `skip` could move on by what the page holds. And the requests
+have no absolute cap: a `total` that is no true count is bounded only by the empty page.
+
+### [ ] P0-10d · A number search runs over the list; the windows and the 4000 ceiling go `M`
+**Why:** Fourth slice. Of the former item's defects, those of the numeric branch of `searchProblems`
+(`src/leetcodeCrawler.ts`, `numberPrefix !== null && !searchQuery`): it asks for 200 and gets 100; its ceiling
+`prefixNum * multiplier <= 4000` never reaches the ids above 4100 for a prefix such as `41`; it makes 2–4 requests in a
+row per search; its sort is NaN for an id that is not a number.
+**Done when:**
+- `searchProblems(query, limit)` with a number alone takes the list (10c) and answers from `searchProblemList` (10a).
+  The numeric branch's windows, `batchSize`, `maxRequests` and its sort are gone.
+- A search rejects with a `LeetCodeError` when the list cannot be fetched.
+- In `src/test/unit/leetcodeCrawler.network.test.ts` the specs that state the windows are rewritten against a fake
+  transport's pages; those of a failed request keep their assertions. README's "Smart Autocomplete" and "Fast & Cached"
+  rows and CHANGELOG say what a number search does now, and that the first search of a day downloads the list.
+- `npm run check` and `npm run test:ext` exit 0.
+
+### [ ] P0-10e · A title search runs over the list too; `searchKeywords` and the search cache go `M`
+**Why:** Fifth slice. The other two branches of `searchProblems` still ask LeetCode's `searchKeywords`, which matches
+the words of a title one at a time, ranked by relevance, slowly (the former item's Why).
+**Done when:**
+- A title search and a "number. title" search answer from the same list (10a, 10c): a title is matched as the text of
+  the problem's title. `searchCache`, `QuestionListFilters` and the last request with `searchKeywords` are gone, and the
+  crawler no longer calls `parseSearchQuery` itself.
+- The specs of the two remote branches are rewritten against the list; the suite spec "what a search found is still
+  cached when the list is opened again" keeps its assertion.
+- README ("Prefix Search", "Fast & Cached", Search Examples, How It Works, "Autocomplete is slow") and CHANGELOG say
+  what the search does now; INFRA-7 then checks the rest.
+- `npm run check` and `npm run test:ext` exit 0.
+**Notes:** From P0-10b: once no search sends `PROBLEM_LIST_QUERY`, the two messages of `questionList` (`src/leetcodeCrawler.ts`) come from
+the fetch of the list alone, and the second still says "LeetCode's answer to the search has an unexpected shape" — P0-10b kept the search's
+wording because its Done-when asks for it. Reword it here, with the specs that state it and its row in README Troubleshooting.
+
+### [ ] P0-10f · The command `LeetCode: Refresh Problem List` `S`
+**Why:** Last slice. A list may be a day old: a problem published since then is not found until the next refresh.
+**Done when:**
+- `leetcode.refreshProblemList` (title `LeetCode: Refresh Problem List`) is in `package.json` `contributes.commands`
+  and registered in `activate`: it fetches the list again, whatever the store says, and reports how many problems it
+  holds or the cause. The function it runs takes the crawler and what it shows, as the other commands do, and a suite
+  spec drives it with a fake.
+- README (Usage), CHANGELOG and CLAUDE.md (Commands, Layout, Data flow) say so; `npm run check` and `npm run test:ext`
+  exit 0; `npx vsce ls` lists the module's file and no test file.
+**Notes:** For the integrator: lane features adds its command to `activate` and to the manifest as well (P1-9f).
 
 <!-- P0-11 was split in place on 2026-11-28 into two ordered slices: 11a (reproduce in a real VS Code), then 11b (move the chord). -->
 
@@ -1678,6 +1871,28 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
+**Why:** Found while building P0-10b. `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) is the query the search has always sent: beside the
+five fields the crawler reads (`frontendQuestionId`, `paidOnly`, `title`, `titleSlug`, `difficulty`) it asks for `acRate`, `freqBar`, `isFavor`,
+`status`, `topicTags` (`name`, `id`, `slug`), `hasSolution` and `hasVideoSolution`. From P0-10c on the full list is downloaded once a day:
+42 pages carry every field, and five per entry are kept.
+**Done when:** the query of `fetchProblemList` asks for the five fields the crawler reads from an entry alone — and keeps the list's `total`,
+which it reads too —, or a human decides that the query stays as it
+was captured; the specs' excerpt of a captured answer still stands for how an entry is read; a human sends the shorter query to LeetCode once
+and records the answer here (the loop is offline, and no capture holds that query).
+**Notes:** How much smaller a page gets was not measured: the capture (`r03-list-200.json`) was too large to copy into the repo, and
+`handoff/` is not readable by the loop (P2-14). Each of the five fields is asked for by the captured query, under the same alias, so the
+shorter query would be a subset of one LeetCode answered.
+
+### [ ] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
+**Why:** Review of P0-10a. The rows of the list pad an id to four digits ("0841. Keys and Rooms") and README's Search
+Examples writes them so ("Problem 0841", "0084, 0840, 0841"); typed back, `0841` matches nothing. [read] Both searches
+compare the typed digits with `startsWith`: the remote one on `frontendQuestionId` (`src/leetcodeCrawler.ts`), and
+`searchProblemList` (`src/search/local.ts`) on `questionId`, from P0-10d on. Older than the loop.
+**Done when:** a number typed with leading zeros finds its problem — the search strips them from a number prefix before
+it matches, and a run of zeros stays one `0`, which must not match every id — or a human decides that the rows and the
+README stop padding ids instead; a spec in `src/test/unit/search/` states it.
+
 ### [ ] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
 **Why:** Since P0-9c the problem goes into the editor a command read when it ran. VS Code refuses an edit to a `TextEditor` that is no
 longer among `visibleTextEditors` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: when another file is shown in its group the first
@@ -1757,7 +1972,9 @@ axios; only an injected transport can produce it.
 ### [ ] P2-10 · `LeetCodeProblem` is declared in the crawler although pure modules import its type `S`
 **Why:** Review of P0-5b (hygiene, optional). `src/text/python.ts` imports the type `LeetCodeProblem` from `src/leetcodeCrawler.ts`, which imports
 `./text/python` in turn: a cycle at type level only. It is erased when compiled (`out/text/python.js` has no `require`), so nothing is wrong at run
-time; but a pure `src/text/*` module depends on the crawler in the type graph.
+time; but a pure `src/text/*` module depends on the crawler in the type graph. Since P0-10b a second one runs the other way: `src/leetcodeCrawler.ts`
+imports the type `ListedProblem` from `src/search/local.ts`, which imports `LeetCodeProblemInfo` back (review of P0-10b; erased when compiled as
+well) — `ListedProblem` belongs beside `LeetCodeProblemInfo`, and one change settles both.
 **Done when:** the type lives where neither side imports the other for it (next to the other response types in `src/leetcodeApi.ts`, or in a small
 types module); the crawler, `extension.ts` and the pure modules import it from there; no behaviour change; `npm run check` and `npm run test:ext`
 exit 0. After P0-5c, which moves code out of `extension.ts`.

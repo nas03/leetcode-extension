@@ -227,6 +227,7 @@ leetcode-extension/
 │   ├── problemFile.ts          # The name and the folder of a problem's own file; opens it or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
 │   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title
+│   ├── search/local.ts         # searchProblemList: the search over a list of problems in memory (no command uses it yet)
 │   ├── leetcodeCrawler.ts      # The requests to LeetCode, and a cache of their answers
 │   ├── text/html.ts            # LeetCode's HTML as plain text
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text

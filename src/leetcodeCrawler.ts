@@ -1,4 +1,5 @@
 import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
+import type { ListedProblem } from './search/local';
 import { parseSearchQuery } from './search/query';
 import { htmlToText } from './text/html';
 import { uncommentClassDefinitions } from './text/python';
@@ -47,29 +48,75 @@ function hasLeetCodeShape(question: unknown): boolean {
     && (typeof content === 'string' || content === null) && snippets;
 }
 
-/** True for an entry of the problem list: an object with string `frontendQuestionId`, `title`, `titleSlug` and `difficulty`. */
+/**
+ * The problem list query, as the search and `fetchProblemList` send it. It asks for the fields the extension
+ * reads — `questionFrontendId` and `isPaidOnly` under the names the extension gives them — and for more that it
+ * has always asked for; an excerpt of a captured answer is in `src/test/unit/leetcodeCrawler.network.test.ts`.
+ */
+const PROBLEM_LIST_QUERY = `
+  query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
+    problemsetQuestionList: questionList(
+      categorySlug: $categorySlug
+      limit: $limit
+      skip: $skip
+      filters: $filters
+    ) {
+      total: totalNum
+      questions: data {
+        acRate
+        difficulty
+        freqBar
+        frontendQuestionId: questionFrontendId
+        isFavor
+        paidOnly: isPaidOnly
+        status
+        title
+        titleSlug
+        topicTags {
+          name
+          id
+          slug
+        }
+        hasSolution
+        hasVideoSolution
+      }
+    }
+  }
+`;
+
+/** The most entries LeetCode answers one request of the problem list with, whatever `limit` asks for. */
+const PROBLEM_LIST_PAGE = 100;
+
+/** The error message for an answer to `PROBLEM_LIST_QUERY` whose list is not a list of entries. */
+const UNEXPECTED_LIST_SHAPE = `LeetCode's answer to the search has an unexpected shape — the extension may need an update.`;
+
+/**
+ * True for an entry of the problem list: an object with string `frontendQuestionId`, `title`, `titleSlug` and
+ * `difficulty`, and a boolean `paidOnly`.
+ */
 function isListEntry(value: unknown): value is QuestionListEntry {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
-  const { frontendQuestionId, title, titleSlug, difficulty } = value as QuestionListEntry;
-  return [frontendQuestionId, title, titleSlug, difficulty].every(field => typeof field === 'string');
+  const { frontendQuestionId, title, titleSlug, difficulty, paidOnly } = value as QuestionListEntry;
+  return [frontendQuestionId, title, titleSlug, difficulty].every(field => typeof field === 'string') && typeof paidOnly === 'boolean';
 }
 
 /**
- * The entries of a `problemsetQuestionList` answer. Throws a LeetCodeError when LeetCode sent no
- * list or one of another shape: neither may be shown, or cached, as a search without matches.
+ * The list of a `problemsetQuestionList` answer: its entries, checked, and the `total` LeetCode sent with them —
+ * not checked here, as a search does not read it. Throws a LeetCodeError when LeetCode sent no list or one of
+ * another shape: neither may be shown, or cached, as a search without matches.
  */
-function questionListEntries(data: QuestionListData): QuestionListEntry[] {
+function questionList(data: QuestionListData): { total: unknown; questions: QuestionListEntry[] } {
   const list: unknown = data.problemsetQuestionList;
   if (list === null || typeof list !== 'object') {
     throw new LeetCodeError('blocked', 'LeetCode did not return the problem list. Try again in a few minutes.');
   }
-  const { questions } = list as { questions?: unknown };
+  const { questions, total } = list as { questions?: unknown; total?: unknown };
   if (!Array.isArray(questions) || !questions.every(isListEntry)) {
-    throw new LeetCodeError('blocked', `LeetCode's answer to the search has an unexpected shape — the extension may need an update.`);
+    throw new LeetCodeError('blocked', UNEXPECTED_LIST_SHAPE);
   }
-  return questions;
+  return { total, questions };
 }
 
 /** Today's challenge in a `DailyChallengeData` answer. */
@@ -145,9 +192,9 @@ export class LeetCodeCrawler {
    * Request one window of the problem list and resolve with its entries. Rejects with a
    * LeetCodeError when the request fails or the answer has no usable list.
    */
-  private async requestQuestionList(query: string, limit: number, skip: number, filters: QuestionListFilters): Promise<QuestionListEntry[]> {
-    const data = await this.request<QuestionListData>(query, { categorySlug: '', limit, skip, filters });
-    return questionListEntries(data);
+  private async requestQuestionList(limit: number, skip: number, filters: QuestionListFilters): Promise<QuestionListEntry[]> {
+    const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit, skip, filters });
+    return questionList(data).questions;
   }
 
   /**
@@ -304,39 +351,6 @@ export class LeetCodeCrawler {
 
     // Parse query - could be "1", "Two Sum", or "1. Two Sum"
     const { numberPrefix, searchQuery } = parseSearchQuery(query);
-    
-
-    // GraphQL query to search problems - note the ordering parameters
-    const searchQueryGraphQL = `
-      query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
-        problemsetQuestionList: questionList(
-          categorySlug: $categorySlug
-          limit: $limit
-          skip: $skip
-          filters: $filters
-        ) {
-          total: totalNum
-          questions: data {
-            acRate
-            difficulty
-            freqBar
-            frontendQuestionId: questionFrontendId
-            isFavor
-            paidOnly: isPaidOnly
-            status
-            title
-            titleSlug
-            topicTags {
-              name
-              id
-              slug
-            }
-            hasSolution
-            hasVideoSolution
-          }
-        }
-      }
-    `;
 
     // If we have a number prefix (e.g., "8" should match 8, 80, 81, ..., 89, 800, etc.)
     if (numberPrefix !== null && !searchQuery) {
@@ -381,7 +395,7 @@ export class LeetCodeCrawler {
       for (const skipValue of uniquePositions) {
         if (requestsMade >= maxRequests) break;
 
-        const qs = await this.requestQuestionList(searchQueryGraphQL, batchSize, skipValue, {});
+        const qs = await this.requestQuestionList(batchSize, skipValue, {});
         requestsMade++;
 
         for (const q of qs) {
@@ -423,7 +437,7 @@ export class LeetCodeCrawler {
         searchKeywords: searchQuery
       };
 
-      const questions = await this.requestQuestionList(searchQueryGraphQL, 50, 0, filters);
+      const questions = await this.requestQuestionList(50, 0, filters);
         
       // Filter by number prefix (e.g., "8" matches 8, 80, 81, etc.)
       let filtered = questions.filter(q => q.frontendQuestionId.startsWith(numberPrefix!));
@@ -457,7 +471,7 @@ export class LeetCodeCrawler {
         searchKeywords: searchQuery
       };
 
-      const questions = await this.requestQuestionList(searchQueryGraphQL, limit, 0, filters);
+      const questions = await this.requestQuestionList(limit, 0, filters);
         
       // Sort by problem number (ascending)
       questions.sort((a, b) => {
@@ -476,6 +490,33 @@ export class LeetCodeCrawler {
       // Store in cache
       this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
       return results;
+    }
+  }
+
+  /**
+   * Fetch every problem LeetCode lists: the problem list query with no filters, one page of `PROBLEM_LIST_PAGE` after
+   * the other, until the answer's `total` is reached or a page comes back empty. Resolves with the whole list in
+   * LeetCode's order, each problem with its `paidOnly`. Nothing is kept between two calls, so one that fails after its
+   * first page leaves nothing behind: the next asks from the first page on.
+   * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql) and
+   *   an answer without a list or in another shape (blocked)
+   */
+  async fetchProblemList(): Promise<ListedProblem[]> {
+    const problems: ListedProblem[] = [];
+    for (let skip = 0; ; skip += PROBLEM_LIST_PAGE) {
+      const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit: PROBLEM_LIST_PAGE, skip, filters: {} });
+      const { total, questions } = questionList(data);
+      // Read here alone, and it is what ends the requests: a count of problems is a whole number, 0 or more
+      if (!(typeof total === 'number' && Number.isInteger(total) && total >= 0)) {
+        throw new LeetCodeError('blocked', UNEXPECTED_LIST_SHAPE);
+      }
+      for (const { frontendQuestionId, title, titleSlug, difficulty, paidOnly } of questions) {
+        problems.push({ questionId: frontendQuestionId, title, titleSlug, difficulty, paidOnly });
+      }
+      // An empty page ends the requests too, in case LeetCode lists fewer than it counts
+      if (questions.length === 0 || skip + PROBLEM_LIST_PAGE >= total) {
+        return problems;
+      }
     }
   }
 }

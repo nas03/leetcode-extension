@@ -309,9 +309,9 @@ describe('searchProblems', () => {
     // response that also contains non-8 matches to prove the local filter.
     post.mockResolvedValue(
       questionListResponse([
-        { frontendQuestionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy' },
-        { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' },
-        { frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium' },
+        { frontendQuestionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy', paidOnly: false },
+        { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
+        { frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium', paidOnly: false },
       ]),
     );
 
@@ -467,6 +467,7 @@ describe('searchProblems', () => {
     ['an entry that is not an object', { total: 1, questions: [null] }],
     ['an entry without an id', { total: 1, questions: [{ title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' }] }],
     ['an entry without a title', { total: 1, questions: [{ frontendQuestionId: '1', titleSlug: 'two-sum', difficulty: 'Easy' }] }],
+    ['an entry that does not say whether the problem is Premium-only', { total: 1, questions: [{ frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' }] }],
   ])('rejects with a typed "blocked" error for an unexpected shape: %s', async (_, list) => {
     post.mockResolvedValue(graphqlResponse({ problemsetQuestionList: list }));
 
@@ -489,6 +490,214 @@ describe('searchProblems', () => {
 
     await crawler.searchProblems('Two Sum', 5);
     expect(post).toHaveBeenCalledTimes(2);
+  });
+});
+
+// BACKLOG P0-10b. The searches of P0-10d and P0-10e run over every problem LeetCode lists, and no request gets more
+// than 100 entries, whatever `limit` asks for (captured 2026-11-28: 200 asked, 100 answered), so the list comes in
+// pages. Nothing uses it yet.
+describe('fetchProblemList', () => {
+  /** Problem number `n` as the list shows it. Every seventh problem is Premium-only, so the flag is not one value throughout. */
+  function listed(n: number): RawQuestion {
+    return { frontendQuestionId: String(n), title: `Problem ${n}`, titleSlug: `problem-${n}`, difficulty: 'Easy', paidOnly: n % 7 === 0 };
+  }
+
+  /** A fake LeetCode that lists `count` problems this way: `total` on every page, and the page from `skip` on — at most `limit` entries, and never more than 100. */
+  function leetCodeListing(count: number): Transport {
+    const questions = Array.from({ length: count }, (_, index) => listed(index + 1));
+    return async (_query, variables) => {
+      const { limit, skip } = variables as { limit: number; skip: number };
+      return graphqlResponse({ problemsetQuestionList: { total: count, questions: questions.slice(skip, skip + Math.min(limit, 100)) } }).data;
+    };
+  }
+
+  /** The `skip` of every request a `vi.fn<Transport>` got. */
+  function skipsOf(transport: { mock: { calls: unknown[][] } }): number[] {
+    return transport.mock.calls.map(call => (call[1] as { skip: number }).skip);
+  }
+
+  /**
+   * A `vi.fn` that answers the first request with the one page `list` and every later one with an empty page — what the
+   * Done-when names as what ends the requests; no capture shows what LeetCode answers past the end of a list.
+   */
+  function answeringOnePage(list: unknown) {
+    const page = graphqlResponse({ problemsetQuestionList: list }).data;
+    return vi.fn<Transport>().mockResolvedValueOnce(page).mockResolvedValue(graphqlResponse({ problemsetQuestionList: { total: 0, questions: [] } }).data);
+  }
+
+  it('asks for pages of 100 with no filters, until `total` is reached: 42 requests for 4124 problems', async () => {
+    const transport = vi.fn<Transport>(leetCodeListing(4124));
+
+    const problems = await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(transport.mock.calls[0][0]).toMatch(/\bpaidOnly: isPaidOnly\b/);
+    expect(transport.mock.calls.map(call => call[1])).toEqual(
+      Array.from({ length: 42 }, (_, page) => ({ categorySlug: '', limit: 100, skip: page * 100, filters: {} })),
+    );
+    // 41 pages of 100 and one of 24, in LeetCode's order; each problem as its entry says, Premium-only or not
+    expect(problems).toHaveLength(4124);
+    expect(problems.slice(0, 2)).toEqual([
+      { questionId: '1', title: 'Problem 1', titleSlug: 'problem-1', difficulty: 'Easy', paidOnly: false },
+      { questionId: '2', title: 'Problem 2', titleSlug: 'problem-2', difficulty: 'Easy', paidOnly: false },
+    ]);
+    expect(problems[6]).toEqual({ questionId: '7', title: 'Problem 7', titleSlug: 'problem-7', difficulty: 'Easy', paidOnly: true });
+    expect(problems.slice(4098, 4102).map(problem => problem.questionId)).toEqual(['4099', '4100', '4101', '4102']);
+    expect(problems[4123]).toEqual({ questionId: '4124', title: 'Problem 4124', titleSlug: 'problem-4124', difficulty: 'Easy', paidOnly: false });
+  });
+
+  // The short last page is asked for, and no page beyond the last: 4200 is 42 pages exactly
+  it.each([
+    [0, 1],
+    [1, 1],
+    [100, 1],
+    [101, 2],
+    [4200, 42],
+  ])('a list of %i problem(s) is fetched in %i request(s), and comes back whole', async (count, requests) => {
+    const transport = vi.fn<Transport>(leetCodeListing(count));
+
+    const problems = await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    expect(transport).toHaveBeenCalledTimes(requests);
+    expect(problems).toHaveLength(count);
+    expect(problems[problems.length - 1]?.questionId).toBe(count === 0 ? undefined : String(count));
+  });
+
+  it('stops at a page that comes back empty, before `total` is reached', async () => {
+    // LeetCode counts 300 problems but lists one: the second page is empty, and a third is not asked for
+    const transport = vi.fn<Transport>(async (_query, variables) => {
+      const { skip } = variables as { skip: number };
+      return graphqlResponse({ problemsetQuestionList: { total: 300, questions: skip === 0 ? [listed(1)] : [] } }).data;
+    });
+
+    const problems = await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    expect(skipsOf(transport)).toEqual([0, 100]);
+    expect(problems.map(problem => problem.questionId)).toEqual(['1']);
+  });
+
+  it('asks for one page at a time: the next request starts once the one before is answered', async () => {
+    let inFlight = 0;
+    let mostInFlight = 0;
+    const leetCode = leetCodeListing(250);
+    const transport = vi.fn<Transport>(async (query, variables) => {
+      inFlight++;
+      mostInFlight = Math.max(mostInFlight, inFlight);
+      // Answers after a pause: requests made at once would overlap in it
+      await Promise.resolve();
+      inFlight--;
+      return leetCode(query, variables);
+    });
+
+    await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    expect(transport).toHaveBeenCalledTimes(3);
+    expect(mostInFlight).toBe(1);
+  });
+
+  it('reads an entry as LeetCode sends it, with its `paidOnly` (excerpt of a captured answer)', async () => {
+    // The excerpt has `paidOnly: false` alone; the second entry is the first with `paidOnly: true`
+    const premium = { ...capturedListEntry, paidOnly: true };
+    const transport = answeringOnePage({ total: 2, questions: [capturedListEntry, premium] });
+
+    const problems = await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    expect(problems).toEqual([
+      { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
+      { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: true },
+    ]);
+  });
+
+  // Which message a kind carries is pinned by leetcodeApi.test.ts. Here only the class matters:
+  // a failed request must reject as a typed error and keep the request error as `cause`
+  it.each([
+    ['a network failure', new Error('Network Error'), 'network'],
+    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout'],
+    ['HTTP 429', httpError(429), 'rate-limited'],
+    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked'],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql'],
+  ])('rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind) => {
+    const transport = vi.fn<Transport>().mockRejectedValue(rejection);
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblemList());
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind });
+    expect(error.cause).toBe(rejection);
+  });
+
+  // A transport resolves with the body itself, where axios resolves with a response that holds it
+  it.each([
+    ['an HTML page', csrfPage, 'blocked'],
+    ['GraphQL `errors` (captured body)', graphqlErrorsResponse, 'graphql'],
+  ])('rejects with a typed error for %s served with HTTP 200', async (_, body, kind) => {
+    const transport = vi.fn<Transport>().mockResolvedValue(body);
+
+    await expect(new LeetCodeCrawler({ transport }).fetchProblemList()).rejects.toMatchObject({ kind });
+  });
+
+  it('rejects when a page after the first fails, and keeps nothing of the pages before it: the next call asks from the first page on', async () => {
+    const rejection = httpError(429);
+    let failing = true;
+    const leetCode = leetCodeListing(250);
+    const transport = vi.fn<Transport>(async (query, variables) => {
+      if (failing && (variables as { skip: number }).skip === 100) {
+        throw rejection;
+      }
+      return leetCode(query, variables);
+    });
+    const crawler = new LeetCodeCrawler({ transport });
+
+    const error = await rejectionOf(crawler.fetchProblemList());
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind: 'rate-limited' });
+    expect(error.cause).toBe(rejection);
+    expect(skipsOf(transport)).toEqual([0, 100]);
+
+    failing = false;
+    const problems = await crawler.fetchProblemList();
+
+    expect(skipsOf(transport)).toEqual([0, 100, 0, 100, 200]);
+    expect(problems).toHaveLength(250);
+    expect(problems[0].questionId).toBe('1');
+    expect(problems[249].questionId).toBe('250');
+  });
+
+  it('reports an answer without a problem list as an error, with the message the search gives', async () => {
+    const transport = answeringOnePage(null);
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblemList());
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: 'LeetCode did not return the problem list. Try again in a few minutes.',
+    });
+  });
+
+  // Reading such an answer would crash, or list a problem without a title. `total` is read here alone — it is what
+  // ends the requests — so a list without it, or with one that is no count of problems, is of another shape too
+  it.each([
+    ['a list without entries', { total: 1 }],
+    ['entries that are not a list', { total: 1, questions: {} }],
+    ['an entry that is not an object', { total: 1, questions: [null] }],
+    ['an entry without an id', { total: 1, questions: [{ title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false }] }],
+    ['an entry that does not say whether the problem is Premium-only', { total: 1, questions: [{ frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' }] }],
+    ['a list without `total`', { questions: [capturedListEntry] }],
+    ['a `total` that is not a number', { total: '4124', questions: [] }],
+    ['a `total` that is not a whole number', { total: 4124.5, questions: [] }],
+    ['a negative `total`', { total: -1, questions: [] }],
+  ])('rejects with a typed "blocked" error for an unexpected shape: %s', async (_, list) => {
+    const transport = answeringOnePage(list);
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblemList());
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
+    });
   });
 });
 
