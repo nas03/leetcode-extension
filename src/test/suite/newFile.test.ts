@@ -375,7 +375,7 @@ suite('LeetCode: New Problem File', () => {
     /** What LeetCode answers the search with: one problem, whose slug is not the one its title would give. */
     const found = {
         problemsetQuestionList: {
-            questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy' }],
+            questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false }],
         },
     };
 
