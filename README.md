@@ -38,6 +38,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🎯 **Prefix Search** | Search by problem number, title, or "number. title" format |
 | 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; a search you repeat while the list is open is answered from a 5-minute cache |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections |
+| 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 
 ## 🚀 Usage
 
@@ -92,6 +93,13 @@ add the line for your platform (only the Mac line was measured):
 
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
 what you typed.
+
+### Daily Challenge
+
+No search is needed for the problem LeetCode features today: run `LeetCode: Fetch Daily Problem` from the
+Command Palette. It inserts today's daily coding challenge at the top of the active file, the way
+`Fetch LeetCode Problem` inserts a problem you searched for, and it reports a failure with the same messages
+(see "Troubleshooting"). The command has no default shortcut.
 
 ## 📸 Demo
 
@@ -271,7 +279,7 @@ The error message names the cause. A failed search reports it too, instead of sh
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
 | `LeetCode did not answer in time` | LeetCode took too long to answer | Try again |
-| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
+| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request or is unavailable | Try again in a few minutes |
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |

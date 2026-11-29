@@ -1,6 +1,7 @@
-// What the command does once a problem is picked: fetch the problem, format it and insert it at the top of
-// an editor. The fetch is injected, and so is everything the seam shows (progress, messages): a test drives
-// it with a fake fetch and reads what it would have shown, without reaching LeetCode.
+// What a command does once it has a problem, picked or looked up as today's challenge: fetch the problem,
+// format it and insert it at the top of an editor. The fetch is injected, and so is everything the seam shows
+// (progress, messages): a test drives it with a fake fetch and reads what it would have shown, without
+// reaching LeetCode.
 import * as vscode from 'vscode';
 import type { LeetCodeProblem } from './leetcodeCrawler';
 import { formatProblemContent } from './text/python';
@@ -16,9 +17,12 @@ export interface ProblemSelection {
 export type ProgressTask = (progress: vscode.Progress<{ increment?: number; message?: string }>) => Promise<void>;
 
 /** What `fetchAndInsert` needs from the rest of the extension. The UI functions default to VS Code's own. */
-export interface FetchAndInsertDeps {
-  /** Fetches the picked problem. Rejects when LeetCode cannot provide it. */
-  fetchProblem(problem: ProblemSelection): Promise<LeetCodeProblem>;
+export interface FetchAndInsertDeps<TProblem = ProblemSelection> {
+  /**
+   * Fetches the problem to insert: the one that was picked, or whichever `problem` otherwise stands for.
+   * Rejects when LeetCode cannot provide it.
+   */
+  fetchProblem(problem: TProblem): Promise<LeetCodeProblem>;
   /**
    * Runs `task` under a progress indicator and settles when it is done. Default: VS Code's progress notification.
    * `Thenable` is what VS Code's `withProgress` returns, so a fake can hand the task straight to it.
@@ -31,14 +35,15 @@ export interface FetchAndInsertDeps {
 }
 
 /**
- * Fetch the picked problem and insert it — as a Python docstring followed by its starter code — at the
- * top of `editor()`'s document. A failed fetch or a missing editor is reported as an error message, and
- * nothing is inserted then. `editor` is a function because the editor is read once the fetch is done.
+ * Fetch the problem — the one that was picked, or the one the given fetch looks up — and insert it, as a
+ * Python docstring followed by its starter code, at the top of `editor()`'s document. A failed fetch or a
+ * missing editor is reported as an error message, and nothing is inserted then. `editor` is a function
+ * because the editor is read once the fetch is done.
  */
-export async function fetchAndInsert(
+export async function fetchAndInsert<TProblem>(
   editor: () => vscode.TextEditor | undefined,
-  problem: ProblemSelection,
-  deps: FetchAndInsertDeps,
+  problem: TProblem,
+  deps: FetchAndInsertDeps<TProblem>,
 ): Promise<void> {
   const withProgress = deps.withProgress ?? ((task: ProgressTask) =>
     vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Fetching LeetCode problem...', cancellable: false }, task));

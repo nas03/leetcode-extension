@@ -34,6 +34,7 @@ export function run(): Promise<void> {
     mocha.addFile(path.resolve(__dirname, 'extension.test.js'));
     mocha.addFile(path.resolve(__dirname, 'fetchAndInsert.test.js'));
     mocha.addFile(path.resolve(__dirname, 'errorCause.test.js'));
+    mocha.addFile(path.resolve(__dirname, 'daily.test.js'));
 
     return new Promise<void>((resolve, reject) => {
         mocha.run((failures) => {

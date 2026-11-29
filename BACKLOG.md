@@ -730,10 +730,49 @@ reviewer could not verify from the tree that every assertion was seen red: the r
 **Done when:** setting `leetcode.language` (default `auto` = the editor's language, fallback python3); per-language comment
 syntax for the description block; SQL/shell problems get comment-only output; unsupported language → clear message.
 
-### [ ] P1-2 · Fetch today's daily problem `S`
+### [x] P1-2 · Fetch today's daily problem `S`
 **Why:** Verified working unauthenticated: `query { activeDailyCodingChallengeQuestion { date link question { questionId title titleSlug difficulty } } }`
 (`frontendQuestionId` is invalid there → HTTP 400).
 **Done when:** command `LeetCode: Fetch Daily Problem` inserts it via the same pipeline; tested with a fake transport.
+**Done:** this commit — `LeetCodeCrawler.fetchDailyProblem()` asks `activeDailyCodingChallengeQuestion { question { questionId title
+titleSlug } }` — three of the six leaf fields the Why's verified query names; `date`, `link` and `difficulty` are not read, and leaving fields
+out cannot invalidate a selection — then calls `fetchProblem(id, title, slug)`: the problem comes from the same cache entry and with every
+error class of a picked problem. A null challenge is `blocked` "LeetCode did not return today's daily challenge. Try again in a few
+minutes." (the judgement P0-4c made for a null problem list); any other shape is `blocked` "… has an unexpected shape — the extension may
+need an update."; a failed lookup asks for no problem. The command is `src/daily.ts`: `fetchDailyProblem(crawler, deps)` runs
+`fetchAndInsert` with `crawler.fetchDailyProblem()` as its fetch, and `registerFetchDailyProblem` registers `leetcode.fetchDailyProblem`
+(title `LeetCode: Fetch Daily Problem`; no `category` until P1-13 gives every command one) from one line of `extension.ts`, with a crawler
+of its own created at activation — P0-9's one crawler per activation can replace it. Decision: the seam's selection became a type
+parameter (`fetchAndInsert<TProblem>`, `FetchAndInsertDeps<TProblem>`; the search command's call is unchanged), so the daily command
+passes `undefined` where that one passes the pick, not a made-up selection. Specs: `src/test/unit/daily.test.ts` — 17 on the injected
+transport (the two requests, with the slug LeetCode sends and not the one the title would give — the fixture is "Pascal's Triangle",
+whose slug `nameToSlug` gets wrong (CLAUDE.md, Gotchas); the cache entry a later pick reads; the three queried fields, each on a line of
+its own, and not `frontendQuestionId`; a failed lookup: network, 429 and the captured HTTP 400 `r10-daily.json`; 8 unexpected shapes; the
+null challenge; the captured Premium answer `r07`; the not-found
+message naming the challenge) and one that ties the id in `package.json` to the one `src/daily.ts` registers and to the registration in
+`extension.ts`; `src/test/suite/daily.test.ts` — 2 in VS Code, in the active editor under VS Code's own progress: the inserted document
+line by line after two requests, with LeetCode's slug; and a failed lookup → "Error: …", one request, the document untouched. Red before the
+code existed; then green. Mutations, each red where expected and green elsewhere: `frontendQuestionId` in the query (1 spec), the null
+guard off (1), the shape guard off (9, a `TypeError` instead of a `LeetCodeError`), a typo'd id (1), no registration (1); after the review,
+the slug dropped from the call (2 unit specs, 1 suite test) and the registration commented out (1). **Not verified here:** the loop is
+offline. No capture of a successful answer is under `src/test/` (the loop cannot read `handoff/`, P2-14), so the specs' answer is written
+to the queried fields; the captured refusal stands for a rejected lookup. What speaks for that shape: the refusal's own "Did you mean" list
+names `questionId`, it shows that the question there is a `QuestionNode`, and `r07` has such a node's `questionId` as a string (the review).
+Not known either: whether LeetCode gives an anonymous request
+the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31.
+`npm run check` exit 0 (0 errors / 1 warning, 184/184), `npm run test:ext` 10/10, `npx vsce ls` = the 14 project files (P0-5c's 13 +
+`out/daily.js`) + the axios tree, no test/dev/loop file. Size: raw 529 added + 20 removed — code, manifest and suite registration 141,
+specs 317, the rest this file, CHANGELOG, README and CLAUDE.md; over the ~400 of rule 8, whose measure is still open (P0-1) (2026-11-29).
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** Must-fix: no spec could fail when the lookup's slug was not LeetCode's — the fixture
+was Two Sum, whose slug `nameToSlug` gives too —; the unit and the suite fixture are now "Pascal's Triangle" (`pascals-triangle`, not
+`pascal-s-triangle`). Should-fix, all taken: both new messages are template literals, so the README's `LeetCode did not return today's
+daily challenge` occurs in the source as written (infra's pending `readme.test.ts` compares raw text); the field count above was wrong;
+CLAUDE.md's rule on typed errors names `fetchDailyProblem`; the seam's header and doc no longer speak only of a picked problem; the
+registration is matched as a statement, so that a commented-out line cannot stand in for it; the three queried fields are each pinned on
+a line of their own. Deferred to the lane inbox: P2-32 (nothing pins that the lookup is not cached). Not taken: a suite check that
+`leetcode.fetchDailyProblem` is in `vscode.commands.getCommands()` — it proves only the manifest until activation can take a crawler, and
+P2-4 lists the daily command. The reviewer's process note — split "crawler + unit specs" from "command + suite + docs", so that a commit
+of this shape stays under rule 8 — is for the human (the measure is open, P0-1).
 
 ### [ ] P1-3 · Difficulty filter in search `S`
 **Done when:** QuickPick shows difficulty; a toggle/prefix (`e:`, `m:`, `h:`) filters locally (needs P0-10).
@@ -756,11 +795,87 @@ the example inputs as sample calls.
 ### [ ] P1-8 · Status-bar item and cache TTL setting `S`
 **Done when:** status-bar button runs the command; `leetcode.cacheTtlMinutes` controls the detail cache.
 
-### [ ] P1-9 · Create a solution file per problem `S`
-**Why:** The common workflow is one file per problem, not inserting into whatever editor is open.
-**Done when:** command `LeetCode: New Problem File` (same QuickPick) creates `<id>-<slug>.<ext>` in setting
-`leetcode.workspaceFolder` (default: first workspace folder, subfolder `leetcode/`), fills it via the same pipeline and
-opens it; an existing file is opened, never overwritten. Tested through the P0-5 seam with a temp folder.
+<!-- P1-9 was split in place on 2026-11-29 into three ordered slices: 9a (the file's name and folder), 9b (the seam that creates -->
+<!-- or opens the file), then 9c (the command, the setting and the docs). The first cut was two slices, seam and command; measured -->
+<!-- while building, the seam with its unit specs is 412 lines (141 code, 271 specs) before its bookkeeping, over rule 8's ~400 — -->
+<!-- as P1-2 was. The former item read: command `LeetCode: New Problem File` (same QuickPick) creates `<id>-<slug>.<ext>` in -->
+<!-- setting `leetcode.workspaceFolder` (default: first workspace folder, subfolder `leetcode/`), fills it via the same pipeline -->
+<!-- and opens it; an existing file is opened, never overwritten. Tested through the P0-5 seam with a temp folder. -->
+
+### [x] P1-9a · The name and the folder of a problem file `S`
+**Why:** First slice of the former P1-9. The common workflow is one file per problem, not inserting into whatever editor is open.
+Before anything can create such a file, two decisions need a home and a test: what it is called and where it goes.
+**Done when:**
+- `src/problemFile.ts` (pure: no `vscode` import, no I/O) exports `solutionFileName(number, slug)`, the file's name —
+  `<id>-<slug>.py`, with LeetCode's own slug — and `solutionFolder(setting, workspaceFolders)`, the folder as an absolute path
+  or undefined when there is none: the setting `leetcode.workspaceFolder` is an absolute path as it is or a relative one inside
+  the workspace's first folder; empty (the default) means a folder named `leetcode` in the workspace's first folder.
+- Unit specs in `src/test/unit/problemFile.test.ts` cover each rule, including a slug that would otherwise name a path outside
+  the folder.
+- Nothing uses the module yet (P1-9b adds the seam, P1-9c the command): `npm run check` and `npm run test:ext` exit 0;
+  `npx vsce ls` gains only `out/problemFile.js`.
+**Notes:** The number is not padded (`1-two-sum.py`): the item says `<id>`. The QuickPick's labels pad to four digits
+(`0001. Two Sum`) so that they sort by number; whether the file names should too (`0001-two-sum.py`) is not decided — a
+human's call, to take before P1-9c or as a later item.
+**Done:** this commit — `src/problemFile.ts` (36 lines; of Node's modules it imports `path` only): `solutionFileName(number,
+slug)` gives `<id>-<slug>.py` (`1-two-sum.py`); in the slug whatever is not a letter, a digit or a hyphen becomes a hyphen
+(`'../../two/sum'` → `1-------two-sum.py`); a number that is not a whole number is left out (`NaN` → `two-sum.py`).
+`solutionFolder(setting, workspaceFolders)`: a blank setting means a folder named `leetcode` in the first workspace folder; an
+absolute one is used as written, blanks around it ignored; a relative one lies inside the first workspace folder; without an open
+folder the answer is `undefined`, unless the setting is absolute. 11 specs in `src/test/unit/problemFile.test.ts`, red first (no
+module to import). Mutations, each red where expected: four at once — the slug's sanitisation off, the whole-number check off,
+`trim` off, the absolute check off — turned 5 of then 10 specs red, each the mutated rule's; the review's ("blank means unset,
+real values are not trimmed") turns only the row it asked for. `npm run check` exit 0 (0 errors / 1 warning, 195/195),
+`npm run test:ext` 10/10, `npx vsce ls` = the 15 project files (P1-2's 14 + `out/problemFile.js`) + the axios tree, no test file.
+Size: 165 added + 5 deleted — code and specs 78, the rest this file, CHANGELOG.md and CLAUDE.md (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix.** It re-ran `npm run check` and `npx vsce ls`. Its should-fix is applied: a row for
+an absolute setting with blanks around it. Its follow-ups are the notes under P1-9b and P1-9c below.
+
+### [ ] P1-9b · The problem-file seam: create or open `M`
+**Why:** Second slice. A name and a folder decide nothing yet: no step fetches the problem, writes the file or opens it.
+**Done when:**
+- `src/problemFile.ts` also exports `createProblemFile(problem, deps)`, with `deps` (the fetch; the folder; whether a file
+  exists; a write that creates the file and must not overwrite one; the open; progress and messages). An existing file is opened
+  and left as it is, without asking LeetCode; a new one gets the problem as a picked one is inserted (`formatProblemContent`) and
+  is opened; with no folder it is an error message and no request; a failed fetch, write or open is reported as `Error: <message>`;
+  a file that turns up between the test and the write is opened, not written over.
+- Unit specs cover each of these on fakes that record their calls, with a problem whose slug is not what its title would give.
+- Nothing runs the seam yet (P1-9c wires the command): `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` is unchanged.
+**Notes:** The file is named after what was picked — the number and the slug the search returned — so that an existing file is
+found before LeetCode is asked. `ProblemSelection.titleSlug` is optional in its type although the search has returned a slug for
+every entry since P0-4c; P1-9c makes it required, since a pick cannot be named without one.
+The seam and its specs are written and were green once (11 specs of their own); they are parked, unmutated and unreviewed, on
+branch `wip/P1-9b` (`8b5e99f`: the full `src/problemFile.ts` and `src/test/unit/problemFile.test.ts`). To resume:
+`git restore --source=wip/P1-9b -- src/problemFile.ts src/test/unit/problemFile.test.ts` and read `git diff`. Only the seam is
+wanted from it: in the module everything from the comment `/** What a problem must tell` on, in the spec everything from the
+comment `/** What the user may have written` on, plus its import lines and its header comment. Above that, keep what
+`autonomy-features` has — the parked copy predates this slice's last edit and its review. Delete the branch once the seam is
+committed.
+From the review of P1-9a: (1) that the pick's own slug names the file is the seam's to prove — the name takes a slug as given —
+so its pick is one whose title would give another slug (the parked spec's is "Pascal's Triangle"). (2) The search checks only
+that `titleSlug` is a string: `''` gets through, and `solutionFileName(1, '')` is `1-.py`; anything but a string makes the name
+throw a `TypeError`. Decide here where that is caught — the seam reports it, or the name refuses it — with a spec.
+(3) For a later item that lets the daily command create a file: `fetchDailyProblem` hands an id that is not a number on as `0`
+(`parseInt(questionId) || 0`, `src/leetcodeCrawler.ts`), so such a file would be `0-<slug>.py`: the name's rule for `NaN` holds
+for the QuickPick's picks only.
+
+### [ ] P1-9c · The command `LeetCode: New Problem File` and `leetcode.workspaceFolder` `M`
+**Why:** Third slice. P1-9b's seam is not reachable: no command runs it.
+**Done when:**
+- `package.json` contributes `leetcode.newProblemFile` ("LeetCode: New Problem File") and the setting
+  `leetcode.workspaceFolder` (string, default empty); README documents the command and the setting.
+- The command shows the QuickPick of `Fetch LeetCode Problem` and runs `createProblemFile` on the pick with the crawler's
+  `fetchProblem`. The folder is `solutionFolder` of the setting and of the workspace folders; the file is written so that an
+  existing one is never overwritten, a missing folder is created, and the file is opened in an editor.
+- Extension tests in `src/test/suite/newFile.test.ts` drive the command's function with a temp folder: a new file is created,
+  filled and opened; an existing file is opened and left as it is; with no folder it reports that.
+- `ProblemSelection.titleSlug` is required (see P1-9b's Notes); `npm run check` and `npm run test:ext` exit 0; `npx vsce ls`
+  lists `out/newFile.js` and no test file; CHANGELOG "Added"; CLAUDE.md's Layout and Data flow.
+**Notes:** The README says what the setting accepts (review of P1-9a; `[executed]` through Node's `path` on 2026-11-29, its
+`win32` half on this Mac): `~` is not expanded — `~/leetcode` is a folder named `~` inside the first workspace folder; a relative
+setting with `..` leaves that folder (`join('/ws', '../x')` is `/x`); on Windows a rooted path without a drive letter (`/foo`)
+counts as absolute and is used as written, and a drive-relative one (`C:rel`) is joined into the first folder, to `C:\ws\C:rel`,
+a path Windows cannot have.
 
 ### [ ] P1-10 · Problem metadata header + utilities `S`
 **Why:** The API exposes `difficulty`, `topicTags`, `hints`, `similarQuestions`, `stats` (acceptance) and the problem URL.
@@ -1190,6 +1305,23 @@ test instances should be allowlisted, that is a change to `.claude/settings.json
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
+**Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under
+`src/test/` is the refusal of `frontendQuestionId` (`responses/r10-daily.json`), and the loop is offline (P2-14 for `handoff/`). So the
+guard `isDailyChallenge` (`src/leetcodeCrawler.ts`) was never checked against what LeetCode really sends — e.g. that `questionId` is a
+string there, as in the `question(titleSlug:)` answer. Unknown too: whether LeetCode gives an anonymous request the description of a
+Premium problem on its day as the challenge.
+**Done when:** a human captures the answer to the crawler's query (needs human); a spec in `src/test/unit/daily.test.ts` uses it byte for
+byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
+
+### [ ] P2-32 · Nothing pins that the daily lookup is not cached `S`
+**Why:** Review of P1-2. `fetchDailyProblem` (`src/leetcodeCrawler.ts`) asks LeetCode which problem today's challenge is on every run; only
+the problem itself comes from `fetchProblem`'s 5-minute cache. That is deliberate — the challenge changes at midnight, and the lookup is
+one small request — but no spec says so: a cache added to the lookup later would turn nothing red, and past midnight it could insert
+yesterday's problem.
+**Done when:** a spec in `src/test/unit/daily.test.ts` runs the fetch twice on one crawler and requires three requests (two lookups, one
+problem), or a human decides the lookup is cached after all and a spec states that instead.
 
 ---
 

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { registerFetchDailyProblem } from './daily';
 import { fetchAndInsert, ProblemSelection } from './fetchAndInsert';
 import { LeetCodeCrawler } from './leetcodeCrawler';
 
@@ -86,6 +87,8 @@ export function activate(context: vscode.ExtensionContext) {
     });
 
     context.subscriptions.push(disposable);
+
+    context.subscriptions.push(registerFetchDailyProblem(new LeetCodeCrawler()));
 }
 
 export function deactivate() {}

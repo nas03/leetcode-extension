@@ -4,6 +4,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ## [Unreleased]
 
+### Added
+- **Command `LeetCode: Fetch Daily Problem`**: inserts the problem LeetCode features today — its description as a
+  docstring and its Python3 starter code — at the top of the active file, without a search. Run it from the
+  Command Palette; it has no default shortcut yet. It asks LeetCode which problem today's challenge is, then
+  fetches that problem like a picked one, and reports a failure with the same messages as
+  `Fetch LeetCode Problem`. When LeetCode answers without a daily challenge, the message says so
+  (`LeetCode did not return today's daily challenge`).
+
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.
@@ -43,6 +51,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   not only on the newest. Its first run showed that the test runner, mocha 12, could not even load there, so mocha
   is now on 10.x, which passed on both versions (11 was not tried). The floor run fails when it is not on that VS Code
   version. Unit tests check the script and keep the runner on that major. No change to the extension's behaviour.
+- Added `src/problemFile.ts`: how the file of a problem is named — `1-two-sum.py`, after LeetCode's number of the problem
+  and its own slug — and where it goes: in the folder of the setting `leetcode.workspaceFolder` (an absolute path, or a
+  path inside the workspace's first folder), by default in a folder named `leetcode` there. No command uses it yet, and
+  the setting is not contributed yet. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

@@ -82,6 +82,23 @@ export interface QuestionListData {
 	} | null;
 }
 
+/**
+ * `data` of the `activeDailyCodingChallengeQuestion` query, which names today's daily coding challenge.
+ * No capture of a successful answer is under `src/test/`: the fields are those the crawler's query asks
+ * for. The challenge is null when LeetCode answers without one; the crawler reports that as an error
+ * rather than as nothing to insert. The question has `questionId` but no `frontendQuestionId`: LeetCode
+ * refuses a query that asks for it (HTTP 400, captured in `responses/r10-daily.json`).
+ */
+export interface DailyChallengeData {
+	activeDailyCodingChallengeQuestion: {
+		question: {
+			questionId: string;
+			title: string;
+			titleSlug: string;
+		};
+	} | null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
