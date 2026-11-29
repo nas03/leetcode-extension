@@ -1,5 +1,5 @@
 import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
-import type { ListedProblem } from './search/local';
+import { ListedProblem, searchProblemList } from './search/local';
 import { parseSearchQuery } from './search/query';
 import { htmlToText } from './text/html';
 import { uncommentClassDefinitions } from './text/python';
@@ -464,9 +464,13 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Search for LeetCode problems by query (supports number, title, or "number. title" format)
+   * Search for LeetCode problems by query (supports number, title, or "number. title" format). A number alone is
+   * answered from the problem list, which `fetchProblemList` keeps for a day (BACKLOG P0-10d): at most `limit` of the
+   * problems whose id starts with the number, lowest number first, each with its `paidOnly`. The other two forms still
+   * ask LeetCode for every search (P0-10e).
    * @throws LeetCodeError For every failure (network, timeout, rate-limited, blocked, graphql): a failed
-   *   search rejects instead of resolving without matches, and nothing is cached
+   *   search rejects instead of resolving without matches, and nothing is cached — for a number, with the error
+   *   of the list that could not be fetched
    */
   async searchProblems(query: string, limit: number = 10): Promise<LeetCodeProblemInfo[]> {
     // Check cache first
@@ -479,81 +483,12 @@ export class LeetCodeCrawler {
     // Parse query - could be "1", "Two Sum", or "1. Two Sum"
     const { numberPrefix, searchQuery } = parseSearchQuery(query);
 
-    // If we have a number prefix (e.g., "8" should match 8, 80, 81, ..., 89, 800, etc.)
+    // A number alone, "8" or "841." (BACKLOG P0-10d): at most `limit` of the problems of the list whose id starts with it,
+    // lowest number first. The list is the one `fetchProblemList` keeps for a day, searched in memory (`src/search/local.ts`),
+    // so the search makes no request of its own; when the list cannot be fetched, it rejects with that LeetCodeError
     if (numberPrefix !== null && !searchQuery) {
-      // For numeric prefix searches, we need to find all problems starting with this prefix
-      // E.g., "8" → 8, 80, 81, 82, ..., 89, 800, 801, etc.
-      // E.g., "84" → 84, 840, 841, 842, etc.
+      const results = searchProblemList(await this.fetchProblemList(), query, limit);
 
-      const allQuestions: QuestionListEntry[] = [];
-      const seen = new Set<string>();
-
-      // Calculate the range of problem numbers we need to cover
-      // For prefix "8": covers 8, and 80-89, and 800-899, etc.
-      // For prefix "84": covers 84, and 840-849, and 8400-8499, etc.
-      const prefixNum = parseInt(numberPrefix);
-
-      // Calculate positions to search based on prefix
-      // We need to cover: prefix itself, prefix*10 to prefix*10+9, etc.
-      const positionsToSearch: number[] = [];
-
-      // Add the exact number position
-      positionsToSearch.push(Math.max(0, prefixNum - 20));
-
-      // Add positions for prefix*10, prefix*100, etc.
-      let multiplier = 10;
-      while (prefixNum * multiplier <= 4000) { // LeetCode has ~3000+ problems
-        const rangeStart = prefixNum * multiplier;
-        positionsToSearch.push(Math.max(0, rangeStart - 20));
-        multiplier *= 10;
-      }
-
-      // Also scan from beginning to catch all matching problems
-      positionsToSearch.unshift(0);
-
-      // Fetch problems from calculated positions
-      const batchSize = 200;
-      const maxRequests = 8;
-      let requestsMade = 0;
-
-      // Remove duplicates and sort
-      const uniquePositions = [...new Set(positionsToSearch)].sort((a, b) => a - b);
-        
-      for (const skipValue of uniquePositions) {
-        if (requestsMade >= maxRequests) break;
-
-        const qs = await this.requestQuestionList(batchSize, skipValue, {});
-        requestsMade++;
-
-        for (const q of qs) {
-          if (!seen.has(q.frontendQuestionId)) {
-            allQuestions.push(q);
-            seen.add(q.frontendQuestionId);
-          }
-        }
-
-        // If this batch had no results, stop
-        if (qs.length === 0) break;
-      }
-        
-      // Filter to only include problems whose number STARTS WITH the prefix
-      const filtered = allQuestions.filter(q => q.frontendQuestionId.startsWith(numberPrefix!));
-
-      // Sort by problem number (ascending)
-      // This gives: 8, 80, 81, 82, ..., 89, 800, 801, etc.
-      filtered.sort((a, b) => {
-        const aNum = parseInt(a.frontendQuestionId);
-        const bNum = parseInt(b.frontendQuestionId);
-        return aNum - bNum;
-      });
-
-      const results = filtered.slice(0, limit).map(q => ({
-        questionId: q.frontendQuestionId,
-        title: q.title,
-        titleSlug: q.titleSlug,
-        difficulty: q.difficulty
-      }));
-        
       // Store in cache
       this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
       return results;

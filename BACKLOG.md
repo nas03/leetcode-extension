@@ -962,7 +962,7 @@ list names a count of 0. Its follow-ups are noted under P2-47.
 — code 198, specs 441 —; the rest is bookkeeping, most of it in this file. Over rule 8's ~400, as P0-10b was. The measure of rule 8 is the
 human's (see P0-1) (2026-11-30).
 
-### [ ] P0-10d · A number search runs over the list; the windows and the 4000 ceiling go `M`
+### [x] P0-10d · A number search runs over the list; the windows and the 4000 ceiling go `M`
 **Why:** Fourth slice. Of the former item's defects, those of the numeric branch of `searchProblems`
 (`src/leetcodeCrawler.ts`, `numberPrefix !== null && !searchQuery`): it asks for 200 and gets 100; its ceiling
 `prefixNum * multiplier <= 4000` never reaches the ids above 4100 for a prefix such as `41`; it makes 2–4 requests in a
@@ -975,6 +975,37 @@ row per search; its sort is NaN for an id that is not a number.
   transport's pages; those of a failed request keep their assertions. README's "Smart Autocomplete" and "Fast & Cached"
   rows and CHANGELOG say what a number search does now, and that the first search of a day downloads the list.
 - `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `searchProblems(query, limit)` (`src/leetcodeCrawler.ts`) answers a number alone — "8", "841." — from the problem list that
+`fetchProblemList` keeps (P0-10b, P0-10c) through `searchProblemList` (P0-10a): at most `limit` problems whose id starts with the number, lowest number
+first. The numeric branch's windows, `batchSize`, `maxRequests`, its de-duplication and its sort are gone: the branch is one line. Decisions: (1) the
+search takes the public `fetchProblemList()`, whose entries are copies, not the kept list itself — `searchProblemList` hands out the entries it is
+given, and what a caller changes must not reach a list kept for a day; (2) a number search resolves with the list's entries, `paidOnly` included, under
+the declared `LeetCodeProblemInfo[]`, until P0-10e makes the three branches alike; (3) the branch still reads and writes the 5-minute `searchCache`.
+A download that fails rejects the search with the list's `LeetCodeError`, every class with its `cause`, and caches nothing: the next search asks from the
+first page on.
+Specs (`src/test/unit/leetcodeCrawler.network.test.ts`). Five were red at HEAD: "8" takes the list (three windows of 200 were asked); "41" finds 4100 and
+up — 42 pages, where the old windows reached no further than the 490th entry; the list is downloaded once, for a search repeated and for another number;
+a page that fails rejects the search instead of answering from a partial list (was: a window, its assertions kept); and one row of three on a list of
+another shape — a count above 10,000 resolved with nothing. Kept behaviour, green at HEAD and stated now: the limit; the table of five failed requests
+with their `cause` (its network row and the "1" spec below it state one thing twice: that spec's assertions are the ones the Done-when keeps); two of the
+three rows on another shape; and a caller's change to an entry reaching no later search (the old branch built fresh objects). One pin (KNOWN QUIRK,
+P2-48), added at the review: offline with a day-old list in the store, a number search rejects with the error of the refresh. Three helpers moved to
+module scope, their code unchanged, so that the search's specs can use them. [executed] Mutations, each red where expected, in batches whose red specs did not overlap: the list downloaded per search, `paidOnly` fixed
+to false and a failed search cached (3 specs); the query not handed on (5); a failed search resolving with nothing and the limit off by one (13); the
+error wrapped in a plain `Error` (10); the kept list's own entries handed out (1); the failed search swallowed and the store cleared on a failed refresh,
+for the pin (15). `npm run check` exit 0 (0 errors / 0 warnings, 537/537), `npm run test:ext` 56/56 on VS Code 1.148.0, `npx vsce ls --no-dependencies`
+unchanged (the 20 project files). The floor run was not run: no suite spec was added, and no suite spec drives a real number search through the command —
+the evidence is at `searchProblems`, the method the list calls. **Not verified:** the loop is offline — no request was sent. The first search by number
+of a day sends about 42 requests in a row: how long that takes, whether LeetCode answers every page full to the last, and whether it rate-limits them,
+was not measured. If a page comes back short or a 429 falls among them, every search by number fails until a download succeeds (P1-7 is the retry):
+P2-47, which needs a human, was open when this was built, on P0-10c's decisions. README: "Smart Autocomplete", "Fast & Cached", the tree and
+"Autocomplete is slow". CHANGELOG: "Changed", and three "Development" bullets that said nothing uses the list.
+**Review (loop-reviewer): APPROVE WITH FIXES; no must-fix; its should-fix findings are taken.** A comment had the old windows reach the 590th entry —
+LeetCode answers 100 of 200 asked, so the 490th; the README gave "42 requests" as a fixed count and a duration nobody measured ("about 42", and none);
+two comments say which search proves what, and the branch comment names the limit; this record says which specs were red at HEAD, and the pin answers
+P2-48's "a spec states it" for as long as its decision is open. From its follow-ups: P2-49 is filed, and P0-10e's Notes carry what it inherits. No second
+pass: after the review one pinned spec and comments changed, no product code beyond a comment. `M` by the count: raw 389 changed lines, code and tests
+302 — the crawler 87, the specs 211, 41 of them the three helpers moved —; the rest is documentation and this record (2026-11-30).
 
 ### [ ] P0-10e · A title search runs over the list too; `searchKeywords` and the search cache go `M`
 **Why:** Fifth slice. The other two branches of `searchProblems` still ask LeetCode's `searchKeywords`, which matches
@@ -991,6 +1022,11 @@ the words of a title one at a time, ranked by relevance, slowly (the former item
 **Notes:** From P0-10b: once no search sends `PROBLEM_LIST_QUERY`, the two messages of `questionList` (`src/leetcodeCrawler.ts`) come from
 the fetch of the list alone, and the second still says "LeetCode's answer to the search has an unexpected shape" — P0-10b kept the search's
 wording because its Done-when asks for it. Reword it here, with the specs that state it and its row in README Troubleshooting.
+From P0-10d, to carry over: the number branch resolves with the list's entries, `paidOnly` included, under the declared `LeetCodeProblemInfo[]`, while
+the two remote branches strip it — make the three alike and declare `ListedProblem[]`. Go on taking the list through `fetchProblemList()`, whose
+entries are copies: `searchProblemList` hands out the entries it is given, and the kept list must stay out of a caller's reach (a spec of P0-10d,
+"the entries a number search resolves with are the caller's own", holds it). `parseSearchQuery` then runs once, in `searchProblemList` — today a
+number search parses the query twice. The KNOWN QUIRK pin of P0-10d (a day-old list is not served while offline, P2-48) stays until a human decides.
 
 ### [ ] P0-10f · The command `LeetCode: Refresh Problem List` `S`
 **Why:** Last slice. A list may be a day old: a problem published since then is not found until the next refresh.
@@ -2124,6 +2160,19 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-49 · While the problem list downloads, the list shows neither a problem nor a word `S`
+**Why:** Found in the review of P0-10d. The first search by number of a day downloads the problem list — about 42 requests, one after the other
+(`fetchProblemList`, BACKLOG P0-10c) — before it can answer. All that time the list is busy: for the first number typed it holds no row, and it says
+nothing about why it waits (`src/pickProblem.ts` sets `busy` and leaves the rows as they were until the search answers). How long the download takes was
+not measured (the loop is offline). A page that never answers keeps the list busy until the next keystroke or Escape, as the requests have no timeout.
+A search that fails meanwhile shows its cause as its `Search error` row.
+**Done when:** while a search by number waits for the list, the list says that it is downloading LeetCode's problem list — one row, as a failed
+search leaves one, or the placeholder — and it goes with the answer; a suite spec drives it through `pickProblem` with a search it answers by hand;
+README says so.
+**Notes:** For the integrator, two lines under items of other slices. P1-14 (no timeout): one unanswered page among the 42 keeps every search by
+number waiting. P1-7 (retry): a 429 on page *n* rejects every search waiting for the list, and each later pause in typing starts the download again
+from the first page — P2-47 asks a human whether 42 requests in a row draw one.
+
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last — needs human `S`
 **Why:** Found in the review of P0-10c. From P0-10c a fetched list is kept for a day, so the list is whole or there is none: a page that
 comes back short, or a `total` LeetCode does not list, is `blocked`. That rests on P0-10b's Done-when and on no capture — the loop is
@@ -2135,7 +2184,8 @@ is revisited before P0-10d is built: `skip` could move on by what a page holds i
 **Notes:** `handoff/repro/api-probe/` holds the script of the 2026-11-28 captures; its `r03-list-200.json` is one page only. With that capture,
 decide too (the second review of P0-10c): whether a page's length must be exactly what `total` leaves it — today at least that, so a last page
 that holds more is taken —, what a `total` that changes between pages should do, and whether VS Code limits the size of a stored value (the
-604 KB of the list were written on 1.148.0 and on 1.74.0).
+604 KB of the list were written on 1.148.0 and on 1.74.0). P0-10d was built on 2026-11-30 while this was open, on P0-10c's decisions: a search by number
+now takes every page, whole, and sends about 42 requests in a row — worth a live run before a release.
 
 ### [ ] P2-48 · A list older than a day is not served while LeetCode cannot refresh it — needs human `S`
 **Why:** Found in the review of P0-10c. A list is served for 24 hours; an older one is fetched again, and when that fails the call rejects
