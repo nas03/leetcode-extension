@@ -1,5 +1,5 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
+import { readdirSync, readFileSync } from 'fs';
+import { resolve, sep } from 'path';
 import { describe, expect, it } from 'vitest';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { formatProblemContent, uncommentClassDefinitions } from '../../text/python';
@@ -9,7 +9,7 @@ import { treeSnippet, twoSumQuestion } from './fixtures';
 // up to 1.0.4 it showed the 1.0.1 shortcut, an insert "at cursor position" where the code inserts at the top
 // of the file, and a hand-written demo with `-` bullets where the code emits `•`. So the README is read here
 // like the other specs read their config file, and held to what `package.json` declares, to the messages the
-// code raises and to the text it builds.
+// code raises, to the files under `src/` and to the text it builds.
 
 interface Manifest {
   engines: { vscode: string };
@@ -103,6 +103,40 @@ describe('README.md', () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     expect(readme.slice(start, end)).toContain('](BACKLOG.md)');
+  });
+
+  it('lists under src/ in its project structure every file outside the folders of specs, those folders, and nothing else', () => {
+    // Up to 1.0.4 the tree named two source files, and every module added since went unlisted: nothing noticed.
+    // An entry is read with the path the tree gives it under `src/`: `extension.ts`, `search/query.ts`.
+    const start = readme.indexOf('### Project Structure');
+    const end = readme.indexOf('### Building', start);
+    expect(start, '### Project Structure in README.md').toBeGreaterThan(-1);
+    expect(end, '### Building after it').toBeGreaterThan(start);
+    const block = readme.slice(start, end).split('\n');
+    const srcLine = block.findIndex((line) => /^[├└]── src\//.test(line));
+    expect(srcLine, 'the `src/` line of the tree').toBeGreaterThan(-1);
+    const listed: string[] = [];
+    // The lines after the `src/` line that start with its `│` are what the tree puts under `src/`; an entry of them
+    // carries `├── `. A comment that runs on to a second line carries none, and is not an entry. Read so, `src/` must
+    // not be the last entry of the tree: the children of that one start with spaces, and end the reading at once.
+    for (const line of block.slice(srcLine + 1)) {
+      if (!line.startsWith('│')) break;
+      const entry = /[├└]── (\S+)/.exec(line)?.[1];
+      if (entry) {
+        listed.push(entry);
+      }
+    }
+
+    // What is under `src/`: every TypeScript file outside the two folders of specs, and those two folders. A spec
+    // itself is not listed by name, nor is a file of another type.
+    // `encoding` is named because only that overload of `readdirSync` is typed as strings.
+    const specFolders = ['test/unit/', 'test/suite/'];
+    const present = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
+      .map((entry) => entry.split(sep).join('/'))
+      .filter((entry) => entry.endsWith('.ts') && !specFolders.some((folder) => entry.startsWith(folder)))
+      .concat(specFolders);
+
+    expect(listed.sort()).toEqual(present.sort());
   });
 
   it('names the error messages of its Troubleshooting table the way the code spells them', () => {

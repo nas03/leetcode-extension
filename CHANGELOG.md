@@ -19,6 +19,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
   1.16.3 and `form-data` 4.0.6. This fixes every advisory `npm audit` reported against the packaged code.
+- A development dependency, the packaging tool `@vscode/vsce`, is updated from 2.32.0 to 4.1.1. It no longer brings
+  `markdown-it` and `linkify-it` into the development tree, which `npm audit` had reported through it. No change to the
+  extension's behaviour. npm's audit count for the whole dependency tree went from 5 to 4. The finding for `mocha` 10.x through
+  `serialize-javascript` stays and is accepted: neither is in the package, and the mocha version with the fix cannot run on
+  the oldest VS Code this extension supports. The other findings are not named yet. `.vscodeignore` now names `.vscode-test`
+  and `handoff` themselves, because vsce 4 treats a folder that is a symbolic link as one file.
 
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
@@ -59,6 +65,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problems a search lists and how long answers are cached, and sends contributors to `BACKLOG.md` instead of a
   four-line list of ideas. A unit test, `src/test/unit/readme.test.ts`, holds the README to `package.json`, to the
   error messages the code raises and to the demo's text.
+- The "Project Structure" of the README lists the files under `src/` one by one, with what each does; it named two, then
+  deferred to a file that is not in the package. The same unit test holds that list to the folder: from now on a change that
+  adds, moves or removes a TypeScript file under `src/` — outside the folders of specs — fails `npm run check` until the README
+  lists it. No change to the extension's behaviour.
 - Added `npm run test:ext:floor`: the extension tests on the oldest VS Code the extension declares (`engines.vscode`),
   not only on the newest. Its first run showed that the test runner, mocha 12, could not even load there, so mocha
   is now on 10.x, which passed on both versions (11 was not tried). The floor run fails when it is not on that VS Code

@@ -216,8 +216,23 @@ Perfect for:
 
 ```
 leetcode-extension/
-├── src/                    # TypeScript: the command, the search and fetch, the HTTP request,
-│                           # pure text modules, and the tests (see "Layout" in CLAUDE.md)
+├── src/                    # TypeScript: the extension and its tests
+│   ├── extension.ts            # activate(): makes the one crawler and registers the commands
+│   ├── pickProblem.ts          # The command "Fetch LeetCode Problem": the list, then fetchAndInsert
+│   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it at the top of the file
+│   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
+│   ├── problemFile.ts          # The name and the folder of a problem's own file; opens it or creates it
+│   ├── problemFileDisk.ts      # The file system behind problemFile.ts
+│   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title
+│   ├── leetcodeCrawler.ts      # The requests to LeetCode, and a cache of their answers
+│   ├── text/html.ts            # LeetCode's HTML as plain text
+│   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
+│   ├── text/python.ts          # The docstring, and the starter code with its class definitions uncommented
+│   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
+│   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
+│   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
+│   ├── test/runTest.ts         # Downloads VS Code and runs the extension tests in it
+│   └── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
 ├── out/                    # Compiled JavaScript
 ├── package.json            # Extension manifest
 ├── tsconfig.json           # TypeScript configuration
@@ -259,8 +274,8 @@ npm run check            # Compile + lint + unit tests
 ```
 
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
-reads this README: it checks it against `package.json`, its error messages against the code, and the demo above
-against the text the extension builds.
+reads this README: it checks it against `package.json`, its error messages against the code, the project structure
+above against the files under `src/`, and the demo against the text the extension builds.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):

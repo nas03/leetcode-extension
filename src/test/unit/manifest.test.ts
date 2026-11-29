@@ -128,6 +128,17 @@ describe('.vscodeignore', () => {
             expect(ignores('.vscodeignore', entry), entry).toBe(true);
         }
     });
+
+    it('names the two folders that a lane worktree holds as symlinks, beside what is in them', () => {
+        // `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane worktree, and vsce 4 counts a
+        // folder that is a symlink as one file: `folder/**` then hides its contents but not the entry. [executed
+        // 2026-11-29] `npx vsce ls` listed both and `npm run package` failed in the secret scan with `EISDIR`; with
+        // 2.32.0 the same tree listed neither and was packaged. A line that names the folder is what hides the entry.
+        for (const folder of ['.vscode-test', 'handoff']) {
+            expect(ignores('.vscodeignore', folder), `the folder itself: ${folder}`).toBe(true);
+            expect(ignores('.vscodeignore', `${folder}/**`), `what is in it: ${folder}`).toBe(true);
+        }
+    });
 });
 
 describe('ignore files', () => {

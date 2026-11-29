@@ -20,8 +20,8 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm run check` | compile + lint + unit tests. **The gate.** |
 | `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
 | `npm run test:ext:floor` | The same extension tests on the oldest VS Code `package.json` declares (`engines.vscode`, read from it at run time; 1.74.0 today): `node ./out/test/runTest.js --floor`. Opt-in, outside `npm run check`: a second download (118 MB for 1.74.0) into `.vscode-test/`. Its result so far: BACKLOG P2-5. |
-| `npx vsce ls` | Files that would ship in the VSIX. |
-| `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
+| `npx vsce ls` | Files that would ship in the VSIX; `--no-dependencies` lists the project's own files alone. |
+| `npm run package` | Build a `.vsix` locally (allowed); `-- --out "$TMPDIR/x.vsix"` leaves none in the worktree, which nothing allowlisted cleans. `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
 | `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reads from VS Code's own keybinding log what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. It exits 1 when a check fails, controls included — e.g. when VS Code binds a chord's first key itself, when a chord does not run its command, or when, with the extension, `cmd+d` / `ctrl+d` is no longer Add Selection To Next Find Match. Not part of `npm run check`. |
 | `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`; a job gives up after 30 minutes, and a newer push to the same ref cancels the run in progress. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally, and every workflow file for a job timeout and for the npm scripts it calls. |
@@ -139,9 +139,14 @@ the daily command through the seam, before LeetCode is asked.
 - Install order: `@types/node@^22` before vitest (vite 8 peer range), else npm ERESOLVE.
 - `.vscodeignore`: `!out/**/*.js` overrides every `out/...` ignore → use `!out/*.js` + `out/test/**`.
   Root files ship by default — loop/dev files must be listed. `npx vsce ls` also lists the runtime
-  `node_modules` (the axios tree, 23 packages): check it for test/dev/loop files, not for an exact list.
+  `node_modules` (the axios tree, 27 packages since P2-2): check it for test/dev/loop files, not for an exact list.
   Nothing else under `out/` is ignored (`out/text/*.js` ship since P0-5a), so a spec must live under
   `src/test/`: compiled anywhere else, it ships too.
+- `@vscode/vsce` is on 4.x (4.1.1 since P2-40; it needs Node 22 or later). It finds the files by walking the folder and
+  filtering with `.vscodeignore` and its own defaults — nothing reads `.gitignore` [read, its `out/package.js`] — and counts
+  a folder that is a symlink as one file. `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane
+  worktree, so `.vscodeignore` names each beside its `/**` line (pinned by `manifest.test.ts`): without those lines `npx vsce ls`
+  lists both entries and `npm run package` fails before writing anything, in vsce 4's scan of the package for secrets (P2-40).
 - `npx vsce ls` lists what is in the ignored `out/`, stale or not. The output of a source that was removed or parked stays there, and
   no allowlisted command deletes a file (`npx tsc -b --clean` left it; observed 2026-11-29 with `out/newFile.js` after the P1-9c step parked the
   source of P1-9d, `src/newFile.ts`). Read the list against `git ls-files src`: an output without a source is a leftover of the worktree, not of the tree.
@@ -163,6 +168,9 @@ the daily command through the seam, before LeetCode is asked.
   v16.14.2) cannot `require()` one: `npm run test:ext:floor` failed in `out/test/suite/index.js` before a test ran
   (`ERR_REQUIRE_ESM`) while `npm run test:ext` on the newest VS Code stayed green. `mocha` stays on 10.x (10.8.2: the
   suite passes on 1.74.0 and on 1.148.0); that line depends on the deprecated `glob@8` (dev-only, not in the VSIX).
+  The pin keeps `npm audit`'s finding for `mocha` 10.x through `serialize-javascript` 6.0.2 in the development tree; it is
+  accepted as dev-only (P2-40): neither is in the VSIX, and mocha 10.8.2 loads `serialize-javascript` only in its worker pool
+  for `--parallel`, which the suite does not use [read].
 - Never pipe an extension test run through `head` [executed 2026-11-29]. `head` exits first and the launcher dies of the
   broken pipe. Observed next: the two floor runs that followed (2 s and 35 s on) failed with "Running extension tests
   from the command line is currently only supported if no other instance of Code is running", `npm run test:ext` on the
@@ -196,13 +204,14 @@ the daily command through the seam, before LeetCode is asked.
   active row.
 - `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
   shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
-  Contributing section must link `BACKLOG.md`, every piece of an error message its Troubleshooting table names must
-  occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`, `src/fetchAndInsert.ts` — extend that list when messages
-  move), and its two `python` blocks must be the text the extension builds for its fixtures: `formatProblemContent` for
-  Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected text. A change to what
-  `htmlToText`, `removeExamples*` or `formatProblemContent` returns, or to an error message, turns `npm run check` red
-  until README shows the new text — budget a few README lines for it. The spec reads the README with CRLF and
-  trailing whitespace normalized, since a reader sees neither.
+  Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
+  two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
+  Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
+  `src/fetchAndInsert.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
+  text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
+  file the tree lists turns `npm run check` red until README shows the new text — budget a few README lines for it. The
+  spec reads the README with CRLF and trailing whitespace normalized, since a reader sees neither.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

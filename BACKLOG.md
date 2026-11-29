@@ -1304,7 +1304,7 @@ names, is not on it either.
 3 high, all dev-only, all need a major: P2-40). Gate green (361 unit, 11 extension tests); `npx vsce ls` ships no test/dev/loop
 files; a live `searchProblems('two sum')` + `fetchProblem(1, 'Two Sum', 'two-sum')` on axios 1.21.1 returned the problem (2026-11-29).
 
-### [ ] P2-40 · The 5 dev-only audit findings that need a major upgrade `S`
+### [x] P2-40 · The 5 dev-only audit findings that need a major upgrade `S`
 **Why:** after P2-2, `npm audit` still reports 5 (2 moderate, 3 high), none of which ship: `@vscode/vsce` ≤3.0.0 via
 `markdown-it`/`linkify-it` (quadratic-time DoS on markdown it renders — only our own README/CHANGELOG while packaging), and
 `mocha` 10.x via `serialize-javascript` (fix in mocha 12.0.3).
@@ -1312,6 +1312,44 @@ files; a live `searchProblems('two sum')` + `fetchProblem(1, 'Two Sum', 'two-sum
 working, or the reason it cannot move is recorded; for mocha, it is recorded whether mocha 12 runs on the Node of the
 `engines.vscode` floor build (`npm run test:ext:floor`, P2-5) — upgrade if it does, otherwise document the accepted dev-only risk.
 **Notes:** IDs above P2-32 were skipped on purpose (lanes number their inbox items in parallel).
+**Done:** this commit — `@vscode/vsce` is `^4.1.1` (it was 2.32.0), through `npm install --save-dev @vscode/vsce@^4`. It
+declares Node 22 or later (`engines.node`, read from the installed package), which CI's matrix and this machine meet.
+`markdown-it` and `linkify-it` (12.3.2 and 3.0.3) are no longer in the tree (`npm ls --all`). The audit count that npm
+prints after every install — the closest the loop comes to `npm audit` — went from `5 vulnerabilities (2 moderate, 3 high)`
+to `4 vulnerabilities (3 moderate, 1 high)`. That line counts and does not name, and how npm counts is not known here:
+which of the four are the mocha chain's and which are new in the packages the install added (32 lockfile entries) or
+changed (18 by version, two by metadata only) is for `npm audit` to say → INFRA-13, needs human.
+**vsce 4 did not package a lane worktree as it stood** [executed 2026-11-29, this worktree]: `npm run package` failed before
+writing anything, `Error occurred while scanning secrets (files): Error: EISDIR: illegal operation on a directory, read`.
+[read, its `out/package.js`] vsce 4 lists files by walking the folder without asking git or `.gitignore`, treats a symlink
+as one file, and reads every file it will ship, outside `node_modules`, looking for secrets; `scripts/lanes.sh` makes
+`.vscode-test` and `handoff` symlinks in every lane worktree, and `folder/**` hides what is in a folder, not the entry. So
+`npx vsce ls` listed both. Decision: `.vscodeignore` names each folder beside its `/**` line, rather than `--follow-symlinks` in
+the script, which leaves the two entries in `npx vsce ls` — the check of every iteration that touches `package.json`. A spec in
+`manifest.test.ts` pins the two lines, red first (`the folder itself: .vscode-test: expected false to be true`). After it,
+with the output sent to the temp folder because nothing allowlisted deletes a `.vsix`: `npm run package -- --out "$TMPDIR/…"`
+→ `DONE … (366 files, 788.73 KB)` — the tree 2.32.0 gave in the same worktree before the upgrade (366 files, 788.74 KB): five
+root files, `node_modules/` (347 files, 2.22 MB), `out/` (12 files). `npx vsce ls --no-dependencies` lists the same 17 project
+files as 2.32.0. **mocha:** it does not run on the floor — [executed 2026-11-29, P2-5: `ERR_REQUIRE_ESM` on VS Code 1.74.0,
+Node 16.14.2; not run again here, because a leftover VS Code 1.74.0 instance may still block this worktree's floor profile — so
+the finding for `mocha` 10.8.2 through `serialize-javascript` 6.0.2 is accepted as dev-only: neither is in the VSIX, and the
+suite runs mocha's API without `parallel`; the only file of mocha 10.8.2 that loads `serialize-javascript` is its worker pool
+for `--parallel` (`lib/nodejs/buffered-worker-pool.js`) [read]. It is written down here, in CLAUDE.md (Gotchas) and in the
+CHANGELOG. `npm run check` exit 0 (413/413), `npm run test:ext` exit 0 (28/28), `npx vsce ls` = the project files + the axios
+tree, no test/dev/loop file. Size: `package-lock.json` +574/−1006, npm-written; 103 other added lines in six files, 69 of
+them in this file. For INFRA-6: 365 of 407 lockfile entries carry `resolved` (339 of 456 at HEAD) (2026-11-29).
+**Needs human:** (1) INFRA-13 names what is left. (2) The mocha finding may clear without moving the major: `@vscode/vsce`'s own
+manifest overrides `serialize-javascript` to `7.x` while it develops against `mocha ^11.8.0` [read from the installed package] —
+so mocha 11 would not clear it either. The loop left that alone: it cannot read the advisory's range.
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** Must-fix: CHANGELOG and CLAUDE.md said one finding stayed in the
+development tree, which the count of four contradicts; both name the mocha finding now and say the others are not named.
+Should-fix, all taken: how many findings are new was an inference from a line whose way of counting is not known here
+(INFRA-13 no longer says two); the comparison with INFRA-7 to INFRA-9 was stale — they are in `scripts/lanes.conf` since
+`5d2216a`, where their own notes still say they are not; the Gotcha was trimmed to the rule; the size is counted as committed. From its
+follow-ups: CLAUDE.md's "axios tree, 23 packages" was stale (27, `npm ls --omit=dev --all`); INFRA-14 was filed. Deferred:
+the 366-file warning of `npm run package` is P2-1's. It re-ran the gate, `npm run test:ext` and `npm run package -- --out`.
+No second pass: code and spec did not change after it. Not measured by anyone: `npm run package` where the two folders are
+real folders.
 
 ### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
 **Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lagged
@@ -1594,12 +1632,53 @@ time; but a pure `src/text/*` module depends on the crawler in the type graph.
 types module); the crawler, `extension.ts` and the pure modules import it from there; no behaviour change; `npm run check` and `npm run test:ext`
 exit 0. After P0-5c, which moves code out of `extension.ts`.
 
-### [ ] P2-11 · README "Project Structure" lists two of the eight source files `S`
+### [x] P2-11 · README "Project Structure" lists two of the eight source files `S`
 **Why:** Found while doing P0-5c, which left the README alone (no user-facing change). The block under "Development" lists `extension.ts` and
 `leetcodeCrawler.ts` only: `leetcodeApi.ts`, `fetchAndInsert.ts`, `search/query.ts` and the three `text/` modules are missing, and it names no test.
 It predates the loop — P0-4a added the first of the missing files.
 **Done when:** the block lists every file under `src/` the way CLAUDE.md's Layout does. It belongs with P0-12 ("README consistent with the code"),
 which lane infra owns.
+**Done:** this commit — the "Project Structure" tree of `README.md` lists, under `src/`, the 16 entries CLAUDE.md's Layout has: the 12 modules
+by their path (`extension.ts`, `search/query.ts`, `text/html.ts`, …), each with a line on what the file does, the two folders of specs
+(`test/unit/`, `test/suite/`) and the two files of the test launcher. The pointer to CLAUDE.md is gone: CLAUDE.md is not in the package, so the
+README carries the list itself. The root entries of the tree are as they were — the item asks for `src/`. Decision: a spec in
+`src/test/unit/readme.test.ts` holds the tree to the folder, as P0-12b holds the rest of the README to the code. It reads the entries under
+`src/` and requires them to be exactly the TypeScript files outside the two folders of specs, plus those two folders. So from now on one of
+them added, moved or removed turns `npm run check` red until the tree says so, in every lane — the files lane features holds among them
+("Needs human" below). The folder is read with `fs.readdirSync`, not `git ls-files`: an unstaged file counts, so the gate of the change that adds
+the file goes red, not the baseline of the next iteration. Each description says what a file does and not what is still planned for it, so that
+P1-9e turns none of them false. [executed] Red against the README at HEAD, naming all 16 entries; red for a line removed (`daily.ts`), for a
+line naming a file that is not there (`noSuchModule.ts`), for a wrong path (`query.ts` for `search/query.ts`) and for a wrong folder (`test/`
+for `test/suite/`), and for a tree without a `src/` line, which a guard added at the review then names; green with an entry's comment
+wrapped onto a second line, which is meant to stay allowed. The first run of the gate was red: without `encoding`, the installed types answer
+`string | Buffer` for `readdirSync` (TS2339), which vitest does not see. `npm run check` exit 0 (0 errors / 0 warnings, 414/414),
+`npm run test:ext` exit 0 (28/28 on VS Code 1.148.0), `npx vsce ls --no-dependencies` = the same 17 project files as before, no test file
+(2026-11-29). Size: 122 added + 15 removed — README and its spec 63, bookkeeping 74; `S` was the estimate.
+**Review (loop-reviewer): APPROVE, no must-fix; five of its six should-fix findings are taken.** The `daily.ts` line quoted a command title
+that is not the contributed one (`LeetCode: Fetch Daily Problem`, prefix included; the other title has none). CLAUDE.md, the CHANGELOG and
+the test's name said "every TypeScript file outside the folders of specs" and left out that the two folders are entries the spec requires
+too; the same texts said a change to a file under `src/` turns the gate red where only the files the tree lists do; and a tree without a
+`src/` line failed with 16 missing entries and no word of the cause. The reviewer re-ran `npm run check` (exit 0, 414/414), the spec and
+`npx vsce ls --no-dependencies`, and read all 16 comments against the files. Not applied: a line under P1-9d's Notes for the README entry
+of `src/newFile.ts`: that block is lane features', whose `3e68c17` has since rewritten it (heading and Done paragraph), so a line there
+conflicts at the merge; what it would have said is below, under "Needs human". Its follow-up is INFRA-15; INFRA-16 was not filed: P1-9e's
+Notes on `autonomy` still point at `extension.ts` for the pick's code, and that same `3e68c17` already rewrites them for `src/pickProblem.ts`.
+No second pass: after the review only wording, one guard and the test's name changed, and the mutations ran again.
+**Needs human (at the next integration):** the first `scripts/lanes.sh integrate` or `run` after this commit ends at its gate, red on
+purpose. Lane features holds files under `src/` that are not yet in `autonomy` — on 2026-11-29 at 23:25 `src/newFile.ts` (`3e68c17`,
+P1-9d) and `src/pickedProblem.ts` (`9d02cf1`, P1-9e), and that lane was still running — and once they are merged the spec asks for their
+lines in README's tree; `.claude/loop/lanes/gate-check.log` names each one missing. The fix is those lines in the merged state (the main
+checkout, on `autonomy`), under `src/` in README's "Project Structure", then `npm run check` and a commit. The two known ones, ready to
+paste:
+
+```
+│   ├── newFile.ts              # newProblemFile: a picked problem put into a file of its own
+│   ├── pickedProblem.ts        # pickedProblem: a picked problem as number, title and LeetCode's own slug
+```
+
+This commit's own merges should pass — read from `git diff autonomy...autonomy-core` and `...autonomy-features`, not run: it touches no
+line next to theirs, and its CHANGELOG bullet sits after P0-12b's README bullet because lane features adds one where it stood first. Whether
+those two lanes merge with each other is not this commit's to say. Delete this paragraph once the lines are in.
 
 ### [ ] P2-12 · The seam's `withProgress` drops VS Code's cancellation token `S`
 **Why:** Review of P0-5c. `FetchAndInsertDeps.withProgress` and `ProgressTask` (`src/fetchAndInsert.ts`) have no `CancellationToken`, although VS Code
@@ -1862,6 +1941,48 @@ on GitHub). Whether a job whose tests failed should still save the download is f
 `stable` inside `runTests`, so a version known before the tests needs either its download code called ahead of time or a request of its own;
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
+
+### [!] INFRA-13 · Name the audit findings that are left after P2-40 `S`
+**Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
+(2 moderate, 3 high)` to `4 vulnerabilities (3 moderate, 1 high)`. The line counts and does not name, and how npm counts is
+not known here, so which of the four belong to the mocha chain — which did not change — and which, if any, are new is open.
+The runtime tree did not change either, and P2-2 found it clean. What did change is vsce's tree: 32 lockfile entries added and
+20 touched. Added: `@napi-rs/keyring` 1.3.0 and its 12 platform packages, six `@secretlint/*` packages 10.2.2, `marked` 18.3.0,
+`proper-lockfile` 4.1.2 (with `graceful-fs` 4.2.12, `retry` 0.12.0, `signal-exit` 3.0.7), `istextorbinary`, `editions`,
+`boundary`, `structured-source`, `version-range`, `textextensions`, `binaryextensions`, `balanced-match` 4.0.4. Changed, 18 by
+version: `brace-expansion` 5.1.0, `commander` 12.1.0, `entities` 9.0.0, `minimatch` 10.2.6, `parse5` 8.1.1, `semver` 7.8.6,
+`yauzl` 3.4.0, `@vscode/vsce-sign` 2.1.1 and its platform packages; two by metadata only (`pend`, `detect-libc`). All of those
+are dev-only: none is in the VSIX (`npx vsce ls`).
+**Done when:** a human pastes the output of `npm audit` here; each finding is classified as P2-2 did (dev-only / runtime /
+reachable); what can move within its range moves, and the rest is recorded as accepted.
+**Blocked:** `npm audit` is not on the allowlist of `.claude/settings.json` (P2-2) — unblocked when a human adds
+`"Bash(npm audit)"` there or pastes the output here.
+**Attempts:** 0 — nothing was built; the loop cannot run the command that names them.
+**Needs human (guardrail):** this item is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it.
+
+### [ ] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
+**Why:** Review of P2-40. `.gitignore` ignores `*.log`; `.vscodeignore` does not, and vsce — which walks the folder without
+asking git or `.gitignore` [read, its `out/package.js`] — keeps out only `npm-debug.log`, from its own defaults. A log file
+at the root (`npm test > test.log`) would ship. None is there today: `npx vsce ls --no-dependencies` lists the project's own
+files and nothing else.
+**Done when:** `.vscodeignore` names `*.log`; `manifest.test.ts` pins the line; `npx vsce ls --no-dependencies` lists the same
+files as before.
+**Notes:** The loop writes its logs under `.claude/loop/`, which `.claude/**` keeps out. Whether 2.32.0 read `.gitignore`
+was not read; with 4.1.1 the gap is there. The warning `npm run package` prints — 366 files, 198 of them JavaScript, with
+2.32.0 and with 4.1.1 — is the same and goes away with a bundle (P2-1).
+**Needs human (guardrail):** not in the infra line of `scripts/lanes.conf` (filed after the lanes were assigned).
+
+### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
+**Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it
+must list is missing; the Layout can fall behind the same way, one entry at a time, and it is what tells an iteration which file does what. On
+2026-11-29 its 16 entries under `src/` are the 16 the README's tree lists (read, not run).
+**Done when:** a spec reads the Layout block of `CLAUDE.md` and fails when its entries under `src/` differ from those of the README's tree; a
+missing entry and a stale one are each seen red; `npm run check` exits 0.
+**Notes:** Compare the two lists with each other, not each with the folder again: one rule of what is listed, in the README's spec. The Layout
+also names what is outside `src/` (`BACKLOG.md`, `scripts/`, `.github/`, `handoff/`, which is to be deleted once BACKLOG has consumed it):
+whether a spec should hold those is for that change to decide. A comment at the top of CLAUDE.md asks to keep it under 200 lines; the file has
+233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
+(needs human).
 
 ---
 

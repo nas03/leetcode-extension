@@ -1,4 +1,8 @@
 .vscode/**
+# A folder that is a symlink counts as one file to vsce, and every lane worktree holds .vscode-test and handoff as
+# symlinks (scripts/lanes.sh). Name each beside its contents: `folder/**` alone leaves the entry, and `npm run package`
+# then fails on it.
+.vscode-test
 .vscode-test/**
 .claude/**
 .github/**
@@ -23,6 +27,7 @@ package-lock.json
 CLAUDE.md
 BACKLOG.md
 HANDOFF.md
+handoff
 handoff/**
 docs/**
 scripts/**
