@@ -86,6 +86,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   download was extracting into under `.vscode-test` is left as it is: without its `is-complete` file the library never uses it,
   and it removes it before it downloads into it again. The probe's unit test tries the deadline without a download. No change to
   the extension's behaviour.
+- `npm run test:ext` and the floor run get the same deadline for their download of VS Code (`src/test/vscodeDownload.ts`): ten
+  minutes, after which the run fails with a message and the archive it staged is removed. `src/test/runTest.ts` downloads through
+  that module and hands `runTests` the executable, so that `runTests` — which downloads with no deadline when it is given none —
+  downloads nothing itself; VS Code is launched as before. A unit test, `src/test/unit/vscodeDownload.test.ts`, tries the deadline
+  without a download and holds the launcher to those two statements. No change to the extension's behaviour.
 - `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
   `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the

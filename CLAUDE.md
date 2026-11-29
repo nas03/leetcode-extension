@@ -18,7 +18,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
 | `npm run lint` | ESLint 10 flat config. Exit 0. |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
-| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
+| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. The download has a deadline of ten minutes, the floor run's too (`src/test/vscodeDownload.ts`): past it the run fails with a message and the archive it staged is removed. |
 | `npm run test:ext:floor` | The same extension tests on the oldest VS Code `package.json` declares (`engines.vscode`, read from it at run time; 1.74.0 today): `node ./out/test/runTest.js --floor`. Opt-in, outside `npm run check`: a second download (118 MB for 1.74.0) into `.vscode-test/`. Its result so far: BACKLOG P2-5. |
 | `npx vsce ls` | Files that would ship in the VSIX; `--no-dependencies` lists the project's own files alone. |
 | `npm run package` | Build a `.vsix` locally (allowed); `-- --out "$TMPDIR/x.vsix"` leaves none in the worktree, which nothing allowlisted cleans. `npm run publish` is **human-only**. |
@@ -69,6 +69,8 @@ src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the old
 src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest
                         stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
                         for it (pure)
+src/test/vscodeDownload.ts  downloadVSCode: the launcher's download of VS Code under a deadline — ten minutes, as the
+                        keybinding probe's — and the archive it staged removed when it did not finish (pure; INFRA-18b)
 .github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
 .github/dependabot.yml  Dependabot, weekly (P2-6): the actions of ci.yml and the devDependencies — minor and patch
                         updates grouped, each major version a pull request of its own; runtime dependencies, and what

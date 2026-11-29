@@ -251,7 +251,8 @@ leetcode-extension/
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
 │   ├── test/runTest.ts         # Downloads VS Code and runs the extension tests in it
-│   └── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
+│   ├── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
+│   └── test/vscodeDownload.ts  # The download of VS Code behind npm run test:ext, under a deadline
 ├── out/                    # Compiled JavaScript
 ├── package.json            # Extension manifest
 ├── tsconfig.json           # TypeScript configuration
@@ -292,6 +293,8 @@ npm run test:ext:floor   # The same tests on the oldest VS Code version the exte
 npm run check            # Compile + lint + unit tests
 ```
 
+A download of VS Code that has not finished after ten minutes fails the run — `npm run test:ext`, the floor run and the
+keybinding probe alike — instead of waiting for ever, and the archive it staged is removed.
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
 reads this README: it checks it against `package.json`, its error messages against the code, the project structure
 above against the files under `src/`, and the demo against the text the extension builds.
