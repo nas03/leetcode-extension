@@ -678,10 +678,24 @@ exceeded"), which `transportError` already reports as `timeout` — use that rea
 ### [ ] P2-1 · Bundle with esbuild `S`
 **Done when:** `out/extension.js` is a single bundle; vsce's "you should bundle" warning gone; VSIX lists only the bundle.
 
-### [ ] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
+### [!] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
 **Done when:** each finding classified (dev-only / runtime / reachable); safe upgrades applied; the rest documented.
 **Notes:** before P0-1 npm reported 15 findings (6 moderate, 9 high); the install summary right after the toolchain
 install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 moderate ones. Not yet classified by `npm audit`.
+**Blocked:** `npm audit` is not on the allowlist of `.claude/settings.json`, so `dontAsk` mode denies it (2026-11-29:
+"Permission to use Bash has been denied because Claude Code is running in don't ask mode"). The loop must not edit that file
+(rule 7) and must not reach the command through an allowed one (CLAUDE.md: never route other shell commands through
+`npm run`) — unblocked when a human adds `"Bash(npm audit*)"` to `permissions.allow` there and sets this item back to `[ ]`,
+or runs `npm audit` and `npm audit fix --dry-run` in the main checkout and pastes both outputs under this item.
+**Attempts:** 1 (nothing was built; no `wip/` branch).
+**Needs human (guardrail):** the entry above covers `npm audit`, `npm audit fix` and `npm audit fix --dry-run`; the request goes
+to the npm registry alone, which rule 9 allows. The narrow form is three entries: `"Bash(npm audit)"`,
+`"Bash(npm audit fix --dry-run)"` and `"Bash(npm audit fix*)"`. The loop will not use `--force`: it can take semver-major
+upgrades and rewrites `package.json`. To decide with the entry: `npm audit fix` rewrites `package-lock.json` and
+`node_modules` within the declared ranges, for the runtime `axios` tree too, which ships in the VSIX — say whether the loop may
+apply those or only dev-only upgrades (through `npm install --save-dev <pkg>@<version>`, already allowed) and records a
+runtime one here. Related, read from the allowlist and not tried: `npm install --package-lock-only`, the candidate INFRA-6
+names, is not on it either.
 
 ### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
 **Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lags
@@ -889,6 +903,9 @@ only a review sees it.
 **Done when:** a spec derives the messages from the sources — every `new LeetCodeError(` in `src/leetcodeApi.ts` and `src/leetcodeCrawler.ts`,
 the one whose message is a ternary included — and fails when one of them has no row in the table; a message without a row is seen red; CLAUDE.md's
 rule then says the spec checks both ways. Keep it simple enough that a message built by a helper cannot fail it for good.
+**Needs human (guardrail):** the infra line of `scripts/lanes.conf` does not list this item — it was added after the lanes
+were assigned — so lane mode never selects it; `scripts/lanes.sh status` should report it as unassigned (read from that
+script, not run). Add `INFRA-8` there, and `INFRA-7` with it or once P0-9 and P0-10 are done.
 
 ---
 
