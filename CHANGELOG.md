@@ -20,6 +20,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and
   the crawler into a third pure module, `src/text/python.ts`, which is tested directly. No change to the extension's behaviour.
+- The parsing of a search query moved out of the crawler into a pure module, `src/search/query.ts`, and the step that fetches
+  a picked problem and inserts it moved out of the command into `src/fetchAndInsert.ts`. Extension tests drive that
+  function with a fake fetch. No change to the extension's behaviour.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
