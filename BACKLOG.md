@@ -510,19 +510,89 @@ focused plaintext editor only.
 VS Code's keybindings (the probe cannot run those platforms here and the bundle was not searchable under the allowlist) — INFRA-1
 measures it. Also not measured: keyboard layouts that use Ctrl+Alt as AltGr, and Cursor, which the README names.
 
-### [ ] P0-12 · Hygiene and docs `S`
-**Why:** `bun.lock` is tracked though ignored and stale (`bun install --frozen-lockfile` fails); README says
-`Cmd+L Cmd+E` in one place and `Cmd+D Cmd+L` elsewhere, claims "insert at cursor" (code inserts at top), demo shows `-`
-bullets and numbers while the code emits `•`; "Ideas for Contributions" is the only roadmap; redundant
-`onCommand:` activation event; `@types/vscode` 1.107 vs `engines.vscode ^1.74` (compiler accepts newer APIs).
-**Done when:** `git rm --cached bun.lock`; README consistent with the code and points contributors to `BACKLOG.md`;
-`activationEvents` cleaned; `@types/vscode` pinned to `~1.74.0` if it compiles (else a follow-up item).
-A test launch config for `.vscode/launch.json` is written into this item as **needs human** (protected path).
-`.vscodeignore` lists `package-lock.json` explicitly (today it stays out of the VSIX only through the vsce built-in
-defaults — review finding on P0-1).
-Messages are hardcoded in TypeScript although CLAUDE.md routes user-facing strings through `contributes` (review of P0-4b):
-adopt that rule or drop it.
+<!-- P0-12 was split in place on 2026-11-29 into two ordered slices: 12a (manifest and packaging), then 12b (README, strings rule). -->
+<!-- Measured before starting: seven goals that do not depend on each other, in nine files — bun.lock, package.json, package-lock.json,
+     .vscodeignore, README.md, CLAUDE.md, BACKLOG.md, CHANGELOG.md and a new spec — more than the ~8 files one iteration may touch. -->
+
+### [x] P0-12a · Manifest and packaging hygiene `S`
+**Why:** First slice of the former P0-12. [read] `bun.lock` is tracked though ignored and stale (`bun install --frozen-lockfile`
+fails); the manifest declares `onCommand:leetcode.fetchProblem`, the activation event VS Code derives from the contributed
+command; `@types/vscode` is `^1.74.0`, which installed 1.107.0 ([executed] `npm ls @types/vscode`, 2026-11-29), so the compiler
+accepts APIs that `engines.vscode ^1.74.0` does not guarantee; `package-lock.json` stays out of the VSIX only through vsce's
+built-in defaults (review finding on P0-1).
+**Done when:**
+- `bun.lock` is no longer tracked (`git rm --cached`; it stays in `.gitignore` and `.vscodeignore`).
+- `package.json` declares no `activationEvents`; the extension still activates when its command runs.
+- `@types/vscode` is `~1.74.0` if `npm run check` passes with it, else this item records what failed and a follow-up item.
+- `.vscodeignore` lists `package-lock.json` explicitly; `npx vsce ls` lists no test/dev/loop file.
+- A unit spec reads `package.json`, `.gitignore` and `.vscodeignore` and fails when one of these regresses.
+- A test launch config for `.vscode/launch.json` is written into this item as **needs human** (protected path).
+**Notes:** Implicit activation from `contributes.commands` is documented for VS Code 1.74.0 on — the `engines.vscode` floor. It
+can be measured here only on the newest VS Code (the keybinding probe and the extension suite run the command with the extension);
+the floor itself is P2-5.
+**Done:** this commit — resumed from a stopped iteration's dirty tree. `bun.lock` is no longer tracked (it stays ignored through
+`.gitignore` and `.vscodeignore`); `package.json` declares no `activationEvents`; `@types/vscode` is `~1.74.0`, installed and locked
+as 1.74.0, and `npm run check` passes with it, so `src/` references no API newer than 1.74.0; `.vscodeignore` lists `package-lock.json`.
+`src/test/unit/manifest.test.ts` (8 specs) reads the three files, the installed types and the git index. Activation through the command
+alone is a test in the suite now: `running the command activates the extension` asserts the extension is inactive, runs
+`leetcode.fetchProblem`, asserts it is active, then closes the QuickPick with `workbench.action.closeQuickOpen` until the command
+returns — no user input. Measured on VS Code 1.148.0 on macOS only, the newest VS Code; 1.74.0 itself is P2-5 (that run now measures
+this too). The keybinding probe agrees (`alt+cmd+j cmd+l` runs the command "and its QuickPick is open"): 7 checks in 4 of 5 runs
+today; the failing start is INFRA-4.
+`npm run check` exit 0 (0 errors / 2 warnings, 107/107), `npm run test:ext` 4/4, `npx vsce ls` = the 8 project files + the axios
+tree, no lockfile (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix, 8 should-fix — all taken.** (1) A `!name` line after a guarded one re-included the
+file with the spec green: seen here, and `npx vsce ls` then listed `package-lock.json` and `scripts/lanes.conf` (a deleted line was
+invisible too); the helper now decides by the last line that names the file, and eight entries P0-1 listed are checked. (2) "No
+longer tracked" had no guard: a spec now requires `git ls-files --error-unmatch bun.lock` to exit 1. (3) Activation was proved once,
+by eye: the extension suite now proves it (above). (5) My reason for `npm: compile` was wrong — VS Code waits for `$tsc-watch` as
+well — and (6) the proposed config now passes `--disable-extensions`. (7) "Nothing in `src/` uses a newer API" now says
+"references". (8) `"activationEvents": []` no longer fails the spec. Every new assertion was seen red: the negation and the deleted
+`scripts/**` (above), the git check pointed at `package.json`, and, in the suite, `onStartupFinished` in the manifest ("the extension
+must wait for its command"). Deferred: the reviewer's probe item repeats INFRA-2's QuickPick bullet; INFRA-6 (134 lockfile entries
+without `resolved`/`integrity` — the reviewer's count was inverted), notes on P2-6, P2-7 and P0-12b. **Second pass: APPROVE, 6 nits,
+all taken:** the negation lines are pinned (`!out/*.js` alone in `.vscodeignore`, none in `.gitignore`; `!out/**/*.js` in its place
+is red), the suite test no longer leaves an early rejection unhandled, reports its cause and closes the QuickPick after a failure
+(`teardown`), a missing `git` gets its own message (that branch was not mutated), the helper comment says why globs do not count, and
+stale counts were corrected. Size: 311 added + 24 deleted besides the 299 deleted lines of `bun.lock` (a `git rm --cached`; how
+rule 8 counts such lines is still open — P0-1): 140 the spec, 45 the suite test, ≈110 the bookkeeping in this file. `S` was the
+estimate before the two review passes; it is `M` now (2026-11-29).
+**Needs human (protected path `.vscode/`):** the test launch config. `.vscode/launch.json` has only "Run Extension", and its
+`tasks.json` already holds a `compile` task that nothing runs. Add this object to `configurations`:
+
+```json
+{
+  "name": "Extension Tests",
+  "type": "extensionHost",
+  "request": "launch",
+  "args": [
+    "--extensionDevelopmentPath=${workspaceFolder}",
+    "--extensionTestsPath=${workspaceFolder}/out/test/suite",
+    "--disable-extensions"
+  ],
+  "outFiles": ["${workspaceFolder}/out/**/*.js"],
+  "preLaunchTask": "npm: compile"
+}
+```
+
+The loop cannot press F5, so this was not run. `npm: compile` is assumed to be VS Code's name for the `compile` entry of
+`tasks.json` (if VS Code cannot find the task, add `"label": "npm: compile"` there). It is chosen over `${defaultBuildTask}`, the
+watch task, so that no watcher keeps running while the tests run; the watch task would work as well — VS Code waits for it until
+`$tsc-watch` reports the first compile done. `--disable-extensions` is meant to keep the developer's installed extensions out of
+the run, as `npm run test:ext` keeps them out with a profile of its own; extensions under development stay loaded with that flag
+(the reviewer's reading of VS Code, not measured here); the window still uses the developer's profile and settings. The tests path is
+the directory `runTest.ts` passes. Expected:
+`tsc` runs, a window opens, the Debug Console shows `4 passing`, the window closes.
+
+### [ ] P0-12b · README true to the code; the rule on user-facing strings `S`
+**Why:** Second slice of the former P0-12. README claims "insert at cursor" (the code inserts at the top), its demo shows `-`
+bullets and numbers while the code emits `•`; "Ideas for Contributions" is the only roadmap. Messages are hardcoded in
+TypeScript although CLAUDE.md routes user-facing strings through `contributes` (review of P0-4b): adopt that rule or drop it.
+**Done when:** README consistent with the code and points contributors to `BACKLOG.md`; CLAUDE.md's rule on user-facing strings
+says what the code does, or the code follows it.
 **Notes:** P0-11b already made the README name one default shortcut (the table and the line that still showed `Cmd+L Cmd+E`).
+From the review of P0-12a: once the "Extension Tests" launch config exists (needs human, P0-12a), "Testing Locally" in the README
+names both configurations and says which one `F5` starts.
 
 ---
 
@@ -646,6 +716,8 @@ newer majors offline; nothing tracks devDependency updates either.
 **Done when:** `.github/dependabot.yml` has weekly schedules for the `github-actions` and `npm` ecosystems (devDependencies
 only, grouped); a unit test validates it the way `src/test/unit/ciWorkflow.test.ts` validates the workflow. Merging the
 version PRs is a human step (the loop never pushes).
+**Notes:** From the review of P0-12a: a Dependabot bump of `@types/vscode` alone fails `src/test/unit/manifest.test.ts` until
+`engines.vscode` moves with it. That is intended (the types follow the floor): close such a bump or take the floor along.
 
 ### [ ] P2-7 · CI hardening: job timeout and concurrency `S`
 **Why:** Review finding on P0-3. A hung VS Code download or launch burns GitHub's 360-minute job default, and pushes in
@@ -654,6 +726,9 @@ quick succession queue runs that cancel nothing.
 `cancel-in-progress`; `src/test/unit/ciWorkflow.test.ts` covers both. Optional: a content-addressed VS Code cache
 (restore/save split keyed on the resolved version) instead of P0-3's per-run snapshot, or a pinned `version` in
 `src/test/runTest.ts` (see P2-5).
+**Notes:** From the review of P0-12a: the first CI run is also the first `npm run test:ext` on Linux under Xvfb, and its first
+test now opens and closes a QuickPick (budgets of 3 s + 5 s inside mocha's 10 s). If it times out there, record the timing here
+before raising any timeout.
 
 ---
 
@@ -797,6 +872,30 @@ of VS Code's is switched off", but the probe measures that in one focused plaint
 narrower `when` clause (suggest or find widget open, snippet mode, another language) uses that key was not looked for.
 **Done when:** the probe presses each chord's first key with the suggest widget and the find widget open, in snippet mode and
 in a Python file, and expects "bound to nothing" each time; a context in which VS Code binds the key fails the probe.
+
+### [ ] INFRA-4 · Keybinding probe: a run that is not ready fails its first check `S`
+**Why:** Observed on 2026-11-29 while verifying P0-12a (VS Code 1.148.0, macOS): the run without the extension passed its 4 checks,
+then the run with it failed on its first key — `Error: VS Code 1.148.0 logged no keybinding resolution for "cmd+d": its
+troubleshooting log has changed.` The lines that error dumps held only VS Code's own `[AgentHostCustomizationMarketplace]` errors,
+so the log was off or the key never reached the editor. The same tree passed all 7 checks on an immediate re-run.
+**Done when:** the probe proves the troubleshooting log is on before its first check (a key press must leave a
+`[KeybindingService]` line) and reports a start that is not ready as that; `runCommand` waits until the palette lists the command
+it means to run before pressing Enter, and checks that the toggle ran; the same tree passes 3 runs in a row, and the count is
+recorded here.
+**Notes:** Seen once in 5 runs that day (the first; the four after it passed); the cause is not established. Guess: the launch with the extension is busier and the palette had not
+filtered the typed title within the fixed 800 ms, so Enter ran another command — `runCommand` checks only that the palette closed.
+Related: INFRA-2 (deadlines, weak passes).
+
+### [ ] INFRA-6 · `package-lock.json`: 134 of 407 entries record neither `resolved` nor `integrity` `S`
+**Why:** Review of P0-12a. [executed] `git grep -c -F '"resolved"' -- package-lock.json` → 273 and `"node_modules/` → 407
+(2026-11-29): those 273 entries (among them `@types/vscode`, since P0-12a) name where the tarball came from and its hash; the other
+134 name only a version, so the lockfile vouches for them nowhere — `npm ci` (CI, `scripts/lanes.sh`) takes whatever the registry
+serves under that name and version.
+**Done when:** every entry in `package-lock.json` carries `resolved` and `integrity` with no installed version changed (`npm ls --all`
+is the same before and after); `npm ci`, `npm run check` and `npm run test:ext` pass; `@types/vscode` stays 1.74.0.
+**Notes:** First find out why they are missing (which tool wrote them — `handoff/toolchain/` holds the P0-1 recipe) and which npm
+command completes them (`npm install --package-lock-only` is the candidate). The rewrite is npm-written churn in tabs: how rule 8
+counts it is still open (P0-1 and P0-4a asked).
 
 ---
 
