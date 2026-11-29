@@ -119,6 +119,12 @@ way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(py
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.
   No shell utilities are allowlisted (`ls`, `cp`, `rm`, `cat`…): copy via Read → `Edit` and prove fidelity with
   `git diff --no-index <src> <dst>`.
+- Typed into `Edit`, a `\uXXXX` escape of a character beyond ASCII arrived in the file as the character itself (observed
+  2026-11-29 with U+2002, U+200B, U+2329 and U+27E8; `\u0000`, `\n` and `\t` stayed as written), and `Edit` could not
+  match a space-like character (U+2002) in `old_string`, so a line holding one could no longer be edited away. Write
+  invisible and look-alike characters as `String.fromCharCode(0x…)` (the entity table in `src/text/html.ts` does), in
+  comments and throwaway probe lines too; `npm run lint` reports the rest (`no-irregular-whitespace`).
+  `&lang;`/`&rang;` are U+27E8/U+27E9; U+2329/U+232A look the same.
 
 ## Autonomy rules (binding for every session, interactive or `/iterate`)
 

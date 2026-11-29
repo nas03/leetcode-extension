@@ -65,6 +65,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   description ended the docstring early, Python read `\n` or `\x41` in it as a line break or an "A", removed a
   backslash at the end of a line together with the line break, and it refused to run the file when the
   description contained `\U`, `\u` or `\x` without enough of its hex digits, or a `\N` without a `{…}` name.
+- The text of the docstring is closer to what LeetCode's page shows. Every entity of HTML 4.01 is decoded, and every
+  numeric reference, in decimal and in hex (`&hellip;`, `&minus;`, `&ndash;`, `&rarr;`, `&#x27;`, …): before, only ten
+  names and decimal references were, so these stood in the text as written. A code block outside the Examples, such as
+  the schema tables of a database problem, keeps its alignment, indented by four spaces; before, its columns ran
+  together (`| personId | int |`). Paragraphs are separated by one blank line: three or four line breaks in a row
+  could remain. A carriage return, a zero-width space and a NUL no longer end up in the docstring — `&#0;` used to
+  become a NUL, which makes Python refuse to run the file.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,
