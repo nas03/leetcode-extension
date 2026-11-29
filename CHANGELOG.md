@@ -82,6 +82,15 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   item of a list starts on its own line, also where the HTML has no line break before it (before, such items ran
   together). Each row of a table is on its own line, its cells separated by ` | ` (before, the cells ran together). An
   image leaves its address in the text, as `[image: …]` (before, it disappeared without a trace).
+- The Examples section of a description is removed more carefully. A paragraph, bold words or an image whose text only
+  mentions an example are kept: before, the paragraph was removed with every paragraph up to the next Constraints,
+  Follow-up or Note heading, and a line with "Example 1:" in it could take the lines after it as well. The removal now
+  stops at the heading of the section after the examples. It knows that heading by its form (a label such as
+  `Constraints:` or `Follow up:`, or bold words alone such as `Note`), not by a list of names: before, it ran on to the end of the
+  description when that heading was written as "Follow up:" or when its text stood in the same paragraph as the heading
+  ("Follow-up: Could you …"), and that text was lost. A long Examples section is removed whole: before, the removal on
+  the text stopped after 50 lines. An example without a heading, whose `Input:` and `Output:` lines used to stay, is
+  removed too.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

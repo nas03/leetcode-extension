@@ -417,7 +417,11 @@ joined by ` | `, exactly the spec of the code block in a cell is red. Its five f
 Size: raw 367 added + 12 removed, of which code and tests 303 + 10 and bookkeeping 64 + 2; the measure of rule 8 is still
 "needs human" (see P0-4a).
 
-### [ ] P0-8 · Rewrite examples removal + `keepExamples` setting `M`
+<!-- P0-8 was split in place on 2026-11-29 into two ordered slices: 8a (the removal), then 8b (the setting). -->
+<!-- Estimated before building: the rewrite of a 149-line module with its specs, and a setting in the manifest, the crawler,
+     the command and three more specs, touch twelve files — more than the ~8 files one iteration may touch. -->
+
+### [x] P0-8a · The examples are removed from their heading to the next section heading `M`
 **Why:** [executed] the "aggressive" pattern (`src/text/examples.ts:62`) deletes innocent paragraphs when "Example N:"
 appears in prose or an `<img alt>`; without a Constraints heading, Follow-up/Note text is deleted; `Follow up:` (no hyphen)
 is not a section end; text phase: mid-line "Example 1:" kills the line; the 50-line cap deletes real content; headless
@@ -425,8 +429,65 @@ examples leave `Input:/Output:` lines. Fixtures: `handoff/repro/text-pipeline/` 
 Since P0-5a the functions are `removeExamplesFromHtml` and `removeExamples` in `src/text/examples.ts`; its spec pins
 four of these defects as `KNOWN QUIRK`s. The 50-line one shows the cap keeping the tail of a long Examples section: what
 deletes real lines is a false start (a mid-line "Example 1:"), which drops that line and up to 50 lines after it.
-**Done when:** removal cuts only between an example heading and the next section heading (never to end of text), images
-outside examples survive, `leetcode.keepExamples` (default false) keeps them; all fixtures pass; README documents the setting.
+**Done when:**
+- `removeExamplesFromHtml` and `removeExamples` remove a section of examples from its heading to the heading of the section
+  after it — a line or a paragraph that starts with a label (`Constraints:`, `Follow up:`), or in HTML a paragraph whose
+  bold text is one (`Note`) — and,
+  when no such heading follows, only up to the last block made of examples, so never on to the end of the description.
+  (Rewritten at the review: the first wording of this bullet, "up to the first block after it that is not made of examples",
+  left the explanation of an example in the description whenever LeetCode writes it in a list or a paragraph.)
+- A paragraph, a bold phrase or an image that only mentions an example stays; an image between an example heading and its
+  content goes with the example.
+- An example without a heading (a block that starts with `Input:`) is removed too, and so are all the sections of a
+  description, not only the first.
+- Each defect above has a spec and the four `KNOWN QUIRK` rows flip; the text of the two descriptions the repo has (the
+  Two Sum fixture, problem 175) is what it was; `npm run check` and `npm run test:ext` exit 0.
+**Notes:** The fixtures under `handoff/repro/text-pipeline/` are not readable by the loop (P2-14), so this slice writes its
+own from the defects above, as P0-5a did; whether the handoff's cases pass is what P2-14 has a human check.
+**Done:** this commit — `removeExamplesFromHtml` and `removeExamples` (`src/text/examples.ts`) share one rule. A section begins at a
+heading, which stands alone in its line or block or starts one (`Example`, `Examples:`, `Example 1:`, `<b>`, a numeric
+reference in the text); a paragraph, bold words in mid-sentence or an image that only mention an example are none. It ends
+at the heading of the section after it, or, when none follows, after the last block an example is made of (a heading, an
+`Input:`/`Output:`/`Explanation:` part, a code block, a picture, in HTML also a list or a table); the whitespace up to what
+is kept goes with it. An example without a heading begins at a block that starts with `Input:` and ends before the next
+block that is no example; every section of a description is removed; there is no line count. In `htmlToText` the text
+phase reads a code block through `CODE_BLOCK`, which moved from `src/text/html.ts` into `examples.ts` for that (no cycle).
+Decisions: (1) a section heading is known by its form — up to five words and a colon (`Follow up:`, a Follow-up whose
+text shares its paragraph, one whose name is new such as `Clarification:`); in HTML also such words alone when they are the
+bold text of a paragraph (`<p><strong>Constraints</strong></p>`), in text never without the colon; none by a list of names; (2) what stands between the examples and that heading goes with them, as before this
+item and as the former P0-8 put it ("between an example heading and the next section heading"), because LeetCode writes an
+explanation there (`<p><strong class="example">Explanation:</strong> </p><ul>…`); (3) a block that is not closed is no block,
+so a missing `</pre>` or `</ul>` cannot carry a cut on. The four `KNOWN QUIRK` rows flip and three are added: for the costs of
+(1) and (2), and for a heading without a colon that is not bold (P2-21); 39 of the file's 61 specs were red against the code
+at HEAD, the other 22 pass before and after. One
+spec of `src/test/unit/text/html.test.ts` changed its subject on purpose: `strips the tags and decodes the entities inside
+a code block` used a code block starting with `Input:`, an example without a heading now; it starts with `nums` and the
+assertions are the same. The Two Sum fixture and problem 175 come out as before (pinned line by line). `npm run check` exit 0
+(0 errors / 1 warning, 315/315), `npm run test:ext` 8/8, `npx vsce ls` unchanged. README untouched: nothing it says became
+false; P0-8b documents the setting there. **Not verified:** the fixtures under `handoff/repro/text-pipeline/` (P2-14), and no
+captured answer under `src/test/unit/responses/` has an explanation outside a code block — the list shape is how LeetCode
+writes newer problems as the author remembers it. Size: code and tests 506 added + 153 removed, 124 of the removed being the
+old body of `examples.ts`, which a rewrite replaces line for line; the measure of rule 8 is still "needs human" (see P0-4a)
+(2026-11-29).
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** Its findings were derived by reading; the author ran them. (1) Must-fix,
+bookkeeping: the first Done-when bullet above promised what the code does not do — rewritten. (2) A heading without a colon
+(`Constraints`) had stopped ending the cut, where the code at HEAD stopped there: a section heading is now known by its form
+rather than by a colon (decision 1). (3) A list or a table in an explanation stayed when no section heading follows: in HTML
+they are what an example is made of, a nested list included. On the reviewer's own ruling — keep the code, pin the cost — two
+`KNOWN QUIRK` rows were added and P2-21 filed; the size is recorded above. Follow-ups it raised → P2-21.
+**Second pass (loop-reviewer): APPROVE, no must-fix; four should-fix, all taken.** By then a colon-less heading was five plain
+words alone, so a short line inside the examples ended the cut early and pulled it over the lines before it: such words now
+count only in HTML and only as the bold text of a paragraph (decision 1), and the mutations show the three rows that pin it
+red without them. The `KNOWN QUIRK` row for a line that reads as a label got the line after it that stays, as its title says.
+A picture in a paragraph of its own is removed with the example also when no section heading follows: it was `empty`, not a
+picture. P2-21 lost a wrong reference to P2-20 and gained what that pass derived. It re-ran `npm run check` (exit 0).
+
+### [ ] P0-8b · `leetcode.keepExamples` setting `S`
+**Why:** Second slice of the former P0-8. The examples are removed by default and nothing lets a user keep them.
+**Done when:** `leetcode.keepExamples` (boolean, default false) in `package.json` `contributes.configuration` keeps the
+examples in the inserted description; the crawler reads it each time it fetches a problem, so a problem cached under the
+other value is not served; README documents the setting; an extension test sets the setting in VS Code and fetches with
+a fake transport.
 
 ### [ ] P0-9 · Command-flow fixes `S`
 **Why:** [executed/read] `new LeetCodeCrawler()` per invocation (`extension.ts:9`) → caches die with the QuickPick, so the
@@ -886,6 +947,25 @@ step, which closes the hole for images only. [read] The same pattern shape holds
 Predates the loop. No captured answer under `src/test/unit/responses/` has one of these tags.
 **Done when:** every pattern ends its tag name (`<i(?:\s[^>]*)?>`, as the patterns P0-7b added do), and one spec per pattern uses a tag
 that shares its first letters.
+
+### [ ] P2-21 · What the removal of the examples cannot tell apart `S`
+**Why:** Review of P0-8a, which knows the heading of a section by its form (up to five words and a colon; in HTML
+also such words alone when bold), so that a heading whose name is new is not deleted. Each point [executed] through its row in
+`src/test/unit/text/examples.test.ts`. (1) A line inside the examples that reads as a label ("Step 1: choose x = 1.") ends the
+cut, so the rest of that example stays. (2) What stands between the examples and the next section heading goes with them, as
+before P0-8a: a list without a heading of its own is lost there. (3) With no section heading after the examples, a paragraph
+that is no example but part of an explanation ("In the picture above, …") stays, while a list or a table there is removed.
+(4) A list that is not closed is no part of an example and stays. (5) A heading without a colon that is not bold is no
+heading, where the code at HEAD stopped at the plain word "Constraints" too. From the second pass, [read]: (6) an example body
+wrapped in a `<div>` ends the cut after its heading; (7) an example without a heading that is made of a list or a table is no
+start. Points 1, 2 and 5 are pinned as `KNOWN QUIRK`s. No captured
+answer under `src/test/unit/responses/` has an explanation outside a code block, so which of these LeetCode's descriptions
+meet is not known.
+**Done when:** a human looks at descriptions whose explanation is a list or a paragraph of its own (newer problems are said
+to have `<p><strong class="example">Explanation:</strong> </p>` followed by `<ul>`) and decides per point — leave it, or name
+the rule to change — and the pinned rows flip with it; `npm run check` and `npm run test:ext` exit 0.
+**Notes:** Also from that review, older than the loop: an `<img>` whose attribute holds `>` is read up to that character, and
+the `<pre>` pattern of `src/text/html.ts` is case-sensitive while that of `examples.ts` is not.
 
 ---
 

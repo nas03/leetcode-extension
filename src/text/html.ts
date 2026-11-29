@@ -1,14 +1,12 @@
 // LeetCode's problem HTML → plain text for a Python docstring. Pure: no I/O, no `vscode` import.
-import { removeExamples, removeExamplesFromHtml } from './examples';
+import { CODE_BLOCK, removeExamples, removeExamplesFromHtml } from './examples';
 
 // U+200B, the zero-width space: a browser does not show it, so the docstring does not get it
 const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 
-// While the whitespace of a description is cleaned up, each of its code blocks stands in as this mark,
-// its number and the mark again; the indentation of a list item, as the mark, `I`, its level and the mark again.
-// Nothing else can produce the mark: a NUL in the description is dropped and `&#0;` decodes to the replacement
-// character.
-const CODE_BLOCK = '\u0000';
+// While the whitespace of a description is cleaned up, each of its code blocks stands in as `CODE_BLOCK` (defined in
+// `./examples`, which reads it there), its number and the mark again; the indentation of a list item, as the mark,
+// `I`, its level and the mark again.
 
 // The named entities of HTML 4.01, with `apos`. `le`, `ge` and `ne` are written the way code writes them.
 // `lang` and `rang` are U+27E8 and U+27E9: their look-alikes U+2329 and U+232A are easy to type by mistake.

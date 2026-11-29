@@ -188,10 +188,12 @@ describe('htmlToText: code blocks', () => {
     expect(text).toBe('Before.\n\n    x = 1\n      y\n\nAfter.');
   });
 
+  // Not "Input:" here: a code block that starts with it is an example without a heading, which is removed
+  // (P0-8a, `examples.test.ts`)
   it('strips the tags and decodes the entities inside a code block', () => {
-    const text = htmlToText('<pre><strong>Input:</strong> nums = [1, 2], target = &lt;= 10&#x2B;</pre>');
+    const text = htmlToText('<pre><strong>nums</strong> = [1, 2], target = &lt;= 10&#x2B;</pre>');
 
-    expect(text).toBe('    Input: nums = [1, 2], target = <= 10+');
+    expect(text).toBe('    nums = [1, 2], target = <= 10+');
   });
 
   it('drops a zero-width space inside a code block too', () => {
