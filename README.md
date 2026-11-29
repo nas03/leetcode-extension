@@ -97,7 +97,7 @@ add the line for your platform (only the Mac line was measured):
 After fetching problem **450. Delete Node in a BST**, your file will contain:
 
 ```python
-"""
+r"""
 Delete Node in a BST
 LeetCode 450 - Difficulty: Medium
 
@@ -127,6 +127,10 @@ class Solution:
     def deleteNode(self, root: Optional[TreeNode], key: int) -> Optional[TreeNode]:
         
 ```
+
+The docstring is a raw string (`r"""`): a backslash in a problem description is inserted as LeetCode wrote it,
+so it cannot turn into an escape sequence, join two lines or make Python reject the file. Three double quotes in
+a row, which would end the docstring, are written as `""\"`.
 
 ### ✨ Key Features Shown:
 - **Clean docstring**: Problem description without verbose examples

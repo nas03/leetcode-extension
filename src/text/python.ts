@@ -1,4 +1,4 @@
-// The Python the extension inserts: the problem as a docstring and LeetCode's starter code, with the class
+// The Python the extension inserts: the problem as a raw docstring and LeetCode's starter code, with the class
 // definitions LeetCode ships as comments (TreeNode, ListNode, etc.) uncommented.
 // Pure: no I/O, no `vscode` import. `LeetCodeProblem` is a type-only import: erased when compiled, so this
 // module never loads the crawler.
@@ -67,21 +67,33 @@ export function uncommentClassDefinitions(code: string): string {
 }
 
 /**
- * Format problem content as Python docstring with code
+ * `text` for the inside of the raw docstring: as LeetCode wrote it, except that in a run of three or
+ * more double quotes every quote after the second gets a backslash, so that no three quotes in a row
+ * are left without one. Python ends that string at three quotes in a row that no backslash precedes;
+ * in a raw string the backslash itself stays in the text. Nothing else is escaped: a raw string has
+ * no escape sequences and no line continuation, so every backslash of the description is copied as
+ * LeetCode wrote it.
+ */
+function docstringText(text: string): string {
+  return text.replace(/"+/g, quotes => `${quotes.slice(0, 2)}${quotes.slice(2).replace(/"/g, '\\"')}`);
+}
+
+/**
+ * Format problem content as a raw Python docstring (`r"""…"""`) with code
  */
 export function formatProblemContent(problem: LeetCodeProblem): string {
   const lines: string[] = [];
 
-  // Start triple-quoted docstring
-  lines.push('"""');
-  lines.push(`${problem.title}`);
-  lines.push(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`);
+  // Start triple-quoted raw docstring
+  lines.push('r"""');
+  lines.push(docstringText(problem.title));
+  lines.push(docstringText(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`));
   lines.push('');
 
   // Description as docstring content
   const descriptionLines = problem.description.split('\n');
   for (const line of descriptionLines) {
-    lines.push(line);
+    lines.push(docstringText(line));
   }
 
   // End triple-quoted docstring

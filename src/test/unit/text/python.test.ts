@@ -54,7 +54,7 @@ describe('formatProblemContent', () => {
 
   /** Every line of the text `formatProblemContent` returns for `problem`, in order. */
   const expectedLines = [
-    '"""',
+    'r"""', // a raw docstring: Python copies every backslash in it as it is written
     'Binary Tree Inorder Traversal',
     'LeetCode 94 - Difficulty: Easy',
     '', // between the heading and the description
@@ -85,18 +85,98 @@ describe('formatProblemContent', () => {
     expect(formatProblemContent(problem)).toBe(`${expectedLines.slice(0, -1).join('\n')}\n`);
   });
 
-  // KNOWN QUIRK (pinned, not endorsed): the description is copied between plain `"""` quotes, whatever it
-  // contains, so Python does not read it as LeetCode wrote it: `"""` ends the docstring early, `\U` and `\N`
-  // without a valid continuation are errors, a backslash before the line end removes the line break, and
-  // `\n` or `\x41` turn into a newline and an "A" (P0-6).
-  it.each([
-    ['a triple quote', 'Print """quoted""" text.'],
-    ['an escape Python rejects', 'A path like C:\\Users\\name'],
-    ['a trailing backslash', 'Ends in a backslash \\'],
-    ['escape sequences', 'Line one\\nLine two, then \\x41'],
-  ])('copies a description with %s between the quotes unchanged', (_, description) => {
-    const text = formatProblemContent({ ...problem, description });
+  /** The lines `formatProblemContent` returns for `problem` with another description. */
+  const linesWith = (description: string): string[] => formatProblemContent({ ...problem, description }).split('\n');
 
-    expect(text).toContain(`\n\n${description}\n"""\n\n`);
+  /** `expectedLines` with its description replaced by `description`: what the function returns when it copies one as given. */
+  const around = (description: string): string[] => [...expectedLines.slice(0, 4), ...description.split('\n'), ...expectedLines.slice(8)];
+
+  // The description sits in a raw docstring, so Python takes every backslash as LeetCode wrote it. Between
+  // plain quotes `\n` became a line break and `\x41` an "A", `\u12`, `\U12` and a lone `\N` were errors,
+  // and a backslash before a line break removed the break (P0-6).
+  it.each([
+    ['an escaped double quote', 'Return \\"YES\\" or \\"NO\\".'],
+    ['an escaped single quote', "It\\'s a string"],
+    ['an escaped backslash', 'A path like C:\\\\Users\\\\name'],
+    ['a bell escape', '\\a'],
+    ['a backspace escape', 'A\\bB'],
+    ['a form feed escape', 'A\\fB'],
+    ['a line feed escape', 'Line one\\nLine two'],
+    ['a carriage return escape', 'A\\rB'],
+    ['a tab escape', 'A\\tB'],
+    ['a vertical tab escape', 'A\\vB'],
+    ['an octal escape', '\\101'],
+    ['a hex escape', 'Then \\x41'],
+    ['a truncated hex escape', '\\x4'],
+    ['a 16-bit escape', '\\u0041'],
+    ['a truncated 16-bit escape', '\\u12'],
+    ['a 32-bit escape', 'A \\U0001F600'],
+    ['a truncated 32-bit escape', 'C:\\Users'],
+    ['a named character', '\\N{LATIN SMALL LETTER A}'],
+    ['a lone \\N', 'The regex \\N matches a digit'],
+    ['an escape Python does not know', 'The regex \\d+\\s*'],
+    ['a line continuation', 'First \\\nsecond'],
+    ['a backslash before the closing quotes', 'Ends in a backslash \\'],
+  ])('keeps %s of the description as LeetCode wrote it', (_, description) => {
+    expect(linesWith(description)).toEqual(around(description));
+  });
+
+  // Three quotes in a row end the docstring; before P0-6 the rest of the description became code. A run of
+  // three or more quotes keeps its first two and gets a backslash before each of the others, which Python
+  // leaves in the text. One or two quotes in a row are left as they are.
+  it.each([
+    ['a run of three quotes', 'Print """quoted""" text.', 'Print ""\\"quoted""\\" text.'],
+    ['a run of four quotes', '""""', '""\\"\\"'],
+    ['a run of six quotes', '""""""', '""\\"\\"\\"\\"'],
+    ['a run at the start of a line', '"""\nInput: 1', '""\\"\nInput: 1'],
+    ['a run that ends the description', 'Output: """"', 'Output: ""\\"\\"'],
+    ['two quotes', 'An empty string "" or x', 'An empty string "" or x'],
+  ])('keeps %s inside the docstring', (_, description, written) => {
+    expect(linesWith(description)).toEqual(around(written));
+  });
+
+  it('gives a run of quotes in the title the same backslashes', () => {
+    expect(formatProblemContent({ ...problem, title: 'Say """hi"""' }).split('\n').slice(0, 4)).toEqual([
+      'r"""',
+      'Say ""\\"hi""\\"',
+      'LeetCode 94 - Difficulty: Easy',
+      '',
+    ]);
+  });
+
+  /**
+   * Where Python ends the docstring at the start of `text`, by the rule of its reference for string
+   * literals: a backslash carries the character after it, and three quotes in a row end the string.
+   * The index is just past those quotes.
+   */
+  function docstringEnd(text: string): number {
+    let quotes = 0;
+    for (let i = 4; i < text.length; i++) {
+      if (text[i] === '\\') {
+        i += 1;
+        quotes = 0;
+      } else if (text[i] === '"') {
+        if (++quotes === 3) {
+          return i + 1;
+        }
+      } else {
+        quotes = 0;
+      }
+    }
+    return -1;
+  }
+
+  // A run of three to eight quotes, on its own and next to quotes and backslashes of LeetCode's own, on the
+  // first line and on the last one, right before the closing quotes.
+  it('ends its docstring at the closing quotes for every run of quotes in a description', () => {
+    for (let length = 3; length <= 8; length++) {
+      for (const [before, after] of [['', ''], ['', 'x'], ['', '\\'], ['\\"', ''], ['""\\"', '"'], ['\\\\"', '""']]) {
+        const run = `"`.repeat(length);
+        const description = `${before}${run}${after}\n${before}${run}${after}`;
+        const text = linesWith(description).join('\n');
+
+        expect(docstringEnd(text), JSON.stringify(description)).toBe(text.indexOf('\n"""') + 4);
+      }
+    }
   });
 });

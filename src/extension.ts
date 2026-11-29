@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
+import { fetchAndInsert, ProblemSelection } from './fetchAndInsert';
 import { LeetCodeCrawler } from './leetcodeCrawler';
-import { formatProblemContent } from './text/python';
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
@@ -55,7 +55,7 @@ export function activate(context: vscode.ExtensionContext) {
         quickPick.items = [];
         quickPick.show();
 
-        const selected = await new Promise<{ problemNumber: number; problemName: string; titleSlug?: string } | undefined>((resolve) => {
+        const selected = await new Promise<ProblemSelection | undefined>((resolve) => {
             quickPick.onDidAccept(() => {
                 const item = quickPick.selectedItems[0];
                 if (item && 'problemNumber' in item && 'problemName' in item) {
@@ -80,49 +80,9 @@ export function activate(context: vscode.ExtensionContext) {
             return;
         }
 
-        const { problemNumber, problemName, titleSlug } = selected;
-
-        // Show progress
-        await vscode.window.withProgress(
-            {
-                location: vscode.ProgressLocation.Notification,
-                title: 'Fetching LeetCode problem...',
-                cancellable: false
-            },
-            async (progress) => {
-                try {
-                    progress.report({ increment: 0, message: 'Connecting to LeetCode...' });
-
-                    const problem = await crawler.fetchProblem(problemNumber, problemName, titleSlug);
-
-                    progress.report({ increment: 50, message: 'Problem fetched, inserting into editor...' });
-
-                    // Get active editor
-                    const editor = vscode.window.activeTextEditor;
-                    if (!editor) {
-                        vscode.window.showErrorMessage('No active editor found. Please open a file first.');
-                        return;
-                    }
-
-                    // Format the content
-                    const formattedContent = formatProblemContent(problem);
-
-                    // Insert at the beginning of the file
-                    const position = new vscode.Position(0, 0);
-                    await editor.edit(editBuilder => {
-                        editBuilder.insert(position, formattedContent);
-                    });
-
-                    progress.report({ increment: 100, message: 'Done!' });
-
-                    vscode.window.showInformationMessage(
-                        `Successfully fetched problem: ${problem.title} (${problem.difficulty})`
-                    );
-                } catch (error: any) {
-                    vscode.window.showErrorMessage(`Error: ${error.message}`);
-                }
-            }
-        );
+        await fetchAndInsert(() => vscode.window.activeTextEditor, selected, {
+            fetchProblem: problem => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug)
+        });
     });
 
     context.subscriptions.push(disposable);

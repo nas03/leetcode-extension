@@ -16,7 +16,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm ci` | Install exactly from `package-lock.json` (npm is canonical; ignore `bun.lock`). |
 | `npm run compile` | `tsc -p ./` → `out/`. |
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
-| `npm run lint` | ESLint 10 flat config. Exit 0; 2 known `no-explicit-any` warnings, both in `extension.ts` (its two `catch` blocks). |
+| `npm run lint` | ESLint 10 flat config. Exit 0; 1 known `no-explicit-any` warning, in `extension.ts` (its search `catch`). |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
 | `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
 | `npx vsce ls` | Files that would ship in the VSIX. |
@@ -28,8 +28,11 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ## Layout
 
 ```
-src/extension.ts        activate(): registers the command, QuickPick + 300 ms debounce, inserts the
-                        formatted problem
+src/extension.ts        activate(): registers the command; its callback runs the QuickPick + 300 ms debounce
+                        and hands the pick to fetchAndInsert
+src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
+                        The fetch is injected; progress and messages are too (they default to VS Code's)
+src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem and searchProblems (both through the seam since
                         P0-4b/P0-4c), 5-min in-memory caches
 src/text/html.ts        htmlToText: LeetCode's HTML → plain text (pure)
@@ -53,11 +56,11 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 ## Data flow
 
-QuickPick input → debounce → `searchProblems(query)` (numeric prefix → `problemsetQuestionList`
-windows; text → `searchKeywords`) → user picks → `fetchProblem(id, title, slug)` →
-`question(titleSlug)` → `htmlToText` (removes the Examples on the way: `removeExamplesFromHtml`,
-`removeExamples`) → `formatProblemContent` (docstring) + `uncommentClassDefinitions(python3
-snippet)` → `editor.edit` insert at (0,0).
+QuickPick input → debounce → `searchProblems(query)` (`parseSearchQuery`: numeric prefix →
+`problemsetQuestionList` windows; text → `searchKeywords`) → user picks → `fetchAndInsert` →
+`fetchProblem(id, title, slug)` → `question(titleSlug)` → `htmlToText` (removes the Examples on the
+way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(python3 snippet)` →
+`formatProblemContent` (docstring) → `editor.edit` insert at (0,0).
 
 ## Conventions
 
@@ -65,8 +68,9 @@ snippet)` → `editor.edit` insert at (0,0).
 - Tabs in `package.json` (npm rewrites it with tabs); match the surrounding style elsewhere.
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
-- **UI seam:** extension tests drive the command through a function seam (`fetchAndInsert`, P0-5)
-  instead of simulating QuickPick input; never block a test on user input.
+- **UI seam:** extension tests drive the command through a function seam (`fetchAndInsert`,
+  `src/fetchAndInsert.ts`) with fake `deps` instead of simulating QuickPick input; never block a test on
+  user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
   `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
@@ -81,7 +85,8 @@ snippet)` → `editor.edit` insert at (0,0).
 
 - Unit: vitest 5, `vitest.config.mts` with `include: ['src/test/unit/**/*.test.ts']` (mandatory —
   the default glob also picks up compiled `out/**/*.test.js`).
-- Extension: mocha 12 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`). `runTests` must
+- Extension: mocha 12 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
+  listed in `src/test/suite/index.ts`). `runTests` must
   pass a short `--user-data-dir` under `os.tmpdir()` (macOS 103-char socket limit). First run
   downloads VS Code (~372 MB) into `.vscode-test/`.
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose

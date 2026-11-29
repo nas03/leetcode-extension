@@ -269,7 +269,7 @@ removed, of which code and tests 206 + 138 (the 89 moved lines appear twice); th
 its follow-up: the note under P0-6 now says that only the `"""` quirk row needs new expected text and that the other three only lose their tag.
 Deferred to the lane inbox: `LeetCodeProblem` lives in the crawler although pure modules import its type (P2-10).
 
-### [ ] P0-5c · `src/search/query.ts` + the `fetchAndInsert` seam `M`
+### [x] P0-5c · `src/search/query.ts` + the `fetchAndInsert` seam `M`
 **Why:** Last slice of the former P0-5. The QuickPick input is parsed inside `searchProblems` (number prefix and title
 text), and `extension.ts` fetches, formats and inserts inside the command callback, behind the QuickPick, where no test
 reaches it.
@@ -286,17 +286,58 @@ reaches it.
 **Notes:** Decide in that iteration when `activeTextEditor` is read for the `editor` argument: today that happens after
 the fetch; reading it earlier is P0-9's change, not this slice's. Together the three slices meet the former item's
 "pure, exported and tested directly" and "no behaviour change".
+**Done:** this commit — resumed from the uncommitted work a stopped run left in the worktree (no `wip/` branch). `parseSearchQuery` is in
+`src/search/query.ts`: a pure module, no `vscode` import, no I/O; its statements are the crawler's, unchanged, and `searchProblems`'s one use of them is
+`const { numberPrefix, searchQuery } = parseSearchQuery(query)`. `fetchAndInsert(editor, problem, deps)` is in `src/fetchAndInsert.ts`: the progress
+notification, the fetch through `deps.fetchProblem`, `formatProblemContent` and the insert at (0,0) moved out of the command, whose one call is now
+`fetchAndInsert(() => vscode.window.activeTextEditor, selected, { fetchProblem: … })`. Messages and inserted text are unchanged. Decisions: the editor
+is still read after the fetch (P0-9 moves the read earlier) and the result of `editor.edit` is still ignored (P0-9), so that this slice changes no
+behaviour; progress and messages are injectable like the fetch, which lets a spec run the seam under VS Code's own progress; a rejected fetch that is
+not an `Error` is shown as `Error: <its text>` (before: whatever `error.message` gave, `Error: undefined` for a string). The crawler rejects with a
+`LeetCodeError` and nothing else, so the command cannot reach that last difference. 5 direct specs in `src/test/unit/search/query.test.ts` (the `3Sum`
+split is the one `KNOWN QUIRK`); the crawler's specs keep covering the three query forms through `searchProblems`.
+`src/test/suite/fetchAndInsert.test.ts` (registered in `src/test/suite/index.ts`) drives the seam in VS Code with fake `deps` that record what they are
+asked to show: the document a successful fetch leaves, line by line; a rejected one that leaves the document untouched and shows `Error: <message>`;
+a rejection that is not an `Error`; and the "No active editor" message, after the fetch. `npm run check` exit 0 (0 errors / 1 warning — the search's
+`catch` in `extension.ts` — 132/132), `npm run test:ext` 7/7, `npx vsce ls` = the 13 project files (P0-5b's eleven + `out/fetchAndInsert.js`,
+`out/search/query.js`) + the axios tree, no test/dev/loop file. Size: raw 357 added + 76 removed, of which code and tests 286 + 59 and bookkeeping 71 + 17;
+the measure of rule 8 is still "needs human" (see P0-4a) (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix.** Its two should-fix findings, both in this item's files, were applied as it proposed.
+`FetchAndInsertDeps.withProgress` returns `Thenable<void>`, not `Promise<void>`: VS Code's `withProgress` returns a `Thenable`, the default compiled only
+because `??` does not type its right operand from the left one, and a fake handing the task to VS Code's own `withProgress` did not type-check — [executed]
+a throwaway `const` of that fake failed with TS2739 before the change and compiled after it (the `const` is gone). The command's Promise is typed
+`ProblemSelection | undefined` instead of a second copy of the selection's shape. Not applied: the size — 413 changed lines against "≤ ~400" (code and
+tests 340) at the time of the review, 433 and 345 as committed. Deferred: `ProgressTask` drops VS Code's `CancellationToken` (P2-12); the command's
+adapter onto the crawler's three arguments is the one line no spec reaches (P0-9's Notes).
 
-### [ ] P0-6 · Docstring safety `S`
+### [x] P0-6 · Docstring safety `S`
 **Why:** [executed with Python `ast.parse`] a description containing `"""` → SyntaxError; `\N`/`\U` → SyntaxError;
 a trailing backslash is lost; `\n`, `\x41`, tabs/CR are escape-processed (text altered). Repro: `handoff/repro/correctness/docstring.js`.
 Since P0-5b the text is built by `formatProblemContent` in `src/text/python.ts`. `src/test/unit/text/python.test.ts` states the exact text
 it returns today: its two exact-text specs (first line `'"""`) are the ones to flip. It also pins as `KNOWN QUIRK`s that a description with
 `"""`, a backslash or an escape is copied unchanged — the `"""` row then needs new expected text; the other three only lose the tag, because
-a raw docstring still copies the text unchanged, so their assertion keeps passing.
+a raw docstring still copies the text unchanged, so their assertion keeps passing. Since P0-5c `src/test/suite/fetchAndInsert.test.ts`
+states the inserted document line by line too: its first expected line, `"""`, flips with them.
 **Done when:** output uses a raw docstring `r"""…"""`; `"""` inside content is neutralised; a trailing backslash is safe;
 the 12 verified cases are unit tests whose output is checked to parse as Python (assert on the escaped text; no Python
 needed at test time).
+**Done:** this commit — `formatProblemContent` (`src/text/python.ts`) writes a raw docstring: `r"""`, then the title, the heading line and
+every description line through `docstringText`, which gives every quote after the second of a run of three or more a backslash (`"""` →
+`""\"`, `""""` → `""\"\"`); nothing else is touched, so each backslash is copied as LeetCode wrote it, one before the closing quotes included,
+since those stand on their own line. Decisions: a backslash before every quote after the second, not one per run — one per run is not enough,
+a run of six written `""\""""` ends the string at its last three quotes — which leaves at most two plain quotes in any run; the title and the
+heading line get the same treatment. The two exact-text specs and the first expected line of `src/test/suite/fetchAndInsert.test.ts` flipped to
+`r"""`; the four `KNOWN QUIRK` rows made way for 22 backslash rows, 6 quote-run rows and a title row that assert every line, and for a generated
+spec (runs of 3–8 quotes in six surroundings, on the first and on the last line) that applies the rule of the reference for a string literal —
+a backslash carries the next character, three quotes in a row end the string — and requires the docstring to end at its closing quotes. Against
+the old code 32 specs of the file were red (the 4 `uncommentClassDefinitions` specs green); with the neutralisation replaced by a backslash before
+every chunk of three quotes, 7 were red, the generated one included. **Not verified here:** Python was not run (nothing allowlisted executes it)
+and `handoff/repro/correctness/docstring.js` was not readable, so the repro's 12 cases are not copied 1:1: the tables come from the item's Why and
+the reference's list of escape sequences, and "parses as Python" rests on the rule the spec re-implements (P2-13, P2-14). README: the demo opens
+with `r"""` and says why. `npm run check` exit 0 (0 errors / 1 warning, 158/158), `npm run test:ext` 7/7, `npx vsce ls` unchanged (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix.** Both should-fix findings applied: the generated spec now also puts a backslash after a run on
+the last line; the CHANGELOG says "without enough of its hex digits". Deferred to the lane inbox: a shebang or an encoding declaration is buried by
+the insert (P2-15); a backslash before every third quote would leave fewer in the text (P2-13); the repro's 12 cases (P2-14).
 
 ### [ ] P0-7 · HTML → text fixes `M`
 **Why:** [executed] undecoded entities (`&#x27;`, `&hellip;`, `&minus;`, `&ndash;`, `&mdash;`, `&rarr;`, `&isin;`); U+200B kept;
@@ -328,15 +369,24 @@ shown as a QuickPick item/message; no editor or a rejected edit → a clear erro
 search (`Search error: …`, `extension.ts:45–47`), and a stale rejection can be shown after a newer search succeeded. The spec that
 a rejected search is shown belongs here, through the P0-5 seam (review of P0-4c). That toast's "unexpected shape" message names no
 query; name it here if the toast survives.
+Since P0-5c the command ends with `fetchAndInsert(() => vscode.window.activeTextEditor, selected, { fetchProblem })`
+(`src/fetchAndInsert.ts`): that function reads the editor after the fetch, and the search's `catch` above is the one
+`any` warning `npm run lint` still reports. Flip the "no editor" spec of `src/test/suite/fetchAndInsert.test.ts` when
+the read moves earlier. The one line of the command that no spec reaches is its adapter
+`fetchProblem: problem => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug)` (`extension.ts:84`): cover it here
+(review of P0-5c).
 
 ### [ ] P0-10 · Exact search from a cached full problem list `M`
-**Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:315`); hard ceiling
-`prefixNum * multiplier <= 4000` (:305) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt`
-→ NaN for non-numeric ids (unstable sort); `3Sum` parsed as number 3 + "Sum" [read]; `searchKeywords` is token-OR,
-relevance-ranked and slow (~5 s). Repro: `handoff/repro/correctness/pagination.js`.
+**Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:303`); hard ceiling
+`prefixNum * multiplier <= 4000` (:293) while ids exceed 4100; 2–4 sequential requests per numeric search; `parseInt`
+→ NaN for non-numeric ids (unstable sort); `3Sum` parsed as number 3 + "Sum" [read] — since P0-5c in `parseSearchQuery`
+(`src/search/query.ts`), pinned there as a `KNOWN QUIRK`; `searchKeywords` is token-OR, relevance-ranked and slow (~5 s).
+Repro: `handoff/repro/correctness/pagination.js`.
 **Done when:** the full list (id, title, slug, difficulty, paidOnly) is fetched in pages of 100, stored in `globalState`,
 refreshed at most daily or on a "Refresh problem list" command; search is local (id prefix, title substring, `3Sum`
 works, non-numeric ids sort last); the 4000 ceiling and offset windows are gone. Tests with a fake transport.
+**Notes:** `parseSearchQuery` moved unchanged out of the crawler (P0-5c) and keeps a second branch that cannot run: a
+query of digits only already matches the first pattern. Delete it here, whether the parser survives or not.
 
 <!-- P0-11 was split in place on 2026-11-28 into two ordered slices: 11a (reproduce in a real VS Code), then 11b (move the chord). -->
 
@@ -589,6 +639,53 @@ time; but a pure `src/text/*` module depends on the crawler in the type graph.
 **Done when:** the type lives where neither side imports the other for it (next to the other response types in `src/leetcodeApi.ts`, or in a small
 types module); the crawler, `extension.ts` and the pure modules import it from there; no behaviour change; `npm run check` and `npm run test:ext`
 exit 0. After P0-5c, which moves code out of `extension.ts`.
+
+### [ ] P2-11 · README "Project Structure" lists two of the eight source files `S`
+**Why:** Found while doing P0-5c, which left the README alone (no user-facing change). The block under "Development" lists `extension.ts` and
+`leetcodeCrawler.ts` only: `leetcodeApi.ts`, `fetchAndInsert.ts`, `search/query.ts` and the three `text/` modules are missing, and it names no test.
+It predates the loop — P0-4a added the first of the missing files.
+**Done when:** the block lists every file under `src/` the way CLAUDE.md's Layout does. It belongs with P0-12 ("README consistent with the code"),
+which lane infra owns.
+
+### [ ] P2-12 · The seam's `withProgress` drops VS Code's cancellation token `S`
+**Why:** Review of P0-5c. `FetchAndInsertDeps.withProgress` and `ProgressTask` (`src/fetchAndInsert.ts`) have no `CancellationToken`, although VS Code
+passes one to every `withProgress` task. Harmless while the progress is `cancellable: false`, as it is today; an item that makes the fetch cancellable
+(P1-9 and P2-4 reuse the seam) would have to change the seam's signature first.
+**Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
+
+### [ ] P2-13 · Parse the inserted docstring with Python itself `S`
+**Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
+literal ("three quotes in a row that no backslash precedes end the string") as `docstringEnd` in `src/test/unit/text/python.test.ts`,
+but Python itself was not run: nothing allowlisted in `dontAsk` mode executes it. So "the output parses as Python" rests on the
+lexical rules of the language reference as the author read them, not on a measurement — unlike the item's Why, which cites `ast.parse`.
+**Done when:** on a machine with Python, `ast.parse` accepts the text `formatProblemContent` returns for every row of its two tables
+and for its generated runs, and the result is recorded here. Who runs it is a human decision (needs human): a one-off run whose
+output is pasted here, or a spec that calls `python3` only where it is installed (CI's `ubuntu-latest` has it). Also to check
+there, neither handled by P0-6: a NUL character in a description (Python source cannot contain one; nothing strips it; no evidence
+that LeetCode sends one) and a carriage return inside a line (Python reads a line break for it; P0-7 is to stop `htmlToText` from
+keeping CR). Also a human's taste (review of P0-6): a backslash before every third quote of a run (`""\"""\"…`) is valid by the same
+rule and leaves fewer backslashes in the text Python reads than P0-6's "every quote after the second"; either way that text differs
+from LeetCode's at the quotes.
+
+### [ ] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
+**Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was
+denied in `dontAsk` mode, as were `head` and `ls` on `handoff/` paths before (P0-4d, P0-5b). The directory is in this worktree and
+git-ignored (`git status --short --ignored` lists it). P0-7 and P0-8 name fixtures under `handoff/repro/text-pipeline/` that the
+loop therefore cannot copy into a spec.
+**Done when:** a human either copies the fixtures those two items cite under `src/test/` (nothing under `src/` ships: `npx vsce ls`
+lists `out/**` and the root files only) or allows the loop to read them (`Read(./handoff/**)` in `.claude/settings.json`, a
+guardrail the loop must not edit — needs human). Until then an iteration of P0-7 or P0-8 writes its own fixtures from the defects'
+descriptions, as P0-5a did, or reports BLOCKED. Whoever reads `handoff/` also compares the 12 cases of the docstring repro with the
+28 table rows of `src/test/unit/text/python.test.ts`: every class the Why of P0-6 enumerates is among them, the 1:1 mapping is unproven.
+
+### [ ] P2-15 · Inserting at (0,0) buries a shebang or an encoding declaration `S`
+**Why:** Review of P0-6, which changes the docstring, not where it goes. `fetchAndInsert` inserts at (0,0) (`src/fetchAndInsert.ts`, "Insert
+at the beginning of the file"), so in a file that starts with `#!…` the shebang stops being its first line (the file no longer runs as a script),
+and a `# -*- coding: … -*-` line leaves the first two lines, where alone Python honours it (a file that really is not UTF-8 then fails to run).
+Predates the loop; no item covered it.
+**Done when:** the text goes below a leading shebang and encoding declaration when the file has them, and the docstring is still the module's
+first statement; an extension test in `src/test/suite/fetchAndInsert.test.ts` covers both lines, alone and together. Decide together with P1-4
+(insert position), which changes the same line.
 
 ---
 
