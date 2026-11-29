@@ -1,15 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { solutionFileName, solutionFolder } from '../../problemFile';
+import { LeetCodeError } from '../../leetcodeApi';
+import type { LeetCodeProblem } from '../../leetcodeCrawler';
+import { createProblemFile, ProblemFileDeps, solutionFileName, solutionFolder } from '../../problemFile';
 
-// BACKLOG P1-9a, the first slice of "LeetCode: New Problem File": how such a file is named and where it goes. The step
-// that creates or opens the file is the next slice (P1-9b), the command after it (P1-9c).
+// BACKLOG P1-9, "LeetCode: New Problem File". P1-9a: how such a file is named and where it goes (`solutionFileName`,
+// `solutionFolder`). P1-9b: the seam that puts a picked problem into the file, `createProblemFile`, on fakes that record
+// every call — nothing here touches a disk or reaches LeetCode. The command's function (P1-9d) binds the folder, the file
+// system (`src/problemFileDisk.ts`, P1-9c), the editor and the messages to it.
 
 describe('solutionFileName', () => {
   it("names a file after LeetCode's number of the problem and its own slug", () => {
     // LeetCode's slug of "Pascal's Triangle" is `pascals-triangle`, not the "pascal-s-triangle" its title would give
-    // (CLAUDE.md, Gotchas). The slug is taken as given: that a pick hands LeetCode's is the seam's to prove (P1-9b)
+    // (CLAUDE.md, Gotchas). The slug is taken as given: that the pick's own slug reaches the name is `createProblemFile`'s
+    // to prove
     expect(solutionFileName(1, 'two-sum')).toBe('1-two-sum.py');
     expect(solutionFileName(118, 'pascals-triangle')).toBe('118-pascals-triangle.py');
+  });
+
+  it('refuses a slug that is blank or not a string: `1-.py` would be the file of every such problem', () => {
+    const message = 'This problem has no slug, so there is no name for its file.';
+    expect(() => solutionFileName(1, '')).toThrow(message);
+    expect(() => solutionFileName(1, '  ')).toThrow(message);
+    // The type says string; what a pick carries at run time is not checked by it
+    expect(() => solutionFileName(1, undefined as unknown as string)).toThrow(message);
   });
 
   it('writes a hyphen for whatever is not a letter, a digit or a hyphen, so that the slug cannot name a path outside the folder', () => {
@@ -38,5 +51,260 @@ describe('solutionFolder', () => {
 
   it.each(cases)('is %j when the setting is %s', (expected, _, setting, workspaceFolders) => {
     expect(solutionFolder(setting, workspaceFolders)).toBe(expected);
+  });
+});
+
+/**
+ * The problem the QuickPick hands over: LeetCode's number, the title and LeetCode's own slug — which is not the one
+ * its title would give (`nameToSlug` makes "pascal-s-triangle" of it: CLAUDE.md, Gotchas).
+ */
+const pick = { problemNumber: 118, problemName: "Pascal's Triangle", titleSlug: 'pascals-triangle' };
+
+/** The file the pick names (P1-9a), written out: the specs below do not take the seam's word for it. */
+const name = '118-pascals-triangle.py';
+
+/** A small problem, as the crawler resolves with it. */
+const problem: LeetCodeProblem = {
+  title: "Pascal's Triangle",
+  description: "Given an integer numRows, return the first numRows of Pascal's triangle.",
+  difficulty: 'Easy',
+  codeSnippet: 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        ',
+  problemNumber: 118,
+};
+
+/** POSIX paths: the specs run on macOS and Linux. */
+const folder = '/ws/leetcode';
+const file = `${folder}/${name}`;
+
+/** What a new file holds: the problem as `formatProblemContent` writes it (src/test/unit/text/python.test.ts). */
+const content = [
+  'r"""',
+  "Pascal's Triangle",
+  'LeetCode 118 - Difficulty: Easy',
+  '',
+  "Given an integer numRows, return the first numRows of Pascal's triangle.",
+  '"""',
+  '',
+  'class Solution:',
+  '    def generate(self, numRows: int) -> List[List[int]]:',
+  '        ',
+  '',
+].join('\n');
+
+/** What the user may have written into the file by the time the command finds it again. */
+const solution = 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        return []\n';
+
+/** What the seam says of a file it found, or did not write because it found it. */
+const alreadyExists = `${name} already exists: it was opened, not changed.`;
+
+/** One thing the seam asked of its `deps`, in order. */
+type Call = `exists ${string}` | 'fetch' | `write ${string}` | `open ${string}`;
+
+/** What the seam asked to be shown. */
+interface Shown {
+  /** The problems the fetch was asked for. */
+  fetched: unknown[];
+  progress: { increment?: number; message?: string }[];
+  information: string[];
+  errors: string[];
+}
+
+function nothingShown(): Shown {
+  return { fetched: [], progress: [], information: [], errors: [] };
+}
+
+/** What the fake `deps` does out of the ordinary. */
+interface Fake {
+  /** `folder()` answers that there is none. */
+  noFolder?: boolean;
+  /** Files that exist already: absolute path → content. */
+  files?: Map<string, string>;
+  /** What the call rejects with. */
+  fetch?: unknown;
+  exists?: unknown;
+  write?: unknown;
+  open?: unknown;
+  /** A file that shows up at the path after the seam tested for it. */
+  appeared?: string;
+}
+
+/** What Node reports when an exclusive create finds a file: the one failed write the seam does not report. */
+function eexist(): Error {
+  return Object.assign(new Error('EEXIST: file already exists'), { code: 'EEXIST' });
+}
+
+/**
+ * `deps` over a fake disk (`files`) and the folder above. Every call goes into `calls` and everything shown into
+ * `shown`. Like the real one, the write makes a file only: something at the path makes it reject.
+ */
+function fakeDeps(calls: Call[], shown: Shown, fake: Fake = {}): { deps: ProblemFileDeps<typeof pick>; files: Map<string, string> } {
+  const files = fake.files ?? new Map<string, string>();
+  return {
+    files,
+    deps: {
+      folder: () => fake.noFolder ? undefined : folder,
+      fileExists: async (path) => {
+        calls.push(`exists ${path}`);
+        if (fake.exists !== undefined) {
+          throw fake.exists;
+        }
+        return files.has(path);
+      },
+      fetchProblem: async (picked) => {
+        calls.push('fetch');
+        shown.fetched.push(picked);
+        if (fake.fetch !== undefined) {
+          throw fake.fetch;
+        }
+        return problem;
+      },
+      writeFile: async (path, text) => {
+        calls.push(`write ${path}`);
+        if (fake.appeared !== undefined) {
+          files.set(path, fake.appeared);
+        }
+        if (files.has(path)) {
+          throw eexist();
+        }
+        if (fake.write !== undefined) {
+          throw fake.write;
+        }
+        files.set(path, text);
+      },
+      openFile: async (path) => {
+        calls.push(`open ${path}`);
+        if (fake.open !== undefined) {
+          throw fake.open;
+        }
+      },
+      withProgress: (task) => task({ report: (value) => { shown.progress.push(value); } }),
+      showErrorMessage: (message) => { shown.errors.push(message); },
+      showInformationMessage: (message) => { shown.information.push(message); },
+    },
+  };
+}
+
+describe('createProblemFile', () => {
+  it("puts the problem into the pick's file, as a picked one is inserted, and opens the file", async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(calls, shown);
+
+    await createProblemFile(pick, deps);
+
+    // The file is named after LeetCode's own slug, not after the title (that would give "118-pascal-s-triangle.py"),
+    // and the pick reaches the fetch whole
+    expect(calls).toEqual([`exists ${file}`, 'fetch', `write ${file}`, `open ${file}`]);
+    expect(shown.fetched).toEqual([pick]);
+    expect(files.get(file)).toBe(content);
+    expect(shown.progress).toEqual([
+      { increment: 0, message: 'Connecting to LeetCode...' },
+      { increment: 50, message: 'Problem fetched, creating the file...' },
+      { increment: 100, message: 'Done!' },
+    ]);
+    expect(shown.information).toEqual([`Created ${name} with Pascal's Triangle (Easy).`]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  it('opens a file that exists already, leaves it as it is and does not ask LeetCode', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, solution]]) });
+
+    await createProblemFile(pick, deps);
+
+    expect(calls).toEqual([`exists ${file}`, `open ${file}`]);
+    expect(shown.fetched).toEqual([]);
+    expect(files.get(file)).toBe(solution);
+    expect(shown.progress).toEqual([]);
+    expect(shown.information).toEqual([alreadyExists]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  it('opens the file, and does not write over it, when something appears at its path after the test', async () => {
+    // A request to LeetCode lies between the test and the write: a second run of the command can create the file there
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const appeared = 'what the user typed into the file in the meantime';
+    const { deps, files } = fakeDeps(calls, shown, { appeared });
+
+    await createProblemFile(pick, deps);
+
+    expect(calls).toEqual([`exists ${file}`, 'fetch', `write ${file}`, `open ${file}`]);
+    expect(files.get(file)).toBe(appeared);
+    expect(shown.information).toEqual([alreadyExists]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  it('with no folder to put the file in, reports that and asks for nothing', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(calls, shown, { noFolder: true });
+
+    await createProblemFile(pick, deps);
+
+    expect(calls).toEqual([]);
+    expect([...files]).toEqual([]);
+    expect(shown.progress).toEqual([]);
+    expect(shown.errors).toEqual([
+      'No folder to put the problem file in. Open a folder in VS Code, or set "leetcode.workspaceFolder" to an absolute path.',
+    ]);
+    expect(shown.information).toEqual([]);
+  });
+
+  // The search lets an empty slug through (it checks only that `titleSlug` is a string); the name refuses one
+  it('reports a pick whose slug is empty, and asks for nothing', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(calls, shown);
+
+    await createProblemFile({ ...pick, titleSlug: '' }, deps);
+
+    expect(calls).toEqual([]);
+    expect([...files]).toEqual([]);
+    expect(shown.errors).toEqual(['Error: This problem has no slug, so there is no name for its file.']);
+    expect(shown.information).toEqual([]);
+  });
+
+  // [what fails, the fake's instruction, the calls made up to it, what is shown, what is on disk afterwards]
+  const refused = Object.assign(new Error("EACCES: permission denied, open '/ws/leetcode/118-pascals-triangle.py'"), { code: 'EACCES' });
+  const unshown = new Error('the document cannot be shown');
+  const failures: [string, Fake, Call[], string, string | undefined][] = [
+    ['the fetch is rejected', { fetch: new LeetCodeError('network', 'Could not reach LeetCode (Network Error).') }, [`exists ${file}`, 'fetch'], 'Error: Could not reach LeetCode (Network Error).', undefined],
+    ['the fetch rejects with what is not an Error', { fetch: 'LeetCode is down' }, [`exists ${file}`, 'fetch'], 'Error: LeetCode is down', undefined],
+    ['the file cannot be written', { write: refused }, [`exists ${file}`, 'fetch', `write ${file}`], `Error: ${refused.message}`, undefined],
+    ['the new file cannot be opened', { open: unshown }, [`exists ${file}`, 'fetch', `write ${file}`, `open ${file}`], 'Error: the document cannot be shown', content],
+    ['the file cannot be looked for', { exists: new Error('stat failed') }, [`exists ${file}`], 'Error: stat failed', undefined],
+    ['the existing file cannot be opened', { files: new Map([[file, solution]]), open: unshown }, [`exists ${file}`, `open ${file}`], 'Error: the document cannot be shown', solution],
+    ['the file that appeared cannot be opened', { appeared: solution, open: unshown }, [`exists ${file}`, 'fetch', `write ${file}`, `open ${file}`], 'Error: the document cannot be shown', solution],
+  ];
+
+  it.each(failures)('reports it as "Error: <message>" and shows no success message when %s', async (_, fake, calls, message, onDisk) => {
+    const actual: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(actual, shown, fake);
+
+    await createProblemFile(pick, deps);
+
+    expect(actual).toEqual(calls);
+    expect(files.get(file)).toBe(onDisk);
+    expect(shown.errors).toEqual([message]);
+    expect(shown.information).toEqual([]);
+  });
+
+  it('reports a dependency that throws, instead of rejecting', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps } = fakeDeps(calls, shown);
+    // For example a setting that is not a string, read where the folder is computed
+    const broken: ProblemFileDeps<typeof pick> = {
+      ...deps,
+      folder: () => { throw new TypeError('setting.trim is not a function'); },
+    };
+
+    await expect(createProblemFile(pick, broken)).resolves.toBeUndefined();
+
+    expect(calls).toEqual([]);
+    expect(shown.errors).toEqual(['Error: setting.trim is not a function']);
   });
 });
