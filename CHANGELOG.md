@@ -58,6 +58,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `src/problemFile.ts` also holds `createProblemFile`, the step that puts a picked problem into its own file: a file that exists
   already is opened and left as it is, without asking LeetCode; otherwise the problem is fetched, written to a new file — never
   over one that appeared meanwhile — and the file is opened. No command runs it yet. No change to the extension's behaviour.
+- Added `src/problemFileDisk.ts`: the disk behind two of the seam's `deps` — whether a problem's file is there already (a missing
+  file is no failure), and how a new one is written so that nothing is written over. Nothing uses it yet. No change to the
+  extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

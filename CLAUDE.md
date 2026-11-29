@@ -38,6 +38,8 @@ src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: t
 src/problemFile.ts      solutionFileName / solutionFolder: the name and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
                         writes it — every effect injected, none defaulted (P1-9; no command uses it yet) (pure)
+src/problemFileDisk.ts  fileExists / writeNewFile: the disk behind two of the seam's deps — a missing file is no
+                        failure, a new file is never written over one that is there (Node's `fs`, no `vscode`; P1-9c)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
                         seam), 5-min in-memory caches
@@ -129,6 +131,9 @@ the same path from `fetchProblem(id, title, slug)` on.
   `node_modules` (the axios tree, 23 packages): check it for test/dev/loop files, not for an exact list.
   Nothing else under `out/` is ignored (`out/text/*.js` ship since P0-5a), so a spec must live under
   `src/test/`: compiled anywhere else, it ships too.
+- `npx vsce ls` lists what is in the ignored `out/`, stale or not. The output of a source that was removed or parked stays there, and
+  no allowlisted command deletes a file (`npx tsc -b --clean` left it; observed 2026-11-29 with `out/newFile.js` after the P1-9c step parked the
+  source of P1-9d, `src/newFile.ts`). Read the list against `git ls-files src`: an output without a source is a leftover of the worktree, not of the tree.
 - LeetCode API: `limit` silently capped at **100**; `total` ≈ 4124 with ids > 4100; paid-only
   problems return `content: null, codeSnippets: null`; SQL problems have no python3 snippet;
   malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; a query for an unknown

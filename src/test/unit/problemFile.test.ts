@@ -5,8 +5,8 @@ import { createProblemFile, ProblemFileDeps, solutionFileName, solutionFolder } 
 
 // BACKLOG P1-9, "LeetCode: New Problem File". P1-9a: how such a file is named and where it goes (`solutionFileName`,
 // `solutionFolder`). P1-9b: the seam that puts a picked problem into the file, `createProblemFile`, on fakes that record
-// every call — nothing here touches a disk or reaches LeetCode. The command (P1-9c) binds the folder, the file system,
-// the editor and the messages to it.
+// every call — nothing here touches a disk or reaches LeetCode. The command's function (P1-9d) binds the folder, the file
+// system (`src/problemFileDisk.ts`, P1-9c), the editor and the messages to it.
 
 describe('solutionFileName', () => {
   it("names a file after LeetCode's number of the problem and its own slug", () => {

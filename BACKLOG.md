@@ -795,10 +795,13 @@ the example inputs as sample calls.
 ### [ ] P1-8 · Status-bar item and cache TTL setting `S`
 **Done when:** status-bar button runs the command; `leetcode.cacheTtlMinutes` controls the detail cache.
 
-<!-- P1-9 was split in place on 2026-11-29 into three ordered slices: 9a (the file's name and folder), 9b (the seam that creates -->
-<!-- or opens the file), then 9c (the command, the setting and the docs). The first cut was two slices, seam and command; measured -->
-<!-- while building, the seam with its unit specs is 412 lines (141 code, 271 specs) before its bookkeeping, over rule 8's ~400 — -->
-<!-- as P1-2 was. The former item read: command `LeetCode: New Problem File` (same QuickPick) creates `<id>-<slug>.<ext>` in -->
+<!-- P1-9 was split in place on 2026-11-29 into ordered slices: 9a (the file's name and folder), 9b (the seam that creates -->
+<!-- or opens the file), 9c (the disk behind the seam), 9d (the command's function), then 9e (the command, the setting and the -->
+<!-- docs). The first cut was two slices, seam and command. Measured while building, the seam with its unit specs is 412 lines -->
+<!-- (141 code, 271 specs) before its bookkeeping; the third slice, the command, was cut in two before it was built (an estimate of -->
+<!-- about 400 lines in 13 files) and in two again once built (465 added lines) — over rule 8's ~400 each time, as P1-2 was. -->
+<!-- Where the records of P1-9a and P1-9b below, or P2-33, say P1-9c, they mean the command as it was cut then: P1-9e today. -->
+<!-- The former item read: command `LeetCode: New Problem File` (same QuickPick) creates `<id>-<slug>.<ext>` in -->
 <!-- setting `leetcode.workspaceFolder` (default: first workspace folder, subfolder `leetcode/`), fills it via the same pipeline -->
 <!-- and opens it; an existing file is opened, never overwritten. Tested through the P0-5 seam with a temp folder. -->
 
@@ -843,7 +846,7 @@ an absolute setting with blanks around it. Its follow-ups are the notes under P1
 - Nothing runs the seam yet (P1-9c wires the command): `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` is unchanged.
 **Notes:** The file is named after what was picked — the number and the slug the search returned — so that an existing file is
 found before LeetCode is asked. `ProblemSelection.titleSlug` is optional in its type although the search has returned a slug for
-every entry since P0-4c; P1-9c makes it required, since a pick cannot be named without one.
+every entry since P0-4c; P1-9e makes it required, since a pick cannot be named without one.
 For a later item that lets the daily command create a file: `fetchDailyProblem` hands an id that is not a number on as `0`
 (`parseInt(questionId) || 0`, `src/leetcodeCrawler.ts`), so such a file would be `0-<slug>.py`: the name's rule for `NaN` holds
 for the QuickPick's picks only.
@@ -881,41 +884,102 @@ relative. Its follow-ups are in P1-9c's Notes: `ENOTDIR` and the not-found error
 no cancellation token. It re-ran `npm run check` (exit 0) and `npx vsce ls`, and confirmed that the compiled module requires `path`
 and `./text/python` only.
 
-### [ ] P1-9c · The command `LeetCode: New Problem File` and `leetcode.workspaceFolder` `M`
-**Why:** Third slice. P1-9b's seam is not reachable: no command runs it.
+### [x] P1-9c · The disk behind the seam `M`
+**Why:** Third slice. P1-9b's seam takes `fileExists` and `writeFile` as `deps` functions and defaults neither: nothing answers
+them from a disk, and its specs prove its half of "an existing file is never written over" on fakes only.
+**Done when:**
+- `src/problemFileDisk.ts` (no `vscode`; Node's `fs`) exports `fileExists(path)` — true when something is at `path`, false
+  for a missing path (`ENOENT`) and for a path under a regular file (`ENOTDIR`), a rejection for anything else — and
+  `writeNewFile(path, content)`: it creates the folder that is not there and writes the file with Node's create-only flag,
+  which refuses every name that is taken — a folder, a link — and rejects with `EEXIST` over a file; an error made while
+  the folder is created arrives without that code.
+- Unit specs in `src/test/unit/problemFileDisk.test.ts` run both in a real folder under the system's temporary directory,
+  one spec per rule above.
+- Nothing uses the module yet (P1-9d binds it to the seam): `npm run check` and `npm run test:ext` exit 0; `npx vsce ls`
+  gains `out/problemFileDisk.js`, and no test file.
+**Notes:** The binding is Node's `fs`, not `vscode.workspace.fs`: the 1.74 typings name no code for the latter's not-found error, and
+Node's can be run by a unit spec. What P1-9b's review left for the binding: `ENOTDIR` and the spec on the real binding are two of the
+specs here; `workspace.fs.stat` is not used; the missing cancellation token is P1-9e's to say.
+**Done:** this commit — `src/problemFileDisk.ts` (46 lines; of Node's modules it imports `fs/promises` and `path`): `fileExists(path)`
+answers false for `ENOENT` and for `ENOTDIR`, and rejects with anything else; `writeNewFile(path, content)` makes the folder with
+`mkdir(…, { recursive: true })`, throws an error of that on as a new `Error` without a `code` (the first stays as its `cause`), and writes
+with `flag: 'wx'`. 8 specs in `src/test/unit/problemFileDisk.test.ts`, each in a folder of its own under `os.tmpdir()`, removed after it:
+`fileExists` is true for a file and for a folder; false with the folder missing, then with it there; false under a regular file; it rejects
+with `ENAMETOOLONG` for a name of 300 characters. `writeNewFile` makes the folder, then writes into it; rejects with `EEXIST` over a file,
+which keeps what it had; rejects over a folder at the path and over a dangling link — `EEXIST`, and the link's target is not made; rejects
+over a folder that is a regular file without a code, the `cause` carrying `EEXIST`. [executed] mutations, red only where they should be:
+the flag dropped, run before the review and again after the link spec (1 spec red, then 2); `ENOTDIR` no longer false (1); the folder's
+error rethrown as it came (1); `mkdir` without `recursive` (1). `npm run check` exit 0 (0 errors / 1 warning, 383/383), `npm run test:ext`
+11/11, `npx vsce ls`: no test file. That list still shows `out/newFile.js`: a leftover in this worktree's ignored `out/` of the source
+parked on `wip/P1-9d`, not an output of this tree (`git ls-files src/newFile.ts` is empty, and nothing allowlisted deletes a file).
+Not run: `npm run test:ext:floor`, since nothing in the suite loads the module yet. Not verified: Windows, where `stat` under a regular
+file may answer `ENOENT` instead of `ENOTDIR` (false either way), and the code a folder at the path rejects with, which the spec leaves open.
+How this was cut: written and gated as one piece with the function, 465 added + 31 deleted before any record — over rule 8 — so the
+function was parked on `wip/P1-9d` (`f03871a`) and this half committed. Size: 263 added + 36 deleted — code 46, specs 102, the rest this
+file, CHANGELOG.md, CLAUDE.md and two comment lines of `src/test/unit/problemFile.test.ts` (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix findings are taken, with no second pass — no logic changed after it,
+only a spec and comments.** (1) Nine places still said P1-9c for the command: the three that are pointers, not records, now name P1-9d or
+P1-9e (the header of `src/test/unit/problemFile.test.ts`, P1-9b's Notes, P2-33), and the comment above P1-9a says what the records of
+P1-9a and P1-9b mean by it. (2) The module said "a file at `path`" where its Done-when said "anything at `path`", and nothing pinned a
+folder or a link: the spec on both is added, and the two now say what it verifies. (3) CLAUDE.md's new gotcha credited the parked source to
+P1-9c; it is P1-9d's. Its follow-ups: P2-34 (the helper that repeats the seam's own), P2-33 (a folder named like the file counts as
+existing), P1-9e's Notes (the two failures its README rows should explain). It re-ran `npm run check`, `npm run test:ext`, `npx vsce ls`
+and the spec; the rest of its findings it derived by reading.
+
+### [ ] P1-9d · The command's function `newProblemFile` `M`
+**Why:** Fourth slice. The seam has a disk half now; nothing binds the setting, the editor, the progress or the messages to it.
+**Done when:**
+- `src/newFile.ts` exports `newProblemFile(crawler, problem, deps)`: it runs `createProblemFile` on the pick with the
+  crawler's `fetchProblem` (number, title and the pick's slug), the folder of `leetcode.workspaceFolder` and the workspace
+  folders (`solutionFolder`), `fileExists`, `writeNewFile`, `vscode.window.showTextDocument`, VS Code's progress (a title of
+  its own) and messages. `deps` replaces the folder, the progress and the messages — nothing else. A setting value that is
+  not a string counts as unset.
+- Extension tests in `src/test/suite/newFile.test.ts` drive `newProblemFile` with a real folder of the test's own: a new
+  file is created, filled and opened in an editor; an existing file is opened and left as it is, LeetCode not asked; one that
+  appears while LeetCode is asked is not written over; a failed fetch leaves nothing on disk; a folder that cannot be created is
+  reported, not taken for an existing file; with no folder — none open, the setting unset — it reports that and asks for nothing.
+- Nothing runs the function yet (P1-9e contributes and registers the command): `npm run check` and `npm run test:ext` exit 0;
+  `npx vsce ls` gains `out/newFile.js`, and no test file; CHANGELOG; CLAUDE.md's Layout and Data flow.
+**Notes:** Written and gated on 2026-11-29 together with P1-9c, and parked when both outgrew rule 8: the branch `wip/P1-9d`
+(`f03871a`) holds `src/newFile.ts`, `src/test/suite/newFile.test.ts` and the `addFile` line of `src/test/suite/index.ts`.
+Take them with `git restore --source=wip/P1-9d -- <paths>`; they passed `npm run check` and `npm run test:ext` (17/17) as
+parked. [executed 2026-11-29, before parking, each mutation reverted] the slug dropped from the adapter: one spec red, the
+request then reading `titleSlug: 'pascal-s-triangle'`; `openFile` a no-op: three; the default folder a fixed path: the
+no-folder spec; `writeNewFile` rethrowing the folder's error as it came: the folder spec. Not verified: what VS Code hands
+over for a setting whose value in settings.json is not a string (the function treats anything but a string as unset).
+
+### [ ] P1-9e · The command `LeetCode: New Problem File`, the setting `leetcode.workspaceFolder` and the docs `M`
+**Why:** Fifth slice. P1-9d's function is not reachable: no command runs it, and the setting is not contributed.
 **Done when:**
 - `package.json` contributes `leetcode.newProblemFile` ("LeetCode: New Problem File") and the setting
   `leetcode.workspaceFolder` (string, default empty); README documents the command and the setting.
-- The command shows the QuickPick of `Fetch LeetCode Problem` and runs `createProblemFile` on the pick with the crawler's
-  `fetchProblem`. The folder is `solutionFolder` of the setting and of the workspace folders; the file is written so that an
-  existing one is never overwritten, a missing folder is created, and the file is opened in an editor.
-- Extension tests in `src/test/suite/newFile.test.ts` drive the command's function with a temp folder: a new file is created,
-  filled and opened; an existing file is opened and left as it is; with no folder it reports that.
-- `ProblemSelection.titleSlug` is required (see P1-9b's Notes); `npm run check` and `npm run test:ext` exit 0; `npx vsce ls`
-  lists `out/newFile.js` and no test file; CHANGELOG "Added"; CLAUDE.md's Layout and Data flow.
+- The command shows the QuickPick of `Fetch LeetCode Problem` — its code stays in `extension.ts`, where it is, and both
+  commands share it — and runs `newProblemFile` on the pick. An extension test sets the setting in VS Code to an absolute
+  temp folder and finds the file there: that is the command's own binding of the setting.
+- `ProblemSelection.titleSlug` is required (see P1-9b's Notes), so that a pick can always be named. What the QuickPick hands
+  over is made by a pure function with a unit spec: the search entry's `titleSlug` as it is.
+- A unit spec has `package.json` contribute the command under the id `extension.ts` registers it with, and the setting's type
+  and default. `npm run check` and `npm run test:ext` exit 0; `npx vsce ls` lists no test file; CHANGELOG "Added";
+  CLAUDE.md's Layout and Data flow.
+- README Troubleshooting gets its rows for the seam's messages — no folder, the name's refusal, `Error: <message>` — and
+  `src/test/unit/readme.test.ts` reads `src/problemFile.ts` too.
 **Notes:** The README says what the setting accepts (review of P1-9a; `[executed]` through Node's `path` on 2026-11-29, its
 `win32` half on this Mac): `~` is not expanded — `~/leetcode` is a folder named `~` inside the first workspace folder; a relative
 setting with `..` leaves that folder (`join('/ws', '../x')` is `/x`); on Windows a rooted path without a drive letter (`/foo`)
 counts as absolute and is used as written, and a drive-relative one (`C:rel`) is joined into the first folder, to `C:\ws\C:rel`,
 a path Windows cannot have.
-From P1-9b, what the command binds. `ProblemFileDeps` (`src/problemFile.ts`) has no default, so the command passes VS Code's
-`withProgress` (a title of its own), `showErrorMessage` and `showInformationMessage`; as with `fetchAndInsert` (P2-12), the seam
-takes no cancellation token. `fileExists` must answer false, not reject, for a missing path — the usual case at first use — and
-for a path under a regular file, because the seam reports any rejection: [executed, Node 24.18 on macOS] `fs.promises.stat` then
-rejects with `ENOENT` and with `ENOTDIR`. Bound to `vscode.workspace.fs.stat` instead, it must recognise the error the typings
-call `FileSystemError.FileNotFound` (the 1.74 typings name no code string for it). `writeFile` is to create the folder and to
-write with Node's create-only flag: [executed] `writeFile(path, text, { flag: 'wx' })` over a file rejects with `EEXIST`, and
-`mkdir(folder, { recursive: true })` over a folder that exists gives no error. The seam takes an error with `code: 'EEXIST'` as
-"something is at the path now", so the binding must reject with that code for nothing else: [executed] a `mkdir(…, { recursive:
-true })` whose path is a regular file rejects with `EEXIST` too, and that error must arrive without the code. A spec on the real
-binding in a temp folder belongs here — an existing file rejects with `EEXIST`, a folder error arrives without it — because the
-seam's specs prove only the seam's half of "must not overwrite". `openFile` is `vscode.window.showTextDocument`. A setting whose
-value is not a string makes `solutionFolder` throw (the seam reports `Error: … is not a function`): read it with its type checked
-— whether VS Code passes such a value through was not verified here. The seam's error messages — no folder, the name's refusal,
-`Error: <message>` — get their README Troubleshooting rows here, and `src/test/unit/readme.test.ts` then reads
-`src/problemFile.ts` too: its list names only the two modules that raise `LeetCodeError`s today. Nothing pins that the QuickPick's
-pick carries the search entry's `titleSlug` as it is (that mapping is in the command callback, `extension.ts`); a pure function
-behind it could have a spec.
+From P1-9d, for the registration. `newProblemFile` (`src/newFile.ts`) reads `leetcode.workspaceFolder` only as a string — anything
+else counts as unset — and the pick it takes is a `ProblemSelection` that carries its `titleSlug` (an intersection of types until
+this item makes the field required). The seam takes no cancellation token, as with `fetchAndInsert` (P2-12). No spec sets the setting
+in VS Code: the test host has no folder open and nothing writes the setting, so the one spec on the function's own binding of the
+folder reads an unset setting and finds no folder. `readme.test.ts`'s list of modules names only the two that raise `LeetCodeError`s
+today.
+Where the QuickPick's code is shared, expect a conflict with lane core's P0-9, which reworks the same lines of `extension.ts`
+(one crawler per activation, a sequence token for the debounce): keep every line of the pick byte-identical, and change only the
+line the command's callback begins on and the lines after the pick.
+For its README rows, from the review of P1-9c: two rare failures read badly as they are. A folder named like the problem file is
+announced as "already exists: it was opened, not changed." and then fails in the editor (P2-33); a folder that cannot be created
+is reported in Node's words, `Error: EEXIST: file already exists, mkdir '…'` — true, and easy to mistake for the problem file.
 
 ### [ ] P1-10 · Problem metadata header + utilities `S`
 **Why:** The API exposes `difficulty`, `topicTags`, `hints`, `similarQuestions`, `stats` (acceptance) and the problem URL.
@@ -1368,10 +1432,17 @@ problem), or a human decides the lookup is cached after all and a spec states th
 opened and left as it is, and LeetCode is not asked. A file that exists but holds nothing — made by hand to start on the problem,
 or left by a write that was interrupted — is opened empty, and the problem comes into it only through `Fetch LeetCode Problem`
 or after the file is deleted by hand. "An existing file is opened, never overwritten" is the rule the former P1-9 wrote; whether
-an empty file counts as existing is a human's call.
+an empty file counts as existing is a human's call. The same question came up in the review of P1-9c: a folder named like the
+file counts as existing too — the seam says it was opened, and the editor then fails on a folder.
 **Done when:** a human decides — leave it, or fill an empty file (nothing in it) as a new one — and a spec in
 `src/test/unit/problemFile.test.ts` states the decision; `npm run check` and `npm run test:ext` exit 0. It becomes reachable
-with the command (P1-9c).
+with the command (P1-9e).
+
+### [ ] P2-34 · Two private copies of "does this error carry this code" `S`
+**Why:** Review of P1-9c. `failsWith` (`src/problemFileDisk.ts`) repeats `hasCode` (`src/problemFile.ts`), the seam's own, line for
+line; P1-9c left the seam's module alone, as an item does with a module it does not need to change.
+**Done when:** one exported helper serves both modules, and neither module's behaviour changes: the specs of both pass as they are;
+`npm run check` and `npm run test:ext` exit 0.
 
 ---
 
