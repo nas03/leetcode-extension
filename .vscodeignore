@@ -15,6 +15,7 @@ node_modules/typescript/**
 .git/**
 *.vsix
 bun.lock
+package-lock.json
 
 # Development-only: autonomous-loop tooling, docs and test/lint configs never ship.
 # `!out/**/*.js` would re-include everything under out/, so only `out/*.js` is un-ignored

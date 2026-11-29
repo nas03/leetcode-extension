@@ -28,6 +28,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   one that VS Code binds to nothing; with the extension, the chord must run its command and `Cmd+D` / `Ctrl+D` must still
   be Add Selection To Next Find Match. Run against the old default shortcut `Cmd+D Cmd+L`, both fail: `Cmd+D` is not
   free and, with the extension, no longer Add Selection To Next Find Match — see "Changed".
+- `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
+  `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
+  supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the
+  compiler rejects APIs that older VS Code lacks. A unit test, `src/test/unit/manifest.test.ts`, checks the types range,
+  the absent `activationEvents` and the two ignore files. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was
