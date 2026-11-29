@@ -39,6 +39,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problems a search lists and how long answers are cached, and sends contributors to `BACKLOG.md` instead of a
   four-line list of ideas. A unit test, `src/test/unit/readme.test.ts`, holds the README to `package.json`, to the
   error messages the code raises and to the demo's text.
+- Added `npm run test:ext:floor`: the extension tests on the oldest VS Code the extension declares (`engines.vscode`),
+  not only on the newest. Its first run showed that the test runner, mocha 12, could not even load there, so mocha
+  is now on 10.x, which passed on both versions (11 was not tried). The floor run fails when it is not on that VS Code
+  version. Unit tests check the script and keep the runner on that major. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

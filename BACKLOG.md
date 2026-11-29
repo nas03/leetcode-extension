@@ -682,6 +682,9 @@ exceeded"), which `transportError` already reports as `timeout` — use that rea
 **Done when:** each finding classified (dev-only / runtime / reachable); safe upgrades applied; the rest documented.
 **Notes:** before P0-1 npm reported 15 findings (6 moderate, 9 high); the install summary right after the toolchain
 install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 moderate ones. Not yet classified by `npm audit`.
+2026-11-29, after P2-5 pinned `mocha` to 10.x (which depends on the deprecated `glob@8.1.0`): npm's install summary read
+`17 vulnerabilities (7 moderate, 10 high)` — one more high and one fewer moderate. Which finding moved, and whether the pin or a newer
+advisory moved it, is not classified (`npm audit` is still denied).
 **Blocked:** `npm audit` is not on the allowlist of `.claude/settings.json`, so `dontAsk` mode denies it (2026-11-29:
 "Permission to use Bash has been denied because Claude Code is running in don't ask mode"). The loop must not edit that file
 (rule 7) and must not reach the command through an allowed one (CLAUDE.md: never route other shell commands through
@@ -698,8 +701,9 @@ runtime one here. Related, read from the allowlist and not tried: `npm install -
 names, is not on it either.
 
 ### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
-**Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lags
-`mocha` 12.0.3 (compiles and passes today — review finding on P0-1).
+**Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lagged
+`mocha` 12.0.3 (review finding on P0-1) until P2-5 pinned `mocha` to `^10.8.2`: 12 cannot load on the floor's Node. A newer mocha needs a
+floor whose extension host runs it, `manifest.test.ts` changed with it, and a run of `npm run test:ext:floor`.
 
 ### [ ] P2-4 · End-to-end acceptance pass `S`
 **Why:** Final confirmation that the whole extension works together.
@@ -712,13 +716,59 @@ new file, daily, hints, open-in-browser, run examples on a known-good and a know
 Review of P0-4c: none of the 14 captures has a list entry with a non-numeric id (`LCP …`), although `isListEntry` now checks four
 string fields on every entry of every search. Capture one and make it a fixture here — needs human (the loop is offline).
 
-### [ ] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `S`
+### [x] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `M`
 **Why:** [read] `npm run test:ext` always runs the newest stable VS Code (`.vscode-test/` holds 1.148.0 on 2026-11-28), so
 nothing exercises the declared minimum `^1.74.0` at runtime — e.g. `Error.cause`, which P0-2 started relying on (believed
 safe on Electron 19 / Node 16.14; not verified). Review finding on P0-2.
 **Done when:** an opt-in script (e.g. `npm run test:ext:floor`) runs the same suite with `version` set to the
 `engines.vscode` floor (the switch `src/test/runTest.ts` documents), outside `npm run check` (a second ~370 MB download);
 CLAUDE.md lists it; the result is recorded here. Worth re-running after P2-3 moves the floor.
+**Done:** this commit — `npm run test:ext:floor` is `npm run test:ext` with `--floor`: `src/test/runTest.ts` then hands `runTests`
+the oldest version `engines.vscode` admits, read from `package.json` at run time by `src/test/vscodeVersion.ts` (pure; a range that
+names no `x.y.z` is refused instead of falling back to the newest release). **Result: 9/9 on VS Code 1.74.0 — `Extension tests on
+VS Code 1.74.0 (v16.14.2)`, macOS arm64, exit 0; `npm run test:ext` on 1.148.0: 9/9 (2026-11-29).** The Why named `Error.cause` as
+unverified, and the suite built no error with a `cause` (its fetch is faked): `src/test/suite/errorCause.test.ts` now drives
+`fetchProblem` with a transport that rejects and asserts the `LeetCodeError`'s `cause`, so that is measured on the floor's Node
+16.14.2, which the suite prints since (`src/test/suite/index.ts`). The first run found two things, both changed here:
+- **mocha 12 could not load on the floor.** `ERR_REQUIRE_ESM` from `out/test/suite/index.js` before a test ran: mocha 12.0.3 is an ES
+  module (`"type": "module"`, `engines.node` `^20.19.0 || >=22.12.0`, read from the installed package) and Node 16.14.2 cannot
+  `require()` one, while `npm run test:ext` on the newest VS Code stayed green — P0-1's toolchain could not run on the floor it
+  declares. Decision: `mocha` is pinned to `^10.8.2` (`npm install --save-dev mocha@^10`: 51 packages added, 6 removed, 10 changed —
+  all inside mocha's tree, by `npm ls` in the review, e.g. chokidar 5 → 3.6 and glob 13 → 8.1; `package-lock.json` +692/−126,
+  npm-written), and `manifest.test.ts` keeps it there: 12.0.3 cannot load on the floor and 10.8.2 passed on both; 11 was not tried
+  (its `engines` could not be read here — `npm view` is denied).
+- **Both scripts shared one profile.** A floor run of mine piped through `head` lost its launcher; the two floor runs after it failed
+  with "Running extension tests from the command line is currently only supported if no other instance of Code is running" (2 s and
+  35 s on), while `npm run test:ext` on that same profile passed throughout. Inferred, not seen (`ps` is denied): that run's VS Code
+  stayed behind and kept what 1.74.0 uses as the profile's lock. Decision: a named version gets a `--user-data-dir` of its own
+  (`profileDir`, as short as the shared one — macOS limits the socket paths in it), so neither version reads a profile the other
+  wrote and neither's instance can block the other's run; the floor run passed again at once. That does not help against a leftover
+  of the same version: INFRA-10.
+- **The floor run only printed its version.** The launcher trusts a build it finds downloaded, so the run could pass on another
+  VS Code (review). The launcher now tells the suite the version it asked for (`extensionTestsEnv`), and the suite fails a run
+  on any other.
+Specs: 8 in `src/test/unit/vscodeVersion.test.ts` (the switch, the floor, the refusal, `floorOf`, the manifest as it is, the profile,
+the script wiring, opt-in) and 1 in `manifest.test.ts` (the runner's major in the manifest, and that the installed one is no ES
+module), each seen red by a mutation: switch ignored (4 red), no refusal (1), script without `--floor` (1), `check` calling the
+floor script (1), `test:ext` carrying the switch (2), mocha `^12.0.3` in the manifest (1), one profile for every version (1), the
+installed runner declared an ES module (1); the launcher naming a wrong version made the floor run exit 1 before a test. The floor
+regex that `manifest.test.ts` had is gone: it reads the floor through `floorOf`, one rule for the launcher and the spec. `npm run
+check` exit 0 (0 errors / 1 warning, 183/183), `npm run test:ext` exit 0, `npm run test:ext:floor` exit 0 — also right after the
+newest run, in one chain — `npx vsce ls` unchanged. Size: code and tests 223 added + 15 removed; the rest is the bookkeeping and the
+npm-written `package-lock.json` (692 + 126), which puts the raw count far over ~400 — how rule 8 counts that is still open (P0-1).
+`S` was the estimate; the item is `M` now. The 1.74.0 build (a 118 MB download) stays in the infra worktree's `.vscode-test/`
+(ignored).
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** The must-fix: CHANGELOG and this record called 10.x the newest major that runs
+on the floor's Node while 11 was never tried — reworded. Should-fix, all taken: the suite now fails a run on another version than the
+one asked for; the floor regex is one function, `floorOf`, for the launcher and the manifest spec; the profile gotcha in CLAUDE.md
+separates what was observed from what is inferred. Taken from its follow-ups: `manifest.test.ts` also checks that the installed
+runner is no ES module; INFRA-9 notes that CI's VS Code cache key changes with the lockfile.
+**Needs human:** (1) **A VS Code 1.74.0 instance may still be running** — the one the piped run may have left behind (started from the
+infra worktree's `.vscode-test/vscode-darwin-arm64-1.74.0`; the launcher prints the profile). It was not seen (`ps` is denied) and
+cannot be ended from the loop; the newest run on the shared profile passed throughout, so it blocks nothing now, but it should be
+ended. (2) Confirm the mocha pin, or choose another runner for the floor: 11 was not tried, 10.x depends on the deprecated
+`glob@8.1.0` (npm's warning during the install; dev-only, not in the VSIX), and the install summary changed — see P2-2. (3) The
+floor run is not in CI and ran on macOS arm64 only: INFRA-9.
 
 ### [ ] P2-6 · Keep CI actions and dev dependencies current (Dependabot) `S`
 **Why:** P0-3 pinned `actions/checkout`, `actions/setup-node` and `actions/cache` to `@v4` without being able to check for
@@ -906,6 +956,29 @@ rule then says the spec checks both ways. Keep it simple enough that a message b
 **Needs human (guardrail):** the infra line of `scripts/lanes.conf` does not list this item — it was added after the lanes
 were assigned — so lane mode never selects it; `scripts/lanes.sh status` should report it as unassigned (read from that
 script, not run). Add `INFRA-8` there, and `INFRA-7` with it or once P0-9 and P0-10 are done.
+
+### [ ] INFRA-9 · Run the floor suite in CI, on Linux `S`
+**Why:** Found while doing P2-5. `npm run test:ext:floor` passed on VS Code 1.74.0 on macOS arm64 only, by hand; CI runs the
+extension tests on the newest release alone. P2-5 also showed that the gate stays green while the suite cannot load on the floor
+(mocha 12): only this run notices.
+**Done when:** `.github/workflows/ci.yml` runs `xvfb-run -a npm run test:ext:floor` after the extension tests (or in a job of its
+own: a human decides whether every push downloads a second VS Code); `src/test/unit/ciWorkflow.test.ts` covers the step; the CI row
+in CLAUDE.md mentions it; the Linux result is recorded here.
+**Notes:** INFRA-1 wants the same workflow file for the keybinding probe — do both in one change. The lockfile changed with P2-5, so
+the first CI run after it downloads VS Code again for both jobs of the matrix: the cache key hashes `package-lock.json`. Like INFRA-7 and INFRA-8, this item
+is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it: add it there (needs human).
+
+### [ ] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
+**Why:** [executed 2026-11-29] `npm run test:ext:floor 2>&1 | head -24`: `head` exited first, the launcher died of the broken pipe.
+The two floor runs after it failed with "Running extension tests from
+the command line is currently only supported if no other instance of Code is running" while `npm run test:ext` passed; the floor run
+passed again once P2-5 gave it a profile of its own. Inferred, not seen: that run's VS Code stayed behind and kept the profile's
+lock — `ps` is denied in `dontAsk` mode, so the loop can neither find nor end such a process.
+**Done when:** a launcher that ends early takes its VS Code with it (the child is ended when the launcher's output fails, or each run
+gets a fresh profile that the launcher removes on exit); a run piped through `head` is followed by a normal run that passes; CLAUDE.md
+says how to find and end such an instance by hand (the launcher prints the profile).
+**Needs human (now):** look for, and end, the VS Code 1.74.0 instance that the piped run may have left behind — see P2-5. If `ps`/`kill` on the loop's own
+test instances should be allowlisted, that is a change to `.claude/settings.json` (rule 7).
 
 ---
 

@@ -58,6 +58,7 @@
 		"lint": "eslint .",
 		"check": "npm run compile && npm run lint && npm test",
 		"test:ext": "npm run compile && node ./out/test/runTest.js",
+		"test:ext:floor": "npm run compile && node ./out/test/runTest.js --floor",
 		"package": "vsce package",
 		"publish": "vsce publish"
 	},
@@ -70,7 +71,7 @@
 		"@vscode/vsce": "^2.22.0",
 		"eslint": "^10.16.0",
 		"js-yaml": "^5.5.0",
-		"mocha": "^12.0.3",
+		"mocha": "^10.8.2",
 		"typescript": "^4.9.4",
 		"typescript-eslint": "^8.74.0",
 		"vitest": "^5.1.2"

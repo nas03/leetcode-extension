@@ -7,8 +7,21 @@ import * as path from 'path';
 // Default import on purpose: this repo sets esModuleInterop, under which the VS Code
 // sample's `import * as Mocha from 'mocha'` fails to compile (TS2351, "not constructable").
 import Mocha from 'mocha';
+import * as vscode from 'vscode';
+import { expectedVersionEnv } from '../vscodeVersion';
 
 export function run(): Promise<void> {
+    // `npm run test:ext:floor` names the version it asked for. The launcher only prints the version it resolved
+    // and trusts a build it finds downloaded, so the run must not pass on another VS Code.
+    const expected = process.env[expectedVersionEnv];
+    if (expected !== undefined && vscode.version !== expected) {
+        throw new Error(`These extension tests were asked for VS Code ${expected} and run on ${vscode.version}.`);
+    }
+
+    // Which VS Code, on which Node, runs the suite: `npm run test:ext:floor` is the only run on the oldest
+    // VS Code the extension declares, and the runner must load on that Node (CLAUDE.md, Gotchas).
+    console.log(`Extension tests on VS Code ${vscode.version} (${process.version}).`);
+
     // 10s per test: extension activation and opening documents can exceed Mocha's 2s default.
     // 'tdd' provides suite()/test()/setup()/teardown() (as in the official VS Code samples);
     // 'bdd' would only provide describe()/it() and suite() would be "not defined".
@@ -20,6 +33,7 @@ export function run(): Promise<void> {
     // suite is small; add more entries here as test files are added.
     mocha.addFile(path.resolve(__dirname, 'extension.test.js'));
     mocha.addFile(path.resolve(__dirname, 'fetchAndInsert.test.js'));
+    mocha.addFile(path.resolve(__dirname, 'errorCause.test.js'));
 
     return new Promise<void>((resolve, reject) => {
         mocha.run((failures) => {

@@ -231,9 +231,10 @@ npm run package
 ### Automated Tests and CI
 
 ```bash
-npm test            # Unit tests (Vitest), no network
-npm run test:ext    # Extension tests inside a downloaded VS Code (~370 MB on first run)
-npm run check       # Compile + lint + unit tests
+npm test                 # Unit tests (Vitest), no network
+npm run test:ext         # Extension tests inside a downloaded VS Code (~370 MB on first run)
+npm run test:ext:floor   # The same tests on the oldest VS Code version the extension supports (a second download)
+npm run check            # Compile + lint + unit tests
 ```
 
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
