@@ -36,8 +36,8 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | 🎯 **Prefix Search** | Search by problem number, title, or "number. title" format |
-| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; a search you repeat while the list is open is answered from a 5-minute cache |
-| ✂️ **No Examples Clutter** | Automatically removes verbose example sections |
+| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; an answer is kept for 5 minutes, so a search you repeat — also after closing the list — needs no second request |
+| ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 
 ## 🚀 Usage
@@ -100,6 +100,14 @@ No search is needed for the problem LeetCode features today: run `LeetCode: Fetc
 Command Palette. It inserts today's daily coding challenge at the top of the active file, the way
 `Fetch LeetCode Problem` inserts a problem you searched for, and it reports a failure with the same messages
 (see "Troubleshooting"). The command has no default shortcut.
+
+### Settings
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for both commands |
+
+The setting is read each time a problem is fetched, so a change applies to the next problem you fetch.
 
 ## 📸 Demo
 
@@ -199,7 +207,7 @@ Perfect for:
 1. **Parse Input**: Detects if input is a number prefix, title, or combined format
 2. **Smart Search**: Scans LeetCode's problem database with intelligent pagination
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
-4. **Clean & Format**: Removes examples, converts HTML to clean text
+4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text
 5. **Insert**: Places the docstring and the starter code at the top of the active file, before its first line
 
 ## 🛠️ Development
@@ -291,7 +299,8 @@ The error message names the cause. A failed search reports it too, instead of sh
 
 - A search starts 300 ms after you stop typing, then asks LeetCode: a few requests in a row for a number, one for a title
 - A search by title is the slowest; it can take a few seconds
-- Repeating a search while the list is open needs no request to LeetCode (the answer is kept for 5 minutes)
+- An answer LeetCode gave in the last 5 minutes is not asked for again, also after the list was closed and reopened
+- An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last
 
 </details>
 

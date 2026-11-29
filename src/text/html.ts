@@ -159,14 +159,23 @@ function image(tag: string, offset: number, html: string): string {
   return `${isText(html[offset - 1]) ? ' ' : ''}[image: ${address}]${isText(html[offset + tag.length]) ? ' ' : ''}`;
 }
 
+/** What `htmlToText` leaves in the text. */
+export interface HtmlToTextOptions {
+  /** Keep the section of examples of the description. By default it is removed. */
+  keepExamples?: boolean;
+}
+
 /**
- * Clean HTML content and format as plain readable text for Python docstrings
+ * Clean HTML content and format as plain readable text for Python docstrings. The section of examples is removed
+ * (see `./examples`) unless `keepExamples` is `true`.
  */
-export function htmlToText(html: string): string {
+export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOptions = {}): string {
   // One line ending, and no NUL: from here on, a NUL is the mark of a code block and nothing else
   html = html.replace(/\r\n?/g, '\n').split(CODE_BLOCK).join('');
-  // First, remove Examples section from HTML before converting to text
-  html = removeExamplesFromHtml(html);
+  // First, remove Examples section from HTML before converting to text, unless they are kept
+  if (!keepExamples) {
+    html = removeExamplesFromHtml(html);
+  }
 
   // A code block keeps its own spacing, which the whitespace cleanup at the end would undo: each one is
   // set aside here and put back after that cleanup.
@@ -215,8 +224,10 @@ export function htmlToText(html: string): string {
   // Decode HTML entities
   text = decodeEntities(text);
 
-  // Also remove Examples section from text (in case HTML removal missed something)
-  text = removeExamples(text);
+  // Also remove Examples section from text (in case HTML removal missed something), unless they are kept
+  if (!keepExamples) {
+    text = removeExamples(text);
+  }
 
   // Clean up whitespace
   text = text

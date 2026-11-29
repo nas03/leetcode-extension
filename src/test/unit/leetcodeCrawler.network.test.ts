@@ -491,3 +491,78 @@ describe('searchProblems', () => {
     expect(post).toHaveBeenCalledTimes(2);
   });
 });
+
+// BACKLOG P0-8b. Whether the examples stay in a problem's description is the setting `leetcode.keepExamples`. The
+// crawler does not read VS Code's settings itself (it stays free of `vscode`): it is given a function that says
+// whether they stay — `src/extension.ts` hands it the one that reads the setting — and asks it at every fetch.
+describe('the setting leetcode.keepExamples', () => {
+  const answer = graphqlResponse({ question: twoSumQuestion }).data;
+
+  it('keeps the examples in the description when the setting is on', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+
+    const problem = await new LeetCodeCrawler({ transport, keepExamples: () => true }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(problem.description).toContain('Example 1:');
+    expect(problem.description).toContain('    Input: nums = [2,7,11,15], target = 9');
+    expect(problem.description).toContain('    Output: [1,2]');
+    // The rest of the description is as it always was
+    expect(problem.description).toContain("Follow-up: Can you come up with an algorithm that is less than 'O(n^2)' time complexity?");
+  });
+
+  it('removes them by default: with no reader of the setting, and with one that reads false', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+
+    const crawlers = [new LeetCodeCrawler({ transport }), new LeetCodeCrawler({ transport, keepExamples: () => false })];
+    for (const crawler of crawlers) {
+      const problem = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+      expect(problem.description).not.toContain('Example 1');
+      expect(problem.description).not.toContain('Input:');
+    }
+  });
+
+  // Read at every fetch, and part of the key of the problem cache
+  it('reads the setting at every fetch, so a problem cached under the other value is not served', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    let setting = false;
+    const keepExamples = vi.fn(() => setting);
+    const crawler = new LeetCodeCrawler({ transport, keepExamples });
+
+    const removed = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    setting = true;
+    const kept = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    setting = false;
+    const again = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(keepExamples).toHaveBeenCalledTimes(3);
+    // Asked for under the other value, the problem comes from LeetCode again
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(removed.description).not.toContain('Example 1');
+    expect(kept.description).toContain('Example 1');
+    // Back under the first value, that entry is the one that is served
+    expect(again).toBe(removed);
+  });
+
+  it('caches a problem under the setting: a repeated fetch asks LeetCode once', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    const crawler = new LeetCodeCrawler({ transport, keepExamples: () => true });
+
+    const first = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    const second = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(second).toBe(first);
+  });
+
+  // Today's challenge is fetched like a picked problem, so the setting holds for it too
+  it('applies to today\'s challenge', async () => {
+    const challenge = graphqlResponse({
+      activeDailyCodingChallengeQuestion: { question: { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' } },
+    }).data;
+    const transport = vi.fn<Transport>().mockImplementation(async query => (query.includes('activeDailyCodingChallengeQuestion') ? challenge : answer));
+
+    const problem = await new LeetCodeCrawler({ transport, keepExamples: () => true }).fetchDailyProblem();
+
+    expect(problem.description).toContain('Example 1:');
+  });
+});

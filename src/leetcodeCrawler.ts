@@ -91,16 +91,26 @@ function isDailyChallenge(value: unknown): value is DailyChallenge {
   return [questionId, title, titleSlug].every(field => typeof field === 'string');
 }
 
+/** No reader of `leetcode.keepExamples` given: the examples are removed, as they are by default. */
+const examplesRemoved = (): boolean => false;
+
 export class LeetCodeCrawler {
   // Cache for search results and problem details
   private searchCache: Map<string, CacheEntry<LeetCodeProblemInfo[]>> = new Map();
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
   private readonly transport: Transport;
+  private readonly keepExamples: () => boolean;
 
-  /** `transport` sends every request to LeetCode (axios, unless a test injects a fake one). */
-  constructor({ transport = axiosTransport }: { transport?: Transport } = {}) {
+  /**
+   * `transport` sends every request to LeetCode (axios, unless a test injects a fake one).
+   * `keepExamples` says whether the examples stay in a problem's description (the setting
+   * `leetcode.keepExamples`, which `src/extension.ts` reads for it). It is asked at every fetch of a
+   * problem, never here once, so that a changed setting applies at once. It must not throw.
+   */
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved }: { transport?: Transport; keepExamples?: () => boolean } = {}) {
     this.transport = transport;
+    this.keepExamples = keepExamples;
   }
 
   /**
@@ -141,7 +151,8 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Fetch problem details from LeetCode using problem number and name
+   * Fetch problem details from LeetCode using problem number and name. The examples stay in the description
+   * when `keepExamples` says so at this call; the problem is cached under that value.
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
@@ -156,9 +167,13 @@ export class LeetCodeCrawler {
     } else {
       problemSlug = this.nameToSlug(problemName);
     }
-    
+
+    // Read at every fetch, and part of the cache key, by its prefix: a problem cached under the other value is
+    // not served
+    const keepExamples = this.keepExamples();
+
     // Check cache first
-    const cacheKey = `problem:${problemSlug}`;
+    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${problemSlug}`;
     const cachedProblem = this.problemCache.get(cacheKey);
     if (this.isCacheValid(cachedProblem)) {
       return cachedProblem!.data;
@@ -207,7 +222,7 @@ export class LeetCodeCrawler {
     }
 
     // Clean HTML content and convert to plain text/markdown
-    const description = htmlToText(content);
+    const description = htmlToText(content, { keepExamples });
 
     // Uncomment class definitions (TreeNode, ListNode, etc.)
     const processedCode = uncommentClassDefinitions(pythonSnippet.code);
