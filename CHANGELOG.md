@@ -20,6 +20,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and
   the crawler into a third pure module, `src/text/python.ts`, which is tested directly. No change to the extension's behaviour.
+- The parsing of a search query moved out of the crawler into a pure module, `src/search/query.ts`, and the step that fetches
+  a picked problem and inserts it moved out of the command into `src/fetchAndInsert.ts`. Extension tests drive that
+  function with a fake fetch. No change to the extension's behaviour.
 - Added `node scripts/test/keybinding.test.js`. It starts the VS Code that `npm run test:ext` downloads and checks what
   that VS Code does with each chord keybinding in `package.json`: without the extension, the first key of a chord must be
   one that VS Code binds to nothing; with the extension, the chord must run its command and `Cmd+D` / `Ctrl+D` must still
@@ -67,6 +70,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   readable message (for example a Symbol) used to turn into a `TypeError`; one that carries a 2xx status used to read
   "LeetCode refused the request (HTTP 200)"; a status that is not a finite number used to be printed ("HTTP NaN").
   None of these is reachable with the built-in `axios` transport.
+- The inserted docstring is now a raw string: it starts with `r"""` instead of `"""`. A backslash in a problem
+  description is inserted as LeetCode wrote it, and three double quotes in a row get a backslash (`""\"`) so
+  that they cannot end the docstring; that backslash stays in the text Python reads. Before, `"""` in a
+  description ended the docstring early, Python read `\n` or `\x41` in it as a line break or an "A", removed a
+  backslash at the end of a line together with the line break, and it refused to run the file when the
+  description contained `\U`, `\u` or `\x` without enough of its hex digits, or a `\N` without a `{…}` name.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

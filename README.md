@@ -100,7 +100,7 @@ builds for the Two Sum answer `src/test/unit/fixtures.ts` keeps (written to mirr
 from it); a unit test compares it with the code, so it shows the extension's real formatting:
 
 ```python
-"""
+r"""
 Two Sum
 LeetCode 1 - Difficulty: Easy
 
@@ -137,6 +137,10 @@ class TreeNode:
         self.left = left
         self.right = right
 ```
+
+The docstring is a raw string (`r"""`): a backslash in a problem description is inserted as LeetCode wrote it,
+so it cannot turn into an escape sequence, join two lines or make Python reject the file. Three double quotes in
+a row, which would end the docstring, are written as `""\"`.
 
 ### ✨ Key Features Shown:
 - **Clean docstring**: The description as a docstring, without the Examples section

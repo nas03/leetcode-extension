@@ -1,4 +1,5 @@
 import { axiosTransport, CodeSnippet, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
+import { parseSearchQuery } from './search/query';
 import { htmlToText } from './text/html';
 import { uncommentClassDefinitions } from './text/python';
 
@@ -231,21 +232,8 @@ export class LeetCodeCrawler {
     }
 
     // Parse query - could be "1", "Two Sum", or "1. Two Sum"
-    let searchQuery = query.trim();
-    const match = searchQuery.match(/^(\d+)\.?\s*(.+)?$/);
-    let numberPrefix: string | null = null; // The number prefix to search for (e.g., "8" matches 8, 80, 81, etc.)
+    const { numberPrefix, searchQuery } = parseSearchQuery(query);
     
-    if (match) {
-      numberPrefix = match[1]; // Keep as string for prefix matching
-      if (match[2]) {
-        searchQuery = match[2].trim();
-      } else {
-        searchQuery = '';
-      }
-    } else if (/^\d+$/.test(searchQuery)) {
-      numberPrefix = searchQuery; // Keep as string for prefix matching
-      searchQuery = '';
-    }
 
     // GraphQL query to search problems - note the ordering parameters
     const searchQueryGraphQL = `

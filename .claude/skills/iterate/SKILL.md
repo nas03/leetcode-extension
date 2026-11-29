@@ -65,6 +65,9 @@ Change the item's checkbox to `[~]` in `BACKLOG.md` (it is committed with the wo
 - A `KNOWN QUIRK (pinned, not endorsed)` test is flipped deliberately when its defect is fixed.
 - Protected paths (`.vscode/**`, `.claude/**`, `.git/**`) cannot be written in unattended mode:
   write the exact proposed change into the item's Notes and mark it `needs human`.
+- Make every edit yourself. Never delegate an edit to a subagent, and never start a subagent in the
+  background: in `-p` mode the run ends at your final message and a background subagent is killed
+  with its work half-done. Never end your turn waiting for a task — finish it in the foreground.
 
 ## 5. Gate
 
@@ -75,7 +78,7 @@ exact output you observed).
 
 ## 6. Independent review
 
-Launch the `loop-reviewer` subagent (fallback: `general-purpose` with the same brief). Give it the
+Launch the `loop-reviewer` subagent in the foreground (`run_in_background: false`; fallback: `general-purpose` with the same brief). Give it the
 item id, its **Done when:** text, the list of changed files, and `git diff` of the work (plus the
 full text of new files). Ask it to try to break the change. Then:
 - fix every confirmed **must-fix** finding and re-run the gate (step 5);
