@@ -15,6 +15,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the inserted docstring, as plain text. By default the examples are still removed. The setting is read each time a
   problem is fetched — by `Fetch LeetCode Problem` and by `LeetCode: Fetch Daily Problem` — so a change applies
   to the next problem you fetch.
+- **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
+  path or one inside the workspace's first folder; empty means a folder named `leetcode` there. No command reads it in
+  this state of the build: the one that creates such a file is the next change.
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
@@ -92,6 +95,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/problemFileDisk.ts`: the disk behind two of the seam's `deps` — whether a problem's file is there already (a missing
   file is no failure), and how a new one is written so that nothing is written over. Nothing uses it yet. No change to the
   extension's behaviour.
+- Added `src/newFile.ts`: `newProblemFile`, what the command `LeetCode: New Problem File` will run once a problem is picked. It
+  hands `createProblemFile` the folder of the setting `leetcode.workspaceFolder`, the disk, the editor and VS Code's progress and
+  messages; a value of the setting that is not a string counts as unset. No command runs it yet, and the setting is not
+  contributed yet. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

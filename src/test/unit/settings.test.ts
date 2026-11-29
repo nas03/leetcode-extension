@@ -3,10 +3,11 @@ import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * `leetcode.keepExamples` (BACKLOG P0-8b) where no other spec looks for it: what `package.json` contributes, where the
- * README documents it, and that the one crawler the commands share reads it. What the setting does to a description is
- * in `src/test/unit/text/html.test.ts` and in `leetcodeCrawler.network.test.ts`; read from VS Code's configuration,
- * it is in `src/test/suite/extension.test.ts`.
+ * The settings where no other spec looks for them: what `package.json` contributes and where the README documents them.
+ * Of `leetcode.keepExamples` (BACKLOG P0-8b) also, that the one crawler the commands share reads it. What that setting
+ * does to a description is in `src/test/unit/text/html.test.ts` and in `leetcodeCrawler.network.test.ts`; read from VS
+ * Code's configuration, it is in `src/test/suite/extension.test.ts`, and the folder of `leetcode.workspaceFolder` (P1-9e),
+ * as `newProblemFile` reads it, in `src/test/suite/newFile.test.ts`.
  */
 
 interface Manifest {
@@ -46,5 +47,26 @@ describe('leetcode.keepExamples', () => {
     expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples })']);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
+  });
+});
+
+/** A setting as `package.json` contributes it. */
+function setting(name: string): Record<string, unknown> | undefined {
+  return manifest.contributes.configuration?.properties[name] as Record<string, unknown> | undefined;
+}
+
+describe('leetcode.workspaceFolder (BACKLOG P1-9e)', () => {
+  // The settings editor offers a text box and starts from the default: an empty one is what leaves the folder to the workspace
+  it('is contributed as a string setting that is empty by default', () => {
+    expect(setting('leetcode.workspaceFolder')).toEqual({ type: 'string', default: '', description: expect.any(String) });
+  });
+
+  it('is documented in the README, with the default package.json declares', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.workspaceFolder`'));
+
+    expect(row, 'the row of `leetcode.workspaceFolder` in README.md').toBeDefined();
+    // An empty string cannot be shown in a code span, so the row names it in words: the default is empty
+    expect(setting('leetcode.workspaceFolder')?.default).toBe('');
+    expect(row).toContain('| *(empty)* |');
   });
 });

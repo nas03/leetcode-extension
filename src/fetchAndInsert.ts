@@ -6,11 +6,14 @@ import * as vscode from 'vscode';
 import type { LeetCodeProblem } from './leetcodeCrawler';
 import { formatProblemContent } from './text/python';
 
-/** The problem the user picked: its number, its title and LeetCode's own slug when the search returned one. */
+/**
+ * The problem the user picked: LeetCode's number, its title and LeetCode's own slug — the one the search returned, which
+ * a file of the problem's own is named after (`solutionFileName`), so a pick cannot be without one.
+ */
 export interface ProblemSelection {
   problemNumber: number;
   problemName: string;
-  titleSlug?: string;
+  titleSlug: string;
 }
 
 /** A task that reports its progress, as VS Code passes one to `window.withProgress`. */

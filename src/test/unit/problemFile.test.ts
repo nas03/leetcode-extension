@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { LeetCodeError } from '../../leetcodeApi';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
-import { createProblemFile, ProblemFileDeps, solutionFileName, solutionFolder } from '../../problemFile';
+import { createProblemFile, ProblemFileDeps, solutionFileName, solutionFolder, solutionFolderOfSetting } from '../../problemFile';
 
 // BACKLOG P1-9, "LeetCode: New Problem File". P1-9a: how such a file is named and where it goes (`solutionFileName`,
-// `solutionFolder`). P1-9b: the seam that puts a picked problem into the file, `createProblemFile`, on fakes that record
+// `solutionFolder`); P1-9d: the value VS Code holds for the setting, turned into that folder
+// (`solutionFolderOfSetting`). P1-9b: the seam that puts a picked problem into the file, `createProblemFile`, on fakes that record
 // every call — nothing here touches a disk or reaches LeetCode. The command's function (P1-9d) binds the folder, the file
 // system (`src/problemFileDisk.ts`, P1-9c), the editor and the messages to it.
 
@@ -51,6 +52,33 @@ describe('solutionFolder', () => {
 
   it.each(cases)('is %j when the setting is %s', (expected, _, setting, workspaceFolders) => {
     expect(solutionFolder(setting, workspaceFolders)).toBe(expected);
+  });
+});
+
+// BACKLOG P1-9d. A settings.json can hold any JSON: what VS Code hands over for the setting is checked before it
+// reaches `solutionFolder`, which takes a string.
+describe('solutionFolderOfSetting', () => {
+  // [the folder it gives, the setting's value, the workspace folders]. POSIX paths, as above
+  const notStrings: [string | undefined, unknown, string[]][] = [
+    ['/ws/leetcode', undefined, ['/ws', '/other']],
+    ['/ws/leetcode', 7, ['/ws']],
+    ['/ws/leetcode', true, ['/ws']],
+    ['/ws/leetcode', null, ['/ws']],
+    ['/ws/leetcode', { folder: '/elsewhere/solutions' }, ['/ws']],
+    // A value whose text would be an absolute path: a command that turned the value into a string would put the files
+    // there, and no other row of this table would notice
+    ['/ws/leetcode', ['/elsewhere/solutions'], ['/ws']],
+    [undefined, ['/elsewhere/solutions'], []],
+  ];
+
+  it.each(notStrings)('is %j when the setting holds %j', (expected, setting, workspaceFolders) => {
+    expect(solutionFolderOfSetting(setting, workspaceFolders)).toBe(expected);
+  });
+
+  it('gives the folder of a string as `solutionFolder` does', () => {
+    expect(solutionFolderOfSetting('/elsewhere/solutions', [])).toBe('/elsewhere/solutions');
+    expect(solutionFolderOfSetting('solutions', ['/ws', '/other'])).toBe('/ws/solutions');
+    expect(solutionFolderOfSetting('  ', ['/ws'])).toBe('/ws/leetcode');
   });
 });
 

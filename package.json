@@ -59,6 +59,11 @@
 					"type": "boolean",
 					"default": false,
 					"description": "Keep the Examples section of a problem in the inserted docstring. By default the examples are removed."
+				},
+				"leetcode.workspaceFolder": {
+					"type": "string",
+					"default": "",
+					"description": "The folder a new problem file is created in: an absolute path, or a path inside the workspace's first folder. Empty: a folder named \"leetcode\" in the workspace's first folder."
 				}
 			}
 		}

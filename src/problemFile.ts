@@ -50,6 +50,15 @@ export function solutionFolder(setting: string, workspaceFolders: readonly strin
   return first === undefined ? undefined : join(first, configured || DEFAULT_FOLDER);
 }
 
+/**
+ * The folder the problem files go into, from the value VS Code holds for `leetcode.workspaceFolder` and the
+ * workspace's folders: `solutionFolder` of the value — when that is a string. A settings.json can hold any JSON,
+ * and a value of another type (a number, a list, `null`) counts as unset.
+ */
+export function solutionFolderOfSetting(setting: unknown, workspaceFolders: readonly string[]): string | undefined {
+  return solutionFolder(typeof setting === 'string' ? setting : '', workspaceFolders);
+}
+
 /** What a problem must tell to have its file named: LeetCode's number and LeetCode's own slug. */
 export interface ProblemFileIdentity {
   problemNumber: number;

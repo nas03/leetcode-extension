@@ -106,8 +106,9 @@ the same messages (see "Troubleshooting"). The command has no default shortcut.
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for both commands |
+| `leetcode.workspaceFolder` | *(empty)* | The folder a new problem file is created in: an absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 
-The setting is read each time a problem is fetched, so a change applies to the next problem you fetch.
+`leetcode.keepExamples` is read each time a problem is fetched, so a change applies to the next problem you fetch.
 
 ## 📸 Demo
 
@@ -219,8 +220,10 @@ leetcode-extension/
 ├── src/                    # TypeScript: the extension and its tests
 │   ├── extension.ts            # activate(): makes the one crawler and registers the commands
 │   ├── pickProblem.ts          # The command "Fetch LeetCode Problem": the list, then fetchAndInsert
+│   ├── pickedProblem.ts        # What a pick in the list hands over: the number, the title and LeetCode's slug
 │   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it at the top of the file
 │   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
+│   ├── newFile.ts              # A picked problem put into a file of its own (no command runs it yet)
 │   ├── problemFile.ts          # The name and the folder of a problem's own file; opens it or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
 │   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title

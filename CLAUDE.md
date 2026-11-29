@@ -32,17 +32,22 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 src/extension.ts        activate(): one crawler for both commands; keepExamples() reads `leetcode.keepExamples`
 src/pickProblem.ts      pickAndFetchProblem(crawler, deps): reads the editor (none: the message, no list), the
                         list of "Fetch LeetCode Problem", then fetchAndInsert
+src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
+                        LeetCode's own slug, as the search returned it (pure; P1-9e)
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
                         The fetch is injected; progress and messages are too (they default to VS Code's).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick
-src/problemFile.ts      solutionFileName / solutionFolder: the name and the folder of a problem's own file;
+src/problemFile.ts      solutionFileName / solutionFolder / solutionFolderOfSetting: the name and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
                         writes it — every effect injected, none defaulted (P1-9; no command uses it yet) (pure)
 src/problemFileDisk.ts  fileExists / writeNewFile: the disk behind two of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there (Node's `fs`, no `vscode`; P1-9c)
+src/newFile.ts          newProblemFile(crawler, problem, deps): what "LeetCode: New Problem File" runs on a pick —
+                        createProblemFile with the setting's folder, the disk, the editor, VS Code's progress and
+                        messages; folder, progress and messages are injectable (P1-9d; no command runs it yet: P1-9f)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
                         seam), 5-min in-memory caches; `keepExamples`, a reader of `leetcode.keepExamples`
@@ -87,6 +92,9 @@ the same path from `fetchProblem(id, title, slug)` on.
 Both commands read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
 the file that was active then. With no editor the pick command shows `noEditorMessage` before its list opens and
 the daily command through the seam, before LeetCode is asked.
+A problem can also go into a file of its own: `newProblemFile` (`src/newFile.ts`) → `createProblemFile` → the folder of
+`leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
+the problem comes from the same `fetchProblem` path. Nothing runs it until P1-9f contributes the command: the setting `leetcode.workspaceFolder` is contributed (P1-9e), and no command reads it until then.
 
 ## Conventions
 
@@ -202,6 +210,9 @@ the daily command through the seam, before LeetCode is asked.
   write its `value` to type (that fires `onDidChangeValue`), read whether a row is listed from `activeItems` (the focused
   row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
   active row.
+- `WorkspaceConfiguration.update()` writes a contributed setting only [executed 2026-11-29, VS Code 1.148.0]: a key `package.json`
+  does not contribute is refused (`CodeExpectedError: … is not a registered configuration.`), so a suite spec that sets a setting
+  needs it contributed first; reading an uncontributed key gives `undefined`. Not measured on the floor.
 - `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
   shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
