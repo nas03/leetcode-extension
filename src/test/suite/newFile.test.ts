@@ -2,7 +2,8 @@
  * Drives `newProblemFile` — what "LeetCode: New Problem File" runs once a problem is picked — inside VS Code: with the
  * real crawler on a transport that answers like LeetCode and never leaves the machine, the real disk in a folder of the
  * test's own under the system's temporary directory, the real editor and VS Code's own progress. Nothing here reaches
- * LeetCode or waits for user input (CLAUDE.md, "UI seam"); the messages are recorded, not shown.
+ * LeetCode or waits for user input (CLAUDE.md, "UI seam"); the messages are recorded, not shown. The last two suites drive the setting (BACKLOG P1-9e) and the command itself, with
+ * the list it shows (P1-9f).
  */
 import * as assert from 'assert';
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'fs/promises';
@@ -11,7 +12,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
-import { NewFileCommandDeps, newProblemFile } from '../../newFile';
+import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../../newFile';
+import { ProblemList } from '../../pickProblem';
 
 /**
  * The problem the QuickPick hands over: LeetCode's number, the title and LeetCode's own slug — which is not the one
@@ -61,10 +63,12 @@ interface Request {
 interface Shown {
     information: string[];
     errors: string[];
+    /** What a progress of the test's own was asked to report. */
+    progress: { increment?: number; message?: string }[];
 }
 
 function nothingShown(): Shown {
-    return { information: [], errors: [] };
+    return { information: [], errors: [], progress: [] };
 }
 
 /** A crawler whose transport records every request, runs `meanwhile` and then answers like LeetCode. */
@@ -283,6 +287,191 @@ suite('the setting leetcode.workspaceFolder', () => {
         assert.deepStrictEqual(shown.errors, [
             'No folder to put the problem file in. Open a folder in VS Code, or set "leetcode.workspaceFolder" to an absolute path.',
         ]);
+        assert.deepStrictEqual(shown.information, []);
+        assert.deepStrictEqual(await readdir(root), []);
+    });
+});
+
+// BACKLOG P1-9f. The command itself, through its seam `pickAndNewProblemFile`: the list of "Fetch LeetCode Problem" on a
+// list of the test's own — typed into, picked from and closed by the test, as pickProblem.test.ts drives it — and then
+// `newProblemFile` with the folder as the command itself reads it from the setting; the specs above inject it. The crawler
+// is the real one, on a transport that answers the search and the problem query like LeetCode.
+suite('LeetCode: New Problem File', () => {
+    let root: string;
+    /** The folder the setting names: absolute, and not made by the test — the command makes it when it writes the file. */
+    let folder: string;
+    setup(async () => {
+        root = await mkdtemp(path.join(os.tmpdir(), 'leetcode-pick-new-file-'));
+        folder = path.join(root, 'problems');
+        await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', folder, vscode.ConfigurationTarget.Global);
+    });
+    // The setting is put back and checked, as the suite above does; the editors first, then the folder whose files they show
+    teardown(async () => {
+        await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', undefined, vscode.ConfigurationTarget.Global);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await rm(root, { recursive: true, force: true });
+    });
+
+    /**
+     * The list the command works on, made by the test instead of VS Code's QuickPick: what the command sets, and what
+     * the test makes the user do with it. `FakeList` in pickProblem.test.ts is the same list; it is that file's own.
+     */
+    class TestList implements ProblemList {
+        placeholder = '';
+        matchOnDescription = true;
+        matchOnDetail = true;
+        busy = false;
+        shown = 0;
+        items: readonly vscode.QuickPickItem[] = [];
+        selectedItems: readonly vscode.QuickPickItem[] = [];
+        disposed = 0;
+        private readonly typed: ((value: string) => void)[] = [];
+        private readonly accepted: (() => void)[] = [];
+        private readonly hidden: (() => void)[] = [];
+
+        show(): void {
+            this.shown++;
+        }
+
+        dispose(): void {
+            this.disposed++;
+        }
+
+        onDidChangeValue(listener: (value: string) => unknown): vscode.Disposable {
+            this.typed.push(listener);
+            return new vscode.Disposable(() => undefined);
+        }
+
+        onDidAccept(listener: () => unknown): vscode.Disposable {
+            this.accepted.push(listener);
+            return new vscode.Disposable(() => undefined);
+        }
+
+        onDidHide(listener: () => unknown): vscode.Disposable {
+            this.hidden.push(listener);
+            return new vscode.Disposable(() => undefined);
+        }
+
+        /** The user types `value`. */
+        type(value: string): void {
+            this.typed.forEach((listener) => listener(value));
+        }
+
+        /** The user presses Enter, on the first row. */
+        pick(): void {
+            this.selectedItems = this.items.slice(0, 1);
+            this.accepted.forEach((listener) => listener());
+        }
+
+        /** The user presses Escape. */
+        escape(): void {
+            this.hidden.forEach((listener) => listener());
+        }
+    }
+
+    /** What LeetCode answers the search with: one problem, whose slug is not the one its title would give. */
+    const found = {
+        problemsetQuestionList: {
+            questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy' }],
+        },
+    };
+
+    /** The row the list makes of it (pickProblem.test.ts states how). */
+    const row = { label: "0118. Pascal's Triangle", description: 'Difficulty: Easy', detail: 'pascals-triangle', problemNumber: 118, problemName: "Pascal's Triangle", titleSlug: 'pascals-triangle' };
+
+    /** A crawler whose transport records every request, the search's included, and answers like LeetCode: the search with `found`, the problem query with `answer`. */
+    function asked(requests: Request[], answer: unknown = problem): LeetCodeCrawler {
+        return new LeetCodeCrawler({
+            transport: async (query, variables) => {
+                requests.push({ query, variables });
+                return { data: query.includes('problemsetQuestionList') ? found : answer };
+            },
+        });
+    }
+
+    /** Runs the command on a list of the test's own, with the messages recorded, and types 'pasc'. Resolves once LeetCode's answer is in the list. */
+    async function typedPascal(crawler: LeetCodeCrawler): Promise<{ list: TestList; shown: Shown; run: Promise<void> }> {
+        const list = new TestList();
+        const shown = nothingShown();
+        const run = pickAndNewProblemFile(crawler, {
+            ...recording(shown),
+            createQuickPick: () => list,
+            searchDelay: 0,
+            // A progress of the test's own, not VS Code's: what the seam reports reaches `shown.progress`
+            withProgress: (task) => task({ report: (value) => { shown.progress.push(value); } }),
+        });
+        list.type('pasc');
+        for (let i = 0; i < 400 && list.busy; i++) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 5));
+        }
+        assert.strictEqual(list.busy, false, 'the list stops waiting');
+        return { list, shown, run };
+    }
+
+    test("picking a problem puts it into its own file — named after LeetCode's slug — in the folder the setting names, and shows the file", async () => {
+        const requests: Request[] = [];
+        const { list, shown, run } = await typedPascal(asked(requests));
+
+        // The list is the one of "Fetch LeetCode Problem"
+        assert.strictEqual(list.placeholder, 'Type problem number, title, or "number. title" (e.g., "1. Two Sum")');
+        assert.deepStrictEqual(list.items, [row]);
+        list.pick();
+        await run;
+
+        // Two requests: the search, then the problem, asked for by LeetCode's own slug
+        assert.strictEqual(requests.length, 2);
+        assert.deepStrictEqual(requests[1].variables, { titleSlug: 'pascals-triangle' });
+        // No folder of the test's own: the command read the setting itself
+        const file = path.join(folder, name);
+        assert.strictEqual(await readFile(file, 'utf8'), content);
+        // An editor shows the file, as it is on disk
+        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === file).map((editor) => editor.document.getText()), [content]);
+        assert.deepStrictEqual(shown.information, [`Created ${name} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+        // Under the progress given here: the command handed it on
+        assert.deepStrictEqual(shown.progress, [
+            { increment: 0, message: 'Connecting to LeetCode...' },
+            { increment: 50, message: 'Problem fetched, creating the file...' },
+            { increment: 100, message: 'Done!' },
+        ]);
+        assert.strictEqual(list.disposed, 1);
+    });
+
+    test('needs no file to be open, as nothing is inserted into an editor: with none, its list opens and the file is made', async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        assert.strictEqual(vscode.window.activeTextEditor, undefined);
+        const { list, shown, run } = await typedPascal(asked([]));
+
+        assert.strictEqual(list.shown, 1, 'the list opened');
+        list.pick();
+        await run;
+
+        const file = path.join(folder, name);
+        assert.strictEqual(await readFile(file, 'utf8'), content);
+        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === file).map((editor) => editor.document.getText()), [content]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    test('closing the list without a pick makes no file and asks for no problem', async () => {
+        const requests: Request[] = [];
+        const { list, shown, run } = await typedPascal(asked(requests));
+
+        list.escape();
+        await run;
+
+        assert.strictEqual(requests.length, 1, 'the search alone');
+        assert.deepStrictEqual(await readdir(root), []);
+        assert.deepStrictEqual(shown, nothingShown());
+    });
+
+    test("when LeetCode cannot provide the picked problem, the command reports the cause under the pick's number and title", async () => {
+        const { list, shown, run } = await typedPascal(asked([], { question: null }));
+
+        list.pick();
+        await run;
+
+        assert.deepStrictEqual(shown.errors, ['Error: LeetCode has no problem "Pascal\'s Triangle" (118). It may have been removed or renamed.']);
         assert.deepStrictEqual(shown.information, []);
         assert.deepStrictEqual(await readdir(root), []);
     });

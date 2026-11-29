@@ -1,6 +1,7 @@
-// The command "Fetch LeetCode Problem": the list the user types into, a search once they stop typing, and — when they
-// pick a row — the fetch and the insert, through `fetchAndInsert`. The list and the delay are injected, and so is
-// everything the command shows: a test drives it with a list of its own and a crawler that never reaches LeetCode.
+// The list of "Fetch LeetCode Problem": the user types into it, a search runs once they stop typing, and a pick hands
+// the problem on. This command then fetches it and inserts it (`fetchAndInsert`); "LeetCode: New Problem File" puts it
+// into a file of its own (src/newFile.ts) and shows the same list. The list and the delay are injected, and so is
+// everything a command shows: a test drives it with a list of its own and a crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
 import { fetchAndInsert, FetchAndInsertDeps, noEditorMessage, ProblemSelection } from './fetchAndInsert';
 import { pickedProblem } from './pickedProblem';
@@ -28,13 +29,19 @@ export interface ProblemList {
   onDidHide(listener: () => unknown): vscode.Disposable;
 }
 
-/** What the command needs beyond the crawler. Each has a default of VS Code's own. */
+/**
+ * What a command that shows the list needs beyond the crawler: the list and the delay (`pickProblem`), and what the
+ * fetch command shows once a problem is picked. Each has a default of VS Code's own.
+ */
 export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem'> & {
   /** Makes the list the user types into. Default: `vscode.window.createQuickPick()`. */
   createQuickPick?(): ProblemList;
   /** How long, in milliseconds, the command waits after a keystroke before it searches. Default: 300. */
   searchDelay?: number;
 };
+
+/** What the list itself needs: the list and the delay. `pickProblem` takes no more than this. */
+export type PickListDeps = Pick<PickProblemDeps, 'createQuickPick' | 'searchDelay'>;
 
 /** VS Code's own list, when the command is given no other. */
 const quickPickOfVSCode = (): ProblemList => vscode.window.createQuickPick();
@@ -74,16 +81,14 @@ function toRow(problem: LeetCodeProblemInfo): ProblemRow {
 }
 
 /**
- * Runs the command with `crawler`: shows the list, searches once the user stops typing, and, when they pick a
- * problem, fetches it and inserts it at the top of the editor that was active when the command ran
- * (`fetchAndInsert`) — whichever file is in front by then. With no editor at all, the command reports that and
- * ends before the list opens. Resolves once the list is closed and, when a problem was picked, its fetch and
- * insert are done. A search that fails leaves one row in the list that says the cause (`failureRow`); nothing
- * pops up. `deps` replaces the list, the delay and what the command shows (they default to VS Code's own), so
- * that a test can drive the command and read what it would have shown.
+ * Runs the command with `crawler`: shows the list (`pickProblem`) and, when the user picks a problem, fetches it and
+ * inserts it at the top of the editor that was active when the command ran (`fetchAndInsert`) — whichever file is in
+ * front by then. With no editor at all, the command reports that and ends before the list opens. Resolves once the
+ * list is closed and, when a problem was picked, its fetch and insert are done. `deps` replaces the list, the delay
+ * and what the command shows (they default to VS Code's own), so that a test can drive the command and read what it
+ * would have shown.
  */
 export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProblemDeps = {}): Promise<void> {
-  const { createQuickPick = quickPickOfVSCode, searchDelay = 300 } = deps;
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
 
   // Read before the list opens: the problem goes into the file that is active now, whatever the user does while
@@ -93,6 +98,29 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
     showErrorMessage(noEditorMessage);
     return;
   }
+
+  const selected = await pickProblem(crawler, deps);
+  if (!selected) {
+    return;
+  }
+
+  await fetchAndInsert(editor, selected, {
+    withProgress: deps.withProgress,
+    showErrorMessage,
+    showInformationMessage: deps.showInformationMessage,
+    fetchProblem: (problem) => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug),
+  });
+}
+
+/**
+ * Shows the list with `crawler` and resolves with the problem picked — LeetCode's number, the title and LeetCode's own
+ * slug, as the search returned them (`pickedProblem`) — or with undefined when the list is closed without a pick: with
+ * Escape, on an empty list or on the row of a failed search, which is no problem. A search that fails leaves that one
+ * row, which says the cause (`failureRow`); nothing pops up. Resolves once the list is closed, and an answer still on
+ * its way then reaches nothing.
+ */
+export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {}): Promise<ProblemSelection | undefined> {
+  const { createQuickPick = quickPickOfVSCode, searchDelay = 300 } = deps;
 
   const quickPick = createQuickPick();
   quickPick.placeholder = 'Type problem number, title, or "number. title" (e.g., "1. Two Sum")';
@@ -158,16 +186,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
   latestSearch++;
   quickPick.dispose();
 
-  if (!selected) {
-    return;
-  }
-
-  await fetchAndInsert(editor, selected, {
-    withProgress: deps.withProgress,
-    showErrorMessage,
-    showInformationMessage: deps.showInformationMessage,
-    fetchProblem: (problem) => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug),
-  });
+  return selected;
 }
 
 /**

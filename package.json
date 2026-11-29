@@ -42,6 +42,10 @@
 			{
 				"command": "leetcode.fetchDailyProblem",
 				"title": "LeetCode: Fetch Daily Problem"
+			},
+			{
+				"command": "leetcode.newProblemFile",
+				"title": "LeetCode: New Problem File"
 			}
 		],
 		"keybindings": [
@@ -63,7 +67,7 @@
 				"leetcode.workspaceFolder": {
 					"type": "string",
 					"default": "",
-					"description": "The folder a new problem file is created in: an absolute path, or a path inside the workspace's first folder. Empty: a folder named \"leetcode\" in the workspace's first folder."
+					"description": "The folder \"LeetCode: New Problem File\" creates a problem's file in: an absolute path, or a path inside the workspace's first folder. Empty: a folder named \"leetcode\" in the workspace's first folder."
 				}
 			}
 		}

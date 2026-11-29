@@ -39,14 +39,15 @@ describe('leetcode.keepExamples', () => {
   // commands then use the crawler they were registered with (`pickAndFetchProblem`, `fetchDailyProblem` — their specs
   // are in src/test/suite/). A crawler made without the reader would remove the examples whatever the setting says,
   // and a second one would have a cache of its own. So this reads the source: one crawler, with the reader, handed
-  // to both commands
-  it('is read by the one crawler activate makes for both commands', () => {
+  // to every command
+  it('is read by the one crawler activate makes for every command', () => {
     const source = read('src/extension.ts');
     const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
 
     expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples })']);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
+    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
   });
 });
 

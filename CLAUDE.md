@@ -29,9 +29,9 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ## Layout
 
 ```
-src/extension.ts        activate(): one crawler for both commands; keepExamples() reads `leetcode.keepExamples`
-src/pickProblem.ts      pickAndFetchProblem(crawler, deps): reads the editor (none: the message, no list), the
-                        list of "Fetch LeetCode Problem", then fetchAndInsert
+src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`
+src/pickProblem.ts      pickProblem(crawler, deps): the list of "Fetch LeetCode Problem", which New Problem File shows too;
+                        pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then fetchAndInsert
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
                         LeetCode's own slug, as the search returned it (pure; P1-9e)
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
@@ -42,12 +42,12 @@ src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: t
                         command — today's challenge through the seam, no QuickPick
 src/problemFile.ts      solutionFileName / solutionFolder / solutionFolderOfSetting: the name and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
-                        writes it — every effect injected, none defaulted (P1-9; no command uses it yet) (pure)
+                        writes it — every effect injected, none defaulted (P1-9; run by New Problem File, P1-9f) (pure)
 src/problemFileDisk.ts  fileExists / writeNewFile: the disk behind two of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there (Node's `fs`, no `vscode`; P1-9c)
-src/newFile.ts          newProblemFile(crawler, problem, deps): what "LeetCode: New Problem File" runs on a pick —
-                        createProblemFile with the setting's folder, the disk, the editor, VS Code's progress and
-                        messages; folder, progress and messages are injectable (P1-9d; no command runs it yet: P1-9f)
+src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem File" command — pickProblem, then newProblemFile —;
+                        newProblemFile(crawler, problem, deps): what runs on a pick — createProblemFile with the setting's
+                        folder, the disk, the editor, VS Code's progress and messages; list, folder, progress, messages injectable
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
                         seam), 5-min in-memory caches; `keepExamples`, a reader of `leetcode.keepExamples`
@@ -89,12 +89,12 @@ way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeE
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem()` to `fetchAndInsert`
 as the fetch, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
 the same path from `fetchProblem(id, title, slug)` on.
-Both commands read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
+The fetch and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
 the file that was active then. With no editor the pick command shows `noEditorMessage` before its list opens and
 the daily command through the seam, before LeetCode is asked.
-A problem can also go into a file of its own: `newProblemFile` (`src/newFile.ts`) → `createProblemFile` → the folder of
+`LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
-the problem comes from the same `fetchProblem` path. Nothing runs it until P1-9f contributes the command: the setting `leetcode.workspaceFolder` is contributed (P1-9e), and no command reads it until then.
+the problem comes from the same `fetchProblem` path. The command needs no editor: it reads none (P1-9f).
 
 ## Conventions
 
@@ -107,7 +107,7 @@ the problem comes from the same `fetchProblem` path. Nothing runs it until P1-9f
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
 - **UI seam:** extension tests drive each command through a function seam (`fetchAndInsert`, `src/fetchAndInsert.ts`; the
-  daily command through `fetchDailyProblem`, `src/daily.ts`; the list through `pickAndFetchProblem`, `src/pickProblem.ts`, on
+  daily command through `fetchDailyProblem`, `src/daily.ts`; the list through `pickAndFetchProblem` / `pickAndNewProblemFile` (`pickProblem`), on
   a list of the test's own) with fake `deps` instead of simulating QuickPick input; never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
@@ -218,7 +218,7 @@ the problem comes from the same `fetchProblem` path. Nothing runs it until P1-9f
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
   two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
   Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
-  `src/fetchAndInsert.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  `src/fetchAndInsert.ts`, `src/problemFile.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
   file the tree lists turns `npm run check` red until README shows the new text — budget a few README lines for it. The

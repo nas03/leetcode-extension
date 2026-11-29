@@ -1,7 +1,7 @@
 /**
  * Tests that prove the extension loads, activates and can drive a real editor inside the Extension Development Host
- * on this machine. None of them waits on user input: the one that runs `leetcode.fetchProblem` closes the QuickPick
- * that command opens (see CLAUDE.md, "UI seam").
+ * on this machine. None of them waits on user input: the tests that run `leetcode.fetchProblem` and `leetcode.newProblemFile` close the QuickPick
+ * each opens (see CLAUDE.md, "UI seam").
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
@@ -13,6 +13,7 @@ import { twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 const COMMAND_ID = 'leetcode.fetchProblem';
+const NEW_COMMAND_ID = 'leetcode.newProblemFile';
 
 /** Whether `promise` has settled after `ms`, either way. */
 function settled(promise: PromiseLike<unknown>, ms: number): Promise<boolean> {
@@ -83,6 +84,27 @@ suite('LeetCode Problem Fetcher', () => {
             commands.includes(COMMAND_ID),
             `Command ${COMMAND_ID} missing from ${commands.length} registered commands`
         );
+    });
+
+    test('running leetcode.newProblemFile opens its list with no file open, and returns once the list is closed (BACKLOG P1-9f)', async () => {
+        await vscode.extensions.getExtension(EXTENSION_ID)?.activate();
+        // Nothing is inserted into an editor, so the command needs no file: where leetcode.fetchProblem reports that there
+        // is none and returns at once (above), this command opens its list
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        assert.strictEqual(vscode.window.activeTextEditor, undefined);
+
+        const run = vscode.commands.executeCommand(NEW_COMMAND_ID);
+        run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
+        // A command nobody registered would have returned or rejected by now
+        assert.strictEqual(await settled(run, 250), false, 'the command waits for its list');
+
+        let returned = false;
+        for (let i = 0; i < 20 && !returned; i++) {
+            await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+            returned = await settled(run, 250);
+        }
+        assert.strictEqual(returned, true, 'the command did not return once its list was closed');
+        await run; // rejects here if the command failed
     });
 
     test('editor automation: open a Python document and edit it via TextEditorEdit', async () => {

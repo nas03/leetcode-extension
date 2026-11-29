@@ -16,8 +16,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem is fetched — by `Fetch LeetCode Problem` and by `LeetCode: Fetch Daily Problem` — so a change applies
   to the next problem you fetch.
 - **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
-  path or one inside the workspace's first folder; empty means a folder named `leetcode` there. No command reads it in
-  this state of the build: the one that creates such a file is the next change.
+  path or one inside the workspace's first folder; empty means a folder named `leetcode` there. `~` is not expanded and
+  `..` is taken as written, so a relative path can leave the first folder; on Windows, give the path its drive letter.
+- **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
+  list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem (LeetCode's number and
+  its own slug, `1-two-sum.py`) and holds the same docstring and Python3 starter code as an inserted problem. A file that
+  exists already is opened and left as it is, never overwritten. It goes into the folder of the setting
+  `leetcode.workspaceFolder`; with no folder (none open in VS Code and the setting not absolute) the command reports that and
+  does nothing. No file needs to be open, and nothing is inserted into an editor. It has no default shortcut.
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
@@ -78,8 +84,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   version. Unit tests check the script and keep the runner on that major. No change to the extension's behaviour.
 - Added `src/problemFile.ts`: how the file of a problem is named — `1-two-sum.py`, after LeetCode's number of the problem
   and its own slug — and where it goes: in the folder of the setting `leetcode.workspaceFolder` (an absolute path, or a
-  path inside the workspace's first folder), by default in a folder named `leetcode` there. No command uses it yet, and
-  the setting is not contributed yet. No change to the extension's behaviour.
+  path inside the workspace's first folder), by default in a folder named `leetcode` there. The command that uses it is under "Added"; until then nothing did, and
+  the setting was not contributed yet. No change to the extension's behaviour on its own.
 - Added Dependabot (`.github/dependabot.yml`), configured to open pull requests once a week: for newer GitHub Actions
   in the CI workflow, and for newer dev dependencies — minor and patch updates together, each major version on its own.
   It leaves the runtime dependency `axios` alone, and what `npm run check` pins: `@types/vscode` (it follows the oldest
@@ -91,13 +97,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   No change to the extension's behaviour.
 - `src/problemFile.ts` also holds `createProblemFile`, the step that puts a picked problem into its own file: a file that exists
   already is opened and left as it is, without asking LeetCode; otherwise the problem is fetched, written to a new file — never
-  over one that appeared meanwhile — and the file is opened. No command runs it yet. No change to the extension's behaviour.
+  over one that appeared meanwhile — and the file is opened. Nothing ran it until the command under "Added". No change to the extension's behaviour on its own.
 - Added `src/problemFileDisk.ts`: the disk behind two of the seam's `deps` — whether a problem's file is there already (a missing
-  file is no failure), and how a new one is written so that nothing is written over. Nothing uses it yet. No change to the
+  file is no failure), and how a new one is written so that nothing is written over. Nothing used it until the command under "Added". No change to the
   extension's behaviour.
-- Added `src/newFile.ts`: `newProblemFile`, what the command `LeetCode: New Problem File` will run once a problem is picked. It
+- Added `src/newFile.ts`: `newProblemFile`, what the command `LeetCode: New Problem File` runs once a problem is picked (under "Added"). It
   hands `createProblemFile` the folder of the setting `leetcode.workspaceFolder`, the disk, the editor and VS Code's progress and
-  messages; a value of the setting that is not a string counts as unset. No command runs it yet, and the setting is not
+  messages; a value of the setting that is not a string counts as unset. Until P1-9f no command ran it, and the setting was not
   contributed yet. No change to the extension's behaviour.
 
 ### Changed

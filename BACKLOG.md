@@ -741,7 +741,8 @@ a product choice in (1): the list can no longer be browsed without a file open, 
 For the integrator: features' new-file command (P1-9d, P1-9e) has a seam of its own and does not call `fetchAndInsert`. Should it
 share the list of `pickAndFetchProblem`, it inherits (1): without an editor the pick ends before the list opens, which a command that
 writes a new file does not need. P1-9e's Notes say `readme.test.ts` should read `src/problemFile.ts` too — the list has three
-modules now.
+modules now. Settled in P1-9f: the list is `pickProblem`, a seam of its own, which the new-file command runs without an editor,
+and `readme.test.ts` reads `src/problemFile.ts`.
 
 ### [ ] P0-10 · Exact search from a cached full problem list `M`
 **Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:374`); hard ceiling
@@ -1299,7 +1300,7 @@ sentence is that no command does. Its follow-ups are P1-9f's: the README row and
 file that no command creates until then, and the floor run is to repeat P1-9e's list. After (1) the gate ran again: `npm run check`
 exit 0 (426/426), `npm run test:ext` 37/37, `npx vsce ls` unchanged; the whole is then 282 raw changed lines (235 + 47).
 
-### [ ] P1-9f · The command `LeetCode: New Problem File` and the docs `M`
+### [x] P1-9f · The command `LeetCode: New Problem File` and the docs `M`
 **Why:** Sixth slice. The setting is contributed (P1-9e) and no command reads it: none runs P1-9d's function, and the README
 documents neither the command nor what the setting accepts. P1-9e's Done line has the measurements on the setting; the Notes
 below were written for both slices, and P1-9e has done what in them concerns the setting.
@@ -1346,6 +1347,48 @@ given like the list and the delay — not by copying the old callback back; `src
 For its README rows, from the review of P1-9c: two rare failures read badly as they are. A folder named like the problem file is
 announced as "already exists: it was opened, not changed." and then fails in the editor (P2-33); a folder that cannot be created
 is reported in Node's words, `Error: EEXIST: file already exists, mkdir '…'` — true, and easy to mistake for the problem file.
+
+**Done:** this commit — built in one session. `leetcode.newProblemFile` ("LeetCode: New Problem File") is contributed in `package.json`
+and registered by `activate` through `registerNewProblemFile`, the third user of the one crawler. Decision: the list is a seam of
+its own now, `pickProblem(crawler, deps)` (`src/pickProblem.ts`) — the QuickPick, the search after the pause, and the pick, which
+resolves with `pickedProblem`'s number, title and slug, or with undefined when the list closes without one —, and
+`pickAndFetchProblem` reads the editor first and calls it: the no-editor bail-out stays on the fetch command's side (P0-9c's note
+for the integrator), where a hook inside `pickAndFetchProblem` would have had to switch it off for the other command. The command
+is `pickAndNewProblemFile(crawler, deps)` (`src/newFile.ts`): `pickProblem`, then `newProblemFile` with the pick as it is and with
+the progress and the two messages; no editor is read, before the list or after the pick. `deps` (`PickNewFileDeps`) replaces the
+list, the delay, the progress and the messages, never the folder: the command reads the setting itself. Specs: 1 in the new
+`src/test/unit/newFile.test.ts` (the title is contributed under the id `src/newFile.ts` registers, which `extension.ts` registers,
+as a statement); a third suite of `src/test/suite/newFile.test.ts`, 4 specs on a list of the test's own, under a progress of its own, with the real crawler: with
+the setting set in VS Code to an absolute folder, the file is made and shown from there, its three progress reports recorded (two requests: the search, then
+`{ titleSlug: 'pascals-triangle' }`); with no file open the list opens and the file is made; Escape after the answer makes no file
+and asks for no problem; a pick LeetCode cannot provide is reported under its number and title; 1 in
+`src/test/suite/extension.test.ts`: the registered command, run with no file open, waits for its list and returns once the
+workbench closes it (a command nobody registered has returned by then); `settings.test.ts` pins the third registration;
+`problemFile.test.ts` has two rows for what the README now says of `~` and `..`; `readme.test.ts` reads `src/problemFile.ts`, and
+its table five rows for the command's messages. [executed] mutations, each reverted and `git diff` checked: the slug derived from
+the title → 2 specs red; number `0` and title `''` → 3 red, the report on `"" (0)`; an editor bail-out in the command → 5 red, the
+registered spec included; the registration commented out → 2 unit specs red; `src/problemFile.ts` out of `readme.test.ts` → 1; the
+id misspelt in the manifest → 1; the progress not handed on → 1. `npm run check` exit 0 (431/431), `npm run test:ext` 55/55 on VS Code 1.148.0,
+`npm run test:ext:floor` 55/55 on VS Code 1.74.0 — P1-9e's spec that stores a list for the string setting passed there, so VS Code
+1.74.0 is measured for it now —, `npx vsce ls` unchanged. README: a feature row, a section, the setting's row and what it accepts,
+and the Troubleshooting rows. CHANGELOG: the command under "Added"; the setting's bullet and four Development bullets no longer say
+that no command runs it. **Not verified:** the command's list ran on the test's list only (Enter on a problem row of the real
+QuickPick is P2-25's); what the editor says of a folder named like the file (the Troubleshooting row says what the code
+guarantees: P2-33); what the README says of Windows comes from Node's `path.win32` read on a Mac (the Notes above), not from
+Windows; the command has no keybinding (P1-13). `M` was the estimate.
+**Review (loop-reviewer): APPROVE, no must-fix; its six should-fix findings are taken.** (1) A Troubleshooting row claimed a
+sequence the code does not run, "already exists" and then an error for a folder named like the file: `openExisting`
+(`src/problemFile.ts`) shows that message only after the editor opened the path, so the row now says what the code does, open
+whatever is at the path, and what the editor says of a folder is left unmeasured (P2-33). (2) The size number. (3) One
+CHANGELOG bullet stayed in the present tense. (4) Spec 1 relied on the suite before for "the one editor open": it reads the
+editors showing the file now. (5) Nothing pinned that the progress is handed on: the third suite runs under a progress of its
+own and spec 1 asserts its three reports; [executed] that line dropped → 1 spec red. (6) `pickProblem` takes `PickListDeps`,
+the list and the delay alone. Also taken: the README's cause of the no-folder message (a relative setting with no folder open
+gives it too), "no problem file was written (its folder may have been made)", and three comments. It re-ran `npm run check`,
+`npm run test:ext` and `npx vsce ls`, and compared the list's body with HEAD's. No second pass: after it came one type, that spec
+and the docs; the gate ran again on both VS Code versions.
+Size: raw 524 changed lines, 484 before the review — code, manifest and tests 384, README, CHANGELOG and CLAUDE.md 80, the rest this
+record — over rule 8's ~400, whose measure is still open (P0-1).
 
 ### [ ] P1-10 · Problem metadata header + utilities `S`
 **Why:** The API exposes `difficulty`, `topicTags`, `hints`, `similarQuestions`, `stats` (acceptance) and the problem URL.
@@ -2155,7 +2198,9 @@ opened and left as it is, and LeetCode is not asked. A file that exists but hold
 or left by a write that was interrupted — is opened empty, and the problem comes into it only through `Fetch LeetCode Problem`
 or after the file is deleted by hand. "An existing file is opened, never overwritten" is the rule the former P1-9 wrote; whether
 an empty file counts as existing is a human's call. The same question came up in the review of P1-9c: a folder named like the
-file counts as existing too — the seam says it was opened, and the editor then fails on a folder.
+file counts as existing too — the seam says it was opened, and the editor then fails on a folder. P1-9f's review, by reading: the seam says "already exists" only after the editor opened
+the path (`openExisting`, `src/problemFile.ts`), so a path the editor refuses is reported as `Error: ` with the editor's
+message alone; what the editor says of a folder is not measured.
 **Done when:** a human decides — leave it, or fill an empty file (nothing in it) as a new one — and a spec in
 `src/test/unit/problemFile.test.ts` states the decision; `npm run check` and `npm run test:ext` exit 0. It becomes reachable
 with the command (P1-9f).
@@ -2197,6 +2242,15 @@ decides that a one-line default needs no spec and this item records that; `npm r
 the file has 228 lines, and each slice's "Done when" adds to its Layout, Data flow or Gotchas (P1-9d adds nine).
 **Done when:** a human decides — raise or drop the note, or move the Gotchas into a file of their own that `CLAUDE.md` points to —
 and the file or the note is changed to match. The loop only proposes: it changes neither the note nor "Autonomy rules".
+
+### [ ] P2-44 · Two suite files hold a list of the test's own `S`
+**Why:** P1-9f. `FakeList` (`src/test/suite/pickProblem.test.ts`) and `TestList` (`src/test/suite/newFile.test.ts`) are the
+same list made by the test for the seam `pickProblem`: the second is a copy of the first, because a spec file cannot import
+another's (mocha would register its suites twice). A change to `ProblemList` now fails two classes to compile, and there are
+two readers to keep alike.
+**Done when:** one helper under `src/test/suite/` makes the list (not a spec file, so `src/test/suite/index.ts` does not load
+it), both files use it, and their specs pass as they are; `npm run check` and `npm run test:ext` exit 0. It touches core's
+spec file, so it is the integrator's to assign.
 
 ---
 
