@@ -23,6 +23,19 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The parsing of a search query moved out of the crawler into a pure module, `src/search/query.ts`, and the step that fetches
   a picked problem and inserts it moved out of the command into `src/fetchAndInsert.ts`. Extension tests drive that
   function with a fake fetch. No change to the extension's behaviour.
+- Added `node scripts/test/keybinding.test.js`. It starts the VS Code that `npm run test:ext` downloads and checks what
+  that VS Code does with each chord keybinding in `package.json`: without the extension, the first key of a chord must be
+  one that VS Code binds to nothing; with the extension, the chord must run its command and `Cmd+D` / `Ctrl+D` must still
+  be Add Selection To Next Find Match. Run against the old default shortcut `Cmd+D Cmd+L`, both fail: `Cmd+D` is not
+  free and, with the extension, no longer Add Selection To Next Find Match — see "Changed".
+
+### Changed
+- **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was
+  `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`. VS Code gives an extension's chord priority over its own command for the same first
+  key, so while this extension was installed, `Cmd+D` / `Ctrl+D` was no longer Add Selection To Next Find Match. With the
+  new first key that command works again. Measured on macOS with VS Code 1.148.0 and its default keybindings; the
+  Windows/Linux chord is the counterpart of the measured one and has not been measured yet. To get the old shortcut
+  back (with its conflict), add a user keybinding — see "Keyboard Shortcut" in the README.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
