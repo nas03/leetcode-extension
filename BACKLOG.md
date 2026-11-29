@@ -1490,12 +1490,53 @@ time; but a pure `src/text/*` module depends on the crawler in the type graph.
 types module); the crawler, `extension.ts` and the pure modules import it from there; no behaviour change; `npm run check` and `npm run test:ext`
 exit 0. After P0-5c, which moves code out of `extension.ts`.
 
-### [ ] P2-11 · README "Project Structure" lists two of the eight source files `S`
+### [x] P2-11 · README "Project Structure" lists two of the eight source files `S`
 **Why:** Found while doing P0-5c, which left the README alone (no user-facing change). The block under "Development" lists `extension.ts` and
 `leetcodeCrawler.ts` only: `leetcodeApi.ts`, `fetchAndInsert.ts`, `search/query.ts` and the three `text/` modules are missing, and it names no test.
 It predates the loop — P0-4a added the first of the missing files.
 **Done when:** the block lists every file under `src/` the way CLAUDE.md's Layout does. It belongs with P0-12 ("README consistent with the code"),
 which lane infra owns.
+**Done:** this commit — the "Project Structure" tree of `README.md` lists, under `src/`, the 16 entries CLAUDE.md's Layout has: the 12 modules
+by their path (`extension.ts`, `search/query.ts`, `text/html.ts`, …), each with a line on what the file does, the two folders of specs
+(`test/unit/`, `test/suite/`) and the two files of the test launcher. The pointer to CLAUDE.md is gone: CLAUDE.md is not in the package, so the
+README carries the list itself. The root entries of the tree are as they were — the item asks for `src/`. Decision: a spec in
+`src/test/unit/readme.test.ts` holds the tree to the folder, as P0-12b holds the rest of the README to the code. It reads the entries under
+`src/` and requires them to be exactly the TypeScript files outside the two folders of specs, plus those two folders. So from now on one of
+them added, moved or removed turns `npm run check` red until the tree says so, in every lane — the files lane features holds among them
+("Needs human" below). The folder is read with `fs.readdirSync`, not `git ls-files`: an unstaged file counts, so the gate of the change that adds
+the file goes red, not the baseline of the next iteration. Each description says what a file does and not what is still planned for it, so that
+P1-9e turns none of them false. [executed] Red against the README at HEAD, naming all 16 entries; red for a line removed (`daily.ts`), for a
+line naming a file that is not there (`noSuchModule.ts`), for a wrong path (`query.ts` for `search/query.ts`) and for a wrong folder (`test/`
+for `test/suite/`), and for a tree without a `src/` line, which a guard added at the review then names; green with an entry's comment
+wrapped onto a second line, which is meant to stay allowed. The first run of the gate was red: without `encoding`, the installed types answer
+`string | Buffer` for `readdirSync` (TS2339), which vitest does not see. `npm run check` exit 0 (0 errors / 0 warnings, 414/414),
+`npm run test:ext` exit 0 (28/28 on VS Code 1.148.0), `npx vsce ls --no-dependencies` = the same 17 project files as before, no test file
+(2026-11-29). Size: 122 added + 15 removed — README and its spec 63, bookkeeping 74; `S` was the estimate.
+**Review (loop-reviewer): APPROVE, no must-fix; five of its six should-fix findings are taken.** The `daily.ts` line quoted a command title
+that is not the contributed one (`LeetCode: Fetch Daily Problem`, prefix included; the other title has none). CLAUDE.md, the CHANGELOG and
+the test's name said "every TypeScript file outside the folders of specs" and left out that the two folders are entries the spec requires
+too; the same texts said a change to a file under `src/` turns the gate red where only the files the tree lists do; and a tree without a
+`src/` line failed with 16 missing entries and no word of the cause. The reviewer re-ran `npm run check` (exit 0, 414/414), the spec and
+`npx vsce ls --no-dependencies`, and read all 16 comments against the files. Not applied: a line under P1-9d's Notes for the README entry
+of `src/newFile.ts`: that block is lane features', whose `3e68c17` has since rewritten it (heading and Done paragraph), so a line there
+conflicts at the merge; what it would have said is below, under "Needs human". Its follow-up is INFRA-15; INFRA-16 was not filed: P1-9e's
+Notes on `autonomy` still point at `extension.ts` for the pick's code, and that same `3e68c17` already rewrites them for `src/pickProblem.ts`.
+No second pass: after the review only wording, one guard and the test's name changed, and the mutations ran again.
+**Needs human (at the next integration):** the first `scripts/lanes.sh integrate` or `run` after this commit ends at its gate, red on
+purpose. Lane features holds files under `src/` that are not yet in `autonomy` — on 2026-11-29 at 23:25 `src/newFile.ts` (`3e68c17`,
+P1-9d) and `src/pickedProblem.ts` (`9d02cf1`, P1-9e), and that lane was still running — and once they are merged the spec asks for their
+lines in README's tree; `.claude/loop/lanes/gate-check.log` names each one missing. The fix is those lines in the merged state (the main
+checkout, on `autonomy`), under `src/` in README's "Project Structure", then `npm run check` and a commit. The two known ones, ready to
+paste:
+
+```
+│   ├── newFile.ts              # newProblemFile: a picked problem put into a file of its own
+│   ├── pickedProblem.ts        # pickedProblem: a picked problem as number, title and LeetCode's own slug
+```
+
+This commit's own merges should pass — read from `git diff autonomy...autonomy-core` and `...autonomy-features`, not run: it touches no
+line next to theirs, and its CHANGELOG bullet sits after P0-12b's README bullet because lane features adds one where it stood first. Whether
+those two lanes merge with each other is not this commit's to say. Delete this paragraph once the lines are in.
 
 ### [ ] P2-12 · The seam's `withProgress` drops VS Code's cancellation token `S`
 **Why:** Review of P0-5c. `FetchAndInsertDeps.withProgress` and `ProgressTask` (`src/fetchAndInsert.ts`) have no `CancellationToken`, although VS Code
@@ -1788,6 +1829,18 @@ files as before.
 was not read; with 4.1.1 the gap is there. The warning `npm run package` prints — 366 files, 198 of them JavaScript, with
 2.32.0 and with 4.1.1 — is the same and goes away with a bundle (P2-1).
 **Needs human (guardrail):** not in the infra line of `scripts/lanes.conf` (filed after the lanes were assigned).
+
+### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
+**Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it
+must list is missing; the Layout can fall behind the same way, one entry at a time, and it is what tells an iteration which file does what. On
+2026-11-29 its 16 entries under `src/` are the 16 the README's tree lists (read, not run).
+**Done when:** a spec reads the Layout block of `CLAUDE.md` and fails when its entries under `src/` differ from those of the README's tree; a
+missing entry and a stale one are each seen red; `npm run check` exits 0.
+**Notes:** Compare the two lists with each other, not each with the folder again: one rule of what is listed, in the README's spec. The Layout
+also names what is outside `src/` (`BACKLOG.md`, `scripts/`, `.github/`, `handoff/`, which is to be deleted once BACKLOG has consumed it):
+whether a spec should hold those is for that change to decide. A comment at the top of CLAUDE.md asks to keep it under 200 lines; the file has
+233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
+(needs human).
 
 ---
 

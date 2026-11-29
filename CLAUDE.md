@@ -184,13 +184,14 @@ the same path from `fetchProblem(id, title, slug)` on.
   on the floor.
 - `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
   shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
-  Contributing section must link `BACKLOG.md`, every piece of an error message its Troubleshooting table names must
-  occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts` — extend that list when messages
-  move), and its two `python` blocks must be the text the extension builds for its fixtures: `formatProblemContent` for
-  Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected text. A change to what
-  `htmlToText`, `removeExamples*` or `formatProblemContent` returns, or to an error message, turns `npm run check` red
-  until README shows the new text — budget a few README lines for it. The spec reads the README with CRLF and
-  trailing whitespace normalized, since a reader sees neither.
+  Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
+  two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
+  Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts` —
+  extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
+  text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
+  file the tree lists turns `npm run check` red until README shows the new text — budget a few README lines for it. The
+  spec reads the README with CRLF and trailing whitespace normalized, since a reader sees neither.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

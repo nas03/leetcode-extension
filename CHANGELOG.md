@@ -65,6 +65,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problems a search lists and how long answers are cached, and sends contributors to `BACKLOG.md` instead of a
   four-line list of ideas. A unit test, `src/test/unit/readme.test.ts`, holds the README to `package.json`, to the
   error messages the code raises and to the demo's text.
+- The "Project Structure" of the README lists the files under `src/` one by one, with what each does; it named two, then
+  deferred to a file that is not in the package. The same unit test holds that list to the folder: from now on a change that
+  adds, moves or removes a TypeScript file under `src/` — outside the folders of specs — fails `npm run check` until the README
+  lists it. No change to the extension's behaviour.
 - Added `npm run test:ext:floor`: the extension tests on the oldest VS Code the extension declares (`engines.vscode`),
   not only on the newest. Its first run showed that the test runner, mocha 12, could not even load there, so mocha
   is now on 10.x, which passed on both versions (11 was not tried). The floor run fails when it is not on that VS Code
