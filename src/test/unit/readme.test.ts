@@ -44,8 +44,9 @@ function notation(chord: string, mac: boolean): string {
   return chord.split(' ').map((stroke) => stroke.split('+').map(key).join('+')).join(' ');
 }
 
-// The modules that raise LeetCode's errors.
-const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts'].map(read);
+// The modules that raise the messages of the Troubleshooting table: LeetCode's errors, and those of a problem that
+// is not inserted (`src/fetchAndInsert.ts`).
+const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts'].map(read);
 
 // The messages the Troubleshooting table names: the backticked spans of its first column, with "…" and "(…)" (the
 // problem's title and number) removed. The other columns are written for the reader, not spelled by the code.

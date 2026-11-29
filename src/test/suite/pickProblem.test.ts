@@ -137,6 +137,13 @@ async function until(ready: () => boolean, what: string): Promise<void> {
 }
 
 suite('Fetch LeetCode Problem', () => {
+    // The command reads the editor before its list opens, and ends at once without one (P0-9c). So that the
+    // specs of the list run as they do for a user with a file open, one is shown before each. Untitled: needs no
+    // workspace and writes nothing to disk. A spec of the command without an editor closes them first.
+    setup(async () => {
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+    });
+
     // No dirty untitled editor is left open for later tests.
     teardown(async () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
@@ -490,6 +497,90 @@ suite('Fetch LeetCode Problem', () => {
         assert.strictEqual(list.disposed, 1);
     });
 
+    test('with no file open, the command reports that at once: no list opens, and nothing is searched or fetched', async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        const fetched: [number, string, string | undefined][] = [];
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(list, shown));
+        // Escape, should a list have opened after all: no test waits for input
+        list.escape();
+        await run;
+
+        assert.deepStrictEqual(shown, ['No active editor found. Please open a file first.']);
+        assert.strictEqual(list.shown, 0);
+        assert.deepStrictEqual(asked, []);
+        assert.deepStrictEqual(fetched, []);
+    });
+
+    /** The message of an insert that did not happen, as `src/fetchAndInsert.ts` spells it. */
+    const editRejected = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
+
+    /**
+     * Runs the command with a document shown first and picks Pascal's Triangle. LeetCode's answer then waits for
+     * the test: `answer(problem)` lets it continue. Resolves once the fetch is on its way.
+     */
+    async function pickedAndFetching(): Promise<{ first: vscode.TextDocument; shown: string[]; answer(problem: LeetCodeProblem): void; run: Promise<void> }> {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor when the command runs
+        const first = await vscode.workspace.openTextDocument({ language: 'python', content: 'first\n' });
+        await vscode.window.showTextDocument(first);
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        let answer: (problem: LeetCodeProblem) => void = () => undefined;
+        let fetching = 0;
+        const list = new FakeList();
+        const run = pickAndFetchProblem({
+            ...crawlerAskedBy(asked),
+            fetchProblem: () => {
+                fetching++;
+                return new Promise<LeetCodeProblem>((resolve) => { answer = resolve; });
+            },
+        }, onList(list, shown));
+
+        list.type('pasc');
+        await until(() => asked.length === 1, 'the search is asked');
+        asked[0].resolve([pascalsTriangle]);
+        await until(() => list.items.length === 1, 'the list has its row');
+        list.pick();
+        await until(() => fetching === 1, 'LeetCode is asked for the problem');
+        return { first, shown, answer, run };
+    }
+
+    // Untitled: needs no workspace and writes nothing to disk
+    async function openSecond(options?: vscode.TextDocumentShowOptions) {
+        const second = await vscode.workspace.openTextDocument({ language: 'python', content: 'second\n' });
+        await vscode.window.showTextDocument(second, options);
+        return second;
+    }
+
+    test('the problem goes into the file that was active when the command ran, not into one shown beside it meanwhile', async () => {
+        const { first, shown, answer, run } = await pickedAndFetching();
+        // Shown in a group of its own, so that the first file stays in view
+        const second = await openSecond({ viewColumn: vscode.ViewColumn.Beside });
+        assert.strictEqual(vscode.window.activeTextEditor?.document, second);
+        answer(pascalsTriangleProblem);
+        await run;
+
+        assert.strictEqual(first.getText(), formatProblemContent(pascalsTriangleProblem) + 'first\n');
+        assert.strictEqual(second.getText(), 'second\n');
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
+
+    // The first file is still open, but another one is in front of its group: VS Code refuses an edit to it then
+    // (measured in VS Code 1.74.0 and 1.148.0), and nothing is inserted into the other file either
+    test('a file shown in its place meanwhile takes nothing: the insert is reported as not done', async () => {
+        const { first, shown, answer, run } = await pickedAndFetching();
+        const second = await openSecond();
+        answer(pascalsTriangleProblem);
+        await run;
+
+        assert.strictEqual(first.getText(), 'first\n');
+        assert.strictEqual(second.getText(), 'second\n');
+        assert.deepStrictEqual(shown, [editRejected]);
+    });
+
     test("what a search found is still cached when the list is opened again: the same search asks LeetCode once", async () => {
         const requests: unknown[] = [];
         const crawler = new LeetCodeCrawler({
@@ -526,8 +617,17 @@ suite('Fetch LeetCode Problem', () => {
  * (measured in VS Code 1.74.0 and 1.148.0).
  */
 suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
-    // A failed test can leave the list open: the workbench's own close ends the command then
-    teardown(() => vscode.commands.executeCommand('workbench.action.closeQuickOpen'));
+    // A file is open, as there must be one for the command to open its list (see the suite above)
+    setup(async () => {
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+    });
+
+    // A failed test can leave the QuickPick open: the workbench's own close ends the command then. No untitled
+    // editor is left open for later tests.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
 
     /** Runs the command on a real QuickPick and types a search LeetCode cannot be reached for. Resolves once the list stops waiting. */
     async function failedSearchOnQuickPick(fetched: [number, string, string | undefined][]):

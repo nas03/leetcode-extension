@@ -688,7 +688,7 @@ cause through the constant. It re-ran `npm run check`, `npm run test:ext` and `n
 P2-23 and P2-25 (Escape leaves nothing of a failure: that question is P2-22's, for a human). No second pass: the logic did not
 change after the review, only that spec and the docs.
 
-### [ ] P0-9c · The editor up front; a rejected edit is reported `S`
+### [x] P0-9c · The editor up front; a rejected edit is reported `M`
 **Why:** Third slice. `fetchAndInsert` reads `activeTextEditor` after the fetch (`src/fetchAndInsert.ts`), so after the
 QuickPick closes: a user who changes editor while the progress shows gets the problem in another file, and with no editor
 the request is made all the same before "No active editor found". `editor.edit`'s boolean result is ignored: a rejected
@@ -699,6 +699,49 @@ takes the editor up front and reports a missing one before anything is fetched (
 command hands its editor the same way; README where it says when the problem goes into the active file.
 **Notes:** One message for a missing editor, shared by the command and the seam (P0-5c's note: "Flip the 'no editor' spec
 … when the read moves earlier").
+**Done:** this commit — `fetchAndInsert(editor, problem, deps)` takes the editor up front: given none, it shows `No active editor
+found. Please open a file first.` (`noEditorMessage`, exported) before anything is fetched, with no progress. The problem goes into
+the editor a command read when it ran, whichever file is in front by then. `pickAndFetchProblem` reads `activeTextEditor` before its
+list opens and, with none, shows the same message and ends: no list opens, nothing is searched or fetched. `fetchDailyProblem` hands
+its editor the same way, so with none the seam reports it before LeetCode is asked. An edit the editor does not take shows `Could not
+insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.` and
+no success message, where "Successfully fetched problem" was shown although nothing was inserted.
+Measured before building, in throwaway specs that are gone, alike on VS Code 1.74.0 and 1.148.0: of two edits issued back to back on
+a document the second resolves `false` and inserts nothing; `TextEditor.edit` rejects with `Error: TextEditor#edit not possible on
+closed editors` for a closed editor and as much for one hidden by another file shown in its group (a `TextEditor` is editable while
+it is among `visibleTextEditors`, in any group); a file with mode 0o444 takes the edit.
+Decisions: (1) the pick command ends before its list opens when there is no editor — read as "the seam reports it after the pick", the
+Done-when would have the user search for a problem nothing can go into; the seam reports for the daily command and for anything else
+that hands it none. (2) One message whether `edit` resolved `false` or rejected: the floor's API cannot tell a hidden editor from a
+closed one, and the message says what to do: one message, as its remedy holds for both. The text is built before `editor.edit` is
+called, so a formatting error reaches `Error: …` and nothing of the extension's is left inside the edit's callback — only a rejection
+is mapped, as `Thenable` has no `catch`. (3) `edit` resolving `false` was first mapped with `.then(() => true, …)`, which turned it
+into `true`: the spec "an edit the editor does not apply" was red there, and the resolved value is kept since.
+Specs, red first: [executed] against the old behaviour with only the signature adapted, 7 red — in `src/test/suite/fetchAndInsert.test.ts`
+the flipped "no editor" spec (the fetch had happened) and "an edit the editor does not apply" (the success message), an editor closed
+and one switched away from while LeetCode answered (VS Code's own error text); in `pickProblem.test.ts` no file open (no message) and a
+file shown in its place meanwhile; in `daily.test.ts` no file open (two requests before the message). Not red there: "a file shown
+beside it" — the adapted command already read the editor before its fetch; it states the behaviour. Since the command opens no list
+without an editor, both suites of `pickProblem.test.ts` show an untitled document before each spec (`setup`; 19 were red without), and
+the activation spec of `extension.test.ts` shows one before it runs the command. `npm run check` exit 0 (0 errors / 0 warnings, 412/412),
+`npm run test:ext` 41/41 on VS Code 1.148.0, `npm run test:ext:floor` 41/41 on VS Code 1.74.0, `npx vsce ls` unchanged. README: Quick
+Start, Daily Challenge and How It Works say which file; Troubleshooting has two rows, and `src/test/unit/readme.test.ts` reads
+`src/fetchAndInsert.ts` too. CHANGELOG "Fixed". CLAUDE.md: Layout, Data flow, the gotchas of the README spec and of `TextEditor.edit`.
+Size: raw 357 added + 51 removed, of which code and tests 258 + 41; the rest is bookkeeping (99 + 10, 68 of them in this file) — past rule 8's ~400 by the record; the measure is the human's (see P0-1).
+`S` was the estimate; `M` by the count (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix; three of its four should-fix findings are taken.** (1) The record claimed that a
+throw of the edit's callback reaches `Error: …` — unmeasured, and false if VS Code ran the callback asynchronously: the text is now
+built before the edit. (2) "Run the command again" was an incomplete remedy for a closed file: the message says to open that file.
+(3) The size line was stale, and the heading's size is corrected. Not applied: two messages — one for a resolved `false`, one for a
+rejection — since one remedy holds for both; its remark that the message names the editor as the commands read it is in the comment
+of the message now, for a caller with another editor. It re-ran the gate on both VS Code versions and `npx vsce ls` itself, and
+judged P2-41's behaviour acceptable to ship. No second pass: one line of logic moved — where the text is built — and a message.
+**Needs human:** P2-41 — since this item a file switched away from while LeetCode answers gets nothing: bring it back instead? And
+a product choice in (1): the list can no longer be browsed without a file open, e.g. to look a problem's number up.
+For the integrator: features' new-file command (P1-9d, P1-9e) has a seam of its own and does not call `fetchAndInsert`. Should it
+share the list of `pickAndFetchProblem`, it inherits (1): without an editor the pick ends before the list opens, which a command that
+writes a new file does not need. P1-9e's Notes say `readme.test.ts` should read `src/problemFile.ts` too — the list has three
+modules now.
 
 ### [ ] P0-10 · Exact search from a cached full problem list `M`
 **Why:** [executed] the API caps `limit` at 100 (code asks 200, `leetcodeCrawler.ts:374`); hard ceiling
@@ -1466,6 +1509,30 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
+**Why:** Since P0-9c the problem goes into the editor a command read when it ran. VS Code refuses an edit to a `TextEditor` that is no
+longer among `visibleTextEditors` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: when another file is shown in its group the first
+is still open, but to the API its editor is closed (`Error: TextEditor#edit not possible on closed editors`). So a user who clicks
+another tab of the same group while LeetCode answers gets `Could not insert the problem …` and has to run the command again. Up to
+P0-9b that other file got the problem instead (the defect P0-9c fixed); in a second group the first file still gets it.
+**Done when:** a human decides between (a) as now — reported, nothing changed — and (b) when the document read is still open but not
+in front, the seam shows it again and inserts, and only a closed document is reported; README says which. For (b) a spec for a file
+shown in its group again, and for one switched away from twice.
+**Notes:** needs human — (b) changes what is in front, which is why it is not P0-9c's. Measured beside it: an editor in a group that is
+not focused takes the edit; `vscode.workspace.textDocuments` still holds a hidden document and no longer a closed one, which is how (b)
+could tell the two apart on the floor's API.
+
+### [ ] P2-42 · An editor that cannot hold the problem: a read-only file takes the insert, an output panel drops it `S`
+**Why:** [executed 2026-11-29] A file whose mode is 0o444, opened in VS Code 1.74.0 and 1.148.0: `TextEditor.edit` resolves `true` and
+the document is dirty — the extension reports success, and saving fails later. An output channel shown as the active editor (measured
+once, on 1.148.0 only): `edit` resolved `true` and its text did not change — success is reported and nothing is there. Both predate
+P0-9c; the seam reads the edit's result since, and cannot see either.
+**Done when:** both measured on both VS Code versions; then a decision per case — report before the fetch, or leave it — and README
+says so.
+**Notes:** How a spec could know: the file's mode is not in the floor's `@types/vscode` (`workspace.fs.stat` is newer), a panel's
+`languageId`/`uri.scheme` is. Also seen in the probe: `workbench.action.closeAllEditors` left the editor of a disposed output channel
+open — a spec that shows one must not rely on a teardown. Not measured: a diff editor, a webview, the Settings UI.
 
 ### [ ] P2-22 · The row of a failed search: can the whole cause be read? `S`
 **Why:** Since P0-9b a failed search leaves one row, label `Search error` with the cause as its `detail`, that stays whatever

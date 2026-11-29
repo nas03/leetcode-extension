@@ -120,4 +120,16 @@ suite('LeetCode: Fetch Daily Problem', () => {
         assert.deepStrictEqual(shown.errors, ['Error: Could not reach LeetCode (Network Error). Check your internet connection, then try again.']);
         assert.deepStrictEqual(shown.information, []);
     });
+
+    test('with no file open, it reports that before LeetCode is asked', async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await fetchDailyProblem(crawlerOn(requests), recording(shown));
+
+        assert.deepStrictEqual(requests, []);
+        assert.deepStrictEqual(shown.errors, ['No active editor found. Please open a file first.']);
+        assert.deepStrictEqual(shown.information, []);
+    });
 });

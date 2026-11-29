@@ -32,6 +32,10 @@ suite('LeetCode Problem Fetcher', () => {
         }
         assert.strictEqual(ext.isActive, false, 'the extension must wait for its command');
 
+        // With no editor the command reports that and opens no list (P0-9c). Untitled: needs no workspace and
+        // writes nothing to disk.
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+
         const run = vscode.commands.executeCommand(COMMAND_ID);
         run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
         for (let i = 0; i < 30 && !ext.isActive; i++) {
@@ -53,8 +57,12 @@ suite('LeetCode Problem Fetcher', () => {
         await run; // rejects here if the command failed
     });
 
-    // A failed test can leave the QuickPick open; the tests below start from a clean window.
-    teardown(() => vscode.commands.executeCommand('workbench.action.closeQuickOpen'));
+    // A failed test can leave the QuickPick open or the untitled editor shown; the tests below start from a
+    // clean window.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
 
     test('extension is present and activates', async () => {
         const ext = vscode.extensions.getExtension(EXTENSION_ID);

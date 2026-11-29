@@ -1,7 +1,7 @@
 /**
- * Drives `fetchAndInsert` — what the command runs once a problem is picked — inside VS Code with a fake
- * fetch. Nothing here reaches LeetCode or waits for user input (CLAUDE.md, "UI seam"), and the messages
- * the seam asks to show are recorded, not shown (the last spec runs under VS Code's own progress).
+ * Drives `fetchAndInsert` — what the commands run once they have a problem, picked or looked up as today's
+ * challenge — inside VS Code with a fake fetch. Nothing here reaches LeetCode or waits for user input
+ * (CLAUDE.md, "UI seam"), and the messages the seam asks to show are recorded, not shown.
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
@@ -37,6 +37,9 @@ function nothingShown(): Shown {
     return { fetched: [], progress: [], information: [], errors: [] };
 }
 
+/** The message of an insert that did not happen, as `src/fetchAndInsert.ts` spells it. */
+const editRejected = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
+
 /** `deps` that resolve with `problem`, or reject with `rejection` when given one, and record what they show. */
 function fakeDeps(shown: Shown, rejection?: unknown): FetchAndInsertDeps {
     return {
@@ -70,7 +73,7 @@ suite('fetchAndInsert', () => {
         const { document, editor } = await openDocument();
         const shown = nothingShown();
 
-        await fetchAndInsert(() => editor, selection, fakeDeps(shown));
+        await fetchAndInsert(editor, selection, fakeDeps(shown));
 
         assert.deepStrictEqual(shown.fetched, [selection]);
         // The document afterwards, line by line: the inserted text, then the line the document started with
@@ -105,7 +108,7 @@ suite('fetchAndInsert', () => {
             'Could not reach LeetCode (Network Error). Check your internet connection, then try again.',
         );
 
-        await fetchAndInsert(() => editor, selection, fakeDeps(shown, error));
+        await fetchAndInsert(editor, selection, fakeDeps(shown, error));
 
         assert.strictEqual(document.getText(), 'x = 1\n');
         assert.deepStrictEqual(shown.errors, [`Error: ${error.message}`]);
@@ -113,24 +116,86 @@ suite('fetchAndInsert', () => {
     });
 
     test('shows a rejection that is not an Error as its text', async () => {
+        const { document, editor } = await openDocument();
         const shown = nothingShown();
 
-        await fetchAndInsert(() => undefined, selection, fakeDeps(shown, 'LeetCode is down'));
+        await fetchAndInsert(editor, selection, fakeDeps(shown, 'LeetCode is down'));
 
+        assert.strictEqual(document.getText(), 'x = 1\n');
         assert.deepStrictEqual(shown.errors, ['Error: LeetCode is down']);
         assert.deepStrictEqual(shown.information, []);
     });
 
-    test('with no editor to insert into, it reports that and shows no success message', async () => {
+    test('with no editor to insert into, it reports that before anything is fetched, and shows no success message', async () => {
         const shown = nothingShown();
-        // No progress function: this one runs under VS Code's own progress notification, as the command does
-        const deps = { ...fakeDeps(shown), withProgress: undefined };
 
-        await fetchAndInsert(() => undefined, selection, deps);
+        await fetchAndInsert(undefined, selection, fakeDeps(shown));
 
-        // The editor is read after the fetch, so the fetch has happened
-        assert.deepStrictEqual(shown.fetched, [selection]);
+        assert.deepStrictEqual(shown.fetched, []);
+        assert.deepStrictEqual(shown.progress, []);
         assert.deepStrictEqual(shown.errors, ['No active editor found. Please open a file first.']);
+        assert.deepStrictEqual(shown.information, []);
+    });
+
+    test('an edit the editor does not apply is reported, and no success message is shown', async () => {
+        const { document, editor } = await openDocument();
+        const shown = nothingShown();
+        const deps = fakeDeps(shown);
+        deps.withProgress = (task) => task({
+            report: (value) => {
+                shown.progress.push(value);
+                // Another change to the document is on its way as the seam inserts — a keystroke, say. It is
+                // applied first, and the seam's edit then finds other text than it was built for. Measured in
+                // VS Code 1.74.0 and 1.148.0: the second of two such edits resolves `false` and inserts nothing
+                if (value.message === 'Problem fetched, inserting into editor...') {
+                    void editor.edit((editBuilder) => editBuilder.insert(new vscode.Position(0, 0), 'typed meanwhile\n'));
+                }
+            },
+        });
+
+        await fetchAndInsert(editor, selection, deps);
+
+        assert.strictEqual(document.getText(), 'typed meanwhile\nx = 1\n');
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
+    });
+
+    /** `deps` whose fetch waits while `meanwhile` happens, so that the editor is gone when the problem is there. */
+    function fetchedMeanwhile(shown: Shown, meanwhile: () => unknown): FetchAndInsertDeps {
+        const deps = fakeDeps(shown);
+        deps.fetchProblem = async (picked) => {
+            shown.fetched.push(picked);
+            await meanwhile();
+            return problem;
+        };
+        return deps;
+    }
+
+    // VS Code refuses the edit when the editor a command read is not there when the problem is: closed, or with
+    // another file shown in its group. Measured in VS Code 1.74.0 and 1.148.0
+    test('an editor closed while LeetCode answered does not take the problem: that is reported, and no success message is shown', async () => {
+        const { editor } = await openDocument();
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, () => vscode.commands.executeCommand('workbench.action.closeAllEditors')));
+
+        assert.deepStrictEqual(shown.fetched, [selection]);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
+    });
+
+    test('an editor switched away from while LeetCode answered takes nothing, nor does the file shown in its place', async () => {
+        const { document, editor } = await openDocument();
+        const shown = nothingShown();
+        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+
+        // Shown in the same group: the first file is still open, but no longer in front
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, () => vscode.window.showTextDocument(other)));
+
+        assert.strictEqual(document.getText(), 'x = 1\n');
+        assert.strictEqual(other.getText(), 'other\n');
+        assert.deepStrictEqual(shown.fetched, [selection]);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
         assert.deepStrictEqual(shown.information, []);
     });
 });

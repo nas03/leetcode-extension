@@ -2,7 +2,7 @@
 // pick a row — the fetch and the insert, through `fetchAndInsert`. The list and the delay are injected, and so is
 // everything the command shows: a test drives it with a list of its own and a crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
-import { fetchAndInsert, FetchAndInsertDeps, ProblemSelection } from './fetchAndInsert';
+import { fetchAndInsert, FetchAndInsertDeps, noEditorMessage, ProblemSelection } from './fetchAndInsert';
 import type { LeetCodeCrawler, LeetCodeProblemInfo } from './leetcodeCrawler';
 
 /** What the command needs of the crawler: the search, and the fetch of a picked problem. */
@@ -75,15 +75,24 @@ function toRow(problem: LeetCodeProblemInfo): ProblemRow {
 
 /**
  * Runs the command with `crawler`: shows the list, searches once the user stops typing, and, when they pick a
- * problem, fetches it and inserts it at the top of the active file (`fetchAndInsert`). Resolves once the list is
- * closed and, when a problem was picked, its fetch and insert are done. A search that fails leaves one row in the
- * list that says the cause (`failureRow`); nothing pops up. `deps` replaces the list, the delay and what the
- * command shows (they default to VS Code's own), so that a test can drive the command and read what it would have
- * shown.
+ * problem, fetches it and inserts it at the top of the editor that was active when the command ran
+ * (`fetchAndInsert`) — whichever file is in front by then. With no editor at all, the command reports that and
+ * ends before the list opens. Resolves once the list is closed and, when a problem was picked, its fetch and
+ * insert are done. A search that fails leaves one row in the list that says the cause (`failureRow`); nothing
+ * pops up. `deps` replaces the list, the delay and what the command shows (they default to VS Code's own), so
+ * that a test can drive the command and read what it would have shown.
  */
 export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProblemDeps = {}): Promise<void> {
   const { createQuickPick = quickPickOfVSCode, searchDelay = 300 } = deps;
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
+
+  // Read before the list opens: the problem goes into the file that is active now, whatever the user does while
+  // LeetCode answers. Without an editor the command ends here — there is nothing to search for.
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    showErrorMessage(noEditorMessage);
+    return;
+  }
 
   const quickPick = createQuickPick();
   quickPick.placeholder = 'Type problem number, title, or "number. title" (e.g., "1. Two Sum")';
@@ -153,7 +162,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
     return;
   }
 
-  await fetchAndInsert(() => vscode.window.activeTextEditor, selected, {
+  await fetchAndInsert(editor, selected, {
     withProgress: deps.withProgress,
     showErrorMessage,
     showInformationMessage: deps.showInformationMessage,
