@@ -62,12 +62,13 @@ export interface QuestionListFilters {
 	searchKeywords?: string;
 }
 
-/** One problem as the problem-list query returns it: the fields the extension reads. */
+/** One problem as the problem-list query returns it: the fields the extension reads, `paidOnly` being `isPaidOnly` under the name the extension gives it. */
 export interface QuestionListEntry {
 	frontendQuestionId: string;
 	title: string;
 	titleSlug: string;
 	difficulty: string;
+	paidOnly: boolean;
 }
 
 /**

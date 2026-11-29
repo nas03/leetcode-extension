@@ -71,24 +71,25 @@ export const listSnippet = [
   '        ',
 ].join('\n');
 
-/** Shape of one entry in `problemsetQuestionList.questions`. */
+/** Shape of one entry in `problemsetQuestionList.questions`: the fields the crawler reads. */
 export interface RawQuestion {
   frontendQuestionId: string;
   title: string;
   titleSlug: string;
   difficulty: string;
+  paidOnly: boolean;
   [key: string]: unknown;
 }
 
-/** Mixed problem list used for the numeric-prefix ("8") search path. */
+/** Mixed problem list used for the numeric-prefix ("8") search path. None of the seven is Premium-only on LeetCode. */
 export const questionListFixture: RawQuestion[] = [
-  { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' },
-  { frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium' },
-  { frontendQuestionId: '80', title: 'Remove Duplicates from Sorted Array II', titleSlug: 'remove-duplicates-from-sorted-array-ii', difficulty: 'Medium' },
-  { frontendQuestionId: '86', title: 'Partition List', titleSlug: 'partition-list', difficulty: 'Medium' },
-  { frontendQuestionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy' },
-  { frontendQuestionId: '85', title: 'Maximal Rectangle', titleSlug: 'maximal-rectangle', difficulty: 'Hard' },
-  { frontendQuestionId: '4', title: 'Median of Two Sorted Arrays', titleSlug: 'median-of-two-sorted-arrays', difficulty: 'Hard' },
+  { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
+  { frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium', paidOnly: false },
+  { frontendQuestionId: '80', title: 'Remove Duplicates from Sorted Array II', titleSlug: 'remove-duplicates-from-sorted-array-ii', difficulty: 'Medium', paidOnly: false },
+  { frontendQuestionId: '86', title: 'Partition List', titleSlug: 'partition-list', difficulty: 'Medium', paidOnly: false },
+  { frontendQuestionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy', paidOnly: false },
+  { frontendQuestionId: '85', title: 'Maximal Rectangle', titleSlug: 'maximal-rectangle', difficulty: 'Hard', paidOnly: false },
+  { frontendQuestionId: '4', title: 'Median of Two Sorted Arrays', titleSlug: 'median-of-two-sorted-arrays', difficulty: 'Hard', paidOnly: false },
 ];
 
 /** Wraps a payload the way the axios response exposes it to the crawler. */

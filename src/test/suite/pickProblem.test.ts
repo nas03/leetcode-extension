@@ -587,7 +587,7 @@ suite('Fetch LeetCode Problem', () => {
             // Every search is answered with the one problem, however it is asked
             transport: async (query, variables) => {
                 requests.push({ query, variables });
-                return { data: { problemsetQuestionList: { questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy' }] } } };
+                return { data: { problemsetQuestionList: { questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false }] } } };
             },
         });
 

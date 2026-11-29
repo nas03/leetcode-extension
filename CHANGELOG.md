@@ -102,6 +102,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   hands `createProblemFile` the folder of the setting `leetcode.workspaceFolder`, the disk, the editor and VS Code's progress and
   messages; a value of the setting that is not a string counts as unset. No command runs it yet, and the setting is not
   contributed yet. No change to the extension's behaviour.
+- Added `LeetCodeCrawler.fetchProblemList()`: every problem LeetCode lists — its number, title, slug, difficulty and whether
+  it is Premium-only — asked for in pages of 100, one page after the other, until LeetCode's count is reached or a page
+  comes back empty (42 requests for the 4,124 problems of 2026-11-28). No command uses it yet: the search still asks
+  LeetCode for every query. A search now also reports an answer as an error when an entry does not say whether the
+  problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

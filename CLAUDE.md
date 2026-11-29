@@ -50,10 +50,11 @@ src/newFile.ts          newProblemFile(crawler, problem, deps): what "LeetCode: 
                         messages; folder, progress and messages are injectable (P1-9d; no command runs it yet: P1-9f)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
-                        (pure; P0-10a; nothing uses it yet)
-src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
-                        seam), 5-min in-memory caches; `keepExamples`, a reader of `leetcode.keepExamples`
-                        given at construction, is read at every fetch
+                        (pure; P0-10a; `searchProblems` does not use it yet — the crawler imports its `ListedProblem` type)
+src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, searchProblems and fetchProblemList
+                        (each through the seam), 5-min in-memory caches; `keepExamples`, a reader of
+                        `leetcode.keepExamples` given at construction, is read at every fetch; fetchProblemList
+                        asks the whole problem list in pages of 100, one after the other (P0-10b; nothing uses it yet)
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
@@ -115,7 +116,7 @@ the problem comes from the same `fetchProblem` path. Nothing runs it until P1-9f
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
   `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
   a body too large to copy is an inlined excerpt that names its source file.
-- `fetchProblem`, `fetchDailyProblem` and `searchProblems` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P1-2),
+- `fetchProblem`, `fetchDailyProblem`, `searchProblems` and `fetchProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
 - User-facing **contributions** — command titles, keybindings, settings — go through `package.json` `contributes`; settings
