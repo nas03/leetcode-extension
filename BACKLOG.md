@@ -665,8 +665,10 @@ the run, as `npm run test:ext` keeps them out with a profile of its own; extensi
 (the reviewer's reading of VS Code, not measured here); the window still uses the developer's profile and settings. The tests path is
 the directory `runTest.ts` passes. Expected:
 `tsc` runs, a window opens, the Debug Console shows `4 passing`, the window closes.
+Once the configuration is in, the README's "Testing Locally" names both configurations and says which one `F5` starts; P0-12b left that
+for then, because the README cannot name a configuration that does not exist yet.
 
-### [ ] P0-12b · README true to the code; the rule on user-facing strings `S`
+### [x] P0-12b · README true to the code; the rule on user-facing strings `S`
 **Why:** Second slice of the former P0-12. README claims "insert at cursor" (the code inserts at the top), its demo shows `-`
 bullets and numbers while the code emits `•`; "Ideas for Contributions" is the only roadmap. Messages are hardcoded in
 TypeScript although CLAUDE.md routes user-facing strings through `contributes` (review of P0-4b): adopt that rule or drop it.
@@ -675,6 +677,49 @@ says what the code does, or the code follows it.
 **Notes:** P0-11b already made the README name one default shortcut (the table and the line that still showed `Cmd+L Cmd+E`).
 From the review of P0-12a: once the "Extension Tests" launch config exists (needs human, P0-12a), "Testing Locally" in the README
 names both configurations and says which one `F5` starts.
+**Done:** this commit — resumed from a stopped iteration's dirty tree. The README says what the code does. The problem is inserted "at the
+top of the active file, before its first line" (it said "at cursor position"). The demo is the text `formatProblemContent` builds for the Two
+Sum fixture, then the `TreeNode` definition `uncommentClassDefinitions` writes for `treeSnippet` (it was hand-written: `-` bullets and a
+numbered list where the code emits `•`), and it says that the fixture mirrors LeetCode's markup instead of being a capture. The search rows no
+longer promise "all matching problems" and "5-minute caching for instant repeated searches": at most 10 problems, lowest number first; the cache
+lives as long as the QuickPick (a crawler is made per invocation — P0-9); the words of a title are matched one at a time (P0-10's Why,
+[executed]) and "841. Keys" falls back to the title matches when no number matches — the first from P0-10's Why, the second read from
+`searchProblems`; neither was measured here. Also gone: the nav link to "Installation" (the README has no such section), `npm install`
+(now `npm ci`), the two-file project tree (it defers to CLAUDE.md's Layout; listing every source file is P2-11, which `autonomy` holds in
+lane core's inbox and assigns to this lane — it is not in this branch yet) and "Ideas for Contributions" (four items; `BACKLOG.md` is the
+roadmap now).
+CLAUDE.md's rule on user-facing strings says what the code does: contributions go through `contributes`, runtime messages are string literals in
+the module that raises them, and a spec plus README Troubleshooting state each `LeetCodeError` message (checked: each is asserted in
+`leetcodeApi.test.ts` or `leetcodeCrawler.network.test.ts`). `src/test/unit/readme.test.ts` (8 specs) holds the README to that, offline: every
+`npm` script it names exists (`npm test` included; `npm ci` is npm's own command), its shortcut table shows each contributed chord, it
+names each command title and the VS Code floor, its Contributing section links `BACKLOG.md`, the 16 message pieces of its Troubleshooting table occur in the module that raises them, and its two
+`python` blocks are the text the code builds for the fixtures. Each assertion was seen red: the five simple ones by mutating the README
+(`npm run chek`, `Option+Cmd+K Cmd+L` in the table, the title misspelt in both places it occurs, `VS Code 1.75+`, `BACKLOG.MD`); the other
+three by the mutations the stopped run left behind (`r"""`, `self.right = None`, `Could not reach LeetCode quickly`), reverted here.
+Decision: the stopped run's transitional exception in the demo spec (README `"""` allowed where the code emits `r"""`) is dropped, not repaired —
+it failed that very case (with the opener in `src/text/python.ts` set to `r"""`: `expected '"""…' to be 'r"""…'`), and it guards a merge that
+stops for a conflict anyway (below). `npm run check` exit 0 (0 errors / 2 warnings, 143/143), `npm run test:ext` 4/4, `npx vsce ls` = the 11
+project files + the axios tree, no test file (2026-11-29).
+**Needs human (one conflict at the next sync):** `autonomy` moved on while this lane was stopped. It holds P0-6 (`6e9cd1b`), which changed the
+old demo's first line to `r"""` and added a paragraph under the demo, and `scripts/lanes.sh` merges `autonomy` into this lane before the next
+round: expect it to stop on a conflict in `README.md`. Keep this lane's demo and "Key Features Shown", give the demo's first line P0-6's `r"""`
+(the code emits it from then on; the rest of the block does not change, because P0-6's `docstringText` only backs up runs of double
+quotes and the Two Sum text has none — read from `git show 6e9cd1b -- src/text/python.ts`) and keep P0-6's paragraph ("The docstring is a
+raw string …") right under the first code block; left as `"""`, the demo spec fails and prints the expected text. The other files of this change merge cleanly by inspection of `git diff HEAD autonomy`
+(CHANGELOG.md, CLAUDE.md and this file change disjoint lines); `git merge` is not in the allowlist of `.claude/settings.json` and
+`scripts/lanes.sh` owns the merge, so the loop did not attempt it.
+**Review (loop-reviewer): APPROVE, no must-fix; its five should-fix findings are taken.** (1) CLAUDE.md's rule said the spec "checks the
+README half" of "README Troubleshooting lists them": the spec ran one way only (README → code), so the rule says so now, and the other way
+is INFRA-8. (2) The project-tree line pointed at P2-11 as if this branch held it (see above). (3) The "How It Works" diagram still paired
+the input "841" with "Prefix Match 8, 80, 81...": it reads "8" now. (4) The message spec read the backticked spans of all three table
+columns, although its comment said the first: it reads the first column now, so prose in "What to do" cannot fail it. (5) The script spec
+skipped `npm test`. Seen for both: a stray code span in the third column of a row left the message spec green; a wrong first-column piece
+(`LeetCode answered the query`) and `npm tast` read red — the latter as `npm tast: … to have property "tast"`.
+Taken from its follow-ups: `lines()` normalizes trailing whitespace on every line, as it did CRLF and whitespace-only lines (`Two Sum   `
+left the demo spec green); "instead of only showing no problems", since the list is emptied next to the error toast; INFRA-7's list grew by
+the "How It Works" steps and Quick Start step 4. Left as is: the README's pointer to CLAUDE.md's Layout is dead on the Marketplace page
+(CLAUDE.md does not ship) — the Development section is for contributors, who have the repository, and P2-11 rewrites that block. The
+reviewer could not verify from the tree that every assertion was seen red: the runs are this iteration's (above).
 
 ---
 
@@ -764,14 +809,32 @@ exceeded"), which `transportError` already reports as `timeout` — use that rea
 ### [ ] P2-1 · Bundle with esbuild `S`
 **Done when:** `out/extension.js` is a single bundle; vsce's "you should bundle" warning gone; VSIX lists only the bundle.
 
-### [ ] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
+### [!] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
 **Done when:** each finding classified (dev-only / runtime / reachable); safe upgrades applied; the rest documented.
 **Notes:** before P0-1 npm reported 15 findings (6 moderate, 9 high); the install summary right after the toolchain
 install reported 17 (8 moderate, 9 high), i.e. the dev dependencies added 2 moderate ones. Not yet classified by `npm audit`.
+2026-11-29, after P2-5 pinned `mocha` to 10.x (which depends on the deprecated `glob@8.1.0`): npm's install summary read
+`17 vulnerabilities (7 moderate, 10 high)` — one more high and one fewer moderate. Which finding moved, and whether the pin or a newer
+advisory moved it, is not classified (`npm audit` is still denied).
+**Blocked:** `npm audit` is not on the allowlist of `.claude/settings.json`, so `dontAsk` mode denies it (2026-11-29:
+"Permission to use Bash has been denied because Claude Code is running in don't ask mode"). The loop must not edit that file
+(rule 7) and must not reach the command through an allowed one (CLAUDE.md: never route other shell commands through
+`npm run`) — unblocked when a human adds `"Bash(npm audit*)"` to `permissions.allow` there and sets this item back to `[ ]`,
+or runs `npm audit` and `npm audit fix --dry-run` in the main checkout and pastes both outputs under this item.
+**Attempts:** 1 (nothing was built; no `wip/` branch).
+**Needs human (guardrail):** the entry above covers `npm audit`, `npm audit fix` and `npm audit fix --dry-run`; the request goes
+to the npm registry alone, which rule 9 allows. The narrow form is three entries: `"Bash(npm audit)"`,
+`"Bash(npm audit fix --dry-run)"` and `"Bash(npm audit fix*)"`. The loop will not use `--force`: it can take semver-major
+upgrades and rewrites `package.json`. To decide with the entry: `npm audit fix` rewrites `package-lock.json` and
+`node_modules` within the declared ranges, for the runtime `axios` tree too, which ships in the VSIX — say whether the loop may
+apply those or only dev-only upgrades (through `npm install --save-dev <pkg>@<version>`, already allowed) and records a
+runtime one here. Related, read from the allowlist and not tried: `npm install --package-lock-only`, the candidate INFRA-6
+names, is not on it either.
 
 ### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
-**Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lags
-`mocha` 12.0.3 (compiles and passes today — review finding on P0-1).
+**Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lagged
+`mocha` 12.0.3 (review finding on P0-1) until P2-5 pinned `mocha` to `^10.8.2`: 12 cannot load on the floor's Node. A newer mocha needs a
+floor whose extension host runs it, `manifest.test.ts` changed with it, and a run of `npm run test:ext:floor`.
 
 ### [ ] P2-4 · End-to-end acceptance pass `S`
 **Why:** Final confirmation that the whole extension works together.
@@ -784,13 +847,59 @@ new file, daily, hints, open-in-browser, run examples on a known-good and a know
 Review of P0-4c: none of the 14 captures has a list entry with a non-numeric id (`LCP …`), although `isListEntry` now checks four
 string fields on every entry of every search. Capture one and make it a fixture here — needs human (the loop is offline).
 
-### [ ] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `S`
+### [x] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `M`
 **Why:** [read] `npm run test:ext` always runs the newest stable VS Code (`.vscode-test/` holds 1.148.0 on 2026-11-28), so
 nothing exercises the declared minimum `^1.74.0` at runtime — e.g. `Error.cause`, which P0-2 started relying on (believed
 safe on Electron 19 / Node 16.14; not verified). Review finding on P0-2.
 **Done when:** an opt-in script (e.g. `npm run test:ext:floor`) runs the same suite with `version` set to the
 `engines.vscode` floor (the switch `src/test/runTest.ts` documents), outside `npm run check` (a second ~370 MB download);
 CLAUDE.md lists it; the result is recorded here. Worth re-running after P2-3 moves the floor.
+**Done:** this commit — `npm run test:ext:floor` is `npm run test:ext` with `--floor`: `src/test/runTest.ts` then hands `runTests`
+the oldest version `engines.vscode` admits, read from `package.json` at run time by `src/test/vscodeVersion.ts` (pure; a range that
+names no `x.y.z` is refused instead of falling back to the newest release). **Result: 9/9 on VS Code 1.74.0 — `Extension tests on
+VS Code 1.74.0 (v16.14.2)`, macOS arm64, exit 0; `npm run test:ext` on 1.148.0: 9/9 (2026-11-29).** The Why named `Error.cause` as
+unverified, and the suite built no error with a `cause` (its fetch is faked): `src/test/suite/errorCause.test.ts` now drives
+`fetchProblem` with a transport that rejects and asserts the `LeetCodeError`'s `cause`, so that is measured on the floor's Node
+16.14.2, which the suite prints since (`src/test/suite/index.ts`). The first run found two things, both changed here:
+- **mocha 12 could not load on the floor.** `ERR_REQUIRE_ESM` from `out/test/suite/index.js` before a test ran: mocha 12.0.3 is an ES
+  module (`"type": "module"`, `engines.node` `^20.19.0 || >=22.12.0`, read from the installed package) and Node 16.14.2 cannot
+  `require()` one, while `npm run test:ext` on the newest VS Code stayed green — P0-1's toolchain could not run on the floor it
+  declares. Decision: `mocha` is pinned to `^10.8.2` (`npm install --save-dev mocha@^10`: 51 packages added, 6 removed, 10 changed —
+  all inside mocha's tree, by `npm ls` in the review, e.g. chokidar 5 → 3.6 and glob 13 → 8.1; `package-lock.json` +692/−126,
+  npm-written), and `manifest.test.ts` keeps it there: 12.0.3 cannot load on the floor and 10.8.2 passed on both; 11 was not tried
+  (its `engines` could not be read here — `npm view` is denied).
+- **Both scripts shared one profile.** A floor run of mine piped through `head` lost its launcher; the two floor runs after it failed
+  with "Running extension tests from the command line is currently only supported if no other instance of Code is running" (2 s and
+  35 s on), while `npm run test:ext` on that same profile passed throughout. Inferred, not seen (`ps` is denied): that run's VS Code
+  stayed behind and kept what 1.74.0 uses as the profile's lock. Decision: a named version gets a `--user-data-dir` of its own
+  (`profileDir`, as short as the shared one — macOS limits the socket paths in it), so neither version reads a profile the other
+  wrote and neither's instance can block the other's run; the floor run passed again at once. That does not help against a leftover
+  of the same version: INFRA-10.
+- **The floor run only printed its version.** The launcher trusts a build it finds downloaded, so the run could pass on another
+  VS Code (review). The launcher now tells the suite the version it asked for (`extensionTestsEnv`), and the suite fails a run
+  on any other.
+Specs: 8 in `src/test/unit/vscodeVersion.test.ts` (the switch, the floor, the refusal, `floorOf`, the manifest as it is, the profile,
+the script wiring, opt-in) and 1 in `manifest.test.ts` (the runner's major in the manifest, and that the installed one is no ES
+module), each seen red by a mutation: switch ignored (4 red), no refusal (1), script without `--floor` (1), `check` calling the
+floor script (1), `test:ext` carrying the switch (2), mocha `^12.0.3` in the manifest (1), one profile for every version (1), the
+installed runner declared an ES module (1); the launcher naming a wrong version made the floor run exit 1 before a test. The floor
+regex that `manifest.test.ts` had is gone: it reads the floor through `floorOf`, one rule for the launcher and the spec. `npm run
+check` exit 0 (0 errors / 1 warning, 183/183), `npm run test:ext` exit 0, `npm run test:ext:floor` exit 0 — also right after the
+newest run, in one chain — `npx vsce ls` unchanged. Size: code and tests 223 added + 15 removed; the rest is the bookkeeping and the
+npm-written `package-lock.json` (692 + 126), which puts the raw count far over ~400 — how rule 8 counts that is still open (P0-1).
+`S` was the estimate; the item is `M` now. The 1.74.0 build (a 118 MB download) stays in the infra worktree's `.vscode-test/`
+(ignored).
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** The must-fix: CHANGELOG and this record called 10.x the newest major that runs
+on the floor's Node while 11 was never tried — reworded. Should-fix, all taken: the suite now fails a run on another version than the
+one asked for; the floor regex is one function, `floorOf`, for the launcher and the manifest spec; the profile gotcha in CLAUDE.md
+separates what was observed from what is inferred. Taken from its follow-ups: `manifest.test.ts` also checks that the installed
+runner is no ES module; INFRA-9 notes that CI's VS Code cache key changes with the lockfile.
+**Needs human:** (1) **A VS Code 1.74.0 instance may still be running** — the one the piped run may have left behind (started from the
+infra worktree's `.vscode-test/vscode-darwin-arm64-1.74.0`; the launcher prints the profile). It was not seen (`ps` is denied) and
+cannot be ended from the loop; the newest run on the shared profile passed throughout, so it blocks nothing now, but it should be
+ended. (2) Confirm the mocha pin, or choose another runner for the floor: 11 was not tried, 10.x depends on the deprecated
+`glob@8.1.0` (npm's warning during the install; dev-only, not in the VSIX), and the install summary changed — see P2-2. (3) The
+floor run is not in CI and ran on macOS arm64 only: INFRA-9.
 
 ### [ ] P2-6 · Keep CI actions and dev dependencies current (Dependabot) `S`
 **Why:** P0-3 pinned `actions/checkout`, `actions/setup-node` and `actions/cache` to `@v4` without being able to check for
@@ -1031,6 +1140,50 @@ is the same before and after); `npm ci`, `npm run check` and `npm run test:ext` 
 **Notes:** First find out why they are missing (which tool wrote them — `handoff/toolchain/` holds the P0-1 recipe) and which npm
 command completes them (`npm install --package-lock-only` is the candidate). The rewrite is npm-written churn in tabs: how rule 8
 counts it is still open (P0-1 and P0-4a asked).
+
+### [ ] INFRA-7 · README's search text follows P0-9 and P0-10 `S`
+**Why:** P0-12b made the README describe the search as it is today, where it was wrong before: at most 10 results, lowest number first; the words
+of a title matched one at a time; "841. Keys" falling back to the title matches; 300 ms after the last keystroke; a cache that lives as long as
+the QuickPick. P0-9 (one crawler per activation, so the cache outlives the list; search errors shown as a list item or a message) and P0-10 (a
+local search over one cached list) change each of those facts, and no spec sees it: `src/test/unit/readme.test.ts` checks scripts, shortcuts,
+the command title, the VS Code floor, error messages and the demo, not the search.
+**Done when:** once P0-9 and P0-10 are `[x]` on `autonomy`, the "Smart Autocomplete" and "Fast & Cached" rows, "Search Examples", the
+"How It Works" steps, Quick Start step 4, the "Autocomplete is slow" and "Network errors" sections and the Troubleshooting intro say what the
+search does then — or those items updated them in their own commits, and this item only checks and closes.
+
+### [ ] INFRA-8 · Troubleshooting: no spec checks that a new error message gets its README row `S`
+**Why:** Review of P0-12b. `src/test/unit/readme.test.ts` checks one way: every message piece its Troubleshooting table names occurs in the
+code. A new `LeetCodeError` message without a README row keeps the gate green, although CLAUDE.md asks for the row in the same commit; today
+only a review sees it.
+**Done when:** a spec derives the messages from the sources — every `new LeetCodeError(` in `src/leetcodeApi.ts` and `src/leetcodeCrawler.ts`,
+the one whose message is a ternary included — and fails when one of them has no row in the table; a message without a row is seen red; CLAUDE.md's
+rule then says the spec checks both ways. Keep it simple enough that a message built by a helper cannot fail it for good.
+**Needs human (guardrail):** the infra line of `scripts/lanes.conf` does not list this item — it was added after the lanes
+were assigned — so lane mode never selects it; `scripts/lanes.sh status` should report it as unassigned (read from that
+script, not run). Add `INFRA-8` there, and `INFRA-7` with it or once P0-9 and P0-10 are done.
+
+### [ ] INFRA-9 · Run the floor suite in CI, on Linux `S`
+**Why:** Found while doing P2-5. `npm run test:ext:floor` passed on VS Code 1.74.0 on macOS arm64 only, by hand; CI runs the
+extension tests on the newest release alone. P2-5 also showed that the gate stays green while the suite cannot load on the floor
+(mocha 12): only this run notices.
+**Done when:** `.github/workflows/ci.yml` runs `xvfb-run -a npm run test:ext:floor` after the extension tests (or in a job of its
+own: a human decides whether every push downloads a second VS Code); `src/test/unit/ciWorkflow.test.ts` covers the step; the CI row
+in CLAUDE.md mentions it; the Linux result is recorded here.
+**Notes:** INFRA-1 wants the same workflow file for the keybinding probe — do both in one change. The lockfile changed with P2-5, so
+the first CI run after it downloads VS Code again for both jobs of the matrix: the cache key hashes `package-lock.json`. Like INFRA-7 and INFRA-8, this item
+is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it: add it there (needs human).
+
+### [ ] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
+**Why:** [executed 2026-11-29] `npm run test:ext:floor 2>&1 | head -24`: `head` exited first, the launcher died of the broken pipe.
+The two floor runs after it failed with "Running extension tests from
+the command line is currently only supported if no other instance of Code is running" while `npm run test:ext` passed; the floor run
+passed again once P2-5 gave it a profile of its own. Inferred, not seen: that run's VS Code stayed behind and kept the profile's
+lock — `ps` is denied in `dontAsk` mode, so the loop can neither find nor end such a process.
+**Done when:** a launcher that ends early takes its VS Code with it (the child is ended when the launcher's output fails, or each run
+gets a fresh profile that the launcher removes on exit); a run piped through `head` is followed by a normal run that passes; CLAUDE.md
+says how to find and end such an instance by hand (the launcher prints the profile).
+**Needs human (now):** look for, and end, the VS Code 1.74.0 instance that the piped run may have left behind — see P2-5. If `ps`/`kill` on the loop's own
+test instances should be allowlisted, that is a change to `.claude/settings.json` (rule 7).
 
 ---
 

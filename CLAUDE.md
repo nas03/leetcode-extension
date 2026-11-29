@@ -19,6 +19,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm run lint` | ESLint 10 flat config. Exit 0; 1 known `no-explicit-any` warning, in `extension.ts` (its search `catch`). |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
 | `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. |
+| `npm run test:ext:floor` | The same extension tests on the oldest VS Code `package.json` declares (`engines.vscode`, read from it at run time; 1.74.0 today): `node ./out/test/runTest.js --floor`. Opt-in, outside `npm run check`: a second download (118 MB for 1.74.0) into `.vscode-test/`. Its result so far: BACKLOG P2-5. |
 | `npx vsce ls` | Files that would ship in the VSIX. |
 | `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
@@ -43,8 +44,12 @@ src/text/python.ts      formatProblemContent (docstring + starter code) and unco
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
-src/test/suite/         mocha (tdd) specs run inside VS Code
-src/test/runTest.ts     @vscode/test-electron launcher
+src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints the VS Code and Node versions
+                        and fails a run on another version than the one the launcher asked for
+src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares
+src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest
+                        stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
+                        for it (pure)
 .github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
 BACKLOG.md              the only source of "what to do next"
 handoff/                evidence from the 2026-11-28 investigation (repros, fixtures, API captures,
@@ -68,7 +73,8 @@ way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(py
 - Tabs in `package.json` (npm rewrites it with tabs); match the surrounding style elsewhere.
 - `@types/vscode` stays `~<the `engines.vscode` floor>` (`~1.74.0`), never `^`: a caret range installs the newest types and
   the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the absent
-  `activationEvents` and the ignore files (P0-12a).
+  `activationEvents`, the ignore files (P0-12a) and the version of `mocha`, which must keep loading in the oldest
+  VS Code's extension host (P2-5, see Gotchas).
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
 - **UI seam:** extension tests drive the command through a function seam (`fetchAndInsert`,
@@ -81,17 +87,28 @@ way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(py
 - `fetchProblem` and `searchProblems` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
-- User-facing strings and settings go through `package.json` `contributes`; document them in README.
+- User-facing **contributions** — command titles, keybindings, settings — go through `package.json` `contributes`; settings
+  are documented in README. **Runtime messages** are string literals in the TypeScript module that raises them, not
+  localized: `contributes` has no place for them, and the modules that raise LeetCode's errors stay free of `vscode`.
+  A spec states each `LeetCodeError` message and README Troubleshooting lists them, so a changed message updates its
+  spec and the README in the same commit. `src/test/unit/readme.test.ts` checks one direction: every message its
+  Troubleshooting table names occurs in the code. That a new message gets its README row is for review to check.
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 
 ## Testing
 
 - Unit: vitest 5, `vitest.config.mts` with `include: ['src/test/unit/**/*.test.ts']` (mandatory —
   the default glob also picks up compiled `out/**/*.test.js`).
-- Extension: mocha 12 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
+- Extension: mocha 10 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
   listed in `src/test/suite/index.ts`). `runTests` must
   pass a short `--user-data-dir` under `os.tmpdir()` (macOS 103-char socket limit). First run
   downloads VS Code (~372 MB) into `.vscode-test/`.
+- Floor: `npm run test:ext:floor` is the same suite on the oldest VS Code `engines.vscode` admits, which
+  `src/test/vscodeVersion.ts` reads from `package.json`. Opt-in — a second download — in neither
+  `npm run check` nor CI. Run it again when the floor moves (P2-3) and whenever `mocha` is bumped. A named
+  version gets a `--user-data-dir` of its own (the launcher prints it), so it shares no profile — and no
+  instance lock — with `npm run test:ext`. The launcher tells the suite the version it asked for
+  (`extensionTestsEnv`), and the suite fails a run on any other VS Code.
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose
   when fixing the defect.
 
@@ -117,6 +134,28 @@ way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(py
   old chord from `key`; the same entry with the chord only in `mac` did not take effect. Keybindings are invisible to the
   extension API and to unit tests — only `scripts/test/keybinding.test.js` checks them.
 - `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space).
+- The extension suite cannot load on the floor with mocha 12 [executed 2026-11-29]. mocha 12.0.3 is an ES module
+  (`"type": "module"`, `engines.node` `^20.19.0 || >=22.12.0`), and the extension host of VS Code 1.74.0 (Node
+  v16.14.2) cannot `require()` one: `npm run test:ext:floor` failed in `out/test/suite/index.js` before a test ran
+  (`ERR_REQUIRE_ESM`) while `npm run test:ext` on the newest VS Code stayed green. `mocha` stays on 10.x (10.8.2: the
+  suite passes on 1.74.0 and on 1.148.0); that line depends on the deprecated `glob@8` (dev-only, not in the VSIX).
+- Never pipe an extension test run through `head` [executed 2026-11-29]. `head` exits first and the launcher dies of the
+  broken pipe. Observed next: the two floor runs that followed (2 s and 35 s on) failed with "Running extension tests
+  from the command line is currently only supported if no other instance of Code is running", `npm run test:ext` on the
+  same shared profile passed throughout, and the floor run passed again as soon as it had a profile of its own.
+  Inferred, not seen (`ps` is not allowlisted): the VS Code of the piped run stayed behind and kept what VS Code 1.74.0
+  uses as the profile's lock. Profiles of their own keep the two versions from reading each other's profile and from
+  blocking each other; they do not help against a leftover of the same version, which only a human can end (INFRA-10).
+  `tail` reads to the end and is safe.
+- `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
+  shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
+  Contributing section must link `BACKLOG.md`, every piece of an error message its Troubleshooting table names must
+  occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts` — extend that list when messages
+  move), and its two `python` blocks must be the text the extension builds for its fixtures: `formatProblemContent` for
+  Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected text. A change to what
+  `htmlToText`, `removeExamples*` or `formatProblemContent` returns, or to an error message, turns `npm run check` red
+  until README shows the new text — budget a few README lines for it. The spec reads the README with CRLF and
+  trailing whitespace normalized, since a reader sees neither.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

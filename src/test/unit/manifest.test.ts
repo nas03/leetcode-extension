@@ -2,6 +2,7 @@ import { execFileSync } from 'child_process';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
+import { floorOf } from '../vscodeVersion';
 
 /**
  * `package.json`, `.gitignore` and `.vscodeignore` (P0-12a). Each fact below could be undone by a hand edit that
@@ -39,12 +40,8 @@ const installedTypes = JSON.parse(read('node_modules/@types/vscode/package.json'
 
 /** The oldest version `engines.vscode` admits; fails the test when the range is neither `^x.y.z` nor `~x.y.z`. */
 function engineFloor(): string {
-    const range = manifest.engines.vscode;
-    const floor = /^[\^~](\d+\.\d+\.\d+)$/.exec(range)?.[1];
-    if (!floor) {
-        throw new Error(`engines.vscode is "${range}": this spec reads only ^x.y.z and ~x.y.z`);
-    }
-    return floor;
+    // Read as `npm run test:ext:floor` reads it (src/test/vscodeVersion.ts): one rule for both.
+    return floorOf(manifest.engines.vscode);
 }
 
 /** True when `a.b.c` is at least `want` (`"1.74.0"`). */
@@ -61,6 +58,19 @@ describe('package.json', () => {
         const floor = engineFloor();
         expect(manifest.devDependencies['@types/vscode']).toBe(`~${floor}`);
         expect(installedTypes.version.startsWith(`${floor.slice(0, floor.lastIndexOf('.'))}.`), installedTypes.version).toBe(true);
+    });
+
+    it('keeps the test runner on a version that loads in the oldest VS Code it declares support for', () => {
+        // [executed 2026-11-29] mocha 12.0.3 is an ES module (engines.node "^20.19.0 || >=22.12.0"), and the
+        // extension host of VS Code 1.74.0 cannot require() one: `npm run test:ext:floor` then failed in
+        // out/test/suite/index.js before a test ran, while `npm run test:ext` on the newest VS Code stayed
+        // green (P2-5). 10.8.2 passed on both; 11 was not tried. To allow another major, run `npm run
+        // test:ext:floor` with it and change this line; move it with the floor (P2-3).
+        expect(manifest.devDependencies.mocha).toMatch(/^\^10\./);
+        // The cause that was measured, whatever the major: the installed runner is not an ES module, which
+        // the floor's extension host cannot require().
+        const installedRunner = JSON.parse(read('node_modules/mocha/package.json')) as { type?: string };
+        expect(installedRunner.type, 'an ES module cannot be require()d on the floor').not.toBe('module');
     });
 
     it('declares no activation event of its own', () => {

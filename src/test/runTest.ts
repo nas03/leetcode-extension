@@ -1,16 +1,18 @@
 /**
  * Extension test launcher. Runs in plain Node (NOT inside VS Code), so it must
- * never import 'vscode'. Invoked by `npm run test:ext` as `node ./out/test/runTest.js`.
+ * never import 'vscode'. Invoked by `npm run test:ext` as `node ./out/test/runTest.js`, and by
+ * `npm run test:ext:floor` with `--floor`.
  *
  * runTests() downloads a VS Code build into ./.vscode-test on first use, launches an
  * Extension Development Host with this extension loaded, and runs the suite found at
  * extensionTestsPath. It resolves 0 on success and REJECTS with TestRunFailedError
  * when VS Code exits non-zero (a failing or crashing test).
  */
-import * as crypto from 'crypto';
+import { readFileSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { runTests } from '@vscode/test-electron';
+import { expectedVersionEnv, profileDir, vscodeVersion } from './vscodeVersion';
 
 async function main(): Promise<void> {
     try {
@@ -27,16 +29,25 @@ async function main(): Promise<void> {
         // "listen EINVAL". Point it at a short, per-project directory under the
         // system temp dir instead. Passing --user-data-dir also keeps the test host
         // isolated from the user's real profile; the short hash keeps concurrent
-        // runs in different worktrees from sharing a profile.
-        const projectId = crypto.createHash('sha1').update(extensionDevelopmentPath).digest('hex').slice(0, 8);
-        const userDataDir = path.join(os.tmpdir(), `vscode-test-${projectId}`);
-
-        // No `version` is passed on purpose: @vscode/test-electron picks the newest
+        // runs in different worktrees from sharing a profile — and runs of different VS Code versions
+        // (src/test/vscodeVersion.ts).
+        // By default no `version` is passed, on purpose: @vscode/test-electron picks the newest
         // stable VS Code that satisfies engines.vscode in package.json (^1.74.0),
-        // i.e. the latest stable release. Pin with `version: '1.74.0'` to test the floor.
+        // i.e. the latest stable release. With `--floor` it is the oldest version that range
+        // admits, read from package.json.
+        const version = vscodeVersion(
+            process.argv,
+            JSON.parse(readFileSync(path.resolve(extensionDevelopmentPath, 'package.json'), 'utf8')),
+        );
+        const userDataDir = profileDir(os.tmpdir(), extensionDevelopmentPath, version);
+        console.log(`[test:ext] VS Code ${version ?? 'newest stable release'}, profile ${userDataDir}`);
+
         await runTests({
             extensionDevelopmentPath,
             extensionTestsPath,
+            version,
+            // The suite refuses to pass on another VS Code version than the one asked for.
+            extensionTestsEnv: version === undefined ? undefined : { [expectedVersionEnv]: version },
             launchArgs: [`--user-data-dir=${userDataDir}`],
         });
         process.exit(0);
