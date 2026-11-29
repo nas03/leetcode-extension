@@ -174,6 +174,13 @@ the same path from `fetchProblem(id, title, slug)` on.
   `src/extension.ts` does — and read a setting that a test has just changed from a fresh object. `update()` stores a value
   of another type as written (`'true'` for a boolean), which is why that reader accepts only a boolean `true`. Not measured
   on the floor.
+- VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
+  `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing
+  stays listed regardless of what is typed only with `alwaysShow: true` (`failureRow` in `src/pickProblem.ts`) [executed
+  2026-11-29, VS Code 1.74.0 and 1.148.0]. So a spec can drive VS Code's own QuickPick (`src/test/suite/pickProblem.test.ts`):
+  write its `value` to type (that fires `onDidChangeValue`), read whether a row is listed from `activeItems` (the focused
+  row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
+  active row.
 - `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
   shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
   Contributing section must link `BACKLOG.md`, every piece of an error message its Troubleshooting table names must

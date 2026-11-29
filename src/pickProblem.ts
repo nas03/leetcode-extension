@@ -50,6 +50,15 @@ function isProblemRow(item: vscode.QuickPickItem | undefined): item is ProblemRo
 }
 
 /**
+ * The row a failed search leaves in the list: its label says that this is no problem, and under it stands the
+ * cause. One failure is one row, not one toast per search. `alwaysShow` keeps the row listed whatever is typed
+ * (VS Code hides the rows that do not match what is typed), and as it is no `ProblemRow`, Enter on it fetches nothing.
+ */
+function failureRow(cause: string): vscode.QuickPickItem {
+  return { label: 'Search error', detail: cause, alwaysShow: true };
+}
+
+/**
  * A problem as a row of the list. The number is padded with zeros so that an alphabetical sort is a numerical
  * sort too: "0001. Two Sum", "0010. Regular Expression Matching".
  */
@@ -67,9 +76,10 @@ function toRow(problem: LeetCodeProblemInfo): ProblemRow {
 /**
  * Runs the command with `crawler`: shows the list, searches once the user stops typing, and, when they pick a
  * problem, fetches it and inserts it at the top of the active file (`fetchAndInsert`). Resolves once the list is
- * closed and, when a problem was picked, its fetch and insert are done. `deps` replaces the list, the delay and
- * what the command shows (they default to VS Code's own), so that a test can drive the command and read what it
- * would have shown.
+ * closed and, when a problem was picked, its fetch and insert are done. A search that fails leaves one row in the
+ * list that says the cause (`failureRow`); nothing pops up. `deps` replaces the list, the delay and what the
+ * command shows (they default to VS Code's own), so that a test can drive the command and read what it would have
+ * shown.
  */
 export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProblemDeps = {}): Promise<void> {
   const { createQuickPick = quickPickOfVSCode, searchDelay = 300 } = deps;
@@ -105,8 +115,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
         }
       } catch (error) {
         if (search === latestSearch) {
-          showErrorMessage(`Search error: ${error instanceof Error ? error.message : String(error)}`);
-          quickPick.items = [];
+          quickPick.items = [failureRow(error instanceof Error ? error.message : String(error))];
         }
       } finally {
         if (search === latestSearch) {

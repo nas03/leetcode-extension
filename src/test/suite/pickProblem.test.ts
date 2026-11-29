@@ -2,7 +2,8 @@
  * Drives "Fetch LeetCode Problem" inside VS Code through its seam, `pickAndFetchProblem`: with a list of the test's
  * own instead of the QuickPick — typed into, picked from and closed by the test — and a crawler whose search waits for
  * the test. The insert runs on a real document. Nothing here reaches LeetCode or waits for user input
- * (CLAUDE.md, "UI seam"); the messages are recorded, not shown.
+ * (CLAUDE.md, "UI seam"); the messages are recorded, not shown. The last group runs the command on VS Code's own
+ * QuickPick, for what only the real list can show.
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
@@ -18,6 +19,10 @@ const pascalsTriangle: LeetCodeProblemInfo = { questionId: '118', title: "Pascal
 /** The rows the command makes of them. */
 const twoSumRow = { label: '0001. Two Sum', description: 'Difficulty: Easy', detail: 'two-sum', problemNumber: 1, problemName: 'Two Sum', titleSlug: 'two-sum' };
 const pascalsTriangleRow = { label: "0118. Pascal's Triangle", description: 'Difficulty: Easy', detail: 'pascals-triangle', problemNumber: 118, problemName: "Pascal's Triangle", titleSlug: 'pascals-triangle' };
+
+/** What a search rejects with when LeetCode cannot be reached: the message, and the row the command makes of it. */
+const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
+const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow: true };
 
 /** A problem as `fetchProblem` resolves with it. */
 const pascalsTriangleProblem: LeetCodeProblem = {
@@ -108,8 +113,8 @@ function crawlerAskedBy(asked: Asked[], fetched: [number, string, string | undef
     };
 }
 
-/** `deps` on the test's own list: no delay, and the messages recorded in `shown`. */
-function onList(list: FakeList, shown: string[]): PickProblemDeps {
+/** `deps` on the list given — the test's own or VS Code's: no delay, and the messages recorded in `shown`. */
+function onList(list: ProblemList, shown: string[]): PickProblemDeps {
     return {
         createQuickPick: () => list,
         searchDelay: 0,
@@ -237,10 +242,11 @@ suite('Fetch LeetCode Problem', () => {
         const shown: string[] = [];
         const { run } = await twoSearches(list, asked, shown);
 
-        asked[0].reject(new LeetCodeError('network', 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.'));
+        asked[0].reject(new LeetCodeError('network', unreachable));
         await pause(20);
 
         assert.deepStrictEqual(shown, []);
+        assert.deepStrictEqual(list.items, [], 'the earlier failure leaves no row either');
         assert.strictEqual(list.busy, true, 'the newer search is still on its way');
 
         asked[1].resolve([pascalsTriangle]);
@@ -287,14 +293,15 @@ suite('Fetch LeetCode Problem', () => {
         assert.strictEqual(asked.length, 0);
     });
 
-    // How the latest search reports a failure: the rows that were on screen go, and one toast names its cause (P0-9b
-    // changes this form). The list starts empty, so a row is put on screen first: clearing it can then be seen
+    // How the latest search reports a failure (P0-9b): the rows that were on screen make way for one row that says
+    // the cause, and no message is shown. The list starts empty, so a row is put on screen first: that it goes can
+    // then be seen
     for (const [rejection, cause] of [
-        [new LeetCodeError('network', 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.'), 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.'],
+        [new LeetCodeError('network', unreachable), unreachable],
         // A rejection that is not an Error: the crawler never makes one
         ['LeetCode is down', 'LeetCode is down'],
     ] as const) {
-        test(`a failed search empties the list and shows "Search error: <cause>" once: ${cause}`, async () => {
+        test(`a failed search replaces the rows with one that says the cause, and shows no message: ${cause}`, async () => {
             const list = new FakeList();
             const asked: Asked[] = [];
             const shown: string[] = [];
@@ -309,12 +316,84 @@ suite('Fetch LeetCode Problem', () => {
             asked[1].reject(rejection);
             await until(() => !list.busy, 'the list stops waiting');
 
-            assert.deepStrictEqual(list.items, []);
-            assert.deepStrictEqual(shown, [`Search error: ${cause}`]);
+            assert.deepStrictEqual(list.items, [{ label: 'Search error', detail: cause, alwaysShow: true }]);
+            assert.deepStrictEqual(shown, []);
             list.escape();
             await run;
         });
     }
+
+    /**
+     * Runs the command on the test's list and types a search LeetCode cannot be reached for. Resolves once the row
+     * of that failure is in the list; `fetched` records what a pick would fetch.
+     */
+    async function failedSearchOnList(fetched: [number, string, string | undefined][] = []): Promise<{ list: FakeList; asked: Asked[]; shown: string[]; run: Promise<void> }> {
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(list, shown));
+        list.type('pasc');
+        await until(() => asked.length === 1, 'the search is asked');
+        asked[0].reject(new LeetCodeError('network', unreachable));
+        await until(() => !list.busy, 'the list stops waiting');
+        return { list, asked, shown, run };
+    }
+
+    test('the row of a failed search stays while a newer search is on its way, and that search replaces it', async () => {
+        const { list, asked, shown, run } = await failedSearchOnList();
+
+        list.type('two');
+        await until(() => asked.length === 2, 'the second search is asked');
+        assert.strictEqual(list.busy, true, 'the newer search is on its way');
+        assert.deepStrictEqual(list.items, [unreachableRow], 'the row stays meanwhile');
+
+        asked[1].resolve([twoSum]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(list.items, [twoSumRow]);
+        assert.deepStrictEqual(shown, []);
+        list.escape();
+        await run;
+    });
+
+    test('a newer search that fails too replaces the row, and neither failure shows a message', async () => {
+        const { list, asked, shown, run } = await failedSearchOnList();
+        const rateLimited = 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.';
+
+        list.type('two');
+        await until(() => asked.length === 2, 'the second search is asked');
+        asked[1].reject(new LeetCodeError('rate-limited', rateLimited));
+        await until(() => !list.busy, 'the list stops waiting');
+
+        assert.deepStrictEqual(list.items, [{ label: 'Search error', detail: rateLimited, alwaysShow: true }]);
+        assert.deepStrictEqual(shown, []);
+        list.escape();
+        await run;
+    });
+
+    test('an empty input removes the row', async () => {
+        const { list, shown, run } = await failedSearchOnList();
+        assert.deepStrictEqual(list.items, [unreachableRow]);
+
+        list.type('   ');
+
+        assert.deepStrictEqual(list.items, []);
+        assert.strictEqual(list.busy, false);
+        assert.deepStrictEqual(shown, []);
+        list.escape();
+        await run;
+    });
+
+    test('the row is never picked: Enter on it fetches nothing and closes the list', async () => {
+        const fetched: [number, string, string | undefined][] = [];
+        const { list, shown, run } = await failedSearchOnList(fetched);
+
+        list.pick(list.items[0]);
+        await run;
+
+        assert.deepStrictEqual(fetched, []);
+        assert.deepStrictEqual(shown, []);
+        assert.strictEqual(list.disposed, 1);
+    });
 
     test('the answer to a search still on its way when the list closes is dropped', async () => {
         const list = new FakeList();
@@ -344,7 +423,7 @@ suite('Fetch LeetCode Problem', () => {
         list.escape();
         await run;
 
-        asked[0].reject(new LeetCodeError('network', 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.'));
+        asked[0].reject(new LeetCodeError('network', unreachable));
         await pause(20);
 
         assert.strictEqual(list.disposed, 1);
@@ -437,5 +516,72 @@ suite('Fetch LeetCode Problem', () => {
 
         assert.deepStrictEqual(again.items, [pascalsTriangleRow]);
         assert.strictEqual(requests.length, 1);
+    });
+});
+
+/**
+ * VS Code's own QuickPick instead of the test's list, for what only the real one can show: it hides the rows that do
+ * not match what is typed. A value is typed by writing the QuickPick's `value`, which fires `onDidChangeValue` as a
+ * keystroke does, and `activeItems` — the focused row, in a list of one row — says whether the row is listed
+ * (measured in VS Code 1.74.0 and 1.148.0).
+ */
+suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
+    // A failed test can leave the list open: the workbench's own close ends the command then
+    teardown(() => vscode.commands.executeCommand('workbench.action.closeQuickOpen'));
+
+    /** Runs the command on a real QuickPick and types a search LeetCode cannot be reached for. Resolves once the list stops waiting. */
+    async function failedSearchOnQuickPick(fetched: [number, string, string | undefined][]):
+        Promise<{ pick: vscode.QuickPick<vscode.QuickPickItem>; asked: Asked[]; shown: string[]; run: Promise<void> }> {
+        const pick = vscode.window.createQuickPick();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(pick, shown));
+        pick.value = 'pasc';
+        await until(() => asked.length === 1, 'the search is asked');
+        asked[0].reject(new LeetCodeError('network', unreachable));
+        await until(() => !pick.busy, 'the list stops waiting');
+        return { pick, asked, shown, run };
+    }
+
+    test('the row of a failed search is listed and stays listed whatever is typed; no message is shown', async () => {
+        // The row itself is the one the specs above state; here only the real list's filtering is in question
+        const { pick, asked, shown, run } = await failedSearchOnQuickPick([]);
+        assert.deepStrictEqual(shown, []);
+
+        // 'pasc' matches nothing in the row, and it is listed all the same
+        await until(() => pick.activeItems.length === 1, 'the row is listed');
+        assert.deepStrictEqual(pick.activeItems, [unreachableRow]);
+
+        // Another value the row does not match: VS Code hides rows that do not match what is typed
+        pick.value = 'zzzz';
+        await until(() => asked.length === 2, 'the newer search is asked');
+        // VS Code filters on its own time, and `activeItems` is read after it could
+        await pause(200);
+        assert.deepStrictEqual(pick.activeItems, [unreachableRow], 'the row is still listed');
+        assert.deepStrictEqual(shown, []);
+
+        pick.hide();
+        await run;
+    });
+
+    test('Enter on the row fetches nothing and closes the list', async () => {
+        const fetched: [number, string, string | undefined][] = [];
+        const { pick, shown, run } = await failedSearchOnQuickPick(fetched);
+        // What the list was accepted with: read in the event, before the command disposes the list
+        let accepted: readonly vscode.QuickPickItem[] = [];
+        pick.onDidAccept(() => { accepted = pick.selectedItems; });
+
+        let returned = false;
+        let rejected = false;
+        run.then(() => { returned = true; }, () => { rejected = true; returned = true; });
+        // The workbench's own Enter. It is no command of the extension API, as the close the activation spec of
+        // extension.test.ts relies on is not
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+
+        await until(() => returned, 'the command returns once the row is accepted');
+        assert.deepStrictEqual(accepted, [unreachableRow], 'the list was accepted on the row, not closed');
+        assert.strictEqual(rejected, false, 'the command did not reject');
+        assert.deepStrictEqual(fetched, []);
+        assert.deepStrictEqual(shown, []);
     });
 });

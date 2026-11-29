@@ -531,7 +531,8 @@ elsewhere — noted under P0-9, which reworks that code; a reader that throws is
 `S` was the estimate; the item is
 `M` now. Size: raw 504 changed lines (474 added + 30 deleted), of which code, manifest and tests 395; the measure of rule 8
 is still "needs human" (see P0-4a) (2026-11-29).
-**Needs human (now):** a VS Code 1.74.0 test instance is probably still running, and it blocks this worktree's floor run:
+**Needs human (ended; see the end of this paragraph):** a VS Code 1.74.0 test instance was probably still running, and it
+blocked this worktree's floor run:
 `npm run test:ext:floor` failed five times within twelve minutes with "Running extension tests from the command line is
 currently only supported if no other instance of Code is running". Cause: right after the passing floor run above, the
 loop piped another one through `head`, which CLAUDE.md's Gotchas forbid — `head` exited first, the launcher died, and its
@@ -540,7 +541,10 @@ VS Code stayed behind (INFRA-10's failure mode; inferred, not seen — `ps` is d
 `npm run test:ext` is not affected (it uses another profile). The loop cannot end the instance; until it is ended, a floor
 run from this worktree fails. So the lines the review added to the suite ran on the newest VS Code only, and the two facts
 they rest on were not measured on 1.74.0: that `update()` writes a value of another type into the user settings, and what
-`get` answers there on an object obtained before a change. Delete this paragraph once the instance is ended.
+`get` answers there on an object obtained before a change.
+**Ended [executed 2026-11-29, P0-9b]:** `npm run test:ext:floor` passes from this worktree again, so both specs ran
+on 1.74.0. The first of the two facts is measured there now, as the passing spec asserts it; the second is still measured
+on 1.148.0 only.
 
 <!-- P0-9 was split in place on 2026-11-29 into three ordered slices: 9a (the command through a seam), then 9b (a failed -->
 <!-- search in the list), then 9c (the editor up front, a rejected edit). -->
@@ -581,7 +585,7 @@ or closing the list makes each search on its way stale and cancels a search stil
 move: clearing the input ends the wait (before, `busy` stayed on until the next search was answered: cleared before the
 delay was over, no search was on its way to end it); the search's `catch` is
 typed, so `npm run lint` has no warning left; a rejection that is not an `Error` reads `Search error: <its text>`
-(before, `undefined`; the crawler never makes one). Decision: the seam takes the crawler, as `fetchDailyProblem` does,
+(before, `undefined`; the crawler never makes one; since P0-9b that text is the `detail` of the row). Decision: the seam takes the crawler, as `fetchDailyProblem` does,
 so the adapter to `crawler.fetchProblem` stands inside it, where a spec reaches it. `ProblemList.placeholder` is
 `string | undefined`, as VS Code declares it, and `quickPickOfVSCode` is declared to return `ProblemList`, which makes
 the compiler check that VS Code's QuickPick is one: [executed] written inline as a destructuring default it was not
@@ -590,12 +594,12 @@ checked — `placeholder: string` compiled — and with the named function that 
 the rows; 300 ms after the last keystroke, for the last value; a late answer neither replaces the newer rows nor ends
 the wait; a failure of an earlier search is not shown once a newer one was typed, nor does it end the wait; an empty
 input; the list closed before the search starts; a late answer and a late failure after the close; the latest failure
-(the row that was on screen goes, and one toast `Search error: <cause>`, for a `LeetCodeError` and for a string); a
+(the row that was on screen goes, and one toast `Search error: <cause>`, for a `LeetCodeError` and for a string; the toast is a row since P0-9b); a
 pick fetches by number, title and slug and inserts; nothing fetched after Escape, nor after Enter on an empty list; the
 real crawler on a fake transport asks LeetCode once for the same search in two runs. [executed] Mutations, each red
 where expected: the token check removed from the rows (4 specs), from `finally` (1), from the `catch` (2: a failure of
 an earlier search after a newer one was typed, and one after the close), and the bump after the close (2); the list not
-emptied on a failed search (2); the failure reporting removed (2); no `busy = false` on an empty input (1); no
+emptied on a failed search (2); the failure reporting removed (2; the row of P0-9b replaced both); no `busy = false` on an empty input (1); no
 `clearTimeout` after the close (1); the slug dropped from the fetch (1); the default delay 0 (1); the debounce reset
 removed (1); `matchOnDescription` not set (1); the number not padded (4); in `src/extension.ts` a second crawler and a
 commented-out registration (the spec in `src/test/unit/settings.test.ts`, 1 each). `npm run check` exit 0 (0 errors /
@@ -603,9 +607,10 @@ commented-out registration (the spec in `src/test/unit/settings.test.ts`, 1 each
 `out/pickProblem.js`) + the axios tree, no test file (2026-11-29).
 **Not verified:** `npm run test:ext:floor` could not run — the leftover VS Code 1.74.0 instance still blocks it (P0-8b,
 needs human) — so nothing here ran on the floor. With the real QuickPick only the hide path runs (the activation spec
-of `src/test/suite/extension.test.ts`): Enter on a row and the keystrokes are exercised on the fake list only. The
-extension API has no accept for a QuickPick; its `value` can be written, but whether that fires `onDidChangeValue` is
-neither said by the declarations nor tried. Seen once in about 35 runs, not in the 8 after it: a run that began right
+of `src/test/suite/extension.test.ts`): Enter on a problem row and the keystrokes are exercised on the fake list only;
+typing into the list, by writing its `value`, and Enter on the row of a failed search run on the real one since P0-9b (P2-25).
+The extension API has no accept for a QuickPick. [executed 2026-11-29, P0-9b] Writing its `value` fires `onDidChangeValue`
+in VS Code 1.74.0 and 1.148.0, and the floor run passes from this worktree again: these 15 specs ran on 1.74.0. Seen once
 after another had ended exited 1, and its output was cut — not the leftover-instance gotcha, since the runs after it
 passed.
 **Review (loop-reviewer): CHANGES_REQUIRED, fixed.** Must-fix: the failure of the *latest* search — the toast and the
@@ -626,7 +631,7 @@ bookkeeping about 170, most of it in this file. The measure of rule 8 is still "
 move counts twice, and a seam that had no spec needed fifteen. A further split would be the move first, with the stale
 answers pinned as quirks and flipped after — more lines, not fewer.
 
-### [ ] P0-9b · A failed search is shown in the list, not as one toast per search `S`
+### [x] P0-9b · A failed search is shown in the list, not as one toast per search `M`
 **Why:** Second slice. Since P0-4c a failed search rejects, so being offline gives one error toast per debounced search
 (`Search error: …`, raised in `pickAndFetchProblem` since P0-9a), and the list is emptied beside each toast.
 **Done when:** the latest failed search leaves the list with one row that says the cause and shows no toast; the row stays
@@ -644,6 +649,44 @@ measure on a real QuickPick: that, and a label that contains the typed text. So 
 `createQuickPick: () => (pick = vscode.window.createQuickPick())`. A QuickPick's `value` can be written, but whether
 that fires `onDidChangeValue` is not said: try it in a throwaway spec before building on it. `activeItems` is the
 focused row — none or one in a single-choice list — so with a list of one row it says whether that row is listed.
+
+**Done:** this commit — the latest failed search leaves the list with one row, `failureRow` in `src/pickProblem.ts`: label
+`Search error`, the cause as its `detail`, `alwaysShow: true`. No toast is shown, and the failure of a search that is no longer
+the latest still reaches nothing. The row stays while a newer search is on its way, and goes when that search is answered (with
+rows, or with its own failure) or the input is emptied; as it is no `ProblemRow`, Enter on it closes the list and fetches
+nothing. The mechanism was measured before building, in a throwaway spec that is gone, on VS Code 1.148.0 and on 1.74.0: a row
+with `alwaysShow: true` stays the active row once a value its label does not match is typed, where the same row without
+`alwaysShow` is hidden (`activeItems` is empty); writing a QuickPick's `value` fires `onDidChangeValue` (the `type` command does
+not reach the list); `workbench.action.acceptSelectedQuickOpenItem` fires `onDidAccept`, and `selectedItems` is then the active
+row. The Notes' other candidate, `matchOnLabel`, is not in the declarations of the floor. Decision: the cause is the row's
+`detail` under a short label, not one long label — a label is one line and a detail has a line to itself; whether that is enough
+for the longest causes is P2-22 (needs human). Specs, all in `src/test/suite/pickProblem.test.ts`: the two "a failed search
+empties the list …" rows are flipped; they state the row and that no message is shown (a `LeetCodeError`, and a string); one
+assertion is added to "a failure of an earlier search …" (no row either); 4 rows on the test's list: the row stays while a
+newer search is on its way, and that search replaces it; a newer search that fails too replaces the row; an empty input
+removes it; Enter on it fetches nothing and closes the list; 2 on VS Code's own QuickPick, the first specs that type into the
+real list: the row is listed although 'pasc' matches nothing in it, and still listed after 'zzzz' is typed, a newer search
+being on its way; Enter on it, by the workbench's command, fetches nothing. [executed] Mutations, each red where expected, on
+1.148.0: `alwaysShow: false` (6: on the real list "the row is listed: not within 2 s", 5 more on the row's shape); the toast
+kept beside the row (8, each on the message shown); the check for the latest search dropped from the `catch` (2: a failure of
+an earlier search, and one after the close, now put a row in the list); any row taken for a problem (2: a fetch of three
+`undefined`s); no row on a failure and an empty input that keeps the list, run together (6); the latter alone (1); in the spec
+itself the workbench's close where it presses Enter (1). On 1.74.0: `alwaysShow: false` (the same 6). `npm run check` exit 0
+(0 errors / 0 warnings, 412/412), `npm run test:ext` 34/34 on VS Code
+1.148.0, `npm run test:ext:floor` 34/34 on VS Code 1.74.0 — the leftover instance is gone (P0-8b) —, `npx vsce ls` unchanged.
+README: Troubleshooting, "Network errors" and "Search Examples" say the row; CHANGELOG: the bullet of P0-4c names the row where
+it named the toast; also a comment in `src/test/unit/leetcodeCrawler.network.test.ts` that named the toast, and CLAUDE.md: the
+gotcha of the real QuickPick. `S` was the estimate; `M` by the count. Size: raw 307 changed lines, of which code and tests 189;
+the rest is bookkeeping (93 of it in this file).
+**Review (loop-reviewer): APPROVE, no must-fix; its should-fix findings are taken.** The spec "Enter on the row …" also passed
+when the list was merely closed, since the command returns then as well: it now records what the list was accepted with
+(`selectedItems`, read in the event, before the command disposes the list) and that the command did not reject; with the
+workbench's close in place of Enter it is red. Also taken: CLAUDE.md's gotcha says "regardless of what is typed" and names the
+two `matchOn*` flags, and no longer claims what only the throwaway spec saw (the `type` command); README's "Search Examples"
+names the row as the one that stays; P0-9a's "Not verified" and the toast form in its record point here; a spec spells the
+cause through the constant. It re-ran `npm run check`, `npm run test:ext` and `npx vsce ls` itself. Its follow-ups: P2-22,
+P2-23 and P2-25 (Escape leaves nothing of a failure: that question is P2-22's, for a human). No second pass: the logic did not
+change after the review, only that spec and the docs.
 
 ### [ ] P0-9c · The editor up front; a rejected edit is reported `S`
 **Why:** Third slice. `fetchAndInsert` reads `activeTextEditor` after the fetch (`src/fetchAndInsert.ts`), so after the
@@ -1423,6 +1466,38 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-22 · The row of a failed search: can the whole cause be read? `S`
+**Why:** Since P0-9b a failed search leaves one row, label `Search error` with the cause as its `detail`, that stays whatever
+is typed and goes with the list when Escape closes it (before P0-9b a toast outlived the list; up to 1.0.4 the list was
+simply empty). Whether VS Code shows a long cause whole (the GraphQL message runs past 100 characters) or cuts it off at the
+edge of the list cannot be measured from the extension host, which has no access to the workbench's DOM.
+**Done when:** a human has looked at the list on a narrow and on a wide window with the longest of the search errors (such as
+`LeetCode's answer to the search has an unexpected shape …`, forced through a fake transport in the Extension Development
+Host), has recorded here what is visible, and has said whether a failed search must leave something to read once the list
+is closed. If a cause is cut off, or must outlive the list, a follow-up item says how the row changes (a shorter detail, the
+whole message on demand, or a record elsewhere).
+**Notes:** needs human. The choice of `detail` over one long label was made for the same reason (P0-9b) and is unverified.
+
+### [ ] P2-23 · Text from LeetCode's answer is shown as it came, where VS Code may read `$(name)` as an icon `S`
+**Why:** The row of a failed search (`detail`, P0-9b) carries text that LeetCode's answer or the HTTP client supplied
+verbatim: `LeetCode said: …` (`src/leetcodeApi.ts`, a GraphQL error message) and the detail of a network failure (axios).
+A QuickPick reads `$(name)` in an item's label as a theme icon; whether it does the same in a `detail` is not measured. The
+same text went into a toast before P0-9b, which may read it the same way.
+**Done when:** measured on a real QuickPick, on 1.74.0 and on the newest, what a `detail` of `$(error) x`, `$(no-such-icon) x`
+and `$(x` shows; if an icon is read or text is dropped, the row shows the text with `$(` made harmless, and a spec states it
+for the messages that interpolate foreign text.
+**Notes:** From the review of P0-9b. Text without `$(` must come out as it is.
+
+### [ ] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
+**Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
+row, `workbench.action.acceptSelectedQuickOpenItem` to press Enter) and used it for the row of a failed search only. That
+Enter on a *problem* row hands the seam that row's number, title and slug is still exercised on the test's list alone (P0-9a,
+"Not verified").
+**Done when:** a spec on VS Code's own QuickPick types a search, gets a row, presses Enter through the workbench's command
+and asserts the arguments of the fetch and the inserted document; `npm run test:ext` and `npm run test:ext:floor` exit 0;
+P0-9a's "Not verified" says what remains.
+**Notes:** From the review of P0-9b. The spec needs an open editor to insert into; the suite's `teardown` closes the editors.
 
 ### [ ] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
 **Why:** Found while doing P0-4d. Two messages in `src/leetcodeApi.ts` still say "This is usually temporary" without a capture

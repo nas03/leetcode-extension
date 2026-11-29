@@ -92,7 +92,7 @@ add the line for your platform (only the Mac line was measured):
 | `841. Keys` | Of the problems LeetCode's search finds for "Keys", those whose number starts with 841; when there are none, the problems it found for "Keys", whatever their number |
 
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
-what you typed.
+what you typed. The row of a failed search is the exception: it stays whatever you type (see "Troubleshooting").
 
 ### Daily Challenge
 
@@ -277,9 +277,12 @@ dependencies; a maintainer reviews and merges them.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched, or a search shows "Search error: …"</strong></summary>
+<summary><strong>A problem cannot be fetched, or a search fails with "Search error"</strong></summary>
 
-The error message names the cause. A failed search reports it too, instead of showing an empty list as if nothing matched:
+The error message names the cause. A failed search reports it too, in the list itself: one row labelled `Search error`
+with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
+it, and nothing pops up. The row is not a problem: pressing Enter on it closes the list and fetches nothing. Before, a
+failed search left the list empty, as if nothing matched:
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|
@@ -312,7 +315,8 @@ The error message names the cause. A failed search reports it too, instead of sh
 - Check your internet connection
 - LeetCode API may be temporarily unavailable
 - Try again in a few minutes
-- A search that fails reports the cause (`Search error: Could not reach LeetCode …`) instead of only showing no problems
+- A search that fails reports the cause as a row in the list (`Search error`, with `Could not reach LeetCode …` under
+  it) instead of only showing no problems
 
 </details>
 

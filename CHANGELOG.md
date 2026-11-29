@@ -101,8 +101,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   rate-limited or refused the request, or LeetCode's API answered with an error or in an unknown shape.
   See "Troubleshooting" in the README.
 - A failed search no longer looks like "no matches". When LeetCode cannot be reached, rate-limits the
-  request or answers with an error, the search now reports the cause (`Search error: …`, see
-  "Troubleshooting" in the README) instead of showing an empty list. A failed search is no longer
+  request or answers with an error, the list shows one row, labelled `Search error`, with the cause under it, instead of
+  showing an empty list. The row stays there while you type, until an empty input or the result of a newer search
+  replaces it; nothing pops up, and pressing Enter on it closes the list and fetches nothing (see "Troubleshooting" in
+  the README). A failed search is no longer
   remembered for 5 minutes: before, a search by problem number kept an empty or partial list after a
   failure, and a search by title kept an empty list after an answer without the problem list. A
   search by problem number that fails part-way through now reports the failure instead of listing
