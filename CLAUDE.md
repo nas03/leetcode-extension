@@ -24,7 +24,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 | `npm run package` | Build a `.vsix` locally (allowed). `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
 | `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reads from VS Code's own keybinding log what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. It exits 1 when a check fails, controls included — e.g. when VS Code binds a chord's first key itself, when a chord does not run its command, or when, with the extension, `cmd+d` / `ctrl+d` is no longer Add Selection To Next Find Match. Not part of `npm run check`. |
-| `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally. |
+| `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`; caches `.vscode-test/`; a job gives up after 30 minutes, and a newer push to the same ref cancels the run in progress. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally, and every workflow file for a job timeout and for the npm scripts it calls. |
 
 ## Layout
 

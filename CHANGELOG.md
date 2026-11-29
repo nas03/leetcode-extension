@@ -60,6 +60,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   It leaves the runtime dependency `axios` alone, and what `npm run check` pins: `@types/vscode` (it follows the oldest
   VS Code the extension supports) and the major versions of mocha. A human reviews and merges the pull requests. A unit
   test checks the file, because Dependabot runs on GitHub only. No change to the extension's behaviour.
+- CI hardening (`.github/workflows/ci.yml`): a job gives up after 30 minutes instead of GitHub's default of six hours, and a newer
+  push to the same branch, tag or pull request cancels the run still in progress instead of letting it run to its end. The unit test
+  of the workflow now also reads every workflow file: each job that runs steps declares a timeout, and the npm scripts it calls exist.
+  No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was

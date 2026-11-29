@@ -1081,7 +1081,7 @@ rule); whether ignoring `axios` keeps Dependabot from bumping its own dependenci
 only" is what the file says of the names under `dependencies`, no more (INFRA-11); and whether version updates are switched on
 for this repository at all.
 
-### [ ] P2-7 · CI hardening: job timeout and concurrency `S`
+### [x] P2-7 · CI hardening: job timeout and concurrency `M`
 **Why:** Review finding on P0-3. A hung VS Code download or launch burns GitHub's 360-minute job default, and pushes in
 quick succession queue runs that cancel nothing.
 **Done when:** the `ci` job has `timeout-minutes` (about 30) and a `concurrency` group keyed on the ref with
@@ -1093,6 +1093,49 @@ test now opens and closes a QuickPick (budgets of 3 s + 5 s inside mocha's 10 s)
 before raising any timeout.
 From the review of P2-6: `src/test/unit/ciWorkflow.test.ts` reads `ci.yml` by name, so a second file under `.github/workflows/`
 would be checked by none of its assertions; read every `*.yml` there, as `src/test/unit/dependabot.test.ts` does.
+**Done:** this commit — `.github/workflows/ci.yml`: the `ci` job declares `timeout-minutes: 30`, and the workflow a `concurrency`
+group, `${{ github.workflow }}-${{ github.ref }}`, with `cancel-in-progress: true`. `src/test/unit/ciWorkflow.test.ts` pins both and, as the
+review of P2-6 asked, reads every `*.yml` and `*.yaml` under `.github/workflows/` for what holds for each job there that runs steps — one
+that only calls a reusable workflow (`uses`) takes no timeout of its own. Such a job declares a
+`timeout-minutes` greater than 0 and less than GitHub's default of 360 (a longer one allows the same six hours that none does), and every
+`npm run <script>` its steps call exists in `package.json`. The five older specs keep every assertion; one now takes its list of scripts from
+`npmScripts`, which the rule for every job shares. [executed] a throwaway spec (gone) wrote `.yml`, `.yaml` and `.txt` files into a temporary
+folder and saw the reader return the first two. 3 specs were red against the workflow at HEAD; the fourth, the scripts of every job, passes
+before and after. Mutations of `ci.yml`, each red where expected: no `timeout-minutes` (2 specs, run again after the review moved the rule into
+`expectBoundedTimeout`: `ci.yml: ci: expected { …(4) } to have property "timeout-minutes"`), `360` (2), no `concurrency` block (1),
+`cancel-in-progress: false` (1), a group without the ref (1), `npm run chek` (3: the two older specs that name the gate's scripts, and the new
+one). Decisions: (1) `concurrency` stands at the workflow level, not on the job as "Done when" reads it: with one job it makes the same runs
+cancel, and whether the two jobs of the matrix would count as rivals of one another in a group on the job cannot be measured here. (2) It
+cancels on every ref, `main` included, as the item asks: after two quick pushes the newest commit's run is the one that matters. What that
+costs, from memory: a cancelled run stays cancelled, so a commit superseded on `main` keeps a cancelled check, and the run queued last is the
+one that survives — a manual dispatch on a ref shares its group with the pushes to it, and re-running an older run cancels the newer one in
+progress. (3) The concurrency rule is asserted of `ci.yml` alone, the timeout and the scripts of every file: a workflow that must run to its
+end (a release) must not cancel in progress, so that rule cannot hold for every file; a second workflow that runs for each push needs the
+group, and a spec that says so. (4) The optional part of this item is not done: INFRA-12. `npm run check` exit 0 (0 errors / 1 warning,
+373/373), `npm run test:ext` 11/11, `npx vsce ls` unchanged (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix; five should-fix, all taken.** It derived its findings by reading and re-ran `npm run check`
+(exit 0); the runs below are this iteration's. (1) The timeout rule ran for a job that only calls a reusable workflow, which — as the
+GitHub documentation is remembered, like everything here about Actions — takes no `timeout-minutes` of its own: the rule skips such a job
+now — [executed] a throwaway spec (gone) saw `expectBoundedTimeout` refuse one before
+the fix and pass it after, and still refuse a job that runs steps without a timeout or with 360. (2) "Queue" described runs that never
+queued: without a group GitHub starts a run per push, side by side — the comment, the spec's title and the CHANGELOG say what happens instead.
+(3) INFRA-12 is not in `scripts/lanes.conf`, so the loop never picks it up — under "Needs human" now. (4) The costs of decision 2 were
+missing; they are in it and under "Needs human". (5) The cache comment in `ci.yml` and the one in the spec said the post-job save "always
+happens"; both now say only what holds either way: a job that succeeded caches the build, and no existing entry skips the save.
+Size: 179 added + 22 removed — code and tests 115 + 20, the rest (64 + 2) this file, CHANGELOG.md and CLAUDE.md. `S` was the estimate; it is `M`
+now, as P0-12a and P2-6.
+**Needs human:** the workflow has never run on GitHub (P0-3), and both keys were written from memory of the workflow syntax, offline (rule 9):
+nothing here shows that GitHub accepts them or does what the comments say. To see at the first runs: (1) the run is not refused for
+`concurrency` or `timeout-minutes`; (2) two pushes to one branch within the first run's duration, or two pushes to one pull request: the
+first run ends cancelled, the second runs to its end, and a run of another branch or pull request is not cancelled — which of two pushes
+that land together counts as the newer one is the order GitHub made the runs in, so the opposite outcome once is no sign that the group is
+wrong; (3) the cancelled run saved no cache entry — `actions/cache` is remembered to save in a post step that runs only when no earlier step
+failed or was cancelled, so that a half-downloaded VS Code build is never what the next run restores through `restore-keys` (the entry saved
+last); if the log of a cancelled run shows a save while the download was still running, the save step of its own that INFRA-12 describes is
+the fix; (4) how long the job takes with and without the cache — 30 was chosen without a measurement. And still from the review of P0-12a
+(the Notes above): if the first run on Linux is cancelled at the 30 minutes, record where its time went here before raising anything.
+INFRA-12 is not in the infra line of `scripts/lanes.conf` (a guardrail, rule 7), like INFRA-7 to INFRA-11: add it there, or the loop never
+picks the item up.
 
 ---
 
@@ -1373,6 +1416,21 @@ reference at hand (the loop is offline: rule 9) settles both — whether an opti
 dependencies as such (the review proposed `allow: - dependency-type: development`, unverified: `allow` is known here only with
 `dependency-name` and `source`), and what `ignore` does to the transitive runtime tree and to security updates — and the config
 follows, with its specs.
+
+### [ ] INFRA-12 · CI's VS Code cache: a snapshot per run `M`
+**Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
+`${{ github.run_id }}`, so its primary key never hits and every job that reaches its end uploads the whole build again (the second matrix
+job's save is skipped with a warning); and a run restores the build of the run before it, which `npm run test:ext` downloads again whenever
+a newer VS Code was released.
+**Done when:** the key names the VS Code build, so that one is saved once and restored by every later run until the next release:
+`actions/cache/restore` before the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach —
+P2-7 made cancelled runs routine — keyed on the version the run resolves (`stable` was 1.148.0 on 2026-11-28), which a step has to find out
+before the restore; `src/test/unit/ciWorkflow.test.ts` follows; the job's duration before and after is recorded here (a human reads the runs
+on GitHub). Whether a job whose tests failed should still save the download is for that change to decide.
+**Notes:** Written from memory of the actions' documentation, offline (rule 9); nothing of it has run. `@vscode/test-electron` resolves
+`stable` inside `runTests`, so a version known before the tests needs either its download code called ahead of time or a request of its own;
+a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
+saves a partial build (P2-7's "Needs human"), this is the fix.
 
 ---
 
