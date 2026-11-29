@@ -3,6 +3,7 @@
 // everything the command shows: a test drives it with a list of its own and a crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
 import { fetchAndInsert, FetchAndInsertDeps, ProblemSelection } from './fetchAndInsert';
+import { pickedProblem } from './pickedProblem';
 import type { LeetCodeCrawler, LeetCodeProblemInfo } from './leetcodeCrawler';
 
 /** What the command needs of the crawler: the search, and the fetch of a picked problem. */
@@ -54,13 +55,12 @@ function isProblemRow(item: vscode.QuickPickItem | undefined): item is ProblemRo
  * sort too: "0001. Two Sum", "0010. Regular Expression Matching".
  */
 function toRow(problem: LeetCodeProblemInfo): ProblemRow {
+  // What a pick hands over is on the row (`pickedProblem`): the list resolves with it when the row is picked
   return {
+    ...pickedProblem(problem),
     label: `${problem.questionId.padStart(4, '0')}. ${problem.title}`,
     description: `Difficulty: ${problem.difficulty}`,
     detail: problem.titleSlug,
-    problemNumber: parseInt(problem.questionId),
-    problemName: problem.title,
-    titleSlug: problem.titleSlug,
   };
 }
 

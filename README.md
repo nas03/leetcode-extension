@@ -106,8 +106,9 @@ Command Palette. It inserts today's daily coding challenge at the top of the act
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for both commands |
+| `leetcode.workspaceFolder` | *(empty)* | The folder a new problem file is created in: an absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 
-The setting is read each time a problem is fetched, so a change applies to the next problem you fetch.
+`leetcode.keepExamples` is read each time a problem is fetched, so a change applies to the next problem you fetch.
 
 ## 📸 Demo
 

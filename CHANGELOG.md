@@ -15,6 +15,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the inserted docstring, as plain text. By default the examples are still removed. The setting is read each time a
   problem is fetched — by `Fetch LeetCode Problem` and by `LeetCode: Fetch Daily Problem` — so a change applies
   to the next problem you fetch.
+- **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
+  path or one inside the workspace's first folder; empty means a folder named `leetcode` there. No command reads it in
+  this state of the build: the one that creates such a file is the next change.
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`

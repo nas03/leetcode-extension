@@ -6,28 +6,22 @@
 import * as vscode from 'vscode';
 import type { ProblemSelection } from './fetchAndInsert';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
-import { createProblemFile, ProblemFileDeps, ProblemFileIdentity, solutionFolderOfSetting } from './problemFile';
+import { createProblemFile, ProblemFileDeps, solutionFolderOfSetting } from './problemFile';
 import { fileExists, writeNewFile } from './problemFileDisk';
-
-/**
- * The pick the command takes: the problem the QuickPick hands over, with LeetCode's slug that it must carry —
- * without one there is no name for its file.
- */
-type PickedProblem = ProblemSelection & ProblemFileIdentity;
 
 /**
  * What a test may replace: the folder, and what the command shows. The rest — LeetCode, the disk, the editor —
  * is the command's own. Each has a default: the folder of `leetcode.workspaceFolder` and of the workspace's folders,
  * VS Code's progress notification ("Creating the problem file...") and VS Code's two messages.
  */
-export type NewFileCommandDeps = Partial<Pick<ProblemFileDeps<PickedProblem>, 'folder' | 'withProgress' | 'showErrorMessage' | 'showInformationMessage'>>;
+export type NewFileCommandDeps = Partial<Pick<ProblemFileDeps<ProblemSelection>, 'folder' | 'withProgress' | 'showErrorMessage' | 'showInformationMessage'>>;
 
 /**
  * Put `problem` — the one the user picked — into its own file and show it, as `createProblemFile` does it: in the
  * folder that `leetcode.workspaceFolder` names (by default one named `leetcode` in the workspace's first folder),
  * written to disk without writing over anything. Whatever goes wrong, the seam's messages say.
  */
-export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProblem'>, problem: PickedProblem, deps: NewFileCommandDeps = {}): Promise<void> {
+export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProblem'>, problem: ProblemSelection, deps: NewFileCommandDeps = {}): Promise<void> {
     await createProblemFile(problem, {
         // The pick as the crawler takes it: the number, the title and LeetCode's own slug
         fetchProblem: picked => crawler.fetchProblem(picked.problemNumber, picked.problemName, picked.titleSlug),

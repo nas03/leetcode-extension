@@ -31,6 +31,8 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ```
 src/extension.ts        activate(): one crawler for both commands; keepExamples() reads `leetcode.keepExamples`
 src/pickProblem.ts      pickAndFetchProblem(crawler, deps): the list of "Fetch LeetCode Problem", then fetchAndInsert
+src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
+                        LeetCode's own slug, as the search returned it (pure; P1-9e)
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
                         The fetch is injected; progress and messages are too (they default to VS Code's)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
@@ -42,7 +44,7 @@ src/problemFileDisk.ts  fileExists / writeNewFile: the disk behind two of the se
                         failure, a new file is never written over one that is there (Node's `fs`, no `vscode`; P1-9c)
 src/newFile.ts          newProblemFile(crawler, problem, deps): what "LeetCode: New Problem File" runs on a pick —
                         createProblemFile with the setting's folder, the disk, the editor, VS Code's progress and
-                        messages; folder, progress and messages are injectable (P1-9d; no command runs it yet: P1-9e)
+                        messages; folder, progress and messages are injectable (P1-9d; no command runs it yet: P1-9f)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
                         seam), 5-min in-memory caches; `keepExamples`, a reader of `leetcode.keepExamples`
@@ -86,7 +88,7 @@ as the fetch, which asks `activeDailyCodingChallengeQuestion` which problem toda
 the same path from `fetchProblem(id, title, slug)` on.
 A problem can also go into a file of its own: `newProblemFile` (`src/newFile.ts`) → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
-the problem comes from the same `fetchProblem` path. Nothing runs it until P1-9e contributes the command and the setting.
+the problem comes from the same `fetchProblem` path. Nothing runs it until P1-9f contributes the command: the setting `leetcode.workspaceFolder` is contributed (P1-9e), and no command reads it until then.
 
 ## Conventions
 
