@@ -47,6 +47,9 @@ describe('solutionFolder', () => {
     ['/elsewhere/solutions', 'an absolute path, and no folder is open', '/elsewhere/solutions', []],
     ['/elsewhere/solutions', 'an absolute path with blanks around it', '  /elsewhere/solutions  ', ['/ws']],
     ['/ws/solutions', 'a relative path', 'solutions', ['/ws', '/other']],
+    // What the README says the setting accepts (P1-9f): `~` is a folder name like any other, and `..` leaves the first folder
+    ['/ws/~/leetcode', "a relative path that starts with `~`, which is not expanded", '~/leetcode', ['/ws']],
+    ['/x', 'a relative path with `..`, which leaves the first workspace folder', '../x', ['/ws', '/other']],
     [undefined, 'a relative path, and no folder is open', 'solutions', []],
   ];
 
@@ -98,6 +101,9 @@ const problem: LeetCodeProblem = {
   difficulty: 'Easy',
   codeSnippet: 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        ',
   problemNumber: 118,
+  // Not shown until BACKLOG P1-10b: the two are on the problem since P1-10a
+  topics: ['Array', 'Dynamic Programming'],
+  url: 'https://leetcode.com/problems/pascals-triangle/',
 };
 
 /** POSIX paths: the specs run on macOS and Linux. */

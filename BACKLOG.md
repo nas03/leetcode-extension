@@ -741,7 +741,8 @@ a product choice in (1): the list can no longer be browsed without a file open, 
 For the integrator: features' new-file command (P1-9d, P1-9e) has a seam of its own and does not call `fetchAndInsert`. Should it
 share the list of `pickAndFetchProblem`, it inherits (1): without an editor the pick ends before the list opens, which a command that
 writes a new file does not need. P1-9e's Notes say `readme.test.ts` should read `src/problemFile.ts` too — the list has three
-modules now.
+modules now. Settled in P1-9f: the list is `pickProblem`, a seam of its own, which the new-file command runs without an editor,
+and `readme.test.ts` reads `src/problemFile.ts`.
 
 <!-- P0-10 was split in place on 2026-11-29 into six ordered slices: 10a (the search over a list, pure, and the parser), -->
 <!-- 10b (the full list, in pages), 10c (kept in `globalState`, refreshed once a day), 10d (a number search over that list), -->
@@ -1494,7 +1495,7 @@ sentence is that no command does. Its follow-ups are P1-9f's: the README row and
 file that no command creates until then, and the floor run is to repeat P1-9e's list. After (1) the gate ran again: `npm run check`
 exit 0 (426/426), `npm run test:ext` 37/37, `npx vsce ls` unchanged; the whole is then 282 raw changed lines (235 + 47).
 
-### [ ] P1-9f · The command `LeetCode: New Problem File` and the docs `M`
+### [x] P1-9f · The command `LeetCode: New Problem File` and the docs `M`
 **Why:** Sixth slice. The setting is contributed (P1-9e) and no command reads it: none runs P1-9d's function, and the README
 documents neither the command nor what the setting accepts. P1-9e's Done line has the measurements on the setting; the Notes
 below were written for both slices, and P1-9e has done what in them concerns the setting.
@@ -1542,12 +1543,205 @@ For its README rows, from the review of P1-9c: two rare failures read badly as t
 announced as "already exists: it was opened, not changed." and then fails in the editor (P2-33); a folder that cannot be created
 is reported in Node's words, `Error: EEXIST: file already exists, mkdir '…'` — true, and easy to mistake for the problem file.
 
-### [ ] P1-10 · Problem metadata header + utilities `S`
-**Why:** The API exposes `difficulty`, `topicTags`, `hints`, `similarQuestions`, `stats` (acceptance) and the problem URL.
-**Done when:** the inserted header shows id, title, difficulty, tags and the URL (setting to turn it off); commands
-`LeetCode: Open Problem in Browser` (uses the header URL / last fetched problem, `vscode.env.openExternal`),
-`LeetCode: Show Hints` (QuickPick/markdown preview of hints, revealed one at a time) and
-`LeetCode: Copy Problem Link`. Fields verified against `handoff/repro/api-probe/` or a fixture; tests with a fake transport.
+**Done:** this commit — built in one session. `leetcode.newProblemFile` ("LeetCode: New Problem File") is contributed in `package.json`
+and registered by `activate` through `registerNewProblemFile`, the third user of the one crawler. Decision: the list is a seam of
+its own now, `pickProblem(crawler, deps)` (`src/pickProblem.ts`) — the QuickPick, the search after the pause, and the pick, which
+resolves with `pickedProblem`'s number, title and slug, or with undefined when the list closes without one —, and
+`pickAndFetchProblem` reads the editor first and calls it: the no-editor bail-out stays on the fetch command's side (P0-9c's note
+for the integrator), where a hook inside `pickAndFetchProblem` would have had to switch it off for the other command. The command
+is `pickAndNewProblemFile(crawler, deps)` (`src/newFile.ts`): `pickProblem`, then `newProblemFile` with the pick as it is and with
+the progress and the two messages; no editor is read, before the list or after the pick. `deps` (`PickNewFileDeps`) replaces the
+list, the delay, the progress and the messages, never the folder: the command reads the setting itself. Specs: 1 in the new
+`src/test/unit/newFile.test.ts` (the title is contributed under the id `src/newFile.ts` registers, which `extension.ts` registers,
+as a statement); a third suite of `src/test/suite/newFile.test.ts`, 4 specs on a list of the test's own, under a progress of its own, with the real crawler: with
+the setting set in VS Code to an absolute folder, the file is made and shown from there, its three progress reports recorded (two requests: the search, then
+`{ titleSlug: 'pascals-triangle' }`); with no file open the list opens and the file is made; Escape after the answer makes no file
+and asks for no problem; a pick LeetCode cannot provide is reported under its number and title; 1 in
+`src/test/suite/extension.test.ts`: the registered command, run with no file open, waits for its list and returns once the
+workbench closes it (a command nobody registered has returned by then); `settings.test.ts` pins the third registration;
+`problemFile.test.ts` has two rows for what the README now says of `~` and `..`; `readme.test.ts` reads `src/problemFile.ts`, and
+its table five rows for the command's messages. [executed] mutations, each reverted and `git diff` checked: the slug derived from
+the title → 2 specs red; number `0` and title `''` → 3 red, the report on `"" (0)`; an editor bail-out in the command → 5 red, the
+registered spec included; the registration commented out → 2 unit specs red; `src/problemFile.ts` out of `readme.test.ts` → 1; the
+id misspelt in the manifest → 1; the progress not handed on → 1. `npm run check` exit 0 (431/431), `npm run test:ext` 55/55 on VS Code 1.148.0,
+`npm run test:ext:floor` 55/55 on VS Code 1.74.0 — P1-9e's spec that stores a list for the string setting passed there, so VS Code
+1.74.0 is measured for it now —, `npx vsce ls` unchanged. README: a feature row, a section, the setting's row and what it accepts,
+and the Troubleshooting rows. CHANGELOG: the command under "Added"; the setting's bullet and four Development bullets no longer say
+that no command runs it. **Not verified:** the command's list ran on the test's list only (Enter on a problem row of the real
+QuickPick is P2-25's); what the editor says of a folder named like the file (the Troubleshooting row says what the code
+guarantees: P2-33); what the README says of Windows comes from Node's `path.win32` read on a Mac (the Notes above), not from
+Windows; the command has no keybinding (P1-13). `M` was the estimate.
+**Review (loop-reviewer): APPROVE, no must-fix; its six should-fix findings are taken.** (1) A Troubleshooting row claimed a
+sequence the code does not run, "already exists" and then an error for a folder named like the file: `openExisting`
+(`src/problemFile.ts`) shows that message only after the editor opened the path, so the row now says what the code does, open
+whatever is at the path, and what the editor says of a folder is left unmeasured (P2-33). (2) The size number. (3) One
+CHANGELOG bullet stayed in the present tense. (4) Spec 1 relied on the suite before for "the one editor open": it reads the
+editors showing the file now. (5) Nothing pinned that the progress is handed on: the third suite runs under a progress of its
+own and spec 1 asserts its three reports; [executed] that line dropped → 1 spec red. (6) `pickProblem` takes `PickListDeps`,
+the list and the delay alone. Also taken: the README's cause of the no-folder message (a relative setting with no folder open
+gives it too), "no problem file was written (its folder may have been made)", and three comments. It re-ran `npm run check`,
+`npm run test:ext` and `npx vsce ls`, and compared the list's body with HEAD's. No second pass: after it came one type, that spec
+and the docs; the gate ran again on both VS Code versions.
+Size: raw 524 changed lines, 484 before the review — code, manifest and tests 384, README, CHANGELOG and CLAUDE.md 80, the rest this
+record — over rule 8's ~400, whose measure is still open (P0-1).
+
+<!-- P1-10 was split in place on 2026-11-30 into ordered slices: 10a (the crawler hands on the topics and the URL), 10b (the -->
+<!-- header and its setting), 10c (the two commands that open and copy the link), then 10d (Show Hints). The former item, `S`: -->
+<!-- the inserted header shows id, title, difficulty, tags and the URL (setting to turn it off); commands `LeetCode: Open Problem -->
+<!-- in Browser` (uses the header URL / last fetched problem, `vscode.env.openExternal`), `LeetCode: Show Hints` (QuickPick/markdown -->
+<!-- preview of hints, revealed one at a time) and `LeetCode: Copy Problem Link`. Fields verified against `handoff/repro/api-probe/` -->
+<!-- or a fixture; tests with a fake transport. Its Why: the API exposes `difficulty`, `topicTags`, `hints`, `similarQuestions`, -->
+<!-- `stats` (acceptance) and the problem URL. -->
+
+### [x] P1-10a · The crawler hands on a problem's topics and URL `M`
+**Why:** First slice of the former P1-10. A header with the topics and the URL, and commands that open or copy the link and show
+hints, all need a problem's metadata where the docstring is built and where the commands run. Today the crawler asks LeetCode
+for a problem's title, content, difficulty and snippets alone, and hands on no URL. Asked for first and on its own, because it
+is the one field whose name no capture under `src/test/` confirms (Notes): if LeetCode does not serve it, every fetch fails,
+which is easier to see in a change that shows nothing else.
+**Done when:**
+- `fetchProblem` asks LeetCode for `topicTags { name }` as well, and `LeetCodeProblem` gains `topics` — the topics' names in
+  LeetCode's order, `[]` for `topicTags: []` and for `null` — and `url`: `https://leetcode.com/problems/<slug>/`, by the slug
+  the fetch asked LeetCode with.
+- An answer whose `topicTags` is anything else — not a list, an entry that is no object or has no string `name`, no field at
+  all — rejects with the `blocked` error an unexpected shape gets today, and nothing is cached. It is read once the problem
+  can be inserted: a Premium-only problem or one without a Python3 snippet keeps its own kind and message, as the two
+  captured answers pin (`src/test/unit/responses/`: answers to a query that asked for no topics).
+- Specs in `src/test/unit/leetcodeCrawler.network.test.ts`, on the mocked axios and on an injected transport: the field in
+  the query; `topics` and `url`, with a slug given and with one made from the name (the problem is "Pascal's Triangle"); the
+  two empty shapes; each unexpected shape; that nothing is cached of it; the order against the captured answers. The
+  fixtures that answer the problem query by hand carry `topicTags`.
+- Nothing shows the two yet (P1-10b): `formatProblemContent` returns what it did. `npm run check` and `npm run test:ext`
+  exit 0; `npx vsce ls` unchanged; CHANGELOG "Development".
+**Notes:** Not verified, and a human's to check before a release (P2-46): that LeetCode's `question(titleSlug:)` query serves
+`topicTags`. No capture under `src/test/` holds that query's answer with the field — the three there are answers to the
+query as it was —, the loop reaches neither LeetCode (CLAUDE.md, rule 9) nor `handoff/repro/api-probe/` (P2-14), and the
+fixture is written from the schema as the one who wrote it remembers it. Captured: `topicTags`, with `name`, `id` and `slug`,
+on an entry of the problem list (`capturedListEntry` in `leetcodeCrawler.network.test.ts`, an excerpt of `r03-list-200.json`).
+If LeetCode refuses the query, a fetch rejects as `graphql` with LeetCode's message, which names the unknown field.
+
+**Done:** this commit — built in one session. The query of `fetchProblem` asks for `topicTags { name }` as well
+(`src/leetcodeCrawler.ts`), and `LeetCodeProblem` carries `topics` — the names in LeetCode's order, `[]` for an empty list and for
+null — and `url`: `https://leetcode.com/problems/<slug>/`, by the slug the fetch asked LeetCode with (a slug made from the name
+included: LeetCode answered a problem to it). Decision: `topicTags` is checked by `topicNames`, strictly as every field of the query
+is — not a list, an entry that is no object or has no string `name`, no field at all: the `blocked` error of an unexpected shape,
+whose message one function makes now for both checks (`unexpectedShapeError`) —, but apart from `hasLeetCodeShape` and only after the
+Premium-only and the no-snippet checks. So, because the captured answers under `src/test/unit/responses/` are answers to the query
+as it was and carry no `topicTags`: [executed] with the read above the Premium-only check, four specs went red — the three on the
+captured Premium-only and SQL answers, which then report `blocked`, and the spec on the order.
+Nothing is cached of a rejected answer. `QuestionData` gains `topicTags: TopicTag[] | null` (`src/leetcodeApi.ts`; a `TopicTag` is
+the `name` alone, the field the query asks for). `formatProblemContent` and the README are untouched: the inserted text is as it was.
+Specs, 12 new in `src/test/unit/leetcodeCrawler.network.test.ts`: the field in the query, each on a line of its own; `url` by a slug
+given ("Pascal's Triangle", `pascals-triangle`) and by one made from a name; `[]` for an empty list and for null; the topics in
+LeetCode's order, not sorted (the review's, below); five unexpected shapes; that a problem which cannot be inserted keeps its kind;
+that nothing is cached of the rejected answer. The first spec's `toEqual` and the daily spec's (`src/test/unit/daily.test.ts`) state the
+two fields too. Red first, on the old code — the daily spec's two lines were written after that run —: 11, of the first eleven: the
+first spec's `toEqual` and ten new ones; the eleventh at the time, the order, passes on the old code and pins it. Fixtures:
+`twoSumQuestion` (`src/test/unit/fixtures.ts`), the hand-written answers of `src/test/suite/daily.test.ts` and
+`src/test/suite/newFile.test.ts` and the one of the spec on the class definitions carry `topicTags`; written, not captured (P2-46).
+The `LeetCodeProblem` literals of four spec files — `src/test/unit/text/python.test.ts`, `src/test/unit/problemFile.test.ts`,
+`src/test/suite/fetchAndInsert.test.ts`, `src/test/suite/pickProblem.test.ts` — gain the two fields, which nothing reads until P1-10b.
+[executed] mutations, each reverted and the crawler's `git diff --numstat` left at 56 + 4: the field dropped from the query → 1
+red; the URL a fixed address → 2 (the URL spec; the daily spec's `toEqual`); null read as absent, an absent field as none → 2 (null
+rejects, an absent field resolves); `isTopicTag` true for any object → 2 (an entry without a name, one whose name is not a string);
+`topics: []` → 2 (the two `toEqual`s); the shape check dropped → 6 (the five unexpected shapes; the cache spec); the topics read
+moved above the Premium-only check → 4 (the order spec; the captured Premium-only answer and the captured SQL answer, both then
+`blocked`; the daily spec on the captured Premium-only answer). Those ran before `topicNames` and `problemUrl` moved up (the
+integrator's note below): a move only, and the gate ran again after it. After the review, in `topicNames`: the names sorted
+alphabetically → 1 red; sorted by length → 1 red; reversed → 4 (the order spec; the first spec's `toEqual`; the cache spec; the daily
+spec's `toEqual`).
+`npm run check` exit 0 (443/443), `npm run test:ext` 55/55 on VS Code 1.148.0, `npm run test:ext:floor` 55/55 on the floor
+(the suite fails a run on another version than the launcher asked for), `npx vsce ls --no-dependencies`: the 19 project files, no
+test file, unchanged.
+**Not verified:** that LeetCode serves `topicTags` on `question(titleSlug:)`, and what it sends for a problem without topics — `null`
+and `[]` are both read as none (P2-46, needs human). Nothing was run against LeetCode.
+**Review (loop-reviewer): CHANGES_REQUIRED on one must-fix, fixed; its six should-fix findings are taken, with no second pass** —
+after it one spec, a rename and the texts changed, and the mutations it named were run. Must-fix: "in LeetCode's order" was pinned by
+a fixture that is alphabetical already — a `.sort()` in `topicNames` left the gate green —, so the twelfth spec states an order that no
+sort gives back. Should-fix: (1) "Red first: 11" and (2) "four specs on captured answers" said other than what ran (above, as run
+now); (3) P1-10b's Done when decided what its Notes called open, which is decided there now; (4) the CHANGELOG bullet points to
+P2-46; (5) `unexpectedShape` is `unexpectedShapeError`, as it builds the error and is not the predicate; (6) P1-10b's Notes say what a
+refusal under P2-46 costs. Its follow-ups are folded into P2-46 (a third outcome), into P1-10b's Notes (strictness once the topics
+show; where the setting is read) and into the integrator's note below. It kept the five decisions of this record and the field in the
+request of the description: the topics are wanted on every insert from P1-10b on, so a request of its own would double every fetch's
+requests to shrink a blast radius it would shrink only by degrading in silence, where the refusal is loud and names the field. It
+re-ran `npm run check` and `npx vsce ls --no-dependencies`, and compared the hunks of both lanes with `git diff -U0` against their
+base: none touch in any shared file, the closest four unchanged lines apart, in the crawler.
+**For the integrator:** core's P0-10b (`autonomy-core`, 2026-11-30) rewrites the crawler right below `hasLeetCodeShape`, where
+`topicNames` and `problemUrl` stood first: they moved up beside `isTopicTag`, so that unchanged lines separate the two lanes' hunks.
+The CHANGELOG bullet stands after the HTTP seam's, not at the end of "Development", where that commit puts its own. No merge was
+run here. From the review, about what is committed already: features' P1-9f (`d557b8f`) sits one unchanged line from core's pending
+hunks in this file and in `CHANGELOG.md` — clean by git's rule, and the tightest spots at integration.
+Size: raw 274 added + 11 removed before this record and the review — code 66 + 5, specs 104, CHANGELOG.md 2, the rest (102 + 6) this
+file: the split and P2-46. The whole, after the review and with its record: 355 added + 11 removed (`git diff HEAD --numstat`;
+code 66 + 5, specs 115, CHANGELOG.md 3, this file 171 + 6), inside the ~400 of rule 8. `S` was the label at the split; code and
+specs are past the ~100 CLAUDE.md gives an `S` (2026-11-30).
+
+### [ ] P1-10b · The header shows the topics and the URL, under a setting `M`
+**Why:** Second slice. The crawler hands on a problem's topics and URL (P1-10a); the docstring still shows a title and a line
+of number and difficulty alone.
+**Done when:**
+- `formatProblemContent` writes two lines more under the difficulty line: `Topics: <the names, ", "-separated>`, left out
+  for a problem with none, and `URL: <the url>`.
+- Setting `leetcode.showHeader` (boolean, default on): off, the docstring holds the description alone — no line of the
+  header is written. Read as `leetcode.keepExamples` is: by a reader the crawler is given at construction (`src/extension.ts`),
+  at every fetch, part of the key of its cache. The two seams do not change.
+- README: the demo, a feature row, the setting's row and how it is read; every spec that states the inserted document states
+  the new lines; `src/test/unit/settings.test.ts` for the setting; CHANGELOG "Added" (the setting) and "Changed" (the lines).
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file.
+**Notes:** From P1-10a: `topics` and `url` are on the `LeetCodeProblem` that both seams hand `formatProblemContent`, which
+takes the problem alone — so what the setting decides can be written on the problem at the fetch, as the description carries
+`leetcode.keepExamples`. That is the way the Done when names (P0-8b's precedent: neither seam changes). The review of P1-10a names
+the other: a reader among the `deps` of the two seams, which keeps the setting out of the fetch and out of the cache key, at the
+price of a dep on each seam and on every spec that fakes one. Weigh both on paper before building.
+Decided, since the review of P1-10a found the Done when above saying one thing and this note calling it open: off leaves the
+description alone — the item says the header is what is turned off, and the title line and the line of number and difficulty are
+the header as it stands. A human who wants those two lines to stay says so, and the Done when and the setting's description follow.
+Before building: the `Topics:` line rests on the one field no capture confirms (P2-46). If LeetCode refuses it, the field leaves the
+query and the `Topics:` line the header with it; the `URL:` line needs nothing from LeetCode. Keep the two lines apart, each with its
+own spec, and say in the commit body whether P2-46 had an answer when this slice started.
+Once the topics show, P1-10a's strictness is a human's call (the review's follow-up): a malformed `topicTags` then blocks the insert
+although the description and the snippet, what the user needs, are intact. Weigh it in the commit body; to degrade to no `Topics:`
+line instead is a change to `topicNames` and its five specs.
+Size on paper first: the lines are stated in `src/test/suite/daily.test.ts`, `extension.test.ts`,
+`fetchAndInsert.test.ts`, `newFile.test.ts` and `pickProblem.test.ts`, in `src/test/unit/problemFile.test.ts` and
+`text/python.test.ts`, and in the README's demo, which `readme.test.ts` compares with the code.
+
+### [ ] P1-10c · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
+**Why:** Third slice. From P1-10b a docstring carries the problem's URL: the browser and the clipboard are a command away.
+**Done when:**
+- `package.json` contributes the two commands; `activate` registers them with the one crawler.
+- Both find the problem's URL alike: in the header of the active editor's docstring (`URL: …`), else that of the last
+  problem the crawler resolved with, which it then remembers (a fetch from its cache included). With neither, an error
+  message says so and nothing is asked of LeetCode.
+- `LeetCode: Open Problem in Browser` hands the URL to `vscode.env.openExternal`; `LeetCode: Copy Problem Link` writes it
+  to `vscode.env.clipboard` and says so.
+- Each runs through a function seam with the editor, the open, the write and the messages injectable; reading a docstring's
+  URL is a pure function with unit specs; extension tests drive both commands in `src/test/suite/` and wait for no input;
+  `src/test/unit/settings.test.ts` pins the registrations; README (Usage, Troubleshooting) and CHANGELOG "Added".
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file. No default
+  shortcut (P1-13).
+**Notes:** Size on paper before building, and cut again if it passes ~300 changed lines.
+
+### [ ] P1-10d · `LeetCode: Show Hints` `M`
+**Why:** Last slice. LeetCode keeps a problem's hints behind a field no capture under `src/test/` holds, and a hint is a
+spoiler: none is asked for until the user wants one.
+**Done when:**
+- `package.json` contributes `LeetCode: Show Hints`; `activate` registers it with the one crawler.
+- The crawler's `fetchHints(slug)` asks LeetCode in a request of its own (`question(titleSlug:) { hints }`), so that a
+  field LeetCode may not serve fails this command alone. It rejects with a `LeetCodeError`, of the kinds a request gets and
+  with `blocked` for hints that are not a list of strings.
+- The command finds the problem as the two commands of P1-10c do — the slug of the header's URL, else the last problem
+  fetched —, asks for the hints and reveals them one at a time, each after the user asks for the next; Escape ends it. A
+  problem without hints: a message says so.
+- Through a function seam with what it shows injectable; extension tests in `src/test/suite/` wait for no input; unit specs
+  for the crawler's request on an injected transport; `src/test/unit/settings.test.ts` pins the registration; README
+  (Usage, Troubleshooting) and CHANGELOG "Added".
+- What is unmeasured of VS Code's QuickPick is probed in a throwaway suite spec on both VS Code versions before the way a
+  hint is revealed is chosen.
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file. No default
+  shortcut (P1-13).
+**Notes:** Size on paper before building, and cut again if it passes ~300 changed lines.
 
 ### [ ] P1-11 · Run examples locally (test runner) `M`
 **Why:** Users want to check a solution against the examples without leaving VS Code.
@@ -2448,7 +2642,9 @@ opened and left as it is, and LeetCode is not asked. A file that exists but hold
 or left by a write that was interrupted — is opened empty, and the problem comes into it only through `Fetch LeetCode Problem`
 or after the file is deleted by hand. "An existing file is opened, never overwritten" is the rule the former P1-9 wrote; whether
 an empty file counts as existing is a human's call. The same question came up in the review of P1-9c: a folder named like the
-file counts as existing too — the seam says it was opened, and the editor then fails on a folder.
+file counts as existing too — the seam says it was opened, and the editor then fails on a folder. P1-9f's review, by reading: the seam says "already exists" only after the editor opened
+the path (`openExisting`, `src/problemFile.ts`), so a path the editor refuses is reported as `Error: ` with the editor's
+message alone; what the editor says of a folder is not measured.
 **Done when:** a human decides — leave it, or fill an empty file (nothing in it) as a new one — and a spec in
 `src/test/unit/problemFile.test.ts` states the decision; `npm run check` and `npm run test:ext` exit 0. It becomes reachable
 with the command (P1-9f).
@@ -2490,6 +2686,29 @@ decides that a one-line default needs no spec and this item records that; `npm r
 the file has 228 lines, and each slice's "Done when" adds to its Layout, Data flow or Gotchas (P1-9d adds nine).
 **Done when:** a human decides — raise or drop the note, or move the Gotchas into a file of their own that `CLAUDE.md` points to —
 and the file or the note is changed to match. The loop only proposes: it changes neither the note nor "Autonomy rules".
+
+### [ ] P2-44 · Two suite files hold a list of the test's own `S`
+**Why:** P1-9f. `FakeList` (`src/test/suite/pickProblem.test.ts`) and `TestList` (`src/test/suite/newFile.test.ts`) are the
+same list made by the test for the seam `pickProblem`: the second is a copy of the first, because a spec file cannot import
+another's (mocha would register its suites twice). A change to `ProblemList` now fails two classes to compile, and there are
+two readers to keep alike.
+**Done when:** one helper under `src/test/suite/` makes the list (not a spec file, so `src/test/suite/index.ts` does not load
+it), both files use it, and their specs pass as they are; `npm run check` and `npm run test:ext` exit 0. It touches core's
+spec file, so it is the integrator's to assign.
+
+### [ ] P2-46 · No capture of the problem query's answer with `topicTags` — needs human `S`
+**Why:** P1-10a. Since P1-10a the crawler's query asks LeetCode for `topicTags { name }` as well, and no capture under `src/test/` holds
+that query's answer with the field: the three captured answers are answers to the query as it was. The loop is offline (CLAUDE.md, rule 9) and
+cannot read `handoff/repro/api-probe/` (P2-14), so the specs answer with a fixture written from the schema as the one who wrote it remembers it.
+That `topicTags` is a field of a problem is captured on an entry of the problem list (`capturedListEntry` in
+`src/test/unit/leetcodeCrawler.network.test.ts`); that `question(titleSlug:)` serves it is not measured. If it does not, every fetch of a problem
+rejects as `graphql` (HTTP 400 with `errors`, CLAUDE.md, Gotchas).
+**Done when:** a human runs the query against LeetCode once (needs human: the network). Either it answers HTTP 200 with `topicTags` a list of
+entries that have a string `name`, or `null`: that answer is copied byte for byte into `src/test/unit/responses/`, a spec uses it, and it is said
+here whether a Premium-only problem and one without a Python3 snippet answer with `null`. Or it is refused: the field is dropped from the query
+before any release — and, if P1-10b is built by then, the `Topics:` line of the header with it; the `URL:` line needs nothing from LeetCode. Or it
+answers HTTP 200 with `topicTags` of another shape (the review of P1-10a): `topicNames` (`src/leetcodeCrawler.ts`) is changed to what LeetCode
+sends, with its specs, before P1-10b builds on it. Either way this item records the date of the answer.
 
 ---
 

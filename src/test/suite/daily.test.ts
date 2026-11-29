@@ -25,6 +25,8 @@ const problem = {
         difficulty: 'Easy',
         content: '<p>Given an integer <code>numRows</code>, return the first numRows of Pascal\'s triangle.</p>',
         codeSnippets: [{ lang: 'Python3', langSlug: 'python3', code: 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        ' }],
+        // A field the query asks for since BACKLOG P1-10a. Not captured either
+        topicTags: [{ name: 'Array' }, { name: 'Dynamic Programming' }],
     },
 };
 

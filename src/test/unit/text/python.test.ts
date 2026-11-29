@@ -50,6 +50,9 @@ describe('formatProblemContent', () => {
     difficulty: 'Easy',
     codeSnippet: uncommentClassDefinitions(treeSnippet),
     problemNumber: 94,
+    // Not shown until BACKLOG P1-10b: the two are on the problem since P1-10a
+    topics: ['Tree', 'Depth-First Search'],
+    url: 'https://leetcode.com/problems/binary-tree-inorder-traversal/',
   };
 
   /** Every line of the text `formatProblemContent` returns for `problem`, in order. */

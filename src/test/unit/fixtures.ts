@@ -12,6 +12,10 @@ export const twoSumQuestion = {
   questionId: '1',
   title: 'Two Sum',
   difficulty: 'Easy',
+  // Two Sum's topics, as a captured entry of the problem list names them (`capturedListEntry` in
+  // leetcodeCrawler.network.test.ts) — an entry has an `id` and a `slug` too, which the problem query does not ask for.
+  // Written, not captured, for this query: no capture of its answer holds the field (BACKLOG P1-10a, P2-46)
+  topicTags: [{ name: 'Array' }, { name: 'Hash Table' }],
   content: [
     '<p>Given an array of integers <code>nums</code>&nbsp;and an integer <code>target</code>, return <em>indices of the two numbers such that they add up to <code>target</code></em>.</p>',
     '<p>You may assume that each input would have <strong><em>exactly</em> one solution</strong>, and you may not use the <em>same</em> element twice.</p>',
