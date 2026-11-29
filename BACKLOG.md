@@ -1076,7 +1076,7 @@ P1-9c; it is P1-9d's. Its follow-ups: P2-34 (the helper that repeats the seam's 
 existing), P1-9e's Notes (the two failures its README rows should explain). It re-ran `npm run check`, `npm run test:ext`, `npx vsce ls`
 and the spec; the rest of its findings it derived by reading.
 
-### [ ] P1-9d · The command's function `newProblemFile` `M`
+### [x] P1-9d · The command's function `newProblemFile` `M`
 **Why:** Fourth slice. The seam has a disk half now; nothing binds the setting, the editor, the progress or the messages to it.
 **Done when:**
 - `src/newFile.ts` exports `newProblemFile(crawler, problem, deps)`: it runs `createProblemFile` on the pick with the
@@ -1090,22 +1090,87 @@ and the spec; the rest of its findings it derived by reading.
   reported, not taken for an existing file; with no folder — none open, the setting unset — it reports that and asks for nothing.
 - Nothing runs the function yet (P1-9e contributes and registers the command): `npm run check` and `npm run test:ext` exit 0;
   `npx vsce ls` gains `out/newFile.js`, and no test file; CHANGELOG; CLAUDE.md's Layout and Data flow.
-**Notes:** Written and gated on 2026-11-29 together with P1-9c, and parked when both outgrew rule 8: the branch `wip/P1-9d`
-(`f03871a`) holds `src/newFile.ts`, `src/test/suite/newFile.test.ts` and the `addFile` line of `src/test/suite/index.ts`.
-Take them with `git restore --source=wip/P1-9d -- <paths>`; they passed `npm run check` and `npm run test:ext` (17/17) as
-parked. [executed 2026-11-29, before parking, each mutation reverted] the slug dropped from the adapter: one spec red, the
-request then reading `titleSlug: 'pascal-s-triangle'`; `openFile` a no-op: three; the default folder a fixed path: the
-no-folder spec; `writeNewFile` rethrowing the folder's error as it came: the folder spec. Not verified: what VS Code hands
-over for a setting whose value in settings.json is not a string (the function treats anything but a string as unset).
+**Notes:** For P1-9e, from this slice: VS Code refuses `update()` for a setting that is not contributed (under Done), so the
+suite spec that sets the setting needs the setting in `package.json` first.
+**Done:** this commit — resumed from `wip/P1-9d` (`f03871a`, deleted when this commits): its function with three changes and its suite
+spec with three, all listed here. `newProblemFile(crawler, problem, deps)` is in `src/newFile.ts`:
+it runs `createProblemFile` on the pick with the crawler's `fetchProblem` (the number, the title and the pick's slug), `fileExists`,
+`writeNewFile`, `vscode.window.showTextDocument`, VS Code's progress notification (a title of its own, "Creating the problem
+file...") and VS Code's messages. `deps` (`NewFileCommandDeps`) replaces the folder, the progress and the two messages, and nothing
+else. The folder is the setting's and the workspace's: `solutionFolderOfSetting` of what VS Code holds for `leetcode.workspaceFolder`
+— read when the seam asks for the folder, from a configuration object of that moment — and of the workspace folders.
+Change 1: the rule that a value of the setting which is not a string counts as unset moved out of `src/newFile.ts`, where the parked
+copy held it in a private function, into `solutionFolderOfSetting(setting: unknown, workspaceFolders)` in `src/problemFile.ts`, next
+to `solutionFolder`, so that vitest reaches it. 8 specs in `src/test/unit/problemFile.test.ts`, red first (`TypeError:
+solutionFolderOfSetting is not a function`): a string gives `solutionFolder`'s folder; `undefined`, `7`, `true`, `null`, an object
+and a list give unset — with a folder open its `leetcode` folder, without one none. The list is one whose text would be an absolute
+path, so that a function that turned the value into a string would be caught. Why not through VS Code instead: [executed 2026-11-29,
+VS Code 1.148.0] a suite spec that stores a value for the setting cannot — `getConfiguration('leetcode').update('workspaceFolder',
+[path], Global)` rejects with `CodeExpectedError: Unable to write to User Settings because leetcode.workspaceFolder is not a
+registered configuration.`; the setting is P1-9e's to contribute. So what VS Code hands over for this setting when settings.json
+holds a value that is not a string is not measured; for a boolean setting P0-8b measured: as written. Change 2: the workspace
+folders are read where the setting is, when the seam asks for the folder (the parked copy read them first, to the same effect).
+Change 3: the header names this slice (it said P1-9c), and the doc of `deps` names each default, as its siblings do.
+7 specs in `src/test/suite/newFile.test.ts` (listed in `src/test/suite/index.ts`), each in a folder of its own under `os.tmpdir()`,
+removed after it, with the real crawler on a transport that answers like LeetCode and the real disk and editor: a new file is made,
+filled with `formatProblemContent`'s text and shown in an editor, LeetCode asked by its own slug (`pascals-triangle`; the pick is
+"Pascal's Triangle"); a file that exists is opened and left as it is, LeetCode not asked; a file that appears while LeetCode is asked
+is opened, not written over; a failed fetch reports the cause and leaves nothing on disk, the folder included; a folder that cannot be
+created is reported in Node's words and not taken for an existing file; with no folder — none open, the setting unset — it reports
+that and asks for nothing; LeetCode is asked for the number and the title of the pick too — a pick LeetCode does not have is reported
+under the number and the title the crawler was given (the seventh; from the review: only the slug was pinned). The spec differs from
+the parked copy in three places: that seventh spec; one assertion gone from the folder spec, that no editor shows the file — it could
+not fail, since the path lies under a regular file and no editor ever shows it; and a comment on `showing`, which is read as soon as
+the command has returned. They run under VS Code's own progress, so the default of `withProgress` is exercised; the defaults of the
+two messages are not (every spec hands over ones that record; P2-37).
+[executed 2026-11-29, each mutation reverted and `git diff --stat` left with no code in it] in `solutionFolderOfSetting`: the value
+turned into a string (`String(setting)`) → 7 specs red, one per value that is not a string; the check dropped (`setting as string`)
+→ the same 7, a `TypeError` thrown. In `src/newFile.ts`: the slug dropped from the adapter → 1 spec red (the request then read
+`titleSlug: 'pascal-s-triangle'`); `openFile` a no-op → 3 specs red; the default folder a fixed path → 1 spec red (the no-folder
+spec); the number and the title dropped from the adapter (`fetchProblem(0, '', slug)`) → 1 spec red (the report then read `LeetCode has
+no problem "" (0)`). In `src/problemFileDisk.ts`: `writeNewFile` rethrowing the folder's error as it came → 1 spec red (the folder
+spec: the seam then took the error for a file that is there, tried to open it, and reported VS Code's "cannot open file:///…"). The
+four on the function's lines that were parked were recorded before parking; all ran again here, on the code as committed.
+`npm run check` exit 0 (0 errors / 0 warnings, 420/420), `npm run test:ext` 35/35 on VS Code 1.148.0, `npx vsce ls` = the 18 project
+files (17 + `out/newFile.js`) + the axios tree, no test file.
+**Not verified:** (1) No spec sets the setting in VS Code — it is not contributed (above), and the test host has no folder open — so
+the function's own binding of the setting, a string reaching `solutionFolderOfSetting`, is not exercised: the one spec on that binding
+reads an unset setting and finds no folder. P1-9e's spec sets the setting. (2) The workspace half of the default folder is not
+exercised either (review): with no folder open, a function that read no workspace folder would stay green. A spec was tried and
+withdrawn: [executed 2026-11-29, VS Code 1.148.0, five runs] `vscode.workspace.updateWorkspaceFolders(0, 0, { uri })` answers `true`,
+but the extension host is not told of the folder reliably — in two runs it held the folder when the call returned, in one shortly
+after, in one it held none when the call returned, and in one it still held none 4 s on — and the window opens on that folder again
+in the next run. A removal in the last moments of a run is not kept: three runs after it began with a folder open, and the no-folder
+spec failed on its first line. A removal at the start of a run is kept: a throwaway hook at the top of `run()` in
+`src/test/suite/index.ts` (gone again) removed the folder, and the runs after it began with none. P2-36 says what a spec would need.
+(3) `npm run test:ext:floor` was not run: opt-in, outside the gate, and the module uses the `vscode` API that `fetchAndInsert` uses,
+which passed on the floor in P2-5 and P0-8b.
+Size: raw 454 added + 19 removed, over the ~400 of rule 8 — code and tests 315 + 2 (`src/newFile.ts` 46, its suite spec 229, the
+unit spec 30 − 2, `src/problemFile.ts` 9, the suite's index 1), the rest 139 + 17 in this file, CHANGELOG.md and CLAUDE.md. The parked
+half was 265 lines when it was cut; the review added the seventh spec, and this record the review lines and three inbox items. The
+measure of rule 8 is still open (P0-1) (2026-11-29).
+**Review (loop-reviewer): CHANGES_REQUIRED; its three must-fix findings are handled, two with a spec and one by a measurement.**
+(1) Only the slug of the pick was pinned: the seventh suite spec pins the number and the title. (2) The workspace half of the default
+folder had no proving test: a spec was built on `updateWorkspaceFolders` and withdrawn after five runs (Not verified, 2); the gap is
+recorded here, under P1-9e and in P2-36. (3) This record ended in a size placeholder. Taken, should-fix: an assertion that could not
+fail is gone; `showing` says why it may be read when it is; the setting and the workspace folders are read in one closure; the doc of
+`deps` names its defaults; CLAUDE.md gained nine lines, not thirteen — that it is past its own note is P2-38. Filed on its
+follow-ups: P2-36, P2-37, P2-38 and the notes under P1-9e.
+**Second pass (loop-reviewer): CHANGES_REQUIRED on one point, fixed** — the Size line, which read "about 348 … under" the ~400 when the
+change was already past it; it now gives the numbers measured after this paragraph. Two should-fix on wording, taken: P2-36 said that no
+spec runs the line at all (the no-folder spec runs it with no folder open), and P1-9e's Notes called all four keys of
+`NewFileCommandDeps` counterparts of `PickProblemDeps` (three are; `folder` is not). It accepted the gap recorded in place of the withdrawn
+spec, re-ran the gate (420/420, 35/35, clean start) and found nothing left of the experiment under `src/`. Its follow-up is in P2-36's
+Notes: the test host's profile directory is the same from run to run, so a window state left by one run reaches the next.
 
 ### [ ] P1-9e · The command `LeetCode: New Problem File`, the setting `leetcode.workspaceFolder` and the docs `M`
 **Why:** Fifth slice. P1-9d's function is not reachable: no command runs it, and the setting is not contributed.
 **Done when:**
 - `package.json` contributes `leetcode.newProblemFile` ("LeetCode: New Problem File") and the setting
   `leetcode.workspaceFolder` (string, default empty); README documents the command and the setting.
-- The command shows the QuickPick of `Fetch LeetCode Problem` — its code stays in `extension.ts`, where it is, and both
-  commands share it — and runs `newProblemFile` on the pick. An extension test sets the setting in VS Code to an absolute
-  temp folder and finds the file there: that is the command's own binding of the setting.
+- The command shows the QuickPick of `Fetch LeetCode Problem` — one list for both commands — and runs `newProblemFile` on
+  the pick. An extension test sets the setting in VS Code to an absolute temp folder and finds the file there: that is
+  the command's own binding of the setting.
 - `ProblemSelection.titleSlug` is required (see P1-9b's Notes), so that a pick can always be named. What the QuickPick hands
   over is made by a pure function with a unit spec: the search entry's `titleSlug` as it is.
 - A unit spec has `package.json` contribute the command under the id `extension.ts` registers it with, and the setting's type
@@ -1119,14 +1184,26 @@ setting with `..` leaves that folder (`join('/ws', '../x')` is `/x`); on Windows
 counts as absolute and is used as written, and a drive-relative one (`C:rel`) is joined into the first folder, to `C:\ws\C:rel`,
 a path Windows cannot have.
 From P1-9d, for the registration. `newProblemFile` (`src/newFile.ts`) reads `leetcode.workspaceFolder` only as a string — anything
-else counts as unset — and the pick it takes is a `ProblemSelection` that carries its `titleSlug` (an intersection of types until
+else counts as unset (`solutionFolderOfSetting`, `src/problemFile.ts`) — and the pick it takes is a `ProblemSelection` that carries
+its `titleSlug` (an intersection of types until
 this item makes the field required). The seam takes no cancellation token, as with `fetchAndInsert` (P2-12). No spec sets the setting
 in VS Code: the test host has no folder open and nothing writes the setting, so the one spec on the function's own binding of the
 folder reads an unset setting and finds no folder. `readme.test.ts`'s list of modules names only the two that raise `LeetCodeError`s
-today.
-Where the QuickPick's code is shared, expect a conflict with lane core's P0-9, which reworks the same lines of `extension.ts`
-(one crawler per activation, a sequence token for the debounce): keep every line of the pick byte-identical, and change only the
-line the command's callback begins on and the lines after the pick.
+today. The setting cannot be written before the first bullet holds: [executed 2026-11-29, VS Code 1.148.0] `update()` rejects for a
+setting that is not contributed (`CodeExpectedError: Unable to write to User Settings because leetcode.workspaceFolder is not a
+registered configuration.`), so contribute it in `package.json` before the suite spec that sets it runs. A second spec can then
+store a value that is not a string — a list holding an absolute path, `[<folder>]`, whose text a command that turned the value into
+a string would use — and expect it to count as unset. Its spec with an absolute setting will not exercise the workspace half of the
+default folder, the first workspace folder's `leetcode`: that has no spec (P1-9d's Not verified, P2-36), and never add a folder to
+the window of `npm run test:ext` while it runs (P2-36 says why). For the shared list: `PickedProblem` (`src/newFile.ts`) is not
+exported — export it, or drop the intersection once `titleSlug` is required — and three of the keys of `NewFileCommandDeps` are the three
+that `PickProblemDeps` threads into `fetchAndInsert` (`folder` has no counterpart there), so the list can pass them on. Once the setting is contributed with an empty default,
+`get` answers `''`: the no-folder spec's "the setting unset" then means "at its default", and nothing changes for
+`solutionFolderOfSetting`. Run `npm run test:ext:floor` once the command exists.
+The list is no longer in `extension.ts`: since P0-9a (integrated in `fc3cc24`) it is `pickAndFetchProblem(crawler, deps)` in
+`src/pickProblem.ts`, which ends in `fetchAndInsert`. Share it by letting that seam run something else on a pick — what it runs,
+given like the list and the delay — not by copying the old callback back; `src/test/suite/pickProblem.test.ts` (15 specs on a
+`FakeList`) pins its rows and stays green.
 For its README rows, from the review of P1-9c: two rare failures read badly as they are. A folder named like the problem file is
 announced as "already exists: it was opened, not changed." and then fails in the editor (P2-33); a folder that cannot be created
 is reported in Node's words, `Error: EEXIST: file already exists, mkdir '…'` — true, and easy to mistake for the problem file.
@@ -1760,6 +1837,38 @@ with the command (P1-9e).
 line; P1-9c left the seam's module alone, as an item does with a module it does not need to change.
 **Done when:** one exported helper serves both modules, and neither module's behaviour changes: the specs of both pass as they are;
 `npm run check` and `npm run test:ext` exit 0.
+
+### [ ] P2-36 · The workspace half of the problem file's default folder has no spec `S`
+**Why:** Review of P1-9d. `newProblemFile` (`src/newFile.ts`) reads the workspace folders for its default folder — with the setting
+unset, the file goes into the first workspace folder's `leetcode` — and no spec runs that line with a folder open: the test host opens
+no folder, and every other spec injects `folder`. A function that read no workspace folder stays green. A spec with
+`vscode.workspace.updateWorkspaceFolders` was tried and withdrawn: [executed 2026-11-29, VS Code 1.148.0] the extension host is not
+told of the new folder reliably, the window opens on it again in the next run, and a removal at the end of a run is not kept (the
+record of P1-9d has the five runs).
+**Done when:** the extension suite runs once in a window with a folder open — a second launch of the test host with a folder, or
+whatever `src/test/runTest.ts` offers for it (research first) — and a spec there runs `newProblemFile` with no `folder` dep and the
+setting unset, and finds the file in that folder's `leetcode`; a function that reads no workspace folder turns it red; `npm run
+test:ext` exits 0. Never add a folder to the window of `npm run test:ext` while it runs.
+**Notes:** From the second review pass of P1-9d: the mechanism is outside `npm run test:ext`, a second launch whose `launchArgs` carry
+the folder as a positional argument and a `--user-data-dir` of its own, with a second suite entry (`extensionTestsPath`) for that one
+spec. `src/test/runTest.ts` names one profile directory per project and version (`src/test/vscodeVersion.ts`), so a window state left
+by one run reaches the next; a fresh temporary directory per run would keep the suite hermetic — an INFRA item, if a human wants it.
+Until then the first line of the no-folder spec (`src/test/suite/newFile.test.ts`) is the guard, and it fails loudly.
+
+### [ ] P2-37 · No spec runs a command's own message functions `S`
+**Why:** Review of P1-9d. Every suite spec of every seam hands over functions that record the messages (`fetchAndInsert`, the daily
+command, `pickAndFetchProblem`, `newProblemFile`), so their defaults — `vscode.window.showErrorMessage(message)` and
+`showInformationMessage(message)` — are never run by a test: the two swapped would turn nothing red. The defaults of `withProgress`
+are run: the daily and the new-file specs leave the progress to VS Code.
+**Done when:** for each command one suite spec runs the seam with the default messages and says what makes it sure the right one was
+shown (the extension API reports nothing about a notification, and `vscode.window` may not be writable: measure first), or a human
+decides that a one-line default needs no spec and this item records that; `npm run test:ext` exits 0.
+
+### [ ] P2-38 · CLAUDE.md is past its own 200-line note — needs human `S`
+**Why:** Review of P1-9d. Line 3 of `CLAUDE.md` says "keep this file under 200 lines. Detail belongs in BACKLOG.md."; at `fc3cc24`
+the file has 228 lines, and each slice's "Done when" adds to its Layout, Data flow or Gotchas (P1-9d adds nine).
+**Done when:** a human decides — raise or drop the note, or move the Gotchas into a file of their own that `CLAUDE.md` points to —
+and the file or the note is changed to match. The loop only proposes: it changes neither the note nor "Autonomy rules".
 
 ---
 

@@ -82,6 +82,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/problemFileDisk.ts`: the disk behind two of the seam's `deps` — whether a problem's file is there already (a missing
   file is no failure), and how a new one is written so that nothing is written over. Nothing uses it yet. No change to the
   extension's behaviour.
+- Added `src/newFile.ts`: `newProblemFile`, what the command `LeetCode: New Problem File` will run once a problem is picked. It
+  hands `createProblemFile` the folder of the setting `leetcode.workspaceFolder`, the disk, the editor and VS Code's progress and
+  messages; a value of the setting that is not a string counts as unset. No command runs it yet, and the setting is not
+  contributed yet. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was
