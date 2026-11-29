@@ -6,7 +6,7 @@
 // none, and the extension host runs outside the workbench window. So this launches the VS Code
 // that `npm run test:ext` downloads, with a fresh profile and one open file: once as it comes
 // (VS Code's own keybindings) and once with this extension. It opens real windows and takes
-// about half a minute.
+// about half a minute. It needs Node 22 or later.
 //
 // How: the instance is driven over the DevTools protocol (a port on 127.0.0.1 that lives as long
 // as that instance, whose profile and folders are temporary). After switching on VS Code's own
@@ -21,6 +21,10 @@
 //
 // The wording of that log and VS Code's internal element names are not a stable interface: when
 // a new VS Code changes them, this fails (its controls, with an error message) — it never passes.
+//
+// A window that stops answering fails the probe after 30 s instead of hanging it. An interrupt (Ctrl+C, a kill) ends
+// the instances and removes their profiles, as a failed check does. src/test/unit/keybindingProbe.test.ts requires this
+// file to try both without a VS Code.
 'use strict';
 const fs = require('fs');
 const net = require('net');
@@ -39,16 +43,31 @@ for (let code = 65; code < 91; code++) {
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-/** Calls `read` every 100 ms until it returns something truthy; undefined when that takes longer than `timeout`. */
+// ms a DevTools call may take — as long as the slowest wait of the probe, for the file to show while the window starts.
+const DEADLINE = 30_000;
+
+/** `promise` as it settled, or a rejection with `message` when it has not settled after `ms`. */
+function within(ms, message, promise) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Calls `read` every 100 ms until it returns something truthy; undefined when that takes longer than `timeout`.
+ * A read that never settles fails instead: it is no "not yet" — and waiting for one hung the probe, with only Ctrl+C to end it.
+ */
 async function waitFor(read, timeout = 5000) {
-  for (const end = Date.now() + timeout; ; await sleep(100)) {
-    const value = await read();
+  const end = Date.now() + timeout;
+  for (;;) {
+    const value = await within(Math.max(0, end - Date.now()), `VS Code's window stopped answering: a read did not settle within ${timeout} ms`, read());
     if (value) {
       return value;
     }
     if (Date.now() > end) {
       return undefined;
     }
+    await sleep(100);
   }
 }
 
@@ -63,18 +82,30 @@ function freePort() {
   });
 }
 
-/** Minimal DevTools-protocol client: Node >= 22 ships WebSocket and fetch. */
-async function connect(url) {
+/** Minimal DevTools-protocol client: Node >= 22 ships WebSocket and fetch. No call of it can wait for ever. */
+async function connect(url, deadline = DEADLINE) {
   const ws = new WebSocket(url);
   const pending = new Map();
   const events = [];
   let nextId = 0;
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = () => reject(new Error(`cannot connect to ${url}`));
-  });
-  // A request whose answer can no longer come must not hang the probe.
-  ws.onclose = () => pending.forEach(({ reject }) => reject(new Error('VS Code closed the DevTools connection')));
+  try {
+    await within(deadline, `cannot connect to ${url} within ${deadline} ms`, new Promise((resolve, reject) => {
+      ws.onopen = resolve;
+      ws.onerror = () => reject(new Error(`cannot connect to ${url}`));
+    }));
+  } catch (error) {
+    ws.close();
+    throw error;
+  }
+  // A request whose answer can no longer come fails at once, and none is sent any more: on a closing socket a message is
+  // dropped without an answer, and a call would wait out its deadline. Closed by VS Code, or by the probe itself.
+  let closed = '';
+  const shut = (why) => {
+    closed = why;
+    pending.forEach(({ reject }) => reject(new Error(why)));
+    pending.clear();
+  };
+  ws.onclose = () => shut('VS Code closed the DevTools connection');
   ws.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     const waiter = pending.get(message.id);
@@ -91,9 +122,20 @@ async function connect(url) {
   };
   return {
     send(method, params = {}) {
+      if (closed) {
+        return Promise.reject(new Error(closed));
+      }
+      const id = ++nextId;
       return new Promise((resolve, reject) => {
-        const id = ++nextId;
-        pending.set(id, { resolve, reject });
+        // Nor one whose answer never comes: a workbench page can stop answering with the socket still open.
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`VS Code did not answer DevTools "${method}" within ${deadline} ms: its window has stopped responding`));
+        }, deadline);
+        pending.set(id, {
+          resolve: (value) => { clearTimeout(timer); resolve(value); },
+          reject: (error) => { clearTimeout(timer); reject(error); },
+        });
         ws.send(JSON.stringify({ id, method, params }));
       });
     },
@@ -101,7 +143,10 @@ async function connect(url) {
     consoleLines: () => events
       .filter((event) => event.method === 'Runtime.consoleAPICalled')
       .map((event) => event.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')),
-    close: () => ws.close(),
+    close: () => {
+      shut('the probe closed the DevTools connection');
+      ws.close();
+    },
   };
 }
 
@@ -138,11 +183,49 @@ function resolution(lines) {
   };
 }
 
+/**
+ * The entry file of the extension when `repo` has none compiled, undefined when it is there. VS Code takes the
+ * keybindings from package.json alone, so the run "with the extension" would measure them without the extension.
+ */
+function missingExtensionEntry(repo) {
+  const { main } = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
+  const entry = path.join(repo, main);
+  return fs.existsSync(entry) ? undefined : entry;
+}
+
+/**
+ * Removes the profile of an ended instance: true when it is gone. The helper processes of an instance can outlive its
+ * main process for a moment — on Windows, where nothing ends them, for longer — and a file one still holds refuses to
+ * go. So a few attempts, and a profile that stays is named, not thrown: this runs after the checks too.
+ */
+async function removeProfile(dir, delays = [0, 500, 2000]) {
+  let error;
+  for (const delay of delays) {
+    await sleep(delay);
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return true;
+    } catch (failure) {
+      error = failure;
+    }
+  }
+  console.error(`left the temporary profile at ${dir} (${error.message}): remove it by hand`);
+  return false;
+}
+
+// Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
+const live = new Set();
+let interrupted = ''; // the signal that ended the probe early, '' while none did
+
 async function launch(executable, version, extension) {
+  if (interrupted) {
+    throw new Error(`interrupted by ${interrupted} before this instance started`);
+  }
+  // Chosen before the profile exists: from the profile on, a signal finds the instance and its profile.
+  const port = await freePort();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsc-kb-')); // short: macOS limits socket paths to 103 characters
   const file = path.join(tmp, 'probe.txt');
   fs.writeFileSync(file, 'alpha alpha alpha\nbeta beta\n');
-  const port = await freePort();
   const args = [
     '--no-sandbox',
     '--disable-gpu-sandbox',
@@ -170,38 +253,46 @@ async function launch(executable, version, extension) {
     child.once('error', (error) => { failure = error.message; resolve(); });
   });
   let cdp;
-  const close = async () => {
+  // Ends the instance and removes its profile. Whoever asks — a failed step, main's finally, an interrupt — awaits the
+  // same attempt; it never rejects.
+  const instance = {};
+  instance.close = () => instance.closing ??= (async () => {
     cdp?.close();
     child.kill('SIGTERM');
     const force = setTimeout(() => child.kill('SIGKILL'), 5000);
     await exited;
     clearTimeout(force);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await removeProfile(tmp);
+    live.delete(instance);
+  })();
+  // What the script's `exit` handler can still do, synchronously: end the instance, and name the profile it leaves.
+  instance.abandon = () => {
+    child.kill('SIGTERM');
+    console.error(`left the temporary profile at ${tmp}: remove it by hand`);
   };
+  live.add(instance);
   // A step that fails after the start must not leave the instance running.
   const guarded = async (step) => {
     try {
       return await step();
     } catch (error) {
-      await close();
+      await instance.close();
       throw error;
     }
   };
-  // Nor may the script ending for another reason (an error further on, Ctrl+C).
-  process.once('exit', () => child.kill('SIGTERM'));
 
   let running = true;
   exited.then(() => { running = false; });
   for (let attempt = 0; attempt < 150 && !cdp && running && !failure; attempt++) {
     await sleep(400);
-    const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json()).catch(() => []);
+    const targets = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(DEADLINE) }).then((r) => r.json()).catch(() => []);
     const page = targets.find((t) => t.type === 'page' && /workbench[^/]*\.html/.test(t.url));
     if (page) {
       cdp = await connect(page.webSocketDebuggerUrl).catch(() => undefined);
     }
   }
   if (!cdp) {
-    await close();
+    await instance.close();
     throw new Error(failure ? `cannot start VS Code ${version}: ${failure}` : `VS Code ${version} opened no workbench page.\n${output.slice(-2000)}`);
   }
   await guarded(async () => {
@@ -218,7 +309,7 @@ async function launch(executable, version, extension) {
     return result.value;
   };
   if (!(await guarded(() => waitFor(() => evaluate("!!document.querySelector('.monaco-editor .view-line')"), 30_000)))) {
-    await close();
+    await instance.close();
     throw new Error(`VS Code ${version} did not show the file it was started with.\n${output.slice(-2000)}`);
   }
   await sleep(3000); // the keybindings of the extension under development are registered while the window starts
@@ -253,15 +344,23 @@ async function launch(executable, version, extension) {
     },
     /**
      * Presses one key (["cmd", "d"]) in the editor and reports what VS Code did with it. Escape then leaves chord mode
-     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next).
+     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `list` set, the key's
+     * command is expected to open a QuickPick, and the probe waits for it: the command's first run is an extension's
+     * first activation, which a slow machine takes longer than the pause below.
      */
-    async resolve(parts, { stay = false } = {}) {
+    async resolve(parts, { stay = false, list = false } = {}) {
       const label = parts.join('+');
       await evaluate(FOCUS_EDITOR);
       const before = cdp.consoleLines().length;
       await app.press(parts);
-      const logged = await waitFor(() => resolution(cdp.consoleLines().slice(before)));
+      const lines = () => resolution(cdp.consoleLines().slice(before));
+      const logged = await waitFor(lines);
       await sleep(400); // the status bar and the command's own widget follow
+      // So can the line that names the command, in a message of VS Code's own: the log is read again before it is judged.
+      Object.assign(logged ?? {}, lines());
+      if (list) {
+        await waitFor(() => evaluate(QUICK_INPUT_OPEN), 5000);
+      }
       const shown = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, quickInputOpen: ${QUICK_INPUT_OPEN} })`);
       if (!stay) {
         await app.press(['escape']);
@@ -272,7 +371,7 @@ async function launch(executable, version, extension) {
       }
       return { label, ...logged, ...shown };
     },
-    close,
+    close: instance.close,
   };
   // From here on VS Code writes to the console which command it runs for a key, or that it waits for a chord.
   await guarded(() => app.runCommand('Toggle Keyboard Shortcuts Troubleshooting'));
@@ -280,10 +379,19 @@ async function launch(executable, version, extension) {
 }
 
 async function main() {
+  // Node 22 ships the WebSocket this probe drives VS Code with. An older Node has none, and without this every attempt to
+  // connect would fail silently: 60 s later the probe would report that VS Code opened no workbench page.
+  if (typeof WebSocket === 'undefined') {
+    throw new Error(`this probe needs Node 22 or later, which it drives VS Code with; it runs on ${process.version}`);
+  }
   const chords = contributedChords();
   if (!chords.length) {
     // With no chord both runs below check nothing but the controls, and would end with "all checks passed".
     throw new Error('package.json contributes no chord keybinding: nothing to probe');
+  }
+  const missing = missingExtensionEntry(REPO);
+  if (missing) {
+    throw new Error(`${path.relative(REPO, missing)} is missing: the run with the extension would measure its keybindings without it. Compile first (npm run compile)`);
   }
   const executable = await downloadAndUnzipVSCode({
     extensionDevelopmentPath: REPO,
@@ -328,21 +436,60 @@ async function main() {
       const label = keys.map((key) => key.join('+')).join(' ');
       const results = [];
       for (const [index, key] of keys.entries()) {
-        results.push(await app.resolve(key, { stay: index < keys.length - 1 }));
+        const runs = index === keys.length - 1; // the key that runs the command, and opens the list
+        results.push(await app.resolve(key, { stay: !runs, list: runs }));
       }
       const first = results[0];
       const last = results[results.length - 1];
       check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}, and the status bar says so`);
-      check(last.invoked === command, `with the extension: ${label} runs ${command}`, `${outcome(last)}${last.quickInputOpen ? ', and its QuickPick is open' : ''}`);
+      // VS Code writes "Invoking command" before it runs the command, as it does for an extension that fails to activate:
+      // only the list the command opens shows that this build's did.
+      check(last.invoked === command && last.quickInputOpen, `with the extension: ${label} runs ${command}`, `${outcome(last)}${last.quickInputOpen ? ', and its QuickPick is open' : ', but its QuickPick is not open: the build in out/ is stale, the extension did not activate, or the command shows no list'}`);
     }
   } finally {
     await app.close();
   }
   console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
-  process.exit(failures ? 1 : 0);
+  return failures;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+/**
+ * Runs the probe and leaves no instance behind. Exit status 0 when every check passed, 1 when one failed or the probe
+ * could not finish, 128 + the signal's number when a signal ended it early.
+ */
+async function run() {
+  let status = 0;
+  try {
+    status = (await main()) ? 1 : 0;
+  } catch (error) {
+    status = 1;
+    // After an interrupt the steps in flight fail on the closed connection: that is the interrupt, not an error to report.
+    if (!interrupted) {
+      console.error(error);
+    }
+  }
+  await Promise.all([...live].map((instance) => instance.close()));
+  process.exit(interrupted ? 128 + os.constants.signals[interrupted] : status);
+}
+
+if (require.main === module) {
+  // Ctrl+C, a kill, a closed terminal: the instances are ended and their profiles removed as after a failed check, and
+  // nothing more is started. A second signal ends the script at once.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.once(signal, () => {
+      interrupted = signal;
+      // The script exits once the instances are closed and their profiles removed. main() need not end first: it can sit
+      // in a pause, and nothing more starts after an interrupt (launch refuses one).
+      const code = 128 + os.constants.signals[signal];
+      Promise.all([...live].map((instance) => instance.close())).then(() => process.exit(code));
+    });
+  }
+  // Any other end of the script, an uncaught exception for one: the instance is at least ended, and the profile it leaves is named.
+  process.once('exit', () => live.forEach((instance) => instance.abandon()));
+  run().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+} else {
+  module.exports = { waitFor, connect, resolution, removeProfile };
+}

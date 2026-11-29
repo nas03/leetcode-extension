@@ -35,8 +35,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
   original error as `cause` (since "Fixed" below, `fetchProblem` throws typed errors instead).
 - Added continuous integration (`.github/workflows/ci.yml`): every push and pull request runs `npm ci`,
-  `npm run check` and the extension tests on Node 22 and 24. A unit test checks the workflow file,
-  because GitHub Actions cannot be run locally.
+  `npm run check`, the extension tests and the keybinding probe (`node scripts/test/keybinding.test.js`) on Node 22 and 24.
+  A unit test checks the workflow file, because GitHub Actions cannot be run locally.
 - Added `src/leetcodeApi.ts`, the HTTP seam for LeetCode's GraphQL API: an injectable transport and a typed
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
@@ -60,6 +60,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   one that VS Code binds to nothing; with the extension, the chord must run its command and `Cmd+D` / `Ctrl+D` must still
   be Add Selection To Next Find Match. Run against the old default shortcut `Cmd+D Cmd+L`, both fail: `Cmd+D` is not
   free and, with the extension, no longer Add Selection To Next Find Match — see "Changed".
+- The keybinding probe no longer hangs, leaks or passes on the manifest alone. A VS Code window that stops answering fails it
+  after 30 s. Ctrl+C, a kill or a closed terminal end its VS Code instances and remove their temporary profiles. It needs
+  Node 22 or later and says so at once; it refuses to run without a compiled `out/extension.js`; and with the extension a
+  chord counts as running its command only when the command's list opens, so an extension that fails to activate fails the probe.
+  A unit test, `src/test/unit/keybindingProbe.test.ts`, tries its deadlines and its refusals without starting a VS Code.
 - `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
   `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the

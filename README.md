@@ -283,8 +283,9 @@ above against the files under `src/`, and the demo against the text the extensio
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
-on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check` and the extension tests on a virtual
-display. [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
+on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check`, the extension tests and the keybinding probe
+(`node scripts/test/keybinding.test.js`: what that VS Code does with the default shortcut) on a virtual display.
+[`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev
 dependencies; a maintainer reviews and merges them.
 
