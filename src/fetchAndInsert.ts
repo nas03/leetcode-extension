@@ -35,13 +35,25 @@ export interface FetchAndInsertDeps<TProblem = ProblemSelection> {
 }
 
 /**
+ * Shown when there is no editor to insert into: by `fetchAndInsert` when it is given none, and by a command
+ * that reads the editor before it has anything done.
+ */
+export const noEditorMessage = 'No active editor found. Please open a file first.';
+
+/**
+ * Shown when the editor did not take the problem, although LeetCode gave it. It names the editor as the commands
+ * read it: the file that was active when the command ran.
+ */
+const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
+
+/**
  * Fetch the problem — the one that was picked, or the one the given fetch looks up — and insert it, as a
- * Python docstring followed by its starter code, at the top of `editor()`'s document. A failed fetch or a
- * missing editor is reported as an error message, and nothing is inserted then. `editor` is a function
- * because the editor is read once the fetch is done.
+ * Python docstring followed by its starter code, at the top of `editor`'s document: the editor a command read
+ * when it ran. A missing editor is reported before anything is fetched. A failed fetch is reported as an error
+ * message, and so is an edit the editor does not take; nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
-  editor: () => vscode.TextEditor | undefined,
+  editor: vscode.TextEditor | undefined,
   problem: TProblem,
   deps: FetchAndInsertDeps<TProblem>,
 ): Promise<void> {
@@ -49,6 +61,12 @@ export async function fetchAndInsert<TProblem>(
     vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Fetching LeetCode problem...', cancellable: false }, task));
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
   const showInformationMessage = deps.showInformationMessage ?? ((message: string) => vscode.window.showInformationMessage(message));
+
+  // Before anything is fetched: with no editor to insert into, there is nothing to ask LeetCode for
+  if (!editor) {
+    showErrorMessage(noEditorMessage);
+    return;
+  }
 
   await withProgress(async (progress) => {
     try {
@@ -58,16 +76,18 @@ export async function fetchAndInsert<TProblem>(
 
       progress.report({ increment: 50, message: 'Problem fetched, inserting into editor...' });
 
-      const target = editor();
-      if (!target) {
-        showErrorMessage('No active editor found. Please open a file first.');
+      // Built before the edit, so that a formatting error is reported as itself. `edit` resolves `false` when the
+      // document changed after the edit was built, and rejects when the editor was closed or switched away from
+      // since — VS Code calls a hidden editor a closed one. Nothing is inserted then, and a success message would
+      // say otherwise. (`Thenable` has no `catch`.)
+      const text = formatProblemContent(fetched);
+      const inserted = await editor.edit((editBuilder) => {
+        editBuilder.insert(new vscode.Position(0, 0), text);
+      }).then((applied) => applied, () => false);
+      if (!inserted) {
+        showErrorMessage(editRejectedMessage);
         return;
       }
-
-      // Insert at the beginning of the file
-      await target.edit((editBuilder) => {
-        editBuilder.insert(new vscode.Position(0, 0), formatProblemContent(fetched));
-      });
 
       progress.report({ increment: 100, message: 'Done!' });
 

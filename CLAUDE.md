@@ -30,9 +30,12 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 
 ```
 src/extension.ts        activate(): one crawler for both commands; keepExamples() reads `leetcode.keepExamples`
-src/pickProblem.ts      pickAndFetchProblem(crawler, deps): the list of "Fetch LeetCode Problem", then fetchAndInsert
+src/pickProblem.ts      pickAndFetchProblem(crawler, deps): reads the editor (none: the message, no list), the
+                        list of "Fetch LeetCode Problem", then fetchAndInsert
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
-                        The fetch is injected; progress and messages are too (they default to VS Code's)
+                        The fetch is injected; progress and messages are too (they default to VS Code's).
+                        The editor is given up front: none is reported before anything is fetched, and an
+                        edit the editor does not take is an error (P0-9c)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick
 src/problemFile.ts      solutionFileName / solutionFolder: the name and the folder of a problem's own file;
@@ -81,6 +84,9 @@ way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeE
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem()` to `fetchAndInsert`
 as the fetch, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
 the same path from `fetchProblem(id, title, slug)` on.
+Both commands read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
+the file that was active then. With no editor the pick command shows `noEditorMessage` before its list opens and
+the daily command through the seam, before LeetCode is asked.
 
 ## Conventions
 
@@ -174,10 +180,24 @@ the same path from `fetchProblem(id, title, slug)` on.
   `src/extension.ts` does — and read a setting that a test has just changed from a fresh object. `update()` stores a value
   of another type as written (`'true'` for a boolean), which is why that reader accepts only a boolean `true`. Not measured
   on the floor.
+- `TextEditor.edit` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: of two edits issued back to back on a document the second
+  resolves `false` and inserts nothing — how a spec gets a `false` (`src/test/suite/fetchAndInsert.test.ts`). A closed editor
+  makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
+  its group: a `TextEditor` is editable only while it is among `visibleTextEditors`, whatever group. A file with mode 0o444
+  takes the edit. `workbench.action.closeAllEditors` closes dirty untitled and file documents without a prompt, so a spec can
+  reach "no active editor"; the text of a closed document reads as `''`. Since P0-9c the pick command opens no list without
+  an editor: both suites of `src/test/suite/pickProblem.test.ts` show an untitled document before each spec.
+- VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
+  `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing
+  stays listed regardless of what is typed only with `alwaysShow: true` (`failureRow` in `src/pickProblem.ts`) [executed
+  2026-11-29, VS Code 1.74.0 and 1.148.0]. So a spec can drive VS Code's own QuickPick (`src/test/suite/pickProblem.test.ts`):
+  write its `value` to type (that fires `onDidChangeValue`), read whether a row is listed from `activeItems` (the focused
+  row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
+  active row.
 - `README.md` is held to the code by `src/test/unit/readme.test.ts`: every `npm run` script it names must exist, its
   shortcut table and command title must match `package.json`, its VS Code floor must be `engines.vscode`'s, its
   Contributing section must link `BACKLOG.md`, every piece of an error message its Troubleshooting table names must
-  occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts` — extend that list when messages
+  occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`, `src/fetchAndInsert.ts` — extend that list when messages
   move), and its two `python` blocks must be the text the extension builds for its fixtures: `formatProblemContent` for
   Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected text. A change to what
   `htmlToText`, `removeExamples*` or `formatProblemContent` returns, or to an error message, turns `npm run check` red

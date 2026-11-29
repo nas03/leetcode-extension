@@ -80,7 +80,7 @@ add the line for your platform (only the Mac line was measured):
    - By title: `Two Sum`
    - Combined: `1. Two Sum`
 5. **Select** from the list
-6. **Done!** The problem is inserted at the top of your file
+6. **Done!** The problem is inserted at the top of the file that was active when you ran the command
 
 ### Search Examples
 
@@ -92,14 +92,14 @@ add the line for your platform (only the Mac line was measured):
 | `841. Keys` | Of the problems LeetCode's search finds for "Keys", those whose number starts with 841; when there are none, the problems it found for "Keys", whatever their number |
 
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
-what you typed.
+what you typed. The row of a failed search is the exception: it stays whatever you type (see "Troubleshooting").
 
 ### Daily Challenge
 
 No search is needed for the problem LeetCode features today: run `LeetCode: Fetch Daily Problem` from the
-Command Palette. It inserts today's daily coding challenge at the top of the active file, the way
-`Fetch LeetCode Problem` inserts a problem you searched for, and it reports a failure with the same messages
-(see "Troubleshooting"). The command has no default shortcut.
+Command Palette. It inserts today's daily coding challenge at the top of the file that was active when you ran
+the command, the way `Fetch LeetCode Problem` inserts a problem you searched for, and it reports a failure with
+the same messages (see "Troubleshooting"). The command has no default shortcut.
 
 ### Settings
 
@@ -208,7 +208,7 @@ Perfect for:
 2. **Smart Search**: Scans LeetCode's problem database with intelligent pagination
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
 4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text
-5. **Insert**: Places the docstring and the starter code at the top of the active file, before its first line
+5. **Insert**: Places the docstring and the starter code at the top of the file that was active when the command ran, before its first line
 
 ## 🛠️ Development
 
@@ -277,9 +277,12 @@ dependencies; a maintainer reviews and merges them.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched, or a search shows "Search error: …"</strong></summary>
+<summary><strong>A problem cannot be fetched or inserted, or a search fails with "Search error"</strong></summary>
 
-The error message names the cause. A failed search reports it too, instead of showing an empty list as if nothing matched:
+The error message names the cause. A failed search reports it too, in the list itself: one row labelled `Search error`
+with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
+it, and nothing pops up. The row is not a problem: pressing Enter on it closes the list and fetches nothing. Before, a
+failed search left the list empty, as if nothing matched:
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|
@@ -293,6 +296,8 @@ The error message names the cause. A failed search reports it too, instead of sh
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
+| `No active editor found` | No file was active when you ran the command. `Fetch LeetCode Problem` then opens no list, and neither command asks LeetCode | Open a file and run the command again |
+| `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
 
 </details>
 
@@ -312,7 +317,8 @@ The error message names the cause. A failed search reports it too, instead of sh
 - Check your internet connection
 - LeetCode API may be temporarily unavailable
 - Try again in a few minutes
-- A search that fails reports the cause (`Search error: Could not reach LeetCode …`) instead of only showing no problems
+- A search that fails reports the cause as a row in the list (`Search error`, with `Could not reach LeetCode …` under
+  it) instead of only showing no problems
 
 </details>
 

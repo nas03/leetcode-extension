@@ -10,12 +10,14 @@ export type DailyCommandDeps = Pick<FetchAndInsertDeps, 'withProgress' | 'showEr
 
 /**
  * Runs the command with `crawler`: looks up today's daily coding challenge and inserts it at the top of the
- * active editor, with the progress, the messages and the errors of a picked problem. `deps` replaces what
- * the command shows (it defaults to VS Code's own), so that a test can read it instead of showing it.
+ * editor that was active when the command ran, with the progress, the messages and the errors of a picked
+ * problem. With no editor, that is reported before LeetCode is asked. `deps` replaces what the command shows
+ * (it defaults to VS Code's own), so that a test can read it instead of showing it.
  */
 export async function fetchDailyProblem(crawler: Pick<LeetCodeCrawler, 'fetchDailyProblem'>, deps: DailyCommandDeps = {}): Promise<void> {
-  // Nothing was picked: the fetch looks the challenge up itself, so no problem is handed to it
-  await fetchAndInsert(() => vscode.window.activeTextEditor, undefined, {
+  // The editor is read here, as the pick command reads it before its list opens. Nothing was picked: the fetch
+  // looks the challenge up itself, so no problem is handed to it
+  await fetchAndInsert(vscode.window.activeTextEditor, undefined, {
     ...deps,
     fetchProblem: () => crawler.fetchDailyProblem(),
   });

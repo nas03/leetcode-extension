@@ -101,8 +101,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   rate-limited or refused the request, or LeetCode's API answered with an error or in an unknown shape.
   See "Troubleshooting" in the README.
 - A failed search no longer looks like "no matches". When LeetCode cannot be reached, rate-limits the
-  request or answers with an error, the search now reports the cause (`Search error: …`, see
-  "Troubleshooting" in the README) instead of showing an empty list. A failed search is no longer
+  request or answers with an error, the list shows one row, labelled `Search error`, with the cause under it, instead of
+  showing an empty list. The row stays there while you type, until an empty input or the result of a newer search
+  replaces it; nothing pops up, and pressing Enter on it closes the list and fetches nothing (see "Troubleshooting" in
+  the README). A failed search is no longer
   remembered for 5 minutes: before, a search by problem number kept an empty or partial list after a
   failure, and a search by title kept an empty list after an answer without the problem list. A
   search by problem number that fails part-way through now reports the failure instead of listing
@@ -148,6 +150,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the list is dropped, and so is an error of such a search: before, its message could appear after a newer search
   had succeeded. Clearing the input now also ends the spinner: before, it stayed on until a search was answered — the
   next one you typed, when none was on its way.
+- The problem goes into the file that was active when you ran the command, whichever file you switch to while
+  LeetCode answers. Before, the editor was read after the fetch, so a file you opened or clicked on meanwhile got the
+  problem. With no file open, `Fetch LeetCode Problem` now says so (`No active editor found. Please open a file
+  first.`) and opens no list, and `LeetCode: Fetch Daily Problem` says so without asking LeetCode. When the editor
+  does not take the problem — it was closed or switched away from while LeetCode answered, or the file changed at
+  that moment — an error message says so, where the extension said "Successfully fetched problem" and nothing had
+  been inserted (see "Troubleshooting" in the README).
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,
