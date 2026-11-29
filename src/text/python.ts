@@ -79,16 +79,25 @@ function docstringText(text: string): string {
 }
 
 /**
- * Format problem content as a raw Python docstring (`r"""…"""`) with code
+ * Format problem content as a raw Python docstring (`r"""…"""`) with code. The docstring starts with the problem's
+ * header — its title; its number and difficulty; its topics, as LeetCode files them, on one line, left out for a problem
+ * LeetCode files under none; and its URL on LeetCode — unless the problem was fetched with the setting
+ * `leetcode.showHeader` off (`showHeader`): then it holds the description alone.
  */
 export function formatProblemContent(problem: LeetCodeProblem): string {
   const lines: string[] = [];
 
   // Start triple-quoted raw docstring
   lines.push('r"""');
-  lines.push(docstringText(problem.title));
-  lines.push(docstringText(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`));
-  lines.push('');
+  if (problem.showHeader) {
+    lines.push(docstringText(problem.title));
+    lines.push(docstringText(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`));
+    if (problem.topics.length > 0) {
+      lines.push(docstringText(`Topics: ${problem.topics.join(', ')}`));
+    }
+    lines.push(docstringText(`URL: ${problem.url}`));
+    lines.push('');
+  }
 
   // Description as docstring content
   const descriptionLines = problem.description.split('\n');

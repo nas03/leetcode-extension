@@ -1677,7 +1677,7 @@ file: the split and P2-46. The whole, after the review and with its record: 355 
 code 66 + 5, specs 115, CHANGELOG.md 3, this file 171 + 6), inside the ~400 of rule 8. `S` was the label at the split; code and
 specs are past the ~100 CLAUDE.md gives an `S` (2026-11-30).
 
-### [ ] P1-10b · The header shows the topics and the URL, under a setting `M`
+### [x] P1-10b · The header shows the topics and the URL, under a setting `M`
 **Why:** Second slice. The crawler hands on a problem's topics and URL (P1-10a); the docstring still shows a title and a line
 of number and difficulty alone.
 **Done when:**
@@ -1707,6 +1707,49 @@ Size on paper first: the lines are stated in `src/test/suite/daily.test.ts`, `ex
 `fetchAndInsert.test.ts`, `newFile.test.ts` and `pickProblem.test.ts`, in `src/test/unit/problemFile.test.ts` and
 `text/python.test.ts`, and in the README's demo, which `readme.test.ts` compares with the code.
 
+**Done:** this commit — built in a session that was cut after the build and before its record and review; the next one found the
+tree holding this item alone and resumed it. As the Done when names: `formatProblemContent` writes `Topics:` — left out for a
+problem LeetCode files under no topic — and `URL:` under the line of the number and the difficulty, each through `docstringText`.
+The setting `leetcode.showHeader` is read as `leetcode.keepExamples` is: by `showHeader()` (`src/extension.ts`; off only for a
+boolean `false`), a reader the crawler is given at construction, asked at every fetch and made part of the key of its problem
+cache. Decisions, as the Notes asked: (1) the crawler writes what it read onto the problem (`LeetCodeProblem.showHeader`) and
+`formatProblemContent` takes the problem alone, on P0-8b's precedent — neither seam changes, nor a spec that fakes one; a reader
+among the `deps` of both seams was the other way. (2) Off leaves the description alone, as settled. (3) P1-10a's strictness
+stays: a malformed `topicTags` blocks the insert although the description and the snippet are intact, as it did while nothing
+showed the topics. To degrade to no `Topics:` line would give an answer this version does not understand the look of a problem
+without topics, and say nothing. P2-46 had no answer when this slice started and has none at this commit: the `Topics:` line
+rests on the one field no capture confirms — LeetCode refusing it fails every fetch loudly, as `graphql`, naming the field —
+and the `URL:` line needs nothing from LeetCode.
+Specs, 10 new, 8 unit and 2 in the suite. The two lines apart in `src/test/unit/text/python.test.ts` (no `Topics:` line without topics; quotes in a topic
+and in the URL; off, the description alone); the setting in `leetcodeCrawler.network.test.ts` (on by default; read at every
+fetch, so a problem cached under the other value is not served; cached under it), in `settings.test.ts` (contributed, on by
+default; its README row and how it is read) and in `src/test/suite/extension.test.ts` (read from VS Code: on by default, off as
+`false`, on for the string `"false"`; the daily command, the setting off, inserts the description alone). Every spec that states
+the inserted document states the two lines.
+[executed] red first, the unit specs against the three sources of HEAD: 43 red, the six new ones of the python and the crawler
+specs among them (the two of `settings.test.ts` pin `package.json` and the README, which are of this change; the suite's two
+import the new reader, which HEAD lacks). Mutations, each reverted
+(`git diff --stat` empty against the index): the header written whatever the setting → 1 unit spec, and the suite 56 passing,
+1 failing; the `Topics:` line written for a problem without topics → 1; the `URL:` line dropped → 36; the topics sorted → 31;
+the crawler not reading the setting → 3; the cache key without the header → 1; the reader reading `keepExamples` instead → the
+suite 56 passing, 1 failing. `npm run check` exit 0 (502/502), `npm run test:ext` 57/57 on VS Code 1.148.0,
+`npm run test:ext:floor` 57/57 on 1.74.0, `npx vsce ls`: the 19 project files, no test file.
+**Not verified:** that LeetCode serves `topicTags` (P2-46, needs human). Nothing was run against LeetCode.
+**Review (loop-reviewer): APPROVE, no must-fix; its two should-fix findings are taken, with no second pass** — the count of the new
+specs (ten, not eight) and the wording of the P1-10a bullet under CHANGELOG "Development". Its follow-ups: the pin that survives
+a merge is P2-50; the bullet of `leetcode.keepExamples` under "Added" names `LeetCode: New Problem File` since this commit, which
+reads the setting too; P1-10c's Notes say that with the header off no docstring carries the URL. It re-ran `npm run check` (502/502),
+`npm run test:ext` (57/57) and `npx vsce ls --no-dependencies` on the tree before these edits of docs.
+**For the integrator:** this lane is behind `autonomy`, which holds core's P0-10c and P0-10d and infra's work, and the merge conflicts
+where both lanes give the crawler a second option. Keep both sides, and let the crawler be made with
+`{ keepExamples, showHeader, listStore }`: in `src/extension.ts` (`showHeader()` and core's `globalState()` are both inserted
+after `keepExamples()`), in the constructor of `src/leetcodeCrawler.ts` (field, comment, signature, assignment: `showHeader`
+beside each of `keepExamples`), in the literal of `src/test/unit/settings.test.ts`, and in two Layout lines of `CLAUDE.md`.
+The gate stays green if that literal loses `showHeader` in both places, and the setting then does nothing: the suite's spec
+hands the reader to a crawler of its own.
+Size: raw 323 added + 36 removed before this record and the review — code 47 + 10, specs 244 + 16, `package.json` 5, the four
+docs 27 + 10. With this record, the fixes of the review and P2-50: raw 421 (381 added + 40 removed).
+
 ### [ ] P1-10c · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
 **Why:** Third slice. From P1-10b a docstring carries the problem's URL: the browser and the clipboard are a command away.
 **Done when:**
@@ -1721,7 +1764,8 @@ Size on paper first: the lines are stated in `src/test/suite/daily.test.ts`, `ex
   `src/test/unit/settings.test.ts` pins the registrations; README (Usage, Troubleshooting) and CHANGELOG "Added".
 - `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file. No default
   shortcut (P1-13).
-**Notes:** Size on paper before building, and cut again if it passes ~300 changed lines.
+**Notes:** From P1-10b (its review): with `leetcode.showHeader` off no docstring carries a `URL:` line, so the last problem the
+crawler resolved with is then the only source of a link. Size on paper before building, and cut again if it passes ~300 changed lines.
 
 ### [ ] P1-10d · `LeetCode: Show Hints` `M`
 **Why:** Last slice. LeetCode keeps a problem's hints behind a field no capture under `src/test/` holds, and a hint is a
@@ -2709,6 +2753,17 @@ here whether a Premium-only problem and one without a Python3 snippet answer wit
 before any release — and, if P1-10b is built by then, the `Topics:` line of the header with it; the `URL:` line needs nothing from LeetCode. Or it
 answers HTTP 200 with `topicTags` of another shape (the review of P1-10a): `topicNames` (`src/leetcodeCrawler.ts`) is changed to what LeetCode
 sends, with its specs, before P1-10b builds on it. Either way this item records the date of the answer.
+
+### [ ] P2-50 · A reader of a setting that a merge drops from the crawler's literal is missed by the gate `S`
+**Why:** P1-10b's review. `src/test/unit/settings.test.ts` pins the one crawler `activate` makes by its whole literal
+(`new LeetCodeCrawler({ keepExamples, showHeader })`). Every new setting changes that line, so two lanes conflict on it at
+integration and a human resolves it by hand, in the spec too. A resolution that drops a reader in both places stays green and
+the setting then does nothing: the suite's specs hand the reader to a crawler of their own (P1-10b's record, "For the integrator").
+**Done when:** a spec in `src/test/unit/settings.test.ts` is red when an exported reader of a setting in `src/extension.ts` — an exported
+function that returns a boolean — is missing by name from the `new LeetCodeCrawler({ … })` literal of `activate`; green now, with
+`keepExamples` and `showHeader` both named. Shown red once by a mutation that drops one of the two, and the count is in its record.
+**Notes:** `listStore` is a store, not a reader: it is not one the spec asks for. After the integration of P1-10b's round the literal
+names three.
 
 ---
 

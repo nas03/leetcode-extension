@@ -43,24 +43,30 @@ describe('uncommentClassDefinitions', () => {
 });
 
 describe('formatProblemContent', () => {
-  /** A small problem as `fetchProblem` hands it to the extension. */
+  /** A small problem as `fetchProblem` hands it to the extension, fetched while `leetcode.showHeader` is on (its default). */
   const problem: LeetCodeProblem = {
     title: 'Binary Tree Inorder Traversal',
     description: 'Given the root of a binary tree, return the inorder traversal of its nodes.\n\nConstraints:\n• -100 <= Node.val <= 100',
     difficulty: 'Easy',
     codeSnippet: uncommentClassDefinitions(treeSnippet),
     problemNumber: 94,
-    // Not shown until BACKLOG P1-10b: the two are on the problem since P1-10a
-    topics: ['Tree', 'Depth-First Search'],
+    // LeetCode's topics, in LeetCode's order (BACKLOG P1-10a), and where LeetCode shows the problem. The order is one
+    // no sort gives back — not alphabetical, not by length, and the reverse of neither — so the `Topics:` line below
+    // tells the problem's order from a sorted one
+    topics: ['Depth-First Search', 'Tree', 'Binary Tree'],
     url: 'https://leetcode.com/problems/binary-tree-inorder-traversal/',
+    showHeader: true,
   };
 
   /** Every line of the text `formatProblemContent` returns for `problem`, in order. */
   const expectedLines = [
     'r"""', // a raw docstring: Python copies every backslash in it as it is written
+    // The header (BACKLOG P1-10b): the title, the number and the difficulty, the topics on one line, and the URL
     'Binary Tree Inorder Traversal',
     'LeetCode 94 - Difficulty: Easy',
-    '', // between the heading and the description
+    'Topics: Depth-First Search, Tree, Binary Tree',
+    'URL: https://leetcode.com/problems/binary-tree-inorder-traversal/',
+    '', // between the header and the description
     'Given the root of a binary tree, return the inorder traversal of its nodes.',
     '', // the description keeps its own blank lines
     'Constraints:',
@@ -92,7 +98,8 @@ describe('formatProblemContent', () => {
   const linesWith = (description: string): string[] => formatProblemContent({ ...problem, description }).split('\n');
 
   /** `expectedLines` with its description replaced by `description`: what the function returns when it copies one as given. */
-  const around = (description: string): string[] => [...expectedLines.slice(0, 4), ...description.split('\n'), ...expectedLines.slice(8)];
+  // The first six lines are `r"""` and the header's five; what comes after the description starts at `'"""'`
+  const around = (description: string): string[] => [...expectedLines.slice(0, 6), ...description.split('\n'), ...expectedLines.slice(10)];
 
   // The description sits in a raw docstring, so Python takes every backslash as LeetCode wrote it. Between
   // plain quotes `\n` became a line break and `\x41` an "A", `\u12`, `\U12` and a lone `\N` were errors,
@@ -139,12 +146,45 @@ describe('formatProblemContent', () => {
   });
 
   it('gives a run of quotes in the title the same backslashes', () => {
-    expect(formatProblemContent({ ...problem, title: 'Say """hi"""' }).split('\n').slice(0, 4)).toEqual([
+    expect(formatProblemContent({ ...problem, title: 'Say """hi"""' }).split('\n').slice(0, 6)).toEqual([
       'r"""',
       'Say ""\\"hi""\\"',
       'LeetCode 94 - Difficulty: Easy',
+      'Topics: Depth-First Search, Tree, Binary Tree',
+      'URL: https://leetcode.com/problems/binary-tree-inorder-traversal/',
       '',
     ]);
+  });
+
+  // BACKLOG P1-10b. The two lines the header gained rest on the one field of the query no capture confirms (P2-46)
+  it('leaves the Topics line out for a problem LeetCode files under no topic', () => {
+    expect(formatProblemContent({ ...problem, topics: [] }).split('\n').slice(0, 6)).toEqual([
+      'r"""',
+      'Binary Tree Inorder Traversal',
+      'LeetCode 94 - Difficulty: Easy',
+      'URL: https://leetcode.com/problems/binary-tree-inorder-traversal/',
+      '',
+      'Given the root of a binary tree, return the inorder traversal of its nodes.',
+    ]);
+  });
+
+  it('gives a run of quotes in a topic or in the URL the same backslashes as one in the title', () => {
+    // LeetCode's text, like the title and the description: three quotes in a row would end the docstring
+    const lines = formatProblemContent({ ...problem, topics: ['Say """hi"""'], url: 'https://leetcode.com/problems/""""/' }).split('\n');
+
+    expect(lines.slice(3, 5)).toEqual(['Topics: Say ""\\"hi""\\"', 'URL: https://leetcode.com/problems/""\\"\\"/']);
+  });
+
+  // The setting `leetcode.showHeader`. The crawler writes what it read onto the problem (its specs are in
+  // leetcodeCrawler.network.test.ts); from VS Code's configuration to a document, in src/test/suite/extension.test.ts
+  describe('the setting leetcode.showHeader', () => {
+    /** `problem` as the crawler hands it over while the setting is off. */
+    const withoutHeader: LeetCodeProblem = { ...problem, showHeader: false };
+
+    it('off, the docstring holds the description alone: no line of the header, and no blank line before the description', () => {
+      // The text with the header, without the header's five lines after `r"""`
+      expect(formatProblemContent(withoutHeader).split('\n')).toEqual([expectedLines[0], ...expectedLines.slice(6)]);
+    });
   });
 
   /**

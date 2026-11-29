@@ -90,11 +90,14 @@ suite('LeetCode: Fetch Daily Problem', () => {
         // Two requests: which problem today's challenge is, then that problem by LeetCode's own slug
         // (not "pascal-s-triangle", the one its title would give)
         assert.deepStrictEqual(requests.map(request => request.variables), [{}, { titleSlug: 'pascals-triangle' }]);
-        // The document afterwards, line by line: the inserted text, then the line the document started with
+        // The document afterwards, line by line: the inserted text, then the line the document started with. The header
+        // names the topics and the URL too (BACKLOG P1-10b)
         assert.deepStrictEqual(document.getText().split(/\r?\n/), [
             'r"""',
             "Pascal's Triangle",
             'LeetCode 118 - Difficulty: Easy',
+            'Topics: Array, Dynamic Programming',
+            'URL: https://leetcode.com/problems/pascals-triangle/',
             '',
             "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
             '"""',

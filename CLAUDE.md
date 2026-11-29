@@ -29,7 +29,7 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ## Layout
 
 ```
-src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`
+src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "Fetch LeetCode Problem", which New Problem File shows too;
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then fetchAndInsert
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
@@ -52,14 +52,14 @@ src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + ti
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
                         (pure; P0-10a; `searchProblems` does not use it yet — the crawler imports its `ListedProblem` type)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, searchProblems and fetchProblemList
-                        (each through the seam), 5-min in-memory caches; `keepExamples`, a reader of
-                        `leetcode.keepExamples` given at construction, is read at every fetch; fetchProblemList
-                        asks the whole problem list in pages of 100, one after the other (P0-10b; nothing uses it yet)
+                        (each through the seam), 5-min in-memory caches; `keepExamples` and `showHeader`, readers of
+                        `leetcode.keepExamples` and `leetcode.showHeader` given at construction, are read at every fetch and
+                        key the problem cache; fetchProblemList asks the whole problem list in pages of 100, one after the other (P0-10b; nothing uses it yet)
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
-src/text/python.ts      formatProblemContent (docstring + starter code) and uncommentClassDefinitions
-                        (pure)
+src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
+                        `showHeader` is off (`leetcode.showHeader`) — docstring, starter code) and uncommentClassDefinitions (pure)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
@@ -88,7 +88,7 @@ QuickPick input → debounce → `searchProblems(query)` (`parseSearchQuery`: nu
 `fetchProblem(id, title, slug)` → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` →
-`formatProblemContent` (docstring) → `editor.edit` insert at (0,0).
+`formatProblemContent` (header — under `leetcode.showHeader` — + docstring) → `editor.edit` insert at (0,0).
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem()` to `fetchAndInsert`
 as the fetch, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
 the same path from `fetchProblem(id, title, slug)` on.

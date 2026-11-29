@@ -13,8 +13,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   (`LeetCode did not return today's daily challenge`).
 - **Setting `leetcode.keepExamples`** (default `false`): turn it on to keep the Examples section of a problem in
   the inserted docstring, as plain text. By default the examples are still removed. The setting is read each time a
-  problem is fetched — by `Fetch LeetCode Problem` and by `LeetCode: Fetch Daily Problem` — so a change applies
-  to the next problem you fetch.
+  problem is fetched — by `Fetch LeetCode Problem`, by `LeetCode: Fetch Daily Problem` and by
+  `LeetCode: New Problem File` — so a change applies to the next problem you fetch.
+- **Setting `leetcode.showHeader`** (default `true`): the docstring starts with the problem's header — its title, its
+  number and difficulty, its topics and its URL on LeetCode. Turn it off to insert the description and the Python3
+  starter code alone. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `Fetch LeetCode
+  Problem`, by `LeetCode: Fetch Daily Problem` and by `LeetCode: New Problem File` — so a change applies to the next
+  problem you fetch.
 - **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
   path or one inside the workspace's first folder; empty means a folder named `leetcode` there. `~` is not expanded and
   `..` is taken as written, so a relative path can leave the first folder; on Windows, give the path its drive letter.
@@ -48,8 +53,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
   The search now sends its requests through this module too, so the crawler no longer calls `axios` itself.
 - `fetchProblem` now asks LeetCode for a problem's topics (`topicTags`) as well, and the problem it resolves with carries them
-  and its URL (`https://leetcode.com/problems/<slug>/`). Nothing shows the two yet: the inserted docstring is as it was. The
-  field is not yet verified against LeetCode (BACKLOG P2-46).
+  and its URL (`https://leetcode.com/problems/<slug>/`). Neither was shown until the header gained its `Topics:` and
+  `URL:` lines — see "Changed". The field is not yet verified against LeetCode (BACKLOG P2-46).
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and
@@ -129,6 +134,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   new first key that command works again. Measured on macOS with VS Code 1.148.0 and its default keybindings; the
   Windows/Linux chord is the counterpart of the measured one and has not been measured yet. To get the old shortcut
   back (with its conflict), add a user keybinding — see "Keyboard Shortcut" in the README.
+- The header of the inserted docstring has two more lines under the one of the number and the difficulty: `Topics: …`,
+  the topics LeetCode files the problem under, and `URL: …`, where LeetCode shows it. A problem LeetCode files under
+  no topic has no `Topics:` line. The whole header can be switched off: see the setting `leetcode.showHeader` under
+  "Added". The same goes for the file `LeetCode: New Problem File` creates.
 - Searches and fetched problems are cached for 5 minutes for as long as the extension is active, not only while
   the list is open. Before, the extension made a new cache for each run of `Fetch LeetCode Problem`, so closing and
   reopening the list asked LeetCode again for the same search, and `LeetCode: Fetch Daily Problem` had a cache of its own.

@@ -23,9 +23,10 @@ const problem: LeetCodeProblem = {
     difficulty: 'Easy',
     codeSnippet: 'class Solution:\n    def inorderTraversal(self, root: Optional[TreeNode]) -> List[int]:\n        ',
     problemNumber: 94,
-    // Not shown until BACKLOG P1-10b: the two are on the problem since P1-10a
+    // Both in the header of the docstring, as the setting `leetcode.showHeader` has it by default (BACKLOG P1-10b)
     topics: ['Tree', 'Depth-First Search'],
     url: 'https://leetcode.com/problems/binary-tree-inorder-traversal/',
+    showHeader: true,
 };
 
 /** What the fake `deps` was asked to do. */
@@ -79,11 +80,14 @@ suite('fetchAndInsert', () => {
         await fetchAndInsert(editor, selection, fakeDeps(shown));
 
         assert.deepStrictEqual(shown.fetched, [selection]);
-        // The document afterwards, line by line: the inserted text, then the line the document started with
+        // The document afterwards, line by line: the inserted text, then the line the document started with. The header
+        // names the topics and the URL too (BACKLOG P1-10b)
         assert.deepStrictEqual(document.getText().split(/\r?\n/), [
             'r"""',
             'Binary Tree Inorder Traversal',
             'LeetCode 94 - Difficulty: Easy',
+            'Topics: Tree, Depth-First Search',
+            'URL: https://leetcode.com/problems/binary-tree-inorder-traversal/',
             '',
             'Given the root of a binary tree, return the inorder traversal of its nodes.',
             '"""',

@@ -14,6 +14,13 @@ export interface LeetCodeProblem {
   topics: string[];
   /** Where LeetCode shows the problem: `https://leetcode.com/problems/<slug>/`, by the slug the fetch asked LeetCode with. */
   url: string;
+  /**
+   * Whether the docstring starts with the problem's header: its title, its number and difficulty, its topics and its
+   * URL. It is what the setting `leetcode.showHeader` said when the problem was fetched — the lines are
+   * `formatProblemContent`'s. The fields they are written from stay on the problem either way: a command names the
+   * title and the difficulty in its message.
+   */
+  showHeader: boolean;
 }
 
 export interface LeetCodeProblemInfo {
@@ -184,6 +191,9 @@ function isDailyChallenge(value: unknown): value is DailyChallenge {
 /** No reader of `leetcode.keepExamples` given: the examples are removed, as they are by default. */
 const examplesRemoved = (): boolean => false;
 
+/** No reader of `leetcode.showHeader` given: the problem carries its header, as it does by default. */
+const headerShown = (): boolean => true;
+
 export class LeetCodeCrawler {
   // Cache for search results and problem details
   private searchCache: Map<string, CacheEntry<LeetCodeProblemInfo[]>> = new Map();
@@ -191,16 +201,20 @@ export class LeetCodeCrawler {
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
   private readonly transport: Transport;
   private readonly keepExamples: () => boolean;
+  private readonly showHeader: () => boolean;
 
   /**
    * `transport` sends every request to LeetCode (axios, unless a test injects a fake one).
    * `keepExamples` says whether the examples stay in a problem's description (the setting
    * `leetcode.keepExamples`, which `src/extension.ts` reads for it). It is asked at every fetch of a
    * problem, never here once, so that a changed setting applies at once. It must not throw.
+   * `showHeader` says whether a problem carries its header, the lines `formatProblemContent` writes above its
+   * description (the setting `leetcode.showHeader`). It is asked at every fetch as well, and must not throw.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved }: { transport?: Transport; keepExamples?: () => boolean } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean } = {}) {
     this.transport = transport;
     this.keepExamples = keepExamples;
+    this.showHeader = showHeader;
   }
 
   /**
@@ -242,8 +256,9 @@ export class LeetCodeCrawler {
 
   /**
    * Fetch problem details from LeetCode using problem number and name. The examples stay in the description
-   * when `keepExamples` says so at this call; the problem is cached under that value. The problem carries
-   * its topics and its URL too (BACKLOG P1-10a).
+   * when `keepExamples` says so at this call, and the problem carries its header when `showHeader` does
+   * (BACKLOG P1-10b); it is cached under both values. The problem carries its topics and its URL too
+   * (BACKLOG P1-10a).
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
@@ -262,9 +277,10 @@ export class LeetCodeCrawler {
     // Read at every fetch, and part of the cache key, by its prefix: a problem cached under the other value is
     // not served
     const keepExamples = this.keepExamples();
+    const showHeader = this.showHeader();
 
     // Check cache first
-    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${problemSlug}`;
+    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${showHeader ? 'header' : 'no-header'}:${problemSlug}`;
     const cachedProblem = this.problemCache.get(cacheKey);
     if (this.isCacheValid(cachedProblem)) {
       return cachedProblem!.data;
@@ -331,7 +347,8 @@ export class LeetCodeCrawler {
       codeSnippet: processedCode,
       problemNumber: parseInt(question.questionId) || problemNumber,
       topics: topics,
-      url: problemUrl(problemSlug)
+      url: problemUrl(problemSlug),
+      showHeader: showHeader
     };
 
     // Store in cache
