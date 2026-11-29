@@ -55,6 +55,9 @@ src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the vers
                         stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
                         for it (pure)
 .github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
+.github/dependabot.yml  Dependabot, weekly (P2-6): the actions of ci.yml and the devDependencies — minor and patch
+                        updates grouped, each major version a pull request of its own; runtime dependencies, and what
+                        manifest.test.ts pins as far as it pins them, are ignored. Checked by src/test/unit/dependabot.test.ts
 BACKLOG.md              the only source of "what to do next"
 handoff/                evidence from the 2026-11-28 investigation (repros, fixtures, API captures,
                         verified toolchain files). Delete once BACKLOG has consumed it.

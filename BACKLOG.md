@@ -1016,7 +1016,7 @@ ended. (2) Confirm the mocha pin, or choose another runner for the floor: 11 was
 `glob@8.1.0` (npm's warning during the install; dev-only, not in the VSIX), and the install summary changed — see P2-2. (3) The
 floor run is not in CI and ran on macOS arm64 only: INFRA-9.
 
-### [ ] P2-6 · Keep CI actions and dev dependencies current (Dependabot) `S`
+### [x] P2-6 · Keep CI actions and dev dependencies current (Dependabot) `M`
 **Why:** P0-3 pinned `actions/checkout`, `actions/setup-node` and `actions/cache` to `@v4` without being able to check for
 newer majors offline; nothing tracks devDependency updates either.
 **Done when:** `.github/dependabot.yml` has weekly schedules for the `github-actions` and `npm` ecosystems (devDependencies
@@ -1024,6 +1024,62 @@ only, grouped); a unit test validates it the way `src/test/unit/ciWorkflow.test.
 version PRs is a human step (the loop never pushes).
 **Notes:** From the review of P0-12a: a Dependabot bump of `@types/vscode` alone fails `src/test/unit/manifest.test.ts` until
 `engines.vscode` moves with it. That is intended (the types follow the floor): close such a bump or take the floor along.
+**Done:** this commit — `.github/dependabot.yml` (`version: 2`) has a weekly entry for `github-actions` at `/`, the actions under
+`.github/workflows/`, and one for `npm` at `/`: one group (`dependency-type: development`, `update-types: minor, patch`) and
+three `ignore` rules — `axios`, the only runtime dependency; `@types/vscode`, every update, because the types follow the
+`engines.vscode` floor as `src/test/unit/manifest.test.ts` pins them; and `mocha`, `version-update:semver-major` only, because 12
+cannot load on the floor (P2-5). `src/test/unit/dependabot.test.ts` (8 specs) parses the file with js-yaml and ties it to what it
+is about: each of the two ecosystems has its one entry at `/`, and every entry is weekly; no workflow uses an action kept in a
+folder of this repository (every `*.yml` under `.github/workflows/`, a `uses` at job or step level; a workflow of its own does
+not count); every name under `dependencies` in `package.json` has one rule and no `update-types`, and the one group is for
+development dependencies; the group's `update-types` are minor and patch, in any order; the rules for the devDependencies are
+exactly the table the spec holds (`@types/vscode`: all; `mocha`: the majors) and no rule names a dependency `package.json`
+lacks; and the file and every entry hold only the keys the other specs read, and so do the group and the rules. Red before the
+file existed; every assertion but one was then seen red by a mutation — not `used.length`, which needs every `uses` of every
+workflow deleted. With the first version of the spec: `version: 1`; `lodash` under `dependencies` in `package.json`; the npm
+directory; `dependency-type: production`; mocha's rule widened to minors; the `axios` rule deleted; a rule named `eslinnt`; a
+second group; the `@types/vscode` rule deleted. With the rewritten one: a daily interval, on a root entry and on one for a folder
+of its own; `github-action` for the ecosystem; a key at the top of the file; `open-pull-requests-limit: 0`, on the npm entry and
+on the actions entry; `applies-to: security-updates` in the group; `versions` on the `@types/vscode` rule; `major` in the group; a
+step of `ci.yml` using `./.github/actions/checkout` — and four changes that must stay green do: an entry for a folder of its own;
+a job that calls a reusable workflow by name; a job that calls one kept under `.github/workflows/`; the group's `update-types`
+the other way round. `npm run check` exit 0 (0 errors / 1 warning, 369/369), `npm run test:ext` exit 0 (11/11), `npx vsce ls`
+unchanged (`.github/**` is in `.vscodeignore`). README: one sentence under "Automated Tests and CI".
+Decisions: (1) A major version is not in the group. The item says "grouped"; a major that fails the gate would hold up every
+minor and patch update in the same pull request, and one major is one decision (TypeScript 5 is P2-3), so a major gets a pull
+request of its own, where a red CI run is that major's alone — one the gate refuses without pinning it (TypeScript 5 may be one)
+is still offered, to be closed by hand. (2) `@types/vscode` is ignored altogether: the Notes above expect a bump to close, but
+`~1.74.0` to `~1.148.0` is a minor update, which the group would take, so it could not be closed on its own — and the gate cannot
+pass it. (3) The GitHub Actions are not grouped: three actions, three decisions, and what Dependabot does without a group.
+(4) Nothing is found by position: the specs look an entry up by ecosystem and directory, so an entry for a folder of its own (an
+action kept in the repository, with dependencies) does not turn them red.
+Size: `S` was the estimate; it is `M` now, as P0-12a and P2-5 — 35 lines the config, 178 the spec, the rest this file,
+CHANGELOG.md, CLAUDE.md and README.md (2026-11-29).
+**Review (loop-reviewer): APPROVE, no must-fix; eight should-fix, all taken.** Reproduced first, as it had derived by reading:
+with `open-pull-requests-limit: 0`, `applies-to: security-updates` in the group and `versions` on the `@types/vscode` rule, the
+spec stayed green, because it read only the keys it knew. The entries are looked up by ecosystem and directory (the first spec had
+pinned exactly two, which the second spec's own message tells the next editor to make three); three specs now fail on any key the
+others do not read — in the file and its entries, in the group, in the rules; the action spec reads every workflow file and a
+`uses` at job or step level, and tests for a path into this repository instead of a shape that refused a reusable workflow
+called by name; an absent dependency list in `package.json` reads as empty, not as a TypeError; this record no longer calls the
+README silent on CI (it describes `ci.yml`), nor every refused major unoffered; "whether" for what was not captured; `M`.
+Its follow-ups → INFRA-11 and a note under P2-7.
+**Second pass (loop-reviewer): APPROVE, no must-fix; four should-fix, all taken.** A reusable workflow kept in this repository is
+one of the files the root entry and the spec read, so a job that calls `./.github/workflows/reusable.yml` no longer counts as an
+action kept in a folder — the red that the first rewrite took as proof was a false one. The weekly interval is read on every
+entry, a folder's own included; the group's list is compared without its order; "every assertion was seen red" was over-claimed
+and is corrected above. Its follow-ups, both from memory, are under "Needs human" and in INFRA-11.
+**Needs human:** Dependabot has never run this file, and it reads the file from the default branch. The options were written from
+memory, offline (rule 9), so nothing here shows that GitHub accepts the keys or reads them as the comments say. After the first
+push and the merge to `main`: the Dependabot page of the repository must list both ecosystems with no configuration error, and a
+weekly run must open what this describes. Not known either, each read from memory and none measured: whether `ignore` also keeps
+Dependabot from opening a *security* update for `axios` — the second review reads that a rule by name without `update-types`
+does, while the alert still shows; whoever decides P2-2 may prefer a rule that lets patches of the only runtime dependency
+through; whether a bump would have widened `~1.74.0` (read from `auto`, the default versioning strategy — the reason for that
+rule); whether ignoring `axios` keeps Dependabot from bumping its own dependencies in `package-lock.json` (`follow-redirects`,
+`form-data`: they ship in the VSIX) — the same review reads that npm updates do bump transitive dependencies, so "devDependencies
+only" is what the file says of the names under `dependencies`, no more (INFRA-11); and whether version updates are switched on
+for this repository at all.
 
 ### [ ] P2-7 · CI hardening: job timeout and concurrency `S`
 **Why:** Review finding on P0-3. A hung VS Code download or launch burns GitHub's 360-minute job default, and pushes in
@@ -1035,6 +1091,8 @@ quick succession queue runs that cancel nothing.
 **Notes:** From the review of P0-12a: the first CI run is also the first `npm run test:ext` on Linux under Xvfb, and its first
 test now opens and closes a QuickPick (budgets of 3 s + 5 s inside mocha's 10 s). If it times out there, record the timing here
 before raising any timeout.
+From the review of P2-6: `src/test/unit/ciWorkflow.test.ts` reads `ci.yml` by name, so a second file under `.github/workflows/`
+would be checked by none of its assertions; read every `*.yml` there, as `src/test/unit/dependabot.test.ts` does.
 
 ---
 
@@ -1299,6 +1357,22 @@ gets a fresh profile that the launcher removes on exit); a run piped through `he
 says how to find and end such an instance by hand (the launcher prints the profile).
 **Needs human (now):** look for, and end, the VS Code 1.74.0 instance that the piped run may have left behind — see P2-5. If `ps`/`kill` on the loop's own
 test instances should be allowlisted, that is a change to `.claude/settings.json` (rule 7).
+
+### [ ] INFRA-11 · Dependabot: the ignore rules are tied to nothing; two questions only its reference answers `S`
+**Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
+fails when P2-3 moves the VS Code floor or lets another major of `mocha` in and leaves that dependency's rule in
+`.github/dependabot.yml` behind, and nothing reads what an entry for a folder names as its ecosystem and directory (the second
+review of P2-6). (2) "devDependencies only" is one `ignore` rule per runtime dependency. The second review reads, from memory,
+that Dependabot's npm updates do bump transitive dependencies — so pull requests for `axios`'s own (`follow-redirects`,
+`form-data`, which `npx vsce ls` shows in the VSIX) are likely — and that a rule by `dependency-name` without `update-types`
+suppresses the security-update pull requests as well: `axios`, the only runtime dependency, would get none.
+**Done when:** (1) the spec derives each pinned rule from the manifest — the `@types/vscode` rule is required as long as
+`devDependencies['@types/vscode']` is `~<floor>` and the `mocha` rule as long as the runner is kept on one major — fails when a
+rule outlives its pin, and checks what an entry for a folder names as its ecosystem and directory; (2) a human with Dependabot's
+reference at hand (the loop is offline: rule 9) settles both — whether an option limits the `npm` entry to development
+dependencies as such (the review proposed `allow: - dependency-type: development`, unverified: `allow` is known here only with
+`dependency-name` and `source`), and what `ignore` does to the transitive runtime tree and to security updates — and the config
+follows, with its specs.
 
 ---
 

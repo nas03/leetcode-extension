@@ -55,6 +55,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   and its own slug — and where it goes: in the folder of the setting `leetcode.workspaceFolder` (an absolute path, or a
   path inside the workspace's first folder), by default in a folder named `leetcode` there. No command uses it yet, and
   the setting is not contributed yet. No change to the extension's behaviour.
+- Added Dependabot (`.github/dependabot.yml`), configured to open pull requests once a week: for newer GitHub Actions
+  in the CI workflow, and for newer dev dependencies — minor and patch updates together, each major version on its own.
+  It leaves the runtime dependency `axios` alone, and what `npm run check` pins: `@types/vscode` (it follows the oldest
+  VS Code the extension supports) and the major versions of mocha. A human reviews and merges the pull requests. A unit
+  test checks the file, because Dependabot runs on GitHub only. No change to the extension's behaviour.
 
 ### Changed
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was
