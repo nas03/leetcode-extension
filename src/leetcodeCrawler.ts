@@ -1,4 +1,4 @@
-import { axiosTransport, CodeSnippet, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
 import { parseSearchQuery } from './search/query';
 import { htmlToText } from './text/html';
 import { uncommentClassDefinitions } from './text/python';
@@ -70,6 +70,25 @@ function questionListEntries(data: QuestionListData): QuestionListEntry[] {
     throw new LeetCodeError('blocked', `LeetCode's answer to the search has an unexpected shape — the extension may need an update.`);
   }
   return questions;
+}
+
+/** Today's challenge in a `DailyChallengeData` answer. */
+type DailyChallenge = NonNullable<DailyChallengeData['activeDailyCodingChallengeQuestion']>;
+
+/**
+ * True for today's challenge as LeetCode sends it: an object whose `question` has string `questionId`,
+ * `title` and `titleSlug`. Anything else is a shape the extension must not read.
+ */
+function isDailyChallenge(value: unknown): value is DailyChallenge {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { question } = value as DailyChallenge;
+  if (typeof question !== 'object' || question === null) {
+    return false;
+  }
+  const { questionId, title, titleSlug } = question;
+  return [questionId, title, titleSlug].every(field => typeof field === 'string');
 }
 
 export class LeetCodeCrawler {
@@ -205,6 +224,43 @@ export class LeetCodeCrawler {
     this.problemCache.set(cacheKey, { data: result, timestamp: Date.now() });
 
     return result;
+  }
+
+  /**
+   * Fetch today's daily coding challenge: the problem LeetCode features today, fetched and built like one
+   * the user picked. Two requests — which problem it is, then that problem — so a failure of either is
+   * reported like a failed fetch.
+   * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked,
+   *   graphql), an answer without today's challenge or in another shape (blocked), and then whatever
+   *   `fetchProblem` reports (not-found, paid-only, no-snippet, …)
+   */
+  async fetchDailyProblem(): Promise<LeetCodeProblem> {
+    // LeetCode names today's challenge here. Its question has `questionId` but no `frontendQuestionId`:
+    // asking for that is HTTP 400 (captured in src/test/unit/responses/r10-daily.json)
+    const query = `
+      query activeDailyCodingChallengeQuestion {
+        activeDailyCodingChallengeQuestion {
+          question {
+            questionId
+            title
+            titleSlug
+          }
+        }
+      }
+    `;
+
+    const data = await this.request<DailyChallengeData>(query, {});
+    const challenge: unknown = data.activeDailyCodingChallengeQuestion;
+    if (challenge === null) {
+      // Reading on would throw a TypeError, not a LeetCodeError
+      throw new LeetCodeError('blocked', `LeetCode did not return today's daily challenge. Try again in a few minutes.`);
+    }
+    if (!isDailyChallenge(challenge)) {
+      // Reading on would crash, or fetch a problem called "undefined"
+      throw new LeetCodeError('blocked', `LeetCode's answer about today's daily challenge has an unexpected shape — the extension may need an update.`);
+    }
+    const { questionId, title, titleSlug } = challenge.question;
+    return this.fetchProblem(parseInt(questionId) || 0, title, titleSlug);
   }
 
   /**

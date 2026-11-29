@@ -32,9 +32,11 @@ src/extension.ts        activate(): registers the command; its callback runs the
                         and hands the pick to fetchAndInsert
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
                         The fetch is injected; progress and messages are too (they default to VS Code's)
+src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
+                        command — today's challenge through the seam, no QuickPick
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
-src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem and searchProblems (both through the seam since
-                        P0-4b/P0-4c), 5-min in-memory caches
+src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem and searchProblems (each through the
+                        seam), 5-min in-memory caches
 src/text/html.ts        htmlToText: LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
@@ -61,6 +63,9 @@ QuickPick input → debounce → `searchProblems(query)` (`parseSearchQuery`: nu
 `fetchProblem(id, title, slug)` → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(python3 snippet)` →
 `formatProblemContent` (docstring) → `editor.edit` insert at (0,0).
+The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem()` to `fetchAndInsert`
+as the fetch, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
+the same path from `fetchProblem(id, title, slug)` on.
 
 ## Conventions
 
@@ -72,13 +77,13 @@ way: `removeExamplesFromHtml`, `removeExamples`) + `uncommentClassDefinitions(py
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
 - **UI seam:** extension tests drive the command through a function seam (`fetchAndInsert`,
-  `src/fetchAndInsert.ts`) with fake `deps` instead of simulating QuickPick input; never block a test on
-  user input.
+  `src/fetchAndInsert.ts`; the daily command through `fetchDailyProblem`, `src/daily.ts`) with fake `deps`
+  instead of simulating QuickPick input; never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
   `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
   a body too large to copy is an inlined excerpt that names its source file.
-- `fetchProblem` and `searchProblems` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c),
+- `fetchProblem`, `fetchDailyProblem` and `searchProblems` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P1-2),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
 - User-facing strings and settings go through `package.json` `contributes`; document them in README.

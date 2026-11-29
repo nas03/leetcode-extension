@@ -554,10 +554,49 @@ names both configurations and says which one `F5` starts.
 **Done when:** setting `leetcode.language` (default `auto` = the editor's language, fallback python3); per-language comment
 syntax for the description block; SQL/shell problems get comment-only output; unsupported language → clear message.
 
-### [ ] P1-2 · Fetch today's daily problem `S`
+### [x] P1-2 · Fetch today's daily problem `S`
 **Why:** Verified working unauthenticated: `query { activeDailyCodingChallengeQuestion { date link question { questionId title titleSlug difficulty } } }`
 (`frontendQuestionId` is invalid there → HTTP 400).
 **Done when:** command `LeetCode: Fetch Daily Problem` inserts it via the same pipeline; tested with a fake transport.
+**Done:** this commit — `LeetCodeCrawler.fetchDailyProblem()` asks `activeDailyCodingChallengeQuestion { question { questionId title
+titleSlug } }` — three of the six leaf fields the Why's verified query names; `date`, `link` and `difficulty` are not read, and leaving fields
+out cannot invalidate a selection — then calls `fetchProblem(id, title, slug)`: the problem comes from the same cache entry and with every
+error class of a picked problem. A null challenge is `blocked` "LeetCode did not return today's daily challenge. Try again in a few
+minutes." (the judgement P0-4c made for a null problem list); any other shape is `blocked` "… has an unexpected shape — the extension may
+need an update."; a failed lookup asks for no problem. The command is `src/daily.ts`: `fetchDailyProblem(crawler, deps)` runs
+`fetchAndInsert` with `crawler.fetchDailyProblem()` as its fetch, and `registerFetchDailyProblem` registers `leetcode.fetchDailyProblem`
+(title `LeetCode: Fetch Daily Problem`; no `category` until P1-13 gives every command one) from one line of `extension.ts`, with a crawler
+of its own created at activation — P0-9's one crawler per activation can replace it. Decision: the seam's selection became a type
+parameter (`fetchAndInsert<TProblem>`, `FetchAndInsertDeps<TProblem>`; the search command's call is unchanged), so the daily command
+passes `undefined` where that one passes the pick, not a made-up selection. Specs: `src/test/unit/daily.test.ts` — 17 on the injected
+transport (the two requests, with the slug LeetCode sends and not the one the title would give — the fixture is "Pascal's Triangle",
+whose slug `nameToSlug` gets wrong (CLAUDE.md, Gotchas); the cache entry a later pick reads; the three queried fields, each on a line of
+its own, and not `frontendQuestionId`; a failed lookup: network, 429 and the captured HTTP 400 `r10-daily.json`; 8 unexpected shapes; the
+null challenge; the captured Premium answer `r07`; the not-found
+message naming the challenge) and one that ties the id in `package.json` to the one `src/daily.ts` registers and to the registration in
+`extension.ts`; `src/test/suite/daily.test.ts` — 2 in VS Code, in the active editor under VS Code's own progress: the inserted document
+line by line after two requests, with LeetCode's slug; and a failed lookup → "Error: …", one request, the document untouched. Red before the
+code existed; then green. Mutations, each red where expected and green elsewhere: `frontendQuestionId` in the query (1 spec), the null
+guard off (1), the shape guard off (9, a `TypeError` instead of a `LeetCodeError`), a typo'd id (1), no registration (1); after the review,
+the slug dropped from the call (2 unit specs, 1 suite test) and the registration commented out (1). **Not verified here:** the loop is
+offline. No capture of a successful answer is under `src/test/` (the loop cannot read `handoff/`, P2-14), so the specs' answer is written
+to the queried fields; the captured refusal stands for a rejected lookup. What speaks for that shape: the refusal's own "Did you mean" list
+names `questionId`, it shows that the question there is a `QuestionNode`, and `r07` has such a node's `questionId` as a string (the review).
+Not known either: whether LeetCode gives an anonymous request
+the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31.
+`npm run check` exit 0 (0 errors / 1 warning, 184/184), `npm run test:ext` 10/10, `npx vsce ls` = the 14 project files (P0-5c's 13 +
+`out/daily.js`) + the axios tree, no test/dev/loop file. Size: raw 529 added + 20 removed — code, manifest and suite registration 141,
+specs 317, the rest this file, CHANGELOG, README and CLAUDE.md; over the ~400 of rule 8, whose measure is still open (P0-1) (2026-11-29).
+**Review (loop-reviewer): CHANGES_REQUIRED, fixed.** Must-fix: no spec could fail when the lookup's slug was not LeetCode's — the fixture
+was Two Sum, whose slug `nameToSlug` gives too —; the unit and the suite fixture are now "Pascal's Triangle" (`pascals-triangle`, not
+`pascal-s-triangle`). Should-fix, all taken: both new messages are template literals, so the README's `LeetCode did not return today's
+daily challenge` occurs in the source as written (infra's pending `readme.test.ts` compares raw text); the field count above was wrong;
+CLAUDE.md's rule on typed errors names `fetchDailyProblem`; the seam's header and doc no longer speak only of a picked problem; the
+registration is matched as a statement, so that a commented-out line cannot stand in for it; the three queried fields are each pinned on
+a line of their own. Deferred to the lane inbox: P2-32 (nothing pins that the lookup is not cached). Not taken: a suite check that
+`leetcode.fetchDailyProblem` is in `vscode.commands.getCommands()` — it proves only the manifest until activation can take a crawler, and
+P2-4 lists the daily command. The reviewer's process note — split "crawler + unit specs" from "command + suite + docs", so that a commit
+of this shape stays under rule 8 — is for the human (the measure is open, P0-1).
 
 ### [ ] P1-3 · Difficulty filter in search `S`
 **Done when:** QuickPick shows difficulty; a toggle/prefix (`e:`, `m:`, `h:`) filters locally (needs P0-10).
@@ -832,6 +871,23 @@ counts it is still open (P0-1 and P0-4a asked).
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
+**Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under
+`src/test/` is the refusal of `frontendQuestionId` (`responses/r10-daily.json`), and the loop is offline (P2-14 for `handoff/`). So the
+guard `isDailyChallenge` (`src/leetcodeCrawler.ts`) was never checked against what LeetCode really sends — e.g. that `questionId` is a
+string there, as in the `question(titleSlug:)` answer. Unknown too: whether LeetCode gives an anonymous request the description of a
+Premium problem on its day as the challenge.
+**Done when:** a human captures the answer to the crawler's query (needs human); a spec in `src/test/unit/daily.test.ts` uses it byte for
+byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
+
+### [ ] P2-32 · Nothing pins that the daily lookup is not cached `S`
+**Why:** Review of P1-2. `fetchDailyProblem` (`src/leetcodeCrawler.ts`) asks LeetCode which problem today's challenge is on every run; only
+the problem itself comes from `fetchProblem`'s 5-minute cache. That is deliberate — the challenge changes at midnight, and the lookup is
+one small request — but no spec says so: a cache added to the lookup later would turn nothing red, and past midnight it could insert
+yesterday's problem.
+**Done when:** a spec in `src/test/unit/daily.test.ts` runs the fetch twice on one crawler and requires three requests (two lookups, one
+problem), or a human decides the lookup is cached after all and a spec states that instead.
 
 ---
 

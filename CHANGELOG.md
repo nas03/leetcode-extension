@@ -4,6 +4,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ## [Unreleased]
 
+### Added
+- **Command `LeetCode: Fetch Daily Problem`**: inserts the problem LeetCode features today — its description as a
+  docstring and its Python3 starter code — at the top of the active file, without a search. Run it from the
+  Command Palette; it has no default shortcut yet. It asks LeetCode which problem today's challenge is, then
+  fetches that problem like a picked one, and reports a failure with the same messages as
+  `Fetch LeetCode Problem`. When LeetCode answers without a daily challenge, the message says so
+  (`LeetCode did not return today's daily challenge`).
+
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.

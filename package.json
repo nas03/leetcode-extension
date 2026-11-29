@@ -38,6 +38,10 @@
 			{
 				"command": "leetcode.fetchProblem",
 				"title": "Fetch LeetCode Problem"
+			},
+			{
+				"command": "leetcode.fetchDailyProblem",
+				"title": "LeetCode: Fetch Daily Problem"
 			}
 		],
 		"keybindings": [
