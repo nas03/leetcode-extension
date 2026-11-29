@@ -2515,7 +2515,7 @@ Its follow-up went in as well: a skipped chord's keys before the last were press
 starts the same way — the daily command's, were such a chord a prefix of another. Only the first key is pressed now.
 **Not verified:** nothing ran on Linux (INFRA-1), and no real second chord exists yet: when P1-13 contributes one, read what the probe prints for it.
 
-### [!] INFRA-19 · A chord the probe skips has its last key checked by nobody `S`
+### [ ] INFRA-19 · A chord the probe skips has its last key checked by nobody `S`
 **Why:** Found while doing INFRA-17. The probe presses a chord to the end only for a command whose effect it can see (`SHOWN` in
 `scripts/test/keybinding.test.js`); for any other it checks the first key and prints `SKIP`. So a chord for `leetcode.fetchDailyProblem` — which
 P1-13 is to contribute, and which asks LeetCode — would be reported as skipped while its last key could be bound wrong, and nothing would fail.
@@ -2527,6 +2527,10 @@ measured with throwaway chords, not with those.
 **Blocked:** a human's decision — unblocked when a human chooses between the two, or asks for the measurement the second names first. The daily
 command has no chord yet (P1-13), so nothing is unchecked today.
 **Attempts:** 0 — nothing was built. Not in `scripts/lanes.conf` yet: the integrator assigns it, once it is Ready again.
+**Decision (2026-11-30, the user):** automate it — the second option. First the throwaway measurement: on both VS Code versions,
+find a state in which `leetcode.fetchDailyProblem` shows something before it asks LeetCode (e.g. no file open). Then give the
+probe that as the command's visible effect, so its chord is pressed to the end and judged, not printed as `SKIP`. If no such
+state exists, record the measurement here and mark the item `[!]` again with what was found. Assigned to lane infra.
 
 ### [x] INFRA-18a · The keybinding probe's download of VS Code has a deadline `S`
 **Why:** Review of INFRA-2, which gave every DevTools call and every `waitFor` read one. The one wait left without is
