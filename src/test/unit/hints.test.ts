@@ -7,7 +7,7 @@ import { graphqlResponse, twoSumQuestion } from './fixtures';
 //   it does not serve on that query. Read here as what a refusal of `hints` would come back as.
 import dailyRefusedResponse from './responses/r10-daily.json';
 
-// BACKLOG P1-10e, the request half of "LeetCode: Show Hints" (the command is P1-10f). LeetCode keeps a problem's hints behind
+// BACKLOG P1-10e, the request half of "LeetCode: Show Hints" (the command is P1-10h). LeetCode keeps a problem's hints behind
 // `hints` on `question(titleSlug:)`, and the crawler asks for that field alone, so that a field LeetCode may not serve fails
 // the command alone. No capture of an answer to this query is under src/test/ (P2-73): every answer below is written to the
 // shape the backlog names, `hints` a list of strings.

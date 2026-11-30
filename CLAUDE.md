@@ -93,6 +93,10 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
                         with its examples kept; sampleCalls(code, inputs): each as a call of the starter's method —
                         `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
+src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
+                        hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
+                        tagged with its number; problemSlug(url): the slug in the address of a problem's page (pure; P1-10f;
+                        nothing uses it until P1-10g)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
@@ -297,6 +301,8 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   invisible and look-alike characters as `String.fromCharCode(0x…)` (the entity table in `src/text/html.ts` does), in
   comments and throwaway probe lines too; `npm run lint` reports the rest (`no-irregular-whitespace`).
   `&lang;`/`&rang;` are U+27E8/U+27E9; U+2329/U+232A look the same.
+  A character outside the BMP is `String.fromCodePoint(0x…)`, never `String.fromCharCode(0x…)`: the latter keeps the low 16 bits — `0x1F600` gave
+  U+F600, of one unit —, so a spec that means such a character holds another [executed 2026-11-30, `src/test/unit/text/hints.test.ts`].
 
 ## Autonomy rules (binding for every session, interactive or `/iterate`)
 

@@ -86,8 +86,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   document's docstring. No command uses either yet (BACKLOG P1-10d). No change to the extension's behaviour.
 - The crawler can now fetch a problem's hints, `fetchHints(slug)`, in a request of their own that asks for `hints` alone and
   keeps nothing. A failed request and an answer of an unexpected shape are reported as a `LeetCodeError`, as every request
-  reports them. No command uses it yet (BACKLOG P1-10f). No answer of LeetCode's to this query is captured under `src/test/`,
+  reports them. No command uses it yet (BACKLOG P1-10h). No answer of LeetCode's to this query is captured under `src/test/`,
   so the field is not verified against LeetCode (BACKLOG P2-73). No change to the extension's behaviour.
+- Added `src/text/hints.ts`: `hintRows`, the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —; `hintList`, the rows of the
+  hints shown so far, the newest on top; and `problemSlug`, the slug in the address of a problem's page. Nothing uses them yet (BACKLOG P1-10g). No
+  change to the extension's behaviour.
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and

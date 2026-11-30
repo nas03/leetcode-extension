@@ -2462,16 +2462,67 @@ messages stay owed to P1-10f, which nothing shows until then.
 Size: raw 314 (293 added + 21 removed) — code 44 + 1 (`src/leetcodeCrawler.ts` 32 + 1, `src/leetcodeApi.ts` 12), specs 147 (`src/test/unit/hints.test.ts`), CHANGELOG.md 4,
 CLAUDE.md 4 + 3, and this file 94 + 17: the split, this record, P1-10f, P2-73 and P2-74. `S` is the label the split gave; code and specs are past the ~100 CLAUDE.md gives an `S`.
 
-### [ ] P1-10f · `LeetCode: Show Hints` `M`
-**Why:** Last slice. From P1-10e the crawler fetches a problem's hints in a request of their own, and a hint is a spoiler: none is shown until the user asks
-for one, and the next only when they ask again.
+### [x] P1-10f · The rows a hint becomes, and the slug in a problem's address `S`
+**Why:** First slice, cut from the command again on 2026-11-30. Sized on paper before building, the command came to about 390 changed lines in fourteen files:
+past the ~300 its Notes set (below, under P1-10g) and close to the ~400 of rule 8. The part that is pure goes first, as P1-10e did with the request: vitest
+reads it, where a mutant costs seconds. The function of the command is built over it (P1-10g), and the command and its docs come last (P1-10h).
 **Done when:**
-- `package.json` contributes `LeetCode: Show Hints`; `activate` registers it with the one crawler.
-- The command finds the problem as the two commands of P1-10d do — the slug of the header's URL, else the last problem fetched —, asks for the hints
-  (`fetchHints`, P1-10e) and reveals them one at a time, each after the user asks for the next; Escape ends it. A problem without hints: a message says so.
-- Through a function seam with what it shows injectable; extension tests in `src/test/suite/` wait for no input; `src/test/unit/settings.test.ts` pins
-  the registration; README (Usage, Troubleshooting) and CHANGELOG "Added".
-- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file. No default shortcut (P1-13).
+- `src/text/hints.ts`, free of `vscode`: `hintRows(hint)`, the rows a hint becomes — its words run together and wrapped at spaces into rows of at most 50
+  characters, a word longer than that cut into rows of its own so that the list cuts nothing off, a hint that is blank giving none —; `hintList(hints, shown)`,
+  the rows of the first `shown` hints, the newest on top and the first row of each tagged with its number; `problemSlug(url)`, the slug in the address of a
+  problem's page: the text after `problems/`, up to a slash, a `?`, a `#` or the end — `undefined` for any other address.
+- Unit specs in `src/test/unit/text/hints.test.ts` for each: the wrap, a long word, a blank hint, line breaks and repeated spaces; which hints, in what order,
+  tagged how, and `shown` past the last; the address table.
+- Nothing uses it yet (P1-10g): no command, no message, README's Usage and Troubleshooting untouched. README's project structure lists the file; CHANGELOG
+  "Development"; `npm run check` exits 0.
+**Done:** this commit. As the Done when names: `src/text/hints.ts` — `hintRows`, `hintList` and `problemSlug` — and 29 specs in `src/test/unit/text/hints.test.ts`;
+nothing uses the module yet (P1-10g). Decisions: (1) A word longer than 50 characters is cut into rows of 50, between characters and never inside one, and its last
+piece is a row of its own: a row is one line that the list cuts off, so a whole long word could not be read, and a row that began with the end of a word would read
+as a new word. (2) `problemSlug` does not look at the host: the crawler writes LeetCode's addresses, and what a docstring's `URL:` line holds is the user's — one
+written by hand at another host names the problem all the same where its path is `problems/<slug>`. (3) `hintList` lists none for a `shown` of zero or less, and
+every hint for one past the last, so that the function is whole without a caller's care. [executed] Red first on the sources of HEAD: the whole spec, as the module
+did not exist. Red again on the module's first draft, in both `hintList` specs: it reversed the rows of every hint with the hints. The spec was written from the Done
+when, and the draft was put right. Mutants of the module, one a run, each reverted (`git diff --stat` against the index empty for the module after each): a row that
+must stay under 50 characters → 4 (the wrap spec, the row of 46, and the two of `hintList`, whose rows come from the wrap); the space before a word not counted →
+1; a long word left whole → 2; the row before a long word not ended → 1; blank words not skipped → 1; split on a space alone → 2; a long word cut in units of UTF-16
+→ 1, after its spec was put right: its fixture was made with `String.fromCharCode(0x1F600)`, which keeps the low 16 bits and gives a character of one unit, and the
+mutant stayed green — `String.fromCodePoint` and two lines that state what each gives fix it, and the fact is among the Gotchas of CLAUDE.md —; the newest hint not
+on top → 2; the rows of a hint reversed with the hints → 2; every row tagged → 2; the hints counted from 0 → 2; a negative `shown` not clamped → 1; a slug that
+runs on past a `?` or a `#` → 1; `problems/` anywhere in the address → 1; a scheme other than http and https → 1. Equivalent, so not run: a word of exactly 50
+characters cut like a long one, as it is a row of its own either way. After the review, five specs and as many mutants: a slug that runs on past a `#` → 1; an empty row
+after a long word of a multiple of 50 → 1; an address that need not start with its scheme → 1; the scheme in any case → 1; the row in waiting pushed whether blank or not → 4
+(the word of 100 characters, the character outside the BMP, and the blank hint in both lists).
+`npm run check` exit 0 (927/927 before the review, 932/932 after it). `npm run test:ext` 86/86 on VS Code 1.148.0 before the review; after it one run failed on the spec P2-52 names
+alone (85 passing, 1 failing) and the next, on the same tree, passed 86/86. `npx vsce ls --no-dependencies`: 20 files under `out/` — `out/text/hints.js` is the new one — and the
+five of the root, no test file. The floor was not run: nothing of this slice reaches the extension host.
+**Not verified:** that a row of 50 characters is read in full in the list of a real VS Code: the width was chosen, not measured (P1-10g, Notes (8)).
+**Review (loop-reviewer): CHANGES_REQUIRED on one must-fix, fixed, with no second pass.** Must-fix: the Done when names a `#` as what ends a slug, and no row of the table proved
+it — a mutant that let a slug run on past a `#` stayed green. The row is added, and the mutant is red. Should-fix, all taken: a long word of a multiple of 50 characters was
+unpinned (the bound of the loop), and so was the start of the address (the anchor of the pattern); the scheme in upper case is a row that gives none; the JSDoc of `hintRows`
+said characters where the wrap counts units of UTF-16, and it says both now; the JSDoc of `hintList` and a spec state what a blank hint gives; three live texts still named
+P1-10f for the command (the bullet of P1-10e in the CHANGELOG, the comment of its spec, P2-73) and name P1-10h or P1-10g now, while the record of P1-10e is history and is left
+as it is (P2-78); the staged copies of the two new files were older than the working tree, and are staged again. It re-ran `npm run check` (927/927, before its own findings were
+taken) and `npx vsce ls --no-dependencies`. Its follow-ups: a cut divides a character of several code points — the JSDoc says code points now, and a hint of LeetCode's is not
+known to hold one —; the host is not looked at (decision 2).
+Size: raw 301 (289 added + 12 removed) — code 78 (`src/text/hints.ts`), specs 118 (`src/test/unit/text/hints.test.ts` 116, `src/test/unit/hints.test.ts` 1 + 1),
+CHANGELOG.md 4 + 1, CLAUDE.md 6, README.md 1, and this file 83 + 10: the second split, this record, P2-78, and a line each in P2-73 and P2-52. `S` is the label the
+split gave; code and specs are past the ~100 CLAUDE.md gives an `S`.
+
+### [ ] P1-10g · The function behind the command, `showHints` `M`
+**Why:** Second slice (2026-11-30): what the command does, without the command — the lookup of the problem, the request, and the list that reveals one hint
+at a time — behind a seam, run on VS Code's own QuickPick by the suite. It is where the facts in the Notes below are used.
+**Done when:**
+- `src/showHints.ts`: `showHints(crawler, deps)` finds the problem as the two commands of P1-10d do — the slug of the `URL:` line of the active editor's
+  docstring (`docstringUrl`, `problemSlug`), else that of the problem `lastFetchedProblem()` hands out —; with none, a message says so and LeetCode is asked
+  for nothing. It asks for the hints (`fetchHints`, P1-10e) under a progress indicator; a failure is reported as `Error: …`, a problem without hints by a
+  message. Else a QuickPick reveals them one at a time: the first when the hints arrive, the next on Enter, the newest on top (`hintList`); Enter on the last
+  hint, Escape and the focus leaving close it, and the function resolves with how many hints were revealed. The editor, the list, the progress and the
+  messages are injectable.
+- Extension tests in `src/test/suite/showHints.test.ts` run it on VS Code's own QuickPick, handed to it through the seam, and wait for no input: which slug
+  is asked for; the three messages; the rows as listed, in the order of the text; Enter reveals; Escape ends; Enter on the last hint closes; typed text
+  hides no row.
+- Nothing contributes or registers the command yet (P1-10h). README's project structure lists the file; CHANGELOG "Development"; `npm run check`,
+  `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls --no-dependencies` lists `out/showHints.js` and no test file.
 **Notes:** The QuickPick was probed before the split, in a throwaway suite spec since removed [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both].
 (1) Enter on a row (`workbench.action.acceptSelectedQuickOpenItem`) fires `onDidAccept` with the row in `selectedItems` and does not hide the list: no `onDidHide`.
 (2) Rows replaced while the list is shown: it stays open, the focused row is the first of the new rows, and Enter accepts that one. (3) `workbench.action.quickOpenSelectNext`
@@ -2491,6 +2542,18 @@ modal message was the other way: (7) leaves it untested by any spec, and it bloc
 URL — goes in a module of its own, free of `vscode`, so that vitest reads it; `src/text/python.ts` is lane core's to edit. Size on paper again before building, and cut again if it passes
 ~300 changed lines. Owed with the command: README's Troubleshooting names the two messages of P1-10e, which nothing shows until then, and the command joins those P2-23 and P2-58 name
 (P2-70).
+A hint LeetCode sends blank becomes no row (`hintRows`, P1-10f): in the list it shows by its number in what the list says of it alone, and as the only hint
+of a problem by a list without rows. Decide when building whether that is shown as it is.
+
+### [ ] P1-10h · The command `LeetCode: Show Hints` and the docs `S`
+**Why:** Last slice (2026-11-30): the command in the Command Palette, and what the README and the CHANGELOG say of it.
+**Done when:**
+- `package.json` contributes `LeetCode: Show Hints`; `activate` registers it with the one crawler; `src/test/unit/settings.test.ts` pins the contribution and
+  the registration. No default shortcut (P1-13).
+- README: a features row, a Usage section "Show Hints", and Troubleshooting — the summary, a row for each message of P1-10g, and one for `Error: ` that
+  names the two messages of P1-10e, which nothing shows until then; `sources` in `src/test/unit/readme.test.ts` gains `src/showHints.ts`. CHANGELOG
+  "Added"; CLAUDE.md.
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file.
 
 ### [ ] P1-11 · Run examples locally (test runner) `M`
 **Why:** Users want to check a solution against the examples without leaving VS Code.
@@ -4129,6 +4192,14 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
+**Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f
+was cut again, into the pure part, the function and the command. Three live texts were put right with it (the bullet of P1-10e under Unreleased in the CHANGELOG, the comment of
+`src/test/unit/hints.test.ts`, P2-73). The Done record of P1-10e says six times that the command is P1-10f, and that the README rows of its two messages are owed to it. Nothing
+checks that what a record says is owed still points at an open item.
+**Done when:** decided once for every record: either the records of Done items are history and stay as written, and the loop section of CLAUDE.md says so, or such a pointer is
+rewritten at the split — then the six of P1-10e name P1-10h. It touches the loop section of CLAUDE.md, so it is the integrator's.
+
 ### [ ] P2-73 · No capture shows LeetCode's answer to the hints query — needs human `S`
 **Why:** P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) asks `question(titleSlug: $titleSlug) { hints }`, and its 17 specs answer with a shape written to the backlog's words,
 `hints` a list of strings: no capture of an answer is under `src/test/`, and the loop reads neither LeetCode (CLAUDE.md, rule 9) nor `handoff/repro/api-probe/` (P2-14). Unknown:
@@ -4136,7 +4207,7 @@ that LeetCode serves the field at all; what it sends for a problem without hints
 unexpected shape today —; and what it sends for a Premium-only problem.
 **Done when:** a human runs the query against LeetCode once, for a problem with hints, one without and a Premium-only one (needs human: the network). Each answer is copied byte for byte
 into `src/test/unit/responses/`, a spec in `src/test/unit/hints.test.ts` uses it, and it is said here what the three show. If LeetCode sends null for no hints, `fetchHints` reads it
-as none, its specs changed on purpose. Either this item records the date of the answers, or the field is refused: then this item says so, and P1-10f is blocked on a field LeetCode
+as none, its specs changed on purpose. Either this item records the date of the answers, or the field is refused: then this item says so, and P1-10g is blocked on a field LeetCode
 does not serve.
 
 ### [ ] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
@@ -4317,6 +4388,8 @@ comment, a unit spec and the new suite spec, 58 passing and 1 failing; then, on 
 `src/test/suite/extension.test.ts`'s, "running leetcode.newProblemFile opens its list with no file open…" (P1-9f): "the command waits for its
 list" — `executeCommand` had settled within 250 ms. Seen once; the cause is not known. Nothing of P1-10c runs before that spec, and it adds
 no command.
+**Seen again (2026-11-30, VS Code 1.148.0; the gate after the review of P1-10f, a change that reaches no code of the extension host):** one run failed on that spec alone,
+85 passing and 1 failing; the next run, on the same tree, passed 86/86. Not on the floor this time, and the message of the failing run was not kept.
 **Done when:** the cause is found — a throwaway suite spec that opens and closes the list as the suite does, on both VS Code versions, is the
 way to see it — and the spec is made robust or the defect is fixed, with a spec either way; three runs of `npm run test:ext:floor` in a
 row exit 0.
