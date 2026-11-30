@@ -66,9 +66,10 @@ src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples se
                         after htmlToText (pure)
 src/text/languages.ts    LANGUAGES: the languages a problem can be written in — LeetCode's slug, the languages VS Code gives its
                         files, the extension of its files, its comment syntax —; problemLanguage(setting, editorLanguage): which
-                        one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; used by nothing yet)
+                        one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; each row's comment syntax is `formatProblemContent`'s since P1-1b; `problemLanguage` is used by nothing yet)
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
-                        `showHeader` is off (`leetcode.showHeader`) — docstring, starter code), docstringUrl (the URL of the header a
+                        `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
+                        Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c) and uncommentClassDefinitions (pure)
 src/text/runnable.ts    runnableCode(code, calls): the text below the docstring of a file made runnable — `from typing import *`,
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls

@@ -2,17 +2,19 @@
 // them — LeetCode's slug, the languages VS Code gives documents written in it, the extension of its files and the syntax of
 // its comments — and the choice between them: what the setting `leetcode.language` says, with the language of the editor the
 // problem goes into. Pure: no I/O, no `vscode` import.
-// Nothing uses this yet: P1-1b writes the description in a language's comments, P1-1c fetches its starter code, and P1-1d
-// hands the commands the setting.
+// `formatProblemContent` (`src/text/python.ts`) writes a problem's description in the comments of its row (P1-1b). P1-1c has the
+// crawler fetch the starter code of a language, and P1-1d hands the commands the setting: until then `problemLanguage`, the
+// choice, is used by nothing.
 
 /**
- * The syntax of the comments a language writes a problem's description in (P1-1b builds the block from it): a raw string
- * literal on a line of its own, as Python's docstring is; a block comment from `open` to `close`; or a line comment whose
- * `prefix` starts every line.
+ * The syntax of the comments a language writes a problem's description in (`formatProblemContent` builds them from it): a raw
+ * string literal on a line of its own, as Python's docstring is; a block comment from `open` to `close`; or a line comment whose
+ * `prefix` starts every line. Inside a block comment the text's own closers are made harmless, and its `\u` escapes too where
+ * `unicodeEscapes` is set: Java reads them before it sees a comment, and none of the others reads anything in one.
  */
 export type CommentStyle =
   | { readonly kind: 'docstring' }
-  | { readonly kind: 'block'; readonly open: string; readonly close: string }
+  | { readonly kind: 'block'; readonly open: string; readonly close: string; readonly unicodeEscapes?: true }
   | { readonly kind: 'line'; readonly prefix: string };
 
 /** A language LeetCode offers starter code in and the extension writes a problem in. */
@@ -34,6 +36,8 @@ export interface ProblemLanguage {
 
 const DOCSTRING: CommentStyle = { kind: 'docstring' };
 const BLOCK: CommentStyle = { kind: 'block', open: '/*', close: '*/' };
+/** Java's block comment: Java reads `\u` escapes even inside comments (JLS 3.3), so the description's are made harmless. */
+const JAVA_BLOCK: CommentStyle = { kind: 'block', open: '/*', close: '*/', unicodeEscapes: true };
 const SLASHES: CommentStyle = { kind: 'line', prefix: '//' };
 const HASH: CommentStyle = { kind: 'line', prefix: '#' };
 const DASHES: CommentStyle = { kind: 'line', prefix: '--' };
@@ -60,7 +64,7 @@ export const PYTHON: ProblemLanguage = { slug: 'python3', name: 'Python3', edito
 export const LANGUAGES: readonly ProblemLanguage[] = [
   PYTHON,
   { slug: 'pythondata', name: 'Pandas', editorLanguages: [], fileExtension: 'py', comments: DOCSTRING },
-  { slug: 'java', name: 'Java', editorLanguages: ['java'], fileExtension: 'java', comments: BLOCK },
+  { slug: 'java', name: 'Java', editorLanguages: ['java'], fileExtension: 'java', comments: JAVA_BLOCK },
   { slug: 'cpp', name: 'C++', editorLanguages: ['cpp'], fileExtension: 'cpp', comments: BLOCK },
   { slug: 'c', name: 'C', editorLanguages: ['c'], fileExtension: 'c', comments: BLOCK },
   { slug: 'csharp', name: 'C#', editorLanguages: ['csharp'], fileExtension: 'cs', comments: BLOCK },

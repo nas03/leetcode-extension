@@ -1387,7 +1387,7 @@ and LeetCode's own starter uses `#` in the capture —; `csharp`, `Auto` and `AU
 from memory. Not taken: the fallback row's identity (`toEqual` is structural) — P1-1c keys its cache by the slug. **Not verified:** fourteen slugs and names,
 the VS Code language ids, PHP's starter — from memory, offline (P2-59) (2026-11-30).
 
-### [ ] P1-1b · The description in the comment syntax of a language `M`
+### [x] P1-1b · The description in the comment syntax of a language `M`
 **Why:** Second slice of P1-1. A problem's description is a Python docstring today, which no other language has: each row of
 P1-1a names its syntax, and the text has to be written in it.
 **Done when:** `formatProblemContent(problem)` writes the header and the description in the comment syntax of
@@ -1399,6 +1399,25 @@ carries `language`, `python3` from the crawler until P1-1c. Unit specs state the
 too, so a description's ill-formed `\u` must be made harmless there, as `docstringText` does for `"""`; a starter that opens with a
 shebang (Bash's may: P2-59) must keep it on its first line. `LeetCodeProblem.language` is the slug — a string, light in the suite's
 fixtures —, and `languageBySlug` recovers the row.
+**Done:** this commit — `LeetCodeProblem.language` (a slug the crawler puts on every problem: `python3` until P1-1c) and `formatProblemContent`
+writing the header and the description in its row's comments: Python3's docstring as it was (Pandas' too); a `/* */` block, every closer given a
+backslash before its slash — in Java alone every `\u` Java would read one backslash more (JLS 3.3; the row's `unicodeEscapes`) —; a line comment:
+the prefix, a space and the text, the prefix alone for a blank line. Then a blank line and the starter as LeetCode sent it — left out when blank
+(Python3's too: a blank line used to follow the docstring) — with a starter's shebang kept on the first line. A slug the table does not hold is
+written as Python3 is. 127 specs in `src/test/unit/text/comments.test.ts`: every row by exact lines (Go, PostgreSQL and Java written out, MySQL
+from the capture of 175), header off and no Topics line per row, the closers, Java's runs of backslashes, the blank and the shebang starter,
+LeetCode's four captured SQL starters (the blank line they leave at the end of a file, tagged KNOWN QUIRK: P2-66). Red first: 95 red before the
+implementation — 93 of the new file's then 128 specs (a written-out MySQL array was dropped afterwards as redundant), the crawler's and the daily
+command's whole-problem comparisons — and 6 compile errors. Thirteen mutations, each restored against the staged files and red as predicted: the
+shebang not first (19), an unknown slug written as Go (4), a blank starter kept (4), the closers kept (7), Java's flag ignored (8), its rule on
+every block language (5), a blank line written with a space (25), no space after a prefix (26), the backslash parity flipped (10), the crawler
+handing on `python` (2), Java's row without its flag (9), a whitespace starter kept (3), well-formed escapes alone (2). Gate: `npm run check`
+exit 0 (787/787), `npm run test:ext` 63/63. Size: raw 430 added + 43 removed — the three modules 142, the specs 274, the rest
+bookkeeping —: past rule 8's ~400; not sized on paper first. Decisions for P1-1c and P1-1d: a starter is written as LeetCode sent it, a newline at
+its end included (P2-66); `python.ts` keeps its name although it formats every language. **Review (loop-reviewer): CHANGES_REQUIRED**, all taken:
+the inbox ids (lane features took P2-62…P2-65 while this was built), the KNOWN QUIRK tag, a sentence of the CHANGELOG that said every Python3
+file was written as before. Filed: P2-67, P2-68. **Not verified:** the Java rule by a compiler; the comment syntax of the fourteen uncaptured
+languages (P2-59); which of them count U+2028 a line break (P2-68) (2026-11-30).
 
 ### [ ] P1-1c · The crawler fetches the starter code of a language `M`
 **Why:** Third slice of P1-1. The crawler still finds the Python3 snippet alone; the language P1-1a chose has to reach it.
@@ -2576,6 +2595,29 @@ Extensions give SQL files language ids of their own (`pgsql`, by one account): w
 asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour." and says it again on the line after — so in lane features' own commit
 `0769466`, not in the integration.
 **Done when:** the second sentence is gone. Not fixed in P1-1a, which does not touch that bullet: lane features' P1-5b and P1-5c rewrite it.
+
+### [ ] P2-66 · A starter that ends with a newline leaves a blank line at the end of the file `S`
+**Why:** Found while building P1-1b. `formatProblemContent` writes the starter as LeetCode sent it and one newline after it. All four SQL starters
+of the captured problem 175 end with a newline (`src/test/unit/responses/combine-two-tables.json`), so a file of such a problem ends with a blank
+line; Python3's starters end without one, so their files end with exactly one newline. `src/test/unit/text/comments.test.ts` pins it as LeetCode's
+text, not as behaviour anybody chose.
+**Done when:** a decision — the line breaks at a starter's end are left out, so that every file ends with one newline, or they stay — and, for the
+first, a spec in `comments.test.ts` for it, with the Python3 specs as they are. Best taken with P1-1c, which first fetches such a starter.
+
+### [ ] P2-67 · The link commands read no URL from a file written in another language's comments `S`
+**Why:** Found while building P1-1b. `docstringUrl` (`src/text/python.ts`) reads the `URL:` line of a Python docstring alone. In a file written in
+a block or a line comment it finds none, so `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (P1-10d, lane features) fall
+back on `lastFetchedProblem()` — the link of another problem when that was the last one fetched. No command writes another language before P1-1d.
+**Done when:** the reader finds the header's `URL:` line in every syntax `LANGUAGES` names — under its prefix, or between a block comment's opener
+and closer —, with a spec on the text `formatProblemContent` writes for each; and a spec of P1-10d covers a file that is not Python's.
+
+### [ ] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field `S`
+**Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is
+stripped by `htmlToText`). A U+2028 or U+2029 in a description — which an entity of LeetCode's could decode to; no capture shows one — would end
+the comment in a language that counts it a line break, and the rest of that line would be code: the review named Swift and Dart, from memory.
+The title, a topic and the URL are not split at all: a line break in one would be an uncommented line under a line comment. LeetCode sends none.
+**Done when:** a decision per language — the line-comment path splits on every character the language counts a line break, or makes such a
+character harmless — read from each language's reference and not from memory; the header's fields take the path of the description's; a spec a case.
 
 ### [ ] P2-57 · A refreshed list reaches the window that ran the refresh alone — needs human `S`
 **Why:** Found while building P0-10f. `refreshProblemList()` keeps the new list in memory and in the store, but a crawler that already holds a list

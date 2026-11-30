@@ -36,6 +36,8 @@ const pascalsTriangleProblem: LeetCodeProblem = {
     topics: ['Array', 'Dynamic Programming'],
     url: 'https://leetcode.com/problems/pascals-triangle/',
     showHeader: true,
+    // Python3, the language every problem is written in until BACKLOG P1-1c
+    language: 'python3',
 };
 
 /** The list the command works on: what the command sets, and what the test can make the user do with it. */

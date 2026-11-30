@@ -82,6 +82,8 @@ describe('fetchDailyProblem', () => {
       url: 'https://leetcode.com/problems/pascals-triangle/',
       // The header above them is written by default (BACKLOG P1-10b)
       showHeader: true,
+      // As a picked problem's: Python3, until the fetch takes a language of its own (BACKLOG P1-1b, P1-1c)
+      language: 'python3',
     });
   });
 

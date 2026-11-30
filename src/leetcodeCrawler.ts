@@ -1,6 +1,7 @@
 import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
+import { PYTHON } from './text/languages';
 import { uncommentClassDefinitions } from './text/python';
 
 export interface LeetCodeProblem {
@@ -20,6 +21,12 @@ export interface LeetCodeProblem {
    * title and the difficulty in its message.
    */
   showHeader: boolean;
+  /**
+   * The language the problem is written in — that of its starter code and of the comments `formatProblemContent` writes its
+   * header and description in: LeetCode's `langSlug`, the key of a row of `LANGUAGES` (`src/text/languages.ts`). Python3, the
+   * language of the starter `fetchProblem` picks, until that fetch takes a language of its own (BACKLOG P1-1b, P1-1c).
+   */
+  language: string;
 }
 
 export interface LeetCodeProblemInfo {
@@ -325,7 +332,8 @@ export class LeetCodeCrawler {
    * when `keepExamples` says so at this call, and the problem carries its header when `showHeader` does
    * (BACKLOG P1-10b); it is cached under both values. The problem carries its topics and its URL too
    * (BACKLOG P1-10a), and from here on it is the one `lastFetchedProblem()` hands out (BACKLOG P1-10c), a
-   * fetch answered from the cache included.
+   * fetch answered from the cache included. It is Python3's (`language`, BACKLOG P1-1b) until the fetch takes a
+   * language of its own (P1-1c).
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
@@ -416,7 +424,9 @@ export class LeetCodeCrawler {
       problemNumber: parseInt(question.questionId) || problemNumber,
       topics: topics,
       url: problemUrl(problemSlug),
-      showHeader: showHeader
+      showHeader: showHeader,
+      // The language of the starter picked above, which the description's comments follow (formatProblemContent)
+      language: PYTHON.slug
     };
 
     // Store in cache

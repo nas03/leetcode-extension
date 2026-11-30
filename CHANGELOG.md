@@ -80,6 +80,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   written in — LeetCode's slug of each, its VS Code languages, the extension of its files and the syntax of its comments — and
   the choice between them from the setting `leetcode.language` and the editor's language. Nothing uses it yet: no command writes
   in another language, and the setting is not contributed. No change to the extension's behaviour.
+- `formatProblemContent` (`src/text/python.ts`) can now write a problem's header and description in the comments of a language other than
+  Python3 — a `/* */` block or a `//`, `#` or `--` line comment — and leaves a blank starter out. Every problem the crawler resolves
+  with says which language it is written in (`language`; `python3` until the crawler fetches the starter of another language,
+  BACKLOG P1-1c). No command writes in another language yet (BACKLOG P1-1d), and every file is written as before: LeetCode's
+  Python3 starters are neither blank nor open with a shebang, the two cases in which the text differs. No change to the
+  extension's behaviour.
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the

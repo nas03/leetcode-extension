@@ -105,6 +105,8 @@ const problem: LeetCodeProblem = {
   topics: ['Array', 'Dynamic Programming'],
   url: 'https://leetcode.com/problems/pascals-triangle/',
   showHeader: true,
+  // Python3, the language every problem is written in until BACKLOG P1-1c
+  language: 'python3',
 };
 
 /** POSIX paths: the specs run on macOS and Linux. */

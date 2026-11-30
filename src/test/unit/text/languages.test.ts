@@ -11,7 +11,7 @@ import {
 
 /** One row of the table as a line: its slug, its name, the languages of VS Code it takes (a dash for none), the extension of its files, and its comment syntax. */
 function row({ slug, name, editorLanguages, fileExtension, comments }: ProblemLanguage): string[] {
-  const syntax = comments.kind === 'docstring' ? 'docstring' : comments.kind === 'block' ? `${comments.open} ${comments.close}` : `${comments.prefix} line`;
+  const syntax = comments.kind === 'docstring' ? 'docstring' : comments.kind === 'block' ? `${comments.open} ${comments.close}${comments.unicodeEscapes ? ', reads \\u' : ''}` : `${comments.prefix} line`;
   return [slug, name, editorLanguages.join(' ') || '-', fileExtension, syntax];
 }
 
@@ -25,7 +25,7 @@ describe('LANGUAGES', () => {
     expect(LANGUAGES.map(row)).toEqual([
       ['python3', 'Python3', 'python', 'py', 'docstring'],
       ['pythondata', 'Pandas', '-', 'py', 'docstring'],
-      ['java', 'Java', 'java', 'java', '/* */'],
+      ['java', 'Java', 'java', 'java', '/* */, reads \\u'],
       ['cpp', 'C++', 'cpp', 'cpp', '/* */'],
       ['c', 'C', 'c', 'c', '/* */'],
       ['csharp', 'C#', 'csharp', 'cs', '/* */'],

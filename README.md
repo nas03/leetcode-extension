@@ -267,7 +267,7 @@ leetcode-extension/
 │   ├── search/local.ts         # searchProblemList: the search over a list of problems in memory (every search uses it)
 │   ├── leetcodeCrawler.ts      # The requests to LeetCode, and a cache of their answers
 │   ├── text/html.ts            # LeetCode's HTML as plain text
-│   ├── text/languages.ts       # The languages a problem can be written in, and how the setting and the editor choose one
+│   ├── text/languages.ts       # The languages a problem can be written in, each with the comments its description is written in, and how the setting and the editor choose one
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
 │   ├── text/python.ts          # The docstring, and the starter code with its class definitions uncommented
 │   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block
