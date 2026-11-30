@@ -3398,6 +3398,7 @@ records here: that the problem stands where README's paragraph says it does, and
 wrong is P2-90's decision; text that stands elsewhere corrects the row of the suite's table that says so.
 
 ### [ ] P2-90 · After a problem goes in at the cursor, the cursor stays on its line, away from the problem: kept, or moved? `S`
+**Decision (human, 2026-11-30):** the cursor moves to the line after the inserted problem (at `top` and at `cursor`), ready to write the solution; a suite spec reads `editor.selection` and README says so.
 **Why:** Found while building P1-4a. The seam inserts through `editor.edit` and sets no selection afterwards, so VS Code keeps the cursor where it was:
 at `cursor`, on the line the problem went above or below — not at the problem. A user who puts the cursor on an empty line to have the problem
 there must move up to the description afterwards. [read, not executed: no spec reads the selection after the insert]
@@ -3894,7 +3895,8 @@ set `leetcode.language`.
 keeps, as a block `readme.test.ts` holds to `formatProblemContent` of the same fetch (a `java` block: the count of `python` blocks, which
 the spec numbers, stays as it is).
 
-### [ ] P2-76 · The marketplace's description and the README's first lines name Python3 alone — needs human `S`
+### [ ] P2-76 · The marketplace's description and the README's first lines name Python3 alone `S`
+**Decision (human, 2026-11-30):** name all languages: the description and README's opening say the extension writes the starter code in any language LeetCode offers — the file's language by default, Python3 otherwise, or the one `leetcode.language` names.
 **Why:** Filed by P1-1d. `package.json`'s `description` ("… and default Python3 code into your editor") is the text of the marketplace's
 listing, and the README's opening sentence and two feature rows ("Clean Docstrings", "Starter Code") say Python3 docstrings and the Python3
 template, as if there were no other language. Each is true by default and silent on the setting. The listing's text is the publisher's to
@@ -3916,7 +3918,8 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [!] INFRA-44 · The diagram's "(Python3 by default)" is one more place where the README says Python3 alone: for the decision of P2-76 to weigh — needs human `S`
+### [ ] INFRA-44 · The diagram's "(Python3 by default)" is one more place where the README says Python3 alone: for the decision of P2-76 to weigh `S`
+**Decision (human, 2026-11-30):** with P2-76: the line says what the default does — `(the file's language by default, Python3 otherwise)` — and INFRA-42's spec changes with it.
 **Why:** The review of INFRA-42. The diagram drawn again ends `in the language leetcode.language chooses (Python3 by default)`, as INFRA-42's Done
 when asked and as the section "Daily Challenge" says of the daily problem. The features row "Other Languages" says "By default the language of the file
 decides", and Settings that at `auto` a `.java` file gets Java, and Python3 comes for a file in none of the languages the extension writes in and for
@@ -4065,7 +4068,8 @@ a runner where nothing ran. Whether a file of the list that is missing fails the
 **Done when:** `run()` rejects when the runner counted no test, with a message that says so; the count is read where a spec of the
 suite can hand it 0, and that spec is seen red on the check removed; CLAUDE.md's Testing section names the message.
 
-### [ ] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off — needs human `S`
+### [x] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off `S`
+**Decision (human, 2026-11-30):** let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence.
 **Why:** Found while doing INFRA-32. Its decision — "leave both scripts off" — reads as taken for an npm that skips a script no `allowScripts`
 entry covers. [executed 2026-11-30, macOS arm64, npm 11.16.0, one install looked at] that npm did not: `npm ci` printed the `allow-scripts`
 warning and had run `@vscode/vsce-sign`'s postinstall all the same (its copy of the platform package's binary was born inside the install;
@@ -4134,7 +4138,8 @@ INFRA-39. The reviewer ran `npm test -- src/test/unit/readme.test.ts` and `npm r
 Size: 109 raw lines with this one — 70 in this file (this record, INFRA-34b's and INFRA-39's text), 31 the spec, 4 the CHANGELOG bullet, 2 the row of CLAUDE.md, 2 the row of the README: over an `S`'s ~100 by rule 8's count, and by record text alone.
 Follow-ups: INFRA-34b, INFRA-39.
 
-### [!] INFRA-34b · The fallback of "number. title": whether it goes or stays — needs human `S`
+### [ ] INFRA-34b · The fallback of "number. title": whether it goes or stays `S`
+**Decision (human, 2026-11-30):** remove the fallback: "841. Keys" lists only 841. Build it as the Done-when's "If it goes" says.
 **Why:** INFRA-34's question, which is not the loop's to answer: what the search keeps a fallback for. The search lists the fallback's lines
 and VS Code then hides each unless it matches what was typed (INFRA-34a's Why), so a user sees one only when what was typed is in the
 problem's own line, as "41. Keys" is in `0841. Keys and Rooms`.
