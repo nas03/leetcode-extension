@@ -5,6 +5,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Added
+- **A status-bar item, `LeetCode`**, at the left of the status bar: a click runs `Fetch LeetCode Problem` (its tooltip says so).
+  To have it there from the start, the extension now activates once VS Code has started (`onStartupFinished`), not at its
+  first command; it asks LeetCode for nothing until a command does. Right-click the status bar to hide the item.
 - **Command `LeetCode: Fetch Daily Problem`**: inserts the problem LeetCode features today — its description and starter
   code, in the language the setting `leetcode.language` and the active file choose, as `Fetch LeetCode Problem` does: a
   docstring and Python3's starter code by default — at the top of the active file, without a search. Run it from the

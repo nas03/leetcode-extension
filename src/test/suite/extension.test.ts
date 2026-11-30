@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
-import { cacheTtlMinutes, keepExamples, makeRunnable, showHeader } from '../../extension';
+import { cacheTtlMinutes, keepExamples, makeRunnable, showHeader, statusBarItem } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -26,12 +26,19 @@ function settled(promise: PromiseLike<unknown>, ms: number): Promise<boolean> {
 
 suite('LeetCode Problem Fetcher', () => {
     // First on purpose: the tests below activate the extension themselves.
-    test('running the command activates the extension (package.json declares no activation event)', async () => {
+    // Changed on purpose (BACKLOG P1-8b), under a human's decision of 2026-11-30: up to then this test held that the
+    // extension waited for its command. It now activates on `onStartupFinished`, so that its status-bar item is there
+    // from the start.
+    test('the extension activates once VS Code has started, before any command runs (onStartupFinished)', async () => {
         const ext = vscode.extensions.getExtension(EXTENSION_ID);
         if (!ext) {
             throw new Error(`Extension ${EXTENSION_ID} not found in the Extension Development Host`);
         }
-        assert.strictEqual(ext.isActive, false, 'the extension must wait for its command');
+        // Nothing in this test activates it before the assertion: no command has run, and `ext.activate()` is not called
+        for (let i = 0; i < 80 && !ext.isActive; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        assert.strictEqual(ext.isActive, true, 'the extension did not activate on its own within 8 s, with no command run');
 
         // With no editor the command reports that and opens no list (P0-9c). Untitled: needs no workspace and
         // writes nothing to disk.
@@ -39,13 +46,6 @@ suite('LeetCode Problem Fetcher', () => {
 
         const run = vscode.commands.executeCommand(COMMAND_ID);
         run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
-        for (let i = 0; i < 30 && !ext.isActive; i++) {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        if (!ext.isActive) {
-            await run; // rejects with the cause when the command could not run at all
-            assert.fail('running the command did not activate the extension');
-        }
 
         // The command returns once its QuickPick is hidden. A close that comes before the QuickPick is up hits
         // nothing, so repeat it until the command has returned.
@@ -70,7 +70,7 @@ suite('LeetCode Problem Fetcher', () => {
         if (!ext) {
             throw new Error(`Extension ${EXTENSION_ID} not found in the Extension Development Host`);
         }
-        // Activation is lazy (the contributed command activates the extension); force it here.
+        // The extension activates once start-up finished (P1-8b); force it here, so that this test does not depend on that.
         await ext.activate();
         assert.strictEqual(ext.isActive, true, 'extension should be active after activate()');
     });
@@ -84,6 +84,32 @@ suite('LeetCode Problem Fetcher', () => {
             commands.includes(COMMAND_ID),
             `Command ${COMMAND_ID} missing from ${commands.length} registered commands`
         );
+    });
+
+    // BACKLOG P1-8b. VS Code lists no extension's status-bar items, so the item is read where `activate` keeps it
+    // (`statusBarItem()`). Its command runs as a click runs it: by its id, here with an editor open, so that it opens the list
+    // — which asks LeetCode for nothing until something is typed — and returns once the list is closed.
+    test('a status-bar item naming LeetCode runs Fetch LeetCode Problem (BACKLOG P1-8b)', async () => {
+        await vscode.extensions.getExtension(EXTENSION_ID)?.activate();
+        const item = statusBarItem();
+        assert.ok(item, 'activate made no status-bar item');
+        assert.strictEqual(item.text, '$(code) LeetCode');
+        assert.strictEqual(item.tooltip, 'Fetch LeetCode Problem');
+        assert.strictEqual(item.command, COMMAND_ID);
+        assert.strictEqual(item.alignment, vscode.StatusBarAlignment.Left);
+
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+        const run = vscode.commands.executeCommand(item.command as string);
+        run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
+        // A command nobody registered would have returned or rejected by now; this one waits for its list
+        assert.strictEqual(await settled(run, 250), false, 'the item\'s command waits for its list');
+        let returned = false;
+        for (let i = 0; i < 20 && !returned; i++) {
+            await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+            returned = await settled(run, 250);
+        }
+        assert.strictEqual(returned, true, 'the item\'s command did not return once its list was closed');
+        await run; // rejects here if the command failed
     });
 
     test('running leetcode.newProblemFile opens its list with no file open, and returns once the list is closed (BACKLOG P1-9f)', async () => {

@@ -59,6 +59,9 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting
                         `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e)
+src/statusBar.ts        createFetchStatusBarItem(): the status-bar item `$(code) LeetCode` that runs `leetcode.fetchProblem`; `activate`
+                        disposes of it with the extension and keeps it for the suite (`statusBarItem()`); shown from start-up, as the
+                        extension activates on `onStartupFinished` (P1-8b, a human's decision)
 src/problemFile.ts      solutionFileName(number, slug, fileExtension) / solutionFolder / solutionFolderOfSetting: the name (by the
                         language's extension since P1-1f) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
@@ -194,8 +197,8 @@ Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P
 - TypeScript 4.9 (`strict`), CommonJS output. **Never add `"type": "module"`** to `package.json`.
 - Tabs in `package.json` (npm rewrites it with tabs); match the surrounding style elsewhere.
 - `@types/vscode` stays `~<the `engines.vscode` floor>` (`~1.74.0`), never `^`: a caret range installs the newest types and
-  the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the absent
-  `activationEvents`, the ignore files (P0-12a) and the version of `mocha`, which must keep loading in the oldest
+  the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the
+  `activationEvents` (exactly `["onStartupFinished"]`, for the status-bar item — P1-8b, a human's decision), the ignore files (P0-12a) and the version of `mocha`, which must keep loading in the oldest
   VS Code's extension host (P2-5, see Gotchas).
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.

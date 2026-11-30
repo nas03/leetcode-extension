@@ -1992,7 +1992,7 @@ constant (4 unit specs), negatives accepted (1), seconds instead of minutes (4),
 default 6 (2), the reader reading another key (2 suite specs). `npm run check` exit 0 (1350 unit tests), `npm run test:ext` 161
 passing on VS Code 1.148.0 (2026-11-30).
 
-### [ ] P1-8b · A status-bar item that runs Fetch LeetCode Problem `S`
+### [x] P1-8b · A status-bar item that runs Fetch LeetCode Problem `S`
 **Why:** Second slice of the former P1-8: one click, without the Command Palette or the chord.
 **Done when:** the extension shows a status-bar item (text and tooltip naming LeetCode) whose command is `leetcode.fetchProblem`,
 created in `activate` and disposed with it; a suite spec runs the item's command through the seam with no network (or reads the
@@ -2002,6 +2002,21 @@ literal in the module that makes it. The package declares no activation event (V
 so the item appears only once the extension is active — after a first command. Showing it from the start needs an activation event
 (`onStartupFinished`), which `src/test/unit/manifest.test.ts` pins as absent: a human's call — whether the item is worth activating
 the extension at every start-up.
+**Decision (human, 2026-11-30):** show the item from startup: the extension activates on `onStartupFinished`, so the status-bar item
+is there without running a command first. `package.json` declares `"activationEvents": ["onStartupFinished"]`, and the pin of
+`manifest.test.ts` that the list is absent is changed on purpose to pin exactly that list — a deliberate change of a pinned behaviour
+under this decision, not a weakened test; CLAUDE.md's Conventions line follows. `onStartupFinished` exists since VS Code 1.46 [read,
+VS Code's activation-events reference, not run on the floor here], below the `engines.vscode` floor of 1.74.0.
+**Done:** this commit — `src/statusBar.ts` (`createFetchStatusBarItem()`: `$(code) LeetCode`, tooltip `Fetch LeetCode Problem`,
+command `leetcode.fetchProblem`, left, named `LeetCode`); `activate` makes it last, keeps it for the suite (`statusBarItem()`) and
+pushes it to `context.subscriptions`. The first suite spec now holds that the extension activates with no command run (it held the
+opposite); a suite spec reads the item and runs its command by its id with an editor open: the list opens, asks LeetCode nothing, and
+the command returns once it is closed. Two unit specs (made, kept, disposed; the command is the one contributed as Fetch LeetCode
+Problem). Mutations, each red: no activation event (manifest spec + the suite's activation spec), the item's command another one and
+the item not pushed to the subscriptions (2 unit specs + the suite spec), another tooltip (suite), a text without `LeetCode` (suite),
+the item not kept (unit + suite). Not measured: that the item is visible (no API reads it) — P2-93. `npm run check` exit 0 (1352 unit
+tests), `npm run test:ext` 162 passing, 1 pending, on VS Code 1.148.0, and `npm run test:ext:floor` the same on VS Code 1.74.0
+(2026-11-30). P1-8 is done in 8a/8b.
 
 <!-- P1-9 was split in place on 2026-11-29 into ordered slices: 9a (the file's name and folder), 9b (the seam that creates -->
 <!-- or opens the file), 9c (the disk behind the seam), 9d (the command's function), 9e (the setting and the pick's shape), then 9f (the command and its -->
@@ -3368,6 +3383,16 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
+**Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip
+and command from the object `activate` kept, and a mutation that drops `item.show()` is caught by no spec. README says the item
+sits at the left of the status bar and that a right-click on the status bar hides it (the item is named `LeetCode` for that menu) —
+neither was looked at, on either VS Code (the suite passed on 1.74.0 and 1.148.0). Since P1-8b the extension activates at every
+start-up (`onStartupFinished`), which loads axios and makes the crawler — no request — in every window.
+**Done when:** a human has looked at a window of the newest VS Code with the extension: the item is there after start-up with no
+command run, a click opens the Fetch LeetCode Problem list, the status bar's context menu lists `LeetCode` and hides it. README is
+corrected where it says otherwise.
 
 ### [ ] P2-92 · A cached problem is served for as long as the clock stays put back `S`
 **Why:** Found in the review of P1-8a. `isCacheValid` (`src/leetcodeCrawler.ts`) serves an entry whose age is below the setting's
