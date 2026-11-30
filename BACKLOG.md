@@ -1522,7 +1522,7 @@ P1-5a said its last sentence twice, the copy is gone; P2-61 in lane core's inbox
 (the heading is corrected). Code and specs alone are past the ~400 of rule 8. Not split once it was built: a cut between the two functions leaves a slice of
 about 435 raw lines and one of about 70, and renames P1-5c, the setting. The measure of rule 8 is the human's (see P0-1, P0-4a) (2026-11-30).
 
-### [ ] P1-5c · The setting `leetcode.makeRunnable`, and the docs `M`
+### [x] P1-5c · The setting `leetcode.makeRunnable`, and the docs `M`
 **Why:** Last slice of the former P1-5. What P1-5a and P1-5b build is turned on by a setting, off by default: the text a
 command inserts stays as it is unless the user asks for a file that runs.
 **Done when:**
@@ -1542,6 +1542,34 @@ so the reader's name gives no clash. Read P1-5b's Notes for what the README must
 endings LF before `runnableCode`, as `htmlToText` makes the description's (from the review of P1-5a): with CRLF the lines it
 writes end in LF among lines that end in CRLF. The snippets are assumed to come with LF — no capture under `src/test/` shows
 the line endings of one.
+
+**Done:** this commit. As the Done when names: `leetcode.makeRunnable` is contributed (boolean, off by default), read by `makeRunnable()` in `src/extension.ts` as
+`keepExamples()` is and handed to the one crawler; `fetchProblem` asks it at every fetch, keys its cache under it (`…:runnable:<slug>` or `…:starter:<slug>`) and,
+with it on, puts `runnableStarter(content, processedCode)` in the problem's `codeSnippet` — a function of the crawler that makes the starter's line endings LF
+and hands it to `runnableCode` with the calls of `sampleCalls` over `exampleInputs` of a second conversion of the HTML, its examples kept. So `fetchAndInsert`,
+`createProblemFile` and `formatProblemContent` are untouched, and `LeetCode: New Problem File` writes the runnable code too.
+Specs: 7 in `leetcodeCrawler.network.test.ts` (off by default, on differing in `codeSnippet` alone; the calls found whether or not the docstring keeps the
+examples; read at every fetch; cached under it; CRLF made LF on the runnable path alone; no example, no main block; a tree problem's class definition
+uncommented), 2 in `settings.test.ts`, 1 in `readme.test.ts` (the third python block) and a suite of 2 in `src/test/suite/extension.test.ts` (the reader from VS
+Code's configuration; the daily command's document). [executed] red first on HEAD: 10 failed, the setting and the reader being absent; the spec of a repeated
+fetch passed all the same, as a cache needs no setting to work. Mutants, each reverted and seen gone in `git diff`: the cache key without the setting → 1; the
+setting ignored → 6; line endings kept → 1; the calls read from a description without its examples → 5; the reader `!== false` → 1 failing in the suite; the
+reader reading `keepExamples` → 2. Not run: a mutant that finds the calls only while `leetcode.keepExamples` is on. `npm run check` exit 0 (673/673), `npm run
+test:ext` 65/65 on VS Code 1.148.0, `npm run test:ext:floor` 65/65 on 1.74.0 — all three again after the review —, `npx vsce ls --no-dependencies`: the 21 project
+files, no test file. One run of the baseline was cut short by a pipe through `head`, against CLAUDE.md's rule: the run after it passed on the profile the two
+share, so the cut one left no instance holding it.
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix findings are taken:** a spec for a tree problem — the runnable code is built from the
+starter with its class definition uncommented; the mutant that builds it from the starter as LeetCode wrote it lets every other spec pass (run once: 1 red) —;
+"under a one-line `def` or `class`" wherever `pass` is promised (CHANGELOG, README, package.json, two comments); where `runnableStarter` lives (CLAUDE.md).
+Its follow-ups are P2-63, P2-64 and P2-65. Decided here: the README block is the file from its closing `"""` on, the demo above it showing the docstring, and
+the suite spec states the same part; the suite's teardown closes the editors before it resets the setting. No second pass: after the review came specs alone
+and wording; `npm run check` ran again.
+**For the integrator:** the line of P1-5b's entry in CHANGELOG.md is kept as it was, beside lane core's pending insertion (P2-64); the other hunks there, in
+CLAUDE.md, README.md and this file are apart from `9f0ba64`'s (compared with `git diff -U0`). Size: raw 438 (411 added + 27 removed) — modules 61
+(`leetcodeCrawler.ts` 38, `extension.ts` 13, `runnable.ts` 5, `package.json` 5), specs 263 (`leetcodeCrawler.network.test.ts` 135, the suite 81, `settings.test.ts` 33,
+`readme.test.ts` 10, `runnable.test.ts` 4), README.md 34, CHANGELOG.md 11, CLAUDE.md 16 and this file 53 (the three inbox items and this record). Sized on paper
+at about 300 before building; past the ~400 of rule 8 by the spec the review named and the inbox. Not split once built: the specs of the README and the suite
+need the setting, and the setting may not land without them. P1-5 is done in 5a, 5b and 5c.
 
 ### [ ] P1-6 · Favourites `S`
 **Done when:** star a problem from the QuickPick; favourites listed first; stored in `globalState`.
@@ -3455,6 +3483,29 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies — needs human `S`
+**Why:** Review of P1-5c. With `leetcode.makeRunnable` on, `pass` goes only where a blank line follows a one-line `def` or `class`
+(`withPassBodies`, `src/text/runnable.ts`). A body LeetCode fills with a comment alone, or a `def` wrapped over two lines, stays as it is —
+an `IndentationError` in a file the setting says runs. With the setting off, a starter with CRLF comes out with mixed endings:
+`uncommentClassDefinitions` writes the empty comment line of a definition as `''`, with no `\r`. The starters under `src/test/` are written,
+not captured (P2-14, P2-62).
+**Done when:** a human captures the `question` answers of several problems under `src/test/unit/responses/`, byte for byte — one with a long
+`def` signature, one with a commented class definition, a database one —; a spec states what their `codeSnippets` show of line endings and of
+empty bodies; from that the rules of P1-5a are widened or the case is closed as not LeetCode's, and it is decided whether the starter is made
+LF whatever the setting says.
+
+### [ ] P2-64 · CHANGELOG's entry of P1-5b still says that no setting asks for the calls: lane core's pending commit inserts right after that line `S`
+**Why:** P1-5c changed the line of P1-5a's entry above it but kept this one: `9f0ba64` on `autonomy-core` inserts its entry of P1-1a right after
+it (`git diff -U0 autonomy..autonomy-core -- CHANGELOG.md`), and an edit beside another lane's insertion is a conflict at the integration (P2-53).
+**Done when:** once `9f0ba64` is integrated, the line reads `problem's, or an integer with leading zeros). The setting `leetcode.makeRunnable` asks
+for the calls (see "Added").` in place of its `No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.`
+
+### [ ] P2-65 · The teardown of the suite of `leetcode.showHeader` closes the editors only after it checks that the setting is back `S`
+**Why:** Review of P1-5c. In `src/test/suite/extension.test.ts` that suite's `teardown` resets the setting, asserts the default, then runs
+`workbench.action.closeAllEditors`: a failed assertion skips the last step and leaves a dirty untitled editor to the next suite. The suite of
+`leetcode.makeRunnable` closes first; this one is P1-10b's.
+**Done when:** the editors are closed before the setting is reset and checked; `npm run test:ext` exits 0.
 
 ### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it — needs human `S`
 **Why:** Review of P1-5b. `exampleInputs` and `sampleCalls` (`src/text/runnable.ts`) read what `htmlToText` makes of a description, and the one description

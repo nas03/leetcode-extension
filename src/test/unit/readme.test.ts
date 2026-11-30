@@ -161,5 +161,15 @@ describe('README.md', () => {
 
     expect(pythonBlock(1)).toBe(definition);
   });
+
+  it('shows the runnable file the extension inserts for Two Sum with leetcode.makeRunnable on (BACKLOG P1-5c)', async () => {
+    // With the setting on, the starter code is made runnable (src/text/runnable.ts): the typing import, `pass` in the empty
+    // body and a main block with a call per example
+    const crawler = new LeetCodeCrawler({ transport: async () => ({ data: { question: twoSumQuestion } }), makeRunnable: () => true });
+    const inserted = lines(formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum')));
+
+    // From the docstring's closing quotes on: the docstring is the demo's, which the spec above holds to the code
+    expect(pythonBlock(2)).toBe(inserted.slice(inserted.indexOf('\n"""\n') + 1));
+  });
 });
 

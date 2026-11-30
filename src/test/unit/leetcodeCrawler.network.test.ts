@@ -1523,3 +1523,138 @@ describe('the setting leetcode.showHeader', () => {
     expect(first.showHeader).toBe(false);
   });
 });
+
+// BACKLOG P1-5c. Whether the starter code a problem carries runs as it is — `from typing import *` above it, `pass` in every
+// body LeetCode left empty and a main block with a call of the method for each example (src/text/runnable.ts) — is the setting
+// `leetcode.makeRunnable`, read as `leetcode.keepExamples` is (the first of these blocks): a reader given to the crawler, asked
+// at every fetch, and part of the key of the problem cache. Read from VS Code's configuration, and through the daily command,
+// it is in src/test/suite/extension.test.ts.
+describe('the setting leetcode.makeRunnable', () => {
+  const answer = graphqlResponse({ question: twoSumQuestion }).data;
+  /** Two Sum's starter as the extension inserts it with the setting off: no class definition comes in a comment, so it is as LeetCode wrote it. */
+  const starter = twoSumQuestion.codeSnippets[1].code;
+  /** Two Sum's starter made runnable: each of its two examples gives a call. */
+  const runnable = [
+    'from typing import *',
+    '',
+    'class Solution:',
+    '    def twoSum(self, nums: List[int], target: int) -> List[int]:',
+    '        pass',
+    '',
+    '',
+    'if __name__ == "__main__":',
+    '    print(Solution().twoSum(nums=[2,7,11,15], target=9))',
+    '    print(Solution().twoSum(nums=[3,2,4], target=6))',
+  ].join('\n');
+  /** A transport that answers every request with `question`. */
+  const answering = (question: unknown) => vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question }).data);
+
+  it('off by default — with no reader of the setting, and with one that reads false — leaves the starter as it was; on, the problem differs in its code alone', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+
+    const plain = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+    const readFalse = await new LeetCodeCrawler({ transport, makeRunnable: () => false }).fetchProblem(1, 'Two Sum', 'two-sum');
+    const madeRunnable = await new LeetCodeCrawler({ transport, makeRunnable: () => true }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(plain.codeSnippet).toBe(starter);
+    expect(readFalse).toEqual(plain);
+    expect(madeRunnable).toEqual({ ...plain, codeSnippet: runnable });
+  });
+
+  // The calls are read from the description converted with its examples kept, so they are found whether or not the docstring keeps them
+  it('finds the calls whether or not the docstring keeps the examples', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+
+    const removed = await new LeetCodeCrawler({ transport, makeRunnable: () => true }).fetchProblem(1, 'Two Sum', 'two-sum');
+    const kept = await new LeetCodeCrawler({ transport, keepExamples: () => true, makeRunnable: () => true }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    // The descriptions differ, the examples in one and not in the other; the code is the same
+    expect(removed.description).not.toContain('Input:');
+    expect(kept.description).toContain('    Input: nums = [2,7,11,15], target = 9');
+    expect(removed.codeSnippet).toBe(runnable);
+    expect(kept.codeSnippet).toBe(runnable);
+  });
+
+  // Read at every fetch, and part of the key of the problem cache
+  it('reads the setting at every fetch, so a problem cached under the other value is not served', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    let setting = false;
+    const makeRunnable = vi.fn(() => setting);
+    const crawler = new LeetCodeCrawler({ transport, makeRunnable });
+
+    const plain = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    setting = true;
+    const madeRunnable = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    setting = false;
+    const again = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(makeRunnable).toHaveBeenCalledTimes(3);
+    // Asked for under the other value, the problem comes from LeetCode again
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(madeRunnable.codeSnippet).toBe(runnable);
+    // Back under the first value, that entry is the one that is served
+    expect(again).toBe(plain);
+  });
+
+  it('caches a problem under the setting: a repeated fetch asks LeetCode once', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    const crawler = new LeetCodeCrawler({ transport, makeRunnable: () => true });
+
+    const first = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    const second = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(second).toBe(first);
+  });
+
+  // A starter is assumed to come with LF line endings — no capture under src/test/ shows those of one. With CRLF, the lines
+  // `runnableCode` writes would end in LF among lines that end in CRLF, so they are made LF first; with the setting off the
+  // starter stands as LeetCode wrote it, line endings included
+  it('makes the line endings of a starter with CRLF ones LF when it is made runnable, and leaves them otherwise', async () => {
+    const withCrlf = starter.replace(/\n/g, '\r\n');
+    const transport = answering({ ...twoSumQuestion, codeSnippets: [{ lang: 'Python3', langSlug: 'python3', code: withCrlf }] });
+
+    const madeRunnable = await new LeetCodeCrawler({ transport, makeRunnable: () => true }).fetchProblem(1, 'Two Sum', 'two-sum');
+    const plain = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(madeRunnable.codeSnippet).toBe(runnable);
+    expect(plain.codeSnippet).toBe(withCrlf);
+  });
+
+  it('gives a problem without an example the import and pass, and no main block', async () => {
+    const transport = answering({ ...twoSumQuestion, content: '<p>Given two integers, return their sum.</p>' });
+
+    const problem = await new LeetCodeCrawler({ transport, makeRunnable: () => true }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    // The runnable code of Two Sum up to the two blank lines before its main block
+    expect(problem.codeSnippet).toBe(runnable.split('\n').slice(0, 5).join('\n'));
+  });
+
+  // A tree or a linked-list problem: the class definition LeetCode ships as comments is what makes the file run — the `def`
+  // line names it in its annotation —, so the runnable code is built from the starter as the extension inserts it, its class
+  // definitions uncommented, and not from the starter as LeetCode wrote it
+  it('builds the runnable code of a tree problem from the starter with its class definition uncommented', async () => {
+    const content = ['<p>Given the <code>root</code> of a binary tree, return the inorder traversal of its nodes\' values.</p>', '<pre>', '<strong>Input:</strong> root = [1,null,2,3]', '</pre>'].join('\n');
+    const transport = answering({ ...twoSumQuestion, content, codeSnippets: [{ lang: 'Python3', langSlug: 'python3', code: treeSnippet }] });
+
+    const problem = await new LeetCodeCrawler({ transport, makeRunnable: () => true }).fetchProblem(94, 'Binary Tree Inorder Traversal', 'binary-tree-inorder-traversal');
+
+    expect(problem.codeSnippet).toBe([
+      'from typing import *',
+      '',
+      '# Definition for a binary tree node.',
+      'class TreeNode:',
+      '    def __init__(self, val=0, left=None, right=None):',
+      '        self.val = val',
+      '        self.left = left',
+      '        self.right = right',
+      'class Solution:',
+      '    def inorderTraversal(self, root: Optional[TreeNode]) -> List[int]:',
+      '        pass',
+      '',
+      '',
+      'if __name__ == "__main__":',
+      '    print(Solution().inorderTraversal(root=[1,None,2,3]))',
+    ].join('\n'));
+  });
+});

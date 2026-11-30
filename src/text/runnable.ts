@@ -2,7 +2,8 @@
 // is: the body of its method is a line of spaces, which Python refuses, and its annotations name `List`, `Optional` and
 // the like, which exist only once `typing` is imported. Its calls are the problem's own examples (BACKLOG P1-5b):
 // `exampleInputs` reads the input of each from the description, `sampleCalls` makes each a call of the starter's method.
-// Pure: no I/O, no `vscode` import. Nothing uses this yet: the setting of BACKLOG P1-5c turns it on.
+// Pure: no I/O, no `vscode` import. The crawler's `fetchProblem` uses it when the setting `leetcode.makeRunnable` (BACKLOG
+// P1-5c) is on.
 import { INPUT } from './examples';
 
 /** The import that makes the names of LeetCode's annotations exist. */
@@ -285,7 +286,7 @@ export function exampleInputs(text: string): string[] {
  * commas, whose names are exactly the parameters, `self` left out, of a method of `code` (`methods`): the first one
  * whose parameters they are. The arguments follow the order of the `def`, and each value stands as LeetCode wrote it,
  * except `null`, `true` and `false` outside a string, and must be a literal as Python reads LeetCode's (`valueEnd`).
- * Nothing uses this yet: the setting of BACKLOG P1-5c turns it on.
+ * The crawler's `fetchProblem` makes the calls here when the setting `leetcode.makeRunnable` (BACKLOG P1-5c) is on.
  */
 export function sampleCalls(code: string, inputs: readonly string[]): string[] {
   const found = methods(code);

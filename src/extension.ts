@@ -25,6 +25,17 @@ export function showHeader(): boolean {
     return vscode.workspace.getConfiguration('leetcode').get<unknown>('showHeader', true) !== false;
 }
 
+/**
+ * The setting `leetcode.makeRunnable`: on, the Python3 starter code a command inserts runs as it is — a typing import above
+ * it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and a main block with a call of the
+ * method for each example of the problem (`src/text/runnable.ts`). The crawler every command shares reads it here, each time
+ * it fetches a problem, so that a changed setting applies to the next fetch.
+ */
+export function makeRunnable(): boolean {
+    // Only a boolean `true` turns it on: a value of another type in settings.json is not one the setting declares
+    return vscode.workspace.getConfiguration('leetcode').get<unknown>('makeRunnable', false) === true;
+}
+
 // This extension's `globalState` as VS Code gave it to `activate`: where the one crawler keeps the problem list from
 // one activation to the next (BACKLOG P0-10c). Kept here because a test cannot be given a context — VS Code calls
 // `activate` for the extension and `run` for the suite (src/test/suite/problemList.test.ts) —, so the suite reads
@@ -43,7 +54,7 @@ export function activate(context: vscode.ExtensionContext) {
     // from its cache, and every search runs over the one problem list
     const listStore = context.globalState;
     globalStateOf = listStore;
-    const crawler = new LeetCodeCrawler({ keepExamples, showHeader, listStore });
+    const crawler = new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, listStore });
     context.subscriptions.push(registerFetchProblem(crawler));
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));

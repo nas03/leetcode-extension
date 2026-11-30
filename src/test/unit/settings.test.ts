@@ -11,6 +11,9 @@ import { describe, expect, it } from 'vitest';
  * as `newProblemFile` reads it, in `src/test/suite/newFile.test.ts`.
  * Of `leetcode.showHeader` (BACKLOG P1-10b), that the same crawler reads it too. What it leaves out of a docstring is in
  * `src/test/unit/text/python.test.ts`; read from VS Code's configuration, in `src/test/suite/extension.test.ts`.
+ * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec below states the one literal that
+ * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
+ * configuration, in `src/test/suite/extension.test.ts`.
  */
 
 interface Manifest {
@@ -47,7 +50,7 @@ describe('leetcode.keepExamples', () => {
     const source = read('src/extension.ts');
     const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
 
-    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, listStore })']);
+    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, listStore })']);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
@@ -88,13 +91,33 @@ describe('leetcode.showHeader (BACKLOG P1-10b)', () => {
 
     expect(row, 'the row of `leetcode.showHeader` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.showHeader')?.default}\` |`);
-    // Read as `leetcode.keepExamples` is: at every fetch, so that a change applies to the next one. The sentence must
-    // name this setting: one about another setting would pass a looser check
-    expect(read('README.md')).toMatch(/`leetcode\.keepExamples` and `leetcode\.showHeader` are read each time a problem is fetched/);
+    // Read as `leetcode.keepExamples` is: at every fetch, so that a change applies to the next one. The sentence names every
+    // setting read that way, this one among them: one about another setting alone would pass a looser check
+    expect(read('README.md')).toMatch(/`leetcode\.keepExamples`, `leetcode\.showHeader` and `leetcode\.makeRunnable` are read each time a problem is fetched/);
   });
 
   // That the one crawler `activate` makes reads the setting too is the spec of `leetcode.keepExamples` above: the one
-  // literal it states names both readers. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
+  // literal it states names all three readers. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
+});
+
+describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
+  // The settings editor offers what the type says and starts from the default: `true` here would put the runnable code
+  // into every file
+  it('is contributed as a boolean setting that is off by default', () => {
+    expect(setting('leetcode.makeRunnable')).toEqual({ type: 'boolean', default: false, description: expect.any(String) });
+  });
+
+  it('is documented in the README, with the default package.json declares and how it is read', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
+
+    expect(row, 'the row of `leetcode.makeRunnable` in README.md').toBeDefined();
+    expect(row).toContain(`| \`${setting('leetcode.makeRunnable')?.default}\` |`);
+    // Read at every fetch, as `leetcode.keepExamples` is: the sentence must name this setting
+    expect(read('README.md')).toMatch(/`leetcode\.makeRunnable` are read each time a problem is fetched/);
+  });
+
+  // That the one crawler `activate` makes reads the setting: the spec of `leetcode.keepExamples` above, whose literal
+  // names this reader. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
 });
 
 // BACKLOG P0-10c. The crawler keeps the problem list it fetched in a store given at construction, so that it is

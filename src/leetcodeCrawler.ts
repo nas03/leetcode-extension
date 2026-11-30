@@ -2,11 +2,18 @@ import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, Questio
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
 import { uncommentClassDefinitions } from './text/python';
+import { exampleInputs, runnableCode, sampleCalls } from './text/runnable';
 
 export interface LeetCodeProblem {
   title: string;
   description: string;
   difficulty: string;
+  /**
+   * LeetCode's Python3 starter, its class definitions uncommented — or, for a problem fetched with the setting
+   * `leetcode.makeRunnable` on, that starter made runnable (`src/text/runnable.ts`): the typing import above it, `pass` in
+   * every empty body under a one-line `def` or `class`, and a main block with a call for each example. It is what stands
+   * below the docstring.
+   */
   codeSnippet: string;
   problemNumber: number;
   /** The names of the topics LeetCode files the problem under, in LeetCode's order; none for a problem it files under none. */
@@ -258,6 +265,20 @@ const examplesRemoved = (): boolean => false;
 /** No reader of `leetcode.showHeader` given: the problem carries its header, as it does by default. */
 const headerShown = (): boolean => true;
 
+/** No reader of `leetcode.makeRunnable` given: the starter stands as LeetCode wrote it, as it does by default. */
+const starterAsWritten = (): boolean => false;
+
+/**
+ * The starter code of a problem made runnable (BACKLOG P1-5c, the setting `leetcode.makeRunnable`): `runnableCode` of
+ * `code` — the starter, its line endings made LF as the description's are — and of a call for each of the problem's examples
+ * (`sampleCalls`). The calls are read from the description converted with its examples kept, so an example's input is found
+ * whether or not the docstring keeps the examples (`leetcode.keepExamples`).
+ */
+function runnableStarter(content: string, code: string): string {
+  const starter = code.replace(/\r\n?/g, '\n');
+  return runnableCode(starter, sampleCalls(starter, exampleInputs(htmlToText(content, { keepExamples: true }))));
+}
+
 export class LeetCodeCrawler {
   // Cache for problem details. A search has no cache: it runs over the problem list, which is kept for a day (below)
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
@@ -267,6 +288,7 @@ export class LeetCodeCrawler {
   private readonly transport: Transport;
   private readonly keepExamples: () => boolean;
   private readonly showHeader: () => boolean;
+  private readonly makeRunnable: () => boolean;
   /** The problem list as it was last fetched, or read from the store, and when LeetCode answered it (BACKLOG P0-10c). */
   private keptList?: StoredProblemList;
   /** The fetch of the problem list that is on its way, while one is: every call until it arrives shares it. */
@@ -280,14 +302,17 @@ export class LeetCodeCrawler {
    * problem, never here once, so that a changed setting applies at once. It must not throw.
    * `showHeader` says whether a problem carries its header, the lines `formatProblemContent` writes above its
    * description (the setting `leetcode.showHeader`). It is asked at every fetch as well, and must not throw.
+   * `makeRunnable` says whether the starter code a problem carries is made runnable (the setting `leetcode.makeRunnable`).
+   * It is asked at every fetch as well, and must not throw.
    *
    * `listStore` keeps the problem list from one activation of the extension to the next; with none given, the
    * list lives in the crawler's memory for as long as the crawler does.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; listStore?: ProblemListStore } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; listStore?: ProblemListStore } = {}) {
     this.transport = transport;
     this.keepExamples = keepExamples;
     this.showHeader = showHeader;
+    this.makeRunnable = makeRunnable;
     this.listStore = listStore;
   }
 
@@ -323,7 +348,8 @@ export class LeetCodeCrawler {
   /**
    * Fetch problem details from LeetCode using problem number and name. The examples stay in the description
    * when `keepExamples` says so at this call, and the problem carries its header when `showHeader` does
-   * (BACKLOG P1-10b); it is cached under both values. The problem carries its topics and its URL too
+   * (BACKLOG P1-10b), and its starter code is made runnable when `makeRunnable` does (BACKLOG P1-5c); it is
+   * cached under all three values. The problem carries its topics and its URL too
    * (BACKLOG P1-10a), and from here on it is the one `lastFetchedProblem()` hands out (BACKLOG P1-10c), a
    * fetch answered from the cache included.
    * @param problemNumber The problem number
@@ -341,13 +367,14 @@ export class LeetCodeCrawler {
       problemSlug = this.nameToSlug(problemName);
     }
 
-    // Read at every fetch, and part of the cache key, by its prefix: a problem cached under the other value is
+    // Read at every fetch, and part of the cache key, by its prefix: a problem cached under another value is
     // not served
     const keepExamples = this.keepExamples();
     const showHeader = this.showHeader();
+    const makeRunnable = this.makeRunnable();
 
     // Check cache first
-    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${showHeader ? 'header' : 'no-header'}:${problemSlug}`;
+    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${showHeader ? 'header' : 'no-header'}:${makeRunnable ? 'runnable' : 'starter'}:${problemSlug}`;
     const cachedProblem = this.problemCache.get(cacheKey);
     if (this.isCacheValid(cachedProblem)) {
       this.lastFetched = cachedProblem!.data;
@@ -412,7 +439,8 @@ export class LeetCodeCrawler {
       title: question.title,
       description: description,
       difficulty: question.difficulty,
-      codeSnippet: processedCode,
+      // Made runnable when the setting says so at this fetch; the starter as it was otherwise
+      codeSnippet: makeRunnable ? runnableStarter(content, processedCode) : processedCode,
       problemNumber: parseInt(question.questionId) || problemNumber,
       topics: topics,
       url: problemUrl(problemSlug),

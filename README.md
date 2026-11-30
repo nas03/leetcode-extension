@@ -42,6 +42,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 | 🔄 **List Refreshed on Demand** | `LeetCode: Refresh Problem List` downloads LeetCode's problem list again, so that a problem published since the list was kept is found without waiting a day |
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`) and opens it. A file that exists already is opened, never overwritten |
+| 🏃 **A File That Runs** | A setting makes the Python3 starter code run as it is: a typing import above it, `pass` in every empty body under a one-line `def` or `class`, and a main block with a call of the method for each example (see [Settings](#settings)) |
 
 ## 🚀 Usage
 
@@ -131,10 +132,11 @@ extension had is left as it was. No file needs to be open, and the command has n
 |---------|---------|--------|
 | `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for every command |
 | `leetcode.showHeader` | `true` | The docstring starts with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone |
+| `leetcode.makeRunnable` | `false` | The Python3 starter code runs as it is: `from typing import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block with a call of the method for each example of the problem, for every command that fetches a problem. By default the starter code is inserted as LeetCode wrote it |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 
-`leetcode.keepExamples` and `leetcode.showHeader` are read each time a problem is fetched, so a change to either
-applies to the next problem you fetch.
+`leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` are read each time a problem is fetched, so a
+change to one of them applies to the next problem you fetch.
 
 `leetcode.workspaceFolder` takes an absolute path, used as it is, or a relative one, which lies inside the workspace's
 first folder. `~` is not expanded: `~/leetcode` is a folder named `~` inside that folder. `..` is taken as written, so a
@@ -187,6 +189,31 @@ class TreeNode:
         self.left = left
         self.right = right
 ```
+
+With `leetcode.makeRunnable` on, the starter code runs as it is: `from typing import *` stands above it, `pass` fills every
+body LeetCode left empty under a `def` or `class` on one line, and an `if __name__ == "__main__":` block calls the method once
+for each example of the problem, with the input as LeetCode states it (`null`, `true` and `false` become `None`, `True` and
+`False`). The Two Sum file of the demo then goes on below its docstring like this — the docstring is unchanged; a unit test compares this part with the code:
+
+```python
+"""
+
+from typing import *
+
+class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+        pass
+
+
+if __name__ == "__main__":
+    print(Solution().twoSum(nums=[2,7,11,15], target=9))
+    print(Solution().twoSum(nums=[3,2,4], target=6))
+```
+
+Not built yet: a tree or a linked list is passed as LeetCode's list of values, so nothing makes nodes of it; the expected
+output is not written next to a call; and a problem whose `Input:` stands alone on its line (a design problem, such as
+`MinStack`) gives no call, so its file has no main block. LeetCode's starters were not captured for the tests, so one of a
+shape they do not know — a `def` wrapped over two lines — may still need a `pass` by hand.
 
 The docstring is a raw string (`r"""`): a backslash in a problem description is inserted as LeetCode wrote it,
 so it cannot turn into an escape sequence, join two lines or make Python reject the file. Three double quotes in
@@ -244,7 +271,8 @@ Perfect for:
 2. **Search**: Finds the matching problems in LeetCode's problem list, which the extension keeps for 24 hours and downloads once
    a day (about 42 requests). No search asks LeetCode by itself
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
-4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text
+4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text, and makes
+   the starter code runnable when `leetcode.makeRunnable` is on
 5. **Insert**: Places the docstring and the starter code at the top of the file that was active when the command ran, before its first line
 
 ## 🛠️ Development

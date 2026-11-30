@@ -6,8 +6,8 @@ import { listSnippet, treeSnippet, twoSumQuestion } from '../fixtures';
 
 // The code of a runnable file (BACKLOG P1-5a): what `runnableCode` puts below a problem's docstring once the setting of
 // P1-5c is on, and the calls it is given (BACKLOG P1-5b): the input of each example, which `exampleInputs` reads from the
-// description and `sampleCalls` makes a call of the starter's method. Nothing uses the module yet, so each spec states the
-// values themselves.
+// description and `sampleCalls` makes a call of the starter's method. Each spec states the values themselves; what the
+// crawler does with them under the setting is in src/test/unit/leetcodeCrawler.network.test.ts.
 
 /** LeetCode's Python3 starter for Two Sum: one method, its body a line of spaces. */
 const twoSumStarter = twoSumQuestion.codeSnippets[1].code;
