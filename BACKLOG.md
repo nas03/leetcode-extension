@@ -2508,7 +2508,7 @@ Size: raw 301 (289 added + 12 removed) — code 78 (`src/text/hints.ts`), specs 
 CHANGELOG.md 4 + 1, CLAUDE.md 6, README.md 1, and this file 83 + 10: the second split, this record, P2-78, and a line each in P2-73 and P2-52. `S` is the label the
 split gave; code and specs are past the ~100 CLAUDE.md gives an `S`.
 
-### [ ] P1-10g · The function behind the command, `showHints` `M`
+### [x] P1-10g · The function behind the command, `showHints` `M`
 **Why:** Second slice (2026-11-30): what the command does, without the command — the lookup of the problem, the request, and the list that reveals one hint
 at a time — behind a seam, run on VS Code's own QuickPick by the suite. It is where the facts in the Notes below are used.
 **Done when:**
@@ -2545,6 +2545,56 @@ URL — goes in a module of its own, free of `vscode`, so that vitest reads it; 
 A hint LeetCode sends blank becomes no row (`hintRows`, P1-10f): in the list it shows by its number in what the list says of it alone, and as the only hint
 of a problem by a list without rows. Decide when building whether that is shown as it is.
 
+**Done:** this commit. As the Done when names: `src/showHints.ts` — `showHints(crawler, deps)`, with `HintsCrawler`, `HintsEditor`, `HintList` and `ShowHintsDeps`.
+The problem is found as the two commands of a link find it: `problemSlug` of the docstring's `URL:` line, else of the problem `lastFetchedProblem()` hands out.
+With none, the message `No problem found to show hints for. …` and no request. `fetchHints` is asked under `withProgress` — VS Code's notification, `Fetching hints from
+LeetCode...`; a failure is shown as `Error: <cause>`, a problem without hints as `No hints to show: LeetCode lists none for the problem "<slug>".`; each ends the function
+with 0 and opens no list. Else a QuickPick reveals: its title `Hints for <slug>`; its placeholder counts — `Hint 2 of 3. Enter: next hint.`, and `Enter: close.` on the last
+hint —; its rows are those of `hintList`, the first of a hint described `Hint N` and every row `alwaysShow`. The first when the hints arrive, the next on Enter, the newest on
+top. Hidden is how the list ends — Enter on the last hint hides it —, and the function resolves with how many were revealed.
+Decisions: (1) A hint LeetCode sends blank is shown as it is, by the count alone: it adds no row and Enter moves the count on; as the only hint, the list opens with no rows
+and Enter closes it. (2) The title and the counting placeholder are beyond the Done when: without them the list would name no problem — with `leetcode.showHeader` off,
+the slug is the remembered problem's, not the file's in front of the user — and nothing would say that Enter reveals the next hint. (3) The promise resolves in `onDidHide`
+alone: Enter on the last hint hides the list, and Escape and the focus leaving are VS Code hiding it. (4) `withProgress` takes a task with no progress to report and resolves
+with what the task resolves with; the failure is caught inside the task, as `fetchAndInsert` catches it.
+Specs, 15 and one conditional, in `src/test/suite/showHints.test.ts`, on VS Code's own QuickPick handed through the seam and the workbench's own commands in place of the keys:
+the slug asked for — a file as the extension wrote it, a docstring under imports, no file open, the editor given, none named —; the messages — none named, no hints, a problem
+LeetCode no longer has, a transport that cannot be reached —, each opening no list; the first hint's rows, the title, the placeholder and the progress indicator; Enter
+revealing, with the focus on the first of the new rows; Escape; every hint's rows in the order of the text, read by walking the focus; text that no row contains; Enter on the
+last hint, of three and of one; another input UI opening; a blank hint, among others and alone; the focus leaving, which a window without the desktop's focus skips (below).
+[executed] `npm run check` exit 0 (932/932). `npm run test:ext` on VS Code 1.148.0: 102 passing and none pending, the spec of the focus leaving green among them — in the
+last run, after the review's findings were taken, and in three before that, one of them the reviewer's —; in a run before those, 100 passing, 1 pending and 1 failing —
+P2-52's spec alone (`leetcode.newProblemFile`, "the command waits for its list"). `npm run test:ext:floor` on 1.74.0: the same 102 passing and none pending in the last run;
+in two of three runs before the review's findings were taken, 101 passing and 1 pending, and in the third every spec of this suite passed while one of another suite failed,
+its title not captured.
+`npx vsce ls --no-dependencies`: 22 files under `out/`, `out/showHints.js` among them, and the five of the root, no test file. Red first was not run on a missing module: the module was written before its
+spec. The first two runs failed on the spec itself — the first on its transport, which sent the answer as the list where LeetCode sends `question: { hints }`; the second
+on a helper that counted the rows after the Enter it counted them for —, the next two on the walk of the focus (below). Red is by mutants of `src/showHints.ts`, in four batches, each reverted (`git diff --stat` empty
+for the module after each; the counts are of runs in which the spec of Escape was still its own): `alwaysShow` dropped → 4 (the first hint, the order, the typed text — "the
+focus moves on: not within 2 s" —, the blank hint); no `hide()` on the last hint → 2 (Enter on the last, of three and of one); `resolve(0)` → 8 (Escape, another input UI,
+the three rows of the slug table, the editor given; masked in four more); the title blank → 1; the placeholder's two wordings swapped → 4 (the order, the typed text, Enter on
+the last of three, the blank hint); the remembered problem before the file → 2 (the file as the extension wrote it, the editor given); `hintList(hints, 1)` → 1 alone (the
+typed text); the tag dropped → 1 alone (the blank hint); the no-problem message dropped → 1; the no-hints message dropped → 1; the failure not caught → 2; the request awaited
+before `withProgress` → 3 (the first hint, on `underProgress`; the two failures). Equivalent, and it survived: the request started before `withProgress` and awaited inside
+it — the crawler asks its transport after an await, so the request is on its way under the indicator either way.
+**Measured** [2026-11-30; VS Code 1.148.0 and 1.74.0, the same on both unless said]: the rows are listed in the order set, with no text typed and with text that no row
+contains; `closeQuickOpen` hides a shown list; Enter fires `onDidAccept` on a list with no rows too; another input UI shown hides the list. A move of the focus asked a few
+milliseconds after the focus last moved — after rows were replaced, after the move before — leaves it where it is: the walk waits 150 ms before each move, and two floor runs
+before it did failed on that ("the focus reaches row 2: not within 2 s"). On 1.148.0: text that some rows contain has VS Code list those rows first (P2-81).
+`workbench.action.focusActiveEditorGroup` hid the list in two runs with an earlier body, which issued the command at once, and since with the body the spec has in four on
+1.148.0 — one of them the reviewer's, its ✔ read in three and the fourth read from its counts — and in one on 1.74.0; in every other run since, `vscode.window.state.focused`
+was false and the spec skipped itself — on 1.74.0 in ten — and, in the one that probed it, the command did not hide the list, nor did `workbench.action.focusWindow`
+bring the focus.
+**Not verified:** that a row of 50 characters, the title and the placeholder are read in full in a real VS Code — a human, with P1-10h. Nothing was run against LeetCode (P2-73).
+**Review (loop-reviewer): APPROVE, no must-fix; its five should-fix findings are taken:** the README's tree line stood before one that lane core's pending commit
+changes, and it stands under `refreshList.ts` now; the record's size line was not staged, and is; `npx vsce ls` lists 22 files under `out/`, not 21; CLAUDE.md's
+Gotchas said of three runs what the record backs for one; its bullet of the seam said "instead of simulating QuickPick input" of a suite that drives VS Code's own. It
+agreed with not splitting once built, and re-ran `npm run check` (932/932), `npx vsce ls --no-dependencies` and `npm run test:ext` — 102 passing, the spec of the
+focus leaving green in its run too. Its follow-ups: P2-82, P2-83, and that CI's first run will say whether its window has the desktop's focus.
+Size: raw 672 — code 142 (`src/showHints.ts`), specs 424 (`src/test/suite/showHints.test.ts` 423, `src/test/suite/index.ts` 1), README.md 1, CHANGELOG.md 3, CLAUDE.md 17 + 3,
+and this file 81 + 1: this record, P2-81, P2-82, P2-83, three lines in P1-10h and the checkbox. `M` is the label the split gave; past the ~400 of rule 8, by the spec alone — the Done when's
+own list, each clause with its spec — and by this record. Not split once built: the helpers serve every spec, and no clause could come out without weakening the Done when.
+
 ### [ ] P1-10h · The command `LeetCode: Show Hints` and the docs `S`
 **Why:** Last slice (2026-11-30): the command in the Command Palette, and what the README and the CHANGELOG say of it.
 **Done when:**
@@ -2554,6 +2604,9 @@ of a problem by a list without rows. Decide when building whether that is shown 
   names the two messages of P1-10e, which nothing shows until then; `sources` in `src/test/unit/readme.test.ts` gains `src/showHints.ts`. CHANGELOG
   "Added"; CLAUDE.md.
 - `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file.
+**Notes:** From P1-10g: a human is to look at the list once in a real VS Code — that a row of 50 characters, the title and the placeholder are read in full —, and the same
+look is to say whether a list with no rows is right for a problem whose only hint is blank (P1-10g, decision 1), or the message of a problem without hints.
+A `withProgress` that rejects makes `showHints` reject: the registration is to report that, as an error message, and not leave it unhandled (P2-82).
 
 ### [ ] P1-11 · Run examples locally (test runner) `M`
 **Why:** Users want to check a solution against the examples without leaving VS Code.
@@ -4191,6 +4244,33 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
+**Why:** [executed 2026-11-30, VS Code 1.148.0] With every hint of three revealed in the list of `showHints` and "the" typed, VS Code listed the three rows that contain it
+first and the two that do not after them: every row stayed listed (`alwaysShow`), but "the newest on top" did not hold. With text that no row contains the order is kept,
+and that is what the spec holds.
+**Done when:** Decided, and written here: the list's value is cleared when Enter reveals the next hint — the order is back after an Enter, not while the user types —, or
+the order is left to VS Code while text is typed, and the README says so. Whichever it is, a spec in `src/test/suite/showHints.test.ts` states it.
+**Notes:** `sortByLabel` and `matchOnLabel` are not in the typings of 1.74.0, so neither is set; the sort seen is by match. The `description` of a row (`Hint N`) is not
+matched: `matchOnDescription` is off. Not measured on 1.74.0.
+
+### [ ] P2-82 · Three lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
+**Why:** Review of P1-10g. Mutants that drop the lines survive: `matchOnDescription` and `matchOnDetail` set to false — the number of a hint is not text to match —;
+`dispose()` once the list is hidden. And a `withProgress` that rejects makes `showHints` reject, where every other ending resolves with a count and reports itself. The
+helper `revealing()` of the suite reports "the first hint is revealed: not within 2 s" without the message the function showed when it took a message's path instead.
+**Done when:** A spec in `src/test/suite/showHints.test.ts` for each line: typed text that is a hint's number moves no row; what can be read of `dispose()` on VS Code's
+own QuickPick is measured first, then held. A rejecting `withProgress` is reported as `Error: <cause>` and resolves with 0 — or the contract of `showHints` says it
+rejects, its registration (P1-10h) reports it, and a spec holds that. `revealing()` fails with what was shown.
+**Notes:** Each line is beyond the Done when of P1-10g, which is why they were left; the count of the mutants is in its record.
+
+### [ ] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
+**Why:** Review of P1-10g. `problemSlug` reads the slug after `problems/` only when it follows the host, `https://leetcode.com/problems/<slug>/`. An address written by
+hand with a path before it — `https://leetcode.com/contest/<contest>/problems/<slug>/` — gives none, and `showHints` falls back on the problem the crawler remembers,
+which may be another problem. The title of the list names the slug asked for, so the user can see which it is; the two link commands open such an address as it is.
+**Done when:** Decided, and written here: `problemSlug` reads the slug after the last `problems/` of a path, with a unit spec in `src/test/unit/text/hints.test.ts` — or
+such a line is reported as naming no LeetCode problem, with a spec in `src/test/suite/showHints.test.ts`. The README says what the commands make of it.
+**Notes:** No file the extension wrote holds such an address: `problemUrl` writes `https://leetcode.com/problems/<slug>/`. Not measured: what LeetCode's query for
+hints makes of the slug of a problem that belongs to a contest.
 
 ### [ ] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
 **Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f

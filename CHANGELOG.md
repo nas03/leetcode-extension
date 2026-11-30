@@ -91,6 +91,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/text/hints.ts`: `hintRows`, the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —; `hintList`, the rows of the
   hints shown so far, the newest on top; and `problemSlug`, the slug in the address of a problem's page. Nothing uses them yet (BACKLOG P1-10g). No
   change to the extension's behaviour.
+- Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
+  commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top. Nothing
+  calls it yet: the command is BACKLOG P1-10h. No change to the extension's behaviour.
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and

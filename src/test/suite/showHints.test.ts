@@ -1,0 +1,423 @@
+/**
+ * BACKLOG P1-10g. What "LeetCode: Show Hints" does behind its seam, `showHints`: the problem it asks for, its messages, and the list
+ * that reveals a hint at a time — on VS Code's own QuickPick, handed to the function through the seam and driven by the workbench's
+ * own commands in place of the keys. Nothing here reaches LeetCode or waits for user input (CLAUDE.md, "UI seam"); the messages are
+ * recorded, not shown.
+ */
+import * as assert from 'assert';
+import type Mocha from 'mocha';
+import * as vscode from 'vscode';
+import { HintsCrawler, showHints, ShowHintsDeps } from '../../showHints';
+import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { formatProblemContent } from '../../text/python';
+import { twoSumQuestion } from '../unit/fixtures';
+
+/** Three hints as LeetCode lists them: of two rows, one and two. */
+const hints = [
+  'Check every pair of numbers, and stop at the first pair that adds up to the target.',
+  'That is too slow.',
+  'Keep each number in a hash map, and look for the target minus it.',
+];
+type Row = vscode.QuickPickItem;
+/** The rows of each hint in the list: the first row tagged with its number, and every row listed whatever is typed. */
+const firstHint: Row[] = [
+  { label: 'Check every pair of numbers, and stop at the first', description: 'Hint 1', alwaysShow: true },
+  { label: 'pair that adds up to the target.', alwaysShow: true },
+];
+const secondHint: Row[] = [{ label: 'That is too slow.', description: 'Hint 2', alwaysShow: true }];
+const thirdHint: Row[] = [
+  { label: 'Keep each number in a hash map, and look for the', description: 'Hint 3', alwaysShow: true },
+  { label: 'target minus it.', alwaysShow: true },
+];
+/** Every hint revealed, the newest on top: in no order that a sort by label gives. */
+const everyRow: Row[] = [...thirdHint, ...secondHint, ...firstHint];
+const labelsOf = (rows: readonly Row[]): string[] => rows.map((row) => row.label);
+
+/** A file of "Pascal's Triangle" as the extension writes it. Another problem than the crawler below remembers, so the two are told apart. */
+const pascalsTriangleFile = formatProblemContent({
+  title: "Pascal's Triangle", description: 'Given an integer numRows, return the first numRows of Pascal\'s triangle.', difficulty: 'Easy',
+  codeSnippet: '', problemNumber: 118, topics: [], url: 'https://leetcode.com/problems/pascals-triangle/', showHeader: true, language: 'python3',
+});
+
+/** What the fake LeetCode is asked about the hints: the slug of a request, and whether the progress indicator was on then. */
+interface Asked {
+  slug: unknown;
+  underProgress: boolean;
+}
+
+/** A transport that cannot be reached at all. */
+const unreachable = Symbol('unreachable');
+
+/**
+ * A crawler that remembers Two Sum — it fetched the problem on a transport that answers like LeetCode and never leaves the
+ * machine — and whose requests for hints answer what `answer` says: a list of hints, as LeetCode sends one (`question: { hints }`);
+ * `null`, for a problem LeetCode no longer has; or `unreachable`, a transport that cannot be reached at all. Each request is written
+ * to `asked`, with `progress.on` as it was then.
+ */
+async function crawlerRememberingTwoSum(answer: unknown, asked: Asked[], progress: { on: boolean }): Promise<LeetCodeCrawler> {
+  const crawler = new LeetCodeCrawler({
+    transport: async (query, variables) => {
+      if (!query.includes('hints')) {
+        return { data: { question: twoSumQuestion } };
+      }
+      asked.push({ slug: variables.titleSlug, underProgress: progress.on });
+      if (answer === unreachable) {
+        throw new Error('Network Error');
+      }
+      return { data: { question: Array.isArray(answer) ? { hints: answer } : answer } };
+    },
+  });
+  await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+  // Stated, so that a spec that means to fall back on the remembered problem does not pass on a crawler without one
+  assert.strictEqual(crawler.lastFetchedProblem()?.url, 'https://leetcode.com/problems/two-sum/');
+  return crawler;
+}
+
+/** A crawler that resolved with no problem. Should LeetCode be asked for hints, `asked` gets the request. */
+function crawlerOnNothing(asked: Asked[]): HintsCrawler {
+  return {
+    fetchHints: async (slug) => {
+      asked.push({ slug, underProgress: false });
+      return [];
+    },
+    lastFetchedProblem: () => undefined,
+  };
+}
+
+/** What the messages were asked to show. */
+interface Shown {
+  information: string[];
+  errors: string[];
+}
+
+/**
+ * `deps` that record in place of showing a message and hand the task to `withProgress` as it is — `progress.on` says while it runs
+ * —, and make a QuickPick of VS Code's own whenever the function asks for its list: `lists` gets each, so that a spec sees whether
+ * one opened.
+ */
+function onVSCode(shown: Shown, progress: { on: boolean }): { deps: ShowHintsDeps; lists: vscode.QuickPick<Row>[] } {
+  const lists: vscode.QuickPick<Row>[] = [];
+  const deps: ShowHintsDeps = {
+    createQuickPick: () => {
+      const pick = vscode.window.createQuickPick<Row>();
+      lists.push(pick);
+      return pick;
+    },
+    withProgress: async (task) => {
+      progress.on = true;
+      try {
+        return await task();
+      } finally {
+        progress.on = false;
+      }
+    },
+    showErrorMessage: (message) => {
+      shown.errors.push(message);
+    },
+    showInformationMessage: (message) => {
+      shown.information.push(message);
+    },
+  };
+  return { deps, lists };
+}
+
+/** The state of a run, read while its list may still be open: whether it settled — with how many hints, or by rejecting. */
+interface Run {
+  settled: boolean;
+  revealed: number | undefined;
+  rejected: boolean;
+}
+
+function track(run: Promise<number>): Run {
+  const state: Run = { settled: false, revealed: undefined, rejected: false };
+  run.then(
+    (revealed) => {
+      state.revealed = revealed;
+      state.settled = true;
+    },
+    () => {
+      state.rejected = true;
+      state.settled = true;
+    },
+  );
+  return state;
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Resolves once `ready()` holds. Fails the test when it still does not 2 s later. */
+async function until(ready: () => boolean, what: string): Promise<void> {
+  for (let i = 0; i < 400 && !ready(); i++) {
+    await pause(5);
+  }
+  assert.ok(ready(), `${what}: not within 2 s`);
+}
+
+/** Enter on the focused row, and Escape: the workbench's own commands, which the keys' default bindings run in a quick input. */
+function enter(): Thenable<unknown> {
+  return vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+}
+function escape(): Thenable<unknown> {
+  return vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+}
+
+/**
+ * Runs the function on a crawler that remembers Two Sum and answers `hints`, with whatever file is active and whatever `extra`
+ * replaces, and resolves once the first hint is revealed: the list, what was asked and shown, and the state of the run. The spec
+ * ends the run.
+ */
+async function revealing(hints: readonly string[], extra: ShowHintsDeps = {}):
+  Promise<{ pick: vscode.QuickPick<Row>; asked: Asked[]; shown: Shown; state: Run }> {
+  const shown: Shown = { information: [], errors: [] };
+  const asked: Asked[] = [];
+  const progress = { on: false };
+  const { deps, lists } = onVSCode(shown, progress);
+  const state = track(showHints(await crawlerRememberingTwoSum(hints, asked, progress), { ...deps, ...extra }));
+  await until(() => lists.length === 1 && lists[0].placeholder !== undefined, 'the first hint is revealed');
+  return { pick: lists[0], asked, shown, state };
+}
+
+/** Presses Enter until `count` hints are revealed — the list's placeholder counts them. */
+async function enterUntil(pick: vscode.QuickPick<Row>, count: number): Promise<void> {
+  for (let revealed = 1; revealed < count; revealed++) {
+    const next = revealed + 1;
+    await enter();
+    await until(() => pick.placeholder === `Hint ${next} of ${count}. Enter: ${next < count ? 'next hint' : 'close'}.`, `hint ${next} is revealed`);
+  }
+}
+
+/** Waits for the run to end, and states that it resolved — not rejected — with `revealed` hints. */
+async function ended(state: Run, revealed: number): Promise<void> {
+  await until(() => state.settled, 'the run ends');
+  assert.deepStrictEqual([state.rejected, state.revealed], [false, revealed]);
+}
+
+/** The label of the focused row; undefined when no row has the focus. */
+const focusedLabel = (pick: vscode.QuickPick<Row>): string | undefined => pick.activeItems[0]?.label;
+
+/**
+ * The workbench's own "select next": the focus moves to the next listed row, and past the last back to the first. VS Code moves
+ * it on its own time, and a move asked for a few milliseconds after the focus last moved — after rows were replaced, or after the
+ * move before — leaves the focus where it is [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]. So 150 ms are waited before each
+ * move, and the move is waited for after it. Resolves with the label the focus came to.
+ */
+async function moveFocus(pick: vscode.QuickPick<Row>, what: string): Promise<string | undefined> {
+  await pause(150);
+  const before = focusedLabel(pick);
+  await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
+  await until(() => focusedLabel(pick) !== undefined && focusedLabel(pick) !== before, what);
+  return focusedLabel(pick);
+}
+
+/**
+ * The labels of the rows as VS Code lists them, from the first row of those the function set: once the focus has settled, it is
+ * moved to that row, wherever VS Code lists it, and then from row to row as many times as there are rows. A row VS Code hides is
+ * never reached, so the last label comes round again in its place.
+ */
+async function listedRows(pick: vscode.QuickPick<Row>): Promise<string[]> {
+  await pause(150);
+  for (let moves = 0; moves < pick.items.length && focusedLabel(pick) !== pick.items[0].label; moves++) {
+    await moveFocus(pick, 'the focus moves on');
+  }
+  const labels = [focusedLabel(pick)];
+  for (let step = 1; step < pick.items.length; step++) {
+    labels.push(await moveFocus(pick, `the focus reaches row ${step + 1}`));
+  }
+  return labels as string[];
+}
+
+/** An untitled document that holds `text`, shown so that it is the active editor: needs no workspace and writes nothing to disk. */
+async function showDocument(text: string): Promise<vscode.TextEditor> {
+  return vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: text }));
+}
+
+suite('Show Hints (BACKLOG P1-10g)', () => {
+  // A failed test can leave the list open: the workbench's own close ends the run then. No dirty untitled editor is left open for later tests.
+  teardown(async () => {
+    await escape();
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  });
+
+  test('the first hint is listed when the hints arrive, in rows under a title naming the problem; Enter reveals the next on top, and the list stays open; Escape ends it', async () => {
+    const { pick, asked, shown, state } = await revealing(hints);
+    let hides = 0;
+    pick.onDidHide(() => {
+      hides++;
+    });
+
+    // Under the progress indicator: `underProgress` was read while the request was on its way
+    assert.deepStrictEqual(asked, [{ slug: 'two-sum', underProgress: true }]);
+    assert.deepStrictEqual(pick.items, firstHint);
+    assert.strictEqual(pick.title, 'Hints for two-sum');
+    assert.strictEqual(pick.placeholder, 'Hint 1 of 3. Enter: next hint.');
+    assert.deepStrictEqual(shown, { information: [], errors: [] });
+
+    await enter();
+    await until(() => pick.items.length === 3, 'the second hint is revealed');
+    assert.deepStrictEqual(pick.items, [...secondHint, ...firstHint], 'the newest hint on top, the first below it');
+    assert.strictEqual(pick.placeholder, 'Hint 2 of 3. Enter: next hint.');
+    // The focus is on the first of the new rows, where Enter reveals the next: the focused row is the newest hint's first
+    await until(() => pick.activeItems[0]?.label === secondHint[0].label, 'the focus is on the first row');
+    assert.strictEqual(state.settled, false, 'the list stays open');
+
+    // Escape: the workbench's command its key runs. The list is hidden and the run ends with what was revealed
+    await escape();
+    await ended(state, 2);
+    assert.ok(hides >= 1, 'the list was hidden');
+    assert.deepStrictEqual(shown, { information: [], errors: [] });
+  });
+
+  test('with every hint revealed, the rows are listed in the order of the text, the newest hint on top', async () => {
+    const { pick, state } = await revealing(hints);
+    await enterUntil(pick, hints.length);
+
+    assert.deepStrictEqual(pick.items, everyRow);
+    assert.deepStrictEqual(await listedRows(pick), labelsOf(everyRow));
+    assert.strictEqual(pick.placeholder, 'Hint 3 of 3. Enter: close.');
+
+    await escape();
+    await ended(state, 3);
+  });
+
+  test('typed text that no row contains hides no row and moves none: every row is listed, in its order', async () => {
+    const { pick, state } = await revealing(hints);
+    await enterUntil(pick, hints.length);
+    // VS Code hides the rows that do not match what is typed, unless they always show
+    pick.value = 'zzzz';
+    // VS Code filters on its own time, and the first read of the walk comes after it could
+    await pause(200);
+
+    assert.deepStrictEqual(await listedRows(pick), labelsOf(everyRow));
+
+    await escape();
+    await ended(state, 3);
+  });
+
+  // Enter on the last hint: the third of three, and the only one
+  for (const [count, answer] of [[3, hints], [1, [hints[1]]]] as const) {
+    test(`Enter on the last hint closes the list: ${count} revealed`, async () => {
+      const { pick, state } = await revealing(answer);
+      let hides = 0;
+      pick.onDidHide(() => {
+        hides++;
+      });
+      await enterUntil(pick, count);
+
+      assert.strictEqual(state.settled, false, 'the list is still open before Enter');
+      await enter();
+      await ended(state, count);
+      assert.ok(hides >= 1, 'the list was hidden');
+    });
+  }
+
+  test('another input UI opening closes the list: VS Code hides the one shown first, and the run ends with the hints revealed so far', async () => {
+    const { state } = await revealing(hints);
+    const other = vscode.window.createQuickPick<Row>();
+
+    other.show();
+    await ended(state, 1);
+    other.dispose();
+  });
+
+  // VS Code hides a quick input that loses the focus, and nothing keeps this one open. That needs a window with the desktop's focus:
+  // without it the focus cannot leave what the window does not have, and the list stays [executed 2026-11-30, VS Code 1.148.0:
+  // an unattended run]. Such a run skips the spec rather than fail on a premise it cannot get
+  test('the focus leaving the list closes it', function (this: Mocha.Context) {
+    if (!vscode.window.state.focused) {
+      this.skip();
+    }
+    return (async () => {
+      await showDocument('x = 1\n');
+      const { pick, state } = await revealing(hints);
+      // The list takes the focus on VS Code's own time, once it is shown
+      await until(() => focusedLabel(pick) === firstHint[0].label, 'the first row has the focus');
+      await pause(150);
+
+      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+      await ended(state, 1);
+    })();
+  });
+
+  test('a hint LeetCode sends blank shows by its count alone: no row of its own, and a list without rows when it is the only hint', async () => {
+    const { pick, state } = await revealing(['Zebra moths fly at dusk.', '', 'A hash map finds the partner.']);
+    await enter();
+    await until(() => pick.placeholder === 'Hint 2 of 3. Enter: next hint.', 'the blank hint is revealed');
+    assert.deepStrictEqual(pick.items, [{ label: 'Zebra moths fly at dusk.', description: 'Hint 1', alwaysShow: true }], 'the blank hint adds no row');
+    assert.strictEqual(state.settled, false, 'the list stays open');
+    await escape();
+    await ended(state, 2);
+
+    const alone = await revealing(['']);
+    assert.deepStrictEqual(alone.pick.items, []);
+    assert.strictEqual(alone.pick.placeholder, 'Hint 1 of 1. Enter: close.');
+    await enter();
+    await ended(alone.state, 1);
+  });
+
+  // The problem asked for, as the two commands of a link find it (P1-10d): the one the active file names, else the remembered one
+  for (const [what, file, slug] of [
+    ['as the extension wrote it', pascalsTriangleFile, 'pascals-triangle'],
+    ['whose docstring is under imports, which gives no URL', `import os\n\n${pascalsTriangleFile}`, 'two-sum'],
+    ['no file open', undefined, 'two-sum'],
+  ] as const) {
+    test(`asks for the hints of "${slug}" with ${file === undefined ? what : `a file ${what}`}`, async () => {
+      if (file !== undefined) {
+        await showDocument(file);
+      }
+      assert.strictEqual(!!vscode.window.activeTextEditor, file !== undefined, 'the premise: a file is open, or none is');
+      const { asked, state } = await revealing(hints);
+
+      assert.deepStrictEqual(asked.map((request) => request.slug), [slug]);
+      await escape();
+      await ended(state, 1);
+    });
+  }
+
+  test('reads the editor it is given in place of the active one', async () => {
+    // The active file names no problem and the crawler remembers Two Sum: Pascal's Triangle can come from the editor given alone
+    await showDocument('x = 1\n');
+    const { asked, state } = await revealing(hints, { activeEditor: () => ({ document: { getText: () => pascalsTriangleFile } }) });
+
+    assert.deepStrictEqual(asked.map((request) => request.slug), ['pascals-triangle']);
+    await escape();
+    await ended(state, 1);
+  });
+
+  test('with no problem named by a file or remembered, it says so: LeetCode is asked for nothing, no list opens and no hint is revealed', async () => {
+    await showDocument('x = 1\n');
+    const shown: Shown = { information: [], errors: [] };
+    const asked: Asked[] = [];
+    const { deps, lists } = onVSCode(shown, { on: false });
+
+    assert.strictEqual(await showHints(crawlerOnNothing(asked), deps), 0);
+    assert.deepStrictEqual(shown, {
+      information: [],
+      errors: ['No problem found to show hints for. No open file starts with a problem\'s docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.'],
+    });
+    assert.deepStrictEqual(lists, []);
+    assert.deepStrictEqual(asked, []);
+  });
+
+  // A problem LeetCode lists no hints for, and a failed request: `Error: ` with the cause, as the crawler words it (P1-10e)
+  for (const [what, answer, errors] of [
+    ['a problem without hints', [], []],
+    ['a problem LeetCode no longer has', null, [`Error: LeetCode has no problem "two-sum". It may have been removed or renamed.`]],
+    ['a transport that cannot be reached', unreachable, ['Error: Could not reach LeetCode (Network Error). Check your internet connection, then try again.']],
+  ] as const) {
+    test(`with ${what}, it says so, opens no list and resolves with no hint revealed`, async () => {
+      const shown: Shown = { information: [], errors: [] };
+      const asked: Asked[] = [];
+      const { deps, lists } = onVSCode(shown, { on: false });
+      const crawler = await crawlerRememberingTwoSum(answer, asked, { on: false });
+
+      assert.strictEqual(await showHints(crawler, deps), 0);
+      assert.deepStrictEqual(shown, {
+        information: errors.length === 0 ? ['No hints to show: LeetCode lists none for the problem "two-sum".'] : [],
+        errors: [...errors],
+      });
+      assert.deepStrictEqual(lists, []);
+    });
+  }
+});

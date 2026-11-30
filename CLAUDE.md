@@ -59,6 +59,11 @@ src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(
                         "Open Problem in Browser" and "Copy Problem Link" commands — the link read from the header of the active
                         editor's docstring (`docstringUrl`), else from `lastFetchedProblem()`; nothing asked of LeetCode;
                         the editor, the browser, the clipboard and the messages injectable (P1-10d)
+src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does, without the command (P1-10h) — the problem as the
+                        link commands find it (`problemSlug` of `docstringUrl`, else of `lastFetchedProblem()`), its hints (`fetchHints`)
+                        under a progress indicator, then a QuickPick that reveals one hint at a time, Enter on the last, Escape and the
+                        focus leaving closing it; resolves with how many were revealed; the editor, the list, the progress and the
+                        messages injectable (P1-10g)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
                         (pure; P0-10a; `searchProblems` answers every form of a query with it, over the kept list (P0-10d, P0-10e))
@@ -96,7 +101,7 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
 src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
                         tagged with its number; problemSlug(url): the slug in the address of a problem's page (pure; P1-10f;
-                        nothing uses it until P1-10g)
+                        used by `src/showHints.ts`, P1-10g)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
@@ -159,8 +164,9 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
 - **UI seam:** extension tests drive each command through a function seam (`fetchAndInsert`, `src/fetchAndInsert.ts`; the
   daily command through `fetchDailyProblem`, `src/daily.ts`; the list through `pickAndFetchProblem` / `pickAndNewProblemFile` (`pickProblem`), on
   a list of the test's own; the refresh of the list through `refreshProblemList`, `src/refreshList.ts`; the two link commands
-  through `openProblemInBrowser` / `copyProblemLink`, `src/problemLink.ts`) with fake `deps` instead
-  of simulating QuickPick input; never block a test on user input.
+  through `openProblemInBrowser` / `copyProblemLink`, `src/problemLink.ts`; the hints list through `showHints`, `src/showHints.ts`) with fake `deps`, never
+  by typing into a QuickPick — where only VS Code's own list can show it, the suite hands that one through the seam and runs the workbench's own
+  commands (`pickProblem.test.ts`, `showHints.test.ts`); never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
   `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
@@ -271,6 +277,14 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34) [executed 2026-11-30, macOS; 1.148.0 for all of it,
   1.74.0 for the fallback]. To ask of one row among several: give the QuickPick that row alone as its `items`, then read
   `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
+- A QuickPick of the suite's own, driven by the workbench's commands [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both]:
+  `workbench.action.closeQuickOpen` hides a shown list; `workbench.action.acceptSelectedQuickOpenItem` fires `onDidAccept` on a list
+  with no rows too, and another input UI shown hides the list. A move of the focus by `workbench.action.quickOpenSelectNext` asked a few
+  milliseconds after the focus last moved — after rows were replaced, after the move before — leaves it where it is: wait 150 ms before
+  each move, then wait for the change. `QuickPick.title` is in the typings of 1.74.0. `workbench.action.focusActiveEditorGroup` takes the
+  focus from a list only in a window with the desktop's focus (`vscode.window.state.focused`) [on 1.148.0: in the run that probed an unfocused
+  one the list stayed, as it did after `workbench.action.focusWindow`]; in every other such run the spec that needs the focus skipped itself
+  (`src/test/suite/showHints.test.ts`). On 1.148.0, text typed that some rows contain has VS Code list those rows first.
 - `WorkspaceConfiguration.update()` writes a contributed setting only [executed 2026-11-29, VS Code 1.148.0]: a key `package.json`
   does not contribute is refused (`CodeExpectedError: … is not a registered configuration.`), so a suite spec that sets a setting
   needs it contributed first; reading an uncontributed key gives `undefined`. Not measured on the floor.
