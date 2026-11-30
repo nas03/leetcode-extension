@@ -2995,7 +2995,7 @@ this file 65: this record, the clause of the Done when, the Notes of P1-11f, the
 lines, in this record and the spec the review asked for; the code is an `S`'s. Lane core's pending `e4f9ecf` inserts under P2-52 after the paragraph of 1.148.0: this one
 stands above it. Lane infra's `a7d980c`, committed during the review, shares BACKLOG.md, CHANGELOG.md and CLAUDE.md with this and no lines.
 
-### [ ] P1-11c · Each example as the runner takes it: its arguments and its expected output, by the types of `metaData` `M`
+### [x] P1-11c · Each example as the runner takes it: its arguments and its expected output, by the types of `metaData` `M`
 **Why:** Third slice, pure. `exampleTestcases` says what an argument is, `metaData` what it is to the solution — a list of numbers, or the values of the nodes of a
 linked list or of a tree in level order — and the `Output:` lines say what comes back. By these the runner calls the method.
 **Done when:**
@@ -3018,6 +3018,42 @@ captured (P2-87). To map, as remembered: `integer`, `int`, `long`, `double`, `bo
 graph or a list with a random pointer is `Node` — not known here, so refused. To decide when building: what is done with an example that states no output, or none
 that is a literal, and with a parameter the method does not take — `pos` of Linked List Cycle, if `metaData` lists it.
 
+**Done:** this commit — `src/text/exampleCases.ts`, pure: `exampleCases(source)` reads `{ description, testcases, metaData }` into
+`{ kind: 'cases', method, returns, examples }` — `returns` is `value`, `list_node` or `tree_node`; each example's `arguments` are `{ name, expression }` in the order of
+`metaData`, its `expected` the output as `pythonLiteral` writes it — or into `{ kind: 'refused', reason, detail? }`; `exampleOutputs(text)` reads the `Output:` lines
+as `exampleInputs` reads the `Input:` lines (2026-11-30). Nothing uses it yet (P1-11d).
+Decisions: (1) Each line of the test cases is one argument, those of an example one after another, the texts of `testcases` read as their lines one after
+another and a blank line none: so LeetCode's one text (captured mid-iteration, `live-examples-two-sum.json`) and one text per example read alike. The column shape
+of P1-11b's fixture — one text per parameter — is not LeetCode's and is refused (a row says so); the crawler does not yet take LeetCode's one text (P2-95).
+(2) Each argument, and each output, is checked against its type, reason `mismatch` — past the Done when: without it a column-shaped input of two parameters of one
+type is paired wrongly and silently, as the review showed. A null stands in a tree's list only. (3) All or nothing: not one `Output:` line per example is `outputs`, an
+output that is no literal refuses the problem; the single quotes of a code span (`Output: '[0,1]'`) are taken off first. (4) Known types, case not counting:
+`integer`, `int`, `long`, `double`, `float`, `boolean`, `string`, `character`, `char`, `ListNode`, `TreeNode`, and `T[]` / `list<T>` of them, nested; a list of
+values is a value, a list of nodes is written item by item (`[list_node([1, 4, 5]), …]`, Merge k Sorted Lists). A return of `void` (a problem that changes its
+argument in place, P2-96) or of a list of nodes is `type`. (5) A design problem is `className`/`classname`, or `systemDesign`/`systemdesign` true — the captured
+LRU Cache has `classname`, `systemdesign` and also `name`-less `params` and `return`, so it is read first. (6) A method or parameter name must be a Python name and no
+keyword (`f(from=1)` would sink the whole script). (7) `pos` of Linked List Cycle: not decidable here, no starter is read — P1-11d's Notes.
+Specs: 98 in `src/test/unit/text/exampleCases.test.ts`: `exampleOutputs` on five captured descriptions (code spans, a code block, LeetCode's spans, strings, a
+design problem) and one table of labels; six problems read whole, in order — Two Sum, Add Two Numbers (linked lists, `metaData` with CRLF) and Binary Tree Maximum
+Path Sum (a tree) as captured by `fetchExamples`' own query (`live-examples-*.json`), Merge k Sorted Lists, Minimum Window Substring and Number of 1 Bits on their
+captured descriptions with test cases and `metaData` as remembered —; the test cases in three groupings; 18 types written; 7 return types; 36 refusals by reason
+and detail; 15 arguments and 7 outputs of the wrong type; the captured LRU Cache refused as `design`. [executed] Green at the first run (the module was written
+before the spec, so no red-first); then red by 19 mutants, each reverted (an empty `diff` against a copy): node items unchecked → 2; a list of values typed as a list
+→ 15; `classname` ignored → 2; the count unchecked → 1; an output too many allowed → 1; the code span's quotes kept → 3; a list of nodes returned allowed → 1;
+duplicate names → 1; types by case → 19; blank lines kept → 2; `systemDesign` ignored → 1; values unchecked → 10; a list of nodes given a non-list → 1; the first
+expected for all → 6; keywords allowed → 2; a null in a linked list → 3; the output's type unchecked → 8; a null in a tree refused → 4. A split on `\r?\n` was
+equivalent (`parseLiteral` reads `\r` as whitespace): the split is on `\n`.
+`npm run check` exit 0 (1231/1231; 1133 before). `npm run test:ext` on VS Code 1.148.0: 141 passing, 1 pending (the spec that skips itself without the desktop's
+focus), exit 0 — the module reaches no extension-host code. `npm run test:ext:floor` not run: nothing reaches the extension host. `npx vsce ls --no-dependencies`
+lists `out/text/exampleCases.js` and no test file.
+**Not verified:** the spellings of types beyond the three captured problems' (`integer[]`, `integer`, `ListNode`, `TreeNode`) are remembered; nothing ran in a Python.
+**Review (loop-reviewer): CHANGES_REQUIRED, taken.** Must-fix: the crawler's comments, `ExamplesData` and P1-11b's fixture say "one text per parameter", this
+module reads lines as arguments — filed as P2-95 with the capture that settles it, and the module's comment names it. Should-fix, all taken: Python keywords as
+names; a null in a linked list; this size line; the output checked against the return type. Follow-ups: the float comparison and `pos` go into P1-11d's Notes, the
+`void` problems are P2-96.
+Size: raw 506 — code 233 (`src/text/exampleCases.ts`), specs 207, README.md 1, CHANGELOG.md 4, CLAUDE.md 3, and this file 58 (this record, P1-11d's Notes,
+P2-95, P2-96). Past the ~400 of rule 8, as P1-11a and P1-11b were; the code is an `M`'s.
+
 ### [ ] P1-11d · The script of the runner `M`
 **Why:** Fourth slice, pure: the Python that imports the user's file, calls the method on each example and says whether what came back is what was expected.
 **Done when:**
@@ -3034,7 +3070,8 @@ that is a literal, and with a parameter the method does not take — `pos` of Li
 **Notes:** The helpers are Python: vitest can pin their text and no more, for the loop has no Python to run them with. P1-11e's suite runs the script through a real
 `python3` where the machine has one, and a human's run is owed (P2-87). To decide when building: the recursion limit (LeetCode's Python recurses far deeper than
 Python's default), a method that raises (reported for its example, with the last line of the traceback, and the next example runs), and how long the script may run
-(the limit on the process is P1-11e's).
+(the limit on the process is P1-11e's). From P1-11c's review: an output of a `double` (`2.00000`) is compared as a number with a tolerance, not as text; and a
+parameter `metaData` lists that the Python method does not take (`pos` of Linked List Cycle, if listed) — the script reads the `def`, or passes it by name and fails.
 
 ### [ ] P1-11e · The function behind the command, `runExamples` `M`
 **Why:** Fifth slice: what the command does, without the command — behind a seam, run by the suite.
@@ -5129,6 +5166,23 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-95 · `fetchExamples` refuses LeetCode's `exampleTestcases`, which is one text, not a list `S`
+**Why:** Found by P1-11c. P1-11b's crawler requires `exampleTestcases` to be a list of strings and is `blocked` otherwise; the capture made since
+(`live-examples-two-sum.json`, P2-87) shows LeetCode sends one string, an argument per line (`"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`). So every real
+Run Examples would end in "an unexpected shape". The comments of `LeetCodeExamples.testcases` (`src/leetcodeCrawler.ts`) and `ExamplesData`
+(`src/leetcodeApi.ts`) and P1-11b's fixture (`src/test/unit/examples.test.ts`, `['[2,7,11,15]\n[3,2,4]\n[3,3]', '9\n6\n6']`) describe a column shape,
+one text per parameter, which `exampleCases` (P1-11c) refuses.
+**Done when:** `fetchExamples` takes a string `exampleTestcases` and resolves with it as `testcases` (its lines, or the one text: `exampleCases` reads both);
+a list is `blocked`, unless a capture shows it; the specs of `examples.test.ts` read the captured answers (`live-examples-*.json`) where they help, and the
+Premium-only one (`meeting-rooms`: all three fields `null`) for `paid-only`; the comments and the fixture say the shape as captured. Before P1-11e.
+
+### [ ] P2-96 · A problem that changes its argument in place (`void`, Rotate Array) is refused by Run Examples `S`
+**Why:** Found by P1-11c's review. `exampleCases` refuses a return of `void` as a type it does not know: the expected output of such a problem is the
+argument after the call, which LeetCode's `metaData` is remembered to name (an `output` with a `paramindex`; not captured). Until then README (P1-11f)
+says, beside the design problems, that these cannot be run.
+**Done when:** decided whether to read the argument back after the call (P1-11c's record and P1-11d's script), with a capture of such a `metaData`; or
+README's sentence alone.
 
 ### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes — needs human `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** part (1) only — `fetchExamples`'s own query, HTTP 200, byte for byte in `src/test/unit/responses/live-examples-*.json`: `two-sum` (`exampleTestcases` `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`, one argument per line; `metaData` `name`/`params[{name,type}]`/`return{type,size}`/`manual`), `add-two-numbers` (`ListNode` params, `dealloc`), `binary-tree-maximum-path-sum` (`TreeNode`, a `null` inside the list), `lru-cache` (design: two lines — the calls and their argument lists; `metaData` with `classname`, `constructor`, `methods`, `systemdesign`), `meeting-rooms` (Premium: `content`, `exampleTestcases` and `metaData` all `null`). `metaData` is a JSON string whose line endings are CRLF in two of the four (`add-two-numbers`, `binary-tree-maximum-path-sum`) and LF in the others. Parts (2) and (3) — a real Run Examples and a Python reading the texts — are left for a human.

@@ -124,6 +124,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   reports them. It is the request of `LeetCode: Run Examples` (BACKLOG P1-11b); no command calls it yet, so no change to the extension's
   behaviour. No answer of LeetCode's to this query is captured under `src/test/`, so the two fields are not verified against LeetCode
   (BACKLOG P2-87).
+- Added `src/text/exampleCases.ts`: `exampleCases(source)` reads what `fetchExamples` resolves with into one record per example — the method's
+  name, each argument as a Python expression by its type in `metaData` (a linked list or a tree as a call of the helper that builds it), what the
+  method returns, and the expected output from the description's `Output:` lines (`exampleOutputs(text)`) — or refuses the problem by a reason
+  of its own. The third slice of `LeetCode: Run Examples` (BACKLOG P1-11c); nothing uses it yet, so no change to the extension's behaviour.
 - Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
   commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top —, and
   `showHintsCommand`, what the command runs: the same, with a rejection reported as `Error: ` with the cause (see "Added").
