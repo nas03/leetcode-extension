@@ -5,6 +5,7 @@ import { registerNewProblemFile } from './newFile';
 import { registerRefreshProblemList } from './refreshList';
 import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
 import { registerShowHints } from './showHints';
+import { createFetchStatusBarItem } from './statusBar';
 import { cacheTtlMinutesOf, LeetCodeCrawler } from './leetcodeCrawler';
 
 /**
@@ -59,6 +60,15 @@ export function globalState(): vscode.Memento | undefined {
     return globalStateOf;
 }
 
+// The status-bar item `activate` made (BACKLOG P1-8b), kept for the suite as `globalStateOf` is: VS Code lists no
+// extension's status-bar items, so the suite reads this one from here.
+let statusBarItemOf: vscode.StatusBarItem | undefined;
+
+/** The status-bar item that runs "LeetCode: Fetch Problem". `undefined` until `activate` ran. */
+export function statusBarItem(): vscode.StatusBarItem | undefined {
+    return statusBarItemOf;
+}
+
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
 
@@ -74,6 +84,11 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(registerOpenProblemInBrowser(crawler));
     context.subscriptions.push(registerCopyProblemLink(crawler));
     context.subscriptions.push(registerShowHints(crawler));
+
+    // Disposed with the extension, as the commands are
+    const fetchItem = createFetchStatusBarItem();
+    statusBarItemOf = fetchItem;
+    context.subscriptions.push(fetchItem);
 }
 
 export function deactivate() {}

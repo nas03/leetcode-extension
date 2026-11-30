@@ -229,13 +229,13 @@ describe('fetchDailyProblem', () => {
 describe('the command', () => {
   // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
   const read = (file: string): string => readFileSync(resolve(__dirname, '..', '..', '..', file), 'utf8');
-  const manifest = JSON.parse(read('package.json')) as { contributes: { commands: { command: string; title: string }[] } };
+  const manifest = JSON.parse(read('package.json')) as { contributes: { commands: { command: string; title: string; category: string }[] } };
 
   // The Command Palette lists what package.json contributes and runs whatever registered that id. A typo in
   // either leaves a command that does nothing when run, which no other spec would notice. The registration is
   // matched as a statement, so that a commented-out line cannot stand in for it
   it('package.json contributes "LeetCode: Fetch Daily Problem" under the id src/daily.ts registers, which the extension registers', () => {
-    const command = manifest.contributes.commands.find(entry => entry.title === 'LeetCode: Fetch Daily Problem');
+    const command = manifest.contributes.commands.find(entry => `${entry.category}: ${entry.title}` === 'LeetCode: Fetch Daily Problem');
 
     expect(command).toBeDefined();
     expect(read('src/daily.ts')).toContain(`'${command?.command}'`);

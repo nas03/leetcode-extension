@@ -1,5 +1,5 @@
 /**
- * Drives "Fetch LeetCode Problem" inside VS Code through its seam, `pickAndFetchProblem`: with a list of the test's
+ * Drives "LeetCode: Fetch Problem" inside VS Code through its seam, `pickAndFetchProblem`: with a list of the test's
  * own instead of the QuickPick — typed into, picked from and closed by the test — and a crawler whose search waits for
  * the test. The insert runs on a real document. Nothing here reaches LeetCode or waits for user input
  * (CLAUDE.md, "UI seam"); the messages are recorded, not shown. The last group runs the command on VS Code's own
@@ -241,7 +241,7 @@ async function typedOnQuickPick(problems: ListedProblem[], text: string, fetched
     return { pick, run };
 }
 
-suite('Fetch LeetCode Problem', () => {
+suite('LeetCode: Fetch Problem', () => {
     // The command reads the editor before its list opens, and ends at once without one (P0-9c). So that the
     // specs of the list run as they do for a user with a file open, one is shown before each. Untitled: needs no
     // workspace and writes nothing to disk. A spec of the command without an editor closes them first.
@@ -898,7 +898,7 @@ suite('Fetch LeetCode Problem', () => {
  * keystroke does, and `activeItems` — the focused row, in a list of one row — says whether the row is listed
  * (measured in VS Code 1.74.0 and 1.148.0).
  */
-suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
+suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
     // A file is open, as there must be one for the command to open its list (see the suite above)
     setup(async () => {
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
@@ -1008,7 +1008,7 @@ suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
 // BACKLOG P1-1d. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader
 // (`languageSetting`, src/languageSetting.ts), which a command falls back to when it is given no other. What the choice makes of
 // the value is the first suite's, and src/test/unit/text/languages.test.ts's.
-suite('the setting leetcode.language, as Fetch LeetCode Problem reads it', () => {
+suite('the setting leetcode.language, as LeetCode: Fetch Problem reads it', () => {
     // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever the test came
     // to, and checked: a language left behind would have every later run of the command fetch in it, or (a value that names none)
     // open no list at all. The editors are closed first, so that a failed check leaves none open either.

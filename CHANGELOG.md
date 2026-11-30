@@ -5,30 +5,33 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Added
-- **A shortcut for every command**, each a chord that starts with the first pair of `Fetch LeetCode Problem`'s,
+- **A shortcut for every command**, each a chord that starts with the first pair of `LeetCode: Fetch Problem`'s,
   `Option+Cmd+J` (Mac) / `Ctrl+Alt+J` (Windows/Linux), and ends with a letter: `D` for `LeetCode: Fetch Daily Problem`, `N`
   for `LeetCode: New Problem File`, `R` for `LeetCode: Refresh Problem List`, `O` for `LeetCode: Open Problem in Browser`,
   `C` for `LeetCode: Copy Problem Link` and `I` for `LeetCode: Show Hints` — `Option+Cmd+J Cmd+D` / `Ctrl+Alt+J Ctrl+D` and
-  so on. `Fetch LeetCode Problem`'s stays `Option+Cmd+J Cmd+L` / `Ctrl+Alt+J Ctrl+L`, in a focused editor; the new ones work
+  so on. `LeetCode: Fetch Problem`'s stays `Option+Cmd+J Cmd+L` / `Ctrl+Alt+J Ctrl+L`, in a focused editor; the new ones work
   wherever the focus is but in a terminal, which keeps the first pair for its shell. README's "Keyboard Shortcut" lists them
   all. Measured on macOS with VS Code 1.148.0: the first pair starts every chord, and the chords of the daily command and of
   `LeetCode: New Problem File` run them; the second keys of the other four were not pressed, and the Windows/Linux chords
   were not measured.
+- **A status-bar item, `LeetCode`**, at the left of the status bar: a click runs `LeetCode: Fetch Problem` (its tooltip says so).
+  To have it there from the start, the extension now activates once VS Code has started (`onStartupFinished`), not at its
+  first command; it asks LeetCode for nothing until a command does. Right-click the status bar to hide the item.
 - **Command `LeetCode: Fetch Daily Problem`**: inserts the problem LeetCode features today — its description and starter
-  code, in the language the setting `leetcode.language` and the active file choose, as `Fetch LeetCode Problem` does: a
+  code, in the language the setting `leetcode.language` and the active file choose, as `LeetCode: Fetch Problem` does: a
   docstring and Python3's starter code by default — at the top of the active file, without a search. Run it from the
   Command Palette or with its shortcut (see below). It asks LeetCode which problem today's challenge is, then
   fetches that problem like a picked one, and reports a failure with the same messages as
-  `Fetch LeetCode Problem`; a setting that names no language is reported the same way too, before LeetCode is asked.
+  `LeetCode: Fetch Problem`; a setting that names no language is reported the same way too, before LeetCode is asked.
   When LeetCode answers without a daily challenge, the message says so
   (`LeetCode did not return today's daily challenge`).
 - **Setting `leetcode.keepExamples`** (default `false`): turn it on to keep the Examples section of a problem in
   the inserted docstring, as plain text. By default the examples are still removed. The setting is read each time a
-  problem is fetched — by `Fetch LeetCode Problem`, by `LeetCode: Fetch Daily Problem` and by
+  problem is fetched — by `LeetCode: Fetch Problem`, by `LeetCode: Fetch Daily Problem` and by
   `LeetCode: New Problem File` — so a change applies to the next problem you fetch.
 - **Setting `leetcode.showHeader`** (default `true`): the docstring starts with the problem's header — its title, its
   number and difficulty, its topics and its URL on LeetCode. Turn it off to insert the description and the Python3
-  starter code alone. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `Fetch LeetCode
+  starter code alone. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `LeetCode: Fetch
   Problem`, by `LeetCode: Fetch Daily Problem` and by `LeetCode: New Problem File` — so a change applies to the next
   problem you fetch.
 - **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory
@@ -41,25 +44,25 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `print(Solution().twoSum(nums=[2,7,11,15], target=9))`. A tree or a linked list is passed as LeetCode's list of values, the
   expected output is not written next to a call, and a problem whose `Input:` stands alone on its line gives no call; a starter
   of a shape the tests do not know — a `def` wrapped over two lines — may still need
-  a `pass` by hand. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `Fetch LeetCode
+  a `pass` by hand. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `LeetCode: Fetch
   Problem`, by `LeetCode: Fetch Daily Problem` and by `LeetCode: New Problem File` — so a change applies to the next problem
   you fetch.
 - **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
   path or one inside the workspace's first folder; empty means a folder named `leetcode` there. `~` is not expanded and
   `..` is taken as written, so a relative path can leave the first folder; on Windows, give the path its drive letter.
-- **Setting `leetcode.language`** (default `auto`): the language `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and
+- **Setting `leetcode.language`** (default `auto`): the language `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and
   `LeetCode: New Problem File` write a problem in. Set it to one of the values the setting offers, as LeetCode names them (`java`,
   `cpp`, `golang`, `kotlin`, `python3`, …), and the description goes into the file as comments of that language, above the starter
   code LeetCode gives for it. At `auto` the language is the file's, and Python3 for a file in none of them — and for the file
   `LeetCode: New Problem File` makes, as the command reads no file. A value the setting does not offer is reported when any of the
   three commands runs, and nothing is fetched.
-- **Setting `leetcode.insertPosition`** (default `top`): where `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` put a
+- **Setting `leetcode.insertPosition`** (default `top`): where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a
   problem in the file that was active. `top`: above its first line, as before the setting existed. `cursor`: where the cursor is, in
   whole lines — above the cursor's line when the cursor is at that line's start, and below that line otherwise; no line of the file is
   cut in two, and nothing of it is removed. The setting is read when the problem is inserted, and a value it does not offer is `top`.
   `LeetCode: New Problem File` writes a file of its own and does not read it.
 - **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
-  list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem and its language (LeetCode's
+  list `LeetCode: Fetch Problem` shows, with the same search. The file is named after the problem and its language (LeetCode's
   number, its own slug and the extension of the language: `1-two-sum.py`, `1-two-sum.java`) and holds the same description and
   starter code as an inserted problem, in the language `leetcode.language` names — Python3 at `auto`. A file that
   exists already is opened and left as it is, never overwritten; languages that share an extension (the four SQL dialects,
@@ -70,7 +73,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
   found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
   was. No file needs to be open.
-- **A difficulty filter in the search**: start what you type in the list of `Fetch LeetCode Problem` and
+- **A difficulty filter in the search**: start what you type in the list of `LeetCode: Fetch Problem` and
   `LeetCode: New Problem File` with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone —
   alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
   either case. Every row shows its problem's difficulty, as before. The rows of such a search stay listed whatever you
@@ -206,10 +209,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem LeetCode offers no starter in that language is reported with `no-snippet`: the message names how to ask for one LeetCode offers,
   the same for Python3 since P1-1d, and says so when there is none. A language the extension does not support is refused
   before LeetCode is asked, with the new error kind `unsupported-language`. The class definitions LeetCode ships as comments are
-  uncommented, and `leetcode.makeRunnable` applies, to a Python starter alone (Python3, Pandas). `Fetch LeetCode Problem` passes a
+  uncommented, and `leetcode.makeRunnable` applies, to a Python starter alone (Python3, Pandas). `LeetCode: Fetch Problem` passes a
   language since P1-1d, `LeetCode: Fetch Daily Problem` since P1-1e and `LeetCode: New Problem File` since P1-1f (see "Added"),
   the last from the setting alone: it reads no editor, so `auto` is Python3 there.
-- The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
+- The list of `LeetCode: Fetch Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the
   handling of late answers are tested. `src/extension.ts` now makes one crawler for both commands.
@@ -318,7 +321,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   an answer as an error when an entry does not say whether the problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 
 ### Changed
-- **A problem fetched again into a file that holds its description replaces it.** `Fetch LeetCode Problem` and
+- **Every command is in the category `LeetCode`**, so the Command Palette lists them together, each as `LeetCode: <title>`.
+  `Fetch LeetCode Problem` is now `LeetCode: Fetch Problem`; the other commands keep the names they had. A keybinding of your
+  own names the command by its id, `leetcode.fetchProblem`, which did not change.
+- **A problem fetched again into a file that holds its description replaces it.** `LeetCode: Fetch Problem` and
   `LeetCode: Fetch Daily Problem` find the description they wrote for that problem at the start of the file — known by its
   header, the problem's number in it — and put the new description in its place instead of above it. Before, the description
   and the starter code were in the file twice. The code under the description stays as it is and the starter code is not written
@@ -338,7 +344,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   "Added". The same goes for the file `LeetCode: New Problem File` creates.
 - Searches and fetched problems are cached for 5 minutes for as long as the extension is active, not only while
   the list is open — for fetched problems to this day, and for searches until the search ran over the kept problem list (see the
-  next bullet). Before, the extension made a new cache for each run of `Fetch LeetCode Problem`, so closing and reopening the
+  next bullet). Before, the extension made a new cache for each run of `LeetCode: Fetch Problem`, so closing and reopening the
   list asked LeetCode again for the same search, and `LeetCode: Fetch Daily Problem` had a cache of its own.
 - **Every search runs over LeetCode's whole problem list**, which the extension keeps for 24 hours: no search asks LeetCode for
   itself. By number, every problem whose number starts with what you typed is found, up to the newest ones. Before, the extension
@@ -416,7 +422,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   next one you typed, when none was on its way.
 - The problem goes into the file that was active when you ran the command, whichever file you switch to while
   LeetCode answers. Before, the editor was read after the fetch, so a file you opened or clicked on meanwhile got the
-  problem. With no file open, `Fetch LeetCode Problem` now says so (`No active editor found. Please open a file
+  problem. With no file open, `LeetCode: Fetch Problem` now says so (`No active editor found. Please open a file
   first.`) and opens no list, and `LeetCode: Fetch Daily Problem` says so without asking LeetCode. When the editor
   does not take the problem — it was closed or switched away from while LeetCode answered, or the file changed at
   that moment — an error message says so, where the extension said "Successfully fetched problem" and nothing had

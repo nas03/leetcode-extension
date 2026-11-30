@@ -1,5 +1,5 @@
 // The command "LeetCode: New Problem File" (BACKLOG P1-9d, P1-9f): a picked problem put into its own file. The problem
-// is picked in the list of "Fetch LeetCode Problem" (`pickProblem`, src/pickProblem.ts), one list for both commands.
+// is picked in the list of "LeetCode: Fetch Problem" (`pickProblem`, src/pickProblem.ts), one list for both commands.
 // The work is the seam's (`createProblemFile`, src/problemFile.ts); this module hands the seam VS Code's and Node's
 // functions: the folder of the setting `leetcode.workspaceFolder`, the disk, the editor, the progress and the messages —
 // and the extension of the file, that of the language the problem is written in. The language is the one the setting
@@ -82,9 +82,9 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
 export type PickNewFileDeps = PickListDeps & Pick<NewFileCommandDeps, 'withProgress' | 'showErrorMessage' | 'showInformationMessage' | 'languageSetting'>;
 
 /**
- * Runs the command with `crawler`: shows the list of "Fetch LeetCode Problem" (`pickProblem`) and, when the user picks a
+ * Runs the command with `crawler`: shows the list of "LeetCode: Fetch Problem" (`pickProblem`) and, when the user picks a
  * problem, puts it into a file of its own (`newProblemFile`) and shows the file — in the language the setting
- * `leetcode.language` names, Python3 at `auto`. The setting is read before the list opens, as `Fetch LeetCode Problem`
+ * `leetcode.language` names, Python3 at `auto`. The setting is read before the list opens, as `LeetCode: Fetch Problem`
  * reads it: a value that names no language the extension supports is reported there, and nothing is searched for. It is
  * read again when the pick is handled, as `newProblemFile` reads it when it runs, and that reading decides: the file is
  * written in the language the setting names by then, and a value that names none by then is reported at the pick. No file

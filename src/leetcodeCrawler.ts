@@ -108,7 +108,7 @@ function noSnippetError(title: string, questionId: string, language: ProblemLang
  * The error for a language this extension does not support, asked of `fetchProblem` or of `fetchDailyProblem` (BACKLOG P1-1c). LeetCode is
  * not asked for it:
  * a starter in a language outside `LANGUAGES` would be written in Python3's comments, the only ones `formatProblemContent` has for
- * a slug the table does not hold. No command asks for one: `Fetch LeetCode Problem` reports a value of the setting `leetcode.language`
+ * a slug the table does not hold. No command asks for one: `LeetCode: Fetch Problem` reports a value of the setting `leetcode.language`
  * that names no language before the crawler is asked (P1-1d), so what reaches here is a caller's mistake.
  */
 function unsupportedLanguageError(language: string): LeetCodeError {

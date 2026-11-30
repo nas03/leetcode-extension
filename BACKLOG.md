@@ -1992,7 +1992,7 @@ constant (4 unit specs), negatives accepted (1), seconds instead of minutes (4),
 default 6 (2), the reader reading another key (2 suite specs). `npm run check` exit 0 (1350 unit tests), `npm run test:ext` 161
 passing on VS Code 1.148.0 (2026-11-30).
 
-### [ ] P1-8b · A status-bar item that runs Fetch LeetCode Problem `S`
+### [x] P1-8b · A status-bar item that runs Fetch LeetCode Problem `S`
 **Why:** Second slice of the former P1-8: one click, without the Command Palette or the chord.
 **Done when:** the extension shows a status-bar item (text and tooltip naming LeetCode) whose command is `leetcode.fetchProblem`,
 created in `activate` and disposed with it; a suite spec runs the item's command through the seam with no network (or reads the
@@ -2002,6 +2002,21 @@ literal in the module that makes it. The package declares no activation event (V
 so the item appears only once the extension is active — after a first command. Showing it from the start needs an activation event
 (`onStartupFinished`), which `src/test/unit/manifest.test.ts` pins as absent: a human's call — whether the item is worth activating
 the extension at every start-up.
+**Decision (human, 2026-11-30):** show the item from startup: the extension activates on `onStartupFinished`, so the status-bar item
+is there without running a command first. `package.json` declares `"activationEvents": ["onStartupFinished"]`, and the pin of
+`manifest.test.ts` that the list is absent is changed on purpose to pin exactly that list — a deliberate change of a pinned behaviour
+under this decision, not a weakened test; CLAUDE.md's Conventions line follows. `onStartupFinished` exists since VS Code 1.46 [read,
+VS Code's activation-events reference, not run on the floor here], below the `engines.vscode` floor of 1.74.0.
+**Done:** this commit — `src/statusBar.ts` (`createFetchStatusBarItem()`: `$(code) LeetCode`, tooltip `Fetch LeetCode Problem`,
+command `leetcode.fetchProblem`, left, named `LeetCode`); `activate` makes it last, keeps it for the suite (`statusBarItem()`) and
+pushes it to `context.subscriptions`. The first suite spec now holds that the extension activates with no command run (it held the
+opposite); a suite spec reads the item and runs its command by its id with an editor open: the list opens, asks LeetCode nothing, and
+the command returns once it is closed. Two unit specs (made, kept, disposed; the command is the one contributed as Fetch LeetCode
+Problem). Mutations, each red: no activation event (manifest spec + the suite's activation spec), the item's command another one and
+the item not pushed to the subscriptions (2 unit specs + the suite spec), another tooltip (suite), a text without `LeetCode` (suite),
+the item not kept (unit + suite). Not measured: that the item is visible (no API reads it) — P2-93. `npm run check` exit 0 (1352 unit
+tests), `npm run test:ext` 162 passing, 1 pending, on VS Code 1.148.0, and `npm run test:ext:floor` the same on VS Code 1.74.0
+(2026-11-30). P1-8 is done in 8a/8b.
 
 <!-- P1-9 was split in place on 2026-11-29 into ordered slices: 9a (the file's name and folder), 9b (the seam that creates -->
 <!-- or opens the file), 9c (the disk behind the seam), 9d (the command's function), 9e (the setting and the pick's shape), then 9f (the command and its -->
@@ -3175,7 +3190,7 @@ on VS Code's own `cmd+k cmd+r/o/c/i` using them as second keys — INFRA-50), an
 first key outside an editor (INFRA-51), and that a focused terminal keeps `ctrl+alt+j`. `npm run check` 1142/1142, `npm run test:ext` 141
 passing, 1 pending.
 
-### [ ] P1-13b · Keyboard shortcuts for every command: category `LeetCode` `S`
+### [x] P1-13b · Keyboard shortcuts for every command: category `LeetCode` `S`
 **Decision (human, 2026-11-30):** every command gets the category `LeetCode`, and `Fetch LeetCode Problem` is renamed to `Fetch Problem`, so the palette reads `LeetCode: Fetch Problem`; README, CHANGELOG, setting descriptions, messages and specs follow the new name.
 **Why:** The second half of P1-13's Done-when. VS Code shows a command as `<category>: <title>`, so a command keeps the name it
 has in the Command Palette only when `LeetCode: ` leaves its title for `category`. Six titles start with `LeetCode: ` and do; the
@@ -3192,6 +3207,17 @@ command asks LeetCode when a code editor of the workbench has the focus and no f
 success (P2-58). No `when` was found that both passes the probe and keeps the chord from that buffer: which clause the daily chord gets waits on
 P2-58, or on such a `when`. Record under this item what the probe prints for each chord it contributes; INFRA-17 and INFRA-19 were measured with
 throwaway chords.
+**Done:** this commit — `"category": "LeetCode"` on all seven commands, their titles without the prefix, the fetch titled `Fetch Problem` (the
+palette reads `LeetCode: Fetch Problem`; the six others read as before). `keybindings.test.ts`: every command in the category, no title naming
+LeetCode again, the fetch titled `Fetch Problem`; the specs that find a command by its title (`daily`, `newFile`, `refreshList`, `settings`,
+`readme`) read `category: title` — changed on purpose, by the human's decision. `Fetch LeetCode Problem` → `LeetCode: Fetch Problem` in README,
+CLAUDE.md, CHANGELOG `[Unreleased]` (and a Changed entry), the descriptions of `leetcode.language` and `leetcode.insertPosition` (two, not three:
+`leetcode.workspaceFolder` names New Problem File alone), the status-bar tooltip of P1-8b (`STATUS_BAR_TOOLTIP`) and its specs, and the code's
+comments and suite titles; no runtime message named the command. A command without category (Show Hints kept `LeetCode: Show Hints`) turned 3
+specs red. The probe [executed 2026-11-30, macOS, VS Code 1.148.0, the code as committed] prints what P1-13a recorded: every chord's first key
+bound to nothing without the extension, `cmd+d` still VS Code's, the L, D and N chords run their commands (QuickPick, message with no editor,
+QuickPick), `SKIP` for R, O, C and I; `all checks passed; 4 chord(s) not pressed to the end`. **Not verified:** what Keyboard Shortcuts shows
+for a command (it too reads `category: title`; not looked at). `npm run check` 1490/1490, `npm run test:ext` 163 passing. P1-13 is done in 13a/13b.
 
 ### [ ] P1-14 · Request timeout `S`
 **Why:** [read] No request sets a timeout (the axios call in `src/leetcodeApi.ts`), so a hung connection leaves the
@@ -3492,6 +3518,16 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
+**Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip
+and command from the object `activate` kept, and a mutation that drops `item.show()` is caught by no spec. README says the item
+sits at the left of the status bar and that a right-click on the status bar hides it (the item is named `LeetCode` for that menu) —
+neither was looked at, on either VS Code (the suite passed on 1.74.0 and 1.148.0). Since P1-8b the extension activates at every
+start-up (`onStartupFinished`), which loads axios and makes the crawler — no request — in every window.
+**Done when:** a human has looked at a window of the newest VS Code with the extension: the item is there after start-up with no
+command run, a click opens the Fetch LeetCode Problem list, the status bar's context menu lists `LeetCode` and hides it. README is
+corrected where it says otherwise.
 
 ### [ ] P2-92 · A cached problem is served for as long as the clock stays put back `S`
 **Why:** Found in the review of P1-8a. `isCacheValid` (`src/leetcodeCrawler.ts`) serves an entry whose age is below the setting's
@@ -4999,7 +5035,9 @@ alone, two lines below it.
 Size: 146 raw lines, these two among them — 83 in this file (this record, INFRA-9b, INFRA-38, P2-79 and a sentence of INFRA-12), 63
 the workflow, its spec and the three documents; an `S` is 100 by rule 8's count.
 
-### [!] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided — needs human `S`
+### [ ] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided `S`
+**Decision (human, 2026-11-30):** the floor suite gets a job of its own in `.github/workflows/ci.yml` (one run per push, not one per Node version, and not skipped when the keybinding probe fails); the workflow's spec follows.
+**CI, read 2026-11-30 (run 46393184545 on `autonomy` @ ef018dd, `ubuntu-latest`, Node 22 and 24):** `npm ci`, `npm run check` and the extension tests passed in both jobs. The keybinding probe failed one check in both — `FAIL control: an unbound key is seen — alt+l runs toggleFindInSelection`: `alt+l` is free on macOS only (`scripts/test/keybinding.test.js`, the `unbound` control). Every other probe line passed on Linux, among them `ctrl+alt+j` bound to nothing in the editor and its four states, `ctrl+d` still Add Selection To Next Find Match with the extension, and `ctrl+alt+j ctrl+l runs leetcode.fetchProblem — the probe sees its QuickPick`: the first measurement of the Windows/Linux chord. "Extension tests on the floor" was skipped after that failure, so the floor's Linux result is still unrecorded.
 **Why:** INFRA-9's fourth clause, "the Linux result is recorded here", and the reason of its step: the floor run had passed on macOS
 arm64 only. GitHub Actions run on GitHub alone, and the loop can neither push nor read a run (rule 1).
 **Done when:** a human has read the step "Extension tests on the floor" of a CI run on `ubuntu-latest` and recorded here what it

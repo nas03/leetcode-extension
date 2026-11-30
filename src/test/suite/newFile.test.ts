@@ -482,7 +482,7 @@ suite('the setting leetcode.workspaceFolder', () => {
     });
 });
 
-// BACKLOG P1-9f. The command itself, through its seam `pickAndNewProblemFile`: the list of "Fetch LeetCode Problem" on a
+// BACKLOG P1-9f. The command itself, through its seam `pickAndNewProblemFile`: the list of "LeetCode: Fetch Problem" on a
 // list of the test's own — typed into, picked from and closed by the test, as pickProblem.test.ts drives it — and then
 // `newProblemFile` with the folder as the command itself reads it from the setting; the specs above inject it. The crawler
 // is the real one, on a transport that answers the search and the problem query like LeetCode. The last three specs are BACKLOG
@@ -618,7 +618,7 @@ suite('LeetCode: New Problem File', () => {
         const requests: Request[] = [];
         const { list, shown, run } = await typedPascal(asked(requests));
 
-        // The list is the one of "Fetch LeetCode Problem"
+        // The list is the one of "LeetCode: Fetch Problem"
         assert.strictEqual(list.placeholder, 'Number, title or "number. title"; e:, m: or h: first for a difficulty');
         assert.deepStrictEqual(list.items, [row]);
         list.pick();
@@ -681,7 +681,7 @@ suite('LeetCode: New Problem File', () => {
         assert.deepStrictEqual(await readdir(root), []);
     });
 
-    // The setting is read before the list opens, as `Fetch LeetCode Problem` reads it (src/test/suite/pickProblem.test.ts). `python` is what
+    // The setting is read before the list opens, as `LeetCode: Fetch Problem` reads it (src/test/suite/pickProblem.test.ts). `python` is what
     // VS Code calls Python; LeetCode's Python 2 is `python` too, which the extension leaves out
     test('a setting that names no language the extension supports is reported before the list opens: nothing is searched, fetched or made', async () => {
         const list = new TestList();
@@ -722,7 +722,7 @@ suite('LeetCode: New Problem File', () => {
 
     // The setting is read again when the pick is handled: a value set while the list was open is what the pick meets. The reader answers
     // `auto` before the list and `python` — what VS Code calls Python; LeetCode's Python 2, which the extension leaves out — at the pick.
-    // Were the language frozen when the list opened, as `Fetch LeetCode Problem` freezes it, the file would be made here
+    // Were the language frozen when the list opened, as `LeetCode: Fetch Problem` freezes it, the file would be made here
     test('a setting that names no language only by the time a problem is picked is reported then: the list opened, and nothing is made', async () => {
         const settings: unknown[] = [AUTO, 'python'];
         const { list, shown, run } = await typedPascal(asked([]), () => settings.shift());

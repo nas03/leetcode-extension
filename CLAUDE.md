@@ -31,7 +31,7 @@ active file's language), in the comments of another language plus its starter (P
 
 ```
 src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`, makeRunnable() `leetcode.makeRunnable` (P1-5c); cacheTtlMinutes() `leetcode.cacheTtlMinutes` (P1-8a); globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
-src/pickProblem.ts      pickProblem(crawler, deps): the list of "Fetch LeetCode Problem", which New Problem File shows too — the rows of a search
+src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch Problem", which New Problem File shows too — the rows of a search
                         typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
@@ -59,6 +59,9 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting
                         `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e)
+src/statusBar.ts        createFetchStatusBarItem(): the status-bar item `$(code) LeetCode` that runs `leetcode.fetchProblem`; `activate`
+                        disposes of it with the extension and keeps it for the suite (`statusBarItem()`); shown from start-up, as the
+                        extension activates on `onStartupFinished` (P1-8b, a human's decision)
 src/problemFile.ts      solutionFileName(number, slug, fileExtension) / solutionFolder / solutionFolderOfSetting: the name (by the
                         language's extension since P1-1f) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
@@ -110,7 +113,7 @@ src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples se
 src/text/languages.ts    LANGUAGES: the languages a problem can be written in — LeetCode's slug, the languages VS Code gives its
                         files, the extension of its files, its comment syntax —; problemLanguage(setting, editorLanguage): which
                         one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; each row's comment syntax is `formatProblemContent`'s since P1-1b;
-                        `isPython(language)`: Python3's and Pandas' rows alone, whose starter code is Python (P1-1c); `problemLanguage` chooses the language of `Fetch LeetCode Problem` since P1-1d)
+                        `isPython(language)`: Python3's and Pandas' rows alone, whose starter code is Python (P1-1c); `problemLanguage` chooses the language of `LeetCode: Fetch Problem` since P1-1d)
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
@@ -159,7 +162,7 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 QuickPick input → debounce → `searchProblems(query)` (every form — number, title, "number. title", each behind a difficulty prefix `e:`/`m:`/`h:` too since P1-3 — over the problem
 list that `fetchProblemList` keeps for 24 h, by `searchProblemList`, which reads the query with `parseSearchQuery`; no request per search) → user picks → `fetchAndInsert` →
-`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `Fetch LeetCode Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` passes the language it chose the same way (P1-1e); `New Problem File` passes the language the setting names since P1-1f — Python3 at `auto`, as it reads no editor — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
+`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `LeetCode: Fetch Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` passes the language it chose the same way (P1-1e); `New Problem File` passes the language the setting names since P1-1f — Python3 at `auto`, as it reads no editor — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` — under `leetcode.makeRunnable` (P1-5c) the starter is then made runnable:
 `runnableCode` of it, with LF line endings, and of `sampleCalls` over `exampleInputs` of the description converted with its
@@ -199,8 +202,8 @@ Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P
 - TypeScript 4.9 (`strict`), CommonJS output. **Never add `"type": "module"`** to `package.json`.
 - Tabs in `package.json` (npm rewrites it with tabs); match the surrounding style elsewhere.
 - `@types/vscode` stays `~<the `engines.vscode` floor>` (`~1.74.0`), never `^`: a caret range installs the newest types and
-  the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the absent
-  `activationEvents`, the ignore files (P0-12a) and the version of `mocha`, which must keep loading in the oldest
+  the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the
+  `activationEvents` (exactly `["onStartupFinished"]`, for the status-bar item — P1-8b, a human's decision), the ignore files (P0-12a) and the version of `mocha`, which must keep loading in the oldest
   VS Code's extension host (P2-5, see Gotchas).
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.

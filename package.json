@@ -32,36 +32,46 @@
 		"algorithm",
 		"competitive programming"
 	],
+	"activationEvents": [
+		"onStartupFinished"
+	],
 	"main": "./out/extension.js",
 	"contributes": {
 		"commands": [
 			{
 				"command": "leetcode.fetchProblem",
-				"title": "Fetch LeetCode Problem"
+				"title": "Fetch Problem",
+				"category": "LeetCode"
 			},
 			{
 				"command": "leetcode.fetchDailyProblem",
-				"title": "LeetCode: Fetch Daily Problem"
+				"title": "Fetch Daily Problem",
+				"category": "LeetCode"
 			},
 			{
 				"command": "leetcode.newProblemFile",
-				"title": "LeetCode: New Problem File"
+				"title": "New Problem File",
+				"category": "LeetCode"
 			},
 			{
 				"command": "leetcode.refreshProblemList",
-				"title": "LeetCode: Refresh Problem List"
+				"title": "Refresh Problem List",
+				"category": "LeetCode"
 			},
 			{
 				"command": "leetcode.openProblemInBrowser",
-				"title": "LeetCode: Open Problem in Browser"
+				"title": "Open Problem in Browser",
+				"category": "LeetCode"
 			},
 			{
 				"command": "leetcode.copyProblemLink",
-				"title": "LeetCode: Copy Problem Link"
+				"title": "Copy Problem Link",
+				"category": "LeetCode"
 			},
 			{
 				"command": "leetcode.showHints",
-				"title": "LeetCode: Show Hints"
+				"title": "Show Hints",
+				"category": "LeetCode"
 			}
 		],
 		"keybindings": [
@@ -184,7 +194,7 @@
 						"PostgreSQL",
 						"Oracle"
 					],
-					"description": "The language \"Fetch LeetCode Problem\", \"LeetCode: Fetch Daily Problem\" and \"LeetCode: New Problem File\" write a problem in, as LeetCode names it (java, golang, cpp, python3, ...). The description goes into the file as comments of that language, above the starter code LeetCode gives for it. \"auto\": the language of the file, and Python3 for a file in none of these languages or for the file \"LeetCode: New Problem File\" makes, as no file's language decides there."
+					"description": "The language \"LeetCode: Fetch Problem\", \"LeetCode: Fetch Daily Problem\" and \"LeetCode: New Problem File\" write a problem in, as LeetCode names it (java, golang, cpp, python3, ...). The description goes into the file as comments of that language, above the starter code LeetCode gives for it. \"auto\": the language of the file, and Python3 for a file in none of these languages or for the file \"LeetCode: New Problem File\" makes, as no file's language decides there."
 				},
 				"leetcode.insertPosition": {
 					"type": "string",
@@ -197,7 +207,7 @@
 						"Above the first line of the file",
 						"Where the cursor is: above the line the cursor is on when the cursor is at its start, otherwise below that line"
 					],
-					"description": "Where \"Fetch LeetCode Problem\" and \"LeetCode: Fetch Daily Problem\" insert a problem in the file that was active when the command ran. \"top\": above the first line. \"cursor\": where the cursor is, in whole lines: no line of the file is cut in two, and nothing of the file is removed. Any other value is read as \"top\"."
+					"description": "Where \"LeetCode: Fetch Problem\" and \"LeetCode: Fetch Daily Problem\" insert a problem in the file that was active when the command ran. \"top\": above the first line. \"cursor\": where the cursor is, in whole lines: no line of the file is cut in two, and nothing of the file is removed. Any other value is read as \"top\"."
 				}
 			}
 		}

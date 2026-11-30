@@ -1,4 +1,4 @@
-// What the list of "Fetch LeetCode Problem" hands over when the user picks a row (BACKLOG P1-9e): a problem as the search
+// What the list of "LeetCode: Fetch Problem" hands over when the user picks a row (BACKLOG P1-9e): a problem as the search
 // returned it, reduced to what a command needs of it. Pure: no `vscode` import and no I/O. `LeetCodeProblemInfo` and
 // `ProblemSelection` are type-only imports, erased when compiled, so this module loads neither the crawler nor `fetchAndInsert`.
 import type { ProblemSelection } from './fetchAndInsert';
