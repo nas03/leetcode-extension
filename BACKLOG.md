@@ -5035,7 +5035,9 @@ alone, two lines below it.
 Size: 146 raw lines, these two among them — 83 in this file (this record, INFRA-9b, INFRA-38, P2-79 and a sentence of INFRA-12), 63
 the workflow, its spec and the three documents; an `S` is 100 by rule 8's count.
 
-### [!] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided — needs human `S`
+### [ ] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided `S`
+**Decision (human, 2026-11-30):** the floor suite gets a job of its own in `.github/workflows/ci.yml` (one run per push, not one per Node version, and not skipped when the keybinding probe fails); the workflow's spec follows.
+**CI, read 2026-11-30 (run 46393184545 on `autonomy` @ ef018dd, `ubuntu-latest`, Node 22 and 24):** `npm ci`, `npm run check` and the extension tests passed in both jobs. The keybinding probe failed one check in both — `FAIL control: an unbound key is seen — alt+l runs toggleFindInSelection`: `alt+l` is free on macOS only (`scripts/test/keybinding.test.js`, the `unbound` control). Every other probe line passed on Linux, among them `ctrl+alt+j` bound to nothing in the editor and its four states, `ctrl+d` still Add Selection To Next Find Match with the extension, and `ctrl+alt+j ctrl+l runs leetcode.fetchProblem — the probe sees its QuickPick`: the first measurement of the Windows/Linux chord. "Extension tests on the floor" was skipped after that failure, so the floor's Linux result is still unrecorded.
 **Why:** INFRA-9's fourth clause, "the Linux result is recorded here", and the reason of its step: the floor run had passed on macOS
 arm64 only. GitHub Actions run on GitHub alone, and the loop can neither push nor read a run (rule 1).
 **Done when:** a human has read the step "Extension tests on the floor" of a CI run on `ubuntu-latest` and recorded here what it
