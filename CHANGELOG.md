@@ -369,6 +369,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   it is Premium-only — asked for in pages of 100, one page after the other, until LeetCode's count is reached
   (42 requests for the 4,124 problems of 2026-11-28). Every search takes the list (see "Changed"). A search now also reports
   an answer as an error when an entry does not say whether the problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
+- The extension is compiled with TypeScript 5 (5.9.3, from 4.9.5), still `strict` and to CommonJS; the compiler reported nothing
+  new. ESLint 10.16.0 and typescript-eslint 8.74.0 accept it unchanged. VS Code 1.74.0 stays the oldest supported version. No
+  change to the extension's behaviour.
 
 ### Changed
 - **An HTTP 429 without `Retry-After` waits longer**: five to ten seconds (jittered) before each of the two retries, instead of

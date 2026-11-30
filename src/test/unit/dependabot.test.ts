@@ -124,7 +124,7 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
     });
 
     it('groups the minor and patch updates, and leaves every major version a pull request of its own', () => {
-        // One major is one decision (TypeScript 5: BACKLOG.md, P2-3), and one that breaks the gate must not hold up
+        // One major is one decision (TypeScript 6/7: BACKLOG.md, P2-170), and one that breaks the gate must not hold up
         // the updates that pass it. The list is compared without its order, which means nothing to Dependabot.
         const groups = Object.values(npm?.groups ?? {});
         expect(groups).toHaveLength(1);

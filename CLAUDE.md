@@ -217,7 +217,7 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 
 ## Conventions
 
-- TypeScript 4.9 (`strict`), CommonJS output. **Never add `"type": "module"`** to `package.json`.
+- TypeScript 5 (5.9 since P2-3; `strict`), CommonJS output. **Never add `"type": "module"`** to `package.json`.
 - Tabs in `package.json` (npm rewrites it with tabs); match the surrounding style elsewhere.
 - `@types/vscode` stays `~<the `engines.vscode` floor>` (`~1.74.0`), never `^`: a caret range installs the newest types and
   the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the

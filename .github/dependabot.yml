@@ -14,7 +14,7 @@ updates:
     schedule:
       interval: weekly
     # One pull request for the minor and patch updates of the devDependencies. A major version comes in a pull
-    # request of its own, with a CI run of its own: one major is one decision (TypeScript 5 is BACKLOG.md, P2-3),
+    # request of its own, with a CI run of its own: one major is one decision (TypeScript 6/7 is BACKLOG.md, P2-170),
     # and one that breaks the gate must not hold up the updates that pass it.
     groups:
       minor-and-patch:
