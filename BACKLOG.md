@@ -1962,8 +1962,17 @@ CLAUDE.md, README.md and this file are apart from `9f0ba64`'s (compared with `gi
 at about 300 before building; past the ~400 of rule 8 by the spec the review named and the inbox. Not split once built: the specs of the README and the suite
 need the setting, and the setting may not land without them. P1-5 is done in 5a, 5b and 5c.
 
-### [ ] P1-6 · Favourites `S`
+### [x] P1-6 · Favourites `S`
 **Done when:** star a problem from the QuickPick; favourites listed first; stored in `globalState`.
+**Done:** this commit — built on `autonomy-infra` at the request of the session that ran the lanes (lanes.conf lists P1-6 under core:
+core must not build it again). `src/favourites.ts` (pure): what is kept under `leetcode.favourites` read back (`favouritesOf`),
+`isStarred` by LeetCode's slug, `toggledFavourites`, `favouritesFirst`. The list (`pickProblem`) takes a store in `deps.favourites`:
+given, every row has a star button (`onDidTriggerItemButton`) that stars or unstars its problem and redraws the rows in place, the
+focused row kept focused; the favourites are listed before anything is typed and come first among a search's rows. Without one the
+rows are as before. The registered Fetch Problem and New Problem File pass `favouritesStore()`, which `activate` sets to its
+`globalState` (`useFavourites`) — not a second argument of `registerFetchProblem`, whose pin in `settings.test.ts` sits right under
+core's changed line. No command, so no chord. About 480 raw lines, two thirds specs: past the ~400 of rule 8, not split once built
+(the star, the order and the store are one Done-when). (2026-11-30)
 
 ### [ ] P1-7 · Retry/backoff and 429 handling `S`
 **Done when:** transient errors retry with jittered backoff (max 2); 429 honours `Retry-After`; tests with fake timers.
@@ -3561,6 +3570,28 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-120 · A favourite outside a search's ten rows is never listed first — needs human `S`
+**Why:** Found in the review of P1-6. `favouritesFirst` reorders the rows `searchProblems` returned, at most 10: a starred problem that
+matches but is the 11th match is not listed at all. README says so. Whether "listed first" should lift starred matches before the
+limit (in `searchProblemList`) is a product decision.
+**Done when:** a human decided; if lifted, a unit spec in `search/local.test.ts` with a favourite past the tenth match.
+
+### [ ] P2-121 · Favourites on every machine (Settings Sync) — needs human `S`
+**Why:** Found in the review of P1-6. The favourites are kept in `globalState`, which Settings Sync leaves out unless
+`globalState.setKeysForSync(['leetcode.favourites'])` is called in `activate`. Whether to sync them is a product decision.
+**Done when:** a human decided; if synced, `activate` calls it and a suite spec reads the key back.
+
+### [ ] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
+**Why:** Found in the review of P1-6. The empty-input view lists the favourites as they were kept; a title LeetCode renamed or a
+difficulty it changed stays as it was until unstarred and starred again.
+**Done when:** the view takes the title and difficulty from the kept problem list when it holds the slug, with a suite spec.
+
+### [ ] P2-123 · The star seen by a human in VS Code's own QuickPick — needs human `S`
+**Why:** Found in the review of P1-6. The suite clicks the star of a list of its own: no API clicks a row's button in VS Code's
+QuickPick. That the button shows at the right of every row, that a click keeps the list open with the focus where it was, and
+that `star-full`/`star-empty` render, on 1.74.0 and on the newest VS Code, was not seen.
+**Done when:** a human has looked, and README "Favourites" is corrected where it says otherwise.
 
 ### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
 **Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip

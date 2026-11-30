@@ -36,6 +36,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🧭 **Topics and Link** | The docstring's header names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
+| ⭐ **Favourites** | Click the star of a problem in the list of `LeetCode: Fetch Problem` or `LeetCode: New Problem File` to keep it as a favourite: the favourites are listed before you type, and first among the problems a search finds (see [Favourites](#favourites)) |
 | 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory. Start with `e:`, `m:` or `h:` to search the Easy, Medium or Hard problems alone |
 | 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API. Every search runs over LeetCode's problem list, which the extension keeps for 24 hours: the first search each day downloads the list (about 42 requests) and every later one asks LeetCode for nothing. A problem you fetched is kept for 5 minutes, so fetching it again needs no second request |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
@@ -138,6 +139,19 @@ goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a ti
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
 what you typed. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
 line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
+
+### Favourites
+
+Every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star at the right of its row.
+Click it to keep the problem as a favourite — the star fills — and click it again to drop it. The favourites are kept from one
+VS Code session to the next, for every workspace.
+
+- **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
+  without asking LeetCode. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
+  you type.
+- **In a search**, the favourites among the problems found come first, each part lowest number first. The search still lists
+  at most 10 problems: a favourite that is not among them is not added. The row you starred stays where it is until the next
+  search.
 
 ### Daily Challenge
 
@@ -387,6 +401,7 @@ leetcode-extension/
 │   ├── extension.ts            # activate(): makes the one crawler and registers the commands
 │   ├── pickProblem.ts          # The list of the two commands that pick a problem; "LeetCode: Fetch Problem" then calls fetchAndInsert
 │   ├── pickedProblem.ts        # What a pick in the list hands over: the number, the title and LeetCode's slug
+│   ├── favourites.ts           # The problems starred in the list, as they are kept in globalState: read back, starred or unstarred, listed first
 │   ├── languageSetting.ts      # The setting leetcode.language, as a command reads it: the language a problem is written in
 │   ├── insertPosition.ts       # Where a fetched problem goes in a document: above the first line, or by the cursor, as the setting leetcode.insertPosition says; in the place of the description of the same problem, where there is one
 │   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it: at the top of the file, or where the cursor is; where the file holds the description of that problem, replaces it

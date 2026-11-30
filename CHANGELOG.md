@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Added
+- **Favourites**: every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star. Click it
+  to keep the problem as a favourite, again to drop it. The favourites are listed before anything is typed, in the order they
+  were starred, and come first among the problems a search finds. They are kept in VS Code's storage for the extension, from
+  one session to the next.
 - **A shortcut for every command**, each a chord that starts with the first pair of `LeetCode: Fetch Problem`'s,
   `Option+Cmd+J` (Mac) / `Ctrl+Alt+J` (Windows/Linux), and ends with a letter: `D` for `LeetCode: Fetch Daily Problem`, `N`
   for `LeetCode: New Problem File`, `R` for `LeetCode: Refresh Problem List`, `O` for `LeetCode: Open Problem in Browser`,

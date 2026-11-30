@@ -13,7 +13,7 @@ import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { languageSetting } from './languageSetting';
 import { createProblemFile, ProblemFileDeps, solutionFolderOfSetting } from './problemFile';
 import { fileExists, writeNewFile } from './problemFileDisk';
-import { pickProblem, PickCrawler, PickListDeps } from './pickProblem';
+import { favouritesStore, pickProblem, PickCrawler, PickListDeps } from './pickProblem';
 import { LanguageChoice, problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
 /**
@@ -119,5 +119,5 @@ export async function pickAndNewProblemFile(crawler: PickCrawler, deps: PickNewF
  * Registers the command. `crawler` is given so that a test can pass one that never reaches LeetCode.
  */
 export function registerNewProblemFile(crawler: PickCrawler): vscode.Disposable {
-    return vscode.commands.registerCommand('leetcode.newProblemFile', () => pickAndNewProblemFile(crawler));
+    return vscode.commands.registerCommand('leetcode.newProblemFile', () => pickAndNewProblemFile(crawler, { favourites: favouritesStore() }));
 }

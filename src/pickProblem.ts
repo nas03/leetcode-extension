@@ -5,6 +5,7 @@
 // list, the delay, the setting and everything a command shows are injected, so a test drives it with a list of its own and a
 // crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
+import { FAVOURITES_STORE_KEY, Favourite, favouritesFirst, favouritesOf, FavouritesStore, isStarred, toggledFavourites } from './favourites';
 import { fetchAndInsert, FetchAndInsertDeps, noEditorMessage, ProblemSelection } from './fetchAndInsert';
 import { languageSetting } from './languageSetting';
 import { pickedProblem } from './pickedProblem';
@@ -32,6 +33,12 @@ export interface ProblemList {
   onDidChangeValue(listener: (value: string) => unknown): vscode.Disposable;
   onDidAccept(listener: () => unknown): vscode.Disposable;
   onDidHide(listener: () => unknown): vscode.Disposable;
+  /** The focused row, which a click on a star leaves focused (BACKLOG P1-6). Optional, as the two below. */
+  activeItems?: readonly vscode.QuickPickItem[];
+  /** Whether new rows keep the list where it was scrolled to: set while a star is shown. */
+  keepScrollPosition?: boolean;
+  /** A button of a row was clicked: the star (BACKLOG P1-6). Optional: a list without it offers no star. */
+  onDidTriggerItemButton?(listener: (event: vscode.QuickPickItemButtonEvent<vscode.QuickPickItem>) => unknown): vscode.Disposable;
 }
 
 /**
@@ -46,10 +53,36 @@ export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem'> & {
   searchDelay?: number;
   /** Reads the setting `leetcode.language`, as VS Code holds it. Default: `languageSetting` (src/languageSetting.ts). */
   languageSetting?(): unknown;
+  /**
+   * Where the favourites are kept (BACKLOG P1-6): given, every row has a star that stars or unstars its problem, the favourites
+   * come first in a search's rows and are listed before anything is typed. Default: none — no star, and no favourites listed.
+   * The registered commands give the store `activate` hands over (`useFavourites`).
+   */
+  favourites?: FavouritesStore;
 };
 
-/** What the list itself needs: the list and the delay. `pickProblem` takes no more than this. */
-export type PickListDeps = Pick<PickProblemDeps, 'createQuickPick' | 'searchDelay'>;
+/** What the list itself needs: the list, the delay and the favourites. `pickProblem` takes no more than this. */
+export type PickListDeps = Pick<PickProblemDeps, 'createQuickPick' | 'searchDelay' | 'favourites'>;
+
+// The store the registered commands keep the favourites in: this extension's `globalState`, which `activate` hands over
+let favouritesOfActivation: FavouritesStore | undefined;
+
+/** Hands over the store the registered commands keep the favourites in (BACKLOG P1-6). `activate` gives its `globalState`. */
+export function useFavourites(store: FavouritesStore | undefined): void {
+  favouritesOfActivation = store;
+}
+
+/** The store the registered commands keep the favourites in; `undefined` until `activate` gave one. */
+export function favouritesStore(): FavouritesStore | undefined {
+  return favouritesOfActivation;
+}
+
+/** The star of a row: full on a favourite, which a click unstars, empty on any other problem, which a click stars. */
+function starButton(starred: boolean): vscode.QuickInputButton {
+  return starred
+    ? { iconPath: new vscode.ThemeIcon('star-full'), tooltip: 'Remove from favourites' }
+    : { iconPath: new vscode.ThemeIcon('star-empty'), tooltip: 'Add to favourites' };
+}
 
 /** VS Code's own list, when the command is given no other. */
 const quickPickOfVSCode = (): ProblemList => vscode.window.createQuickPick();
@@ -83,7 +116,7 @@ function failureRow(cause: string): vscode.QuickPickItem {
  * search lists nothing. Marked, its rows stay whatever is typed, as the row of a failed search does, and the search alone
  * filters. The rows of every other search are left to VS Code's filter.
  */
-function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean): ProblemRow {
+function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean, favourites?: readonly Favourite[]): ProblemRow {
   // What a pick hands over is on the row (`pickedProblem`): the list resolves with it when the row is picked
   const row: ProblemRow = {
     ...pickedProblem(problem),
@@ -93,6 +126,10 @@ function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean): ProblemRow {
   };
   if (alwaysShow) {
     row.alwaysShow = true;
+  }
+  // With the favourites given, a star: a row made without them is as it was before BACKLOG P1-6
+  if (favourites !== undefined) {
+    row.buttons = [starButton(isStarred(favourites, problem.titleSlug))];
   }
   return row;
 }
@@ -155,7 +192,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * search (`searchProblemList`), as the rest of the query is —, and its rows stay listed whatever is typed (`toRow`).
  */
 export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {}): Promise<ProblemSelection | undefined> {
-  const { createQuickPick = quickPickOfVSCode, searchDelay = 300 } = deps;
+  const { createQuickPick = quickPickOfVSCode, searchDelay = 300, favourites: store } = deps;
 
   const quickPick = createQuickPick();
   quickPick.placeholder = 'Number, title or "number. title"; e:, m: or h: first for a difficulty';
@@ -167,12 +204,24 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
   // answers later would otherwise overwrite the newer rows, and end the wait for them.
   let latestSearch = 0;
 
+  // The favourites as the store holds them now: read at each use, so that a star clicked in another window counts too
+  const favourites = (): Favourite[] | undefined => store === undefined ? undefined : favouritesOf(store.get(FAVOURITES_STORE_KEY));
+  // The problems the rows show, and whether they stay listed whatever is typed: a click on a star makes the rows again from them
+  let shown: { problems: readonly LeetCodeProblemInfo[]; alwaysShow: boolean } = { problems: [], alwaysShow: false };
+  const showProblems = (problems: readonly LeetCodeProblemInfo[], alwaysShow: boolean): void => {
+    shown = { problems, alwaysShow };
+    const starred = favourites();
+    quickPick.items = problems.map(problem => toRow(problem, alwaysShow, starred));
+  };
+  // Before anything is typed, and once the text is cleared: the favourites, in the order they were starred
+  const showFavourites = (): void => showProblems(favourites() ?? [], false);
+
   quickPick.onDidChangeValue((value) => {
     clearTimeout(searchTimeout);
     const search = ++latestSearch;
 
     if (!value || value.trim().length === 0) {
-      quickPick.items = [];
+      showFavourites();
       quickPick.busy = false;
       return;
     }
@@ -185,10 +234,12 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
         if (search === latestSearch) {
           // The rows of a search typed with a difficulty prefix are shown whatever is typed: the search has filtered by it,
           // and VS Code's own filter would hide them all, as no line contains the prefix (`toRow`)
-          quickPick.items = problems.map(problem => toRow(problem, parseSearchQuery(value).difficulty !== null));
+          // The favourites among them first, each part in the search's order (BACKLOG P1-6)
+          showProblems(favouritesFirst(problems, favourites() ?? []), parseSearchQuery(value).difficulty !== null);
         }
       } catch (error) {
         if (search === latestSearch) {
+          shown = { problems: [], alwaysShow: false };
           quickPick.items = [failureRow(error instanceof Error ? error.message : String(error))];
         }
       } finally {
@@ -199,8 +250,36 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
     }, searchDelay);
   });
 
-  // Show initial empty state
-  quickPick.items = [];
+  // A click on a row's star stars or unstars its problem, in the store, and the rows show it: in their place, so that the row
+  // clicked does not move under the pointer, the list stays scrolled where it was and the focused row stays focused. The rows
+  // show what the store holds afterwards, whether it kept the change or not: VS Code's `globalState` holds a change in memory
+  // before the write that may fail, so a row must not claim the star was refused
+  let closed = false;
+  quickPick.onDidTriggerItemButton?.(async (event) => {
+    const item = event.item;
+    const problem = isProblemRow(item) ? shown.problems.find((entry) => entry.titleSlug === item.titleSlug) : undefined;
+    if (store === undefined || problem === undefined) {
+      return;
+    }
+    try {
+      await store.update(FAVOURITES_STORE_KEY, toggledFavourites(favourites() ?? [], problem));
+    } catch {
+      // Shown below as the store holds it
+    }
+    if (!closed) {
+      const focused = quickPick.activeItems?.[0];
+      quickPick.keepScrollPosition = true;
+      showProblems(shown.problems, shown.alwaysShow);
+      const refocused = isProblemRow(focused) ? quickPick.items.find((row) => isProblemRow(row) && row.titleSlug === focused.titleSlug) : undefined;
+      if (refocused !== undefined) {
+        quickPick.activeItems = [refocused];
+      }
+      quickPick.keepScrollPosition = false;
+    }
+  });
+
+  // Before anything is typed: the favourites (none without a store)
+  showFavourites();
   quickPick.show();
 
   const selected = await new Promise<ProblemSelection | undefined>((resolve) => {
@@ -221,6 +300,7 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
   // The list is gone: an answer still on its way, or a search still waiting for its delay, must not reach it
   clearTimeout(searchTimeout);
   latestSearch++;
+  closed = true;
   quickPick.dispose();
 
   return selected;
@@ -230,5 +310,5 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
  * Registers the command. `crawler` is given so that a test can pass one that never reaches LeetCode.
  */
 export function registerFetchProblem(crawler: PickCrawler): vscode.Disposable {
-  return vscode.commands.registerCommand('leetcode.fetchProblem', () => pickAndFetchProblem(crawler));
+  return vscode.commands.registerCommand('leetcode.fetchProblem', () => pickAndFetchProblem(crawler, { favourites: favouritesStore() }));
 }
