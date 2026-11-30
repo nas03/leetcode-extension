@@ -9,17 +9,19 @@ import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
 /**
- * What the command needs beyond the crawler: what it shows, and the setting that names the language. The fetch is not
+ * What the command needs beyond the crawler: what it shows, the setting that names the language and the one that says where
+ * the challenge goes (`insertPositionSetting`, handed on to the seam as it is). The fetch is not
  * among it: that is always the crawler's `fetchDailyProblem`, asked for the language the command chose.
  */
-export type DailyCommandDeps = Pick<FetchAndInsertDeps, 'withProgress' | 'showErrorMessage' | 'showInformationMessage'> & {
+export type DailyCommandDeps = Pick<FetchAndInsertDeps, 'withProgress' | 'insertPositionSetting' | 'showErrorMessage' | 'showInformationMessage'> & {
   /** Reads the setting `leetcode.language`, as VS Code holds it. Default: `languageSetting` (src/languageSetting.ts). */
   languageSetting?(): unknown;
 };
 
 /**
- * Runs the command with `crawler`: looks up today's daily coding challenge and inserts it at the top of the
- * editor that was active when the command ran, with the progress, the messages and the errors of a picked
+ * Runs the command with `crawler`: looks up today's daily coding challenge and inserts it into the
+ * editor that was active when the command ran — at the top of its document, or where the cursor is as the setting
+ * `leetcode.insertPosition` says —, with the progress, the messages and the errors of a picked
  * problem — in the language the setting `leetcode.language` and that editor's document choose (`problemLanguage`),
  * as `Fetch LeetCode Problem` writes a picked one (src/pickProblem.ts). With no editor, that is reported, and so is
  * a setting that names no language the extension supports: the missing file first. Both end the command there, before
@@ -50,6 +52,7 @@ export async function fetchDailyProblem(crawler: Pick<LeetCodeCrawler, 'fetchDai
   // Nothing was picked: the fetch looks the challenge up itself, in the language chosen, so no problem is handed to it
   await fetchAndInsert(editor, undefined, {
     withProgress: deps.withProgress,
+    insertPositionSetting: deps.insertPositionSetting,
     showErrorMessage,
     showInformationMessage: deps.showInformationMessage,
     fetchProblem: () => crawler.fetchDailyProblem(choice.language.slug),

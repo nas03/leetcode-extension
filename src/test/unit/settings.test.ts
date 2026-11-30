@@ -186,6 +186,59 @@ describe('leetcode.language (BACKLOG P1-1d)', () => {
   });
 });
 
+// BACKLOG P1-4a. The setting that says where a fetched problem goes in the file it goes into. What the seam makes of it is in the suite
+// (src/test/suite/fetchAndInsert.test.ts), which also reads it from VS Code's configuration; the rule is src/test/unit/insertPosition.test.ts's.
+describe('leetcode.insertPosition (BACKLOG P1-4a)', () => {
+  // The settings editor offers a drop-down of the enum and starts from the default. `cursor` as the default would put every problem
+  // where the cursor happens to be, where every problem went above the first line before the setting existed; a value missing from
+  // the enum could not be set from the editor; another one offered would be read as `top` all the same (src/insertPosition.ts) —
+  // a place promised that does not exist
+  it('is contributed as a string setting, top by default, that offers top and cursor and nothing else', () => {
+    expect(setting('leetcode.insertPosition')).toEqual({
+      type: 'string',
+      default: 'top',
+      enum: ['top', 'cursor'],
+      enumDescriptions: expect.any(Array),
+      description: expect.any(String),
+    });
+  });
+
+  // Shown beside its option in the editor: what each place is, the default saying where the problem went before the setting existed
+  it('describes each place in the order of the enum', () => {
+    const descriptions: unknown = setting('leetcode.insertPosition')?.enumDescriptions;
+
+    expect(descriptions).toHaveLength(2);
+    expect(String((descriptions as unknown[])[0])).toMatch(/above the first line/i);
+    expect(String((descriptions as unknown[])[1])).toMatch(/cursor/i);
+  });
+
+  // Shown under the setting in the editor: the two commands that read it, by their titles, in the sentence that says which commands
+  // insert a problem. A third command that reads the setting is to be named there and here — this reads the description alone, not
+  // the sources. `LeetCode: New Problem File` writes a file of its own and reads no cursor: it is not named
+  it('names in its description the two commands that read the setting, and no other', () => {
+    const description = String(setting('leetcode.insertPosition')?.description);
+    const named = description.slice(0, description.indexOf(' insert a problem'));
+
+    expect([...named.matchAll(/"([^"]+)"/g)].map((match) => match[1])).toEqual([
+      'Fetch LeetCode Problem',
+      'LeetCode: Fetch Daily Problem',
+    ]);
+  });
+
+  it('is documented in the README, with the default package.json declares and how it is read', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.insertPosition`'));
+
+    expect(row, 'the row of `leetcode.insertPosition` in README.md').toBeDefined();
+    expect(row).toContain(`| \`${setting('leetcode.insertPosition')?.default}\` |`);
+    // Read when a problem is inserted, not at every fetch and not when the command runs: the cursor is read with it. Every command
+    // that reads it is named
+    expect(read('README.md')).toMatch(/`leetcode\.insertPosition` is read when `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem` is about to insert a problem/);
+    // What becomes of a value the setting does not offer is said too, as the paragraph of `leetcode.language` says it of that one
+    expect(read('README.md')).toMatch(/value the setting does not offer[^.]* is read\s+as `top`/);
+    expect(row).toContain('`Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem`');
+  });
+});
+
 // BACKLOG P0-10c. The crawler keeps the problem list it fetched in a store given at construction, so that it is
 // downloaded at most once a day. The store the one crawler gets is this extension's `globalState`, which outlives the
 // activation. Read here as above, from the source: the crawler is made inside `activate`. What the crawler does with a

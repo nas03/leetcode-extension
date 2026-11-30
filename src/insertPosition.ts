@@ -1,0 +1,59 @@
+// Where a fetched problem goes into the document of the editor a command read (BACKLOG P1-4a): where the setting
+// `leetcode.insertPosition` says — above the first line, or by the cursor. Pure: no I/O, no `vscode` import. A document is its lines
+// and a cursor a line and a character, so vitest can test the rule; the seam (`fetchAndInsert`, src/fetchAndInsert.ts) reads the
+// setting, the document and the cursor from the editor and puts the text where the rule says.
+
+/** What the setting `leetcode.insertPosition` names: `top`, above the first line of the document (the default); `cursor`, by the cursor. */
+export type InsertPosition = 'top' | 'cursor';
+
+/**
+ * The position the setting `leetcode.insertPosition` names: `cursor` when it says so, as the setting offers it — the word in lower
+ * case —, and `top` for anything else. A value the setting does not offer — a typo, another case, another type in settings.json —
+ * names no other place: the problem goes in as by default, and nothing is reported. `setting` is the value as a command reads it,
+ * whatever its type.
+ */
+export function insertPosition(setting: unknown): InsertPosition {
+  return setting === 'cursor' ? 'cursor' : 'top';
+}
+
+/**
+ * The lines of a document's text, as VS Code counts them: each of its three line breaks — CRLF, CR and LF — ends a line, and nothing
+ * else does (a line separator such as U+2028 stays in its line). The last line is empty when the text ends with a line break. What
+ * `insertion` takes for `lines`.
+ */
+export function documentLines(text: string): readonly string[] {
+    return text.split(/\r\n|\r|\n/);
+}
+
+/** Where the text goes in a document: a position in it, and whether the text is to start on a line of its own. */
+export interface Insertion {
+  line: number;
+  character: number;
+  /** A line break goes before the text: the position is the end of the document's last line, which no line break follows. */
+  lineBreakBefore: boolean;
+}
+
+/**
+ * Where a fetched problem goes in a document of `lines` — the last of them empty when the document ends with a line break —, lines
+ * and characters counted from zero as `vscode` counts them, with the cursor at line `cursor.line` and character `cursor.character`.
+ *
+ * At `top`: above the first line, wherever the cursor is. At `cursor`: the text goes in as whole lines, and no line of the document
+ * is cut in two — the text is lines, the description's opening one (a docstring's quotes, a comment's opener) and the starter code,
+ * which belong at the start of lines. It stands above the cursor's line when the cursor is at that line's start, and below that line
+ * when the cursor is further in it: before the line the cursor starts, after the line it ends. Below the last line of a document
+ * that ends with no line break is no place the document has: the text then starts at that line's end, after a line break of its
+ * own (`lineBreakBefore`). Nothing of the document is removed.
+ */
+export function insertion(position: InsertPosition, lines: readonly string[], cursor: { line: number; character: number }): Insertion {
+  if (position === 'top') {
+    return { line: 0, character: 0, lineBreakBefore: false };
+  }
+  if (cursor.character === 0) {
+    return { line: cursor.line, character: 0, lineBreakBefore: false };
+  }
+  // The line after the cursor's — the document's last, when no line follows it
+  const after = cursor.line + 1;
+  return after < lines.length
+    ? { line: after, character: 0, lineBreakBefore: false }
+    : { line: cursor.line, character: lines[cursor.line].length, lineBreakBefore: true };
+}

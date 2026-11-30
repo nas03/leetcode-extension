@@ -8,6 +8,16 @@ import * as vscode from 'vscode';
 import { FetchAndInsertDeps, fetchAndInsert, ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
+import { formatProblemContent } from '../../text/python';
+
+// BACKLOG P1-4a. The first suite gives no reader of `leetcode.insertPosition` in its specs, so the seam's own reads VS Code, where the
+// setting is at `top` unless a test wrote it. The last suite writes one and puts it back in its teardown: a run stopped in between
+// would leave it in the profile the runs share, and the next run would insert by the cursor. So the run starts from the default,
+// whatever an earlier run left. (`suiteSetup` is this interface's root hook: `before` is typed, and not defined here —
+// src/test/suite/daily.test.ts)
+suiteSetup(async () => {
+    await vscode.workspace.getConfiguration('leetcode').update('insertPosition', undefined, vscode.ConfigurationTarget.Global);
+});
 
 /** The problem the QuickPick hands over: its number, its title and LeetCode's own slug. */
 const selection: ProblemSelection = {
@@ -63,18 +73,35 @@ function fakeDeps(shown: Shown, rejection?: unknown): FetchAndInsertDeps {
     };
 }
 
+// Untitled: needs no workspace and writes nothing to disk.
+async function openDocument(content = 'x = 1\n') {
+    const document = await vscode.workspace.openTextDocument({ language: 'python', content });
+    const editor = await vscode.window.showTextDocument(document);
+    return { document, editor };
+}
+
+/** `deps` whose fetch waits while `meanwhile` happens, so that the editor is gone when the problem is there. */
+function fetchedMeanwhile(shown: Shown, meanwhile: () => unknown): FetchAndInsertDeps {
+    const deps = fakeDeps(shown);
+    deps.fetchProblem = async (picked) => {
+        shown.fetched.push(picked);
+        await meanwhile();
+        return problem;
+    };
+    return deps;
+}
+
+/**
+ * The problem as lines: the lines the seam's text holds. The text ends with a line break, which leaves an empty line behind when
+ * it is split — not one of the problem's, so it is taken off: where the text goes among lines that go on, none is added.
+ */
+const problemLines = formatProblemContent(problem).split('\n').slice(0, -1);
+
 suite('fetchAndInsert', () => {
     // No dirty untitled editor is left open for later tests.
     teardown(async () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
-
-    // Untitled: needs no workspace and writes nothing to disk.
-    async function openDocument() {
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
-        const editor = await vscode.window.showTextDocument(document);
-        return { document, editor };
-    }
 
     test('a successful fetch inserts the docstring and the starter code above what the document has', async () => {
         const { document, editor } = await openDocument();
@@ -170,17 +197,6 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.information, []);
     });
 
-    /** `deps` whose fetch waits while `meanwhile` happens, so that the editor is gone when the problem is there. */
-    function fetchedMeanwhile(shown: Shown, meanwhile: () => unknown): FetchAndInsertDeps {
-        const deps = fakeDeps(shown);
-        deps.fetchProblem = async (picked) => {
-            shown.fetched.push(picked);
-            await meanwhile();
-            return problem;
-        };
-        return deps;
-    }
-
     // VS Code refuses the edit when the editor a command read is not there when the problem is: closed, or with
     // another file shown in its group. Measured in VS Code 1.74.0 and 1.148.0
     test('an editor closed while LeetCode answered does not take the problem: that is reported, and no success message is shown', async () => {
@@ -207,5 +223,151 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.fetched, [selection]);
         assert.deepStrictEqual(shown.errors, [editRejected]);
         assert.deepStrictEqual(shown.information, []);
+    });
+});
+
+// BACKLOG P1-4a. Where the problem goes: the setting `leetcode.insertPosition`, read by the seam once LeetCode has answered. The
+// rule — which line, from the setting, the document's lines and the cursor — is `insertion`'s (src/test/unit/insertPosition.test.ts);
+// here the seam gives it the real editor's document and cursor, and the text goes where it says. The reader of the setting is the
+// test's in this suite; VS Code's own is the last suite's. The text of the problem is not read here but for its lines: the first
+// suite's spec holds it to `formatProblemContent`.
+suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
+    // No dirty untitled editor is left open for later tests.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    for (const [caseName, setting, content, cursor, expected] of [
+        ['the default, wherever the cursor is: above the first line', 'top', 'a\nb\nc\n', new vscode.Position(1, 1), [...problemLines, 'a', 'b', 'c', '']],
+        ['a value the setting does not offer, wherever the cursor is: as the default', 'Cursor', 'a\nb\nc\n', new vscode.Position(1, 1), [...problemLines, 'a', 'b', 'c', '']],
+        ['cursor, the cursor at the start of a line: above that line', 'cursor', 'a\nb\nc\n', new vscode.Position(1, 0), ['a', ...problemLines, 'b', 'c', '']],
+        ['cursor, the cursor further in a line: below that line', 'cursor', 'a\nb\nc\n', new vscode.Position(1, 1), ['a', 'b', ...problemLines, 'c', '']],
+        // The document ends with no line break, and the text ends with one: the document ends with an empty line afterwards
+        ['cursor, the cursor at the end of the last line of a document that ends with no line break: below it, on a new line', 'cursor', 'a\nb', new vscode.Position(1, 1), ['a', 'b', ...problemLines, '']],
+        ['cursor, in a document with CRLF line endings: as in one with LF', 'cursor', 'a\r\nb\r\nc\r\n', new vscode.Position(1, 1), ['a', 'b', ...problemLines, 'c', '']],
+        // The line break that starts the text below the last line is the document's too
+        ['cursor, at the end of the last line of a CRLF document that ends with no line break: below it, on a new line', 'cursor', 'a\r\nb', new vscode.Position(1, 1), ['a', 'b', ...problemLines, '']],
+    ] as const) {
+        test(`the problem goes ${caseName}`, async () => {
+            const { document, editor } = await openDocument(content);
+            // The premises of what follows: the document is as it was opened, line endings included — a CRLF document is one VS
+            // Code kept as such —, and the cursor is where the case puts it
+            assert.strictEqual(document.getText(), content);
+            if (content.includes('\r\n')) {
+                assert.strictEqual(document.eol, vscode.EndOfLine.CRLF);
+            }
+            editor.selection = new vscode.Selection(cursor, cursor);
+            assert.deepStrictEqual(editor.selection.active, cursor);
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => setting });
+
+            // The document afterwards, as one text and line by line. The text the seam inserts ends its lines with LF; the document
+            // keeps the line ending it had — a CRLF document gets CRLF where the text had LF (measured in VS Code 1.148.0 and 1.74.0)
+            assert.strictEqual(document.getText(), expected.join(document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n'));
+            assert.deepStrictEqual(document.getText().split(/\r?\n/), expected);
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+        });
+    }
+
+    // The cursor is one end of a selection — the one typing goes on from —, and the text selected is the user's: it stays
+    test('with text selected, the end the cursor is at decides, and nothing selected is removed', async () => {
+        const { document, editor } = await openDocument('a\nb\nc\n');
+        // Selected from the start of the third line back to the end of the second: the cursor is at the end of the second
+        editor.selection = new vscode.Selection(new vscode.Position(2, 0), new vscode.Position(1, 1));
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'cursor' });
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', ...problemLines, 'c', '']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // Of several cursors the first decides — the primary selection, `editor.selection` —, whatever line the others are on
+    test('with several cursors, the first decides', async () => {
+        const { document, editor } = await openDocument('a\nb\nc\n');
+        // The first cursor further in the third line; the second, further in the first, would have the text below that one
+        editor.selections = [new vscode.Selection(2, 1, 2, 1), new vscode.Selection(0, 1, 0, 1)];
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'cursor' });
+
+        // Below the third line: above the empty line the document ends with
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', 'c', ...problemLines, '']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // The setting and the cursor are read once LeetCode has answered, not when the command ran: the text goes by what each is when
+    // it appears. Read before the fetch, the setting would be `top` and the problem would go above the first line
+    test('the setting set to cursor and the cursor moved while LeetCode answered: the problem goes by where the cursor is then', async () => {
+        const { document, editor } = await openDocument('a\nb\nc\n');
+        editor.selection = new vscode.Selection(0, 0, 0, 0);
+        let setting: unknown = 'top';
+        const shown = nothingShown();
+        const deps = fetchedMeanwhile(shown, () => {
+            setting = 'cursor';
+            editor.selection = new vscode.Selection(2, 0, 2, 0);
+        });
+        deps.insertPositionSetting = () => setting;
+
+        await fetchAndInsert(editor, selection, deps);
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', ...problemLines, 'c', '']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // An editor whose document was closed while LeetCode answered takes no problem at `cursor` either, and that is reported as
+    // the first suite's spec has it for `top`. The cursor was further in the second line when the editor closed, and the rule reads
+    // the cursor's line of the document: on a line the document has not, the rule throws. VS Code gives it no such line [executed
+    // 2026-11-30]: on 1.74.0 a closed document's text is read as it was, and on 1.148.0, where it reads as empty (CLAUDE.md,
+    // Gotchas), the closed editor's selection reads as the document's start
+    test('cursor, the editor closed while LeetCode answered: the problem is not put in, and that is reported', async () => {
+        const { document, editor } = await openDocument('a\nb\nc\n');
+        // Further in the second line: had the document stayed, the problem would go below it
+        editor.selection = new vscode.Selection(1, 1, 1, 1);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, {
+            ...fetchedMeanwhile(shown, () => vscode.commands.executeCommand('workbench.action.closeAllEditors')),
+            insertPositionSetting: () => 'cursor',
+        });
+
+        // The premises of what follows: the document is closed, and nothing of the problem is in it
+        assert.strictEqual(document.isClosed, true);
+        assert.strictEqual(document.getText().includes(problem.title), false);
+        assert.deepStrictEqual(shown.fetched, [selection]);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
+    });
+});
+
+// BACKLOG P1-4a. The setting `leetcode.insertPosition`, from VS Code's own configuration to the document: the seam's own reader
+// (`insertPositionSetting`, src/fetchAndInsert.ts), which it falls back to when it is given no other. What the rule makes of the
+// value is the suite above's, and src/test/unit/insertPosition.test.ts's.
+suite('the setting leetcode.insertPosition, from VS Code', () => {
+    // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever the test came
+    // to, and checked: `cursor` left behind would have every later insert go by the cursor. The editors are closed first, so that
+    // a failed check leaves none open either.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await vscode.workspace.getConfiguration('leetcode').update('insertPosition', undefined, vscode.ConfigurationTarget.Global);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('insertPosition'), 'top', 'the setting leetcode.insertPosition is back at its default');
+    });
+
+    // At `top` from VS Code the problem goes above the first line: the first suite's spec, which gives no reader
+    test('read from VS Code: set to cursor, the problem goes by the cursor', async () => {
+        const { document, editor } = await openDocument('a\nb\nc\n');
+        editor.selection = new vscode.Selection(1, 1, 1, 1);
+        await vscode.workspace.getConfiguration('leetcode').update('insertPosition', 'cursor', vscode.ConfigurationTarget.Global);
+        // That VS Code stored the value is the premise of what follows, so it is read back, from an object obtained now (CLAUDE.md, Gotchas)
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('insertPosition'), 'cursor');
+        const shown = nothingShown();
+
+        // No reader is given: the seam's own reads VS Code
+        await fetchAndInsert(editor, selection, fakeDeps(shown));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', ...problemLines, 'c', '']);
+        assert.deepStrictEqual(shown.errors, []);
     });
 });

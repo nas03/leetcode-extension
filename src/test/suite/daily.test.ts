@@ -309,6 +309,27 @@ suite('the language LeetCode: Fetch Daily Problem fetches in', () => {
     });
 });
 
+// BACKLOG P1-4a. Where today's challenge goes: by the setting `leetcode.insertPosition`, which the command hands to the seam with
+// its other deps. The rule is the seam's suite's (src/test/suite/fetchAndInsert.test.ts), which also reads the setting from VS Code.
+suite("where LeetCode: Fetch Daily Problem puts today's challenge", () => {
+    // No dirty untitled editor is left open for later tests.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    test("set to cursor, today's challenge goes where the cursor is, not above the first line", async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads and inserts into
+        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1' });
+        const editor = await vscode.window.showTextDocument(document);
+        // At the end of the file's only line, which no line break follows: the challenge starts on a new line below it
+        editor.selection = new vscode.Selection(0, 5, 0, 5);
+
+        await fetchDailyProblem(crawlerAskedIn([]), { ...recording(nothingShown()), insertPositionSetting: () => 'cursor' });
+
+        assert.strictEqual(document.getText(), 'x = 1\n' + formatProblemContent(resolved));
+    });
+});
+
 // BACKLOG P1-1e. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader
 // (`languageSetting`, src/languageSetting.ts), which it falls back to when it is given no other. What the choice makes of the value
 // is the suite above's, and src/test/unit/text/languages.test.ts's.

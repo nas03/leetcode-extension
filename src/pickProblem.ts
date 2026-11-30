@@ -36,7 +36,8 @@ export interface ProblemList {
 
 /**
  * What a command that shows the list needs beyond the crawler: the list and the delay (`pickProblem`), the setting that names the
- * language (`pickAndFetchProblem` alone), and what the fetch command shows once a problem is picked. Each has a default of VS Code's own.
+ * language (`pickAndFetchProblem` alone), and what the fetch command shows once a problem is picked and where it puts the problem
+ * (`insertPositionSetting`). Each has a default of VS Code's own.
  */
 export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem'> & {
   /** Makes the list the user types into. Default: `vscode.window.createQuickPick()`. */
@@ -98,8 +99,9 @@ function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean): ProblemRow {
 
 /**
  * Runs the command with `crawler`: shows the list (`pickProblem`) and, when the user picks a problem, fetches it and
- * inserts it at the top of the editor that was active when the command ran (`fetchAndInsert`) — whichever file is in
- * front by then. The problem is fetched in the language the setting `leetcode.language` and the language of that
+ * inserts it into the editor that was active when the command ran (`fetchAndInsert`) — at the top of its document, or
+ * where the cursor is as the setting `leetcode.insertPosition` says —, whichever file is in front by then. The
+ * problem is fetched in the language the setting `leetcode.language` and the language of that
  * editor's document choose (`problemLanguage`): the one the setting names, whatever the document's; under `auto`, the
  * setting's default, the document's language, and Python3 for a document in a language the extension does not write in.
  *
@@ -135,6 +137,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
 
   await fetchAndInsert(editor, selected, {
     withProgress: deps.withProgress,
+    insertPositionSetting: deps.insertPositionSetting,
     showErrorMessage,
     showInformationMessage: deps.showInformationMessage,
     fetchProblem: (problem) => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug, choice.language.slug),
