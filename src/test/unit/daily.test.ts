@@ -7,8 +7,10 @@ import { graphqlResponse, twoSumQuestion } from './fixtures';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r07-details-paid-missing-ranges.json (HTTP 200)
 //   handoff/repro/api-probe/responses/r10-daily.json (HTTP 400)
+//   handoff/repro/text-pipeline/live/combine-two-tables.json
 import paidOnlyResponse from './responses/r07-details-paid-missing-ranges.json';
 import dailyRefusedResponse from './responses/r10-daily.json';
+import sqlProblemResponse from './responses/combine-two-tables.json';
 
 // BACKLOG P1-2, the lookup half of "LeetCode: Fetch Daily Problem". LeetCode names today's daily coding challenge
 // in `activeDailyCodingChallengeQuestion`: the crawler asks for it, then fetches that problem like a picked one.
@@ -82,7 +84,7 @@ describe('fetchDailyProblem', () => {
       url: 'https://leetcode.com/problems/pascals-triangle/',
       // The header above them is written by default (BACKLOG P1-10b)
       showHeader: true,
-      // As a picked problem's: Python3, until the fetch takes a language of its own (BACKLOG P1-1b, P1-1c)
+      // As a picked problem's: Python3, the language asked for when none is (BACKLOG P1-1c)
       language: 'python3',
     });
   });
@@ -97,6 +99,47 @@ describe('fetchDailyProblem', () => {
     // The lookup, then one fetch of the problem: the direct fetch was answered from its cache entry
     expect(requests).toHaveLength(2);
     expect(picked).toBe(daily);
+  });
+
+  // BACKLOG P1-1c. The language today's challenge is fetched in is handed on to the fetch of the problem
+  it('fetches today\'s challenge in the language given (captured SQL problem 175, asked for in MySQL)', async () => {
+    const requests: Request[] = [];
+    // The captured question, with `topicTags` — its capture predates the query's asking for it (BACKLOG P1-10a)
+    const sqlQuestion = { ...sqlProblemResponse.data.question, topicTags: null };
+    const crawler = new LeetCodeCrawler({
+      transport: leetCode(requests, graphqlResponse(dailyChallenge('175', 'Combine Two Tables', 'combine-two-tables')).data, { data: { question: sqlQuestion } }),
+    });
+
+    const problem = await crawler.fetchDailyProblem('mysql');
+
+    // The lookup, then the problem by LeetCode's own slug
+    expect(requests.map(request => request.variables)).toEqual([{}, { titleSlug: 'combine-two-tables' }]);
+    expect(problem).toMatchObject({ title: 'Combine Two Tables', problemNumber: 175, language: 'mysql', codeSnippet: '# Write your MySQL query statement below\n' });
+  });
+
+  it('a challenge and a pick share a cache entry when asked for in the same language alone', async () => {
+    const requests: Request[] = [];
+    const crawler = new LeetCodeCrawler({ transport: leetCode(requests) });
+
+    const daily = await crawler.fetchDailyProblem('java');
+    const inJava = await crawler.fetchProblem(118, "Pascal's Triangle", 'pascals-triangle', 'java');
+    const inPython = await crawler.fetchProblem(118, "Pascal's Triangle", 'pascals-triangle');
+
+    // The lookup, the problem in Java, then the problem in Python3
+    expect(requests).toHaveLength(3);
+    expect(inJava).toBe(daily);
+    expect([daily.language, inPython.language]).toEqual(['java', 'python3']);
+  });
+
+  // The lookup is a request too: a language the table does not hold is refused before it, as `fetchProblem` refuses one before anything
+  it('refuses a language the extension does not support before LeetCode is asked, the lookup included', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse(dailyChallenge()).data);
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchDailyProblem('php'));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind: 'unsupported-language', message: expect.stringContaining('"php" is not a language this extension supports.') });
+    expect(transport).not.toHaveBeenCalled();
   });
 
   // The question of a challenge has no `frontendQuestionId`: LeetCode answers that with HTTP 400

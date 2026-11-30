@@ -102,6 +102,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   BACKLOG P1-1c). No command writes in another language yet (BACKLOG P1-1d), and every file is written as before: LeetCode's
   Python3 starters are neither blank nor open with a shebang, the two cases in which the text differs. No change to the
   extension's behaviour.
+- The crawler's `fetchProblem(number, name, titleSlug, language)` and `fetchDailyProblem(language)` take the language to fetch a problem
+  in — LeetCode's `langSlug`, Python3 when none is given — and pick the starter LeetCode names by it (BACKLOG P1-1c, the third slice of
+  support for more than Python3). The problem cache is keyed by the language as well, and a starter is found by its `langSlug` alone. A
+  problem LeetCode offers no starter in that language is reported with `no-snippet`: for Python3 as before; for another language the
+  message names how to ask for one LeetCode offers, and says so when there is none. A language the extension does not support is refused
+  before LeetCode is asked, with the new error kind `unsupported-language`. The class definitions LeetCode ships as comments are
+  uncommented, and `leetcode.makeRunnable` applies, to a Python starter alone (Python3, Pandas). No command passes a language yet (BACKLOG
+  P1-1d), so no file is written in another language: no change to the extension's behaviour.
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the

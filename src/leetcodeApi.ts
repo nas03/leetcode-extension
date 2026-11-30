@@ -24,7 +24,8 @@ export const axiosTransport: Transport = async (query, variables) => {
 export type LeetCodeErrorKind =
 	| 'not-found'     // LeetCode has no problem with that slug
 	| 'paid-only'     // the description is only served to Premium subscribers
-	| 'no-snippet'    // the problem has no Python3 starter code
+	| 'no-snippet'    // the problem has no starter code in the language asked for
+	| 'unsupported-language' // a language this extension does not support was asked for: LeetCode is not asked
 	| 'network'       // the request could not reach LeetCode
 	| 'timeout'       // LeetCode did not answer in time
 	| 'rate-limited'  // HTTP 429

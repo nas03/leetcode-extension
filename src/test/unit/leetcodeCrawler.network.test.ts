@@ -2,6 +2,7 @@ import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
+import { LANGUAGES } from '../../text/languages';
 import { graphqlResponse, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
@@ -139,7 +140,7 @@ describe('fetchProblem', () => {
       url: 'https://leetcode.com/problems/two-sum/',
       // The header is written above the description by default (BACKLOG P1-10b)
       showHeader: true,
-      // Python3, the language of the snippet picked above, until the fetch takes a language of its own (BACKLOG P1-1b, P1-1c)
+      // Python3, the language asked for when none is (BACKLOG P1-1c; the specs of the language are at the end of this file)
       language: 'python3',
     });
     expect(problem.description).not.toContain('Example 1');
@@ -1658,5 +1659,154 @@ describe('the setting leetcode.makeRunnable', () => {
       'if __name__ == "__main__":',
       '    print(Solution().inorderTraversal(root=[1,None,2,3]))',
     ].join('\n'));
+  });
+});
+
+// BACKLOG P1-1c. The language a problem is fetched in. `fetchProblem(number, name, titleSlug, language)` takes the slug of a row of
+// LANGUAGES (src/text/languages.ts) — Python3 when none is given, so that no caller changes — and picks the starter LeetCode names by
+// it. The language keys the problem cache, as the three settings above do. What the description and the starter look like in another
+// language is in src/test/unit/text/comments.test.ts (P1-1b); today's challenge in the language given is in daily.test.ts. The
+// message of a problem without a Python3 starter is the one it was (the fetchProblem specs above). No command passes a language
+// yet (P1-1d).
+describe('the language of the starter (BACKLOG P1-1c)', () => {
+  /** The five starters of the captured answer to problem 175 (`sqlProblemResponse`): LeetCode's slug and the code of each. */
+  const captured = sqlProblemResponse.data.question.codeSnippets;
+  /**
+   * The captured question with the one field its capture predates: the query has asked for `topicTags` since BACKLOG P1-10a, and an
+   * answer without it is of an unexpected shape once the problem can be inserted.
+   */
+  const sqlQuestion = { ...sqlProblemResponse.data.question, topicTags: null };
+  /** A transport that answers every request with `question`. */
+  const answering = (question: unknown) => vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question }).data);
+
+  // Two Sum's answer holds three starters — C++, Python3 and Java, in that order —, so that one that is not the second is seen to be picked
+  it.each(twoSumQuestion.codeSnippets.map((snippet, at) => [snippet.langSlug, at] as const))(
+    'takes the starter LeetCode names by the slug asked for, %s: the problem differs from Python3\'s in its starter and its language alone',
+    async (language, at) => {
+      const transport = answering(twoSumQuestion);
+      const python = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+      const problem = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum', language);
+
+      expect(problem).toEqual({ ...python, codeSnippet: twoSumQuestion.codeSnippets[at].code, language });
+    },
+  );
+
+  // The table's slugs against LeetCode's own, in a captured answer: a slug LeetCode does not name a starter by would report every
+  // problem as having none in that language
+  it.each(captured.map(snippet => [snippet.langSlug, snippet.code] as const))(
+    'takes the starter LeetCode sent for the captured problem 175 in %s, as LeetCode sent it',
+    async (language, code) => {
+      const problem = await new LeetCodeCrawler({ transport: answering(sqlQuestion) }).fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', language);
+
+      expect(problem).toMatchObject({ language, codeSnippet: code });
+    },
+  );
+
+  // A language is named to LeetCode by `langSlug` alone (P1-1a): `lang` is only what a message calls it. The first commit took a snippet
+  // called `Python3` by its `lang` alone too — that is gone
+  it('finds a starter by its langSlug alone, whatever its lang says — and by nothing else: one called Python3, named another slug, is no Python3 starter', async () => {
+    const java = { lang: 'Not what LeetCode calls it', langSlug: 'java', code: 'class Solution {}' };
+    const impostor = { lang: 'Java', langSlug: 'not-java', code: 'class Impostor {}' };
+    const transport = answering({ ...twoSumQuestion, codeSnippets: [impostor, java] });
+    const calledPython3 = answering({ ...twoSumQuestion, codeSnippets: [{ lang: 'Python3', langSlug: 'not-python3', code: 'class Impostor {}' }] });
+
+    const problem = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum', 'java');
+
+    expect(problem.codeSnippet).toBe('class Solution {}');
+    await expect(new LeetCodeCrawler({ transport: calledPython3 }).fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'no-snippet' });
+  });
+
+  // The second row: Python3 is offered and Pandas is not, so a message for Pandas is not Python3's; and the slugs to ask for are only
+  // those LeetCode offers
+  it.each([
+    [
+      'the captured problem 175, asked for in Java', sqlQuestion, 175, 'Combine Two Tables', 'combine-two-tables', 'java',
+      '"Combine Two Tables" (175) has no Java starter code on LeetCode (it offers: MySQL, MS SQL Server, PostgreSQL, Oracle, Pandas). Set "leetcode.language" to one of those this extension supports: mysql, mssql, postgresql, oraclesql, pythondata.',
+    ],
+    [
+      'Two Sum, asked for in Pandas', twoSumQuestion, 1, 'Two Sum', 'two-sum', 'pythondata',
+      '"Two Sum" (1) has no Pandas starter code on LeetCode (it offers: C++, Python3, Java). Set "leetcode.language" to one of those this extension supports: cpp, python3, java.',
+    ],
+  ])('reports a problem without the language asked for — %s: it names the language, those LeetCode offers, and how to ask for one of them', async (_, question, number, title, slug, language, message) => {
+    await expect(new LeetCodeCrawler({ transport: answering(question) }).fetchProblem(number, title, slug, language)).rejects.toMatchObject({ kind: 'no-snippet', message });
+  });
+
+  it.each([
+    ['languages, none of them one this extension supports', [{ lang: 'PHP', langSlug: 'php', code: '<?php\n' }], ' (it offers: PHP)'],
+    ['no language at all', [], ''],
+  ])('when LeetCode offers %s, the message says so instead of naming one to ask for', async (_, codeSnippets, offers) => {
+    const transport = answering({ ...twoSumQuestion, codeSnippets });
+
+    await expect(new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum', 'java')).rejects.toMatchObject({
+      kind: 'no-snippet',
+      message: `"Two Sum" (1) has no Java starter code on LeetCode${offers}. LeetCode offers it in no language this extension supports.`,
+    });
+  });
+
+  // A slug outside LANGUAGES would give a starter that `formatProblemContent` writes in Python3's comments — the only comments it has
+  // for a slug the table does not hold. `python` is what VS Code calls Python: a language id is no slug. No command can ask for one:
+  // a value of the setting `leetcode.language` that names no language is reported before the crawler is asked (P1-1d)
+  it.each(['php', 'Python3', 'python', ''])('refuses %j before LeetCode is asked', async (language) => {
+    const transport = answering(twoSumQuestion);
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum', language));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({
+      kind: 'unsupported-language',
+      message: `"${language}" is not a language this extension supports. Its languages are: python3, pythondata, java, cpp, c, csharp, javascript, typescript, golang, kotlin, swift, rust, dart, ruby, bash, mysql, mssql, postgresql, oraclesql.`,
+    });
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('caches under the language, as under the settings: asked for in another language, the problem comes from LeetCode again, and back in the first, from the cache', async () => {
+    const transport = answering(twoSumQuestion);
+    const crawler = new LeetCodeCrawler({ transport });
+
+    const python = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    // Python3 named is Python3 by default: the same entry
+    expect(await crawler.fetchProblem(1, 'Two Sum', 'two-sum', 'python3')).toBe(python);
+    const java = await crawler.fetchProblem(1, 'Two Sum', 'two-sum', 'java');
+
+    // Asked for in another language, the problem comes from LeetCode again, and is the last one asked for
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(java.codeSnippet).toBe(twoSumQuestion.codeSnippets[2].code);
+    expect(crawler.lastFetchedProblem()).toBe(java);
+
+    // Back in the first language, that entry is the one that is served
+    expect(await crawler.fetchProblem(1, 'Two Sum', 'two-sum')).toBe(python);
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  // LeetCode ships a class definition as comments in a Python starter alone. The tree starter is put under the slug of every row of
+  // the table, so that a language that is not Python's cannot pass for holding no such block
+  it('uncomments the class definitions of a Python starter alone — Python3\'s and Pandas\' —; every other language\'s stands as LeetCode sent it', async () => {
+    const fetched = await Promise.all(LANGUAGES.map(language => new LeetCodeCrawler({
+      transport: answering({ ...twoSumQuestion, codeSnippets: [{ lang: language.name, langSlug: language.slug, code: treeSnippet }] }),
+    }).fetchProblem(94, 'Binary Tree Inorder Traversal', 'binary-tree-inorder-traversal', language.slug)));
+    const byLanguage = new Map(fetched.map(problem => [problem.language, problem.codeSnippet] as const));
+
+    // As LeetCode sent it, in the table's order
+    expect([...byLanguage].filter(([, code]) => code === treeSnippet).map(([slug]) => slug)).toEqual([
+      'java', 'cpp', 'c', 'csharp', 'javascript', 'typescript', 'golang', 'kotlin', 'swift', 'rust', 'dart', 'ruby', 'bash', 'mysql', 'mssql', 'postgresql', 'oraclesql',
+    ]);
+    expect([...byLanguage].filter(([, code]) => code !== treeSnippet).map(([slug]) => slug)).toEqual(['python3', 'pythondata']);
+    // Both as Python3's always was: the definition comment kept, the class uncommented
+    expect(byLanguage.get('python3')).toContain('\nclass TreeNode:');
+    expect(byLanguage.get('pythondata')).toBe(byLanguage.get('python3'));
+  });
+
+  // `runnableCode` is Python's: above another language's starter it would put a Python import
+  it('with leetcode.makeRunnable on, makes a Python starter runnable alone — Python3\'s and Pandas\' —; another language\'s stands as LeetCode sent it (captured problem 175)', async () => {
+    const crawler = new LeetCodeCrawler({ transport: answering(sqlQuestion), makeRunnable: () => true });
+
+    const mysql = await crawler.fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'mysql');
+    const pandas = await crawler.fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'pythondata');
+
+    expect(mysql.codeSnippet).toBe('# Write your MySQL query statement below\n');
+    // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-72): the typing import above the captured Pandas starter, which names nothing of
+    // `typing`'s, and `pass` in its empty body. Its `def` stands in no class, so no example gives a call, and there is no main block
+    expect(pandas.codeSnippet).toBe('from typing import *\n\nimport pandas as pd\n\ndef combine_two_tables(person: pd.DataFrame, address: pd.DataFrame) -> pd.DataFrame:\n    pass');
   });
 });

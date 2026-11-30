@@ -379,6 +379,8 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title |
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
 | `"…" (…) has no Python3 starter code` | LeetCode has no Python3 code for it (database and Pandas problems); when it offers other languages, the message lists them | This extension inserts Python3 only |
+| `starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language asked for, one other than Python3. The message names the language, those LeetCode offers, and those of them this extension supports. No command asks for another language yet, so this message cannot show yet | When one does, set `leetcode.language` — the setting it will read — to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
+| `is not a language this extension supports` | A language the extension does not know was asked for. No command asks for one: it is refused before LeetCode is asked | Nothing was fetched. Report the message |
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
 | `LeetCode did not answer in time` | LeetCode took too long to answer | Try again |

@@ -47,7 +47,7 @@ describe('axiosTransport', () => {
 });
 
 describe('LeetCodeError', () => {
-  const kinds: LeetCodeErrorKind[] = ['not-found', 'paid-only', 'no-snippet', 'network', 'timeout', 'rate-limited', 'blocked', 'graphql'];
+  const kinds: LeetCodeErrorKind[] = ['not-found', 'paid-only', 'no-snippet', 'unsupported-language', 'network', 'timeout', 'rate-limited', 'blocked', 'graphql'];
 
   it.each(kinds.map(kind => [kind]))('is an Error named LeetCodeError that carries its kind (%s) and its cause', (kind) => {
     const cause = new Error('underlying');

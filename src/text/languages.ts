@@ -2,9 +2,9 @@
 // them — LeetCode's slug, the languages VS Code gives documents written in it, the extension of its files and the syntax of
 // its comments — and the choice between them: what the setting `leetcode.language` says, with the language of the editor the
 // problem goes into. Pure: no I/O, no `vscode` import.
-// `formatProblemContent` (`src/text/python.ts`) writes a problem's description in the comments of its row (P1-1b). P1-1c has the
-// crawler fetch the starter code of a language, and P1-1d hands the commands the setting: until then `problemLanguage`, the
-// choice, is used by nothing.
+// `formatProblemContent` (`src/text/python.ts`) writes a problem's description in the comments of its row (P1-1b), and the crawler
+// fetches the starter code of the language it is asked for (P1-1c). P1-1d hands the commands the setting: until then
+// `problemLanguage`, the choice, is used by nothing.
 
 /**
  * The syntax of the comments a language writes a problem's description in (`formatProblemContent` builds them from it): a raw
@@ -131,4 +131,14 @@ export function problemLanguage(setting: unknown, editorLanguage: string | undef
  */
 export function unsupportedLanguageMessage(value: string): string {
   return `"leetcode.language" is set to "${value}", which this extension does not support. Set it to "${AUTO}" or to one of: ${LANGUAGES.map(language => language.slug).join(', ')}.`;
+}
+
+/**
+ * Whether `language` is Python: Python3 and Pandas, the two rows whose starter code is Python. LeetCode ships the class definition
+ * of a tree or a linked-list problem as comments in a Python starter alone (`uncommentClassDefinitions`), and the text that makes
+ * a starter run is Python's (`runnableCode`, `src/text/runnable.ts`); the crawler does both to a Python starter and to no other
+ * (BACKLOG P1-1c). The two are the rows whose description is a docstring, which Python alone has.
+ */
+export function isPython(language: ProblemLanguage): boolean {
+  return language.comments.kind === 'docstring';
 }

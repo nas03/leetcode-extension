@@ -1419,7 +1419,7 @@ the inbox ids (lane features took P2-62…P2-65 while this was built), the KNOWN
 file was written as before. Filed: P2-67, P2-68. **Not verified:** the Java rule by a compiler; the comment syntax of the fourteen uncaptured
 languages (P2-59); which of them count U+2028 a line break (P2-68) (2026-11-30).
 
-### [ ] P1-1c · The crawler fetches the starter code of a language `M`
+### [x] P1-1c · The crawler fetches the starter code of a language `M`
 **Why:** Third slice of P1-1. The crawler still finds the Python3 snippet alone; the language P1-1a chose has to reach it.
 **Done when:** `fetchProblem(number, name, titleSlug, language)` takes the snippet whose `langSlug` is `language` (Python3 when
 none is given, so no caller changes), keeps `uncommentClassDefinitions` to Python's starters (how, its Notes say), caches under the language as under
@@ -1429,6 +1429,37 @@ README row included.
 **Notes:** `language` is the slug, Python3 when none is given; the cache is keyed by it, as it is by the problem's slug. Decide here
 whether `uncommentClassDefinitions` runs on every starter (it reads the `# Definition …` blocks that Python's alone hold) or on the
 table's Python rows alone; `runnableCode` (P1-5c) is Python's either way and needs to tell its two rows apart.
+**Done:** this commit — `fetchProblem(number, name, titleSlug, language)` and `fetchDailyProblem(language)`: `language` is the slug of a row of
+`LANGUAGES`, Python3 when none is given, so no caller changes; the starter is the one LeetCode names by it, and the language keys the cache
+with the three settings. A problem without it is `no-snippet`: Python3's message as it was; another language's names the language, those
+LeetCode offers, and how to ask for one — `Set "leetcode.language" to one of those this extension supports: <the slugs of those offered>`, or
+that there is none. A slug outside the table is `unsupported-language`, a new kind, before LeetCode is asked. Decisions: (1)
+`uncommentClassDefinitions` runs on the table's Python rows alone, and so does `leetcode.makeRunnable`: `isPython(language)`
+(`src/text/languages.ts`) is true for the two rows whose description is a docstring, Python3 and Pandas; another language's starter stands as
+LeetCode sent it (a Pandas starter made runnable: P2-72, pinned as a KNOWN QUIRK). (2) A starter is found by `langSlug` alone: the first
+commit's `lang === 'Python3'` beside the slug is gone, as P1-1a decided a language is named; every capture has `python3` beside `Python3`. (3)
+The refusal has a message of its own and borrows none of `unsupportedLanguageMessage`, which speaks of the setting: the crawler reads none;
+both fetches refuse it before they ask LeetCode anything. 25 specs: 20 at the end of `leetcodeCrawler.network.test.ts` — the five captured
+starters of problem 175 by their real slugs, found by `langSlug` and not by `lang`; the messages; the cache; every row of the table for both
+Python-only steps —, 3 in `daily.test.ts`, `isPython`, and the new kind in `leetcodeApi.test.ts`. Red first: 21 of the 25. Two were green
+before the code, as they hold what must not change — Python3's own row, and that a `LeetCodeError` carries its kind —; the other two came
+with the reviews, each red under the change it exists for. The first run against the implementation showed two things, and both changed: the
+README's row names `has no Python3 starter code`, which `readme.test.ts` looks for spelled in the code, so Python3's message keeps a literal
+of its own; and the captured 175 carries no `topicTags` (P1-10a), so the specs that fetch it add the field. Twenty mutations, each restored
+against the staged files and red as counted: the cache key without the language (3); the starter found by `lang` (1), and Python3's taken by
+its `lang` alone (1); the class definitions never uncommented (2 — P2-71) and uncommented in every language (1); Python3 alone taken for
+Python (2), Pandas given Python3's message (1), every language taken for Python in the crawler (2) and by `isPython` itself (3); the starter
+made runnable in every language (1); Python3's message changed (2) and Python3 on the other languages' path (2); the two tails swapped (3);
+the languages to ask for read from the table, not from LeetCode's offers (1); no refusal of a slug outside the table (4), the refusal
+reported as `blocked` (4), and the daily fetch not refusing before its lookup (1); the daily fetch keeping the language (2); every problem
+saying `python3` (10); no default language (64). Gate: `npm run check` exit 0 (877/877), `npm run test:ext` 65/65, and
+`npx vsce ls --no-dependencies` ships no test, dev or loop file. Size: raw 379 added + 48 removed — the three modules 97, the specs 205, the
+rest this file, CHANGELOG, README and CLAUDE.md —: past rule 8's ~400 by what the two reviews added. **Not verified:** the slugs and the names
+of the fourteen uncaptured languages (P2-59). **Review (loop-reviewer): CHANGES_REQUIRED**, all taken — the inbox ids: lane features
+committed P2-69 and P2-70 while this was built; `fetchDailyProblem` asked LeetCode which problem today's challenge is before it refused a
+slug outside the table: it refuses before the lookup now, with a spec; README's row named `leetcode.language` as a setting to set, which no
+command reads yet: it says so now. Second pass: APPROVE, four should-fix, all taken: a Pandas message that was Python3's, and Python3 taken
+by its `lang` alone — each in a mutant no spec saw —; the pinned Pandas starter without its KNOWN QUIRK tag; two phrases of README's rows.
 
 ### [ ] P1-1d · The commands write in the language of the setting; the setting `leetcode.language` `L`
 **Why:** Last slice of P1-1: what the user sees.
@@ -1441,6 +1472,15 @@ the setting and the message. Size it on paper and split again before building.
 `readme.test.ts`'s list of the modules that raise Troubleshooting messages needs `src/text/languages.ts` once its message has
 its row; `runnableCode` (P1-5c, lane features) is Python's — it must not be applied to a problem in another language.
 Contribute `enumDescriptions` from the table's names, so that the settings UI says Go beside `golang`.
+Since P1-1c (done): the crawler takes the slug as a fourth argument and hands it to `fetchDailyProblem(language)` too, and it refuses a slug
+outside the table itself (`unsupported-language`, before LeetCode is asked) — so what a command reports first is the setting's own value
+(`problemLanguage` → `{ unsupported }`), and not the crawler's refusal. `uncommentClassDefinitions` and `runnableCode` are applied, in the
+crawler, to a Python starter alone: a command has no such step to guard. The `no-snippet` message of a language other than Python3 names
+`leetcode.language` already; its README row says that no command asks for another language yet (`cannot show yet`, `the setting it will read`):
+the setting makes the message true, and the row is this slice's to reword. Python3's message still ends `This extension inserts Python3 only.`
+— P1-1c kept it, with its two specs and its README row —, which is false once a command writes in another language: change the sentence, those
+specs and that row together. The fixture comments that say "until BACKLOG P1-1c" (`src/test/suite/fetchAndInsert.test.ts`,
+`pickProblem.test.ts`, `src/test/unit/problemFile.test.ts`, `src/test/unit/text/python.test.ts`) are this slice's now.
 
 ### [x] P1-2 · Fetch today's daily problem `S`
 **Why:** Verified working unauthenticated: `query { activeDailyCodingChallengeQuestion { date link question { questionId title titleSlug difficulty } } }`
@@ -3040,6 +3080,22 @@ removes an entry, and nothing calls `clearCache()`. Bounded in practice — at m
 few KB per problem — but not by design.
 **Done when:** a human decides — `clearCache()` in `deactivate`, a size cap, or leaving it with a comment that says why
 it is safe — and a spec states the decision.
+
+### [ ] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
+**Why:** Found by a mutation while building P1-1c. `uncomments class definitions in the returned snippet`
+(`src/test/unit/leetcodeCrawler.network.test.ts`) asserts `toContain('class TreeNode:')`, which the commented line `# class TreeNode:` of
+LeetCode's starter satisfies. With `uncommentClassDefinitions` never called, that spec passed; two others went red — the runnable code of a tree
+problem, and since P1-1c the spec over every row of the table.
+**Done when:** the spec asserts what only the uncommented starter meets — `toContain('\nclass TreeNode:')`, or the text of
+`uncommentClassDefinitions(treeSnippet)` — and a run with the call left out turns it red.
+
+### [ ] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
+**Why:** Decision left by P1-1c. `isPython` (`src/text/languages.ts`) is true for Pandas, so with `leetcode.makeRunnable` on, a Pandas starter
+gets `from typing import *` above a starter that names nothing of `typing`'s, `pass` in its empty body and no main block: `sampleCalls` makes a
+call of a method alone, and a Pandas starter's `def` stands in no class (`src/text/runnable.ts`). Pinned as it is at the end of
+`leetcodeCrawler.network.test.ts`. No command writes Pandas before P1-1d.
+**Done when:** a decision — Pandas is left out of the setting, and the spec flips on purpose; or its examples become calls of its function, which
+needs what a table's input becomes in Python, a `DataFrame` LeetCode does not write; README's row of the setting says which.
 
 ---
 

@@ -1,7 +1,7 @@
 import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
-import { PYTHON } from './text/languages';
+import { isPython, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './text/languages';
 import { uncommentClassDefinitions } from './text/python';
 import { exampleInputs, runnableCode, sampleCalls } from './text/runnable';
 
@@ -10,10 +10,11 @@ export interface LeetCodeProblem {
   description: string;
   difficulty: string;
   /**
-   * LeetCode's Python3 starter, its class definitions uncommented — or, for a problem fetched with the setting
-   * `leetcode.makeRunnable` on, that starter made runnable (`src/text/runnable.ts`): the typing import above it, `pass` in
+   * LeetCode's starter code in the problem's language (`language`), as LeetCode sent it — unless the language is Python
+   * (Python3, Pandas): there its class definitions are uncommented, and, for a problem fetched with the setting
+   * `leetcode.makeRunnable` on, it is made runnable (`src/text/runnable.ts`): the typing import above it, `pass` in
    * every empty body under a one-line `def` or `class`, and a main block with a call for each example. It is what stands
-   * below the docstring.
+   * below the description's comments.
    */
   codeSnippet: string;
   problemNumber: number;
@@ -30,8 +31,8 @@ export interface LeetCodeProblem {
   showHeader: boolean;
   /**
    * The language the problem is written in — that of its starter code and of the comments `formatProblemContent` writes its
-   * header and description in: LeetCode's `langSlug`, the key of a row of `LANGUAGES` (`src/text/languages.ts`). Python3, the
-   * language of the starter `fetchProblem` picks, until that fetch takes a language of its own (BACKLOG P1-1b, P1-1c).
+   * header and description in: LeetCode's `langSlug`, the key of a row of `LANGUAGES` (`src/text/languages.ts`). The language
+   * `fetchProblem` was asked for (BACKLOG P1-1c), Python3 when none was.
    */
   language: string;
 }
@@ -68,6 +69,36 @@ function isTopicTag(value: unknown): value is { name: string } {
 /** The error for an answer of a shape the extension must not read: reading it would crash, or insert "undefined" into the file. */
 function unexpectedShapeError(problemName: string, problemNumber: number): LeetCodeError {
   return new LeetCodeError('blocked', `LeetCode's answer for "${problemName}" (${problemNumber}) has an unexpected shape — the extension may need an update.`);
+}
+
+/**
+ * The error for a problem LeetCode offers no starter in `language`, a row of `LANGUAGES` (BACKLOG P1-1c). The message names the
+ * language and, when LeetCode offers others, those. Python3's is the message it always was. Another language's says how to ask for
+ * one LeetCode offers: the slugs — what the setting `leetcode.language` takes — of those this extension supports; and when there is
+ * none, that there is none.
+ */
+function noSnippetError(title: string, questionId: string, language: ProblemLanguage, snippets: CodeSnippet[]): LeetCodeError {
+  const offered = snippets.map(snippet => snippet.lang).join(', ');
+  const offers = offered === '' ? '' : ` (it offers: ${offered})`;
+  if (language.slug === PYTHON.slug) {
+    return new LeetCodeError('no-snippet', `"${title}" (${questionId}) has no Python3 starter code on LeetCode${offers}. This extension inserts Python3 only.`);
+  }
+  const head = `"${title}" (${questionId}) has no ${language.name} starter code on LeetCode${offers}.`;
+  const supported = snippets.filter(snippet => languageBySlug(snippet.langSlug) !== undefined).map(snippet => snippet.langSlug).join(', ');
+  return new LeetCodeError('no-snippet', supported === ''
+    ? `${head} LeetCode offers it in no language this extension supports.`
+    : `${head} Set "leetcode.language" to one of those this extension supports: ${supported}.`);
+}
+
+/**
+ * The error for a language this extension does not support, asked of `fetchProblem` or of `fetchDailyProblem` (BACKLOG P1-1c). LeetCode is
+ * not asked for it:
+ * a starter in a language outside `LANGUAGES` would be written in Python3's comments, the only ones `formatProblemContent` has for
+ * a slug the table does not hold. No command asks for one — a command that lets the setting `leetcode.language` choose reports a
+ * value that names no language before the crawler is asked (P1-1d) —, so what reaches here is a caller's mistake.
+ */
+function unsupportedLanguageError(language: string): LeetCodeError {
+  return new LeetCodeError('unsupported-language', `"${language}" is not a language this extension supports. Its languages are: ${LANGUAGES.map(row => row.slug).join(', ')}.`);
 }
 
 /**
@@ -276,10 +307,11 @@ const headerShown = (): boolean => true;
 const starterAsWritten = (): boolean => false;
 
 /**
- * The starter code of a problem made runnable (BACKLOG P1-5c, the setting `leetcode.makeRunnable`): `runnableCode` of
+ * A Python starter made runnable (BACKLOG P1-5c, the setting `leetcode.makeRunnable`): `runnableCode` of
  * `code` — the starter, its line endings made LF as the description's are — and of a call for each of the problem's examples
  * (`sampleCalls`). The calls are read from the description converted with its examples kept, so an example's input is found
- * whether or not the docstring keeps the examples (`leetcode.keepExamples`).
+ * whether or not the docstring keeps the examples (`leetcode.keepExamples`). The text is Python's, so `fetchProblem` gives it
+ * a Python starter alone, by `isPython` (BACKLOG P1-1c).
  */
 function runnableStarter(content: string, code: string): string {
   const starter = code.replace(/\r\n?/g, '\n');
@@ -353,26 +385,37 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Fetch problem details from LeetCode using problem number and name. The examples stay in the description
-   * when `keepExamples` says so at this call, and the problem carries its header when `showHeader` does
+   * Fetch problem details from LeetCode using problem number and name, in `language`. The examples stay in the
+   * description when `keepExamples` says so at this call, and the problem carries its header when `showHeader` does
    * (BACKLOG P1-10b), and its starter code is made runnable when `makeRunnable` does (BACKLOG P1-5c); it is
-   * cached under all three values. The problem carries its topics and its URL too
+   * cached under all three values and under the language. The problem carries its topics and its URL too
    * (BACKLOG P1-10a), and from here on it is the one `lastFetchedProblem()` hands out (BACKLOG P1-10c), a
-   * fetch answered from the cache included. It is Python3's (`language`, BACKLOG P1-1b) until the fetch takes a
-   * language of its own (P1-1c).
+   * fetch answered from the cache included.
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
-   * @throws LeetCodeError For every failure: not-found, paid-only, no-snippet, or a failed request
-   *   (network, timeout, rate-limited, blocked, graphql)
+   * @param language Optional: the language to fetch the problem in, the slug of a row of `LANGUAGES`
+   *   (`src/text/languages.ts`; BACKLOG P1-1c) — LeetCode's `langSlug`, the name of the starter picked. Python3 when
+   *   none is given. It is the problem's `language`: that of its starter and of the comments of its description.
+   *   A Python starter alone (Python3's, Pandas') has its class definitions uncommented and is made runnable; another
+   *   language's stands as LeetCode sent it.
+   * @throws LeetCodeError For every failure: not-found, paid-only, no-snippet, unsupported-language, or a failed
+   *   request (network, timeout, rate-limited, blocked, graphql)
    */
-  async fetchProblem(problemNumber: number, problemName: string, titleSlug?: string): Promise<LeetCodeProblem> {
+  async fetchProblem(problemNumber: number, problemName: string, titleSlug?: string, language: string = PYTHON.slug): Promise<LeetCodeProblem> {
     // Use provided titleSlug if available, otherwise convert problem name to slug format
     let problemSlug: string;
     if (titleSlug) {
       problemSlug = titleSlug;
     } else {
       problemSlug = this.nameToSlug(problemName);
+    }
+
+    // The row of the language asked for. One the table does not hold is refused here, before anything else is read or asked:
+    // LeetCode would answer a starter that `formatProblemContent` wrote in Python3's comments
+    const row = languageBySlug(language);
+    if (row === undefined) {
+      throw unsupportedLanguageError(language);
     }
 
     // Read at every fetch, and part of the cache key, by its prefix: a problem cached under another value is
@@ -382,7 +425,7 @@ export class LeetCodeCrawler {
     const makeRunnable = this.makeRunnable();
 
     // Check cache first
-    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${showHeader ? 'header' : 'no-header'}:${makeRunnable ? 'runnable' : 'starter'}:${problemSlug}`;
+    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${showHeader ? 'header' : 'no-header'}:${makeRunnable ? 'runnable' : 'starter'}:${language}:${problemSlug}`;
     const cachedProblem = this.problemCache.get(cacheKey);
     if (this.isCacheValid(cachedProblem)) {
       this.lastFetched = cachedProblem!.data;
@@ -424,14 +467,12 @@ export class LeetCodeCrawler {
       throw new LeetCodeError('paid-only', `"${question.title}" (${question.questionId}) is a LeetCode Premium problem: its description is only available to subscribers.`);
     }
 
-    // Find Python3 code snippet
+    // Find the starter code of the language asked for: the snippet LeetCode names by its slug (BACKLOG P1-1c)
     const snippets = codeSnippets ?? [];
-    const pythonSnippet = snippets.find(snippet => snippet.langSlug === 'python3' || snippet.lang === 'Python3');
+    const starter = snippets.find(snippet => snippet.langSlug === language);
 
-    if (!pythonSnippet) {
-      const languages = snippets.map(snippet => snippet.lang).join(', ');
-      const offered = languages ? ` (it offers: ${languages})` : '';
-      throw new LeetCodeError('no-snippet', `"${question.title}" (${question.questionId}) has no Python3 starter code on LeetCode${offered}. This extension inserts Python3 only.`);
+    if (!starter) {
+      throw noSnippetError(question.title, question.questionId, row, snippets);
     }
 
     // LeetCode's topics for the problem: read now that the problem can be inserted, and before anything is cached
@@ -440,21 +481,22 @@ export class LeetCodeCrawler {
     // Clean HTML content and convert to plain text/markdown
     const description = htmlToText(content, { keepExamples });
 
-    // Uncomment class definitions (TreeNode, ListNode, etc.)
-    const processedCode = uncommentClassDefinitions(pythonSnippet.code);
+    // Uncomment class definitions (TreeNode, ListNode, etc.): LeetCode ships them as comments in a Python starter alone
+    const python = isPython(row);
+    const processedCode = python ? uncommentClassDefinitions(starter.code) : starter.code;
 
     const result: LeetCodeProblem = {
       title: question.title,
       description: description,
       difficulty: question.difficulty,
-      // Made runnable when the setting says so at this fetch; the starter as it was otherwise
-      codeSnippet: makeRunnable ? runnableStarter(content, processedCode) : processedCode,
+      // Made runnable when the setting says so at this fetch and the starter is Python's; as it was otherwise
+      codeSnippet: makeRunnable && python ? runnableStarter(content, processedCode) : processedCode,
       problemNumber: parseInt(question.questionId) || problemNumber,
       topics: topics,
       url: problemUrl(problemSlug),
       showHeader: showHeader,
-      // The language of the starter picked above, which the description's comments follow (formatProblemContent)
-      language: PYTHON.slug
+      // The language asked for, whose row's comments the description follows (formatProblemContent)
+      language
     };
 
     // Store in cache
@@ -478,11 +520,17 @@ export class LeetCodeCrawler {
    * Fetch today's daily coding challenge: the problem LeetCode features today, fetched and built like one
    * the user picked. Two requests — which problem it is, then that problem — so a failure of either is
    * reported like a failed fetch.
-   * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked,
-   *   graphql), an answer without today's challenge or in another shape (blocked), and then whatever
-   *   `fetchProblem` reports (not-found, paid-only, no-snippet, …)
+   * @param language Optional: the language to fetch the challenge in, as `fetchProblem` takes it (BACKLOG P1-1c). Python3
+   *   when none is given; a language the table does not hold is refused before the lookup
+   * @throws LeetCodeError For every failure: unsupported-language (before anything is asked), a failed request
+   *   (network, timeout, rate-limited, blocked, graphql), an answer without today's challenge or in another
+   *   shape (blocked), and then whatever `fetchProblem` reports (not-found, paid-only, no-snippet, …)
    */
-  async fetchDailyProblem(): Promise<LeetCodeProblem> {
+  async fetchDailyProblem(language: string = PYTHON.slug): Promise<LeetCodeProblem> {
+    // Refused as `fetchProblem` refuses it, but before the lookup: LeetCode is not asked which problem it is either
+    if (languageBySlug(language) === undefined) {
+      throw unsupportedLanguageError(language);
+    }
     // LeetCode names today's challenge here. Its question has `questionId` but no `frontendQuestionId`:
     // asking for that is HTTP 400 (captured in src/test/unit/responses/r10-daily.json)
     const query = `
@@ -508,7 +556,7 @@ export class LeetCodeCrawler {
       throw new LeetCodeError('blocked', `LeetCode's answer about today's daily challenge has an unexpected shape — the extension may need an update.`);
     }
     const { questionId, title, titleSlug } = challenge.question;
-    return this.fetchProblem(parseInt(questionId) || 0, title, titleSlug);
+    return this.fetchProblem(parseInt(questionId) || 0, title, titleSlug, language);
   }
 
   /**
