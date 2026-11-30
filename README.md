@@ -497,13 +497,13 @@ leetcode-extension/
 # Install dependencies (exactly the versions in package-lock.json)
 npm ci
 
-# Compile TypeScript
+# Compile TypeScript into out/, then bundle the extension (axios included) into out/extension.js with esbuild
 npm run compile
 
-# Watch mode (auto-compile on save)
+# Watch mode (auto-compile on save; tsc writes an unbundled out/extension.js, which runs from node_modules)
 npm run watch
 
-# Package as VSIX
+# Package as VSIX: the bundle, the manifest, README, CHANGELOG, LICENSE and the icon, no node_modules
 npm run package
 ```
 

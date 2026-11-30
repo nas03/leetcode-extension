@@ -7,12 +7,12 @@
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
-import { globalState } from '../../extension';
+import { favouritesStore, globalState } from '../../extension';
 import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
-import { favouritesStore, PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
+import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
