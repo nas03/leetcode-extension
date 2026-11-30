@@ -3315,7 +3315,7 @@ contributes); the extensions' ids pinned; the order pinned; the spec on the test
 Size: raw ≈ 560 — code 220 (`src/debugExamples.ts`, `src/text/debugConfiguration.ts`, 2 lines of `src/runExamples.ts`), specs 260, README 2, CHANGELOG 5,
 and this file. Past the ~400 of rule 8, as P1-11e was: the specs drive each refusal and the folder's life, which the Done when asks for.
 
-### [ ] P1-12b · The command `LeetCode: Debug Examples` and the docs `S`
+### [x] P1-12b · The command `LeetCode: Debug Examples` and the docs `S`
 **Why:** Last slice: the command in the Command Palette, its chord, and what the README and the CHANGELOG say of it.
 **Done when:**
 - `package.json` contributes `leetcode.debugExamples` (`"title": "Debug Examples", "category": "LeetCode"`) with one chord under `alt+cmd+j` / `ctrl+alt+j`,
@@ -3332,6 +3332,29 @@ loads the file by its absolute path, so `co_filename` is the editor's file; pyde
 `sys.monitoring` on 3.12+) — does it crash sooner than under Run Examples?; the install button on a VS Code without the Python extension; VS Code 1.74 with
 a Python extension of its time (type `python`). README should say: the runner catches what the solution raises and reports FAIL, so the "Uncaught Exceptions"
 breakpoint does not stop there (turn on "Raised Exceptions"); `input()` waits forever on the Debug Console.
+
+**Done:** this commit — `package.json` contributes `leetcode.debugExamples` (`"title": "Debug Examples", "category": "LeetCode"`) and the chord
+`alt+cmd+j cmd+g` / `ctrl+alt+j ctrl+g` (G for debuG; D is the daily problem's), `when: editorTextFocus` — it debugs the focused editor's file, as Run
+Examples runs it. `activate` pushes `registerDebugExamples(crawler)`: `Disposable.from(registerCommand('leetcode.debugExamples', () =>
+debugExamplesCommand(crawler)), { dispose: removeDebugFolderNow })`. `debugExamplesCommand` reports a rejection as `Error: …` and resolves `'not-started'`.
+On deactivation the folder is removed synchronously (`removeDebugFolderNow`, `fs.rmSync`), as VS Code waits for no promise of a disposable — not the
+`removeDebugFolder` the Done when named, by the review. Also by the review: two runs close together each found no folder to remove before either kept one,
+so the first's leaked; the folder kept before is now removed when the next is kept. Specs: `settings.test.ts` (contribution, both registration lines,
+chord), `keybindings.test.ts`'s `WHEN`, `readme.test.ts` (the features row, the section with `Uncaught Exceptions` and `input()`, the summary, a row per
+message; `src/debugExamples.ts` in `sources`), and in `src/test/suite/debugExamples.test.ts` the command registered with a rejection reported, the
+synchronous removal, two runs at once leaving one folder. [executed] Red by 2 mutants in one run, then restored (`git diff --no-index`, empty): no removal of
+the folder kept before → 1, `removeDebugFolderNow` removing nothing → 1. README: features row, shortcut row (and "the other six"), a Usage section "Debug
+Examples", eight Troubleshooting rows and the summary, the runner's `ERROR the file` row on the Debug Console too; CHANGELOG "Added"; CLAUDE.md layout and
+data flow. [executed 2026-11-30, the tree merged with `autonomy` (P2-1's bundle), `7ac1088`] `npm ci` exit 0; `npm run check` exit 0 (1631/1631);
+`npm run test:ext` on 1.148.0: 200 passing, 1 pending (Show Hints' `the focus leaving the list closes it`, skipped as before), exit 0; `npm run
+test:ext:floor` on 1.74.0 (Node v16.14.2): the same, exit 0; `npx vsce ls --no-dependencies`: `out/extension.js` and the five root files, no test file.
+The probe (`node scripts/test/keybinding.test.js`, macOS, VS Code 1.148.0, exit 0): `alt+cmd+j, the first key of leetcode.debugExamples, is bound to
+nothing in VS Code` in the plain editor, with the suggest widget, the find widget, snippet mode and a Python file; with the extension `alt+cmd+j cmd+g
+starts with a chord`, then `SKIP … only its first key is pressed` (not in `SHOWN`); last line `all checks passed; 6 chord(s) not pressed to the end`.
+**Not verified:** a real debugger (the manual steps in the commit body, owed to a human); the chord on Windows/Linux; its second key (not in the probe's `SHOWN`).
+**Review (loop-reviewer): CHANGES_REQUIRED, taken.** Must-fix: this record, the probe's lines. Should-fix, taken: the synchronous removal; the ERROR row.
+Noted, not changed: README's "Of the last five rows" depends on the table's order (the new rows stand above those five). Follow-ups: the race (taken here);
+whether Debug Examples joins the probe's `SHOWN` (as INFRA-19). Size: raw ≈ 200 with this record.
 
 ### [x] P1-13a · Keyboard shortcuts for every command: the chords `S`
 **Decision (human, 2026-11-30):** the seven chords are approved as built.

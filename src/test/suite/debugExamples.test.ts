@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { DebugCrawler, debugExamples, DebugExamplesDeps, INSTALL_PYTHON, removeDebugFolder } from '../../debugExamples';
+import { DebugCrawler, debugExamples, debugExamplesCommand, DebugExamplesDeps, INSTALL_PYTHON, removeDebugFolder, removeDebugFolderNow } from '../../debugExamples';
 import type { RunEditor } from '../../runExamples';
 import type { LeetCodeExamples } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
@@ -115,9 +115,10 @@ suite('debugExamples (P1-12a)', () => {
     const next = path.dirname(started[1].configuration.program);
     assert.notStrictEqual(next, folder);
     assert.deepStrictEqual(folders(), [path.basename(next)]);
-    // And goes when the extension is deactivated
-    await removeDebugFolder();
+    // And goes when the extension is deactivated, at once: VS Code waits for no promise of a disposable
+    removeDebugFolderNow();
     assert.deepStrictEqual(folders(), []);
+    await removeDebugFolder();
   });
 
   test('names the debugger type python for an older Python extension without ms-python.debugpy', async () => {
@@ -219,5 +220,23 @@ suite('debugExamples (P1-12a)', () => {
     ]);
     assert.deepStrictEqual(started.map((start) => start.folderThen), [true, true]);
     assert.deepStrictEqual(folders(), []);
+  });
+
+  test('the command (P1-12b): registered by the extension, and runs debugExamplesCommand, which reports a rejection as `Error: …`', async () => {
+    const extension = vscode.extensions.getExtension('nas03.leetcode-problem-fetcher');
+    await extension?.activate();
+    assert.ok((await vscode.commands.getCommands(true)).includes('leetcode.debugExamples'));
+    const rejecting: DebugExamplesDeps = { ...deps(editorOf(twoSumHeader, solution())), withProgress: async () => { throw new Error('The progress indicator is not available'); } };
+    assert.strictEqual(await debugExamplesCommand(fakeCrawler(twoSumExamples, asked), rejecting), 'not-started');
+    assert.deepStrictEqual([messages, started], [['Error: The progress indicator is not available'], []]);
+    // Without a rejection it is the function's outcome
+    assert.strictEqual(await debugExamplesCommand(fakeCrawler(twoSumExamples, asked), deps(editorOf(twoSumHeader, solution()))), 'started');
+  });
+
+  test('two runs close together: the folder of the first is removed when the second is kept', async () => {
+    const crawler = fakeCrawler(twoSumExamples, asked);
+    const runs = await Promise.all([debugExamples(crawler, deps(editorOf(twoSumHeader, solution()))), debugExamples(crawler, deps(editorOf(twoSumHeader, solution())))]);
+    assert.deepStrictEqual(runs, ['started', 'started']);
+    assert.strictEqual(folders().length, 1);
   });
 });

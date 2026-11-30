@@ -67,12 +67,28 @@ function removeFolder(folder: string): Promise<void> {
 /** The folder of the last session started: its script is kept for a restart of that session. */
 let keptFolder: string | undefined;
 
-/** Removes the folder of the last session started, at best: at the next run of the command, and when the extension is deactivated (P1-12b). */
+/** Removes the folder of the last session started, at best: at the next run of the command. */
 export async function removeDebugFolder(): Promise<void> {
   const folder = keptFolder;
   keptFolder = undefined;
   if (folder !== undefined) {
     await removeFolder(folder);
+  }
+}
+
+/**
+ * The same, at once and at best: when the extension is deactivated (P1-12b). VS Code does not wait for a promise of a disposable, so the extension host
+ * could end before an asynchronous removal does.
+ */
+export function removeDebugFolderNow(): void {
+  const folder = keptFolder;
+  keptFolder = undefined;
+  if (folder !== undefined) {
+    try {
+      fs.rmSync(folder, { recursive: true, force: true });
+    } catch {
+      // At best: a folder that cannot be removed is left in the system's temporary folder
+    }
   }
 }
 
@@ -148,8 +164,13 @@ export async function debugExamples(crawler: DebugCrawler, deps: DebugExamplesDe
       showErrorMessage(notStartedMessage);
       return 'not-started';
     }
+    // Two runs close together both found no folder to remove before either kept one: the one kept before goes now
+    const previous = keptFolder;
     keptFolder = folder;
     folder = undefined;
+    if (previous !== undefined) {
+      await removeFolder(previous);
+    }
     return 'started';
   } catch (error) {
     showErrorMessage(`Error: ${causeOf(error)}`);
@@ -160,4 +181,27 @@ export async function debugExamples(crawler: DebugCrawler, deps: DebugExamplesDe
       await removeFolder(folder);
     }
   }
+}
+
+/**
+ * Runs the command with `crawler`: `debugExamples`, with what `deps` replaces. Resolves with what the function resolves with, and with `'not-started'` when
+ * it rejects — as it does when the progress indicator or the save does —: the cause is shown as `Error: …`, for a command that rejected would tell the user
+ * nothing.
+ */
+export async function debugExamplesCommand(crawler: DebugCrawler, deps: DebugExamplesDeps = {}): Promise<DebugOutcome> {
+  try {
+    return await debugExamples(crawler, deps);
+  } catch (error) {
+    (deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message)))(`Error: ${causeOf(error)}`);
+    return 'not-started';
+  }
+}
+
+/**
+ * Registers the command. `crawler` is given so that a test can pass one that never reaches LeetCode. Disposing of what it returns removes the folder of the
+ * last session started at once (`removeDebugFolderNow`), as the extension is deactivated.
+ */
+export function registerDebugExamples(crawler: DebugCrawler): vscode.Disposable {
+  const folder = { dispose: removeDebugFolderNow };
+  return vscode.Disposable.from(vscode.commands.registerCommand('leetcode.debugExamples', () => debugExamplesCommand(crawler)), folder);
 }

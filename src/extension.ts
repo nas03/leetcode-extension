@@ -5,6 +5,7 @@ import { registerNewProblemFile } from './newFile';
 import { registerRefreshProblemList } from './refreshList';
 import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
 import { registerShowHints } from './showHints';
+import { registerDebugExamples } from './debugExamples';
 import { registerRunExamples } from './runExamples';
 import { createFetchStatusBarItem } from './statusBar';
 import { cacheTtlMinutesOf, LeetCodeCrawler, requestTimeoutSecondsOf } from './leetcodeCrawler';
@@ -103,6 +104,7 @@ export function activate(context: vscode.ExtensionContext) {
     // next (BACKLOG P1-6)
     useFavourites(context.globalState);
     context.subscriptions.push(registerRunExamples(crawler));
+    context.subscriptions.push(registerDebugExamples(crawler));
 
     // Disposed with the extension, as the commands are
     const fetchItem = createFetchStatusBarItem();
