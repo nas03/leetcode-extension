@@ -369,6 +369,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   change to the extension's behaviour.
 
 ### Changed
+- Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
+  request … and returned no data` (an HTTP error with a JSON body but no GraphQL errors) and `LeetCode did not return data, but
+  an error page or an empty body` now end with `Try again later.`
 - **An HTTP 429 without `Retry-After` waits longer**: five to ten seconds (jittered) before each of the two retries, instead of
   the half second to two seconds of the other retried failures, which keep that wait. At worst 20 seconds of waiting before the
   message `LeetCode is rate-limiting requests`.

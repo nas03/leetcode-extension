@@ -4118,7 +4118,7 @@ Since P1-3 one such spec is there, for a search typed with a difficulty prefix: 
 (`src/test/suite/pickProblem.test.ts`), on 1.148.0 and 1.74.0. Left for this item: the same for a search without the prefix, whose rows
 VS Code filters itself, and P0-9a's "Not verified".
 
-### [ ] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
+### [x] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** a wording that claims nothing: "Try again later." for both messages; specs and README Troubleshooting follow.
 **Why:** Found while doing P0-4d. Two messages in `src/leetcodeApi.ts` still say "This is usually temporary" without a capture
 to back it: "LeetCode refused the request … and returned no data" when the 4xx carries a JSON body without GraphQL `errors`
@@ -4129,6 +4129,10 @@ with an error page rests on that single capture, and a block page from LeetCode'
 advice starts with "Try again later", so it is safe either way.
 **Done when:** a human decides for each message — a capture that shows the answer goes away by waiting (the loop is offline:
 needs human), or a wording that claims nothing (e.g. "Try again later."); specs and README Troubleshooting follow.
+**Done:** this commit — `src/leetcodeApi.ts`'s two messages end with `Try again later.` (`TRY_LATER`, was "This is usually temporary —
+wait a minute, then try again."): the 4xx with a JSON body and no GraphQL `errors`, and `responseData`'s 2xx without data. The three specs
+that stated the old wording in `leetcodeApi.test.ts` were changed on purpose, under the decision; README's Troubleshooting row names
+`Try again later.` (2026-11-30)
 
 ### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave it: the rejection stays `network`, kept as `cause`; the spec says so. Closes with that sentence.
