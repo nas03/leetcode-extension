@@ -96,6 +96,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problems the search lists over a list of the README's own problems must be the numbers its row names, and the "8" of the
   features row and of Quick Start must find 8, 80, 81 and 82 first. The README already said what the search does. No change
   to the extension's behaviour.
+- `src/test/unit/readme.test.ts` checks the README's Troubleshooting table the other way round too: every `LeetCodeError` a source under
+  `src/` raises — read as TypeScript, so a string, a template, either branch of a conditional and a string constant — must carry a piece of
+  the table's first column. A new error message without its row failed no test until now. No change to the extension's behaviour.
 - Added `src/text/languages.ts`, the first slice of support for more than Python3 (BACKLOG P1-1): the languages a problem can be
   written in — LeetCode's slug of each, its VS Code languages, the extension of its files and the syntax of its comments — and
   the choice between them from the setting `leetcode.language` and the editor's language. Nothing uses it yet: no command writes

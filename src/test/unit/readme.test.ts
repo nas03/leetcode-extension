@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'fs';
 import { resolve, sep } from 'path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { ListedProblem, searchProblemList } from '../../search/local';
@@ -10,7 +11,8 @@ import { treeSnippet, twoSumQuestion } from './fixtures';
 // up to 1.0.4 it showed the 1.0.1 shortcut, an insert "at cursor position" where the code inserts at the top
 // of the file, and a hand-written demo with `-` bullets where the code emits `•`. So the README is read here
 // like the other specs read their config file, and held to what `package.json` declares, to the messages the
-// code raises, to the files under `src/`, to the text it builds and to what the search lists (INFRA-7).
+// code raises (each way: INFRA-8), to the files under `src/`, to the text it builds and to what the search
+// lists (INFRA-7).
 
 interface Manifest {
   engines: { vscode: string };
@@ -59,6 +61,138 @@ function troubleshootingPieces(): string[] {
     .map((match) => match[1].replace(/"…"|\(…\)/g, '').trim())
     .filter((piece) => piece !== '');
 }
+
+// The other way round (BACKLOG INFRA-8). The spec above asks the code for each piece the table names; nothing asked the
+// README for a message, so a new LeetCodeError without a row kept the gate green. So the sources are read here as
+// TypeScript, not as text: every `new LeetCodeError(…)` under `src/` that is not a spec, with the message its source types.
+
+/** A `LeetCodeError` a source raises: where, its kind, the argument of its message as it is typed (runs of whitespace made one
+ * space), the messages the argument can be as its source types them, and whether the spec cannot read all of them. */
+interface Raised {
+  file: string;
+  line: number;
+  kind: string;
+  argument: string;
+  messages: string[];
+  unreadable: boolean;
+}
+
+/** The message a literal is, as its source types it — a template keeps its `${…}` —; none for anything else. */
+function literal(node: ts.Expression, source: ts.SourceFile): string | undefined {
+  if (ts.isTemplateExpression(node)) {
+    return node.getText(source).slice(1, -1);
+  }
+  return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : undefined;
+}
+
+/**
+ * The expressions an argument ends in: itself; what parentheses hold; both branches of a conditional; what a constant of the
+ * module's top level is declared with — one declared inside a function is not followed. So a call or a concatenation ends in
+ * itself, which `literal` cannot read.
+ */
+function leavesOf(expression: ts.Expression, constants: Map<string, ts.Expression>): ts.Expression[] {
+  if (ts.isParenthesizedExpression(expression)) {
+    return leavesOf(expression.expression, constants);
+  }
+  if (ts.isConditionalExpression(expression)) {
+    return [...leavesOf(expression.whenTrue, constants), ...leavesOf(expression.whenFalse, constants)];
+  }
+  const declared = ts.isIdentifier(expression) ? constants.get(expression.text) : undefined;
+  return declared ? leavesOf(declared, constants) : [expression];
+}
+
+/** Every `LeetCodeError` a TypeScript source raises, in the order of its text. */
+function raisedIn(file: string, text: string): Raised[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  const constants = new Map<string, ts.Expression>();
+  const sites: { line: number; kind: string; node: ts.Expression }[] = [];
+  // The `const` statements of the module's top level
+  for (const statement of source.statements) {
+    if (ts.isVariableStatement(statement)) {
+      for (const { name, initializer } of statement.declarationList.declarations) {
+        if (ts.isIdentifier(name) && initializer) {
+          constants.set(name.text, initializer);
+        }
+      }
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    // The compiler sees to two arguments, a kind and a message
+    const [kind, message] = ts.isNewExpression(node) && node.expression.getText(source) === 'LeetCodeError' ? node.arguments ?? [] : [];
+    if (kind && message) {
+      sites.push({
+        line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+        kind: ts.isStringLiteral(kind) ? kind.text : kind.getText(source),
+        node: message,
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return sites.map((site) => {
+    const leaves = leavesOf(site.node, constants);
+    return {
+      file, line: site.line, kind: site.kind, argument: site.node.getText(source).replace(/\s+/g, ' ').trim(),
+      messages: leaves.flatMap((leaf) => literal(leaf, source) ?? []),
+      unreadable: leaves.some((leaf) => literal(leaf, source) === undefined),
+    };
+  });
+}
+
+/** Every TypeScript file under `src/` outside `src/test/`: the extension's sources, the specs left out. */
+const modules: string[] = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
+  .map((entry) => entry.split(sep).join('/'))
+  .filter((entry) => entry.endsWith('.ts') && !entry.startsWith('test/'))
+  .map((entry) => `src/${entry}`);
+
+/**
+ * The messages a source builds in a way the spec cannot read — a call, a concatenation —, each by the argument as it is typed, runs
+ * of whitespace made one space, and with a piece of its row of the Troubleshooting table. A name here that no source raises any more fails the spec, so the list
+ * cannot outlive its message.
+ */
+const NAMED_BY_HAND: Record<string, string> = {};
+
+describe('what a source raises', () => {
+  it('is read as TypeScript: a string, a template, either branch of a conditional and a top-level constant — nothing else', () => {
+    const source = [
+      "// new LeetCodeError('blocked', 'in a comment: not code')",
+      'const SAID = `LeetCode said: ${said}`;',
+      "const SHADOWED = 'declared at the top level';",
+      "throw new LeetCodeError('network', 'Could not reach LeetCode (unknown error).');",
+      'throw new LeetCodeError(\'network\', `Could not reach LeetCode.`);',
+      "throw new LeetCodeError('timeout', ('LeetCode did not answer in time.'));",
+      "return new LeetCodeError('graphql', SAID, { cause });",
+      "return new LeetCodeError('blocked', outage ? `LeetCode had a server error${http}.` : `LeetCode refused the request${http}.`, { cause: error });",
+      "return new LeetCodeError('blocked', outage ? `LeetCode had a server error${http}.` : messageOf(outage));",
+      "throw new LeetCodeError('blocked', said.join(' '));",
+      "function inFunction() { const SHADOWED = 'declared in a function'; return new LeetCodeError('blocked', SHADOWED); }",
+      "function inFunctionToo() { const MESSAGE = 'declared in a function'; return new LeetCodeError('blocked', MESSAGE); }",
+      "throw new Error('no LeetCodeError');",
+      'throw new LeetCodeError(',
+      "  'blocked',",
+      '  messageOf(',
+      '    outage),',
+      ');',
+    ].join('\n');
+    const raised = raisedIn('x.ts', source);
+
+    // Line, kind, messages and whether all of them were read — the lines of `source`, one-based; the file is left out
+    expect(raised.map(({ line, kind, messages, unreadable }) => [line, kind, messages, unreadable])).toEqual([
+      [4, 'network', ['Could not reach LeetCode (unknown error).'], false],
+      [5, 'network', ['Could not reach LeetCode.'], false],
+      [6, 'timeout', ['LeetCode did not answer in time.'], false],
+      [7, 'graphql', ['LeetCode said: ${said}'], false],
+      [8, 'blocked', ['LeetCode had a server error${http}.', 'LeetCode refused the request${http}.'], false],
+      [9, 'blocked', ['LeetCode had a server error${http}.'], true],
+      [10, 'blocked', [], true],
+      [11, 'blocked', ['declared at the top level'], false],
+      [12, 'blocked', [], true],
+      [14, 'blocked', [], true],
+    ]);
+    // The argument as typed is a name of `NAMED_BY_HAND`: its line breaks and indentation make it no other name
+    expect(raised[raised.length - 1].argument).toBe('messageOf( outage)');
+  });
+});
 
 // The search text of the README (BACKLOG INFRA-7). P0-9 and P0-10 changed what the search does — one kept list, searched
 // in memory — and no spec saw the README fall behind. Each input of "Search Examples" and the "8" the README shows
@@ -216,6 +350,26 @@ describe('README.md', () => {
     expect(pieces.length).toBeGreaterThan(10);
     for (const piece of pieces) {
       expect(sources.some((source) => source.includes(piece)), piece).toBe(true);
+    }
+  });
+
+  it('gives a row of its Troubleshooting table to every LeetCodeError the sources raise (BACKLOG INFRA-8)', () => {
+    const pieces = troubleshootingPieces();
+    const raised = modules.flatMap((file) => raisedIn(file, read(file)));
+    // A reader that read nothing would read nothing
+    expect(raised.length).toBeGreaterThan(0);
+
+    // A message as its source types it, a row when one of the table's pieces occurs in it
+    const withoutRow = raised.flatMap(({ file, line, kind, messages }) =>
+      messages.filter((message) => !pieces.some((piece) => message.includes(piece)))
+        .map((message) => `${file}:${line} (${kind}): ${message}`));
+    expect(withoutRow, 'no row of the Troubleshooting table names a piece of these messages').toEqual([]);
+
+    // What the spec cannot read is named by hand, with a piece of the table; the same argument at two sites is one name
+    const unreadable = [...new Set(raised.filter((raised) => raised.unreadable).map(({ argument }) => argument))].sort();
+    expect(unreadable, 'messages the spec cannot read: name the row of each in NAMED_BY_HAND').toEqual(Object.keys(NAMED_BY_HAND).sort());
+    for (const piece of Object.values(NAMED_BY_HAND)) {
+      expect(pieces, `NAMED_BY_HAND: ${piece}`).toContain(piece);
     }
   });
 

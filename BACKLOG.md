@@ -3074,6 +3074,21 @@ on its number changed in the README alone and in the code alone. "About 42 reque
 README does not state. One more text of that kind: the "8, 80, 81..." of the diagram of "How It Works" is held by nothing — INFRA-7's spec
 reads the features row and Quick Start alone.
 
+### [ ] INFRA-36 · The messages the commands show themselves are checked one way alone: a new one without its README row fails nothing `S`
+**Why:** Found while doing INFRA-8, whose Done when names `new LeetCodeError(` alone. The Troubleshooting table has rows for messages no
+`LeetCodeError` carries [read 2026-11-30]: `No active editor found` and `Could not insert the problem` (`noEditorMessage`,
+`editRejectedMessage` of `src/fetchAndInsert.ts`), `No folder to put the problem file in` and `This problem has no slug`
+(`NO_FOLDER_MESSAGE`, `NO_SLUG_MESSAGE` of `src/problemFile.ts`), `already exists: it was opened, not changed.`
+(`createProblemFile`), and those of the commands — a search's `Search error`, a link that is not found. Each is shown through a seam's
+`showErrorMessage` / `showInformationMessage` or thrown as a plain `Error`, and a new one without its row keeps the gate green, as a
+`LeetCodeError` did before INFRA-8.
+**Done when:** the spec of INFRA-8 reads these too: every argument of a `showErrorMessage` / `showWarningMessage` call under `src/` outside
+`src/test/`, and of a `new Error(` there, carries a piece of the table's first column, read by the reader INFRA-8 wrote (`messagesOf`), with
+`NAMED_BY_HAND` as the way out for what it cannot read. An information message is not asked for a row (`Successfully fetched problem` has
+none) — or it is, each one that has a row being held to it: decide and say which. Seen red on a new error message of `src/fetchAndInsert.ts`
+that has no row, and on a row of its own taken from the README. Decide there too whether a piece of another row may stand for a message: a
+`LeetCodeError` message that contains `Error:` or `the extension may need an update` passes by those rows today (INFRA-8).
+
 ### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows — needs human `S`
 **Why:** [executed 2026-11-30, macOS, Node 24.22.1, while doing INFRA-6] `npm ci` ended with `npm warn allow-scripts 2 packages have install scripts
 not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js)`, `fsevents@2.3.3 (install: (install scripts
@@ -3557,16 +3572,81 @@ INFRA-8 and INFRA-9 are stale.
 Follow-ups: INFRA-34, INFRA-35. Size: 204 raw lines — an `M` by rule 8's count, for an item sized `S`: 104 of them the spec, 80 this
 record and its two follow-ups.
 
-### [ ] INFRA-8 · Troubleshooting: no spec checks that a new error message gets its README row `S`
+### [x] INFRA-8 · Troubleshooting: no spec checks that a new error message gets its README row `S`
 **Why:** Review of P0-12b. `src/test/unit/readme.test.ts` checks one way: every message piece its Troubleshooting table names occurs in the
 code. A new `LeetCodeError` message without a README row keeps the gate green, although CLAUDE.md asks for the row in the same commit; today
 only a review sees it.
 **Done when:** a spec derives the messages from the sources — every `new LeetCodeError(` in `src/leetcodeApi.ts` and `src/leetcodeCrawler.ts`,
 the one whose message is a ternary included — and fails when one of them has no row in the table; a message without a row is seen red; CLAUDE.md's
 rule then says the spec checks both ways. Keep it simple enough that a message built by a helper cannot fail it for good.
-**Needs human (guardrail):** the infra line of `scripts/lanes.conf` does not list this item — it was added after the lanes
+**Needs human (guardrail) — stale, nothing is needed: the infra line of `scripts/lanes.conf` lists this item now. As filed:** the infra line of `scripts/lanes.conf` does not list this item — it was added after the lanes
 were assigned — so lane mode never selects it; `scripts/lanes.sh status` should report it as unassigned (read from that
 script, not run). Add `INFRA-8` there, and `INFRA-7` with it or once P0-9 and P0-10 are done.
+**Done:** this commit — the other way round is a spec's (2026-11-30). `src/test/unit/readme.test.ts` now reads the sources as TypeScript — parsed
+with the compiler, `typescript` being a devDependency already in the tree — and takes every `new LeetCodeError(…)` under `src/` outside
+`src/test/`: 20 today, 8 in `src/leetcodeApi.ts` and 12 in `src/leetcodeCrawler.ts`, 21 messages, the conditional at `leetcodeApi.ts:181` giving
+two. Each is the message its source types — a string, a template with its `${…}` as typed, either branch of a conditional, or the string a
+constant of the module's top level is declared with (`NO_PROBLEM_LIST`, `UNEXPECTED_LIST_SHAPE`) — and must carry a piece of the Troubleshooting table's
+first column: the pieces the spec of P0-12b already reads, with `"…"` and `(…)` removed; a row counts when one of its pieces occurs in the
+message. What the reader cannot read — a call, a concatenation, one branch of a conditional — neither fails for good nor slips through: it
+must be named in the spec's `NAMED_BY_HAND` (empty today) by its argument as typed (runs of whitespace made one space; the same argument at
+two sites is one name) and with a piece of the table. A reader that read nothing would pass the rest, so the spec also requires one site. Decisions: the modules are walked, not listed — the Done when names two files, and a third that raises
+is covered without anyone extending a list; the compiler is used because a pattern over text cannot tell a comment from code, nor find the end
+of a message that holds quotes, commas and parentheses, and it costs nothing measurable (`npm test`: 4.00 s before, 4.02 s after). CLAUDE.md's
+rule says the spec checks both ways, its README gotcha says what the other way is, and README says what the test reads.
+*Measured* [executed 2026-11-30, macOS] Green on the code as it is, as a spec of current behaviour is: every message has its row. Each mutation
+restored, and `git diff --stat` empty against the work staged before it. The first two bullets ran before the review, on the reader as it was then:
+- a new `throw new LeetCodeError('blocked', 'LeetCode sent a rainbow.')` in the crawler, `LeetCode had a server error` and `LeetCode did not
+  return the problem list` taken out of the README's rows, and a raise added to `src/daily.ts`, which raised none: one red spec, `expected
+  [ …(5) ] to deeply equal []`, naming `src/daily.ts:26 (blocked): From a module that raised none before.`, `src/leetcodeApi.ts:181 (blocked):
+  LeetCode had a server error${http}. Try again in a few minutes.` — one branch of the conditional —, `src/leetcodeCrawler.ts:158 (blocked):
+  LeetCode sent a rainbow.`, and `src/leetcodeCrawler.ts:242` and `:663` for the constant's text. The spec of P0-12b stayed green with the two
+  pieces gone from the README: it reads the other way.
+- `NAMED_BY_HAND` naming `inTime()` with `LeetCode did not answer in time` — the literal at `leetcodeApi.ts:187` replaced by that call —:
+  green while the site is unreadable; with `No such piece` for its piece `expected [ 'LeetCode has no problem', …(24) ] to include
+  'No such piece'`; with the literal restored and the entry kept `expected [] to deeply equal [ 'inTime()' ]`. `src/test/` left in the module
+  list: red on three messages of `src/test/unit/leetcodeApi.test.ts` (`what happened`, `slow down`). Those lines of the spec are the same now.
+- on the reader as the review left it, seven mutations in one run: the literal at `leetcodeApi.ts:187` replaced by `inTime()`, in the reader a
+  conditional not unwrapped and no constant read, and the two raises and the two README pieces of the bullet before — eight red. The new spec:
+  `expected [ …(2) ] to deeply equal []`, `src/daily.ts:26 (blocked): From a module that raised none before.` and
+  `src/leetcodeCrawler.ts:158 (blocked): LeetCode sent a rainbow.` — with no constant read, the constant's messages were not in the list —;
+  the reader's own spec: line 7 `[]` and not read for `SAID`; six specs of the timeout message, red of the mutation's own making (`inTime` is
+  undefined there).
+- the reader whole again: `expected [ …(3) ] to deeply equal []`, `src/leetcodeApi.ts:181 (blocked): LeetCode had a server error${http}. Try
+  again in a few minutes.` — one branch of the conditional —, `src/leetcodeCrawler.ts:241` and `:662` for the constant's text. The README
+  whole again: `messages the spec cannot read: … expected [ 'inTime()' ] to deeply equal []`. The reader matching no `LeetCodeError`:
+  `expected 0 to be greater than 0`, and its own spec `expected [] to deeply equal [...]`.
+- after the review: a conditional with one branch readable and one not, added to `src/daily.ts`, and the reader taking a constant from every
+  scope: `expected [ Array(1) ] to deeply equal []`, naming the conditional, and the reader's own spec red on its lines 11 and 12
+  (`declared in a function` for both). The same unreadable argument at two sites, named once in `NAMED_BY_HAND`: green; with the
+  de-duplication gone `expected [ 'messageOf(outage)', …(1) ] to deeply equal [ 'messageOf(outage)' ]`.
+The reader's spec was red on its first run for a miscount of mine — its lines are one-based — not for the reader.
+**Not verified:** nothing ran on Linux or Windows (the files are found with `readdirSync`, their paths cut to `/`); a `LeetCodeError` made through
+an alias or a subclass, or with fewer than two arguments — which the compiler refuses —, is not seen; a message that contains a piece of another
+row (`the extension may need an update`, `Error:`) passes by that row; a constant declared inside a function under the name of one of the
+module's top level is read as the top-level one.
+*For the lanes and the next integration:* from here a new `LeetCodeError` message, or a changed one whose row does not follow, turns `npm run
+check` red. Read against this spec, not run — the merge is not this lane's to make [read 2026-11-30]: lane core's `3c4c698` (P1-1c, committed
+while this ran, without this spec) raises three messages this tree does not have, and its two README rows give each a piece as typed. Python3's
+`no-snippet` is the message it was. For another language a conditional's branches end in `LeetCode offers it in no language this extension
+supports.` and `Set "leetcode.language" to one of those this extension supports: ${supported}.`; they start with `${head}`, a constant inside the
+function, which is left as typed — the rows name the endings, and `starter code on LeetCode` is in no branch as typed. And `"${language}" is not
+a language this extension supports. …`. So the integration should be green; a red one names the message. Lane features' pending `723387e` edits lines 48–50 of the spec (its `sources`), CLAUDE.md's line with the
+README's `python` blocks (256 before this commit) and README at six places, the Troubleshooting rows after 391 among them; this commit's hunks
+in those files are elsewhere. The note on `scripts/lanes.conf` above is marked stale where it stands.
+**Review:** one review in the foreground (loop-reviewer), APPROVE, no must-fix, six should-fix, five taken. Taken: a conditional with one branch
+the reader cannot read was neither checked nor named — such a site is named now, leaf by leaf; a constant was taken from any scope, the last
+declaration winning — the module's top level alone is read; `NAMED_BY_HAND` could fail for good on one argument at two sites and on a
+re-indented argument — one name for the same argument, runs of whitespace made one space; the reader's spec did not exercise parentheses nor a
+template without `${…}` — it does, with a constant of a function and an argument over lines; the note on `scripts/lanes.conf` is marked stale.
+Declined: a line in the Notes of lane core's P1-1c, another lane's item, which its next commit edits — CLAUDE.md's gotcha and this record say
+it, and the spec's failure names the file, the line and the message — P1-1c was committed meanwhile, `3c4c698`, with a row for each of its
+messages. Taken as wording: the guard was `> 10`, arbitrary (fewer sites would have
+turned it red), and is `> 0`; "under `src/`" in CLAUDE.md's rule, where the specs are left out; this record's list of `723387e`'s hunks. No
+second pass: the fixes are the mutations of the last bullet, and the gate ran again on the committed tree. Its follow-up on a message that
+passes by a piece of another row is under INFRA-36.
+Follow-ups: INFRA-36. Size: 262 raw lines — an `M` by rule 8's count, for an item sized `S`: 156 of them the spec, 84 this record and
+INFRA-36's text, 22 the three documents.
 
 ### [ ] INFRA-9 · Run the floor suite in CI, on Linux `S`
 **Why:** Found while doing P2-5. `npm run test:ext:floor` passed on VS Code 1.74.0 on macOS arm64 only, by hand; CI runs the
