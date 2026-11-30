@@ -320,6 +320,7 @@ leetcode-extension/
 │   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
+│   ├── showHints.ts            # What "LeetCode: Show Hints" does: a problem's hints asked for, then revealed one at a time in a list
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
@@ -331,6 +332,7 @@ leetcode-extension/
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
 │   ├── text/python.ts          # The docstring; docstringUrl, which reads the link of a problem back from it; the starter code with its class definitions uncommented
 │   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block and the calls
+│   ├── text/hints.ts           # The rows a hint becomes for a list, at most 50 characters each, and the slug in the address of a problem's page
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
