@@ -70,6 +70,42 @@
 				"key": "ctrl+alt+j ctrl+l",
 				"mac": "alt+cmd+j cmd+l",
 				"when": "editorTextFocus"
+			},
+			{
+				"command": "leetcode.fetchDailyProblem",
+				"key": "ctrl+alt+j ctrl+d",
+				"mac": "alt+cmd+j cmd+d",
+				"when": "!terminalFocus"
+			},
+			{
+				"command": "leetcode.newProblemFile",
+				"key": "ctrl+alt+j ctrl+n",
+				"mac": "alt+cmd+j cmd+n",
+				"when": "!terminalFocus"
+			},
+			{
+				"command": "leetcode.refreshProblemList",
+				"key": "ctrl+alt+j ctrl+r",
+				"mac": "alt+cmd+j cmd+r",
+				"when": "!terminalFocus"
+			},
+			{
+				"command": "leetcode.openProblemInBrowser",
+				"key": "ctrl+alt+j ctrl+o",
+				"mac": "alt+cmd+j cmd+o",
+				"when": "!terminalFocus"
+			},
+			{
+				"command": "leetcode.copyProblemLink",
+				"key": "ctrl+alt+j ctrl+c",
+				"mac": "alt+cmd+j cmd+c",
+				"when": "!terminalFocus"
+			},
+			{
+				"command": "leetcode.showHints",
+				"key": "ctrl+alt+j ctrl+i",
+				"mac": "alt+cmd+j cmd+i",
+				"when": "!terminalFocus"
 			}
 		],
 		"configuration": {

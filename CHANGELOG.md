@@ -5,10 +5,19 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Added
+- **A shortcut for every command**, each a chord that starts with the first pair of `Fetch LeetCode Problem`'s,
+  `Option+Cmd+J` (Mac) / `Ctrl+Alt+J` (Windows/Linux), and ends with a letter: `D` for `LeetCode: Fetch Daily Problem`, `N`
+  for `LeetCode: New Problem File`, `R` for `LeetCode: Refresh Problem List`, `O` for `LeetCode: Open Problem in Browser`,
+  `C` for `LeetCode: Copy Problem Link` and `I` for `LeetCode: Show Hints` — `Option+Cmd+J Cmd+D` / `Ctrl+Alt+J Ctrl+D` and
+  so on. `Fetch LeetCode Problem`'s stays `Option+Cmd+J Cmd+L` / `Ctrl+Alt+J Ctrl+L`, in a focused editor; the new ones work
+  wherever the focus is but in a terminal, which keeps the first pair for its shell. README's "Keyboard Shortcut" lists them
+  all. Measured on macOS with VS Code 1.148.0: the first pair starts every chord, and the chords of the daily command and of
+  `LeetCode: New Problem File` run them; the second keys of the other four were not pressed, and the Windows/Linux chords
+  were not measured.
 - **Command `LeetCode: Fetch Daily Problem`**: inserts the problem LeetCode features today — its description and starter
   code, in the language the setting `leetcode.language` and the active file choose, as `Fetch LeetCode Problem` does: a
   docstring and Python3's starter code by default — at the top of the active file, without a search. Run it from the
-  Command Palette; it has no default shortcut yet. It asks LeetCode which problem today's challenge is, then
+  Command Palette or with its shortcut (see below). It asks LeetCode which problem today's challenge is, then
   fetches that problem like a picked one, and reports a failure with the same messages as
   `Fetch LeetCode Problem`; a setting that names no language is reported the same way too, before LeetCode is asked.
   When LeetCode answers without a daily challenge, the message says so
@@ -52,11 +61,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   exists already is opened and left as it is, never overwritten; languages that share an extension (the four SQL dialects,
   Python3 and Pandas) share that file. It goes into the folder of the setting
   `leetcode.workspaceFolder`; with no folder (none open in VS Code and the setting not absolute) the command reports that and
-  does nothing. No file needs to be open, and nothing is inserted into an editor. It has no default shortcut.
+  does nothing. No file needs to be open, and nothing is inserted into an editor.
 - **Command `LeetCode: Refresh Problem List`**: downloads LeetCode's problem list again, whatever the list kept for 24 hours
   says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
   found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
-  was. No file needs to be open, and it has no default shortcut.
+  was. No file needs to be open.
 - **A difficulty filter in the search**: start what you type in the list of `Fetch LeetCode Problem` and
   `LeetCode: New Problem File` with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone —
   alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
@@ -65,15 +74,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
   LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
   LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
-  fetched last since the extension was loaded; with neither, the command says so. Neither has a default shortcut.
+  fetched last since the extension was loaded; with neither, the command says so.
 - **Command `LeetCode: Show Hints`**: asks LeetCode for the hints of the problem at hand — the problem named in the `URL:` line
   of the docstring at the top of the active file, or else the one fetched last since the extension was loaded — and reveals
   them one at a time in a list: the first hint when they arrive, the next on Enter, the newest on top; Enter on the last
   hint, Escape and the focus leaving close the list. With no problem at hand the command says so and asks LeetCode for
   nothing; a problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause.
   A hint is a spoiler, so nothing is asked for until the command runs, and the hints are not kept. No answer of LeetCode's to
-  the hints query is captured for the tests, so the field is not verified against LeetCode (BACKLOG P2-73). It has no default
-  shortcut.
+  the hints query is captured for the tests, so the field is not verified against LeetCode (BACKLOG P2-73).
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
