@@ -2,24 +2,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { htmlToText } from '../../text/html';
+import { exampleCases } from '../../text/exampleCases';
 import { exampleInputs } from '../../text/runnable';
 import { graphqlResponse, questionListFixture, twoSumQuestion } from './fixtures';
 // Captured from LeetCode and copied byte for byte into src/test/unit/responses/:
-//   live-two-sum.json, live-add-two-numbers.json (2026-11-30, HTTP 200): two descriptions — `content`, the only of the three fields a capture holds
-//   r07-details-paid-missing-ranges.json (2026-11-28, HTTP 200): a Premium-only problem's answer to the problem query, `content: null`. Read here
-//     as what `content` is in an answer to the examples query
+//   live-examples-two-sum.json, live-examples-add-two-numbers.json, live-examples-binary-tree-maximum-path-sum.json, live-examples-lru-cache.json,
+//     live-examples-meeting-rooms.json (2026-11-30, HTTP 200): answers to this very query — `exampleTestcases` one string, an argument per line;
+//     `metaData` a string, CRLF in two of them; all three fields null for the Premium-only Meeting Rooms
 //   r10-daily.json (2026-11-28, HTTP 400): LeetCode's refusal of a query that asked for a field it does not serve on that query. Read here
 //     as what a refusal of the examples' two fields would come back as
-import addTwoNumbersResponse from './responses/live-add-two-numbers.json';
+import addTwoNumbersResponse from './responses/live-examples-add-two-numbers.json';
 import dailyRefusedResponse from './responses/r10-daily.json';
-import paidOnlyResponse from './responses/r07-details-paid-missing-ranges.json';
-import twoSumResponse from './responses/live-two-sum.json';
+import lruCacheResponse from './responses/live-examples-lru-cache.json';
+import maxPathSumResponse from './responses/live-examples-binary-tree-maximum-path-sum.json';
+import meetingRoomsResponse from './responses/live-examples-meeting-rooms.json';
+import twoSumResponse from './responses/live-examples-two-sum.json';
 
-// BACKLOG P1-11b, the request of "LeetCode: Run Examples" (the command is P1-11f; nothing calls the request yet). The examples of a problem are
-// LeetCode's to give when the command runs: the description with its examples kept, `exampleTestcases` and `metaData`. The crawler asks for the
-// three in a request of their own and keeps nothing. No capture of an answer to this query is under src/test/ (P2-87): every answer below is
-// written to the shape the backlog names — `exampleTestcases` a list of strings, `metaData` a string —, except `content`, which is a captured
-// description wherever a spec reads the text it becomes.
+// BACKLOG P1-11b, the request of "LeetCode: Run Examples" (the command is P1-11f; nothing calls the request yet), and P2-95, the shape of its answer
+// as captured. The examples of a problem are LeetCode's to give when the command runs: the description with its examples kept, `exampleTestcases`
+// and `metaData`. The crawler asks for the three in a request of their own and keeps nothing. The answers below are LeetCode's as captured, but for
+// the shapes no capture holds (an empty text of test cases, the refusals of an unexpected shape) and a short description where no spec reads it.
 
 /** One request as the crawler sent it. */
 interface Request {
@@ -27,18 +29,17 @@ interface Request {
   variables: Record<string, unknown>;
 }
 
+/** Two Sum's answer to the examples query, as captured: `exampleTestcases` is one text, `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`. */
+const twoSumExamples = twoSumResponse.data.question;
+
+/** Two Sum's `metaData` as captured: the text of a JSON object, which the crawler does not read. */
+const twoSumMetaData = twoSumExamples.metaData;
+
 /**
- * Two Sum's `exampleTestcases` as LeetCode is remembered to serve it (P2-87): one text per parameter, the value of each example on a line of
- * its own. Two texts have two orders, and each is some sort's: this one is neither the ascending order by code unit nor by length, so a crawler that
- * sorts hands back another list. One that sorts descending is caught by the three texts of "hands the test cases back" below.
+ * Two Sum's test cases as the crawler hands them over: the lines of the captured text, written out here so that a crawler that reads the text otherwise
+ * hands back another list. They are in an order that no sort gives back (see "hands the test cases back" below).
  */
-const twoSumTestcases = ['[2,7,11,15]\n[3,2,4]\n[3,3]', '9\n6\n6'];
-
-/** Two Sum's `metaData` as LeetCode is remembered to serve it (P2-87): the text of a JSON object, which the crawler does not read. */
-const twoSumMetaData = '{"name":"twoSum","params":[{"name":"nums","type":"List<Integer>"},{"name":"target","type":"integer"}],"return":{"type":"List<Integer>"}}';
-
-/** The question of an answer to the examples query for Two Sum: its description as captured, the other two fields as remembered. */
-const twoSumExamples = { content: twoSumResponse.data.question.content, exampleTestcases: twoSumTestcases, metaData: twoSumMetaData };
+const twoSumTestcases = ['[2,7,11,15]', '9', '[3,2,4]', '6', '[3,3]', '6'];
 
 /** A description short enough to read, for answers whose text no spec reads. */
 const shortContent = '<p>Given an array of integers <code>nums</code>, return the indices of the two numbers that add up to <code>target</code>.</p>';
@@ -46,8 +47,8 @@ const shortContent = '<p>Given an array of integers <code>nums</code>, return th
 /** The body of an answer to the examples query, with `question` as given — what a transport resolves with. */
 const examplesAnswer = (question: unknown): unknown => graphqlResponse({ question }).data;
 
-/** A transport that records its requests in `requests` and answers each with `body`, a response body. */
-function leetCode(requests: Request[], body: unknown = examplesAnswer(twoSumExamples)): Transport {
+/** A transport that records its requests in `requests` and answers each with `body`, a response body: Two Sum's captured answer by default. */
+function leetCode(requests: Request[], body: unknown = twoSumResponse): Transport {
   return async (query, variables) => {
     requests.push({ query, variables });
     return body;
@@ -109,33 +110,61 @@ describe('fetchExamples', () => {
     ]);
   });
 
-  it("resolves with the description as text, its examples kept, and LeetCode's test cases and `metaData` as LeetCode sent them", async () => {
-    // The fixture's order is neither the ascending order by code unit nor by length, so an answer the crawler sorted is not this one
-    expect([...twoSumTestcases].sort()).not.toEqual(twoSumTestcases);
-    expect([...twoSumTestcases].sort((a, b) => a.length - b.length)).not.toEqual(twoSumTestcases);
+  it("resolves with the description as text, its examples kept, LeetCode's test cases line by line and `metaData` as LeetCode sent it", async () => {
+    // The capture's claim: one text, an argument per line
+    expect(twoSumExamples.exampleTestcases).toBe('[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6');
 
     expect(await new LeetCodeCrawler({ transport: leetCode([]) }).fetchExamples('two-sum')).toEqual({
-      description: htmlToText(twoSumResponse.data.question.content, { keepExamples: true }),
+      description: htmlToText(twoSumExamples.content, { keepExamples: true }),
       testcases: twoSumTestcases,
       metaData: twoSumMetaData,
     });
   });
 
-  // Two texts have two orders, and each is some sort's. Three, written for this spec in the shape remembered for a problem of three parameters, are in an order
-  // that no sort gives back — by code unit or by length, ascending or descending, nor the reverse —, so a crawler that sorts by any of them hands back another list
+  // Add Two Numbers' `metaData` has CRLF line endings, as captured: handed over as it is — `exampleCases` reads it as JSON, which takes both
+  it('hands `metaData` over as LeetCode sent it, its CRLF line endings kept', async () => {
+    const { metaData } = addTwoNumbersResponse.data.question;
+    expect(metaData).toContain('\r\n');
+
+    const resolved = await new LeetCodeCrawler({ transport: leetCode([], addTwoNumbersResponse) }).fetchExamples('add-two-numbers');
+
+    expect(resolved.metaData).toBe(metaData);
+    expect(resolved.testcases).toEqual(['[2,4,3]', '[5,6,4]', '[0]', '[0]', '[9,9,9,9,9,9,9]', '[9,9,9,9]']);
+  });
+
+  // The lines of Two Sum's captured text are in an order that no sort gives back — by code unit or by length, ascending or descending, nor the reverse —, so a
+  // crawler that sorts by any of them hands back another list
   it("hands the test cases back in LeetCode's order, which no sort gives back", async () => {
-    const testcases = ['[3,4,5,6]\n[3,5,10,6,9]\n[2,3,4]', '[1,2,3,3]\n[1,2,3,4,6]\n[1,1,1]', '[50,10,40,70]\n[20,20,100,70,60]'];
-    // The fixture's claim: 30, 29 and 31 characters, and `[3`, `[1` and `[5` first
-    expect(testcases.map(testcase => testcase.length)).toEqual([30, 29, 31]);
-    const ascending = [(a: string, b: string) => (a < b ? -1 : 1), (a: string, b: string) => a.length - b.length];
+    const ascending = [(a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0), (a: string, b: string) => a.length - b.length];
     for (const order of ascending) {
-      expect([...testcases].sort(order)).not.toEqual(testcases);
-      expect([...testcases].sort(order).reverse()).not.toEqual(testcases);
+      expect([...twoSumTestcases].sort(order)).not.toEqual(twoSumTestcases);
+      expect([...twoSumTestcases].sort(order).reverse()).not.toEqual(twoSumTestcases);
     }
 
-    const resolved = await new LeetCodeCrawler({ transport: leetCode([], examplesAnswer({ content: shortContent, exampleTestcases: testcases, metaData: '{}' })) }).fetchExamples('pascals-triangle');
+    const resolved = await new LeetCodeCrawler({ transport: leetCode([]) }).fetchExamples('two-sum');
 
-    expect(resolved.testcases).toEqual(testcases);
+    expect(resolved.testcases).toEqual(twoSumTestcases);
+  });
+
+  // BACKLOG P2-95: what the crawler hands over is what `exampleCases` (P1-11c) reads — every captured problem that is no design problem gives one record per
+  // example, and the design problem is refused by its own reason, not by the shape of its test cases
+  it.each([
+    ['two-sum', twoSumResponse, 3],
+    ['add-two-numbers', addTwoNumbersResponse, 3],
+    ['binary-tree-maximum-path-sum', maxPathSumResponse, 2],
+  ])('hands `exampleCases` the captured %s in the shape it reads', async (slug, body, count) => {
+    const resolved = await new LeetCodeCrawler({ transport: leetCode([], body) }).fetchExamples(slug);
+
+    const cases = exampleCases(resolved);
+    expect(cases.kind).toBe('cases');
+    expect(cases.kind === 'cases' ? cases.examples.length : 0).toBe(count);
+  });
+
+  it('hands `exampleCases` the captured design problem, which it refuses as one', async () => {
+    const resolved = await new LeetCodeCrawler({ transport: leetCode([], lruCacheResponse) }).fetchExamples('lru-cache');
+
+    expect(resolved.testcases).toHaveLength(2);
+    expect(exampleCases(resolved)).toEqual({ kind: 'refused', reason: 'design' });
   });
 
   it('keeps the examples in the description whatever the reader of `leetcode.keepExamples` says', async () => {
@@ -144,15 +173,15 @@ describe('fetchExamples', () => {
     const content = addTwoNumbersResponse.data.question.content;
     expect(exampleInputs(htmlToText(content))).toEqual([]);
 
-    const resolved = await new LeetCodeCrawler({ transport: leetCode([], examplesAnswer({ content, exampleTestcases: [], metaData: '{}' })), keepExamples: () => false }).fetchExamples('add-two-numbers');
+    const resolved = await new LeetCodeCrawler({ transport: leetCode([], addTwoNumbersResponse), keepExamples: () => false }).fetchExamples('add-two-numbers');
 
     expect(exampleInputs(resolved.description)).toEqual(['l1 = [2,4,3], l2 = [5,6,4]', 'l1 = [0], l2 = [0]', 'l1 = [9,9,9,9,9,9,9], l2 = [9,9,9,9]']);
   });
 
-  // What a problem without examples comes back with — an empty list or null — is not captured (P2-87). An empty list is a list of strings,
-  // and BACKLOG P1-11c refuses a problem with no example by a reason of its own
-  it('resolves with an empty list of test cases for a problem LeetCode lists none for', async () => {
-    const resolved = await new LeetCodeCrawler({ transport: leetCode([], examplesAnswer({ content: shortContent, exampleTestcases: [], metaData: '{}' })) }).fetchExamples('two-sum');
+  // What a problem without examples comes back with is not captured. An empty text holds no line, and BACKLOG P1-11c refuses a problem with no example by a
+  // reason of its own
+  it('resolves with an empty list of test cases for an empty text of them', async () => {
+    const resolved = await new LeetCodeCrawler({ transport: leetCode([], examplesAnswer({ content: shortContent, exampleTestcases: '', metaData: '{}' })) }).fetchExamples('two-sum');
 
     expect(resolved.testcases).toEqual([]);
   });
@@ -165,35 +194,38 @@ describe('fetchExamples', () => {
     });
   });
 
-  // [captured, the problem query] A Premium-only problem's answer holds `content: null`, and `codeSnippets: null` with it. What the other two fields
-  // hold in an answer to the examples query is not captured (P2-87): the kind of the error is this one whatever they hold. (`fetchProblem` reads
-  // the whole shape first: there a `title` that is no string is `blocked`, Premium-only or not)
-  it.each([
-    ['the other two fields null, as the captured answer holds `codeSnippets`', { exampleTestcases: null, metaData: null }],
-    ['no other field', {}],
-    ['the other two fields as for any other problem', { exampleTestcases: twoSumTestcases, metaData: twoSumMetaData }],
-  ])('reports a Premium-only problem by its slug: %s', async (_, fields) => {
-    const transport = leetCode([], examplesAnswer({ content: paidOnlyResponse.data.question.content, ...fields }));
+  it('the capture of a Premium-only problem holds all three fields null', () => {
+    expect(meetingRoomsResponse.data.question).toEqual({ content: null, exampleTestcases: null, metaData: null });
+  });
 
-    await expect(new LeetCodeCrawler({ transport }).fetchExamples('missing-ranges')).rejects.toMatchObject({
+  // [captured] A Premium-only problem's answer to this query holds all three fields null (`live-examples-meeting-rooms.json`). The kind of the error is this
+  // one whatever the other two hold. (`fetchProblem` reads the whole shape first: there a `title` that is no string is `blocked`, Premium-only or not)
+  it.each([
+    ['the captured answer, all three fields null', meetingRoomsResponse],
+    ['no other field', examplesAnswer({ content: null })],
+    ['the other two fields as for any other problem', examplesAnswer({ content: null, exampleTestcases: twoSumExamples.exampleTestcases, metaData: twoSumMetaData })],
+  ])('reports a Premium-only problem by its slug: %s', async (_, body) => {
+    await expect(new LeetCodeCrawler({ transport: leetCode([], body) }).fetchExamples('meeting-rooms')).rejects.toMatchObject({
       name: 'LeetCodeError',
       kind: 'paid-only',
-      message: '"missing-ranges" is a LeetCode Premium problem: its examples are only available to subscribers.',
+      message: '"meeting-rooms" is a LeetCode Premium problem: its examples are only available to subscribers.',
     });
   });
 
   // Reading such an answer would crash, or hand a runner a test case that is not text
   it.each([
     ['a question that is not an object', 'two-sum'],
-    ['a question without `content`', { exampleTestcases: twoSumTestcases, metaData: twoSumMetaData }],
-    ['`content` a number', { content: 1, exampleTestcases: twoSumTestcases, metaData: twoSumMetaData }],
+    ['a question without `content`', { exampleTestcases: twoSumExamples.exampleTestcases, metaData: twoSumMetaData }],
+    ['`content` a number', { content: 1, exampleTestcases: twoSumExamples.exampleTestcases, metaData: twoSumMetaData }],
     ['a question without `exampleTestcases`', { content: shortContent, metaData: twoSumMetaData }],
     ['`exampleTestcases` null', { content: shortContent, exampleTestcases: null, metaData: twoSumMetaData }],
-    ['`exampleTestcases` a string', { content: shortContent, exampleTestcases: '[2,7,11,15]', metaData: twoSumMetaData }],
-    ['a test case that is not a string', { content: shortContent, exampleTestcases: ['[2,7,11,15]', 9], metaData: twoSumMetaData }],
-    ['a question without `metaData`', { content: shortContent, exampleTestcases: twoSumTestcases }],
-    ['`metaData` null', { content: shortContent, exampleTestcases: twoSumTestcases, metaData: null }],
-    ['`metaData` an object, not the text of one', { content: shortContent, exampleTestcases: twoSumTestcases, metaData: { name: 'twoSum' } }],
+    // No answer captured holds a list (P2-95): the shape P1-11b had remembered, one text per parameter, and a list of the lines
+    ['`exampleTestcases` a list of texts, one per parameter', { content: shortContent, exampleTestcases: ['[2,7,11,15]\n[3,2,4]\n[3,3]', '9\n6\n6'], metaData: twoSumMetaData }],
+    ['`exampleTestcases` a list of its lines', { content: shortContent, exampleTestcases: twoSumTestcases, metaData: twoSumMetaData }],
+    ['`exampleTestcases` a number', { content: shortContent, exampleTestcases: 9, metaData: twoSumMetaData }],
+    ['a question without `metaData`', { content: shortContent, exampleTestcases: twoSumExamples.exampleTestcases }],
+    ['`metaData` null', { content: shortContent, exampleTestcases: twoSumExamples.exampleTestcases, metaData: null }],
+    ['`metaData` an object, not the text of one', { content: shortContent, exampleTestcases: twoSumExamples.exampleTestcases, metaData: { name: 'twoSum' } }],
     // A body without `data` at all never gets here: `responseData` refuses it with a `blocked` error of its own
     ['a `data` without `question`', undefined],
   ])('rejects with a typed "blocked" error for an unexpected shape: %s', async (_, question) => {

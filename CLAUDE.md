@@ -134,7 +134,9 @@ src/text/literal.ts      Literal: a value as LeetCode writes it in an example �
                         writes it (pure; P1-11a; nothing uses it yet — the script of "LeetCode: Run Examples" is written from it, P1-11c, P1-11d)
 src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves with, read into one record per example — the method, each argument as a
                         Python expression by its type in `metaData` (`list_node([…])`, `tree_node([…])` for a node), what it returns, the expected
-                        output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by nothing yet)
+                        output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript)
+src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the runner — imports the file as `leetcode_solution`, the node helpers,
+                        PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d; used by nothing yet, P1-11e)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies

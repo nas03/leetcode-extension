@@ -51,7 +51,10 @@ export interface LeetCodeProblemInfo {
 export interface LeetCodeExamples {
   /** The description as `htmlToText` writes it with its examples kept: its `Output:` lines state what the solution returns for an example. */
   description: string;
-  /** LeetCode's `exampleTestcases` as LeetCode sent them: one text per parameter, the value of each example on a line of its own (P2-87). */
+  /**
+   * LeetCode's `exampleTestcases`, line by line: LeetCode sends one text, the value of one argument on each line, the arguments of an example in the order of
+   * the parameters and the examples one after another (`live-examples-two-sum.json`: `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`; BACKLOG P2-95).
+   */
   testcases: string[];
   /** LeetCode's `metaData` as LeetCode sent it: the text of a JSON object. Unread here. */
   metaData: string;
@@ -788,13 +791,14 @@ export class LeetCodeCrawler {
    * (`leetcode.keepExamples` is off), and a file opened after a restart names its problem by its `URL:` line alone. They are not asked
    * for with the problem: every captured answer to the problem query, and every fixture written by hand, answers that query as it is, so
    * two fields more would make each an answer of an unexpected shape — and a field LeetCode does not serve fails this request alone, as
-   * with the hints. Resolves with the description as text, its examples kept whatever `leetcode.keepExamples` says, and LeetCode's test
-   * cases and `metaData` as LeetCode sent them. Nothing is kept: every call asks LeetCode, and the problem `lastFetchedProblem()` hands
-   * out is left as it was. No command calls it before BACKLOG P1-11e.
+   * with the hints. Resolves with the description as text, its examples kept whatever `leetcode.keepExamples` says, LeetCode's test
+   * cases — one text, an argument per line — as its lines, and `metaData` as LeetCode sent it. Nothing is kept: every call asks
+   * LeetCode, and the problem `lastFetchedProblem()` hands out is left as it was. No command calls it before BACKLOG P1-11e.
    * @param titleSlug LeetCode's own slug of the problem
    * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an answer without the
    *   problem (not-found), one whose `content` is null (paid-only: LeetCode serves the description of Premium-only problems to
-   *   subscribers) and one of another shape (blocked)
+   *   subscribers, and `exampleTestcases` and `metaData` are null with it) and one of another shape — `exampleTestcases` a list among
+   *   them (blocked)
    */
   async fetchExamples(titleSlug: string): Promise<LeetCodeExamples> {
     const query = `
@@ -815,18 +819,19 @@ export class LeetCodeCrawler {
     // Read as unknown: only `T` of the request says what the answer is. Reading on would crash, or hand a runner a test case that is not text
     const fields: Record<string, unknown> = typeof question === 'object' ? question as Record<string, unknown> : {};
     const { content, exampleTestcases, metaData } = fields;
-    // Before the other two fields are read, and apart from them: what those hold for a Premium-only problem is not captured (P2-87), so
-    // no shape of theirs decides the kind of this error
+    // Before the other two fields are read, and apart from them: for a Premium-only problem they are null too (`live-examples-meeting-rooms.json`),
+    // and no shape of theirs decides the kind of this error
     if (content === null) {
       // LeetCode serves the description of Premium-only problems to subscribers only, its examples with it
       throw new LeetCodeError('paid-only', `"${titleSlug}" is a LeetCode Premium problem: its examples are only available to subscribers.`);
     }
-    if (typeof content !== 'string'
-      || !Array.isArray(exampleTestcases) || !exampleTestcases.every(testcase => typeof testcase === 'string')
-      || typeof metaData !== 'string') {
+    // `exampleTestcases` is one text (P2-95): a list is no answer captured, and is refused as any other shape
+    if (typeof content !== 'string' || typeof exampleTestcases !== 'string' || typeof metaData !== 'string') {
       throw new LeetCodeError('blocked', `LeetCode's answer about the examples of "${titleSlug}" has an unexpected shape — the extension may need an update.`);
     }
-    return { description: htmlToText(content, { keepExamples: true }), testcases: exampleTestcases, metaData };
+    // An empty text is no line: no test case at all, which `exampleCases` refuses by a reason of its own
+    const testcases = exampleTestcases === '' ? [] : exampleTestcases.split('\n');
+    return { description: htmlToText(content, { keepExamples: true }), testcases, metaData };
   }
 }
 

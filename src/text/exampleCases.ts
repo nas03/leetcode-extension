@@ -10,7 +10,7 @@ export interface ExamplesSource {
   readonly description: string;
   /**
    * LeetCode's test cases: each line of each text is the value of one argument, those of an example following the last's. LeetCode sends them as one text
-   * (`live-examples-two-sum.json`: `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`), which the crawler does not take yet (P2-95)
+   * (`live-examples-two-sum.json`: `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`), which the crawler hands over line by line (P2-95)
    */
   readonly testcases: readonly string[];
   /** LeetCode's `metaData`: the text of a JSON object */

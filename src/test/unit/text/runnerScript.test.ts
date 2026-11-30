@@ -1,0 +1,280 @@
+import { describe, expect, it } from 'vitest';
+import { htmlToText } from '../../../text/html';
+import { exampleCases } from '../../../text/exampleCases';
+import { RunnableCases, runnerScript, SOLUTION_MODULE } from '../../../text/runnerScript';
+import addTwoNumbers from '../responses/live-examples-add-two-numbers.json';
+import maxPathSum from '../responses/live-examples-binary-tree-maximum-path-sum.json';
+import twoSum from '../responses/live-examples-two-sum.json';
+
+// BACKLOG P1-11d: the script of the runner of "LeetCode: Run Examples". Its Python is pinned by its text: the unit specs run no Python (P1-11e's suite starts a
+// real one). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query),
+// their test cases line by line as the crawler hands them over (P2-95).
+
+/** The examples `exampleCases` reads from a captured answer to `fetchExamples`' query, which must be runnable. */
+function captured(capture: { data: { question: { content: string; exampleTestcases: string; metaData: string } } }): RunnableCases {
+  const { content, exampleTestcases, metaData } = capture.data.question;
+  const cases = exampleCases({ description: htmlToText(content, { keepExamples: true }), testcases: exampleTestcases.split('\n'), metaData });
+  if (cases.kind !== 'cases') {
+    throw new Error(`not runnable: ${cases.reason}`);
+  }
+  return cases;
+}
+
+/** The lines of `text` from the one that is `first` to the one that is `last`, both included: a block of the script. */
+function block(text: string, first: string, last: string): string {
+  const lines = text.split('\n');
+  const from = lines.indexOf(first);
+  const to = lines.indexOf(last, from);
+  expect(from, first).toBeGreaterThanOrEqual(0);
+  expect(to, last).toBeGreaterThan(from);
+  return lines.slice(from, to + 1).join('\n');
+}
+
+const twoSumScript = runnerScript(captured(twoSum), '/home/ada/leetcode/1.two-sum.py');
+
+describe('runnerScript', () => {
+  it("starts with the problem's own part: the path, the module name, the method, the helper of its return, and each example", () => {
+    expect(twoSumScript.split('\n').slice(0, 11)).toEqual([
+      '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+      '# Solution on each example of the problem, and reports PASS or FAIL for each to the file its first argument names, else to the error output.',
+      'SOLUTION_PATH = "/home/ada/leetcode/1.two-sum.py"',
+      'SOLUTION_MODULE = "leetcode_solution"',
+      'METHOD = "twoSum"',
+      'RETURNS = "as_returned"',
+      'EXAMPLES = [',
+      // Each example's arguments by name, built anew by a function at each call, and its expected output
+      '    (lambda: dict(nums=[2, 7, 11, 15], target=9), [0, 1]),',
+      '    (lambda: dict(nums=[3, 2, 4], target=6), [1, 2]),',
+      '    (lambda: dict(nums=[3, 3], target=6), [0, 1]),',
+      ']',
+    ]);
+  });
+
+  it('builds the arguments of a linked list and of a tree by their helpers, and turns the return back by its own', () => {
+    const addScript = runnerScript(captured(addTwoNumbers), '/s.py').split('\n');
+    expect(addScript.slice(5, 11)).toEqual([
+      'RETURNS = "list_node_values"',
+      'EXAMPLES = [',
+      '    (lambda: dict(l1=list_node([2, 4, 3]), l2=list_node([5, 6, 4])), [7, 0, 8]),',
+      '    (lambda: dict(l1=list_node([0]), l2=list_node([0])), [0]),',
+      '    (lambda: dict(l1=list_node([9, 9, 9, 9, 9, 9, 9]), l2=list_node([9, 9, 9, 9])), [8, 9, 9, 9, 0, 0, 0, 1]),',
+      ']',
+    ]);
+    const treeScript = runnerScript(captured(maxPathSum), '/s.py').split('\n');
+    expect(treeScript.slice(4, 10)).toEqual([
+      'METHOD = "maxPathSum"',
+      'RETURNS = "as_returned"',
+      'EXAMPLES = [',
+      '    (lambda: dict(root=tree_node([1, 2, 3])), 6),',
+      '    (lambda: dict(root=tree_node([-10, 9, 20, None, None, 15, 7])), 42),',
+      ']',
+    ]);
+    const tree: RunnableCases = { kind: 'cases', method: 'invertTree', returns: 'tree_node', examples: [{ arguments: [{ name: 'root', expression: 'tree_node([2, 1, 3])' }], expected: '[2, 3, 1]' }] };
+    expect(runnerScript(tree, '/s.py').split('\n')[5]).toBe('RETURNS = "tree_node_values"');
+  });
+
+  it('names a helper the script defines for each return type', () => {
+    for (const returns of ['value', 'list_node', 'tree_node'] as const) {
+      const script = runnerScript({ kind: 'cases', method: 'f', returns, examples: [] }, '/s.py');
+      const helper = /^RETURNS = "(\w+)"$/m.exec(script)?.[1];
+      expect(script.split('\n')).toContain(`def ${helper}(${returns === 'value' ? 'value' : returns === 'list_node' ? 'head' : 'root'}):`);
+    }
+  });
+
+  // The path as Python reads a string, whatever characters it holds: a quote, a backslash of a Windows path, a line break, a character beyond ASCII
+  it.each([
+    ['a path of plain characters', '/home/ada/leetcode/1.two-sum.py', '"/home/ada/leetcode/1.two-sum.py"'],
+    ['a Windows path', 'C:\\Users\\ada\\1.two-sum.py', '"C:\\\\Users\\\\ada\\\\1.two-sum.py"'],
+    ['a quote', '/home/ada/"quoted"/s.py', '"/home/ada/\\"quoted\\"/s.py"'],
+    ['a line break', '/home/ada/a\nb/s.py', '"/home/ada/a\\nb/s.py"'],
+    ['a character beyond ASCII', '/home/ada/bài tập/s.py', '"/home/ada/bài tập/s.py"'],
+  ])('writes the path of the file as Python writes a string: %s', (_, path, written) => {
+    const lines = runnerScript(captured(twoSum), path).split('\n');
+    expect(lines[2]).toBe(`SOLUTION_PATH = ${written}`);
+    // Nothing else of the script holds the path: it is read from that one name
+    expect(lines.filter(line => line.includes(written))).toHaveLength(1);
+  });
+
+  it('imports the file by its path under a module name of its own, so that a main block of the file runs nothing on import', () => {
+    expect(SOLUTION_MODULE).toBe('leetcode_solution');
+    expect(SOLUTION_MODULE).not.toBe('__main__');
+    expect(block(twoSumScript, 'def load():', '    return module')).toBe([
+      'def load():',
+      '    sys.path.insert(0, os.path.dirname(os.path.abspath(SOLUTION_PATH)))',
+      '    # A loader of its own: a file whose name does not end in .py is Python source too',
+      '    loader = importlib.machinery.SourceFileLoader(SOLUTION_MODULE, SOLUTION_PATH)',
+      '    spec = importlib.util.spec_from_file_location(SOLUTION_MODULE, SOLUTION_PATH, loader=loader)',
+      '    module = importlib.util.module_from_spec(spec)',
+      "    # The names LeetCode's starter uses without importing them: typing's (List, Optional) and the two node classes",
+      '    vars(module).update({name: getattr(typing, name) for name in typing.__all__})',
+      '    vars(module).update(ListNode=ListNode, TreeNode=TreeNode)',
+      "    # Registered before it runs, as importlib's recipe does: a dataclass of the file looks its module up there",
+      '    sys.modules[SOLUTION_MODULE] = module',
+      '    spec.loader.exec_module(module)',
+      '    return module',
+    ].join('\n'));
+  });
+
+  it("holds LeetCode's two node classes, the builders `exampleCases` writes, and the two that turn a node back into LeetCode's list", () => {
+    expect(block(twoSumScript, 'class ListNode:', '        self.next = next')).toBe([
+      'class ListNode:',
+      '    def __init__(self, val=0, next=None):',
+      '        self.val = val',
+      '        self.next = next',
+    ].join('\n'));
+    expect(block(twoSumScript, 'class TreeNode:', '        self.right = right')).toBe([
+      'class TreeNode:',
+      '    def __init__(self, val=0, left=None, right=None):',
+      '        self.val = val',
+      '        self.left = left',
+      '        self.right = right',
+    ].join('\n'));
+    expect(block(twoSumScript, 'def list_node(values):', '    return head')).toBe([
+      'def list_node(values):',
+      '    head = None',
+      '    for value in reversed(values):',
+      '        head = ListNode(value, head)',
+      '    return head',
+    ].join('\n'));
+    expect(block(twoSumScript, 'def tree_node(values):', '    return root')).toBe([
+      'def tree_node(values):',
+      '    if not values or values[0] is None:',
+      '        return None',
+      '    root = TreeNode(values[0])',
+      '    level = [root]',
+      '    index = 1',
+      '    while level and index < len(values):',
+      '        following = []',
+      '        for node in level:',
+      '            if index < len(values) and values[index] is not None:',
+      '                node.left = TreeNode(values[index])',
+      '                following.append(node.left)',
+      '            index += 1',
+      '            if index < len(values) and values[index] is not None:',
+      '                node.right = TreeNode(values[index])',
+      '                following.append(node.right)',
+      '            index += 1',
+      '        level = following',
+      '    return root',
+    ].join('\n'));
+    expect(block(twoSumScript, 'def list_node_values(head):', '    return values')).toBe([
+      'def list_node_values(head):',
+      '    values = []',
+      '    seen = set()',
+      '    while head is not None:',
+      '        if id(head) in seen:',
+      '            raise ValueError("the linked list returned has a cycle")',
+      '        seen.add(id(head))',
+      '        values.append(head.val)',
+      '        head = head.next',
+      '    return values',
+    ].join('\n'));
+    expect(block(twoSumScript, 'def tree_node_values(root):', '    return values')).toBe([
+      'def tree_node_values(root):',
+      '    values = []',
+      '    seen = set()',
+      '    queue = [root]',
+      '    for node in queue:',
+      '        if node is None:',
+      '            values.append(None)',
+      '            continue',
+      '        if id(node) in seen:',
+      '            raise ValueError("the tree returned has a cycle")',
+      '        seen.add(id(node))',
+      '        values.append(node.val)',
+      '        queue.append(node.left)',
+      '        queue.append(node.right)',
+      '    while values and values[-1] is None:',
+      '        values.pop()',
+      '    return values',
+    ].join('\n'));
+  });
+
+  // P1-11c's review: an output of a `double` is stated rounded (`2.00000`), so a float is compared as a number, with LeetCode's tolerance
+  it('compares a float as a number with a tolerance, a boolean with a boolean alone, and a list item by item', () => {
+    expect(block(twoSumScript, 'def same(got, expected):', '    return got == expected')).toBe([
+      'def same(got, expected):',
+      '    if isinstance(got, bool) or isinstance(expected, bool):',
+      '        return got is expected',
+      '    if isinstance(got, float) or isinstance(expected, float):',
+      '        return is_number(got) and is_number(expected) and math.isclose(got, expected, rel_tol=1e-5, abs_tol=1e-5)',
+      '    if isinstance(expected, list):',
+      '        return isinstance(got, (list, tuple)) and len(got) == len(expected) and all(same(g, e) for g, e in zip(got, expected))',
+      '    return got == expected',
+    ].join('\n'));
+  });
+
+  it('calls the method of a new Solution on each example by name, and writes a line for a pass, for a fail and for a method that raises, then the count', () => {
+    expect(block(twoSumScript, '    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):', '    return passed == len(EXAMPLES)')).toBe([
+      '    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):',
+      '        # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example\'s FAIL. And exit(): its SystemExit',
+      '        # would end the thread without a word',
+      '        try:',
+      '            got = globals()[RETURNS](getattr(solution(), METHOD)(**arguments()))',
+      '            if same(got, expected):',
+      '                line = f"PASS example {number}"',
+      '                passed += 1',
+      '            else:',
+      '                line = f"FAIL example {number}: got {as_text(got)}, expected {as_text(expected)}"',
+      // A method that raises, `exit()` among it: the last line of the traceback, and the next example runs
+      '        except (Exception, SystemExit) as error:',
+      '            line = f"FAIL example {number}: raised {last_line(error)}"',
+      '        report(line)',
+      '    report(f"{passed}/{len(EXAMPLES)} examples passed")',
+      '    return passed == len(EXAMPLES)',
+    ].join('\n'));
+    // The last line of a traceback: the exception's type and message (`ZeroDivisionError: division by zero`)
+    expect(twoSumScript).toContain('def last_line(error):\n    return traceback.format_exception_only(type(error), error)[-1].strip()\n');
+  });
+
+  it('reports a file that cannot be imported, or has no class Solution, and runs no example', () => {
+    expect(block(twoSumScript, 'def run(report):', '    passed = 0')).toBe([
+      'def run(report):',
+      '    try:',
+      '        module = load()',
+      '    except (Exception, SystemExit) as error:',
+      '        report(f"ERROR the file {SOLUTION_PATH} could not be imported: {last_line(error)}")',
+      '        return False',
+      '    solution = getattr(module, "Solution", None)',
+      '    if not isinstance(solution, type):',
+      '        report(f"ERROR the file {SOLUTION_PATH} has no class Solution")',
+      '        return False',
+      '    passed = 0',
+    ].join('\n'));
+  });
+
+  // What the user's code prints goes to the output: the report is not mixed with it
+  it('writes the report to the file the first argument names, else to the error output, in a thread with a large stack and a high recursion limit', () => {
+    expect(block(twoSumScript, 'def main():', '    main()')).toBe([
+      'def main():',
+      '    stream = open(sys.argv[1], "w", encoding="utf-8") if len(sys.argv) > 1 else sys.stderr',
+      '',
+      '    def report(line):',
+      '        stream.write(line + "\\n")',
+      '        stream.flush()',
+      '',
+      '    outcome = []',
+      '    sys.setrecursionlimit(100000)',
+      '    try:',
+      '        threading.stack_size(512 * 1024 * 1024)',
+      '    except (ValueError, RuntimeError):',
+      '        pass',
+      '    worker = threading.Thread(target=lambda: outcome.append(run(report)))',
+      '    worker.start()',
+      '    worker.join()',
+      '    sys.exit(0 if outcome == [True] else 1)',
+      '',
+      '',
+      'if __name__ == "__main__":',
+      '    main()',
+    ].join('\n'));
+    // Nothing of the script prints: every line of the report goes through `report`
+    expect(twoSumScript).not.toMatch(/\bprint\(/);
+  });
+
+  it('is indented by four spaces, with no tab, and ends with one line break', () => {
+    expect(twoSumScript).not.toContain('\t');
+    expect(twoSumScript.split('\n').every(line => /^(?: {4})*\S|^$/.test(line))).toBe(true);
+    expect(twoSumScript.endsWith('    main()\n')).toBe(true);
+  });
+});
