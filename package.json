@@ -58,6 +58,10 @@
 			{
 				"command": "leetcode.copyProblemLink",
 				"title": "LeetCode: Copy Problem Link"
+			},
+			{
+				"command": "leetcode.showHints",
+				"title": "LeetCode: Show Hints"
 			}
 		],
 		"keybindings": [

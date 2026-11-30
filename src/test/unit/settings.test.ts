@@ -19,11 +19,15 @@ import { AUTO, LANGUAGES } from '../../text/languages';
  * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
  * configuration, in `src/test/suite/extension.test.ts`.
  * Of the two commands that act on a problem's link (BACKLOG P1-10d), what the Command Palette runs: the contribution and
- * the registration.
+ * the registration. Of the command that shows a problem's hints (BACKLOG P1-10h) the same, and that it has no default shortcut.
  */
 
 interface Manifest {
-  contributes: { commands: { command: string; title: string }[]; configuration?: { title: string; properties: Record<string, unknown> } };
+  contributes: {
+    commands: { command: string; title: string }[];
+    keybindings?: { command: string }[];
+    configuration?: { title: string; properties: Record<string, unknown> };
+  };
 }
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
@@ -265,5 +269,24 @@ describe('the commands LeetCode: Open Problem in Browser and LeetCode: Copy Prob
     expect(manifest.contributes.commands.find(entry => entry.title === title)).toEqual({ command: id, title });
     expect(read('src/problemLink.ts')).toContain(`registerCommand('${id}', `);
     expect(read('src/extension.ts')).toMatch(new RegExp(`^ {4}context\\.subscriptions\\.push\\(${register}\\(crawler\\)\\);$`, 'm'));
+  });
+});
+
+// BACKLOG P1-10h. The command that shows a problem's hints. It runs inside VS Code (src/test/suite/showHints.test.ts), as
+// src/showHints.ts imports `vscode`, which no unit spec loads. What a unit spec can hold is what the Command Palette runs: the
+// contribution and the registration, which VS Code ties together outside the extension — as above for the commands of a link.
+describe('the command LeetCode: Show Hints', () => {
+  // Both matched as statements, so that a commented-out line cannot stand in for them. The command runs `showHintsCommand` with the
+  // one crawler `activate` made: it is what remembers the problem fetched last, and a crawler of its own would remember none
+  it('package.json contributes under the id src/showHints.ts registers, which the extension registers with its one crawler', () => {
+    expect(manifest.contributes.commands.find(entry => entry.title === 'LeetCode: Show Hints')).toEqual({ command: 'leetcode.showHints', title: 'LeetCode: Show Hints' });
+    expect(read('src/showHints.ts')).toMatch(/^ {2}return vscode\.commands\.registerCommand\('leetcode\.showHints', \(\) => showHintsCommand\(crawler\)\);$/m);
+    expect(read('src/extension.ts')).toMatch(/^ {4}context\.subscriptions\.push\(registerShowHints\(crawler\)\);$/m);
+  });
+
+  // Its chord is P1-13's to choose and to measure: the first key of a chord must be one VS Code binds to nothing (CLAUDE.md, Gotchas).
+  // A keybinding added here on its own would be pressed wherever the user types that key
+  it('contributes no keybinding', () => {
+    expect(manifest.contributes.keybindings?.filter(binding => binding.command === 'leetcode.showHints')).toEqual([]);
   });
 });

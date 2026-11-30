@@ -2781,7 +2781,7 @@ Size: raw 672 — code 142 (`src/showHints.ts`), specs 424 (`src/test/suite/show
 and this file 81 + 1: this record, P2-81, P2-82, P2-83, three lines in P1-10h and the checkbox. `M` is the label the split gave; past the ~400 of rule 8, by the spec alone — the Done when's
 own list, each clause with its spec — and by this record. Not split once built: the helpers serve every spec, and no clause could come out without weakening the Done when.
 
-### [ ] P1-10h · The command `LeetCode: Show Hints` and the docs `S`
+### [x] P1-10h · The command `LeetCode: Show Hints` and the docs `S`
 **Why:** Last slice (2026-11-30): the command in the Command Palette, and what the README and the CHANGELOG say of it.
 **Done when:**
 - `package.json` contributes `LeetCode: Show Hints`; `activate` registers it with the one crawler; `src/test/unit/settings.test.ts` pins the contribution and
@@ -2794,16 +2794,224 @@ own list, each clause with its spec — and by this record. Not split once built
 look is to say whether a list with no rows is right for a problem whose only hint is blank (P1-10g, decision 1), or the message of a problem without hints.
 A `withProgress` that rejects makes `showHints` reject: the registration is to report that, as an error message, and not leave it unhandled (P2-82).
 
-### [ ] P1-11 · Run examples locally (test runner) `M`
-**Why:** Users want to check a solution against the examples without leaving VS Code.
-The API's `exampleTestcases` (newline-separated inputs) and `metaData` (method name, param names/types) give inputs;
-expected outputs come from the content's `Output:` lines.
-**Done when:** command `LeetCode: Run Examples` (Python first) builds a temporary runner that imports the current file,
-instantiates `Solution`, calls the method from `metaData` with each example's parsed inputs, compares with the expected
-output, and prints PASS/FAIL with got/expected to an Output channel. Parsing of inputs/outputs (`[1,2]`, strings,
-`null`, nested lists) is a pure tested module; `ListNode`/`TreeNode` conversion helpers included and tested.
-The runner script is generated to `os.tmpdir()`, never written into the user's project. Python binary from the
-`python.defaultInterpreterPath` setting or `python3`. Needs P1-1 metadata plumbing only for Python.
+**Done:** this commit. As the Done when names: `package.json` contributes `LeetCode: Show Hints` (`leetcode.showHints`), with no keybinding, and `activate` registers it —
+`registerShowHints(crawler)`, `src/showHints.ts` — with the one crawler. README: a features row, a Usage section "Show Hints", and three rows of Troubleshooting — `No problem
+found to show hints for`, `No hints to show`, and `Error: ` naming the two messages of P1-10e —, under a summary that names the hints; the row of `LeetCode has no problem
+"…"`, whose advice is a search, points a user of this command to its own row. `sources` in `src/test/unit/readme.test.ts` gains `src/showHints.ts`. CHANGELOG: "Added", and
+the three bullets under "Development" that said nothing uses the hints code yet — and the one of P1-10c, that said so of `lastFetchedProblem()` —, name the command now.
+CLAUDE.md: the entry of the module, the data flow, the seam, and the list of the modules that raise the table's messages.
+Decisions: (1) The registration runs `showHintsCommand(crawler, deps)`, a function of its own behind the seam, and not a callback written inside `registerShowHints`: what
+the Notes ask for is its catch — `showHints` rejects when the progress indicator does, and the command then shows `Error: <cause>` and resolves with 0 —, and only a
+function a spec can call proves that. It is P2-82's second alternative: `showHints` keeps rejecting, and its JSDoc says so. (2) The registration is pinned whole, as one
+statement — `registerCommand('leetcode.showHints', () => showHintsCommand(crawler))` —, where the specs of the earlier commands hold the id alone: so a registration of the
+bare function, which reports no rejection, is red. (3) The new rows stand above the five of `LeetCode: New Problem File`, so the paragraph above the table, which speaks of
+"the last five rows", stays true. (4) The README states what the list is, in rows of at most 50 characters, and not what that is for: that a row is read in full is for a
+human to see (below). (5) Each of the three messages of P1-10g — the two of its own and `Error: ` — has a row that names the command, and the row of `Error: ` names both
+messages of P1-10e: of `LeetCode has no problem "…"`, the row above advises a search, and this command searches nothing.
+Specs: three unit — two in `settings.test.ts` (the contribution and the registration; no keybinding) and one in `readme.test.ts` (the features row, the section, the summary,
+a row naming the command for each of the three messages, the `Error: ` row naming both of P1-10e's) —, and three of the suite in `showHints.test.ts`: the id is among VS
+Code's commands once the extension is active; `showHintsCommand` is `showHints` with the `deps` it is given — the first hint revealed under the progress indicator, and 1
+revealed on Escape —; a `withProgress` that rejects is reported as `Error: The progress indicator is not available`, with no request, no list and 0 revealed.
+[executed] Red first on the sources of HEAD: the contribution spec, as the command was not contributed, and — the README edited, `sources` not yet — `names the error
+messages of its Troubleshooting table the way the code spells them`, on `No problem found to show hints for`. Red by mutants, each reverted (`git diff --stat` empty after
+each; the change staged first): `activate` without the push → 1 unit and 1 suite (the id is not registered); the registration calling `showHints` → 1 unit; a keybinding
+for the command → 2 unit (the new spec, and the README's shortcut table); `showHintsCommand` without its catch → 1 suite; resolving with 0 always → 1 suite; in the README,
+the features row not naming the command, no `### Show Hints` heading, the summary without the hints, the no-problem row and the no-hints row not naming the command, the
+`Error: ` row without either message → 1 unit each.
+`npm run check` exit 0 (960/960; 957 before). `npm run test:ext` on VS Code 1.148.0: 123 passing and 1 pending, exit 0; `npm run test:ext:floor` on 1.74.0: the same, and both again after the review's findings were taken. The
+pending spec is P1-10g's of the focus leaving, which skips itself in a window without the desktop's focus; before this change, in a run that had that focus, 121 passed and
+none was pending. `npx vsce ls --no-dependencies`: 22 files under `out/` and the five of the root, no test file, unchanged.
+**Not verified:** nothing was run against LeetCode (P2-73). No spec runs the registered command itself through `executeCommand`: it would run the crawler of the real
+activation and show a real notification; what runs is read from the source, and `showHintsCommand` is run through the seam. That a row of 50 characters, the title and the
+placeholder are read in full, and whether a list with no rows is right for a problem whose only hint is blank: a human, in a real VS Code, as the Notes say. That Escape
+closes the list was read from VS Code's keybindings, not pressed (P1-10g). That a command which rejects tells the user nothing [read from memory of VS Code's sources, not
+measured]. That the progress indicator of VS Code's own never rejects (P2-82, Notes).
+**Review (loop-reviewer): APPROVE, no must-fix; its one should-fix is taken, and so is one of its four follow-ups.** Should-fix: the bullet of P1-10c under "Development"
+in the CHANGELOG still said that no command uses `lastFetchedProblem()` and `docstringUrl`; it names the three that do. Taken: the pointer in the row of `LeetCode has no
+problem "…"`. Filed, in the inbox: P2-82 is cut back to its two lines, and notes what message of VS Code's no row names; P2-70 names this command. It re-ran the four gates
+with the counts above, and held each sentence of the README and the CHANGELOG to the code.
+For the integrator: `autonomy` moved to `cb701ab` while this was built — INFRA-34a: the row of `841. Keys` in README's "Search Examples", an import and a spec at the end of
+`readme.test.ts`, INFRA-34 split and INFRA-39 in this file, a line of CLAUDE.md's Gotchas, a bullet of the CHANGELOG. Its hunks and this commit's touch the same five files and
+no same lines [read with `git diff -U0`; the merged tree was not run here].
+Size: raw 306 (263 added + 43 removed) — code 50 (42 + 8: `src/showHints.ts` 36 + 8, `src/extension.ts` 2, `package.json` 4), specs 115 (108 + 7: `src/test/unit/settings.test.ts` 25 + 2,
+`src/test/unit/readme.test.ts` 41 + 3, `src/test/suite/showHints.test.ts` 42 + 2), README.md 24 + 3, CHANGELOG.md 15 + 7, CLAUDE.md 14 + 7, and this file 60 + 11: the checkbox, this record,
+P2-70 and P2-82. `S` is the label the split gave: the code is under the ~100 CLAUDE.md gives an `S`, and the specs and the docs are past it.
+
+<!-- P1-11 was split in place on 2026-11-30 into ordered slices: 11a (the value of an example as LeetCode writes it, pure), 11b (the crawler's request for a -->
+<!-- problem's examples), 11c (each example as the runner takes it, pure), 11d (the script of the runner, pure), 11e (the function behind the command, on a seam) -->
+<!-- and 11f (the command and the docs). On paper as one item: a command, the process it starts, two pure modules and the docs, past 300 changed lines and eight files. -->
+<!-- The former item, `M`: -->
+<!-- **Why:** Users want to check a solution against the examples without leaving VS Code. -->
+<!-- The API's `exampleTestcases` (newline-separated inputs) and `metaData` (method name, param names/types) give inputs; -->
+<!-- expected outputs come from the content's `Output:` lines. -->
+<!-- **Done when:** command `LeetCode: Run Examples` (Python first) builds a temporary runner that imports the current file, -->
+<!-- instantiates `Solution`, calls the method from `metaData` with each example's parsed inputs, compares with the expected -->
+<!-- output, and prints PASS/FAIL with got/expected to an Output channel. Parsing of inputs/outputs (`[1,2]`, strings, -->
+<!-- `null`, nested lists) is a pure tested module; `ListNode`/`TreeNode` conversion helpers included and tested. -->
+<!-- The runner script is generated to `os.tmpdir()`, never written into the user's project. Python binary from the -->
+<!-- `python.defaultInterpreterPath` setting or `python3`. Needs P1-1 metadata plumbing only for Python. -->
+<!-- What no slice can verify here: no capture under src/test/unit/responses/ holds `exampleTestcases` or `metaData` (2026-11-30), and the loop has no Python to run -->
+<!-- what 11d writes. A human's, both (P2-87). -->
+
+### [x] P1-11a · The value of an example as LeetCode writes it, parsed and written as Python writes it `M`
+**Why:** First slice of the former P1-11. A runner can call a solution on an example only when the example's arguments and its expected output are values. LeetCode
+states each as a text — `[2,7,11,15]`, `"abcabcbb"`, `null`, `[1,null,2,3]`, `[["5","3","."],["6",".","."]]` — in a syntax Python reads as it is, but for `null`,
+`true` and `false`, the escapes of a string and the digits of a number. Reading it into a tree and writing it back as Python's text is pure, and every slice after
+this one builds on it: so it comes first, with nothing of the command.
+**Done when:**
+- `src/text/literal.ts`, pure (no I/O, no `vscode`): `parseLiteral(text)` reads the whole of `text` as one value — `null`, `true` or `false`; a number, kept by the
+  text LeetCode wrote it in; a string in double quotes, its escapes read as JSON reads them; a list of values between `[` and `]`, nested — at most 16 lists deep —,
+  a comma between two, spaces, tabs and line breaks around them — into a `Literal`, or `undefined` for anything else: nothing, a second value or text after the one,
+  a trailing or a missing comma, an integer with a leading zero, a string in single quotes, an escape JSON does not have, a list nested deeper.
+- `pythonLiteral(literal)` writes the same value as Python reads it: `None`, `True`, `False`; a number by its text; a string in double quotes, escaped as Python
+  escapes it — `\"`, `\\`, `\n`, `\t`, `\r`, `\b`, `\f`, a control character below a space by the four digits of its code, every other character as it is —; a list
+  as `[a, b]`.
+- Specs in `src/test/unit/text/literal.test.ts` state each form, each escape and each refusal; the values are LeetCode's where a capture under
+  `src/test/unit/responses/` states one, and else as remembered (P2-87).
+- Nothing uses the two yet (P1-11c). README's project structure lists the file; CHANGELOG "Development"; `npm run check`, `npm run test:ext` and
+  `npm run test:ext:floor` exit 0; `npx vsce ls --no-dependencies` lists `out/text/literal.js` and no test file.
+**Notes:** Decisions: a number is kept by its text because the solution is handed a float for `2.00000` and an integer for `2` (`x ** n` gives `1024.0` and
+`1024`), and because JavaScript loses the digits of an integer past 2^53. An integer with a leading zero is refused: Python refuses `01`, and `00`, which it takes, is
+refused as well, as `valueEnd` of `src/text/runnable.ts` refuses both. A string is written by `JSON.stringify`: every escape it writes is one Python reads to the same
+character, and only a line break cannot stand in a Python literal [read from Python's reference; not run]. The whitespace is JSON's four characters: a no-break space
+is none (`&nbsp;` is a space once the description is text, `htmlToText`). A string in single quotes is refused because the quotes are not LeetCode's: the description of
+Two Sum, as captured, states each example in paragraphs, its values in code spans, and `htmlToText` sets a code span in single quotes — `Output: '[0,1]'` —, which
+P1-11c takes off before it parses.
+
+**Done:** this commit — `src/text/literal.ts`, with `Literal`, `parseLiteral(text)` and `pythonLiteral(literal)`, pure, as the Done when says (2026-11-30).
+`parseLiteral` reads one value with a cursor and three sticky patterns — a word, `NUMBER`, `STRING` — and a list by recursion on itself; the whole of the text must be
+the value, the whitespace around it apart. `pythonLiteral` writes `None`, `True` or `False`, the number's text, `JSON.stringify` of the string, and a list as `[a, b]`.
+Decisions: (1) A string in single quotes is no literal: the quotes are `htmlToText`'s mark of a code span, seen in the description of Two Sum as captured, and not a
+syntax of LeetCode's. (2) Of the whitespace, JSON's four characters alone: a no-break space is refused. (3) A list nested more than 16 deep is no literal: the reader
+recurses on every level, and a deeper text would throw where the function promises `undefined`. (4) The reader of `src/text/runnable.ts` (`readInput`, `valueEnd`) is
+left as it is: it reads the pieces `name = value` of an `Input:` line and admits any escape, so the two differ on `\/` (P2-62, its Notes); whether to join them is not
+decided here. (5) The spec reads nine captured descriptions at every run, through a helper of its own: reading an `Output:` line is P1-11c's `exampleOutputs`, to
+which the helper gives way.
+Specs: 96 in `src/test/unit/text/literal.test.ts`. Of `parseLiteral`: 14 forms of one value; a number kept by its text, with the two claims about JavaScript asserted
+beside it; lists, nested and empty; a list nested 16 deep and not 17; whitespace; 7 rows of escapes and 2 of their boundaries — a surrogate pair, an escaped backslash
+before a `u` —, the shape of each fixture asserted; the `Output:` value of each of the 7 captured descriptions that state one (19 values, read from `live-*.json` at
+every run), each one literal once the quotes of a code span are off, and the output the 2 captured design problems state under a line `Output` (2 values, the floats
+`1.5` and `2.0` among them); 38 refusals. Of `pythonLiteral`: 9 values; 5 strings by what they hold; 7 from LeetCode's text to
+Python's; a string escape for escape. [executed] Red first on a missing module (`Cannot find module '../../../text/literal'`). The first run after the module was
+written failed 4: its string pattern lacked the escaped backslash (3 specs), and one expected text of the spec was mistyped; the next failed 1, a fixture of the spec
+with one backslash too many. Red by 20 mutants of the module, each reverted (`git diff --stat` empty for it after each): a number of any digits → 4 (the three integers
+with a leading zero, and `[1, 007]`); any escape in a string → 4 (the four strings with an escape JSON does not have); the end of the text not required → 12 (the 7 rows
+of text after a value or of a second one, and `01`, `00`, `-01`, `1]` and `[1]]`, which this rule alone refuses); no whitespace skipped → 3; every whitespace of
+JavaScript → 1 (the no-break space); the comma check deleted → 1 (`[1, 007]` alone: `[1 2]` was still refused, by the character the mutant skipped); commas optional →
+2 (`[1 2]`, `[1, 007]`); a trailing comma accepted → 1; the whitespace after a value of a list not skipped → 1; the empty list not read → 3; a number read as
+JavaScript's → 4 (the `2.0` of a design problem's output among them); written as JavaScript's → 2; `null` for `None` → 4 (three lists with a null in them, and the value
+alone); both booleans `True` → 1; `false` read as `true` → 1; a string written unescaped → 4 (the delete character, written as it is either way, is not among them);
+a list joined without the space → 6 (the two lists of the values table, and four of the seven rows from LeetCode's text); the escape of the slash not read → 2; an
+escape by a character's code not read → 3; no limit on the depth → 1. Predicted 3 and 7 where 4 and 12 came: two lists held a null uncounted, and five rows are refused by two rules.
+`npm run check` exit 0 (1056/1056; 960 before). `npm run test:ext` on VS Code 1.148.0: 123 passing, exit 0; `npm run test:ext:floor` on 1.74.0: 123 passing, exit 0.
+The module reaches no extension-host code: both runs show the 123 of before the change. `npx vsce ls --no-dependencies`: `out/text/literal.js` is listed, and no test
+file. All of it again after the review's findings were taken.
+**Not verified:** nothing of this ran in a Python [the loop has none]: that every escape `JSON.stringify` writes is read to the same character, and that a line break
+alone cannot stand in a Python literal, is read from Python's reference. That LeetCode writes a string in double quotes with the escapes of JSON is read from the
+`Output:` lines of its captured descriptions (21 values, strings and floats among them) and, for `exampleTestcases`, from its editor as remembered: no capture holds
+that field, and none states a boolean or an escape (P2-87). That LeetCode's literals nest no more than three deep: remembered.
+**Review (loop-reviewer): APPROVE WITH FIXES, no must-fix; its four should-fix findings are taken, and so is one of its four follow-ups.** Should-fix, each a false claim
+in this file or in the comments of the spec, measured by the review: (1) "a table": Two Sum's description states its examples in paragraphs with code spans, the two
+design problems a code block whose line `Output` has no colon, and one capture alone holds a `<table>`; the Notes of P1-11c and the spec say the three shapes now.
+(2) "none states … a float": Find Median from Data Stream states `[null, null, null, 1.5, null, 2.0]`; two rows read it and LRU Cache's output. (3) No size line, and
+an `S` for 380 lines of code and spec: the line is below, and the label is `M` now. (4) "An integer with a leading zero, which Python refuses": Python takes `00`; the
+refusal stands, by the Done when and as `valueEnd` refuses it, and three places say so. Taken, a follow-up: the delete character is written as it is, so the Done when
+says "below a space", with a row; and P2-87 names a line separator, a lone surrogate and that character for Python to read. Not taken: that the mutant of a list's
+joining gave 5 — the run listed six titles, the reviewer traced five. The five mutants whose rows these fixes touched were run again, on the spec as committed: 4, 4, 4, 3 and
+1 — the whitespace is 3 now, by the two design problems' outputs, a space after each of their commas. The reviewer ran `npm run check` (1053/1053, before these fixes) and
+the spec (93/93), and traced nineteen mutants to the counts above.
+Size: raw 612 (602 added + 10 removed) — code 138 (`src/text/literal.ts`), specs 262 (`src/test/unit/text/literal.test.ts`), README.md 1, CHANGELOG.md 3,
+CLAUDE.md 3, and this file 195 + 10: the former P1-11 split into six slices, this record, P2-87, P2-88 and the Notes of P2-62. Past the ~400 of rule 8, by half
+again, and past the ~300 CLAUDE.md gives an `M` once this file is counted with the code and the specs; committed whole, as the records of P1-10b, P1-5b and P1-10g
+were. Not split once built: the six texts of the split are what the next five iterations start from, and a spec that came out would take its claim with it.
+
+### [ ] P1-11b · The crawler asks for a problem's examples: `fetchExamples(slug)` `S`
+**Why:** Second slice. The examples are LeetCode's to give when the command runs: by default the docstring holds none (`leetcode.keepExamples` is off), and a file
+opened after a restart names its problem by its `URL:` line alone.
+**Done when:**
+- `LeetCodeCrawler.fetchExamples(titleSlug)` asks in a request of its own — `question(titleSlug: $titleSlug) { content exampleTestcases metaData }` — and resolves
+  with `{ description, testcases, metaData }`: `description` is `content` as `htmlToText` writes it with its examples kept, `testcases` is `exampleTestcases`, and
+  `metaData` is LeetCode's text, unread here (P1-11c reads it). `question: null` rejects with `not-found`, a null `content` with `paid-only`, anything else of
+  another shape with `blocked`. Nothing is cached, and `lastFetchedProblem()` is left as it was: as `fetchHints` does (P1-10e).
+- Specs with the injected transport: the three fields in the query, and none of them in the problem query; what is resolved with; each refusal. `src/leetcodeApi.ts`
+  has the answer's type. The README rows of the new messages are P1-11f's.
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0. Nothing calls it yet (P1-11e).
+**Notes:** A request of its own, not two fields of `fetchProblem`'s query: every captured answer under `src/test/unit/responses/` and every fixture written by hand
+answers the query as it is, so two fields it required would make each an answer of an unexpected shape — in lane core's specs too —, and a field LeetCode does not
+serve fails this request alone (the reason P1-10a gave for asking for `topicTags` on its own). Not captured (P2-87), and written from memory of LeetCode's schema and
+editor: `exampleTestcases` is a list of strings, one per argument, those of an example following the last's; `metaData` is the text of a JSON object —
+`{"name":"twoSum","params":[{"name":"nums","type":"List<Integer>"},{"name":"target","type":"integer"}],"return":{"type":"List<Integer>"}}` — with `className` and
+`systemDesign` where the class is not `Solution`. `src/leetcodeCrawler.ts` is lane core's file too: add at the end of the class, as `fetchHints` was, and read the
+other lanes' pending hunks in it before the edit and before the commit.
+
+### [ ] P1-11c · Each example as the runner takes it: its arguments and its expected output, by the types of `metaData` `M`
+**Why:** Third slice, pure. `exampleTestcases` says what an argument is, `metaData` what it is to the solution — a list of numbers, or the values of the nodes of a
+linked list or of a tree in level order — and the `Output:` lines say what comes back. By these the runner calls the method.
+**Done when:**
+- A pure module reads what P1-11b resolved with into one record per example, in order: the method's name; for each parameter, in the order of `metaData`, a Python
+  expression — the literal as `pythonLiteral` writes it, or, for a parameter typed a linked list or a tree, that literal in a call of the helper that builds it
+  (`list_node([2, 7, 11, 15])`, `tree_node([1, None, 2, 3])`) —; what the method returns, for the helper that turns it back into LeetCode's list; the expected
+  output as Python text.
+- `exampleOutputs(text)` reads the `Output:` lines of a description as `exampleInputs` reads its `Input:` lines (`src/text/runnable.ts`).
+- Each refused by a reason of its own: a `metaData` that is no JSON object with a `name` and its `params`; a count of test cases that is not a multiple of the
+  parameters; a type the module does not know; an argument or an output that is no literal (P1-11a); a design problem (`className`, `systemDesign`: P2-88); a
+  problem with no example.
+- Specs with a table per rule; a problem of linked lists and one of trees are among them. README's project structure lists the module; CHANGELOG "Development"; the
+  three gates exit 0.
+**Notes:** As captured on 2026-11-30 (`live-*.json`), once the description is text a problem states an output in three shapes: in a code block, indented —
+`    Output: [7,0,8]`, Add Two Numbers' —; in a paragraph, as a code span, which `htmlToText` sets in single quotes — `Output: '[0,1]'`, Two Sum's —; in a paragraph, as
+a span of LeetCode's own (`example-io`), left as it is — `Output: 3`, Number of 1 Bits'. An SQL problem states none that is a literal (`Output:` alone, a picture of a
+table under it), and the two design problems captured have no `Output:` line: a code block holds a line `Output` alone and the value under it, a list with a null for a
+call that returns nothing. The spellings of the types in `metaData` are not
+captured (P2-87). To map, as remembered: `integer`, `int`, `long`, `double`, `boolean`, `string` and `String`, `character`, `List<…>` and `ListNode`, `TreeNode`; a
+graph or a list with a random pointer is `Node` — not known here, so refused. To decide when building: what is done with an example that states no output, or none
+that is a literal, and with a parameter the method does not take — `pos` of Linked List Cycle, if `metaData` lists it.
+
+### [ ] P1-11d · The script of the runner `M`
+**Why:** Fourth slice, pure: the Python that imports the user's file, calls the method on each example and says whether what came back is what was expected.
+**Done when:**
+- A pure module builds the text of the script from what P1-11c resolved with and the path of the user's file: it imports that file by its path under a module name
+  of its own, so that a file with a main block runs nothing of it on import; it makes `Solution`, calls the method of each example with its arguments by name, turns
+  what comes back by the return type, compares it with the expected output, and writes one line per example — `PASS`, or `FAIL` with got and expected — and a last
+  line with the count.
+- The `ListNode`/`TreeNode` conversion helpers are in it: the classes, the builders P1-11c names, and the two that turn a node back into LeetCode's list.
+- The report goes to a stream of its own — a file whose path the script takes, or its error output: what the imported file prints is the user's and is not mixed
+  with the report.
+- Specs pin the text: the helpers, the import, the call of one example, the line of a pass and of a fail, a method that raises, and the path written as Python
+  writes a string, whatever characters it holds (`pythonLiteral`, P1-11a). README's project structure lists the module; CHANGELOG "Development"; the three gates
+  exit 0.
+**Notes:** The helpers are Python: vitest can pin their text and no more, for the loop has no Python to run them with. P1-11e's suite runs the script through a real
+`python3` where the machine has one, and a human's run is owed (P2-87). To decide when building: the recursion limit (LeetCode's Python recurses far deeper than
+Python's default), a method that raises (reported for its example, with the last line of the traceback, and the next example runs), and how long the script may run
+(the limit on the process is P1-11e's).
+
+### [ ] P1-11e · The function behind the command, `runExamples` `M`
+**Why:** Fifth slice: what the command does, without the command — behind a seam, run by the suite.
+**Done when:**
+- `runExamples(crawler, deps)`: with no active editor, or one whose file is not Python, a message says so and nothing else runs. The problem is found as the link
+  commands find it (P1-10c), and its examples are asked for (`fetchExamples`) under a progress indicator; a failed request is reported as `Error: …`. The script is
+  written to a file of `os.tmpdir()` — never into the user's project — and Python is started on it: the interpreter of `python.defaultInterpreterPath`, else
+  `python3`. What it reports goes to an Output channel, which is shown then; a Python that cannot be started, one that ends by a signal or by a limit on its time, is
+  said there. The editor, the progress, the messages, the folder, the writing of the file, the starting of Python, the interpreter and the Output channel are
+  injectable.
+- Specs in `src/test/suite/runExamples.test.ts` through the seam with fakes, and one that starts a real `python3` on a real file where the machine has one.
+- Nothing contributes or registers the command yet (P1-11f). README's project structure lists the file; CHANGELOG "Development"; the three gates exit 0;
+  `npx vsce ls --no-dependencies` lists `out/runExamples.js` and no test file.
+**Notes:** `python.defaultInterpreterPath` is the Python extension's setting, not this extension's: [read from the VS Code API as remembered; measure in the suite]
+it can be read whether or not that extension is installed, and a value that is unset is `python3`. `os.tmpdir()` is short on macOS; the script is removed once Python
+has ended.
+
+### [ ] P1-11f · The command `LeetCode: Run Examples` and the docs `S`
+**Why:** Last slice: the command in the Command Palette, and what the README and the CHANGELOG say of it.
+**Done when:**
+- `package.json` contributes `LeetCode: Run Examples`; `activate` registers it with the one crawler, through a function behind the seam that reports a rejection;
+  `src/test/unit/settings.test.ts` pins both. No default shortcut (P1-13).
+- README: a features row; a Usage section "Run Examples" — Python alone, what is compared and how (an answer in another order than LeetCode's is a FAIL; the examples
+  of a design problem are not run), the interpreter it starts; a Troubleshooting row for each message of P1-11b and P1-11e, and `sources` in
+  `src/test/unit/readme.test.ts` gains every module that raises one. CHANGELOG "Added"; CLAUDE.md.
+- The three gates exit 0; `npx vsce ls` lists no test file.
+**Notes:** Owed here: a human's look at the Output channel in a real VS Code, and a first run on a real problem (P2-87). P1-12 starts `debugpy` on this runner: the
+file it is written to and the stream of its report are that item's to reuse.
 
 ### [ ] P1-12 · Debug examples `S`
 **Why:** Stepping through a failing example is the main debugging need.
@@ -3655,6 +3863,54 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-42 · The diagram of "How It Works" draws a search that asks LeetCode's API, and Python3 code alone `S`
+**Why:** Found in the review of INFRA-35, which held the diagram's numbers to the search. Its three boxes read "User Input", "LeetCode API
+(GraphQL)" and "Format & Insert", with a line under each — "Search in the problem list: 8, 80, 81...", "Fetch Problem Description + Python3 Code",
+"Triple-quote Docstring + Starter Code" —, so that a search is drawn under "LeetCode API", while the README's text says a search runs over
+the list in memory and asks LeetCode for nothing ("Fast & Cached", "Autocomplete is slow"). The second line says "Python3 Code", where the
+setting `leetcode.language` has had another language's starter written since P1-1. The review of P0-12b changed the diagram's input from
+"841" to "8" and left the rest; P2-76 names the opening sentence and two feature rows, not the diagram.
+**Done when:** the diagram says what the README's text says: a search runs over the problem list the extension keeps — asked of LeetCode
+once a day —, a picked problem is asked of LeetCode, and the starter is that of the language `leetcode.language` chooses, Python3 by default;
+INFRA-35's spec reads the input and the numbers off the diagram as it is then, or is changed with it; `npm run check` exits 0. Whether
+"Python3 Code" goes with P2-76 — a human's decision on the README's first lines — is said in the record.
+
+### [ ] INFRA-41 · A number of the search that the README states in a phrasing the readers do not know is read by nothing `S`
+**Why:** Found in the review of INFRA-35. Its four readers each know one phrasing — "300 ms", "at most 10 problems", "kept for N hours",
+"kept for N minutes" —, so a sentence that states one of them otherwise, "waits 0.3 s" or "lists 10 results", keeps the gate green. [read in
+that review, 2026-11-30, not run] a catch-all for `\d+ (ms|problems|hours|minutes)` over the README finds the nine places INFRA-35 reads and
+one more: "2-3 minutes" of "Why This Extension?", which is no code's.
+**Done when:** a spec in `src/test/unit/readme.test.ts` fails on a number with one of those units that none of INFRA-35's readers reads,
+naming the sentence and what to do — give it a reader that holds the code to it, or name it in the spec as no code's —; "2-3 minutes" is
+named so; seen red on a sentence "A search waits 0.3 s" added to the README and restored. A unit the catch-all does not list ("0.3 s") is
+then the next phrasing: the spec says so.
+
+### [ ] INFRA-40 · Three more numbers of the README are the code's, and the README's for none: 10000, 50 characters, ten minutes `S`
+**Why:** Found while doing INFRA-35, which listed every line of the README that states a number (`git grep -n -i -E
+"most|hours|minutes|[0-9][0-9][0-9][0-9]" -- README.md`). Three more are the code's, and no spec reads any of them from the README: the
+Troubleshooting row of `LeetCode says it lists` says "this version of the extension reads (10000)" — `PROBLEM_LIST_MAX`,
+`src/leetcodeCrawler.ts`; the project tree's line for `text/hints.ts` says "at most 50 characters each" — `ROW_WIDTH` behind `hintRows`,
+`src/text/hints.ts` (lane features' P1-10h says it again in a Usage section of its own); and "Automated Tests and CI" says a download that
+"has not finished after ten minutes fails the run" — `downloadDeadlineMs` of `src/test/vscodeDownload.ts` and `DOWNLOAD_DEADLINE` of the
+keybinding probe. Each is held to the code by a spec that states its number by hand, as the four of INFRA-35 were. Left out as no code's:
+"2-3 minutes" and "5 seconds".
+**Done when:** specs in `src/test/unit/readme.test.ts` read each and hold the code to it behaviourally — a list LeetCode counts at exactly
+the most is read whole, and one it counts above is refused at its first page; a hint longer than the width is wrapped and a shorter one is
+one row; a download that ends before the deadline resolves and one that does not rejects (`downloadVSCode`, on a download of the test's
+own) — each seen red on its number changed in the README alone and in the code alone. The third is written in words, "ten": the README
+writes the digits, or the reader has a table of the words.
+
+### [ ] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
+**Why:** Found in the review of INFRA-34a. README's row for "841. Keys" says that VS Code hides a line of the fallback unless it matches what was
+typed: "4. Keys" and "7. Keys" show nothing. `src/test/unit/readme.test.ts` holds the row to those two inputs, named in the spec as the ones
+measured — on 2026-11-30, by a throwaway spec of the suite that was removed again (INFRA-7's record), on 1.148.0 and 1.74.0. So nothing in the
+tree would notice VS Code's filter changing, and a third example cannot be written without a throwaway spec again: the unit spec cannot ask VS
+Code, and it asks the search alone, which answers "41. Keys" by the fallback too where VS Code shows the line (INFRA-34a's record).
+**Done when:** a spec of the suite — `src/test/suite/pickProblem.test.ts`, where VS Code's own QuickPick is driven with a list of the test's own
+and the real `searchProblemList` — types each of "4. Keys", "7. Keys", "41. Keys" and "Keys" and reads whether `0841. Keys and Rooms` is listed:
+not for the first two, for the others; seen red on a typed text changed in its table; `src/test/suite/index.ts` lists it; it passes on the newest
+VS Code and on the floor (`npm run test:ext:floor`). The unit spec's pinned pair then names it as where an input is measured before it is written.
+
 ### [ ] INFRA-38 · On Linux the download stages no archive, and the deadline's message says it removed one `S`
 **Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
 is written to `vscode-test-<ms>.zip` under the temporary folder and unzipped from there; any other — the archive of a Linux desktop
@@ -3695,19 +3951,66 @@ least likely to read CLAUDE.md — it gets a line that says what to expect, word
 the Troubleshooting table to the code); and why npm marks `fsevents` `hasInstallScript` is looked up with npm's reference, although the package
 declares no install script.
 
-### [ ] INFRA-34 · The fallback of "number. title" is hidden by VS Code unless the line matches what was typed — needs human `S`
-**Why:** Found while checking INFRA-7. README's "Search Examples" says that "841. Keys" falls back on the problems whose title contains "Keys",
+### [x] INFRA-34a · README's row for the fallback of "number. title" says what VS Code shows of it `S`
+**Why:** Found while checking INFRA-7. README's "Search Examples" said that "841. Keys" falls back on the problems whose title contains "Keys",
 whatever their number, and in its next paragraph that VS Code shows only the lines that match what was typed. Read together, the fallback is
 mostly an empty list: [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0, a throwaway spec in the suite of VS Code's own QuickPick, the
 real search over six problems] for "7. Keys" and "4. Keys" the search listed `0841. Keys and Rooms` and VS Code listed nothing; "41. Keys"
 listed it. The same filter stood over the remote search, so the user saw no change with P0-10; the question is what the search keeps a
-fallback for.
-**Done when:** a human decides. If it goes: `searchProblemList` (`src/search/local.ts`) lists nothing when no title match has the typed
-number, P0-10a's spec on the fallback goes with it, and README's row for "841. Keys" ends at "0841, Keys and Rooms". If it stays: that row
-says that VS Code hides such a line unless it matches what was typed, and to type the title alone. Either way a spec states it —
-`src/test/unit/search/local.test.ts` for the search, `readme.test.ts` for the README.
+fallback for (INFRA-34b).
+**Done when:** the clause of INFRA-34's Done when that holds of the code whichever way its decision goes: README's row for "841. Keys" says
+that VS Code hides such a line unless it matches what was typed, and to type the title alone; a spec in `src/test/unit/readme.test.ts` states
+it, seen red on the sentence removed and on an example that is not the fallback's.
+**Done:** this commit — the row of `841. Keys` in README's "Search Examples" goes on: `VS Code hides such a line unless it matches what was
+typed: "4. Keys" and "7. Keys" show nothing. To find those problems, type the title alone (`Keys`)`. The search is as it was: nothing under
+`src/` outside the specs changed, and P0-10a's spec on the fallback stands (`"7. Keys"` → 841, `src/test/unit/search/local.test.ts`). INFRA-34's
+other clauses wait on its decision, so the item is split here as INFRA-9 was: they are INFRA-34b. A spec in `src/test/unit/readme.test.ts` reads
+the row three ways: it says that VS Code hides such a line unless it matches what was typed; the inputs it says show nothing are the two that
+were measured, each with the row's title and each one the search answers by the fallback — it lists 841 although 841 does not start with the
+typed number —; and the title it
+says to type alone is the row's own, and typed alone lists the row's problem. What VS Code hides is not asked of VS Code: no spec of the tree
+drives its list for it, and this one cites the Why's measurement, which CLAUDE.md's Gotchas hold too.
+[executed 2026-11-30, macOS] `npm test -- src/test/unit/readme.test.ts`: red before the row changed (`AssertionError: expected 'The problems
+whose title contains "Ke…' to contain 'VS Code hides such a line unless it m…'`), green after (15 of 15). Red on five mutations of the README, each
+restored, and the README's diff read again: the one line. The sentence removed: the assertion above. "4. Keys" made
+"841. Keys" in the row: `841. Keys: 841 starts with its number, so the search needs no fallback: expected true to be false`. "7. Keys" made
+"7. Locks": `7. Locks: its title: expected 'Locks' to be 'Keys'`. `Keys` made `Sum` in the advice: `the title the row says to type alone: expected
+'Sum' to be 'Keys'`.
+A fifth, "4. Keys" made "41. Keys", stayed green at first, and the record called it no mutant: it was the spec's gap. 841 does not start with 41
+either, so the search answers "41. Keys" by the fallback too, while VS Code shows that line — the search alone cannot say which inputs VS Code
+hides. The row's two inputs are pinned by hand now, as the ones measured, and that mutation is red: `the inputs the row says show nothing: the
+ones measured: expected [ '41. Keys', '7. Keys' ] to deeply equal [ '4. Keys', '7. Keys' ]`. That VS Code shows that line and hides the one for
+"4. Keys" is inferred, not read from its filter: the line reads `0841. Keys and Rooms` — `pickProblem` pads the number —, where "41." is to be
+found and "4." is not. The spec compares the typed number with the id as the search reads it, `841`, not with the `0841` that `listedAs` pads it
+to; written against `0841` first, that gave the same answer for every input tried.
+`npm run check` exit 0 (28 files, 958 tests — 957 before this item); `npm run test:ext` exit 0 on 1.148.0, 120 passing and 1 pending (121
+passing in this session's run before the change; which spec was pending was not read — CLAUDE.md's Testing knows one that skips itself when the
+window lacks the desktop's focus); `npx vsce ls --no-dependencies` lists `README.md`, no spec and no file of the loop's.
+**Not verified:** the hiding was not measured again: it is INFRA-7's measurement of 2026-11-30 on 1.148.0 and 1.74.0, read here. Nothing ran on
+the floor. LeetCode's list was not read (the loop is offline): whether a problem other than 0841 has "Keys" in its title, and whether its ids
+come as `841` or `0841` — the search answers alike for both, as neither starts with 4, 7 or 41.
+**Review (loop-reviewer): APPROVE, no must-fix, two should-fix — both taken.** The spec held the row's inputs to being the fallback's, not to
+being hidden: with "4. Keys" made "41. Keys" it stayed green and the row false — the gap the fifth mutation had shown, closed by pinning the two
+measured inputs. CLAUDE.md's Gotchas cited INFRA-34 for the measurement, a heading this commit replaces: it names INFRA-34a now. Its follow-up is
+INFRA-39. The reviewer ran `npm test -- src/test/unit/readme.test.ts` and `npm run check` (958 tests); the mutations it reasoned through, and
+`npm run test:ext` it left to the runs of this record. The gate ran again after both — only lines of this record were written after it —:
+`npm run check` exit 0 (28 files, 958 tests), `npm run test:ext` exit 0 on 1.148.0 (120 passing, 1 pending), and `npx vsce ls
+--no-dependencies` listing what it listed before them.
+Size: 109 raw lines with this one — 70 in this file (this record, INFRA-34b's and INFRA-39's text), 31 the spec, 4 the CHANGELOG bullet, 2 the row of CLAUDE.md, 2 the row of the README: over an `S`'s ~100 by rule 8's count, and by record text alone.
+Follow-ups: INFRA-34b, INFRA-39.
 
-### [ ] INFRA-35 · README's numbers of the search are the code's, and the README's for none: 10, 300 ms, 5 minutes, 24 hours `S`
+### [!] INFRA-34b · The fallback of "number. title": whether it goes or stays — needs human `S`
+**Why:** INFRA-34's question, which is not the loop's to answer: what the search keeps a fallback for. The search lists the fallback's lines
+and VS Code then hides each unless it matches what was typed (INFRA-34a's Why), so a user sees one only when what was typed is in the
+problem's own line, as "41. Keys" is in `0841. Keys and Rooms`.
+**Done when:** a human decides. If it goes: `searchProblemList` (`src/search/local.ts`) lists nothing when no title match has the typed
+number, P0-10a's spec on the fallback goes with it (`src/test/unit/search/local.test.ts`), README's row for "841. Keys" ends at "0841, Keys and
+Rooms", and the sentence INFRA-34a wrote goes with it, and its spec. If it stays: this closes with that sentence — the README has said since
+INFRA-34a what VS Code shows of the fallback.
+**Blocked:** a human's decision — unblocked when a human has written here whether the fallback goes or stays.
+**Attempts:** 0 — nothing for the loop to try.
+
+### [x] INFRA-35 · README's numbers of the search are the code's, and the README's for none: 10, 300 ms, 5 minutes, 24 hours `S`
 **Why:** Found while doing INFRA-7. README states four numbers of the search — "at most 10 problems" ("Search Examples"), "300 ms after you
 stop typing" ("Autocomplete is slow"), "kept for 5 minutes" (a fetched problem; "Fast & Cached") and "kept for 24 hours" (the list; three
 sections). Three are a spec's: the `10` the command asks for and the 300 ms (`src/test/suite/pickProblem.test.ts`), and the list's day at its
@@ -3721,6 +4024,56 @@ list younger than the README's hours and a problem younger than its minutes with
 on its number changed in the README alone and in the code alone. "About 42 requests" is left out: it follows LeetCode's `total`, which the
 README does not state. One more text of that kind: the "8, 80, 81..." of the diagram of "How It Works" is held by nothing — INFRA-7's spec
 reads the features row and Quick Start alone.
+**Done:** this commit — five specs in `src/test/unit/readme.test.ts`, a `describe` of their own, read the README's four numbers and hold the
+code to them. `numberStated(pattern)` reads a number from every place the README states it in the phrasing the pattern knows — one number, or
+the spec fails: none stated, or two places that disagree —: the delay at its one place, the limit at two (the features row, Search Examples),
+the list's hours at four, the problem's minutes at two, one across a line break. `pickProblem` runs on a list of the spec's own under fake
+timers (`typedFor`), `vscode` mocked as `src/test/unit/keybindingProbe.test.ts` mocks it: one millisecond short of the README's delay nothing
+is asked, at it what was typed is; the command asks the search for the README's limit, and with more problems matching than that, the list
+shows that many rows. A crawler under a faked `Date` serves a list one millisecond younger than the README's hours, and a problem one
+millisecond younger than its minutes, without a request, and asks again at each boundary. A fifth spec reads the diagram of "How It Works",
+`"8"` and `8, 80, 81...`, and holds its numbers to what the search lists first. Nothing under `src/` outside the specs changed: the README's
+numbers were the code's.
+Decision: the README states the list's duration in words as well — "a day old", "once a day", "the first search each day" —, and the hours
+spec holds them to 24 while the README says them. One way: the words are no number the code is asked for, and a README that stops saying
+"a day" fails nothing. The check stands after the requests, so that a number the code does not go by is reported as that first. Left out, as
+the Done when says: "about 42 requests". Left for INFRA-40: three numbers that are no search's — 10000, the hints' 50 characters, the
+download's ten minutes.
+[executed 2026-11-30, macOS arm64, vitest 5.1.2] Green when written: the code was the README's already. Red on each number changed in the
+README alone, one mutant at a time and each restored, the restore proved by an empty `git diff --stat` on the file. The delay made 400: `asked
+before the README's delay: expected [ { text: '8', limit: 10 } ] to deeply equal []`. The limit made 12 in both places: `what the command asked
+the crawler: expected [ { text: 's', limit: 10 } ] to deeply equal [ { text: 's', limit: 12 } ]`; in one place alone: `one number where the
+README states 10, 12: expected 2 to be 1`. The hours made 48 in all four: `requests for a list younger than the README says: expected "vi.fn()"
+to be called 1 times, but got 2 times`; made 12 in all four: `requests for a list as old as the README says: expected "vi.fn()" to be called 2
+times, but got 1 times`. The minutes made 15 in both: `requests for a problem younger than the README says: expected "vi.fn()" to be called 1
+times, but got 2 times`. The diagram's `81` made `82`: `expected [ '8', '80', '82' ] to deeply equal [ '8', '80', '81' ]`.
+Red on each changed in the code alone: `searchDelay` 400 in `src/pickProblem.ts` — `expected [] to deeply equal [ '8' ]`; the limit it asks
+for made 12 — `expected [ { text: 's', limit: 12 } ] to deeply equal [ { text: 's', limit: 10 } ]`; `PROBLEM_LIST_TTL` 12 hours — the hours
+spec's, and three of `src/test/unit/leetcodeCrawler.network.test.ts`, which state the day by hand; `CACHE_TTL` 15 minutes — `requests for a
+problem as old as the README says: expected "vi.fn()" to be called 2 times, but got 1 times`, this spec alone: the 5 minutes were pinned at no
+boundary before. The words check: red with the hours at 12 in the README's four places and in the code both, "a day" left — `hours, where the
+README also says "a day": expected 12 to be 24`.
+Run after the last change to the lines they redden: the limit's three mutants (its pattern became `/at most (\d+) problems/gi` after they had
+run once), the code's delay (the limit's spec has waited a minute of the fake clock since, so that it is red for the limit alone), and the last
+two above (the words check stood before the requests when the hours' 12 first ran). The other mutants ran before any of that, on lines none of
+it touched.
+`npm run check` exit 0 (28 files, 963 tests — 958 before this item); `npm run test:ext` exit 0 on 1.148.0 (120 passing, 1 pending, as before
+the change; the pending one in the run before it was `the focus leaving the list closes it`, which skips itself in a window without the
+desktop's focus); `npx vsce ls --no-dependencies` lists 27 project files, `README.md` among them, no spec and no file of the loop's — README is
+the only one of them this item changed. README's "Automated Tests and CI" names the numbers among what
+`readme.test.ts` reads; the Gotchas of CLAUDE.md say what is red from here on, for whoever takes P2-54.
+**Review (loop-reviewer): APPROVE, no must-fix; its two should-fix are taken.** (1) CLAUDE.md and the CHANGELOG said the four numbers were
+read from every place the README states them, and the words "a day" were read one way alone: both say "digits" now, and that "a day" is
+held to 24 hours while the README says it — a two-way check would be red on a README that merely stops saying it. (2) The record quoted
+the hours' 12 from a run in which the words check did not stand: it stands after the requests now, and that mutant and the words check's ran
+again on the final spec. Its follow-ups are INFRA-41 — a number in a phrasing the readers do not know — and INFRA-42, the diagram's text: the
+search asks LeetCode for nothing, and the starter is not always Python3's. Left as its nit: `SEARCH_LIMIT` of INFRA-7's specs is a third copy
+of the limit, by hand; those specs look at the first rows alone. The reviewer ran `npm test -- src/test/unit/readme.test.ts` and `npm run
+check` (green) and read the rest; the mutants are this record's runs.
+Size: 275 raw lines — BACKLOG.md 89 (this record and the three inbox items), the spec 167, CLAUDE.md 7, the CHANGELOG bullet 6, README 6: `S` was the estimate.
+Follow-ups: INFRA-40, INFRA-41, INFRA-42.
+**Not verified:** nothing ran on the floor: no file of the suite changed. "a day" is read by a pattern, so "half a day" — a right wording for
+12 hours — would be red. A wording of the minutes in words was not looked for.
 
 ### [ ] INFRA-36 · The messages the commands show themselves are checked one way alone: a new one without its README row fails nothing `S`
 **Why:** Found while doing INFRA-8, whose Done when names `new LeetCodeError(` alone. The Troubleshooting table has rows for messages no
@@ -4637,6 +4990,23 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes — needs human `S`
+**Why:** P1-11a to P1-11f. The runner of `LeetCode: Run Examples` is built on two fields that no capture under `src/test/unit/responses/` holds (`git grep` for either name,
+2026-11-30: none), and on Python that the loop cannot run (CLAUDE.md, rule 9). So the arguments the specs of P1-11a read are LeetCode's as remembered, and the texts its specs
+say are Python's are read from Python's reference. Unknown until captured: that LeetCode serves both fields to a query like P1-11b's; the spellings of the types in `metaData`;
+whether the test cases of one example follow the last's; what both are for a Premium-only problem.
+**Done when:** a human (needs human: the network, and a Python): (1) captures the answer to `question(titleSlug:)` with `exampleTestcases` and `metaData` for a plain problem, one
+of linked lists, one of trees and a design problem, copies each byte for byte into `src/test/unit/responses/`, and a spec reads each; (2) runs `LeetCode: Run Examples` in a real
+VS Code on a problem of each kind, with a solution that passes and one that fails; (3) has Python read the texts that the specs of P1-11a to P1-11d say are Python's
+(`ast.literal_eval`, and the script of P1-11d; a line separator U+2028, a lone surrogate and the delete character among the texts); and this item says what the answers showed. What differs from what P1-11b's Notes remember is put right in the code and the specs.
+**Notes:** The spec of P1-11e that starts a real `python3` runs where the machine has one: a CI runner does, a developer's machine may not.
+
+### [ ] P2-88 · The examples of a design problem are not run by `LeetCode: Run Examples` `S`
+**Why:** P1-11. Its Done when names `Solution` and "the method from `metaData`": a problem whose class is another (`MinStack`, `LRUCache`, a serializer) is run by a list of method
+names and their arguments, not by one call. P1-11c is to refuse such a problem by a reason of its own and P1-11f's README is to say so; nothing past that is decided.
+**Done when:** decided, and written here: the runner calls the methods an example names, in order, on one instance (`MinStack`'s `push`, then `getMin`), with specs in the pure module
+of P1-11c and in the suite of P1-11e — or the README's sentence is the last word on it, and this item says why.
+
 ### [ ] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
 **Why:** [executed 2026-11-30, VS Code 1.148.0] With every hint of three revealed in the list of `showHints` and "the" typed, VS Code listed the three rows that contain it
 first and the two that do not after them: every row stayed listed (`alwaysShow`), but "the newest on top" did not hold. With text that no row contains the order is kept,
@@ -4646,14 +5016,16 @@ the order is left to VS Code while text is typed, and the README says so. Whiche
 **Notes:** `sortByLabel` and `matchOnLabel` are not in the typings of 1.74.0, so neither is set; the sort seen is by match. The `description` of a row (`Hint N`) is not
 matched: `matchOnDescription` is off. Not measured on 1.74.0.
 
-### [ ] P2-82 · Three lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
+### [ ] P2-82 · Two lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
 **Why:** Review of P1-10g. Mutants that drop the lines survive: `matchOnDescription` and `matchOnDetail` set to false — the number of a hint is not text to match —;
-`dispose()` once the list is hidden. And a `withProgress` that rejects makes `showHints` reject, where every other ending resolves with a count and reports itself. The
-helper `revealing()` of the suite reports "the first hint is revealed: not within 2 s" without the message the function showed when it took a message's path instead.
+`dispose()` once the list is hidden. The helper `revealing()` of the suite reports "the first hint is revealed: not within 2 s" without the message the function showed
+when it took a message's path instead. The third part is settled by P1-10h, its second alternative: `showHints` rejects when the progress indicator does — its JSDoc says
+so —, and the command that runs it, `showHintsCommand` (`src/showHints.ts`), reports the cause as `Error: …` and resolves with 0, with a spec of the suite.
 **Done when:** A spec in `src/test/suite/showHints.test.ts` for each line: typed text that is a hint's number moves no row; what can be read of `dispose()` on VS Code's
-own QuickPick is measured first, then held. A rejecting `withProgress` is reported as `Error: <cause>` and resolves with 0 — or the contract of `showHints` says it
-rejects, its registration (P1-10h) reports it, and a spec holds that. `revealing()` fails with what was shown.
-**Notes:** Each line is beyond the Done when of P1-10g, which is why they were left; the count of the mutants is in its record.
+own QuickPick is measured first, then held. `revealing()` fails with what was shown.
+**Notes:** Each line is beyond the Done when of P1-10g, which is why they were left; the count of the mutants is in its record. From the review of P1-10h, not reached in
+any run: should `showHints` reject by any other way — the progress indicator of VS Code's own, or the list that cannot be made —, the command shows `Error: ` with a message
+of VS Code's, which no row of the README's Troubleshooting names; the two link commands have a row for VS Code's message. The task reports a failed request itself.
 
 ### [ ] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
 **Why:** Review of P1-10g. `problemSlug` reads the slug after `problems/` only when it follows the host, `https://leetcode.com/problems/<slug>/`. An address written by
@@ -4698,13 +5070,17 @@ an `https:` address — an external opener that declined, for one — or what it
 records here what the browser, the clipboard and the messages showed; for what `openExternal` resolves `false` is recorded here too, and the README's row of `Could not
 open the link in a browser` says it.
 
-### [ ] P2-70 · The two link commands join the commands P2-23 and P2-58 name `S`
+### [ ] P2-70 · The two link commands and `LeetCode: Show Hints` join the commands P2-23 and P2-58 name `S`
 **Why:** Review of P1-10d. `openProblemInBrowser` and `copyProblemLink` (`src/problemLink.ts`) read `vscode.window.activeTextEditor` as the daily command does (P2-58:
 the terminal's accessible buffer is taken for an editor), and two of their messages show an address as it came — `Problem link copied to the clipboard: <address>`
 and `Could not open the link in a browser: <address>` —, where the address is the `URL:` line of a document of the user's own (P2-23: VS Code may read `$(name)` in a
-message as an icon). Neither was measured.
-**Done when:** P2-23 and P2-58 name the two commands when they are taken, and a spec of the suite of P1-10d covers what is found for each: a buffer of the terminal's
-gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be.
+message as an icon). Neither was measured. `LeetCode: Show Hints` (`showHints`, `src/showHints.ts`; P1-10g, P1-10h) reads `activeTextEditor` the same way, and puts
+what came from a document of the user's into what it shows as it came: the slug of its `URL:` line — any characters but `/`, `?` and `#` pass `problemSlug`, `$(` among
+them — into the title of its list (`Hints for <slug>`) and into `No hints to show: …`, and the text of LeetCode's hints into the rows of the list. Whether VS Code
+reads `$(name)` in the title or the rows of a list was not measured either.
+**Done when:** P2-23 and P2-58 name the two link commands and `LeetCode: Show Hints` when they are taken, and a spec of the suite of P1-10d covers what is found for each
+link command: a buffer of the terminal's gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be. For
+`LeetCode: Show Hints`, a spec in `src/test/suite/showHints.test.ts` says the same two things.
 
 ### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.
@@ -4740,6 +5116,9 @@ which `htmlToText` writes as `'nums'`; a raw U+00A0 inside a value (`&nbsp;` bec
 **Done when:** a human captures the `question` answers of three problems with their `content` — an ordinary one with lists and strings, a design one, one
 with a boolean or the bits of a number (190, 191) — under `src/test/unit/responses/`, byte for byte; a spec runs `exampleInputs` and `sampleCalls` on
 them; what they show is added to the rules of P1-5b, or recorded here as not LeetCode's.
+**Notes (P1-11a, 2026-11-30):** one more of the kind, by which `src/text/literal.ts` reads apart from `sampleCalls`: `\/`, JSON's escape for the slash, is no error in
+Python, but Python reads `"a\/b"` with its backslash (a `SyntaxWarning` from 3.12) where JSON reads `a/b` [read from Python's reference; not run]. `pythonLiteral` of the value
+`parseLiteral` reads writes `/`.
 
 ### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-daily.json`: HTTP 200, `{"data":{"activeDailyCodingChallengeQuestion":{"question":{"questionId":"1459","title":"Apply Discount Every n Orders","titleSlug":"apply-discount-every-n-orders"}}}}` — `questionId` is a string. Left: a spec checks `isDailyChallenge` against it.

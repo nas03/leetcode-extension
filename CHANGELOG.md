@@ -66,6 +66,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
   LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
   fetched last since the extension was loaded; with neither, the command says so. Neither has a default shortcut.
+- **Command `LeetCode: Show Hints`**: asks LeetCode for the hints of the problem at hand — the problem named in the `URL:` line
+  of the docstring at the top of the active file, or else the one fetched last since the extension was loaded — and reveals
+  them one at a time in a list: the first hint when they arrive, the next on Enter, the newest on top; Enter on the last
+  hint, Escape and the focus leaving close the list. With no problem at hand the command says so and asks LeetCode for
+  nothing; a problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause.
+  A hint is a spoiler, so nothing is asked for until the command runs, and the hints are not kept. No answer of LeetCode's to
+  the hints query is captured for the tests, so the field is not verified against LeetCode (BACKLOG P2-73). It has no default
+  shortcut.
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
@@ -99,17 +107,20 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `URL:` lines — see "Changed". The field is not yet verified against LeetCode (BACKLOG P2-46).
 - The crawler now remembers the problem `fetchProblem` last resolved with — one from its cache too — and hands it out
   through `lastFetchedProblem()`; `docstringUrl` (`src/text/python.ts`) reads the `URL:` line back from the header of a
-  document's docstring. No command uses either yet (BACKLOG P1-10d). No change to the extension's behaviour.
+  document's docstring. The two commands of a link (P1-10d) and `LeetCode: Show Hints` read both (see "Added").
 - The crawler can now fetch a problem's hints, `fetchHints(slug)`, in a request of their own that asks for `hints` alone and
   keeps nothing. A failed request and an answer of an unexpected shape are reported as a `LeetCodeError`, as every request
-  reports them. No command uses it yet (BACKLOG P1-10h). No answer of LeetCode's to this query is captured under `src/test/`,
-  so the field is not verified against LeetCode (BACKLOG P2-73). No change to the extension's behaviour.
+  reports them. It is the request of `LeetCode: Show Hints` (see "Added"). No answer of LeetCode's to this query is captured under
+  `src/test/`, so the field is not verified against LeetCode (BACKLOG P2-73).
 - Added `src/text/hints.ts`: `hintRows`, the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —; `hintList`, the rows of the
-  hints shown so far, the newest on top; and `problemSlug`, the slug in the address of a problem's page. Nothing uses them yet (BACKLOG P1-10g). No
-  change to the extension's behaviour.
+  hints shown so far, the newest on top; and `problemSlug`, the slug in the address of a problem's page. `LeetCode: Show Hints` is built
+  on them (see "Added").
+- Added `src/text/literal.ts`: `parseLiteral(text)` reads the value of an example as LeetCode writes it — `[2,7,11,15]`, `"abcabcbb"`, `null`, `[1,null,2,3]`,
+  a list among lists — and `pythonLiteral(literal)` writes the same value as Python writes it. It is the first slice of `LeetCode: Run Examples`
+  (BACKLOG P1-11a), and nothing uses it yet. No change to the extension's behaviour.
 - Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
-  commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top. Nothing
-  calls it yet: the command is BACKLOG P1-10h. No change to the extension's behaviour.
+  commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top —, and
+  `showHintsCommand`, what the command runs: the same, with a rejection reported as `Error: ` with the cause (see "Added").
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and
@@ -130,6 +141,16 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `src/test/unit/readme.test.ts` holds the README's "Search Examples" to the search: for each input of the table, the first
   problems the search lists over a list of the README's own problems must be the numbers its row names, and the "8" of the
   features row and of Quick Start must find 8, 80, 81 and 82 first. The README already said what the search does. No change
+  to the extension's behaviour.
+- The row of `841. Keys` in the README's "Search Examples" says what VS Code shows of the search's fallback — the problems whose title
+  contains "Keys", whatever their number, when none of them has the typed number: VS Code hides such a line unless it matches what was
+  typed, so "4. Keys" and "7. Keys" show nothing, and to find those problems the title alone is to be typed (`Keys`). A unit test holds
+  the row to it. No change to the extension's behaviour.
+- `src/test/unit/readme.test.ts` holds the numbers the README states for the search to the code, each way: the pause after a keystroke, the
+  most problems the list shows, how long a fetched problem is kept and how long the problem list is are read in digits from every place the
+  README states them, and the command and the crawler must do what they say. Another number in the README alone fails `npm run check`, and so
+  does another in the code alone; until now each was a spec's and the README could state another with the gate green. While the README says
+  "a day" of the problem list, its hours must be 24. The numbers of the diagram in "How It Works" are held to the search as well. No change
   to the extension's behaviour.
 - `src/test/unit/readme.test.ts` checks the README's Troubleshooting table the other way round too: every `LeetCodeError` a source under
   `src/` raises — read as TypeScript, so a string, a template, either branch of a conditional and a string constant — must carry a piece of
