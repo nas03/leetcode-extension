@@ -4091,7 +4091,7 @@ a user who is offline the next morning finds no problem, by number or by title, 
 as it does now; either way the decision is a line in the Done-when of the slice that makes a search run over the list (P0-10d,
 P0-10e), and a spec states it.
 
-### [ ] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
+### [x] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the query asks for the fields the crawler reads alone (and `total`); a subset of the captured query's fields, so LeetCode accepts it — a live capture of the shorter query is welcome but does not block the change.
 **Why:** Found while building P0-10b. `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) is the query the search has always sent: beside the
 five fields the crawler reads (`frontendQuestionId`, `paidOnly`, `title`, `titleSlug`, `difficulty`) it asks for `acRate`, `freqBar`, `isFavor`,
@@ -4104,6 +4104,11 @@ and records the answer here (the loop is offline, and no capture holds that quer
 **Notes:** How much smaller a page gets was not measured: the capture (`r03-list-200.json`) was too large to copy into the repo, and
 `handoff/` is not readable by the loop (P2-14). Each of the five fields is asked for by the captured query, under the same alias, so the
 shorter query would be a subset of one LeetCode answered.
+**Done:** this commit — `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) asks for `total: totalNum` and, of an entry, `difficulty`,
+`frontendQuestionId: questionFrontendId`, `paidOnly: isPaidOnly`, `title` and `titleSlug` alone, each under the captured query's alias;
+the excerpt of the captured answer (`capturedListEntry`) still stands for how an entry is read. A spec in `leetcodeCrawler.network.test.ts`
+states the query's selection token by token and that none of the seven dropped fields is asked; adding `acRate` or `topicTags` back fails
+it. Not done (needs human, does not block per the decision): a live run of the shorter query, its answer recorded here (2026-11-30)
 
 ### [x] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the search strips leading zeros from a number prefix (a run of zeros stays one `0`, which matches no id by itself); the rows keep their padding.

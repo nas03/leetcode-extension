@@ -375,6 +375,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   it there, and Dependabot proposes no major version of it.
 
 ### Changed
+- The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
+  difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
 - When you switch to another file while LeetCode answers `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`, the file you
   ran the command in is shown again and takes the problem, instead of `Could not insert the problem`. Only a file closed meanwhile
   is reported.

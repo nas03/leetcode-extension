@@ -157,9 +157,11 @@ function hasLeetCodeShape(question: unknown): boolean {
 }
 
 /**
- * The problem list query, as `fetchProblemList` sends it — with no filters, for a page of the whole list. It asks for the fields the
- * extension reads — `questionFrontendId` and `isPaidOnly` under the names the extension gives them — and for more that it has always
- * asked for; an excerpt of a captured answer is in `src/test/unit/leetcodeCrawler.network.test.ts`.
+ * The problem list query, as `fetchProblemList` sends it — with no filters, for a page of the whole list. It asks for what the extension
+ * reads alone (BACKLOG P2-45): `total`, and of each entry the five fields `isListEntry` reads — `questionFrontendId` and `isPaidOnly`
+ * under the names the extension gives them. Every one of them, under the same alias, is asked by the query LeetCode answered in the
+ * capture, which asked for more (`acRate`, `freqBar`, `isFavor`, `status`, `topicTags`, `hasSolution`, `hasVideoSolution`); an excerpt
+ * of that answer is in `src/test/unit/leetcodeCrawler.network.test.ts`.
  */
 const PROBLEM_LIST_QUERY = `
   query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
@@ -171,22 +173,11 @@ const PROBLEM_LIST_QUERY = `
     ) {
       total: totalNum
       questions: data {
-        acRate
         difficulty
-        freqBar
         frontendQuestionId: questionFrontendId
-        isFavor
         paidOnly: isPaidOnly
-        status
         title
         titleSlug
-        topicTags {
-          name
-          id
-          slug
-        }
-        hasSolution
-        hasVideoSolution
       }
     }
   }
