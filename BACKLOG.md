@@ -2655,7 +2655,7 @@ Size: raw 672 — code 142 (`src/showHints.ts`), specs 424 (`src/test/suite/show
 and this file 81 + 1: this record, P2-81, P2-82, P2-83, three lines in P1-10h and the checkbox. `M` is the label the split gave; past the ~400 of rule 8, by the spec alone — the Done when's
 own list, each clause with its spec — and by this record. Not split once built: the helpers serve every spec, and no clause could come out without weakening the Done when.
 
-### [ ] P1-10h · The command `LeetCode: Show Hints` and the docs `S`
+### [x] P1-10h · The command `LeetCode: Show Hints` and the docs `S`
 **Why:** Last slice (2026-11-30): the command in the Command Palette, and what the README and the CHANGELOG say of it.
 **Done when:**
 - `package.json` contributes `LeetCode: Show Hints`; `activate` registers it with the one crawler; `src/test/unit/settings.test.ts` pins the contribution and
@@ -2667,6 +2667,49 @@ own list, each clause with its spec — and by this record. Not split once built
 **Notes:** From P1-10g: a human is to look at the list once in a real VS Code — that a row of 50 characters, the title and the placeholder are read in full —, and the same
 look is to say whether a list with no rows is right for a problem whose only hint is blank (P1-10g, decision 1), or the message of a problem without hints.
 A `withProgress` that rejects makes `showHints` reject: the registration is to report that, as an error message, and not leave it unhandled (P2-82).
+
+**Done:** this commit. As the Done when names: `package.json` contributes `LeetCode: Show Hints` (`leetcode.showHints`), with no keybinding, and `activate` registers it —
+`registerShowHints(crawler)`, `src/showHints.ts` — with the one crawler. README: a features row, a Usage section "Show Hints", and three rows of Troubleshooting — `No problem
+found to show hints for`, `No hints to show`, and `Error: ` naming the two messages of P1-10e —, under a summary that names the hints; the row of `LeetCode has no problem
+"…"`, whose advice is a search, points a user of this command to its own row. `sources` in `src/test/unit/readme.test.ts` gains `src/showHints.ts`. CHANGELOG: "Added", and
+the three bullets under "Development" that said nothing uses the hints code yet — and the one of P1-10c, that said so of `lastFetchedProblem()` —, name the command now.
+CLAUDE.md: the entry of the module, the data flow, the seam, and the list of the modules that raise the table's messages.
+Decisions: (1) The registration runs `showHintsCommand(crawler, deps)`, a function of its own behind the seam, and not a callback written inside `registerShowHints`: what
+the Notes ask for is its catch — `showHints` rejects when the progress indicator does, and the command then shows `Error: <cause>` and resolves with 0 —, and only a
+function a spec can call proves that. It is P2-82's second alternative: `showHints` keeps rejecting, and its JSDoc says so. (2) The registration is pinned whole, as one
+statement — `registerCommand('leetcode.showHints', () => showHintsCommand(crawler))` —, where the specs of the earlier commands hold the id alone: so a registration of the
+bare function, which reports no rejection, is red. (3) The new rows stand above the five of `LeetCode: New Problem File`, so the paragraph above the table, which speaks of
+"the last five rows", stays true. (4) The README states what the list is, in rows of at most 50 characters, and not what that is for: that a row is read in full is for a
+human to see (below). (5) Each of the three messages of P1-10g — the two of its own and `Error: ` — has a row that names the command, and the row of `Error: ` names both
+messages of P1-10e: of `LeetCode has no problem "…"`, the row above advises a search, and this command searches nothing.
+Specs: three unit — two in `settings.test.ts` (the contribution and the registration; no keybinding) and one in `readme.test.ts` (the features row, the section, the summary,
+a row naming the command for each of the three messages, the `Error: ` row naming both of P1-10e's) —, and three of the suite in `showHints.test.ts`: the id is among VS
+Code's commands once the extension is active; `showHintsCommand` is `showHints` with the `deps` it is given — the first hint revealed under the progress indicator, and 1
+revealed on Escape —; a `withProgress` that rejects is reported as `Error: The progress indicator is not available`, with no request, no list and 0 revealed.
+[executed] Red first on the sources of HEAD: the contribution spec, as the command was not contributed, and — the README edited, `sources` not yet — `names the error
+messages of its Troubleshooting table the way the code spells them`, on `No problem found to show hints for`. Red by mutants, each reverted (`git diff --stat` empty after
+each; the change staged first): `activate` without the push → 1 unit and 1 suite (the id is not registered); the registration calling `showHints` → 1 unit; a keybinding
+for the command → 2 unit (the new spec, and the README's shortcut table); `showHintsCommand` without its catch → 1 suite; resolving with 0 always → 1 suite; in the README,
+the features row not naming the command, no `### Show Hints` heading, the summary without the hints, the no-problem row and the no-hints row not naming the command, the
+`Error: ` row without either message → 1 unit each.
+`npm run check` exit 0 (960/960; 957 before). `npm run test:ext` on VS Code 1.148.0: 123 passing and 1 pending, exit 0; `npm run test:ext:floor` on 1.74.0: the same, and both again after the review's findings were taken. The
+pending spec is P1-10g's of the focus leaving, which skips itself in a window without the desktop's focus; before this change, in a run that had that focus, 121 passed and
+none was pending. `npx vsce ls --no-dependencies`: 22 files under `out/` and the five of the root, no test file, unchanged.
+**Not verified:** nothing was run against LeetCode (P2-73). No spec runs the registered command itself through `executeCommand`: it would run the crawler of the real
+activation and show a real notification; what runs is read from the source, and `showHintsCommand` is run through the seam. That a row of 50 characters, the title and the
+placeholder are read in full, and whether a list with no rows is right for a problem whose only hint is blank: a human, in a real VS Code, as the Notes say. That Escape
+closes the list was read from VS Code's keybindings, not pressed (P1-10g). That a command which rejects tells the user nothing [read from memory of VS Code's sources, not
+measured]. That the progress indicator of VS Code's own never rejects (P2-82, Notes).
+**Review (loop-reviewer): APPROVE, no must-fix; its one should-fix is taken, and so is one of its four follow-ups.** Should-fix: the bullet of P1-10c under "Development"
+in the CHANGELOG still said that no command uses `lastFetchedProblem()` and `docstringUrl`; it names the three that do. Taken: the pointer in the row of `LeetCode has no
+problem "…"`. Filed, in the inbox: P2-82 is cut back to its two lines, and notes what message of VS Code's no row names; P2-70 names this command. It re-ran the four gates
+with the counts above, and held each sentence of the README and the CHANGELOG to the code.
+For the integrator: `autonomy` moved to `cb701ab` while this was built — INFRA-34a: the row of `841. Keys` in README's "Search Examples", an import and a spec at the end of
+`readme.test.ts`, INFRA-34 split and INFRA-39 in this file, a line of CLAUDE.md's Gotchas, a bullet of the CHANGELOG. Its hunks and this commit's touch the same five files and
+no same lines [read with `git diff -U0`; the merged tree was not run here].
+Size: raw 306 (263 added + 43 removed) — code 50 (42 + 8: `src/showHints.ts` 36 + 8, `src/extension.ts` 2, `package.json` 4), specs 115 (108 + 7: `src/test/unit/settings.test.ts` 25 + 2,
+`src/test/unit/readme.test.ts` 41 + 3, `src/test/suite/showHints.test.ts` 42 + 2), README.md 24 + 3, CHANGELOG.md 15 + 7, CLAUDE.md 14 + 7, and this file 60 + 11: the checkbox, this record,
+P2-70 and P2-82. `S` is the label the split gave: the code is under the ~100 CLAUDE.md gives an `S`, and the specs and the docs are past it.
 
 ### [ ] P1-11 · Run examples locally (test runner) `M`
 **Why:** Users want to check a solution against the examples without leaving VS Code.
@@ -4466,14 +4509,16 @@ the order is left to VS Code while text is typed, and the README says so. Whiche
 **Notes:** `sortByLabel` and `matchOnLabel` are not in the typings of 1.74.0, so neither is set; the sort seen is by match. The `description` of a row (`Hint N`) is not
 matched: `matchOnDescription` is off. Not measured on 1.74.0.
 
-### [ ] P2-82 · Three lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
+### [ ] P2-82 · Two lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
 **Why:** Review of P1-10g. Mutants that drop the lines survive: `matchOnDescription` and `matchOnDetail` set to false — the number of a hint is not text to match —;
-`dispose()` once the list is hidden. And a `withProgress` that rejects makes `showHints` reject, where every other ending resolves with a count and reports itself. The
-helper `revealing()` of the suite reports "the first hint is revealed: not within 2 s" without the message the function showed when it took a message's path instead.
+`dispose()` once the list is hidden. The helper `revealing()` of the suite reports "the first hint is revealed: not within 2 s" without the message the function showed
+when it took a message's path instead. The third part is settled by P1-10h, its second alternative: `showHints` rejects when the progress indicator does — its JSDoc says
+so —, and the command that runs it, `showHintsCommand` (`src/showHints.ts`), reports the cause as `Error: …` and resolves with 0, with a spec of the suite.
 **Done when:** A spec in `src/test/suite/showHints.test.ts` for each line: typed text that is a hint's number moves no row; what can be read of `dispose()` on VS Code's
-own QuickPick is measured first, then held. A rejecting `withProgress` is reported as `Error: <cause>` and resolves with 0 — or the contract of `showHints` says it
-rejects, its registration (P1-10h) reports it, and a spec holds that. `revealing()` fails with what was shown.
-**Notes:** Each line is beyond the Done when of P1-10g, which is why they were left; the count of the mutants is in its record.
+own QuickPick is measured first, then held. `revealing()` fails with what was shown.
+**Notes:** Each line is beyond the Done when of P1-10g, which is why they were left; the count of the mutants is in its record. From the review of P1-10h, not reached in
+any run: should `showHints` reject by any other way — the progress indicator of VS Code's own, or the list that cannot be made —, the command shows `Error: ` with a message
+of VS Code's, which no row of the README's Troubleshooting names; the two link commands have a row for VS Code's message. The task reports a failed request itself.
 
 ### [ ] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
 **Why:** Review of P1-10g. `problemSlug` reads the slug after `problems/` only when it follows the host, `https://leetcode.com/problems/<slug>/`. An address written by
@@ -4518,13 +4563,17 @@ an `https:` address — an external opener that declined, for one — or what it
 records here what the browser, the clipboard and the messages showed; for what `openExternal` resolves `false` is recorded here too, and the README's row of `Could not
 open the link in a browser` says it.
 
-### [ ] P2-70 · The two link commands join the commands P2-23 and P2-58 name `S`
+### [ ] P2-70 · The two link commands and `LeetCode: Show Hints` join the commands P2-23 and P2-58 name `S`
 **Why:** Review of P1-10d. `openProblemInBrowser` and `copyProblemLink` (`src/problemLink.ts`) read `vscode.window.activeTextEditor` as the daily command does (P2-58:
 the terminal's accessible buffer is taken for an editor), and two of their messages show an address as it came — `Problem link copied to the clipboard: <address>`
 and `Could not open the link in a browser: <address>` —, where the address is the `URL:` line of a document of the user's own (P2-23: VS Code may read `$(name)` in a
-message as an icon). Neither was measured.
-**Done when:** P2-23 and P2-58 name the two commands when they are taken, and a spec of the suite of P1-10d covers what is found for each: a buffer of the terminal's
-gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be.
+message as an icon). Neither was measured. `LeetCode: Show Hints` (`showHints`, `src/showHints.ts`; P1-10g, P1-10h) reads `activeTextEditor` the same way, and puts
+what came from a document of the user's into what it shows as it came: the slug of its `URL:` line — any characters but `/`, `?` and `#` pass `problemSlug`, `$(` among
+them — into the title of its list (`Hints for <slug>`) and into `No hints to show: …`, and the text of LeetCode's hints into the rows of the list. Whether VS Code
+reads `$(name)` in the title or the rows of a list was not measured either.
+**Done when:** P2-23 and P2-58 name the two link commands and `LeetCode: Show Hints` when they are taken, and a spec of the suite of P1-10d covers what is found for each
+link command: a buffer of the terminal's gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be. For
+`LeetCode: Show Hints`, a spec in `src/test/suite/showHints.test.ts` says the same two things.
 
 ### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.

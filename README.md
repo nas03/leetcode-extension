@@ -45,6 +45,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`, `1-two-sum.java`) and opens it. A file that exists already is opened, never overwritten |
 | 🏃 **A File That Runs** | A setting makes the Python3 starter code run as it is: a typing import above it, `pass` in every empty body under a one-line `def` or `class`, and a main block with a call of the method for each example (see [Settings](#settings)) |
 | 🌐 **Other Languages** | A setting, `leetcode.language`, has `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write the description in the comments of another language (Java, C++, Go, Kotlin, Swift, …) above the starter code LeetCode gives for it. By default the language of the file decides (see [Settings](#settings)) |
+| 💡 **Hints, One at a Time** | `LeetCode: Show Hints` asks LeetCode for the hints of the problem in the active file — or of the one fetched last — and lists them one at a time, the newest on top: Enter reveals the next, and nothing reveals it before that |
 
 ## 🚀 Usage
 
@@ -143,6 +144,23 @@ Daily Problem` and `LeetCode: New Problem File` write (see the demo below); a do
 read. When the active file gives none — `leetcode.showHeader` is off, another file is active, no file is open —, the
 address is that of the problem the extension fetched last since VS Code loaded it. With neither, the command says so
 (see "Troubleshooting"). Neither command has a default shortcut.
+
+### Show Hints
+
+Run `LeetCode: Show Hints` from the Command Palette when you want a nudge. It asks LeetCode for the hints of the problem at
+hand and opens a list, `Hints for two-sum`, titled with the problem's name in its address on LeetCode. The first hint is in the
+list from the start; **Enter** reveals the next and puts it on top, so that the next is not read before you ask for it. Each
+hint is wrapped in rows of at most 50 characters, and its first row is tagged `Hint 1`, `Hint 2`, and so on; typing in the list
+hides no row. **Enter** on the last hint closes the list, and so do Escape and the focus leaving it for the editor. A hint is a
+spoiler, so nothing is asked for until the command runs, and the hints are not kept: each run asks LeetCode once.
+
+The problem is the one named in the `URL:` line of the docstring at the top of the active file, when the line holds an address
+of a problem's page like `https://leetcode.com/problems/two-sum/`; a docstring that stands under imports is not read.
+When the active file names none — `leetcode.showHeader` is off, another file is active, no file is open —, the problem is the
+one the extension fetched last since VS Code loaded it. With neither, the command says so and asks LeetCode for nothing. A
+problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause (see
+"Troubleshooting"). A hint LeetCode sends blank adds no row: it counts as revealed all the same. The command has no default
+shortcut.
 
 ### Settings
 
@@ -320,7 +338,7 @@ leetcode-extension/
 │   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
-│   ├── showHints.ts            # What "LeetCode: Show Hints" does: a problem's hints asked for, then revealed one at a time in a list
+│   ├── showHints.ts            # The command "LeetCode: Show Hints": a problem's hints asked for, then revealed one at a time in a list
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
@@ -404,7 +422,7 @@ dependencies; a maintainer reviews and merges them.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, or a search fails with "Search error"</strong></summary>
+<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, or a search fails with "Search error"</strong></summary>
 
 The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
 with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
@@ -413,7 +431,7 @@ failed search left the list empty, as if nothing matched:
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|
-| `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title |
+| `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title. From `LeetCode: Show Hints`, see its own row below |
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
 | `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file (database and Pandas problems have no Python3 code). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
 | `is not a language this extension supports` | A language the extension does not know was asked for. No command asks for one: it is refused before LeetCode is asked | Nothing was fetched. Report the message |
@@ -432,6 +450,9 @@ failed search left the list empty, as if nothing matched:
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
 | `Error: ` and then VS Code's message, from one of the two link commands | The browser could not be opened for the address, or the clipboard could not be written | Nothing was opened or copied. Try again |
+| `No problem found to show hints for` | `LeetCode: Show Hints` found no problem to ask about: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
+| `No hints to show` | `LeetCode: Show Hints` asked LeetCode for the hints of the problem the message names, and LeetCode lists none for it | Nothing to fix |
+| `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the hints of` `"…"` `has an unexpected shape` or another of LeetCode's messages above, from `LeetCode: Show Hints` | The hints could not be fetched. The first: LeetCode has no problem by that name — the `URL:` line of the active file was written by hand, or the problem was removed or renamed. The second: LeetCode's API changed in a way this version does not know. Another message: the request failed, as it can for a fetched problem | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch the problem again by its title, then run the command on that file. For an answer of an unexpected shape: update the extension |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |
 | `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
 | `Error: ` and then one of LeetCode's messages above | The problem could not be fetched, or — from `LeetCode: Refresh Problem List` — the problem list could not be fetched again: the list the extension had is left as it was. Nothing was written | See that message's row above |

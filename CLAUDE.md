@@ -63,11 +63,12 @@ src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(
                         "Open Problem in Browser" and "Copy Problem Link" commands — the link read from the header of the active
                         editor's docstring (`docstringUrl`), else from `lastFetchedProblem()`; nothing asked of LeetCode;
                         the editor, the browser, the clipboard and the messages injectable (P1-10d)
-src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does, without the command (P1-10h) — the problem as the
-                        link commands find it (`problemSlug` of `docstringUrl`, else of `lastFetchedProblem()`), its hints (`fetchHints`)
-                        under a progress indicator, then a QuickPick that reveals one hint at a time, Enter on the last, Escape and the
-                        focus leaving closing it; resolves with how many were revealed; the editor, the list, the progress and the
-                        messages injectable (P1-10g)
+src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does — the problem as the link commands find it
+                        (`problemSlug` of `docstringUrl`, else of `lastFetchedProblem()`), its hints (`fetchHints`) under a progress
+                        indicator, then a QuickPick that reveals one hint at a time, Enter on the last, Escape and the focus leaving
+                        closing it; resolves with how many were revealed, and rejects when the progress indicator does; the editor, the
+                        list, the progress and the messages injectable (P1-10g); showHintsCommand(crawler, deps), what the Command Palette
+                        runs — `showHints`, a rejection of it reported as `Error: …` —, and its registration (P1-10h)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
                         (pure; P0-10a; `searchProblems` answers every form of a query with it, over the kept list (P0-10d, P0-10e))
@@ -158,6 +159,11 @@ resolves with its length → a message with the count, or `Error: …` with the 
 `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/problemLink.ts`): the URL of the header of the
 active editor's docstring (`docstringUrl`), else that of the problem `lastFetchedProblem()` hands out — with neither, a message and
 nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`, the second writes it to `vscode.env.clipboard` and says so.
+`LeetCode: Show Hints` (`src/showHints.ts`): `showHintsCommand(crawler)` → `showHints` → the slug of the problem at hand, found from the
+same two sources as a link's URL (`problemSlug`) → `crawler.fetchHints(slug)` under a progress notification — with no problem, on a failed
+request and for a problem without hints, a message and no list — → a QuickPick that reveals one hint at a time (`hintList`, the newest on
+top): Enter reveals the next; Enter on the last, Escape and the focus leaving hide it; the command resolves with how many were revealed.
+Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P1-13).
 
 ## Conventions
 
@@ -172,7 +178,8 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
 - **UI seam:** extension tests drive each command through a function seam (`fetchAndInsert`, `src/fetchAndInsert.ts`; the
   daily command through `fetchDailyProblem`, `src/daily.ts`; the list through `pickAndFetchProblem` / `pickAndNewProblemFile` (`pickProblem`), on
   a list of the test's own; the refresh of the list through `refreshProblemList`, `src/refreshList.ts`; the two link commands
-  through `openProblemInBrowser` / `copyProblemLink`, `src/problemLink.ts`; the hints list through `showHints`, `src/showHints.ts`) with fake `deps`, never
+  through `openProblemInBrowser` / `copyProblemLink`, `src/problemLink.ts`; the hints command through `showHintsCommand` / `showHints`,
+  `src/showHints.ts`) with fake `deps`, never
   by typing into a QuickPick — where only VS Code's own list can show it, the suite hands that one through the seam and runs the workbench's own
   commands (`pickProblem.test.ts`, `showHints.test.ts`); never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
@@ -303,7 +310,7 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
   two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
   Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
-  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts`, `src/text/languages.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts`, `src/showHints.ts`, `src/text/languages.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
   file the tree lists, or to what `searchProblemList` lists first for an input of "Search Examples" or for the "8" of the

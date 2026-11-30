@@ -4,6 +4,7 @@ import { registerFetchProblem } from './pickProblem';
 import { registerNewProblemFile } from './newFile';
 import { registerRefreshProblemList } from './refreshList';
 import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
+import { registerShowHints } from './showHints';
 import { LeetCodeCrawler } from './leetcodeCrawler';
 
 /**
@@ -62,6 +63,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(registerRefreshProblemList(crawler));
     context.subscriptions.push(registerOpenProblemInBrowser(crawler));
     context.subscriptions.push(registerCopyProblemLink(crawler));
+    context.subscriptions.push(registerShowHints(crawler));
 }
 
 export function deactivate() {}
