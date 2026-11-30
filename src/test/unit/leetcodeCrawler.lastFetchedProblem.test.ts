@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
-import { twoSumQuestion } from './fixtures';
+import { noWait, twoSumQuestion } from './fixtures';
 
 // BACKLOG P1-10c. The problem `fetchProblem` last resolved with, which the crawler hands out through `lastFetchedProblem()`:
 // what a command finds a problem's link from when the active file's docstring carries none (P1-10d). On an injected transport:
@@ -78,7 +78,7 @@ describe('lastFetchedProblem', () => {
   });
 
   it('is not changed by a fetch that rejects: none is remembered when there was none, and the one before stays', async () => {
-    const crawler = new LeetCodeCrawler({ transport: leetCode([], ['pascals-triangle']) });
+    const crawler = new LeetCodeCrawler({ transport: leetCode([], ['pascals-triangle']), wait: noWait });
 
     await expect(crawler.fetchProblem(118, "Pascal's Triangle", 'pascals-triangle')).rejects.toThrow('Could not reach LeetCode');
     expect(crawler.lastFetchedProblem()).toBeUndefined();

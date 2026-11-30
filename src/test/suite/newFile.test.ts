@@ -18,6 +18,7 @@ import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../..
 import { PickCrawler, ProblemList } from '../../pickProblem';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
+import { noWait } from '../unit/fixtures';
 
 // BACKLOG P1-1f. The first suites and the first specs of the last give no reader of `leetcode.language`, so the command's own reads VS
 // Code, where the setting is at `auto` unless a test wrote it. The last spec writes one, and the teardown of its suite puts it back: a
@@ -255,7 +256,7 @@ suite('newProblemFile', () => {
     test('when LeetCode cannot provide the problem, it reports the cause and leaves nothing on disk', async () => {
         const folder = path.join(root, 'leetcode');
         const shown = nothingShown();
-        const crawler = new LeetCodeCrawler({ transport: async () => { throw new Error('Network Error'); } });
+        const crawler = new LeetCodeCrawler({ transport: async () => { throw new Error('Network Error'); }, wait: noWait });
 
         await newProblemFile(crawler, pick, inFolder(folder, shown));
 

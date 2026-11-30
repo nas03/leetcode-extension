@@ -8,6 +8,7 @@
 import * as assert from 'assert';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { noWait } from '../unit/fixtures';
 
 suite('LeetCodeError', () => {
     test('keeps the failed request as `cause` of the error a fetch rejects with', async () => {
@@ -17,6 +18,8 @@ suite('LeetCodeError', () => {
             transport: async () => {
                 throw rejection;
             },
+            // A failure that may pass is tried three times (BACKLOG P1-7): here without the waits between
+            wait: noWait,
         });
 
         await assert.rejects(crawler.fetchProblem(1, 'Two Sum', 'two-sum'), (error: unknown) => {

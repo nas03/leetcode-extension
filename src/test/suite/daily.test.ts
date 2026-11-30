@@ -11,6 +11,7 @@ import { DailyCommandDeps, fetchDailyProblem } from '../../daily';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
+import { noWait } from '../unit/fixtures';
 
 // BACKLOG P1-1e. The first suite and the last give no reader of `leetcode.language` in their specs, so the command's own reads VS
 // Code, where the setting is at `auto` unless a test wrote it. The last suite writes one and puts it back in its teardown: a run
@@ -99,6 +100,8 @@ function crawlerOn(requests: Request[], rejection?: Error, answer = problem): Le
             }
             return { data: query.includes('activeDailyCodingChallengeQuestion') ? dailyChallenge : answer };
         },
+        // A failure that may pass is tried three times (BACKLOG P1-7): here without the waits between
+        wait: noWait,
     });
 }
 
@@ -237,8 +240,9 @@ suite('LeetCode: Fetch Daily Problem', () => {
 
         await fetchDailyProblem(crawlerOn(requests, new Error('Network Error')), recording(shown));
 
-        // The lookup failed, so the problem was never asked for
-        assert.deepStrictEqual(requests.length, 1);
+        // The lookup failed — three tries, as a network failure may pass (BACKLOG P1-7) —, so the problem was never asked for
+        assert.deepStrictEqual(requests.length, 3);
+        assert.ok(requests.every((request) => request.query.includes('activeDailyCodingChallengeQuestion')));
         assert.strictEqual(document.getText(), 'x = 1\n');
         assert.deepStrictEqual(shown.errors, ['Error: Could not reach LeetCode (Network Error). Check your internet connection, then try again.']);
         assert.deepStrictEqual(shown.information, []);
