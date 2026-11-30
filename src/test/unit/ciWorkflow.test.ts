@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
- * runs the gate, the extension tests and the keybinding probe, and that no job hangs or calls an npm script that
- * does not exist.
+ * runs the gate, the extension tests, the keybinding probe and the suite on the oldest VS Code, and that no job hangs or
+ * calls an npm script that does not exist.
  */
 
 interface Step {
@@ -147,6 +147,22 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		expect(step).not.toHaveProperty('if');
 	});
 
+	it('runs the suite on the oldest VS Code after the keybinding probe, and lets it fail the job', () => {
+		// `npm run test:ext:floor` downloads a second VS Code — the oldest `engines.vscode` admits, 1.74.0 — into .vscode-test as
+		// well, and runs the same suite on it: `npm run check` compiles against that version's API alone, and the step above runs
+		// the newest release. It runs after the other two: a failed step skips those after it, and a floor that does not pass on
+		// a runner must not hide what the extension tests and the probe found there. A script that does not exist fails the job
+		// when it reaches the step, on GitHub alone.
+		const probe = commands.indexOf('xvfb-run -a node scripts/test/keybinding.test.js');
+		const floor = commands.indexOf('xvfb-run -a npm run test:ext:floor');
+		expect(probe).toBeGreaterThan(-1);
+		expect(floor).toBeGreaterThan(probe);
+		// Either would let a broken floor through: a step that cannot fail the job, or that never runs.
+		const step = job.steps[stepIndex((candidate) => candidate.run === 'xvfb-run -a npm run test:ext:floor')];
+		expect(step).not.toHaveProperty('continue-on-error');
+		expect(step).not.toHaveProperty('if');
+	});
+
 	it('restores the VS Code build before the tests and saves a fresh snapshot after them', () => {
 		const cache = stepIndex((step) => step.uses?.startsWith('actions/cache'));
 		const tests = stepIndex((step) => step.run?.startsWith('xvfb-run -a npm run test:ext'));
@@ -162,14 +178,14 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 
 	it('only calls npm scripts that exist in package.json', () => {
 		const called = npmScripts(job);
-		expect(called).toEqual(expect.arrayContaining(['check', 'test:ext']));
+		expect(called).toEqual(expect.arrayContaining(['check', 'test:ext', 'test:ext:floor']));
 		for (const script of called) {
 			expect(scripts, `npm run ${script}`).toHaveProperty(script);
 		}
 	});
 
 	it('gives up on a job after 30 minutes', () => {
-		// Several times what the job takes, the VS Code download being its longest step. Without the limit a hung
+		// Several times what the job takes, the two VS Code downloads being its longest steps. Without the limit a hung
 		// download or launch costs the six hours GitHub allows by default.
 		expect(job['timeout-minutes']).toBe(30);
 	});

@@ -3279,6 +3279,25 @@ opening sentence and the two rows say that another language comes with `leetcode
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-38 · On Linux the download stages no archive, and the deadline's message says it removed one `S`
+**Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
+is written to `vscode-test-<ms>.zip` under the temporary folder and unzipped from there; any other — the archive of a Linux desktop
+build — is streamed into `tar` as it comes, and nothing is staged. The deadline's message in `src/test/vscodeDownload.ts`,
+that of the probe (`DOWNLOAD_DEADLINE`, `scripts/test/keybinding.test.js`), the rows of `npm run test:ext` and of the probe in
+CLAUDE.md and README's "Automated Tests and CI" all say that the archive it staged is removed. On Linux there is none: the removal in
+`downloadVSCode` finds nothing, and the sentence names nothing. INFRA-9b's Notes say so for whoever reads the first run on Linux.
+**Done when:** the two messages and the documents say what is true where — an archive staged, and removed, where the library stages
+one (a zip); none where it streams —, and a spec states both: a staged zip is removed and a `.tar.gz` stages none, each seen red on its
+wording changed. Whether that is worth the words is a human's call too: closing this item with that sentence is an answer.
+
+### [ ] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
+**Why:** Review of INFRA-9a. `src/test/suite/index.ts` resolves when mocha reports 0 failures and never asks how many tests ran. A
+suite file that holds no spec — its `suite` blocks lost, a file emptied by a merge — is green in `npm run test:ext` and in the floor
+run alike; the floor's own guard sees nothing of it, as it checks the VS Code, not the tests; and in CI the floor step would pass on
+a runner where nothing ran. Whether a file of the list that is missing fails the run or passes it empty was not looked at.
+**Done when:** `run()` rejects when the runner counted no test, with a message that says so; the count is read where a spec of the
+suite can hand it 0, and that spec is seen red on the check removed; CLAUDE.md's Testing section names the message.
+
 ### [ ] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off — needs human `S`
 **Why:** Found while doing INFRA-32. Its decision — "leave both scripts off" — reads as taken for an npm that skips a script no `allowScripts`
 entry covers. [executed 2026-11-30, macOS arm64, npm 11.16.0, one install looked at] that npm did not: `npm ci` printed the `allow-scripts`
@@ -3942,16 +3961,66 @@ passes by a piece of another row is under INFRA-36.
 Follow-ups: INFRA-36. Size: 262 raw lines — an `M` by rule 8's count, for an item sized `S`: 156 of them the spec, 84 this record and
 INFRA-36's text, 22 the three documents.
 
-### [ ] INFRA-9 · Run the floor suite in CI, on Linux `S`
+### [x] INFRA-9a · CI runs the floor suite, after the keybinding probe `S`
 **Why:** Found while doing P2-5. `npm run test:ext:floor` passed on VS Code 1.74.0 on macOS arm64 only, by hand; CI runs the
 extension tests on the newest release alone. P2-5 also showed that the gate stays green while the suite cannot load on the floor
 (mocha 12): only this run notices.
 **Done when:** `.github/workflows/ci.yml` runs `xvfb-run -a npm run test:ext:floor` after the extension tests (or in a job of its
 own: a human decides whether every push downloads a second VS Code); `src/test/unit/ciWorkflow.test.ts` covers the step; the CI row
-in CLAUDE.md mentions it; the Linux result is recorded here.
-**Notes:** INFRA-1 wants the same workflow file for the keybinding probe — do both in one change. The lockfile changed with P2-5, so
-the first CI run after it downloads VS Code again for both jobs of the matrix: the cache key hashes `package-lock.json`. Like INFRA-7 and INFRA-8, this item
-is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it: add it there (needs human).
+in CLAUDE.md mentions it.
+**Done:** this commit — `.github/workflows/ci.yml` has a step of its own for it, "Extension tests on the floor", after "Extension
+tests" and "Keybinding probe": the last step of the job, because a failed step skips those after it and a floor that does not pass on
+a runner is to hide no result of the two before it. It is in the job of the other steps, so in both matrix jobs: the cache step saves
+`.vscode-test` already — the second build goes into the same entry —, and the launcher's Node is all that differs between the two jobs,
+the suite running on 1.74.0's own Node either way. A job of its own would run it once: that saving is the human's decision the Done
+when names, and it is not taken here. A spec in `src/test/unit/ciWorkflow.test.ts` holds the step: its command, its place after the
+probe, and that it has neither `continue-on-error` nor `if`, so a floor that fails there fails the job; "only calls npm scripts that
+exist in package.json" names its script too. [executed] Red without the step (2 specs), with `continue-on-error: true` on it (1), with
+`if: false` (1), with the floor before the probe (1) and with the name of a script that does not exist (3); green with the step, 11 of
+11. CLAUDE.md: the rows of the floor script and of CI, and the floor bullet under Testing. README: the CI paragraph. CHANGELOG: its CI
+bullet names the floor run.
+The script CI now calls passed on macOS arm64 right before this commit: `Extension tests on VS Code 1.74.0 (v16.14.2)`, 86 passing,
+exit 0 (2026-11-30) — the line to compare a runner's with; the count is that day's, what the suite held on this branch, and it grows
+with the suite (review). INFRA-9 is split here: its fourth clause, the Linux result, is INFRA-9b, which a human alone can meet.
+**Review (loop-reviewer): APPROVE; its six should-fix, all taken.** The step's comment named INFRA-9 for what is two slices now;
+README's "all on a virtual display" took in `npm ci` and `npm run check`, which need none; the spec's comment on the job's limit still
+spoke of one download; the decision INFRA-9's Done when leaves to a human — a job of its own — is INFRA-9b's to close on; a count is
+that day's; and the job's limit is described for what can reach it. Taken from its follow-ups: the suite passes when no test ran
+(P2-79), and INFRA-12's sentence says what a red floor step costs the cache.
+**Not verified:** nothing of this ran on Linux — CI has never run (INFRA-1). Nor was the merge with lane core's `7397141`: it
+rewrites the last line of the CLAUDE.md bullet before the floor bullet, and this commit changes the third line of the floor bullet
+alone, two lines below it.
+Size: 146 raw lines, these two among them — 83 in this file (this record, INFRA-9b, INFRA-38, P2-79 and a sentence of INFRA-12), 63
+the workflow, its spec and the three documents; an `S` is 100 by rule 8's count.
+
+### [!] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided — needs human `S`
+**Why:** INFRA-9's fourth clause, "the Linux result is recorded here", and the reason of its step: the floor run had passed on macOS
+arm64 only. GitHub Actions run on GitHub alone, and the loop can neither push nor read a run (rule 1).
+**Done when:** a human has read the step "Extension tests on the floor" of a CI run on `ubuntu-latest` and recorded here what it
+printed: the suite's line and its count when it passed — on macOS `Extension tests on VS Code 1.74.0 (v16.14.2)` (INFRA-9a) —, or
+the failure and what became of it. And has said whether the step stays in the job of the other steps — it downloads 1.74.0 in each
+of the two matrix jobs, although the suite runs on that VS Code's own Node either way — or gets a job of its own, which would run
+it once: the decision INFRA-9's Done when left to a human and INFRA-9a did not take. A job of its own is a change to the workflow
+file and its spec, recorded here when made.
+**Blocked:** the loop cannot push or read a run — unblocked when a human has read one and written its result here.
+**Attempts:** 0 — nothing for the loop to try.
+**Notes:** What a red step can be, [read] from this repository and from `@vscode/test-electron`; none of it ran on a runner:
+- The download: past ten minutes the launcher fails with the message of `src/test/vscodeDownload.ts`. It says that the archive the
+  library staged is removed; on Linux the library stages none — an archive that is not a zip it streams into `tar` as it comes
+  (`out/download.js`) —, so there is nothing to remove (INFRA-38).
+- VS Code 1.74.0 does not start on the runner image — a build of 2022 on an image of today. What it prints is not known here. The
+  library starts it with `--no-sandbox` (`out/runTest.js`), so the Chromium sandbox is not what fails.
+- A spec fails there alone: its title and the count are in the step's output. The same suite passes on 1.74.0 on macOS, so it is
+  Linux's, the virtual display's or the timing's doing, not that VS Code version's alone.
+- Another VS Code than the one asked for: `These extension tests were asked for VS Code 1.74.0 and run on …`.
+- VS Code opens and nothing more is printed: the run itself has no deadline (`src/test/runTest.ts` waits for VS Code to exit; the
+  download alone is under one), so the job's 30 minutes end it — GitHub's line about the maximum execution time, and none from
+  the step.
+A red floor step fails the job in both matrix jobs and — from memory of the cache action, INFRA-12 — skips the save of the VS Code
+cache too, so every later run downloads both builds until the step passes. What the step takes on a runner is not measured; what
+can reach the job's 30 minutes is two downloads that stay under their deadline and three launches, since one that reaches it fails
+before. With the second build, an entry of the cache is the larger: INFRA-12, whose key would then have to name the floor's version
+too, weighs the more for it.
 
 ### [ ] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
 **Why:** [executed 2026-11-29] `npm run test:ext:floor 2>&1 | head -24`: `head` exited first, the launcher died of the broken pipe.
@@ -3985,7 +4054,9 @@ follows, with its specs.
 **Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
 `${{ github.run_id }}`, so its primary key never hits and every job that reaches its end uploads the whole build again (the second matrix
 job's save is skipped with a warning); and a run restores the build of the run before it, which `npm run test:ext` downloads again whenever
-a newer VS Code was released.
+a newer VS Code was released. Since INFRA-9a the folder holds a second build, the floor's: an entry is the larger for it, and a key by
+build has to name that version too. And a red floor step — the first run on Linux may be one (INFRA-9b) — keeps every entry from
+being saved, the newest build's with it: a save in a step of its own, before the floor step, would keep that one (review of INFRA-9a).
 **Done when:** the key names the VS Code build, so that one is saved once and restored by every later run until the next release:
 `actions/cache/restore` before the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach —
 P2-7 made cancelled runs routine — keyed on the version the run resolves (`stable` was 1.148.0 on 2026-11-28), which a step has to find out
