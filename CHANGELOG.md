@@ -113,6 +113,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/text/literal.ts`: `parseLiteral(text)` reads the value of an example as LeetCode writes it — `[2,7,11,15]`, `"abcabcbb"`, `null`, `[1,null,2,3]`,
   a list among lists — and `pythonLiteral(literal)` writes the same value as Python writes it. It is the first slice of `LeetCode: Run Examples`
   (BACKLOG P1-11a), and nothing uses it yet. No change to the extension's behaviour.
+- The crawler can now ask for a problem's examples, `fetchExamples(slug)`, in a request of their own that asks for `content`,
+  `exampleTestcases` and `metaData` alone and keeps nothing: the description as text with its examples kept, LeetCode's test cases and its
+  `metaData`, as LeetCode sent them. A failed request and an answer of an unexpected shape are reported as a `LeetCodeError`, as every request
+  reports them. It is the request of `LeetCode: Run Examples` (BACKLOG P1-11b); no command calls it yet, so no change to the extension's
+  behaviour. No answer of LeetCode's to this query is captured under `src/test/`, so the two fields are not verified against LeetCode
+  (BACKLOG P2-87).
 - Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
   commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top —, and
   `showHintsCommand`, what the command runs: the same, with a rejection reported as `Error: ` with the cause (see "Added").

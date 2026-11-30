@@ -117,6 +117,21 @@ export interface HintsData {
 	} | null;
 }
 
+/**
+ * `data` of the `questionExamples` query, which asks a question for the fields of its examples alone (the crawler's `fetchExamples`,
+ * BACKLOG P1-11b). No capture of an answer is under `src/test/` (P2-87): `exampleTestcases` is written as a list of strings, one per
+ * parameter, and `metaData` as a string — the text of a JSON object; whether LeetCode sends an empty list or null for a problem without
+ * examples, and what either is for a Premium-only problem, is not known. `content` is null for Premium-only problems, as with the problem
+ * query; `question` is null when LeetCode has no such problem, as with the others.
+ */
+export interface ExamplesData {
+	question: {
+		content: string | null;
+		exampleTestcases: string[];
+		metaData: string;
+	} | null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
