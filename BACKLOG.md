@@ -1306,10 +1306,117 @@ of this shape stays under rule 8 — is for the human (the measure is open, P0-1
 **Done when:** setting `leetcode.insertPosition` (`top` | `cursor`); re-fetching into a file that already has the
 generated header replaces it instead of duplicating.
 
-### [ ] P1-5 · Runnable local harness `M`
-**Why:** LeetCode snippets have empty bodies (`IndentationError` when run) and no `typing` imports.
-**Done when:** optional setting adds `from typing import *`, `pass` bodies, and an `if __name__ == "__main__":` block with
-the example inputs as sample calls.
+<!-- P1-5 was split in place on 2026-11-30 into ordered slices: 5a (the code of a runnable file, pure), 5b (the sample -->
+<!-- calls, pure), then 5c (the setting that turns it on, and the docs). On paper as one item: about 600 changed lines in -->
+<!-- eleven files. The former item, `M`: -->
+<!-- **Why:** LeetCode snippets have empty bodies (`IndentationError` when run) and no `typing` imports. -->
+<!-- **Done when:** optional setting adds `from typing import *`, `pass` bodies, and an `if __name__ == "__main__":` block with -->
+<!-- the example inputs as sample calls. -->
+
+### [x] P1-5a · The code of a runnable file: the typing import, `pass` in every empty body, the main block `M`
+**Why:** First slice of the former P1-5. LeetCode's Python3 starter does not run: the body of its method is a line of spaces,
+which Python refuses, and the annotations name `List`, `Optional` and the like, which exist only once `typing` is imported.
+What a file needs below its docstring to run is text, and text is built and checked without VS Code or LeetCode — so it is
+built here first, from the starter code and a list of calls: where the calls come from is P1-5b, the setting that asks for
+any of it is P1-5c.
+**Done when:**
+- `runnableCode(code, calls)` in `src/text/runnable.ts`, pure (no I/O, no `vscode`): the text that stands below a problem's
+  docstring in a file made runnable.
+  - `from typing import *`, a blank line, then `code` with every empty body filled. An empty body is a blank line — empty or
+    spaces only, as LeetCode writes it — that follows a line which is a `def` or a `class` on one line and ends with a
+    colon: it becomes `pass`, indented four spaces deeper than that line. A `def` or `class` that is the last line of
+    `code` gets that `pass` line after it. A blank line after any other line stays, a comment's that ends with a colon too.
+  - The whitespace at the end of `code` is left out, so that nothing stands between its last line and what is written below it.
+  - `calls` empty: the text ends with the code. Otherwise two blank lines, `if __name__ == "__main__":`, and each call on a
+    line of its own, indented by four spaces, as given and in the order given.
+- Unit specs in `src/test/unit/text/runnable.test.ts`, one per clause above — on the Two Sum starter of
+  `src/test/unit/fixtures.ts` and on the tree starter after `uncommentClassDefinitions` —, red first on HEAD.
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists `out/text/runnable.js` and no
+  test file; README's project tree and CLAUDE.md's Layout list the module; CHANGELOG "Development".
+- Nothing uses it yet: no setting, no command, and the text a command inserts is unchanged.
+**Notes:** Decided here: the import stands below the docstring, where `formatProblemContent` puts the code — a docstring is
+Python's first statement — so that P1-5c needs no change to `formatProblemContent` (its Notes). Only a `def` or a `class`
+line opens a body: the starter has no other empty block, and a line that merely ends with a colon may be a comment's. A call
+is a statement handed in whole, `print(Solution().twoSum(…))`; P1-5b builds it. Not verified (the loop is offline, and the
+fixtures are written, not captured): whether LeetCode ships a `def` wrapped over two lines — its empty body would stay
+empty —, and whether it leaves a body empty in another way than by a blank line.
+
+**Done:** this commit. As the Done when names: `runnableCode(code, calls)` in `src/text/runnable.ts` (pure, one export) builds what stands
+below a problem's docstring in a file made runnable — `from typing import *`, a blank line, the starter with `pass` in every empty body and
+without the whitespace at its end; with calls, two blank lines and `if __name__ == "__main__":` with one call per line, indented by four.
+An empty body is the blank line after a `def` or `class` line that ends with a colon, and such a line as the last of the starter gets a
+line of its own. Specs: 10 in `src/test/unit/text/runnable.test.ts`, on the Two Sum starter, the tree starter uncommented, a starter of
+four methods and a table of four. [executed] red first on HEAD: the spec file could not load, the module being absent. Mutations, each
+reverted and seen gone in `git diff` after `git add -N`: `OPENER` without `class` → 1 red (a class's blank body); the last-line rule off
+→ 1 (a `def` as the last line; its `class` half is killed by a mutant the review named); the whitespace at the end kept → 1; the calls
+reversed → 1; a line of spaces not read as blank → 6; the `pass` written into the blank line's own indentation → 1 (an empty line under a
+def, which has none); one blank line instead of two → 2; the main block written without a call → 7. Two mutants the review named, each
+1 red once the row and the assertion that kill them were in: the last-line rule reading a `def` alone, and the whitespace kept when
+there are calls. Every count is from a batch in which no mutation shares a spec with another; a first batch broke that rule — two
+indentation mutations as one reddened nine — and was taken apart. Not run: the import line and the four spaces, which all eleven specs
+and eight spell out. `npm run check` exit 0 (598/598), `npm run test:ext` 59/59 on VS Code 1.148.0, `npm run test:ext:floor` 59/59 on
+1.74.0 — both suites again after the review's additions —, `npx vsce ls --no-dependencies`: the 20 project files — P1-10c's 19 and
+`out/text/runnable.js` —, no test file.
+**Review (loop-reviewer): APPROVE, no must-fix; of its six should-fix findings five are taken, one is not.** Taken: the two surviving
+mutants, each with the row or the assertion that kills it; `pass` "in every body" in CHANGELOG.md and CLAUDE.md says now which bodies;
+P1-5b's rule for a value that is no Python as LeetCode writes it — an integer with leading zeros —, without which a file would not
+run; the size letters (`S` is about 100 lines, this is three times that). Not taken: the README's tree line was said to sit one column
+right of its neighbours; `cut -c36-46` on the three lines puts their `#` on one byte column. Its follow-ups are in the Notes of P1-5b
+and P1-5c; `async def` is in no starter and not in the rule. No second pass: after it came two assertions and wording. It re-ran
+`npm run check`.
+**For the integrator:** the hunks in CHANGELOG.md and CLAUDE.md are apart from lane core's pending `e1a0b30` (compared with `git diff -U0`).
+Size: raw 302 (298 added + 4 removed) — module 54, specs 125, CHANGELOG.md 4, CLAUDE.md 3, README.md 1 and this file 115 (111 + 4): the
+split with its three slices, and this record.
+
+### [ ] P1-5b · The sample calls: the input of each example, as a call of the starter's method `M`
+**Why:** Second slice of the former P1-5. A call of P1-5a is the problem's own example: LeetCode states the input of each
+as `Input: nums = [2,7,11,15], target = 9`, names that are the method's parameters. Read from the description as text with
+its examples kept, the calls are found whether or not `leetcode.keepExamples` is on.
+**Done when:**
+- `exampleInputs(text)`, pure, in `src/text/runnable.ts`: `text` is a problem's description as `htmlToText` writes it with
+  the examples kept. For each line that starts with `Input:` — after its indentation, the label in any case, as
+  `src/text/examples.ts` reads it —, what follows it on that line, the spaces around it taken off; in the order of the text.
+  Nothing follows on the line: an empty input.
+- `sampleCalls(code, inputs)`, pure: for each input, one statement — `print(<Class>().<method>(name=value, …))` — or
+  none. An input gives a call when it reads as pieces `name = value` separated by commas — a comma inside brackets or a
+  string literal belongs to a value —, whose names are exactly the parameters, `self` left out, of a method of `code`: a
+  `def` on one line, other than `__init__`, the first whose parameters they are. `<Class>` is the class that `def` stands
+  in, the arguments follow the order of the `def`, and each value stands as LeetCode wrote it — except `null`, `true` and
+  `false` outside a string, as `None`, `True` and `False` —, and must be a literal as Python reads LeetCode's: a number, a
+  string in double quotes, one of the three, or a list of those. An input that reads no other way gives none — one whose value
+  is of another kind too, an integer with a leading zero included, as LeetCode states the bits of a number
+  (`00000000000000000000000000001011`): Python rejects it.
+- Unit specs for each rule above, red first on HEAD; `npm run check`, `npm run test:ext` and `npm run test:ext:floor`
+  exit 0; `npx vsce ls` lists no test file.
+- Nothing uses the two yet (P1-5c).
+**Notes:** Probe first, in a spec, what `htmlToText(content, { keepExamples: true })` makes of an example's lines: the
+fixtures are written, not captured (P2-14). Not built here, and to say in the README of P1-5c: a tree or a linked list is
+written as LeetCode's list of values — nothing makes nodes of it (the conversion helpers are P1-11's) —, and the expected
+output is not written next to a call (P1-11 compares outputs). A design problem's example gives no call — `Input:` alone on
+its line, its calls and their arguments on the lines below —: the input reads no other way. From the review of P1-5a: the
+leading zeros above, the only input known that is no Python as LeetCode writes it, are a rule of their own because no
+capture under `src/test/` holds one; add to the rule what a capture shows.
+
+### [ ] P1-5c · The setting `leetcode.makeRunnable`, and the docs `M`
+**Why:** Last slice of the former P1-5. What P1-5a and P1-5b build is turned on by a setting, off by default: the text a
+command inserts stays as it is unless the user asks for a file that runs.
+**Done when:**
+- `package.json` contributes `leetcode.makeRunnable` (boolean, default `false`); `src/extension.ts` exports `makeRunnable()`,
+  read as `keepExamples()` is — only a boolean `true` turns it on —, and `activate` hands it to the one crawler.
+- `fetchProblem` asks it at every fetch and caches under it too; with it on, the problem's `codeSnippet` is
+  `runnableCode(…)` of the starter and of `sampleCalls(…)` over `exampleInputs(…)` of the description converted with its
+  examples kept — so both seams and `formatProblemContent` stay as they are.
+- A suite spec through the daily command, the setting written into the test profile and read back from a fresh
+  configuration object: the import below the docstring, `pass` in the body, and the main block with Two Sum's calls;
+  `src/test/unit/settings.test.ts` pins the manifest's row and the reader; README (the Settings row, the sentence on when
+  the settings are read, a block with the runnable Two Sum file, held by a spec of `readme.test.ts`); CHANGELOG "Added".
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file.
+**Notes:** Size on paper before building, and cut again if it passes ~300 changed lines. The setting's name is a decision of
+the split (`makeRunnable`, after the verb-first `keepExamples` and `showHeader`); the module's function is `runnableCode`,
+so the reader's name gives no clash. Read P1-5b's Notes for what the README must say is not built. Make the starter's line
+endings LF before `runnableCode`, as `htmlToText` makes the description's (from the review of P1-5a): with CRLF the lines it
+writes end in LF among lines that end in CRLF. The snippets are assumed to come with LF — no capture under `src/test/` shows
+the line endings of one.
 
 ### [ ] P1-6 · Favourites `S`
 **Done when:** star a problem from the QuickPick; favourites listed first; stored in `globalState`.

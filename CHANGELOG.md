@@ -65,6 +65,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The parsing of a search query moved out of the crawler into a pure module, `src/search/query.ts`, and the step that fetches
   a picked problem and inserts it moved out of the command into `src/fetchAndInsert.ts`. Extension tests drive that
   function with a fake fetch. No change to the extension's behaviour.
+- Added `src/text/runnable.ts`: `runnableCode(code, calls)` builds the code of a file that runs as it is — `from typing
+  import *`, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block
+  with the calls it is given. No setting asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour.
+  No setting asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour.
 - Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
   number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
   number last). A search by number uses it (see "Changed"); a search by title still asks LeetCode for every query.
