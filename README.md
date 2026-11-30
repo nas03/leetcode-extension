@@ -405,6 +405,7 @@ leetcode-extension/
 │   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block and the calls
 │   ├── text/hints.ts           # The rows a hint becomes for a list, at most 50 characters each, and the slug in the address of a problem's page
 │   ├── text/literal.ts         # The value of an example as LeetCode writes it, read into a tree and written back as Python writes it
+│   ├── text/exampleCases.ts    # Each example as the runner of Run Examples takes it: the arguments by the types of metaData, the expected output
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
