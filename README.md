@@ -187,6 +187,11 @@ since the list was downloaded is not found until the list is a day old; run `Lee
 Command Palette to download the list again then and there (about 42 requests) and to be told how many problems it
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
 extension had is left as it was. No file needs to be open. Its shortcut is `Option+Cmd+J Cmd+R` / `Ctrl+Alt+J Ctrl+R`.
+**Cancel** on its progress notification stops the download: no message, and the list the extension had stays. The download of
+the list — by this command, or by a search once a day — is given 2 minutes in all, its pages and their retries together; past
+them it ends with `The problem list could not be downloaded in time` and keeps nothing. The 2 minutes count from the start of the download:
+a command that joins one already on its way waits for what is left of them. With `leetcode.requestTimeoutSeconds` above `120`,
+a page that is not answered ends with that message, not with `LeetCode did not answer in time`.
 
 ### Problem Link
 
@@ -261,7 +266,8 @@ change to one of them applies to the next problem you fetch.
 `leetcode.cacheTtlMinutes` is read each time a problem could be served from memory, so a change applies at once, to the
 problems fetched before it too. The list of all problems the search runs over is not affected: it is kept for a day.
 `leetcode.requestTimeoutSeconds` is read at each request LeetCode is sent, so a change applies to the next one. Each
-request has its own deadline: the list of all problems, fetched in pages of 100, gives each page that many seconds.
+request has its own deadline: the list of all problems, fetched in pages of 100, gives each page that many seconds, and the
+whole list 2 minutes at most.
 
 A request that fails for a cause that may pass — `Could not reach LeetCode`, `LeetCode did not answer in time`,
 `LeetCode is rate-limiting requests` or `LeetCode had a server error` — is sent again, twice at most: after half a second
@@ -560,6 +566,8 @@ failed search left the list empty, as if nothing matched:
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
 | `LeetCode did not answer in time` | LeetCode took too long to answer: longer than `leetcode.requestTimeoutSeconds` (15 seconds by default), or the connection timed out first | Try again; on a slow connection, raise `leetcode.requestTimeoutSeconds` |
+| `The problem list could not be downloaded in time` | The list of all problems, about 42 pages that a search fetches once a day and `LeetCode: Refresh Problem List` fetches again, took longer than 2 minutes in all, its retries included. No list was kept: the list kept before stays | Try again |
+| `The download of the problem list was cancelled` | Never shown: Cancel on the progress notification of `LeetCode: Refresh Problem List` stops the download without a message. Nothing of it is kept, and the list kept before stays | Nothing to fix |
 | `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |

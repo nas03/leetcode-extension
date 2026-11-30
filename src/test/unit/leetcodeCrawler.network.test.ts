@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
-import { cacheTtlMinutesOf, LeetCodeCrawler, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
+import { cacheTtlMinutesOf, LeetCodeCrawler, ListCancellation, PROBLEM_LIST_DEADLINE_MS, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
 import { LANGUAGES } from '../../text/languages';
 import { graphqlResponse, noWait, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -2341,5 +2341,239 @@ describe('retries (BACKLOG P1-7)', () => {
 
     await expect(result).resolves.toHaveLength(450);
     expect(skipsOf(transport)).toEqual([0, 0, 100, 200, 200, 300, 400]);
+  });
+});
+
+// BACKLOG P2-98 (a human's decision of 2026-11-30): the download of the problem list is given 2 minutes in all, its pages and their
+// retries together, and a caller can cancel its wait for it — the download stops when no other call waits for it. On fake timers.
+describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-98)', () => {
+  const TIMED_OUT = 'The problem list could not be downloaded in time: LeetCode did not deliver all its pages within 2 minutes. Try again.';
+  const CANCELLED = 'The download of the problem list was cancelled.';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A token as VS Code's `CancellationTokenSource` hands one out: `cancel()` sets it and calls its listeners once. */
+  function cancellationSource(): { token: ListCancellation; cancel: () => void; listeners: () => number } {
+    const listeners = new Set<() => unknown>();
+    let requested = false;
+    return {
+      token: {
+        get isCancellationRequested() { return requested; },
+        onCancellationRequested: (listener) => {
+          listeners.add(listener);
+          return { dispose: () => listeners.delete(listener) };
+        },
+      },
+      cancel: () => {
+        if (!requested) {
+          requested = true;
+          [...listeners].forEach(listener => listener());
+        }
+      },
+      listeners: () => listeners.size,
+    };
+  }
+
+  /** LeetCode listing `count` problems, each page answered `ms` milliseconds after it is asked for. */
+  function slowListing(count: number, ms: number): Transport {
+    const listing = leetCodeListing(count);
+    return async (query, variables) => {
+      await new Promise(resolve => setTimeout(resolve, ms));
+      return listing(query, variables);
+    };
+  }
+
+  /** A store that records its writes. */
+  function recordingStore() {
+    const update = vi.fn<ProblemListStore['update']>(async () => undefined);
+    const store: ProblemListStore = { get: () => undefined, update };
+    return { store, update };
+  }
+
+  it('is the decided 2 minutes', () => {
+    expect(PROBLEM_LIST_DEADLINE_MS).toBe(2 * 60 * 1000);
+  });
+
+  it('pages each answered inside their own deadline end in a timeout at 2 minutes in all, not before, and nothing more is asked or kept', async () => {
+    // 42 pages of 14 s each, every one inside the 15 s of its own deadline: about ten minutes without the cap
+    const transport = vi.fn<Transport>(slowListing(4150, 14_000));
+    const { store, update } = recordingStore();
+    const result = new LeetCodeCrawler({ transport, listStore: store }).fetchProblemList();
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS - 1);
+    // Pages 1 to 8 came (at 14 s each), the ninth is asked for
+    expect(transport).toHaveBeenCalledTimes(9);
+    let settled = false;
+    result.then(() => { settled = true; }, () => { settled = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).rejects.toMatchObject({ kind: 'timeout', message: TIMED_OUT });
+    expect((await rejectionOf(result))).toBeInstanceOf(LeetCodeError);
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(transport).toHaveBeenCalledTimes(9);
+    expect(update).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('counts the retries and their waits too: a LeetCode that hangs is given up at 2 minutes, not after three tries of 15 s per page', async () => {
+    const transport = vi.fn<Transport>(() => new Promise(() => undefined));
+    const result = new LeetCodeCrawler({ transport, random: () => 0, requestTimeoutSeconds: () => 600 }).fetchProblemList();
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS);
+
+    await expect(result).rejects.toMatchObject({ kind: 'timeout', message: TIMED_OUT });
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it('a timeout leaves nothing behind: the next call downloads the list again, from its first page, and gets it', async () => {
+    const transport = vi.fn<Transport>(() => new Promise(() => undefined));
+    const crawler = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 });
+    const first = crawler.fetchProblemList();
+    first.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS);
+    await expect(first).rejects.toMatchObject({ kind: 'timeout' });
+    transport.mockImplementation(leetCodeListing(150));
+
+    await expect(crawler.fetchProblemList()).resolves.toHaveLength(150);
+    expect(skipsOf(transport)).toEqual([0, 0, 100]);
+  });
+
+  it('a list downloaded in time clears its deadline: no timer is left, and a later call is served what was kept', async () => {
+    const transport = vi.fn<Transport>(slowListing(250, 1000));
+    const crawler = new LeetCodeCrawler({ transport });
+    const result = crawler.fetchProblemList();
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    await expect(result).resolves.toHaveLength(250);
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS);
+    await expect(crawler.fetchProblemList()).resolves.toHaveLength(250);
+    expect(transport).toHaveBeenCalledTimes(3);
+  });
+
+  it('Cancel stops the download at once: the call rejects with a `cancelled` LeetCodeError, no page more is asked, nothing is kept', async () => {
+    const transport = vi.fn<Transport>(slowListing(450, 1000));
+    const { store, update } = recordingStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+    const source = cancellationSource();
+    const result = crawler.refreshProblemList(source.token);
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(transport).toHaveBeenCalledTimes(2);
+
+    source.cancel();
+
+    const error = await rejectionOf(result);
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind: 'cancelled', message: CANCELLED });
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(update).not.toHaveBeenCalled();
+    expect(source.listeners()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('Cancel during the wait before a retry stops it too: the retry is never sent', async () => {
+    const transport = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
+    const source = cancellationSource();
+    const result = new LeetCodeCrawler({ transport, random: () => 0 }).refreshProblemList(source.token);
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(transport).toHaveBeenCalledTimes(1);
+
+    source.cancel();
+
+    await expect(result).rejects.toMatchObject({ kind: 'cancelled' });
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it('a cap that falls during the wait a 429 asks for ends the download then, not when the wait is over', async () => {
+    const tooMany = Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: { 'retry-after': '30' } } });
+    // The first page comes after 100 s, the second is refused with a Retry-After of 30 s: its retry would be at 130 s
+    const listing = slowListing(250, 100_000);
+    const transport = vi.fn<Transport>(listing).mockImplementationOnce(listing).mockRejectedValueOnce(tooMany);
+    const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 }).fetchProblemList();
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS);
+
+    // At 2 minutes, 10 s before the wait is over; and no retry after it
+    await expect(result).rejects.toMatchObject({ kind: 'timeout', message: TIMED_OUT });
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it('a cancelled download does not poison the next call: it starts a download of its own, from the first page, and keeps it', async () => {
+    const transport = vi.fn<Transport>(slowListing(250, 1000));
+    const { store, update } = recordingStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+    const source = cancellationSource();
+    const cancelled = crawler.refreshProblemList(source.token);
+    cancelled.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1500);
+    source.cancel();
+    // Called at once, before the stopped download has settled: it must not share it
+    const next = crawler.fetchProblemList();
+    await expect(cancelled).rejects.toMatchObject({ kind: 'cancelled' });
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await expect(next).resolves.toHaveLength(250);
+    expect(skipsOf(transport)).toEqual([0, 100, 0, 100, 200]);
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('a token cancelled already asks LeetCode nothing', async () => {
+    const transport = vi.fn<Transport>(leetCodeListing(150));
+    const source = cancellationSource();
+    source.cancel();
+
+    await expect(new LeetCodeCrawler({ transport }).refreshProblemList(source.token)).rejects.toMatchObject({ kind: 'cancelled', message: CANCELLED });
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('a download another call still waits for is not stopped: the cancelled call alone stops waiting, and the other gets the list', async () => {
+    const transport = vi.fn<Transport>(slowListing(250, 1000));
+    const { store, update } = recordingStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+    // A search's first download of the day, then a refresh that shares it and is cancelled
+    const search = crawler.searchProblems('2');
+    const source = cancellationSource();
+    const refresh = crawler.refreshProblemList(source.token);
+    refresh.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1500);
+
+    source.cancel();
+
+    await expect(refresh).rejects.toMatchObject({ kind: 'cancelled' });
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(search).resolves.toHaveLength(10);
+    expect(skipsOf(transport)).toEqual([0, 100, 200]);
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('a cancellation after the list came changes nothing: the call resolved already, and the list stays kept', async () => {
+    const transport = vi.fn<Transport>(leetCodeListing(150));
+    const source = cancellationSource();
+    const crawler = new LeetCodeCrawler({ transport });
+
+    await expect(crawler.refreshProblemList(source.token)).resolves.toHaveLength(150);
+    expect(source.listeners()).toBe(0);
+    source.cancel();
+
+    await expect(crawler.fetchProblemList()).resolves.toHaveLength(150);
+    expect(transport).toHaveBeenCalledTimes(2);
   });
 });
