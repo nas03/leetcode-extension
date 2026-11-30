@@ -1859,6 +1859,14 @@ config; manual verification steps written into the commit body.
 **Done when:** every command has a default chord under one non-conflicting prefix (chosen in P0-11), listed in a README
 table and in `contributes.keybindings` with sensible `when` clauses; a unit test parses `package.json` and asserts every
 command has a title, category `LeetCode`, a keybinding, and no duplicate keys.
+**Notes (INFRA-19, 2026-11-30):** the keybinding probe judges a chord for `leetcode.fetchDailyProblem` in one state only — no editor and no code
+editor focused, after `View: Close All Editors`, where the command shows `No active editor found…` before it asks LeetCode (measured on VS Code
+1.148.0 and 1.74.0). A `when` that is false there, `editorTextFocus` for one, keeps the chord from starting and the probe fails it: no state was
+found in which such a chord both runs and reports before LeetCode. A chord without `when` runs there — and wherever else it is pressed: the
+command asks LeetCode when a code editor of the workbench has the focus and no file is open, the terminal's accessible buffer for one, and reports
+success (P2-58). No `when` was found that both passes the probe and keeps the chord from that buffer: which clause the daily chord gets waits on
+P2-58, or on such a `when`. Record under this item what the probe prints for each chord it contributes; INFRA-17 and INFRA-19 were measured with
+throwaway chords.
 
 ### [ ] P1-14 · Request timeout `S`
 **Why:** [read] No request sets a timeout (the axios call in `src/leetcodeApi.ts`), so a hung connection leaves the
@@ -2515,7 +2523,7 @@ Its follow-up went in as well: a skipped chord's keys before the last were press
 starts the same way — the daily command's, were such a chord a prefix of another. Only the first key is pressed now.
 **Not verified:** nothing ran on Linux (INFRA-1), and no real second chord exists yet: when P1-13 contributes one, read what the probe prints for it.
 
-### [ ] INFRA-19 · A chord the probe skips has its last key checked by nobody `S`
+### [x] INFRA-19 · A chord the probe skips has its last key checked by nobody `S`
 **Why:** Found while doing INFRA-17. The probe presses a chord to the end only for a command whose effect it can see (`SHOWN` in
 `scripts/test/keybinding.test.js`); for any other it checks the first key and prints `SKIP`. So a chord for `leetcode.fetchDailyProblem` — which
 P1-13 is to contribute, and which asks LeetCode — would be reported as skipped while its last key could be bound wrong, and nothing would fail.
@@ -2524,13 +2532,77 @@ recorded under P1-13 — or the probe is given something to see of that command 
 Code versions, whether it shows a message before asking LeetCode in some state, e.g. with no file open and a `when` clause that admits it), and the
 chord is judged. Either way, when P1-13 contributes its chords, what the probe prints for each of them is recorded under P1-13: INFRA-17 was
 measured with throwaway chords, not with those.
-**Blocked:** a human's decision — unblocked when a human chooses between the two, or asks for the measurement the second names first. The daily
-command has no chord yet (P1-13), so nothing is unchecked today.
-**Attempts:** 0 — nothing was built. Not in `scripts/lanes.conf` yet: the integrator assigns it, once it is Ready again.
+**Was blocked:** a human's decision, until the one below. The daily command has no chord yet (P1-13), so nothing is unchecked today.
+**Attempts:** 1 — done at the first, on the decision below.
 **Decision (2026-11-30, the user):** automate it — the second option. First the throwaway measurement: on both VS Code versions,
 find a state in which `leetcode.fetchDailyProblem` shows something before it asks LeetCode (e.g. no file open). Then give the
 probe that as the command's visible effect, so its chord is pressed to the end and judged, not printed as `SKIP`. If no such
 state exists, record the measurement here and mark the item `[!]` again with what was found. Assigned to lane infra.
+**Done:** this commit — the state exists on both VS Code versions, and the probe judges the daily command's chord in it. The state is
+no editor and no code editor focused: there the command shows `No active editor found. Please open a file first.` before LeetCode is
+asked. [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0, a throwaway spec in `src/test/suite/daily.test.ts`, removed again: after
+`workbench.action.closeAllEditors`, `vscode.window.activeTextEditor` is `undefined` and the seam asks its crawler for nothing.] No file open
+alone is not that state. [1.148.0] With the terminal's accessible buffer focused — `workbench.action.terminal.new`, then
+`workbench.action.terminal.focusAccessibleBuffer` — `activeTextEditor` is `accessible-view:accessible-view-terminal (terminal)`, and the command
+asks for the challenge and the problem and shows `Successfully fetched problem` although the buffer has the same 17 characters before and after
+(P2-58). The probe found the same by itself: with no file open its `FOCUS_EDITOR` gave the focus to a code editor outside the editor area, and
+the command fetched a problem from LeetCode. That run asked LeetCode for real — two requests, the challenge and that problem — which Autonomy rule 9
+does not allow the loop: a throwaway step of this measurement did it, in one run. So the last key of the chord is pressed only once the probe sees
+the whole state, and the runs of INFRA-23 and INFRA-24 keep it there: no later measurement focuses an editor with no file open.
+The probe (`SHOWN` in `scripts/test/keybinding.test.js`): the daily command's `seen` is its message; its `state` runs `View: Close All Editors`
+before the chord, takes the focus off whatever has it, presses the last key only once `ready` is true — no editor group holds an editor, nothing
+inside a `.monaco-editor` has the focus, and the message is not up already — then runs `View: Reopen Closed Editor` and checks that an editor is
+open again. A chord that is pressed to the end needs the log's `Invoking command leetcode.fetchDailyProblem` and that message both.
+[executed, with a throwaway chord `alt+cmd+j ctrl+u` for the daily command in package.json, removed again; on 1.74.0 through a throwaway `version`
+in the script, removed again; on the code as committed, after both review passes] On 1.148.0 and on 1.74.0: 12 checks, `all checks passed` — among
+them `alt+cmd+j ctrl+u runs leetcode.fetchDailyProblem — runs leetcode.fetchDailyProblem, and the probe sees its message, shown with no editor` and
+`the probe's file is open again`. (One floor run in six died at its first key, INFRA-4's symptom; the run after it is the one counted.) The first
+green run of the probe on the floor: its reading of the log did not know 1.74.0's `matched chord,` for the first key of a chord (1.148.0 writes
+`awaiting 1 more chord(s)`), and failed every chord there; `resolution` reads both now. [executed before the fixes, once on each version] The same
+chord with `when: editorTextFocus`, as the fetch chord's: `is bound to nothing` after `View: Close All Editors` — the log says `From 1 keybinding
+entries, no when clauses matched the context` — and the FAIL line says that a when clause false in that state keeps a chord from starting.
+[executed before the fixes, 1.148.0 in six runs and 1.74.0 in one] With `ready` false for good [1.148.0, three times: before the fixes, when the line
+ended `and the last key would run a command that asks LeetCode`, and twice after them, as quoted]:
+`FAIL  with the extension: alt+cmd+j ctrl+u runs leetcode.fetchDailyProblem — not pressed to the end: after "View: Close All Editors" the probe
+does not see a window with no editor and no code editor focused, and no message of an earlier chord. The last key is pressed only once the probe
+sees that: the one state in which it knows the command reports before it asks LeetCode`; the file open again; `1 check(s) failed`.
+What the probe sees of the message: a toast (`.notification-list-item`) with the window visible, and what VS Code announces to assistive technology
+(`.monaco-alert`, `Error: No active editor found…`) in every run that printed it — on both versions with the window hidden, which on this desktop
+means covered: then 1.148.0 drew no toast. The message was still up 40 s after the chord on both versions (1.148.0 with the window visible, toast
+and alert; 1.74.0 with it hidden, the alert).
+The state is read from the editor groups, `.editor-group-container:not(.empty)`, not from the page's code editors. [1.148.0] With no file open,
+`.monaco-editor .view-line` is still found: the page holds four code editors, one of a panel and three of the chat's — which of them has the line
+was not looked at. After a reopen, with the window hidden, a file that is open renders no line. The launch check still reads
+`.monaco-editor .view-line` (INFRA-25).
+Found on the way, fixed here: `waitFor` failed a read begun with less time than a read takes — at the deadline, or just before it — as one that
+does not settle. So a wait that ran out ended in `VS Code's window stopped answering` instead of `undefined`: seen in the first run of the state,
+where it hid the FAIL line above. A read now has what is left of its wait and never less than 2 s. And in two of eighteen runs on 1.148.0 a
+keystroke of this desktop was in the probe's window (INFRA-4).
+`src/test/unit/keybindingProbe.test.ts` (2 specs more, 4 changed): a read that stays false until its wait runs out gives `undefined`, also when the
+last read begins 45 ms before the deadline and takes 50; a read that never settles fails after the whole of its wait and never sooner than 2 s,
+and one slower than
+that, with its wait before it, is read; `resolution` reads 1.74.0's chord; `pressedKeys` presses the daily command's chord to the end and no further
+than the first key for a command the probe cannot see; `SHOWN` names three commands the manifest contributes; and the daily command's expressions,
+run on a page of the spec's own, are false with an editor open, with a code editor focused and with the message up already, and `seen` is true with
+the message in a toast alone and in the alert alone. The spec takes `noEditorMessage` from `src/fetchAndInsert.ts` — the first unit spec to mock
+`vscode`, for that import alone. [executed] Red with the loop `waitFor` had, with a budget that is only what is left of the wait, with one that is
+always 2 s, with `ready` without the focus, without `resolution`'s 1.74.0 wording, with another message, and with `.monaco-alert` left out of `seen`.
+`npm run check` exit 0 (551/551), `npm run test:ext` 56/56; with the manifest as committed the probe passes its 8 checks.
+CLAUDE.md: the probe's row. CHANGELOG: Development. Notes under P1-13 and INFRA-4. Follow-ups: INFRA-23, INFRA-24, INFRA-25, P2-58.
+366 raw lines, over an `M` by rule 8's count.
+**Review (loop-reviewer): APPROVE, no must-fix, 7 should-fix — all taken.** `waitFor`'s fix was half: a read begun just before the deadline still
+had less time than it takes — on a slow runner that would have turned the FAIL line of a state not seen into "stopped answering" — so a read gets
+at least 2 s, and a spec tries a read just under the deadline; the hint about a when clause was printed when only the status bar's text was missed,
+and named the cause as a fact: it is printed when neither the log nor the status bar saw a chord; "the last key would run a command that asks
+LeetCode" was false when only the stale message held the key; the spec's page ignored the selector, so `.monaco-alert` could be dropped from `seen`
+unseen — it was the carrier with the window covered. Of its follow-ups INFRA-24 is a new item; the rest are said under P1-13 and under "Not verified".
+**Second pass (the same reviewer): APPROVE, no must-fix; its should-fix, all taken.** Four code editors are named for what was measured, not the
+chat panel's; the runs behind the 40 s and the quoted FAIL line are cited; the spec's read under the deadline has 45 ms of margin where it had 5;
+the lines are within the files' width; and the request to LeetCode is said above, as its follow-up asked.
+**Not verified:** nothing ran on Linux nor on Windows: where the focus is after `View: Close All Editors` there, whether the alert carries the
+message under Xvfb, and the reopen. On 1.74.0 the toast was not seen: the window was covered in the floor run that printed what the page held. The
+daily command contributes no chord, so the new path is dormant in the probe's runs and in CI until P1-13 contributes one; it was measured with a
+throwaway chord. Which code editor the probe's `FOCUS_EDITOR` focused with no file open was not found.
 
 ### [x] INFRA-18a · The keybinding probe's download of VS Code has a deadline `S`
 **Why:** Review of INFRA-2, which gave every DevTools call and every `waitFor` read one. The one wait left without is
@@ -2705,6 +2777,14 @@ Seen once more [executed 2026-11-29, macOS, VS Code 1.148.0], in a throwaway pro
 `runCommand('Preferences: Open Keyboard Shortcuts')` opened "Default Keybindings" — another command, whose title holds the
 same words — and reported nothing, because the palette had closed. The cause is still not established: timing, or the
 palette's ranking of words that are no command's exact title.
+From INFRA-19 [executed 2026-11-30, macOS, VS Code 1.148.0]: a third cause — the probe's window has the focus of the desktop, and a keystroke
+meant for another app lands in it. In two of sixteen runs: a backtick in the probe's file at launch, the status bar at `Ln 1, Col 2`; and
+`alt+cmd+j runs cursorWordPartLeft` for two chords in a row, a key the probe never pressed, one line after the same key was bound to nothing.
+On a desktop someone is working on, a `FAIL` that names a command nobody pressed is this.
+Seen on the floor too [executed 2026-11-30, macOS, VS Code 1.74.0, while doing INFRA-19]: one run in six died at the first key of its first run,
+`Error: VS Code 1.74.0 logged no keybinding resolution for "cmd+d": its troubleshooting log has changed.`, and the run after it passed its 12
+checks on the same tree. Since INFRA-19 `waitFor` gives `undefined` when its wait runs out, so this is the message a start that is not ready gets;
+before, the same run ended in `VS Code's window stopped answering: a read did not settle within 5000 ms`.
 
 ### [ ] INFRA-6 · `package-lock.json`: 134 of 407 entries record neither `resolved` nor `integrity` `S`
 **Why:** Review of P0-12a. [executed] `git grep -c -F '"resolved"' -- package-lock.json` → 273 and `"node_modules/` → 407
@@ -2880,6 +2960,43 @@ Windows, and a human who wants to see it there edits two files first.
 **Done when:** a human decides whether the probe and the launcher take the deadline from an environment variable — one name for both,
 read where the two constants are. If so, they do, each with a spec, and CLAUDE.md names the variable and says what it is for; if
 not, this closes with that decision. Not in `scripts/lanes.conf` until then.
+
+### [ ] INFRA-23 · The keybinding probe has no way to be asked for the floor `S`
+**Why:** INFRA-19 measured the daily command's chord on 1.74.0 by editing the script: a throwaway `version` in its call of
+`downloadAndUnzipVSCode`, removed again. There the probe passed its 12 checks, the first time it ran on the floor. Nothing asks it to:
+`npm run test:ext:floor` has `--floor` and the probe has none, so what a chord does on the oldest VS Code is read only by whoever edits the script.
+**Done when:** the probe takes the launcher's `--floor` (`vscodeVersion` in `src/test/vscodeVersion.ts`: the oldest version `engines.vscode`
+admits), a spec holds the probe to it without a VS Code, CLAUDE.md's row names it, and what it prints on the floor with the manifest as committed is
+recorded here. Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-24 · Two edges of a chord with a state in the keybinding probe `S`
+**Why:** Review of INFRA-19. (1) The message a chord's command shows stays up for 40 s and more, and `ready` is false while it is: a second chord for
+the same command is reported as not pressed — safe, and not what a manifest with two chords for a command deserves. (2) When the first key of a
+chord started no chord, the probe presses the last key alone — since INFRA-17, for every chord it judges; with a state, with no editor focused. A
+last key VS Code binds there runs its command.
+**Done when:** (1) the notifications are cleared before `reach` — the title of that command in the palette is measured on both versions first — or
+`ready` waits for the message to go, and two throwaway chords for one command both pass on both; (2) a chord whose first key started nothing gets no
+second key, and its FAIL line says which key did not start it; a spec holds each without a VS Code where it can.
+
+### [ ] INFRA-25 · The probe's launch check passes without the file: `.monaco-editor .view-line` `S`
+**Why:** INFRA-19. `launch` waits for `.monaco-editor .view-line` to prove that the file it started VS Code with is shown. On 1.148.0 that selector
+is still found with no file open — the page holds four code editors, one of a panel and three of the chat's; which of them has the line was not looked
+at — and after a reopen, with the window hidden, an open file renders no line at all; what the check gives on a window that is covered at launch
+was not measured. INFRA-19 reads the editor groups for its own state
+(`.editor-group-container:not(.empty)`) and left the launch check as it was.
+**Done when:** the launch check reads the editor groups and the file's own focus target, on both VS Code versions, with a window visible and one
+covered; a spec holds the two expressions of the state and of the launch to what INFRA-19 measured.
+
+### [ ] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
+**Why:** INFRA-19's throwaway spec [executed 2026-11-30, VS Code 1.148.0]. No file open; `workbench.action.terminal.new`, then
+`workbench.action.terminal.focusAccessibleBuffer`: `vscode.window.activeTextEditor` is `accessible-view:accessible-view-terminal (terminal)`.
+`fetchDailyProblem` asked for the challenge and for the problem — two requests, answered by the spec's own transport — and showed `Successfully
+fetched problem: Pascal's Triangle (Easy)` while the buffer's text was the same 17 characters before and after. The buffer stayed the active
+editor after `workbench.action.closeAllEditors` and with the Settings UI open. On 1.74.0 the command does not exist, and with the terminal focused or
+the Settings UI open `activeTextEditor` is `undefined`. For lane core: the defect is in what the commands take for an editor.
+**Done when:** the commands that insert into the active editor refuse one whose document is not a file of the user's — `accessible-view:` is the
+one seen — before LeetCode is asked, with a message of its own in README's Troubleshooting; a suite spec shows it on 1.148.0 and says what it finds
+on the floor. Until then a chord without `when` for the daily command (P1-13) asks LeetCode from the terminal's accessible buffer.
 
 ---
 
