@@ -266,7 +266,8 @@ request has its own deadline: the list of all problems, fetched in pages of 100,
 A request that fails for a cause that may pass — `Could not reach LeetCode`, `LeetCode did not answer in time`,
 `LeetCode is rate-limiting requests` or `LeetCode had a server error` — is sent again, twice at most: after half a second
 to a second, then after one to two seconds. After an HTTP 429 the extension waits what LeetCode's `Retry-After` asks instead,
-up to 30 seconds; when it asks for longer, the message comes at once. The pages of the list of all problems share those two
+up to 30 seconds; when it asks for longer, the message comes at once. An HTTP 429 without a `Retry-After` waits five to ten
+seconds before each of the two retries, so at worst 20 seconds of waiting before its message. The pages of the list of all problems share those two
 retries, so a failing LeetCode is asked at most two times more than there are pages. A retry has its own deadline: with the
 default `leetcode.requestTimeoutSeconds`, a request that never gets an answer is reported after 46 to 48 seconds, and
 one that LeetCode keeps rate-limiting with a `Retry-After` of 30 seconds after about a minute and three answers. The

@@ -267,6 +267,12 @@ export const MAX_RETRIES = 2;
 export const BACKOFF_BASE_MS = 1000;
 
 /**
+ * The wait before a retry of an HTTP 429 that carries no `Retry-After` is half of this to all of it, before either retry (BACKLOG
+ * P2-100, a human's decision of 2026-11-30): a rate limit is not likely to pass within the second of the backoff.
+ */
+export const RATE_LIMIT_BASE_MS = 10_000;
+
+/**
  * The longest `Retry-After` a retry waits for (BACKLOG P1-7). LeetCode asking for a longer wait is reported at once as
  * `rate-limited` ("Wait a minute, then try again"): the progress a command shows cannot be cancelled.
  */
@@ -326,8 +332,9 @@ export function isTransient(error: LeetCodeError): boolean {
 /**
  * The milliseconds to wait before `retry` (0 for the first retry, 1 for the second) of a request that failed with
  * `error`, or undefined when it is not sent again: the error is not transient (`isTransient`), or LeetCode's `Retry-After`
- * asks for longer than `MAX_RETRY_AFTER_MS`. A 429 with a `Retry-After` waits what it asks; every other transient failure
- * waits a jittered backoff, `BACKOFF_BASE_MS × 2^retry` times a factor from 0.5 to 1 that `random` (0 to 1) picks.
+ * asks for longer than `MAX_RETRY_AFTER_MS`. A 429 with a `Retry-After` waits what it asks; a 429 without one (or with one that
+ * cannot be read) waits `RATE_LIMIT_BASE_MS`, 5 to 10 s, before either retry (BACKLOG P2-100); every other transient failure waits
+ * `BACKOFF_BASE_MS × 2^retry`. Both are jittered: times a factor from 0.5 to 1 that `random` (0 to 1) picks.
  */
 export function retryDelayMs(error: LeetCodeError, retry: number, random: () => number, now: number): number | undefined {
 	try {
@@ -348,6 +355,7 @@ function delayOf(error: LeetCodeError, retry: number, random: () => number, now:
 		if (asked !== undefined) {
 			return asked <= MAX_RETRY_AFTER_MS ? asked : undefined;
 		}
+		return RATE_LIMIT_BASE_MS * (0.5 + random() / 2);
 	}
 	return BACKOFF_BASE_MS * 2 ** retry * (0.5 + random() / 2);
 }

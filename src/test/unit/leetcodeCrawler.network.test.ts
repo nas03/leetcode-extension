@@ -2142,7 +2142,7 @@ describe('retries (BACKLOG P1-7)', () => {
     expect(retryDelayMs(new LeetCodeError('graphql', 'g'), 0, () => 0, NOW)).toBeUndefined();
   });
 
-  it('retryDelayMs: a 429 waits what its Retry-After asks, whatever the jitter; longer than 30 s is no retry; none is the backoff', () => {
+  it('retryDelayMs: a 429 waits what its Retry-After asks, whatever the jitter; longer than 30 s is no retry; none is 5 to 10 s', () => {
     const limited = (retryAfter?: string) => transportError(tooManyRequests(retryAfter));
 
     expect(retryDelayMs(limited('3'), 0, () => 0, NOW)).toBe(3000);
@@ -2150,8 +2150,17 @@ describe('retries (BACKLOG P1-7)', () => {
     expect(retryDelayMs(limited('30'), 0, () => 0, NOW)).toBe(30000);
     expect(retryDelayMs(limited('31'), 0, () => 0, NOW)).toBeUndefined();
     expect(retryDelayMs(limited('Mon, 30 Nov 2026 12:00:04 GMT'), 0, () => 0, NOW)).toBe(4000);
-    expect(retryDelayMs(limited(), 0, () => 0, NOW)).toBe(500);
-    expect(retryDelayMs(limited('soon'), 0, () => 0, NOW)).toBe(500);
+    // BACKLOG P2-100 (a human's decision): without a Retry-After it can read, a 429 waits 5 to 10 s, jittered, before either retry
+    expect(retryDelayMs(limited(), 0, () => 0, NOW)).toBe(5000);
+    expect(retryDelayMs(limited(), 0, () => 0.5, NOW)).toBe(7500);
+    expect(retryDelayMs(limited(), 0, () => 0.999, NOW)).toBeCloseTo(9995);
+    expect(retryDelayMs(limited(), 1, () => 0, NOW)).toBe(5000);
+    expect(retryDelayMs(limited(), 1, () => 0.999, NOW)).toBeCloseTo(9995);
+    expect(retryDelayMs(limited('soon'), 0, () => 0, NOW)).toBe(5000);
+    expect(retryDelayMs(new LeetCodeError('rate-limited', 'r'), 0, () => 0, NOW)).toBe(5000);
+    // Every other retried failure keeps the backoff: a 503 too
+    expect(retryDelayMs(transportError(httpError(503)), 0, () => 0, NOW)).toBe(500);
+    expect(retryDelayMs(new LeetCodeError('timeout', 't'), 1, () => 0, NOW)).toBe(1000);
     // An injected transport may name the header in another case
     const capitalised = transportError(Object.assign(new Error('429'), { response: { status: 429, headers: { 'Retry-After': '2' } } }));
     expect(retryDelayMs(capitalised, 0, () => 0, NOW)).toBe(2000);
@@ -2206,6 +2215,33 @@ describe('retries (BACKLOG P1-7)', () => {
     expect(post).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(post).toHaveBeenCalledTimes(2);
+    await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
+  });
+
+  // BACKLOG P2-100
+  it('an HTTP 429 without Retry-After waits 5 to 10 s before each retry, not the backoff: 5 s, then 5 s more, at no jitter', async () => {
+    const transport = failingThenAnswering(tooManyRequests(), tooManyRequests());
+    const result = new LeetCodeCrawler({ transport, random: () => 0 }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(transport).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(transport).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport).toHaveBeenCalledTimes(3);
+    await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
+  });
+
+  it('an HTTP 429 without Retry-After waits up to 10 s at the most jitter', async () => {
+    const transport = failingThenAnswering(tooManyRequests());
+    const result = new LeetCodeCrawler({ transport, random: () => 0.999 }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    await vi.advanceTimersByTimeAsync(9994);
+    expect(transport).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport).toHaveBeenCalledTimes(2);
     await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
   });
 

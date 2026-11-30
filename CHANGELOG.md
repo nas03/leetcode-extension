@@ -355,6 +355,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   an answer as an error when an entry does not say whether the problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 
 ### Changed
+- **An HTTP 429 without `Retry-After` waits longer**: five to ten seconds (jittered) before each of the two retries, instead of
+  the half second to two seconds of the other retried failures, which keep that wait. At worst 20 seconds of waiting before the
+  message `LeetCode is rate-limiting requests`.
 - **Every command is in the category `LeetCode`**, so the Command Palette lists them together, each as `LeetCode: <title>`.
   `Fetch LeetCode Problem` is now `LeetCode: Fetch Problem`; the other commands keep the names they had. A keybinding of your
   own names the command by its id, `leetcode.fetchProblem`, which did not change.

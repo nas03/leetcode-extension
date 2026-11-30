@@ -3652,6 +3652,14 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-160 · What LeetCode sends with a 429, and the `Retry-After` forms not read — needs human `S`
+**Why:** Left over from P2-100, built as the human decided (5–10 s for a 429 without `Retry-After`). No capture shows LeetCode
+sending `Retry-After`, nor how long its limit lasts. `retryAfterMsOf` reads whole seconds and the IMF date alone (the RFC 850 and
+asctime forms fall back to the 5–10 s), and a 503's `Retry-After` is not read. A 429 with `Retry-After: 0` (or a date
+gone by) is still retried at once, twice: the 5–10 s floor holds only when no header can be read (review of P2-100).
+**Done when:** a human has captured a real 429 (headers, how long it lasts); the waits follow it — the other date forms and a
+503's header, if they occur — each with a spec on fake timers.
+
 ### [ ] P2-120 · A favourite outside a search's ten rows is never listed first `S`
 **Decision (human, 2026-11-30):** a favourite that matches the typed search is listed first even when it is outside the search's 10 rows.
 **Why:** Found in the review of P1-6. `favouritesFirst` reorders the rows `searchProblems` returned, at most 10: a starred problem that
@@ -3680,7 +3688,7 @@ that `star-full`/`star-empty` render, on 1.74.0 and on the newest VS Code, was n
 **Why:** [executed 2026-11-30, integration checkout at the merge of `autonomy-core` @ eaca65c] `npm run test:ext` on VS Code 1.148.0 printed `163 passing`, `1 pending`, `1 failing`, exit 1; the three runs right after it, on the same tree, printed `165 passing` and exit 0. The failing title was not kept (the output was filtered). The core agent of P1-7 saw the count of pending tests vary too (164 + 1 pending, then 165 + 0). The pending one is the spec that skips itself without desktop focus; whether the failure is the same focus-dependent spec, or a timing spec newly affected by P1-7's retries (`noWait`) or P1-14's deadline timer, is unknown.
 **Done when:** the flaky spec is named — run `npm run test:ext` repeatedly keeping the whole output (never through `head`) until a run fails, or read the specs that depend on focus or on real timers —, and it is made deterministic (or, if it depends on desktop focus, it skips itself as the focus spec does, said so), with no spec weakened.
 
-### [ ] P2-100 · `Retry-After` and the waits of a 429, after a live observation `S`
+### [x] P2-100 · `Retry-After` and the waits of a 429, after a live observation `S`
 **Decision (human, 2026-11-30):** a 429 without `Retry-After` waits 5–10 s (jittered) before a retry; every other retried failure keeps 0.5–1 s, then 1–2 s. A human still owes the capture of a real 429.
 **Why:** Found in the review of P1-7. No capture shows LeetCode sending `Retry-After` at all, nor how long its rate limit lasts. A
 429 without the header is retried after 0.5–1 s and 1–2 s — likely too soon against a real limit, and it spends the problem list's
@@ -3689,6 +3697,9 @@ which RFC 9110 says a recipient must accept, fall back to the backoff, and `Date
 carries `Retry-After` is not read either.
 **Done when:** a human has seen what LeetCode sends with a 429 (headers, how long it lasts); the waits follow it — a floor for a 429
 without the header, the other date forms, a 503's header — each with a spec on fake timers.
+**Done:** this commit — the human's decision: `retryDelayMs` gives a 429 without a `Retry-After` it can read `RATE_LIMIT_BASE_MS`
+(10 s) times 0.5 to 1, before either retry; every other retried failure keeps 0.5–1 s, then 1–2 s. Specs on fake timers; README
+states the worst case (20 s of waiting). The capture of a real 429, the other date forms and a 503's header moved to P2-160 (2026-11-30).
 
 ### [ ] P2-98 · The first list download of a day can take ten minutes to fail `S`
 **Decision (human, 2026-11-30):** both — a cap of 2 minutes on the whole list download (all pages and retries together, reported as a `timeout` with a message saying the list could not be downloaded in time), and a Cancel button on the progress notification that stops the download and reports nothing as an error.
