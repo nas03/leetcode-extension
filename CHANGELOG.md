@@ -23,6 +23,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `lru_cache`…) need no import. Python alone: the interpreter of `python.defaultInterpreterPath`, else `python3`, stopped
   after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is
   written into your project. The examples of a design problem are not run. README's "Run Examples" and Troubleshooting say more.
+- **Command `LeetCode: Debug Examples`** (`Option+Cmd+J Cmd+G` / `Ctrl+Alt+J Ctrl+G` in the editor): runs the same examples
+  under the Python extension's debugger, so a breakpoint in the solution stops them; the report goes to the Debug Console. The
+  configuration is the command's own (nothing is written to `.vscode/launch.json`), and the interpreter is the one the Python
+  extension selected. The problem is the one named in the file's `URL:` line, and no other. Without the Python extension a
+  message offers to install it; the extension does not depend on it. README's "Debug Examples" and Troubleshooting say more.
 - **A shortcut for every command**, each a chord that starts with the first pair of `LeetCode: Fetch Problem`'s,
   `Option+Cmd+J` (Mac) / `Ctrl+Alt+J` (Windows/Linux), and ends with a letter: `D` for `LeetCode: Fetch Daily Problem`, `N`
   for `LeetCode: New Problem File`, `R` for `LeetCode: Refresh Problem List`, `O` for `LeetCode: Open Problem in Browser`,

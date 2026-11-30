@@ -51,6 +51,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🖱️ **One Click in the Status Bar** | A `LeetCode` item at the left of the status bar runs `LeetCode: Fetch Problem`. It is there once VS Code has started: the extension activates at start-up for it. Right-click the status bar to hide it |
 | 💡 **Hints, One at a Time** | `LeetCode: Show Hints` asks LeetCode for the hints of the problem in the active file — or of the one fetched last — and lists them one at a time, the newest on top: Enter reveals the next, and nothing reveals it before that |
 | ▶️ **Examples Run Locally** | `LeetCode: Run Examples` runs the solution in the active Python file on the problem's examples and reports `PASS` or `FAIL` for each, with what came back and what was expected, in an Output channel |
+| 🐞 **Examples in the Debugger** | `LeetCode: Debug Examples` runs the same examples under the Python extension's debugger, so a breakpoint in your solution stops them |
 
 ## 🚀 Usage
 
@@ -66,13 +67,14 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | `LeetCode: Copy Problem Link` | `Option+Cmd+J Cmd+C` | `Ctrl+Alt+J Ctrl+C` |
 | `LeetCode: Show Hints` | `Option+Cmd+J Cmd+I` | `Ctrl+Alt+J Ctrl+I` |
 | `LeetCode: Run Examples` (in a focused editor) | `Option+Cmd+J Cmd+E` | `Ctrl+Alt+J Ctrl+E` |
+| `LeetCode: Debug Examples` (in a focused editor) | `Option+Cmd+J Cmd+G` | `Ctrl+Alt+J Ctrl+G` |
 
 Each is a chord: press the first pair, release it, then press the second while the status bar reads
 "Waiting for second key of chord". All of them start with the same first pair. `LeetCode: Fetch Problem` inserts into the
-editor that has the focus, and `LeetCode: Run Examples` runs the file in it, so their chords work there alone; the others work wherever the focus is but in a terminal, which
+editor that has the focus, and `LeetCode: Run Examples` and `LeetCode: Debug Examples` run the file in it, so their chords work there alone; the others work wherever the focus is but in a terminal, which
 keeps the first pair for its shell. To change one, open *Preferences: Open Keyboard Shortcuts* and search for `leetcode.`.
 Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and the chords of `LeetCode: Fetch Problem`,
-`LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` run their commands; the second keys of the other five were not
+`LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` run their commands; the second keys of the other six were not
 pressed in that run, and the Windows/Linux chords were not measured.
 
 **Changed from `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`**, the default up to version 1.0.4. While this extension was installed,
@@ -247,6 +249,25 @@ of the traceback, and the next example runs. A file with unsaved changes is save
 - **The interpreter** is the one the setting `python.defaultInterpreterPath` names (of the Python extension; `${workspaceFolder}`
   and a leading `~` are read), else `python3`. The run is stopped after 10 seconds. A script of the extension is written to a
   folder of its own in the system's temporary folder and removed after: nothing is written into your project.
+
+### Debug Examples
+
+Open the Python file of your solution, set a breakpoint in it, and run `LeetCode: Debug Examples` (`Option+Cmd+J Cmd+G` /
+`Ctrl+Alt+J Ctrl+G` in the editor). It runs the examples as `LeetCode: Run Examples` does — the same script, the same
+comparison, the same names given to your solution — under the debugger of the Python extension, which stops at your
+breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuration is the command's own.
+
+- **Needs the Python extension** (`ms-python.python`, with its Python Debugger). Without it a message offers to install it.
+- **The interpreter** is the one the Python extension has selected (*Python: Select Interpreter*), not `python.defaultInterpreterPath`
+  as for Run Examples, and there is no time limit.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without it
+  is refused.
+- **The report** (`PASS example 1`, `FAIL example 2: …`) goes to the Debug Console, among what your code prints.
+- **An exception your solution raises does not stop the debugger** at *Uncaught Exceptions*: the runner catches it and reports
+  the example as a `FAIL`. Tick *Raised Exceptions* in the Breakpoints view to stop where it is raised.
+- **`input()` waits forever**: the Debug Console gives a running program no input.
+- The script is written to a folder of its own in the system's temporary folder, kept so that *Restart* runs it again, and
+  removed at the next run of the command or when VS Code closes.
 
 ### Settings
 
@@ -551,7 +572,7 @@ dependencies; a maintainer reviews and merges them.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, its examples are not run, or a search fails with "Search error"</strong></summary>
+<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, its examples are not run or debugged, or a search fails with "Search error"</strong></summary>
 
 The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
 with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
@@ -593,7 +614,15 @@ failed search left the list empty, as if nothing matched:
 | `Python could not be started`, in the Output channel | `LeetCode: Run Examples` could not start the interpreter the message names | Install Python 3, or set `python.defaultInterpreterPath` to one |
 | `Python was stopped after`, in the Output channel | The examples did not finish in 10 seconds: an endless loop, or a solution far too slow | Look for a loop that does not end |
 | `Python ended by the signal` or `Python ended with exit code`, in the Output channel | Python ended before it reported: it crashed, ran out of memory, or is not Python 3. What it wrote to its error output follows | Check the interpreter's version; the lines below the message say more |
-| `ERROR the file` … `could not be imported` or `has no class Solution`, in the Output channel | Your file raises on import (a syntax error, a missing module), or defines no class `Solution` | Fix the file; the message ends with the last line of the traceback |
+| `ERROR the file` … `could not be imported` or `has no class Solution`, in the Output channel (on the Debug Console from `LeetCode: Debug Examples`) | Your file raises on import (a syntax error, a missing module), or defines no class `Solution` | Fix the file; the message ends with the last line of the traceback |
+| `Debug Examples needs a Python file open in the editor` | `LeetCode: Debug Examples` found no active editor | Open the Python file of your solution and run the command again |
+| `Debug Examples debugs Python alone` | `LeetCode: Debug Examples` was run on a file that is not Python | Open the Python file of your solution |
+| `Debug Examples debugs a file on disk` | `LeetCode: Debug Examples` was run on a file never saved, one of a remote or virtual workspace, or one whose save failed | Save the file to a folder on this machine |
+| `Debug Examples needs the Python extension` | `LeetCode: Debug Examples` found neither the Python extension nor its Python Debugger. Nothing was asked of LeetCode | Press *Install Python Extension*, or install it from the Extensions view, then run the command again |
+| `No LeetCode problem found in the active file` | `LeetCode: Debug Examples` was run on a file that does not start with the docstring of a problem with its `URL:` line. Nothing was asked of LeetCode | Fetch the problem into the file first |
+| `The examples of` `"…"` `cannot be debugged` | `LeetCode: Debug Examples` cannot run this problem's examples, for the reasons of Run Examples' row above | Debug the examples on LeetCode |
+| `The debugger did not start` | `LeetCode: Debug Examples` asked VS Code to debug the examples and VS Code did not start the session: the Python Debugger is disabled, or no interpreter is selected | Enable the Python extension and its Python Debugger, select an interpreter (*Python: Select Interpreter*), and run the command again |
+| `Error: ` and then one of LeetCode's messages above, from `LeetCode: Debug Examples` | The examples could not be fetched, as for Run Examples. `Error: ` and another message: the script could not be written or the debugger not started, or the install failed | For a failed request, see that message's row above. Otherwise report the message |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |
 | `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
 | `Error: ` and then one of LeetCode's messages above | The problem could not be fetched, or — from `LeetCode: Refresh Problem List` — the problem list could not be fetched again: the list the extension had is left as it was. Nothing was written | See that message's row above |
