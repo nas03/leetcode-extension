@@ -2925,7 +2925,7 @@ CLAUDE.md 3, and this file 195 + 10: the former P1-11 split into six slices, thi
 again, and past the ~300 CLAUDE.md gives an `M` once this file is counted with the code and the specs; committed whole, as the records of P1-10b, P1-5b and P1-10g
 were. Not split once built: the six texts of the split are what the next five iterations start from, and a spec that came out would take its claim with it.
 
-### [ ] P1-11b · The crawler asks for a problem's examples: `fetchExamples(slug)` `S`
+### [x] P1-11b · The crawler asks for a problem's examples: `fetchExamples(slug)` `S`
 **Why:** Second slice. The examples are LeetCode's to give when the command runs: by default the docstring holds none (`leetcode.keepExamples` is off), and a file
 opened after a restart names its problem by its `URL:` line alone.
 **Done when:**
@@ -2933,7 +2933,7 @@ opened after a restart names its problem by its `URL:` line alone.
   with `{ description, testcases, metaData }`: `description` is `content` as `htmlToText` writes it with its examples kept, `testcases` is `exampleTestcases`, and
   `metaData` is LeetCode's text, unread here (P1-11c reads it). `question: null` rejects with `not-found`, a null `content` with `paid-only`, anything else of
   another shape with `blocked`. Nothing is cached, and `lastFetchedProblem()` is left as it was: as `fetchHints` does (P1-10e).
-- Specs with the injected transport: the three fields in the query, and none of them in the problem query; what is resolved with; each refusal. `src/leetcodeApi.ts`
+- Specs with the injected transport: the three fields in the query, and neither `exampleTestcases` nor `metaData` in any other query the crawler sends — `content` is the problem query's already —; what is resolved with; each refusal. `src/leetcodeApi.ts`
   has the answer's type. The README rows of the new messages are P1-11f's.
 - `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0. Nothing calls it yet (P1-11e).
 **Notes:** A request of its own, not two fields of `fetchProblem`'s query: every captured answer under `src/test/unit/responses/` and every fixture written by hand
@@ -2943,6 +2943,57 @@ editor: `exampleTestcases` is a list of strings, one per argument, those of an e
 `{"name":"twoSum","params":[{"name":"nums","type":"List<Integer>"},{"name":"target","type":"integer"}],"return":{"type":"List<Integer>"}}` — with `className` and
 `systemDesign` where the class is not `Solution`. `src/leetcodeCrawler.ts` is lane core's file too: add at the end of the class, as `fetchHints` was, and read the
 other lanes' pending hunks in it before the edit and before the commit.
+
+**Done:** this commit — `LeetCodeCrawler.fetchExamples(titleSlug)`, as the Done when says (2026-11-30). The request is `query questionExamples` —
+`question(titleSlug: $titleSlug) { content exampleTestcases metaData }` —, the answer's type is `ExamplesData` in `src/leetcodeApi.ts`, and what it resolves with is a
+`LeetCodeExamples` of the crawler: `{ description, testcases, metaData }`, the description as `htmlToText` writes it with its examples kept and the other two as LeetCode
+sent them, `metaData` unread. Nothing is kept, and `lastFetchedProblem()` is left as it was. No command calls it.
+Decisions: (1) A null `content` is read before the other two fields, and apart from them: what those hold for a Premium-only problem is not captured (P2-87), and the
+kind of the error is `paid-only` whatever they are. (2) That message names the slug alone — `"missing-ranges" is a LeetCode Premium problem: its examples are only
+available to subscribers.` —, as the hints' two messages do: the query is the three fields of the Done when, and asks for no title. (3) An empty `exampleTestcases`
+resolves with `testcases: []`: an empty list is a list of strings, and P1-11c refuses a problem with no example by a reason of its own; `null` is `blocked`. Whether
+LeetCode sends the one or the other is added to P2-87. (4) The Done when's "none of them in the problem query" is corrected in it: `content` is that query's already,
+so the clause names the two fields that are the examples' own. (5) The three messages pass `readme.test.ts` (INFRA-8) by rows that name no command; their rows stay
+P1-11f's, as the Done when says, and its Notes say which they are and how the paid-only one differs from the row it passes by.
+Specs: 28 in `src/test/unit/examples.test.ts`, with the injected transport; `content` is Two Sum's and Add Two Numbers' as captured (`live-two-sum.json`,
+`live-add-two-numbers.json`), a Premium-only problem's `content` is that of the captured answer to the problem query (`r07-details-paid-missing-ranges.json`), and the
+two other fields are as remembered (P2-87). [executed] Red first on a missing method (`fetchExamples is not a function`, 27). The first green came after three fixtures
+of the spec's own were put right: three answers of one transport were the `question` alone where the body wants it under `data.question`. A green spec was wrong next,
+and a mutant showed it: the eleven rows of an unexpected shape handed the transport the body wrapped once more, so every row arrived as an answer without a `question`
+and was `blocked` for that alone — the mutant that leaves `metaData` unchecked stayed green where 3 red were predicted.
+[mutants] 20 of the method, each reverted (an empty `git diff --stat` for the file after each): the query without `metaData` → 2 (the query's lines, and the request
+that names one field where it should name two); `exampleTestcases` added to the problem query → 1; the description under the reader of `leetcode.keepExamples` → 2;
+converted with the examples removed → 2; the test cases sorted → 2, sorted descending → 1, sorted by length → 2, by length descending → 1, reversed → 2; the paid-only
+branch never taken → 3; the other two fields' shape read before the null
+`content` → 2; `metaData`'s shape unchecked → 3; a test case's type unchecked → 1; `exampleTestcases` not required to be a list → 3; `content` not required to be a
+string → 2; the `not-found` check removed → 1; `this.lastFetched` cleared → 1; the request kept and answered again → 2 (one slot: the reviewer traced 1 for a keep by
+slug); the description handed over as HTML → 2;
+`metaData` parsed → 1. Each as predicted but two: "added to the problem query" gave 2 on the spec's first transport, which told the queries apart by the field's name —
+it answers by the query's name since —, and "not required to be a string" gave 2, not 3: a question that is no object is refused by the list's check as well. The eight
+whose rows a later edit of the spec could reach ran again on it as committed — the first six of the list, `this.lastFetched` cleared, and the request kept —, and the
+five that order the test cases ran on the spec with the three texts.
+`npm run check` exit 0 (1103/1103; 1075 before). `npm run test:ext` on VS Code 1.148.0: 128 passing, exit 0, on the code as committed (a run before the review's fixes:
+127 passing and 1 pending — the spec that skips itself in a window without the desktop's focus). `npm run test:ext:floor` on 1.74.0: on the code as committed 128 passing,
+exit 0; before the review's fixes the first of three runs gave 126 passing, 1 pending and 1 failing, exit 1 — the title of the failing spec was not kept, the command's
+filter kept the summary alone —, and the two after it 127 passing and 1 pending, exit 0. The change reaches no command,
+and the cause is not known (a "Seen again" line under P2-52). `npx vsce ls --no-dependencies`: 28 entries, 23 under `out/`; no test file, and no file of this item
+outside `out/leetcodeCrawler.js` and `out/leetcodeApi.js`, which were listed already.
+**Not verified:** nothing shows that LeetCode serves `exampleTestcases` and `metaData` to this query, nor their shapes: no capture holds either (P2-87), and no run of
+this item reached LeetCode. The shapes in `ExamplesData` and in the fixtures — a list of strings, one per parameter; a string, the text of a JSON object — and that an
+empty list is what a problem without examples comes back with, are remembered.
+**Review (loop-reviewer): APPROVE, no must-fix; its two should-fix findings are taken, and none of its four follow-ups is filed.** Should-fix, both a claim a comment made
+that the code does not support: (1) the fixture of Two Sum's two texts was said to be "an order that no sort gives back"; two texts have two orders, each some sort's —
+the fixture is the descending order by code unit and by length —, so its assertion told apart the ascending sort alone. The comment says what holds, the assertion covers
+the ascending order by length, and a spec with three texts in an order that no sort gives back is added: its own count of the characters caught one miscounted, and its
+three mutants ran. (2) "As it is for `fetchProblem`", said of the kind of a Premium-only problem's error: `fetchProblem` reads the whole shape first, and a `title` that is
+no string is `blocked` there; the two comments say so. Not filed, the follow-ups: that a floor run keep the title of a failing spec (a lesson for the loop); that the
+guard against a question that is no object is redundant with the list's check; that the kept request's mutant gives 1 for a keep by slug (the run was of one slot); and
+the README rows waiting for P1-11f, which the reviewer called defensible. The reviewer traced all seventeen mutants by reading — sixteen to the counts above —, and ran
+the spec (27/27, before the fixes), `npm run check` (1102/1102), `npm run test:ext` on 1.148.0 (128 passing) and `npx vsce ls --no-dependencies`.
+Size: raw 412 — code 77 (`src/leetcodeCrawler.ts` 62 + `src/leetcodeApi.ts` 15), specs 256 (`src/test/unit/examples.test.ts`), docs 14 (CLAUDE.md 8, CHANGELOG.md 6), and
+this file 65: this record, the clause of the Done when, the Notes of P1-11f, the Why of P2-87 and a "Seen again" line under P2-52. Past the ~400 of rule 8 by twelve
+lines, in this record and the spec the review asked for; the code is an `S`'s. Lane core's pending `e4f9ecf` inserts under P2-52 after the paragraph of 1.148.0: this one
+stands above it. Lane infra's `a7d980c`, committed during the review, shares BACKLOG.md, CHANGELOG.md and CLAUDE.md with this and no lines.
 
 ### [ ] P1-11c · Each example as the runner takes it: its arguments and its expected output, by the types of `metaData` `M`
 **Why:** Third slice, pure. `exampleTestcases` says what an argument is, `metaData` what it is to the solution — a list of numbers, or the values of the nodes of a
@@ -3011,7 +3062,9 @@ has ended.
   `src/test/unit/readme.test.ts` gains every module that raises one. CHANGELOG "Added"; CLAUDE.md.
 - The three gates exit 0; `npx vsce ls` lists no test file.
 **Notes:** Owed here: a human's look at the Output channel in a real VS Code, and a first run on a real problem (P2-87). P1-12 starts `debugpy` on this runner: the
-file it is written to and the stream of its report are that item's to reuse.
+file it is written to and the stream of its report are that item's to reuse. Also owed here: the Troubleshooting rows of the three messages of P1-11b. They pass
+`readme.test.ts` (INFRA-8) by rows that name no command — `LeetCode has no problem "…"`, `is a LeetCode Premium problem`, `has an unexpected shape` —, and the
+paid-only one names the slug alone (`"two-sum" is a LeetCode Premium problem`), where the problem query's row shows `"…" (…)`.
 
 ### [ ] P1-12 · Debug examples `S`
 **Why:** Stepping through a failing example is the main debugging need.
@@ -5076,7 +5129,8 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 **Why:** P1-11a to P1-11f. The runner of `LeetCode: Run Examples` is built on two fields that no capture under `src/test/unit/responses/` holds (`git grep` for either name,
 2026-11-30: none), and on Python that the loop cannot run (CLAUDE.md, rule 9). So the arguments the specs of P1-11a read are LeetCode's as remembered, and the texts its specs
 say are Python's are read from Python's reference. Unknown until captured: that LeetCode serves both fields to a query like P1-11b's; the spellings of the types in `metaData`;
-whether the test cases of one example follow the last's; what both are for a Premium-only problem.
+whether the test cases of one example follow the last's; what both are for a Premium-only problem; whether a problem without examples comes back with an empty
+list — which P1-11b resolves with, and P1-11c is to refuse by a reason of its own — or with null, which P1-11b reports as an answer of an unexpected shape.
 **Done when:** a human (needs human: the network, and a Python): (1) captures the answer to `question(titleSlug:)` with `exampleTestcases` and `metaData` for a plain problem, one
 of linked lists, one of trees and a design problem, copies each byte for byte into `src/test/unit/responses/`, and a spec reads each; (2) runs `LeetCode: Run Examples` in a real
 VS Code on a problem of each kind, with a solution that passes and one that fails; (3) has Python read the texts that the specs of P1-11a to P1-11d say are Python's
@@ -5321,6 +5375,9 @@ comment, a unit spec and the new suite spec, 58 passing and 1 failing; then, on 
 `src/test/suite/extension.test.ts`'s, "running leetcode.newProblemFile opens its list with no file open…" (P1-9f): "the command waits for its
 list" — `executeCommand` had settled within 250 ms. Seen once; the cause is not known. Nothing of P1-10c runs before that spec, and it adds
 no command.
+**Seen again (2026-11-30, VS Code 1.74.0; the gate of P1-11b, a change that reaches no command):** one run gave 126 passing and 1 failing; two more runs, on the
+same tree, gave 127 passing and 1 pending. The title of the failing spec was not kept — the command's filter kept the summary alone —, so it is not known to be
+this spec's.
 **Seen again (2026-11-30, VS Code 1.148.0; the gate after the review of P1-10f, a change that reaches no code of the extension host):** one run failed on that spec alone,
 85 passing and 1 failing; the next run, on the same tree, passed 86/86. Not on the floor this time, and the message of the failing run was not kept.
 **Seen again (2026-11-30, VS Code 1.148.0; a run of P1-4a's suite mutants with two in the tree, neither in a line that command runs):** in a window without

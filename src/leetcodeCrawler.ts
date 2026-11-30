@@ -1,4 +1,4 @@
-import { axiosTransport, CodeSnippet, DailyChallengeData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
 import { isPython, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './text/languages';
@@ -42,6 +42,19 @@ export interface LeetCodeProblemInfo {
   title: string;
   titleSlug: string;
   difficulty: string;
+}
+
+/**
+ * The examples of a problem as `fetchExamples` resolves with them (BACKLOG P1-11b): what a runner needs to call a solution on each example.
+ * The first two are read into one record per example by the module of BACKLOG P1-11c; no command asks for them before P1-11e.
+ */
+export interface LeetCodeExamples {
+  /** The description as `htmlToText` writes it with its examples kept: its `Output:` lines state what the solution returns for an example. */
+  description: string;
+  /** LeetCode's `exampleTestcases` as LeetCode sent them: one text per parameter, the value of each example on a line of its own (P2-87). */
+  testcases: string[];
+  /** LeetCode's `metaData` as LeetCode sent it: the text of a JSON object. Unread here. */
+  metaData: string;
 }
 
 interface CacheEntry<T> {
@@ -751,6 +764,53 @@ export class LeetCodeCrawler {
       throw new LeetCodeError('blocked', `LeetCode's answer about the hints of "${titleSlug}" has an unexpected shape — the extension may need an update.`);
     }
     return hints;
+  }
+
+  /**
+   * Fetch the examples of a problem from LeetCode, in a request of their own that asks for `content`, `exampleTestcases` and `metaData`
+   * alone (BACKLOG P1-11b). The examples are LeetCode's to give when a command runs: by default the docstring holds none
+   * (`leetcode.keepExamples` is off), and a file opened after a restart names its problem by its `URL:` line alone. They are not asked
+   * for with the problem: every captured answer to the problem query, and every fixture written by hand, answers that query as it is, so
+   * two fields more would make each an answer of an unexpected shape — and a field LeetCode does not serve fails this request alone, as
+   * with the hints. Resolves with the description as text, its examples kept whatever `leetcode.keepExamples` says, and LeetCode's test
+   * cases and `metaData` as LeetCode sent them. Nothing is kept: every call asks LeetCode, and the problem `lastFetchedProblem()` hands
+   * out is left as it was. No command calls it before BACKLOG P1-11e.
+   * @param titleSlug LeetCode's own slug of the problem
+   * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an answer without the
+   *   problem (not-found), one whose `content` is null (paid-only: LeetCode serves the description of Premium-only problems to
+   *   subscribers) and one of another shape (blocked)
+   */
+  async fetchExamples(titleSlug: string): Promise<LeetCodeExamples> {
+    const query = `
+      query questionExamples($titleSlug: String!) {
+        question(titleSlug: $titleSlug) {
+          content
+          exampleTestcases
+          metaData
+        }
+      }
+    `;
+
+    const data = await this.request<ExamplesData>(query, { titleSlug });
+    const question: unknown = data.question;
+    if (question === null) {
+      throw new LeetCodeError('not-found', `LeetCode has no problem "${titleSlug}". It may have been removed or renamed.`);
+    }
+    // Read as unknown: only `T` of the request says what the answer is. Reading on would crash, or hand a runner a test case that is not text
+    const fields: Record<string, unknown> = typeof question === 'object' ? question as Record<string, unknown> : {};
+    const { content, exampleTestcases, metaData } = fields;
+    // Before the other two fields are read, and apart from them: what those hold for a Premium-only problem is not captured (P2-87), so
+    // no shape of theirs decides the kind of this error
+    if (content === null) {
+      // LeetCode serves the description of Premium-only problems to subscribers only, its examples with it
+      throw new LeetCodeError('paid-only', `"${titleSlug}" is a LeetCode Premium problem: its examples are only available to subscribers.`);
+    }
+    if (typeof content !== 'string'
+      || !Array.isArray(exampleTestcases) || !exampleTestcases.every(testcase => typeof testcase === 'string')
+      || typeof metaData !== 'string') {
+      throw new LeetCodeError('blocked', `LeetCode's answer about the examples of "${titleSlug}" has an unexpected shape — the extension may need an update.`);
+    }
+    return { description: htmlToText(content, { keepExamples: true }), testcases: exampleTestcases, metaData };
   }
 }
 
