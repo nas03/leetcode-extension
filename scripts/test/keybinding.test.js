@@ -106,6 +106,19 @@ const loggedKey = (parts) => {
   return new RegExp(`Received\\s+keydown event - modifiers: \\[${printed.join(',')}\\], code: ${code},`);
 };
 
+/**
+ * The key of the control "an unbound key is seen" on `platform`: one VS Code binds to nothing in an editor by default.
+ * macOS: alt+l [executed, 1.148.0]. On Linux alt+l runs editor.action.toggleFindInSelection [executed 2026-11-30, CI on
+ * ubuntu-latest, 1.148.0], so Windows and Linux press ctrl+shift+alt+x — chosen from the defaults, not yet measured on Linux
+ * or Windows: no `primary` or `secondary` keybinding of VS Code 1.148.0's or 1.74.0's workbench (workbench.desktop.main.js,
+ * any platform's override counted, its code 3638 nowhere in the file) and no `key`, `linux` or `win` of their built-in
+ * extensions names it or starts a chord with it [read 2026-11-30, the macOS builds in .vscode-test, which carry every
+ * platform's defaults]. A default that binds it fails the control as alt+l did on Linux (unboundSeen).
+ */
+const unboundKey = (platform) => (platform === 'darwin' ? ['alt', 'l'] : ['ctrl', 'shift', 'alt', 'x']);
+/** Whether what VS Code did with a key, as `resolve` reports it, is nothing: no command run, no chord started. */
+const unboundSeen = (key) => key.command === null && !key.chord;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // ms a DevTools call may take — as long as the slowest wait of the probe, for the file to show while the window starts.
 const DEADLINE = 30_000;
@@ -801,8 +814,8 @@ async function main() {
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`);
     const chord = await app.resolve(MAC ? ['cmd', 'k'] : ['ctrl', 'k']);
     check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}, and the status bar says so`);
-    const unbound = await app.resolve(['alt', 'l']); // free on macOS (1.148.0); not yet measured on Windows and Linux
-    check(unbound.command === null && !unbound.chord, 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`);
+    const unbound = await app.resolve(unboundKey(process.platform));
+    check(unboundSeen(unbound), 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`);
     for (const { command, keys } of chords) {
       const first = await app.resolve(keys[0]);
       // A first key that VS Code binds itself no longer runs VS Code's command while the extension is installed.
@@ -935,5 +948,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn, unboundKey, unboundSeen };
 }
