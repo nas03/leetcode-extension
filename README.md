@@ -316,15 +316,17 @@ Perfect for:
 ## ⚙️ How It Works
 
 ```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│   User Input    │ ──▶ │  LeetCode API    │ ──▶ │  Format &       │
-│   "8"           │     │  (GraphQL)       │     │  Insert         │
-└─────────────────┘     └──────────────────┘     └─────────────────┘
-         │                       │                        │
-         ▼                       ▼                        ▼
-    Search in the         Fetch Problem           Triple-quote
-    problem list:         Description +           Docstring +
-    8, 80, 81...          Python3 Code            Starter Code
+┌─────────────────┐     ┌───────────────────────┐     ┌──────────────────┐     ┌─────────────────────┐
+│   User Input    │ ──▶ │   Problem List        │ ──▶ │   LeetCode API   │ ──▶ │   Format & Insert   │
+│   "8"           │     │   (kept for 24 hours) │     │   (GraphQL)      │     │   (the active file) │
+└─────────────────┘     └───────────────────────┘     └──────────────────┘     └─────────────────────┘
+         │                          │                          │                          │
+         ▼                          ▼                          ▼                          ▼
+      What you type       Search in the problem list:   Fetch the problem       Docstring or comments
+                          8, 80, 81...                  picked: description     with the starter code,
+                          No search asks LeetCode;      and starter code        in the language
+                          the list is downloaded                                leetcode.language chooses
+                          once a day                                            (Python3 by default)
 ```
 
 1. **Parse Input**: Detects if input is a number prefix, title, or combined format — and whether a difficulty
@@ -417,7 +419,8 @@ keybinding probe alike — instead of waiting for ever, and the archive it stage
 reads this README: it checks it against `package.json`, its error messages against the code (each way: every piece of a
 message the Troubleshooting table names occurs in the code, and every error of LeetCode's the code can raise has its row),
 the project structure above against the files under `src/`, the demo against the text the extension builds, its search
-examples against what the search finds, and the numbers it states for the search — the pause after a keystroke, how many
+examples against what the search finds, the diagram of "How It Works" against sentences of its text that the spec repeats — of a
+search, of the problem picked and of the starter code —, and the numbers it states for the search — the pause after a keystroke, how many
 problems are listed, how long a problem and the list are kept — against what the code does, each way: a number changed in
 this README alone, or in the code alone, fails it.
 
