@@ -148,14 +148,14 @@ line of a problem contains the prefix. The row of a failed search is one too (se
 
 Every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star at the right of its row.
 Click it to keep the problem as a favourite — the star fills — and click it again to drop it. The favourites are kept from one
-VS Code session to the next, for every workspace.
+VS Code session to the next, for every workspace, and with Settings Sync on they follow you to your other machines.
 
 - **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
   without asking LeetCode. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
   you type.
-- **In a search**, the favourites among the problems found come first, each part lowest number first. The search still lists
-  at most 10 problems: a favourite that is not among them is not added. The row you starred stays where it is until the next
-  search.
+- **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
+  most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
+  other problems with lower numbers match. The row you starred stays where it is until the next search.
 
 ### Daily Challenge
 
@@ -239,8 +239,8 @@ of the traceback, and the next example runs. A file with unsaved changes is save
 - **Not run:** the examples of a design problem (a class LeetCode's calls make, such as `LRUCache`), of a problem whose
   types the extension cannot build, and of a problem whose description does not state one output per example: a message
   says which.
-- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, as for the link commands;
-  when the file names none, the problem fetched last since VS Code loaded the extension.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without
+  it is refused, even when a problem was fetched before.
 - **The names LeetCode gives a solution** are given here too, without an import: `List`, `Optional` and the rest of
   `typing`; `deque`, `defaultdict`, `Counter`, `OrderedDict` and the rest of `collections`; the functions of `heapq`,
   `bisect`, `math` (`inf`, `gcd`, `sqrt`…), `itertools` and `functools` (`lru_cache`, `reduce`…), but never in the place of a
@@ -608,7 +608,7 @@ failed search left the list empty, as if nothing matched:
 | `Run Examples needs a Python file open in the editor` | `LeetCode: Run Examples` found no active editor | Open the Python file of your solution and run the command again |
 | `Run Examples runs Python alone` | `LeetCode: Run Examples` was run on a file that is not Python | Open the Python file of your solution |
 | `Run Examples runs a file on disk` | `LeetCode: Run Examples` was run on a file never saved, one of a remote or virtual workspace, or one whose save failed | Save the file to a folder on this machine |
-| `No problem found to run the examples of` | `LeetCode: Run Examples` found no problem: the file does not start with the docstring of a problem with its `URL:` line, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch the problem into the file first |
+| `No LeetCode problem found in the active file`, from `LeetCode: Run Examples` | `LeetCode: Run Examples` was run on a file that does not start with the docstring of a problem with its `URL:` line; the problem fetched last is not used in its place. Nothing was asked of LeetCode | Fetch the problem into the file first |
 | `The examples of` `"…"` `cannot be run` | `LeetCode: Run Examples` cannot run this problem's examples; the message says why: a design problem, a description of its method the extension does not read, a type it cannot build, no example, examples that do not give every parameter a value, a value it cannot read or not of its type, or not one output per example | Run the examples on LeetCode |
 | `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the examples of` `"…"` `has an unexpected shape`, `is a LeetCode Premium problem` or another of LeetCode's messages above, from `LeetCode: Run Examples` | The examples could not be fetched: LeetCode has no problem by the name of the file's `URL:` line (written by hand, or the problem was renamed), LeetCode's API changed, the problem is for subscribers alone, or the request failed. `Error: ` and another message: the script could not be written or Python not started | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch it again by its title into the file. Otherwise update the extension, or report the message |
 | `Python could not be started`, in the Output channel | `LeetCode: Run Examples` could not start the interpreter the message names | Install Python 3, or set `python.defaultInterpreterPath` to one |

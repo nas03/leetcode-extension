@@ -14,6 +14,19 @@ export interface FavouritesStore {
   update(key: string, value: unknown): PromiseLike<void>;
 }
 
+/** What VS Code's `globalState` offers for Settings Sync: the keys whose values are synced to the user's other machines. */
+export interface SyncedStore {
+  setKeysForSync(keys: readonly string[]): void;
+}
+
+/**
+ * Has Settings Sync carry the favourites to the user's other machines (BACKLOG P2-121, the human's decision): their key, and no
+ * other, is synced — the problem list `globalState` keeps too stays on each machine.
+ */
+export function syncFavourites(store: SyncedStore): void {
+  store.setKeysForSync([FAVOURITES_STORE_KEY]);
+}
+
 /** A favourite as it is kept: what a row of the list shows, so that the favourites are listed without asking LeetCode. */
 export type Favourite = LeetCodeProblemInfo;
 

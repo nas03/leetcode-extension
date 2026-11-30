@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
-import { favouritesFirst, favouritesOf, isStarred, toggledFavourites } from '../../favourites';
+import { favouritesFirst, favouritesOf, isStarred, syncFavourites, toggledFavourites } from '../../favourites';
 import type { LeetCodeProblemInfo } from '../../leetcodeCrawler';
 
 // BACKLOG P1-6. The favourites of the list, as they are kept in `globalState` and read back. What the list does with them — the
@@ -94,8 +94,21 @@ describe('the favourites of the registered commands', () => {
     expect(read('src/extension.ts')).toMatch(/^ {4}useFavourites\(context\.globalState\);$/m);
   });
 
+  // BACKLOG P2-121 (the human's decision): the favourites go to the user's other machines through Settings Sync
+  it('are synced from the globalState activate is given', () => {
+    expect(read('src/extension.ts')).toMatch(/^ {4}syncFavourites\(context\.globalState\);$/m);
+  });
+
   it('are given to the list of LeetCode: Fetch Problem and of LeetCode: New Problem File', () => {
     expect(read('src/pickProblem.ts')).toMatch(/^ {2}return vscode\.commands\.registerCommand\('leetcode\.fetchProblem', \(\) => pickAndFetchProblem\(crawler, \{ favourites: favouritesStore\(\) \}\)\);$/m);
     expect(read('src/newFile.ts')).toMatch(/^ {4}return vscode\.commands\.registerCommand\('leetcode\.newProblemFile', \(\) => pickAndNewProblemFile\(crawler, \{ favourites: favouritesStore\(\) \}\)\);$/m);
+  });
+});
+
+describe('syncFavourites (P2-121)', () => {
+  it('has Settings Sync carry the key of the favourites, and no other', () => {
+    const synced: (readonly string[])[] = [];
+    syncFavourites({ setKeysForSync: (keys) => { synced.push(keys); } });
+    expect(synced).toEqual([['leetcode.favourites']]);
   });
 });

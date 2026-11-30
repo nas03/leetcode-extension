@@ -13,12 +13,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   nothing; before, a LeetCode answering each page just inside its deadline kept the wait going for about ten minutes.
 - **Favourites**: every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star. Click it
   to keep the problem as a favourite, again to drop it. The favourites are listed before anything is typed, in the order they
-  were starred, and come first among the problems a search finds. They are kept in VS Code's storage for the extension, from
-  one session to the next.
+  were starred, and come first among the problems a search finds, even past its first 10 matches. They are kept in VS Code's storage for the extension, from
+  one session to the next, and Settings Sync carries them to your other machines.
 - **Command `LeetCode: Run Examples`** (`Option+Cmd+J Cmd+E` / `Ctrl+Alt+J Ctrl+E` in the editor): runs the solution in the
   active Python file on the problem's examples and writes `PASS` or `FAIL` for each — with what came back and what was
   expected —, the count, and what the solution printed, to the Output channel `LeetCode: Run Examples`. The problem is the one
-  named in the file's `URL:` line, else the one fetched last. Linked lists and trees are built from LeetCode's lists and turned
+  named in the file's `URL:` line, and no other. Linked lists and trees are built from LeetCode's lists and turned
   back into them; a float is compared within 1e-5; LeetCode's usual names (`List`, `deque`, `Counter`, `heappush`, `inf`,
   `lru_cache`…) need no import. Python alone: the interpreter of `python.defaultInterpreterPath`, else `python3`, stopped
   after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is

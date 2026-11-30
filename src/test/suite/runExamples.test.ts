@@ -11,7 +11,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { ExamplesCrawler, interpreterOf, PythonRun, pythonInterpreter, RunEditor, runExamples, runExamplesCommand, RunExamplesDeps, RunOutput } from '../../runExamples';
-import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
+import type { LeetCodeCrawler, LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
 
 /** Two Sum's examples as `fetchExamples` resolves with them for LeetCode's answer (`live-examples-two-sum.json`, its `Output:` lines and test cases). */
@@ -25,8 +25,11 @@ const twoSumExamples: LeetCodeExamples = {
 /** The head of a file the extension wrote for Two Sum: a docstring whose `URL:` line names it. */
 const twoSumHeader = 'r"""\n1. Two Sum\nURL: https://leetcode.com/problems/two-sum/\n"""\n';
 
-/** A crawler that answers `examples` (or rejects with it, an error) and remembers `last`; each slug asked is written to `asked`. */
-function fakeCrawler(examples: LeetCodeExamples | Error, asked: string[], last?: string): ExamplesCrawler {
+/**
+ * A crawler that answers `examples` (or rejects with it, an error) and remembers `last` as the problem fetched last — which Run Examples must not read
+ * (P2-110); each slug asked is written to `asked`.
+ */
+function fakeCrawler(examples: LeetCodeExamples | Error, asked: string[], last?: string): ExamplesCrawler & Pick<LeetCodeCrawler, 'lastFetchedProblem'> {
   return {
     fetchExamples: async (slug: string) => {
       asked.push(slug);
@@ -122,18 +125,19 @@ suite('runExamples (P1-11e)', () => {
     assert.strictEqual(started.length, 1);
   });
 
-  test('no problem named by the file nor fetched: a message, and LeetCode is not asked', async () => {
-    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked), deps(editorOf('class Solution: pass\n', solution()), ended(0))), 'no-problem');
-    assert.strictEqual(messages.length, 1);
-    assert.match(messages[0], /^No problem found to run the examples of\./);
-    assert.deepStrictEqual(asked, []);
+  test('no problem named by the file: a message, and LeetCode is not asked — with no problem fetched, and with one (P2-110)', async () => {
+    const editor = editorOf('class Solution: pass\n', solution());
+    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked), deps(editor, ended(0))), 'no-problem');
+    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked, 'https://leetcode.com/problems/pascals-triangle/'), deps(editor, ended(0))), 'no-problem');
+    assert.deepStrictEqual(messages, Array(2).fill('No LeetCode problem found in the active file: it does not start with a problem\'s docstring whose URL line names a LeetCode problem. Fetch the problem into the file first.'));
+    assert.deepStrictEqual([asked, started], [[], []]);
   });
 
-  test('the problem: the file\'s URL line first, else the problem last fetched', async () => {
+  // Changed on purpose (P2-110): this spec pinned the fallback on the problem fetched last, which the human's decision removed
+  test('the problem: the file\'s URL line alone, whatever was fetched last', async () => {
     const last = 'https://leetcode.com/problems/pascals-triangle/';
     await runExamples(fakeCrawler(twoSumExamples, asked, last), deps(editorOf(twoSumHeader, solution()), ended(0), 'x\n'));
-    await runExamples(fakeCrawler(twoSumExamples, asked, last), deps(editorOf('class Solution: pass\n', solution()), ended(0), 'x\n'));
-    assert.deepStrictEqual(asked, ['two-sum', 'pascals-triangle']);
+    assert.deepStrictEqual(asked, ['two-sum']);
   });
 
   test('a failed request: `Error: …` with its cause, and Python is not started', async () => {
