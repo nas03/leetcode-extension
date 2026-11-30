@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
-import { keepExamples } from '../../extension';
+import { keepExamples, showHeader } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -190,11 +190,14 @@ suite('the setting leetcode.keepExamples', () => {
         });
 
         assert.deepStrictEqual(shown, ['Successfully fetched problem: Two Sum (Easy)']);
-        // The document afterwards, line by line: the inserted text, then the line the document started with
+        // The document afterwards, line by line: the inserted text, then the line the document started with. The header
+        // names the topics and the URL too (BACKLOG P1-10b)
         assert.deepStrictEqual(document.getText().split(/\r?\n/), [
             'r"""',
             'Two Sum',
             'LeetCode 1 - Difficulty: Easy',
+            'Topics: Array, Hash Table',
+            'URL: https://leetcode.com/problems/two-sum/',
             '',
             "Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.",
             '',
@@ -212,6 +215,91 @@ suite('the setting leetcode.keepExamples', () => {
             '',
             '    Input: nums = [3,2,4], target = 6',
             '    Output: [1,2]',
+            '',
+            'Constraints:',
+            '',
+            "• '2 <= nums.length <= 10^4'",
+            '',
+            "• '-10^9 <= nums[i] <= 10^9'",
+            '',
+            '• Only one valid answer exists.',
+            '',
+            "Follow-up: Can you come up with an algorithm that is less than 'O(n^2)' time complexity?",
+            '"""',
+            '',
+            'class Solution:',
+            '    def twoSum(self, nums: List[int], target: int) -> List[int]:',
+            '        ',
+            'x = 1',
+            '',
+        ]);
+    });
+});
+
+// BACKLOG P1-10b. The setting `leetcode.showHeader`, from VS Code's own configuration to the document: the reader that
+// `activate` gives the one crawler (`showHeader` in src/extension.ts), here given to a crawler of the test's own, whose
+// transport never leaves the machine.
+suite('the setting leetcode.showHeader', () => {
+    // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever
+    // the test came to, and no dirty editor is left open.
+    teardown(async () => {
+        await vscode.workspace.getConfiguration('leetcode').update('showHeader', undefined, vscode.ConfigurationTarget.Global);
+        // "Put back" is checked — the default again, read from an object obtained now (CLAUDE.md, Gotchas) — because a value
+        // left behind would take the header from every document the other specs state line by line
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('showHeader'), true, 'the setting leetcode.showHeader is back at its default');
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    /** A transport that answers like LeetCode: today's challenge is Two Sum. */
+    function leetCode(): Transport {
+        const challenge = { activeDailyCodingChallengeQuestion: { question: { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' } } };
+        return async (query) => ({ data: query.includes('activeDailyCodingChallengeQuestion') ? challenge : { question: twoSumQuestion } });
+    }
+
+    // What only VS Code can show: that the reader reads this setting. That it is read at every fetch and keys the
+    // cache is the crawler's (leetcodeCrawler.network.test.ts)
+    test('read from VS Code: on by default, off as a boolean false, and on for a value of another type', async () => {
+        // Contributed by package.json, so VS Code knows the default without a user setting
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').inspect<boolean>('showHeader')?.defaultValue, true);
+        // Each reads a configuration object obtained then: `get` on an object obtained earlier answers with the value
+        // of that moment (CLAUDE.md, Gotchas)
+        const set = (value: unknown) => vscode.workspace.getConfiguration('leetcode').update('showHeader', value, vscode.ConfigurationTarget.Global);
+        const carries = async () => (await new LeetCodeCrawler({ transport: leetCode(), showHeader }).fetchProblem(1, 'Two Sum', 'two-sum')).showHeader;
+
+        // Unset first, whatever an earlier run left in the profile the runs share
+        await set(undefined);
+        assert.strictEqual(await carries(), true, 'by default the problem carries its header');
+        await set(false);
+        assert.strictEqual(await carries(), false, 'switched off, it carries none');
+        // What a typo in settings.json leaves: not a value the setting declares, so it does not turn the setting off.
+        // VS Code stored the string as written, so the next lines prove something
+        await set('false');
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('showHeader'), 'false');
+        assert.strictEqual(await carries(), true, 'the string "false" does not turn the setting off');
+    });
+
+    // The daily command as the user runs it — the lookup, the fetch and the insert — with the setting read by VS Code
+    test('off, the docstring the daily command inserts holds the description alone', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
+        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        await vscode.window.showTextDocument(document);
+        const shown: string[] = [];
+        await vscode.workspace.getConfiguration('leetcode').update('showHeader', false, vscode.ConfigurationTarget.Global);
+
+        await fetchDailyProblem(new LeetCodeCrawler({ transport: leetCode(), showHeader }), {
+            showErrorMessage: (message) => { shown.push(`Error: ${message}`); },
+            showInformationMessage: (message) => { shown.push(message); },
+        });
+
+        assert.deepStrictEqual(shown, ['Successfully fetched problem: Two Sum (Easy)']);
+        // The document afterwards, line by line: the inserted text, then the line the document started with
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [
+            'r"""',
+            "Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.",
+            '',
+            'You may assume that each input would have exactly one solution, and you may not use the same element twice.',
+            '',
+            'You can return the answer in any order.',
             '',
             'Constraints:',
             '',

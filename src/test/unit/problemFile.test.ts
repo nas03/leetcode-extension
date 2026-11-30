@@ -101,9 +101,10 @@ const problem: LeetCodeProblem = {
   difficulty: 'Easy',
   codeSnippet: 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        ',
   problemNumber: 118,
-  // Not shown until BACKLOG P1-10b: the two are on the problem since P1-10a
+  // Both in the header of the docstring, as the setting `leetcode.showHeader` has it by default (BACKLOG P1-10b)
   topics: ['Array', 'Dynamic Programming'],
   url: 'https://leetcode.com/problems/pascals-triangle/',
+  showHeader: true,
 };
 
 /** POSIX paths: the specs run on macOS and Linux. */
@@ -115,6 +116,8 @@ const content = [
   'r"""',
   "Pascal's Triangle",
   'LeetCode 118 - Difficulty: Easy',
+  'Topics: Array, Dynamic Programming',
+  'URL: https://leetcode.com/problems/pascals-triangle/',
   '',
   "Given an integer numRows, return the first numRows of Pascal's triangle.",
   '"""',

@@ -80,6 +80,8 @@ describe('fetchDailyProblem', () => {
       // The fixture's topics, and the URL by LeetCode's own slug
       topics: ['Array', 'Hash Table'],
       url: 'https://leetcode.com/problems/pascals-triangle/',
+      // The header above them is written by default (BACKLOG P1-10b)
+      showHeader: true,
     });
   });
 

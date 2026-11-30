@@ -137,11 +137,13 @@ describe('fetchProblem', () => {
       codeSnippet: twoSumQuestion.codeSnippets[1].code,
       topics: ['Array', 'Hash Table'],
       url: 'https://leetcode.com/problems/two-sum/',
+      // The header is written above the description by default (BACKLOG P1-10b)
+      showHeader: true,
     });
     expect(problem.description).not.toContain('Example 1');
   });
 
-  // BACKLOG P1-10a. The topics and the URL are handed on with the problem; nothing shows them until P1-10b
+  // BACKLOG P1-10a. The topics and the URL are handed on with the problem; the header shows them since BACKLOG P1-10b
   it('asks LeetCode for the problem\'s topics', async () => {
     const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: twoSumQuestion }).data);
 
@@ -1462,5 +1464,62 @@ describe('the setting leetcode.keepExamples', () => {
     const problem = await new LeetCodeCrawler({ transport, keepExamples: () => true }).fetchDailyProblem();
 
     expect(problem.description).toContain('Example 1:');
+  });
+});
+
+// BACKLOG P1-10b. Whether a problem carries its header — what `formatProblemContent` writes above its description: the
+// title, the number and the difficulty, the topics and the URL — is the setting `leetcode.showHeader`, read as
+// `leetcode.keepExamples` is (the block above): a reader given to the crawler, asked at every fetch, and part of the key
+// of the problem cache. What the setting does to a docstring is in src/test/unit/text/python.test.ts; read from VS Code's
+// configuration, it is in src/test/suite/extension.test.ts.
+describe('the setting leetcode.showHeader', () => {
+  const answer = graphqlResponse({ question: twoSumQuestion }).data;
+
+  it('on by default, and off only for a problem fetched while the setting is off: the two differ in that alone', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+
+    // With no reader of the setting, and with one that reads true: on, the default
+    const withHeader = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+    const readTrue = await new LeetCodeCrawler({ transport, showHeader: () => true }).fetchProblem(1, 'Two Sum', 'two-sum');
+    const without = await new LeetCodeCrawler({ transport, showHeader: () => false }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(withHeader.showHeader).toBe(true);
+    expect(readTrue.showHeader).toBe(true);
+    // The title and the difficulty stay on the problem: a command names them in its message
+    expect(without).toEqual({ ...withHeader, showHeader: false });
+  });
+
+  // Read at every fetch, and part of the key of the problem cache
+  it('reads the setting at every fetch, so a problem cached under the other value is not served', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    let setting = true;
+    const showHeader = vi.fn(() => setting);
+    const crawler = new LeetCodeCrawler({ transport, showHeader });
+
+    const withHeader = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    setting = false;
+    const without = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    setting = true;
+    const again = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(showHeader).toHaveBeenCalledTimes(3);
+    // Asked for under the other value, the problem comes from LeetCode again
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(withHeader.showHeader).toBe(true);
+    expect(without.showHeader).toBe(false);
+    // Back under the first value, that entry is the one that is served
+    expect(again).toBe(withHeader);
+  });
+
+  it('caches a problem under the setting: a repeated fetch asks LeetCode once', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    const crawler = new LeetCodeCrawler({ transport, showHeader: () => false });
+
+    const first = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    const second = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(second).toBe(first);
+    expect(first.showHeader).toBe(false);
   });
 });

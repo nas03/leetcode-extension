@@ -14,6 +14,17 @@ export function keepExamples(): boolean {
     return vscode.workspace.getConfiguration('leetcode').get<unknown>('keepExamples', false) === true;
 }
 
+/**
+ * The setting `leetcode.showHeader`: on (the default), the docstring starts with the problem's header — its title,
+ * its number and difficulty, its topics and its URL on LeetCode. The crawler every command shares reads it here, each
+ * time it fetches a problem, so that a changed setting applies to the next fetch.
+ */
+export function showHeader(): boolean {
+    // Only a boolean `false` turns it off: a value of another type in settings.json is not one the setting declares,
+    // so the default stays
+    return vscode.workspace.getConfiguration('leetcode').get<unknown>('showHeader', true) !== false;
+}
+
 // This extension's `globalState` as VS Code gave it to `activate`: where the one crawler keeps the problem list from
 // one activation to the next (BACKLOG P0-10c). Kept here because a test cannot be given a context — VS Code calls
 // `activate` for the extension and `run` for the suite (src/test/suite/problemList.test.ts) —, so the suite reads
@@ -32,7 +43,7 @@ export function activate(context: vscode.ExtensionContext) {
     // from its cache, and every search runs over the one problem list
     const listStore = context.globalState;
     globalStateOf = listStore;
-    const crawler = new LeetCodeCrawler({ keepExamples, listStore });
+    const crawler = new LeetCodeCrawler({ keepExamples, showHeader, listStore });
     context.subscriptions.push(registerFetchProblem(crawler));
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));

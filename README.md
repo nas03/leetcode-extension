@@ -33,6 +33,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 |---------|-------------|
 | 🔍 **Smart Autocomplete** | Type the start of a problem number and see its matches, lowest number first (e.g., "8" → 8, 80, 81, 82, ...), from LeetCode's whole problem list, the newest problems included. At most 10 problems are listed, so type more digits to narrow it down |
 | 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings |
+| 🧭 **Topics and Link** | The docstring's header names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory |
@@ -129,9 +130,11 @@ extension had is left as it was. No file needs to be open, and the command has n
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for every command |
+| `leetcode.showHeader` | `true` | The docstring starts with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 
-`leetcode.keepExamples` is read each time a problem is fetched, so a change applies to the next problem you fetch.
+`leetcode.keepExamples` and `leetcode.showHeader` are read each time a problem is fetched, so a change to either
+applies to the next problem you fetch.
 
 `leetcode.workspaceFolder` takes an absolute path, used as it is, or a relative one, which lies inside the workspace's
 first folder. `~` is not expanded: `~/leetcode` is a folder named `~` inside that folder. `..` is taken as written, so a
@@ -148,6 +151,8 @@ from it); a unit test compares it with the code, so it shows the extension's rea
 r"""
 Two Sum
 LeetCode 1 - Difficulty: Easy
+Topics: Array, Hash Table
+URL: https://leetcode.com/problems/two-sum/
 
 Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.
 
@@ -193,6 +198,8 @@ numbers and a nested list its indentation, each row of a table stands on its own
 ` | `, and an image leaves its address in the text as `[image: …]`.
 
 ### ✨ Key Features Shown:
+- **Header**: the title, LeetCode's number and difficulty, the topics and the URL on LeetCode. `Topics:` is left out
+  for a problem LeetCode files under no topic
 - **Clean docstring**: The description as a docstring, without the Examples section
 - **Plain text, not Markdown**: list items as `•` bullets, inline code in quotes (`'nums'`), superscripts as `^`
 - **Starter code**: LeetCode's Python3 template follows the docstring; for trees and linked lists its class
@@ -262,6 +269,7 @@ leetcode-extension/
 │   ├── text/html.ts            # LeetCode's HTML as plain text
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
 │   ├── text/python.ts          # The docstring, and the starter code with its class definitions uncommented
+│   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code

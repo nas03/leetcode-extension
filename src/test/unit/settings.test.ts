@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
  * does to a description is in `src/test/unit/text/html.test.ts` and in `leetcodeCrawler.network.test.ts`; read from VS
  * Code's configuration, it is in `src/test/suite/extension.test.ts`, and the folder of `leetcode.workspaceFolder` (P1-9e),
  * as `newProblemFile` reads it, in `src/test/suite/newFile.test.ts`.
+ * Of `leetcode.showHeader` (BACKLOG P1-10b), that the same crawler reads it too. What it leaves out of a docstring is in
+ * `src/test/unit/text/python.test.ts`; read from VS Code's configuration, in `src/test/suite/extension.test.ts`.
  */
 
 interface Manifest {
@@ -45,7 +47,7 @@ describe('leetcode.keepExamples', () => {
     const source = read('src/extension.ts');
     const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
 
-    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, listStore })']);
+    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, listStore })']);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
@@ -72,6 +74,27 @@ describe('leetcode.workspaceFolder (BACKLOG P1-9e)', () => {
     expect(setting('leetcode.workspaceFolder')?.default).toBe('');
     expect(row).toContain('| *(empty)* |');
   });
+});
+
+describe('leetcode.showHeader (BACKLOG P1-10b)', () => {
+  // The settings editor offers what the type says and starts from the default: `false` here would leave the header out
+  // of every docstring
+  it('is contributed as a boolean setting that is on by default', () => {
+    expect(setting('leetcode.showHeader')).toEqual({ type: 'boolean', default: true, description: expect.any(String) });
+  });
+
+  it('is documented in the README, with the default package.json declares and how it is read', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.showHeader`'));
+
+    expect(row, 'the row of `leetcode.showHeader` in README.md').toBeDefined();
+    expect(row).toContain(`| \`${setting('leetcode.showHeader')?.default}\` |`);
+    // Read as `leetcode.keepExamples` is: at every fetch, so that a change applies to the next one. The sentence must
+    // name this setting: one about another setting would pass a looser check
+    expect(read('README.md')).toMatch(/`leetcode\.keepExamples` and `leetcode\.showHeader` are read each time a problem is fetched/);
+  });
+
+  // That the one crawler `activate` makes reads the setting too is the spec of `leetcode.keepExamples` above: the one
+  // literal it states names both readers. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
 });
 
 // BACKLOG P0-10c. The crawler keeps the problem list it fetched in a store given at construction, so that it is

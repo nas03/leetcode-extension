@@ -13,6 +13,13 @@ export interface LeetCodeProblem {
   topics: string[];
   /** Where LeetCode shows the problem: `https://leetcode.com/problems/<slug>/`, by the slug the fetch asked LeetCode with. */
   url: string;
+  /**
+   * Whether the docstring starts with the problem's header: its title, its number and difficulty, its topics and its
+   * URL. It is what the setting `leetcode.showHeader` said when the problem was fetched — the lines are
+   * `formatProblemContent`'s. The fields they are written from stay on the problem either way: a command names the
+   * title and the difficulty in its message.
+   */
+  showHeader: boolean;
 }
 
 export interface LeetCodeProblemInfo {
@@ -248,12 +255,18 @@ function isDailyChallenge(value: unknown): value is DailyChallenge {
 /** No reader of `leetcode.keepExamples` given: the examples are removed, as they are by default. */
 const examplesRemoved = (): boolean => false;
 
+/** No reader of `leetcode.showHeader` given: the problem carries its header, as it does by default. */
+const headerShown = (): boolean => true;
+
 export class LeetCodeCrawler {
   // Cache for problem details. A search has no cache: it runs over the problem list, which is kept for a day (below)
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
+  /** The problem `fetchProblem` last resolved with — from the cache too —, handed out by `lastFetchedProblem()` (BACKLOG P1-10c). */
+  private lastFetched?: LeetCodeProblem;
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
   private readonly transport: Transport;
   private readonly keepExamples: () => boolean;
+  private readonly showHeader: () => boolean;
   /** The problem list as it was last fetched, or read from the store, and when LeetCode answered it (BACKLOG P0-10c). */
   private keptList?: StoredProblemList;
   /** The fetch of the problem list that is on its way, while one is: every call until it arrives shares it. */
@@ -265,12 +278,16 @@ export class LeetCodeCrawler {
    * `keepExamples` says whether the examples stay in a problem's description (the setting
    * `leetcode.keepExamples`, which `src/extension.ts` reads for it). It is asked at every fetch of a
    * problem, never here once, so that a changed setting applies at once. It must not throw.
+   * `showHeader` says whether a problem carries its header, the lines `formatProblemContent` writes above its
+   * description (the setting `leetcode.showHeader`). It is asked at every fetch as well, and must not throw.
+   *
    * `listStore` keeps the problem list from one activation of the extension to the next; with none given, the
    * list lives in the crawler's memory for as long as the crawler does.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, listStore }: { transport?: Transport; keepExamples?: () => boolean; listStore?: ProblemListStore } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; listStore?: ProblemListStore } = {}) {
     this.transport = transport;
     this.keepExamples = keepExamples;
+    this.showHeader = showHeader;
     this.listStore = listStore;
   }
 
@@ -305,8 +322,10 @@ export class LeetCodeCrawler {
 
   /**
    * Fetch problem details from LeetCode using problem number and name. The examples stay in the description
-   * when `keepExamples` says so at this call; the problem is cached under that value. The problem carries
-   * its topics and its URL too (BACKLOG P1-10a).
+   * when `keepExamples` says so at this call, and the problem carries its header when `showHeader` does
+   * (BACKLOG P1-10b); it is cached under both values. The problem carries its topics and its URL too
+   * (BACKLOG P1-10a), and from here on it is the one `lastFetchedProblem()` hands out (BACKLOG P1-10c), a
+   * fetch answered from the cache included.
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
@@ -325,11 +344,13 @@ export class LeetCodeCrawler {
     // Read at every fetch, and part of the cache key, by its prefix: a problem cached under the other value is
     // not served
     const keepExamples = this.keepExamples();
+    const showHeader = this.showHeader();
 
     // Check cache first
-    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${problemSlug}`;
+    const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${showHeader ? 'header' : 'no-header'}:${problemSlug}`;
     const cachedProblem = this.problemCache.get(cacheKey);
     if (this.isCacheValid(cachedProblem)) {
+      this.lastFetched = cachedProblem!.data;
       return cachedProblem!.data;
     }
     
@@ -394,13 +415,25 @@ export class LeetCodeCrawler {
       codeSnippet: processedCode,
       problemNumber: parseInt(question.questionId) || problemNumber,
       topics: topics,
-      url: problemUrl(problemSlug)
+      url: problemUrl(problemSlug),
+      showHeader: showHeader
     };
 
     // Store in cache
     this.problemCache.set(cacheKey, { data: result, timestamp: Date.now() });
+    this.lastFetched = result;
 
     return result;
+  }
+
+  /**
+   * The problem `fetchProblem` last resolved with — a fetch the cache answered included —, or undefined until one did
+   * (BACKLOG P1-10c): the URL of a problem, for a command that runs when no fetch is at hand. A fetch that rejects
+   * leaves it as it was. It is no answer kept to be served again, so `clearCache()` forgets it not; it lives as long
+   * as the crawler does.
+   */
+  public lastFetchedProblem(): LeetCodeProblem | undefined {
+    return this.lastFetched;
   }
 
   /**

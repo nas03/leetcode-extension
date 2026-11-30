@@ -37,11 +37,16 @@ const problem = {
     },
 };
 
-/** What a new file holds, as `formatProblemContent` writes it (src/test/unit/text/python.test.ts): the docstring, a blank line, the starter code. */
+/**
+ * What a new file holds, as `formatProblemContent` writes it (src/test/unit/text/python.test.ts): the docstring — its
+ * header names the topics and the URL too (BACKLOG P1-10b) —, a blank line, the starter code.
+ */
 const content = [
     'r"""',
     "Pascal's Triangle",
     'LeetCode 118 - Difficulty: Easy',
+    'Topics: Array, Dynamic Programming',
+    'URL: https://leetcode.com/problems/pascals-triangle/',
     '',
     "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
     '"""',
