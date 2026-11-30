@@ -3345,7 +3345,12 @@ message; `src/debugExamples.ts` in `sources`), and in `src/test/suite/debugExamp
 synchronous removal, two runs at once leaving one folder. [executed] Red by 2 mutants in one run, then restored (`git diff --no-index`, empty): no removal of
 the folder kept before → 1, `removeDebugFolderNow` removing nothing → 1. README: features row, shortcut row (and "the other six"), a Usage section "Debug
 Examples", eight Troubleshooting rows and the summary, the runner's `ERROR the file` row on the Debug Console too; CHANGELOG "Added"; CLAUDE.md layout and
-data flow. Gate, the probe and the floor run on the tree merged with `autonomy` (P2-1's bundle): recorded in the commit after this one.
+data flow. [executed 2026-11-30, the tree merged with `autonomy` (P2-1's bundle), `7ac1088`] `npm ci` exit 0; `npm run check` exit 0 (1631/1631);
+`npm run test:ext` on 1.148.0: 200 passing, 1 pending (Show Hints' `the focus leaving the list closes it`, skipped as before), exit 0; `npm run
+test:ext:floor` on 1.74.0 (Node v16.14.2): the same, exit 0; `npx vsce ls --no-dependencies`: `out/extension.js` and the five root files, no test file.
+The probe (`node scripts/test/keybinding.test.js`, macOS, VS Code 1.148.0, exit 0): `alt+cmd+j, the first key of leetcode.debugExamples, is bound to
+nothing in VS Code` in the plain editor, with the suggest widget, the find widget, snippet mode and a Python file; with the extension `alt+cmd+j cmd+g
+starts with a chord`, then `SKIP … only its first key is pressed` (not in `SHOWN`); last line `all checks passed; 6 chord(s) not pressed to the end`.
 **Not verified:** a real debugger (the manual steps in the commit body, owed to a human); the chord on Windows/Linux; its second key (not in the probe's `SHOWN`).
 **Review (loop-reviewer): CHANGES_REQUIRED, taken.** Must-fix: this record, the probe's lines. Should-fix, taken: the synchronous removal; the ERROR row.
 Noted, not changed: README's "Of the last five rows" depends on the table's order (the new rows stand above those five). Follow-ups: the race (taken here);
