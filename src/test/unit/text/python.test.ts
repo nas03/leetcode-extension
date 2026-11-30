@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LeetCodeProblem } from '../../../leetcodeCrawler';
-import { docstringUrl, formatProblemContent, uncommentClassDefinitions } from '../../../text/python';
+import { docstringUrl, formatProblemContent, problemComments, uncommentClassDefinitions } from '../../../text/python';
 import { listSnippet, treeSnippet, twoSumQuestion } from '../fixtures';
 
 describe('uncommentClassDefinitions', () => {
@@ -186,6 +186,30 @@ describe('formatProblemContent', () => {
     it('off, the docstring holds the description alone: no line of the header, and no blank line before the description', () => {
       // The text with the header, without the header's five lines after `r"""`
       expect(formatProblemContent(withoutHeader).split('\n')).toEqual([expectedLines[0], ...expectedLines.slice(6)]);
+    });
+  });
+
+  // BACKLOG P2-51 (decided by a human, 2026-11-30): a title LeetCode sends empty gets no line in the header — not a refusal, and
+  // not a blank first line, which would end the header there and hide its URL from `docstringUrl`
+  describe('a problem whose title is empty', () => {
+    it('gets a header without a title line, which the URL is read back from and the comments found by', () => {
+      for (const title of ['', '   ']) {
+        const text = formatProblemContent({ ...problem, title });
+
+        // The text with the header, without its title line
+        expect(text.split('\n'), JSON.stringify(title)).toEqual([expectedLines[0], ...expectedLines.slice(2)]);
+        expect(docstringUrl(text)).toBe(problem.url);
+        // A fetch of the problem again finds the comments it wrote: from `r"""` to the closing quotes
+        const lines = text.split('\n');
+        expect(problemComments({ ...problem, title }, lines)).toEqual({ start: 0, end: lines.indexOf('"""') });
+      }
+    });
+
+    it('a title that is not empty keeps its line, and the comments are found by it as before', () => {
+      const lines = formatProblemContent(problem).split('\n');
+
+      expect(lines[1]).toBe(problem.title);
+      expect(problemComments(problem, lines)).toEqual({ start: 0, end: lines.indexOf('"""') });
     });
   });
 

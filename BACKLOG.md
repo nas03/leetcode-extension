@@ -5919,7 +5919,7 @@ function that returns a boolean — is missing by name from the `new LeetCodeCra
 **Notes:** `listStore` is a store, not a reader: it is not one the spec asks for. After the integration of P1-10b's round the literal
 names three.
 
-### [ ] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
+### [x] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).
 **Why:** Review of P1-10c. `hasLeetCodeShape` (`src/leetcodeCrawler.ts`) asks of `title` that it be a string, and `formatProblemContent`
 writes it as the header's first line: an empty one makes that line blank, in every docstring and every problem file. `docstringUrl`
@@ -5927,6 +5927,10 @@ ends the header at its first blank line, so such a document gives no URL, and th
 last instead. No problem of LeetCode's is known to have no title, and nothing was run against LeetCode.
 **Done when:** a human decides — refuse such an answer as `blocked`, or write the header without a title line — and a spec in
 `src/test/unit/text/python.test.ts` states it; `npm run check` exits 0.
+**Done:** this commit — `textLines` (`src/text/python.ts`) writes no title line when the title is empty or blank (`hasTitleLine`), and
+`problemComments` looks for the number line one line higher for such a problem, so a fetch again still finds the comments it wrote;
+`docstringUrl` reads the URL of that header. Two specs in `python.test.ts`; the mutations "always a title line" and "number line where
+the title is" each fail the first (2026-11-30)
 
 ### [ ] P2-52 · On the floor, the registered `leetcode.newProblemFile` once returned at once, where its list should have waited `S`
 **Why:** The gate of P1-10c (2026-11-30): three runs of `npm run test:ext:floor` while it was built gave 59 passing; then, after edits to a

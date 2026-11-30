@@ -415,6 +415,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
+  (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it
   matches. Zeros alone (`0`, `0000`) match no problem.
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
