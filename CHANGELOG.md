@@ -373,6 +373,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   new. ESLint 10.16.0 and typescript-eslint 8.74.0 accept it unchanged. VS Code 1.74.0 stays the oldest supported version. No
   change to the extension's behaviour. The compiler stays on 5.x until typescript-eslint supports 6.1 and later: a unit spec holds
   it there, and Dependabot proposes no major version of it.
+- An end-to-end acceptance pass in the extension tests (`src/test/suite/acceptance.test.ts`): every contributed command, run through
+  its seam on one crawler that answers from captured LeetCode answers, Run Examples with a real `python3` on a good and a bad
+  solution. Unit specs hold README's features, shortcut and settings tables and this section to the commands and settings
+  `package.json` contributes. No change to the extension's behaviour.
 
 ### Changed
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
