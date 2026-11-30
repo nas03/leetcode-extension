@@ -10,9 +10,14 @@
 //
 // How: the instance is driven over the DevTools protocol (a port on 127.0.0.1 that lives as long
 // as that instance, whose profile and folders are temporary). After switching on VS Code's own
-// "Toggle Keyboard Shortcuts Troubleshooting" log, each key is sent as a key press and read back
+// "Developer: Toggle Keyboard Shortcuts Troubleshooting" log, each key is sent as a key press and read back
 // from that log: the command VS Code matched for it, that it waits for the rest of a chord, or that
 // it binds the key to nothing.
+//
+// A start is not ready until a key has left a line in that log. The toggle is run from the Command Palette, whose Enter runs
+// the row it lists first — so the probe waits until that row is the command's —, and until a key pressed after it is logged
+// the start is tried again (ready below); one that never gets there is reported as not ready, and no check is read into it.
+// For a key the probe reads that key's lines alone: a keystroke from the desktop that lands in the window after it is not its.
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
 // editor and in each state of CONTEXTS below — and, with
@@ -61,6 +66,45 @@ const KEYS = { escape: ['Escape', 'Escape', 27], f1: ['F1', 'F1', 112], enter: [
 for (let code = 65; code < 91; code++) {
   KEYS[String.fromCharCode(code + 32)] = [String.fromCharCode(code + 32), `Key${String.fromCharCode(code)}`, code];
 }
+// The command that switches on the log every key is read from — a toggle: run twice, it is off again.
+const TOGGLE_LOG = 'Developer: Toggle Keyboard Shortcuts Troubleshooting';
+// How often the probe tries to bring a started instance to where it can read it (ready).
+const START_ATTEMPTS = 3;
+// What VS Code's log says of a key it received — "[KeybindingService]: / Received  keydown event - …", the line every resolution
+// is read after —, and where the lines of a key may begin: some keys are logged from a pass that lets an editor claim a key
+// first ("Soft dispatching keyboard event"; [executed 2026-11-30, macOS, 1.148.0] Escape right after the log was switched on was,
+// the keys after it were not), every key from the pass that resolves it.
+const RECEIVED = /Received\s+keydown/;
+const KEY_BEGINS = /Soft dispatching keyboard event|Received\s+keydown/;
+
+/** The DevTools key event of a key the probe presses, `parts` naming its modifiers and its key (["cmd", "d"]). */
+function keyEvent(parts) {
+  const name = parts[parts.length - 1].toLowerCase();
+  const mods = parts.slice(0, -1);
+  if (!KEYS[name] || mods.some((mod) => !MODIFIERS[mod])) {
+    throw new Error(`the probe cannot press "${parts.join('+')}": add it to its key table`);
+  }
+  return {
+    modifiers: mods.reduce((bits, mod) => bits | MODIFIERS[mod], 0),
+    key: KEYS[name][0],
+    code: KEYS[name][1],
+    windowsVirtualKeyCode: KEYS[name][2],
+    nativeVirtualKeyCode: KEYS[name][2],
+  };
+}
+
+/**
+ * The line of VS Code's log that says it received the key `parts`: "Received  keydown event - modifiers: [meta], code: KeyD,
+ * keyCode: 68, key: d" for cmd+d, "modifiers: [alt,meta], code: KeyJ" for alt+cmd+j. Its modifiers are named in VS Code's order
+ * — ctrl, shift, alt, meta —, with a comma and no space between them, and none as "[]"; `cmd` is the meta key.
+ * [executed 2026-11-30, macOS, VS Code 1.74.0 and 1.148.0]
+ */
+const loggedKey = (parts) => {
+  const { code } = keyEvent(parts); // refuses a key the probe cannot press
+  const mods = parts.slice(0, -1);
+  const printed = ['ctrl', 'shift', 'alt', 'cmd'].filter((mod) => mods.includes(mod)).map((mod) => (mod === 'cmd' ? 'meta' : mod));
+  return new RegExp(`Received\\s+keydown event - modifiers: \\[${printed.join(',')}\\], code: ${code},`);
+};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // ms a DevTools call may take — as long as the slowest wait of the probe, for the file to show while the window starts.
@@ -187,6 +231,12 @@ async function connect(url, deadline = DEADLINE) {
 const FOCUS_EDITOR = `document.querySelector('.monaco-editor .native-edit-context, .monaco-editor textarea.inputarea')?.focus()`;
 const CHORD_MESSAGE = `document.body.innerText.includes('Waiting for second key of chord')`; // the status bar
 const QUICK_INPUT_OPEN = `[...document.querySelectorAll('.quick-input-widget')].some((w) => w.getBoundingClientRect().height > 0)`;
+// The title of the row the Command Palette's Enter would run — its focused row —, and the text typed into the palette. Both as
+// VS Code 1.74.0 and 1.148.0 render them [executed 2026-11-30, macOS]; what the row says besides the title is its description.
+const PALETTE_ROW = `document.querySelector('.quick-input-widget .monaco-list-row.focused .label-name')?.textContent`;
+const PALETTE_INPUT = `document.querySelector('.quick-input-widget .quick-input-box input, .quick-input-widget input.quick-input')?.value`;
+/** An expression of the page, true while the row the palette's Enter would run is titled `title`: the command the probe means, no other. */
+const paletteLists = (title) => `(${PALETTE_ROW}) === ${JSON.stringify(title)}`;
 // An editor is open in the editor area: the instance opens one file and nothing else. Read from the editor groups — not from
 // the page's code editors, which VS Code 1.148.0 keeps in its panels with no file open, and which show no line of an open
 // file while the window is hidden (covered, on a desktop) [executed 2026-11-30, 1.148.0].
@@ -259,7 +309,7 @@ const SNIPPET = { prefix: 'probesnip', body: ['alpha ${1:second} beta $2 gamma']
  * suggestWidgetVisible && textInputFocus` and `leaveSnippet, when: inSnippetMode && textInputFocus` (1.74.0: `editorTextFocus
  * && inSnippetMode`). The suggest widget opens on ctrl+space with SNIPPET's prefix typed: typing the prefix — key by key or
  * inserted at once — opened no widget on its own, and "Trigger Suggest" from the palette ran "Trigger Inline Suggestion",
- * which the palette lists first (INFRA-4).
+ * which the palette lists first — since INFRA-4 the probe presses no Enter on a row that is not the command's.
  */
 const CONTEXTS = [
   {
@@ -349,14 +399,25 @@ function contributedChords() {
 }
 
 /**
- * What VS Code logged for the last key it received — { chord, command, when, invoked } — or undefined while the log has not
- * caught up. VS Code resolves every key twice, once for the editor and once for the workbench; the second pass acts.
+ * What VS Code logged for the key the probe pressed — `pressed`, as the probe names it (["cmd", "d"]) —: { chord, command, when,
+ * invoked }, or undefined while the log has not caught up, or when no line says VS Code received it. VS Code resolves every key
+ * twice, once for the editor and once for the workbench; the second pass acts, and is the one logged after "Received keydown".
+ * A key's lines end where those of the next key begin, so a key logged after the probe's is not read for it — a keystroke from
+ * the desktop, meant for another app, that lands in the probe's window (INFRA-4) —; the modifiers in that line tell the probe's
+ * cmd+d from a d that was typed.
  * [executed 2026-11-30] The summary of a chord's first key: 1.148.0 writes "awaiting 1 more chord(s)", 1.74.0 "matched chord,".
  */
-function resolution(lines) {
-  const received = lines.reduce((last, line, index) => (/Received\s+keydown/.test(line) ? index : last), -1);
-  const log = lines.slice(received + 1).map((line) => line.replace(/^.*\[KeybindingService\]: /, ''));
-  const summary = log.find((line) => /^\\ (From \d+ keybinding entries|No keybinding entries)/.test(line));
+function resolution(lines, pressed) {
+  const received = loggedKey(pressed);
+  const start = lines.findLastIndex((line) => received.test(line));
+  const log = [];
+  for (const line of start < 0 ? [] : lines.slice(start + 1)) {
+    if (KEY_BEGINS.test(line)) {
+      break;
+    }
+    log.push(line.replace(/^.*\[KeybindingService\]: /, ''));
+  }
+  const summary = start < 0 ? undefined : log.find((line) => /^\\ (From \d+ keybinding entries|No keybinding entries)/.test(line));
   if (!summary) {
     return undefined;
   }
@@ -438,6 +499,39 @@ async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD
     }
     throw error;
   }
+}
+
+/**
+ * Brings a started instance to where the probe can read it, and proves that before the first check reads anything: VS Code's
+ * keybinding log switched on (`toggle` — by a command that switches it off again when it runs twice —), and a key pressed after
+ * it in the editor, which must leave a line in the log (`press`: the log's lines since that key, none while it left none).
+ * A toggle that does not run and a key that is not logged are each a start that is not ready: the attempt is said (`say`) and
+ * the toggle is run again, `attempts` times in all; an instance not ready at the end is an error that names why each attempt
+ * failed — no check was read into it.
+ *
+ * [executed 2026-11-30, macOS, 1.74.0 and 1.148.0] The palette lists the command for the text typed into it within about 30 ms;
+ * until then its first row is the first of all its commands. Before this the probe pressed Enter after a fixed pause of 800 ms:
+ * on a list not filtered yet that ran that first command, and the log stayed off — the first check then read a key nobody had
+ * logged, and its error said the log had changed. Whether this ended the runs in INFRA-4's record was not seen: it is one way
+ * to their error. A toggle that ran while its key was not logged switches the log off, and the attempt after it on again: the
+ * loop ends on a key that is logged, whatever the toggles before it did.
+ */
+async function ready({ toggle, press }, { version, attempts = START_ATTEMPTS, say = (line) => console.log(line) } = {}) {
+  const whys = []; // why each attempt was not ready: the error names them all, as one attempt's cause can lie in the one before
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    let why = await toggle().then(() => '', (error) => error.message);
+    if (!why) {
+      why = `the key pressed after "${TOGGLE_LOG}" left no line in the log`;
+      if ((await press()).some((line) => RECEIVED.test(line))) {
+        return;
+      }
+    }
+    whys.push(why);
+    if (attempt < attempts) {
+      say(`AGAIN  VS Code ${version}'s start is not ready, attempt ${attempt} of ${attempts}: ${why}`);
+    }
+  }
+  throw new Error(`VS Code ${version} did not get ready for the probe in ${attempts} attempt${attempts === 1 ? '' : 's'}: ${whys.join('; ')}. No check was read: run the probe again`);
 }
 
 // Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
@@ -553,38 +647,39 @@ async function launch(executable, version, extension, { contexts = false } = {})
 
   const app = {
     async press(parts) {
-      const name = parts[parts.length - 1].toLowerCase();
-      const mods = parts.slice(0, -1);
-      if (!KEYS[name] || mods.some((mod) => !MODIFIERS[mod])) {
-        throw new Error(`the probe cannot press "${parts.join('+')}": add it to its key table`);
-      }
-      const event = {
-        modifiers: mods.reduce((bits, mod) => bits | MODIFIERS[mod], 0),
-        key: KEYS[name][0],
-        code: KEYS[name][1],
-        windowsVirtualKeyCode: KEYS[name][2],
-        nativeVirtualKeyCode: KEYS[name][2],
-      };
+      const event = keyEvent(parts);
       await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     },
     /** Gives the focus to what `expression` of the page asks for; `text` goes to what has it, as typed. */
     focus: (expression) => evaluate(expression),
     text: (text) => cdp.send('Input.insertText', { text }),
-    /** Opens the Command Palette, types `title` and presses Enter: the first command it lists runs. */
+    /**
+     * Opens the Command Palette, types `title` and presses Enter on the row it lists first: so only once that row is titled
+     * `title`. The list filters once the text is in — within about 30 ms [executed 2026-11-30, macOS, 1.74.0 and 1.148.0] — and
+     * until then its first row is the first of every command, which Enter would run: a fixed pause of 800 ms was all that kept it.
+     * The palette is left closed when the row is another command's.
+     */
     async runFromPalette(title) {
       await app.press(['f1']);
       if (!(await waitFor(() => evaluate(QUICK_INPUT_OPEN)))) throw new Error('VS Code did not open the Command Palette (F1)');
       await cdp.send('Input.insertText', { text: title });
-      await sleep(800); // the list filters while the text arrives
+      if (!(await waitFor(() => evaluate(paletteLists(title))))) {
+        const [row, typed] = await evaluate(`[${PALETTE_ROW} ?? 'nothing', ${PALETTE_INPUT}]`);
+        await app.press(['escape']);
+        throw new Error(`the Command Palette lists "${row}" first for the text "${typed}", not "${title}": its Enter would have run another command`);
+      }
       await app.press(['enter']);
     },
     /** Runs a command through the Command Palette, by its title. */
     async runCommand(title) {
       await app.runFromPalette(title);
       const closed = await waitFor(async () => !(await evaluate(QUICK_INPUT_OPEN)));
+      if (!closed) {
+        await app.press(['escape']);
+        throw new Error(`the Command Palette did not close after Enter on "${title}"`);
+      }
       await sleep(500); // the focus returns to the editor
-      if (!closed) throw new Error(`the Command Palette did not run "${title}"`);
     },
     /**
      * Runs the command `title` through the palette and accepts the first item of the quick input it opens: for "Snippets:
@@ -622,7 +717,7 @@ async function launch(executable, version, extension, { contexts = false } = {})
       }
       const before = cdp.consoleLines().length;
       await app.press(parts);
-      const lines = () => resolution(cdp.consoleLines().slice(before));
+      const lines = () => resolution(cdp.consoleLines().slice(before), parts);
       const logged = await waitFor(lines);
       await sleep(400); // the status bar and the command's own widget follow
       // So can the line that names the command, in a message of VS Code's own: the log is read again before it is judged.
@@ -637,11 +732,18 @@ async function launch(executable, version, extension, { contexts = false } = {})
       if (!stay) {
         const soFar = cdp.consoleLines().length;
         await app.press(['escape']);
-        leftBy = (await waitFor(() => resolution(cdp.consoleLines().slice(soFar)), 2000)) ?? null;
+        leftBy = (await waitFor(() => resolution(cdp.consoleLines().slice(soFar), ['escape']), 2000)) ?? null;
         await sleep(400);
       }
       if (!logged) {
-        throw new Error(`VS Code ${version} logged no keybinding resolution for "${label}": its troubleshooting log has changed.\n${cdp.consoleLines().slice(before).join('\n')}`);
+        // The key in the log, with no resolution of it this probe reads — VS Code's wording has changed —; or no line that
+        // names the key: the log was on when the instance started (ready), so the key did not reach VS Code's keybinding
+        // service, or the log names keys otherwise than this probe reads. The first key of a run ended here with the first
+        // message, whichever of the two it was (INFRA-4).
+        const since = cdp.consoleLines().slice(before);
+        throw new Error(since.some((line) => loggedKey(parts).test(line))
+          ? `VS Code ${version} logged the key "${label}" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${since.join('\n')}`
+          : `VS Code ${version} logged no line that names the key "${label}", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`);
       }
       return { label, ...logged, ...seen, leftBy };
     },
@@ -649,8 +751,17 @@ async function launch(executable, version, extension, { contexts = false } = {})
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
     editorOpen: () => evaluate(EDITOR_OPEN),
   };
-  // From here on VS Code writes to the console which command it runs for a key, or that it waits for a chord.
-  await guarded(() => app.runCommand('Toggle Keyboard Shortcuts Troubleshooting'));
+  // From here on VS Code writes to the console which command it runs for a key, or that it waits for a chord: the log is
+  // switched on, and proven with a key, before the first check reads it.
+  await guarded(() => ready({
+    toggle: () => app.runCommand(TOGGLE_LOG),
+    press: async () => {
+      await evaluate(FOCUS_EDITOR);
+      const before = cdp.consoleLines().length;
+      await app.press(['escape']); // in a plain editor with nothing open, a key VS Code does nothing with
+      return (await waitFor(() => cdp.consoleLines().slice(before).filter((line) => RECEIVED.test(line)))) ?? [];
+    },
+  }, { version }));
   return app;
 }
 
@@ -824,5 +935,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, resolution, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn };
 }

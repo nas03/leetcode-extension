@@ -2987,6 +2987,30 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows — needs human `S`
+**Why:** [executed 2026-11-30, macOS, Node 24.22.1, while doing INFRA-6] `npm ci` ended with `npm warn allow-scripts 2 packages have install scripts
+not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js)`, `fsevents@2.3.3 (install: (install scripts
+present))` and `Run npm approve-scripts --allow-scripts-pending to review`. Neither `package.json` nor `package-lock.json` names `allowScripts`;
+`npm run check`, `npm run test:ext` and `npm run package` passed after it. Not looked at: whether the two scripts ran, what this npm does with a
+script nothing allows, and whether the npm of Node 22, which CI runs too, reports the same.
+**Done when:** a human decides whether the two scripts are to run; if they are, the tree says so where this npm reads it, and a spec pins that;
+the `npm ci` row of CLAUDE.md says what a reader of that warning should expect.
+**Notes:** First seen in INFRA-6's `npm ci`, which ran unpiped; whether earlier installs printed it is not recorded. Read for the review of INFRA-6:
+`node_modules/fsevents/package.json` declares no install script, so for `fsevents` there is nothing to approve; the postinstall of
+`@vscode/vsce-sign` copies the binary of `@vscode/vsce-sign-<target>` into its own `bin/`, and when it cannot find it, runs `npm install` of that
+package and then downloads from the registry — it prepares `vsce sign`, which `npm run package` does not call.
+
+### [ ] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
+**Why:** Found in the review of INFRA-6. `src/test/unit/manifest.test.ts` holds each entry of `package-lock.json` to a non-empty `resolved` and a
+non-empty `integrity`, no more: a `resolved` of `"x"` passes. INFRA-6's 42 URLs were checked by a throwaway spec against the form npm writes,
+`https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<basename>` is the name without its scope —, and that check is gone with it.
+**Done when:** the spec derives that URL from each entry's name and version and fails on one that differs, naming it; seen red on a URL changed by one
+character and on a scoped name spelled without its folder. Kinds npm writes without both fields — a `link: true` entry, a bundled dependency
+(`inBundle`), a dependency from git — are then no longer "an entry without both": the spec says of each what it holds, or that none is allowed,
+and a fixture of its own states it.
+**Notes:** None of those kinds is in the tree (read 2026-11-30: no `link`, no `inBundle`, 407 `resolved` on `registry.npmjs.org`), so a rule for
+one would have no real entry to try it on: copy entries from a lockfile that has them, and say so.
+
 ### [x] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
 **Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is
 open — the one effect the probe can see, and what `leetcode.fetchProblem` shows. A chord for any other command would fail with
@@ -3284,7 +3308,7 @@ not logged is no longer reported as "Escape is bound to nothing"; a context key 
 context proves its input's focus and the Python context its editor's from the page; the spec pins each context's key and focus; the docs
 said the page proves nothing, which is true of three states, not four. Left for INFRA-4: a key from the desktop that lands after Escape.
 
-### [ ] INFRA-4 · Keybinding probe: a run that is not ready fails its first check `S`
+### [x] INFRA-4 · Keybinding probe: a run that is not ready fails its first check `S`
 **Why:** Observed on 2026-11-29 while verifying P0-12a (VS Code 1.148.0, macOS): the run without the extension passed its 4 checks,
 then the run with it failed on its first key — `Error: VS Code 1.148.0 logged no keybinding resolution for "cmd+d": its
 troubleshooting log has changed.` The lines that error dumps held only VS Code's own `[AgentHostCustomizationMarketplace]` errors,
@@ -3316,8 +3340,34 @@ exploration run an ArrowRight that the probe never pressed followed its `ctrl+al
 it: the third cause, on the first run of a session. Since INFRA-3 the read after Escape feeds the context checks (`leftBy`), so a stray
 key there fails one of them with the stray key's command in its line; and the final script's first run on 1.148.0 died at its first
 control key the same way.
+**Done:** this commit — three changes in `scripts/test/keybinding.test.js`. (1) `runFromPalette` presses Enter only once the row the palette lists
+first is titled with the command (`paletteLists`: the focused row's `.label-name`, the same on both versions) — before, after a fixed 800 ms —,
+and leaves the palette closed when the row is another command's. (2) `ready`: the log is switched on by "Developer: Toggle Keyboard Shortcuts
+Troubleshooting", then proven with a key pressed in the editor, which must leave a `Received keydown` line; a toggle that did not run, or a key
+not logged, is printed as `AGAIN … attempt n of 3` and the toggle is run again, and after three the run ends "did not get ready", naming why each
+attempt failed: "No check was read". `resolve` now tells a key logged without a resolution it reads (the log has changed) from a key that no line
+names. (3) `resolution(lines, pressed)` — the key is now always given — reads the pressed key's own lines, by its modifiers and its code
+(`loggedKey`), up to where the next key's begin. [executed 2026-11-30, macOS, VS Code 1.148.0] The final tree passed its 12 checks in 3 runs in a
+row, each start ready at its first attempt (no `AGAIN` line). 1.74.0, by a throwaway `version` in the download since removed: its 12 pass.
+Throwaways, since removed: an ArrowRight — a key the probe never presses — after every single key and after every Escape leaves the 12 checks
+passing (before, each read `cursorRight`); between the keys of a chord it fails 3, as it should — the chord is ended —, the first two lines ending
+"and the status bar says so" all the same (INFRA-31); a first toggle that runs another command gives one `AGAIN` line in each instance and 12
+passes; a title the palette does not list gives two `AGAIN` lines and "did not get ready", and no check is printed. Measured on the way: the toggle
+writes no line of its own — only a key shows the log is on —; before its text is filtered the palette's first row is "Accounts: Manage Accounts"
+(1.148.0) and "Accept Next Word Of Inline Suggestion" (1.74.0), filtered 11–26 ms after the text arrives here; the log names a key's modifiers,
+`[meta]`, `[alt,meta]`, where the probe first looked for the DevTools bits, then for a space after the comma — two red runs, each named by the new
+message of (2).
+**Not verified:** what ended the runs in Why and Notes — one way to their error was built, and none of those runs was reproduced with it;
+nothing ran on Linux or Windows; a stray key inside the palette's text; what three attempts cost on a slow machine; a toggle that fails before it
+runs between two that run ends with the log off — the third attempt switches it off —, and the run is reported not ready. `src/test/unit/keybindingProbe.test.ts`: `loggedKey` on the log's real lines, `resolution` with a key from the
+desktop after it and before it, `ready` on a toggle that did not run, a key not logged, lines that do not say the key was received and never ready,
+`paletteLists` on a page of its own — each seen red against a mutation of its own.
+**Review:** one review in two passes, no must-fix, its verdict to approve both times; the reviewer's own two runs of the probe passed 12, one before
+its fixes and one after. Taken in: the error names every attempt; the proof needs a line that says the key was received; `resolution` takes the key
+always. Deferred to INFRA-31: the two reports no spec holds. 390 raw lines, an `M` by rule 8's count, for an item sized `S`.
+Follow-ups: INFRA-29, INFRA-30, INFRA-31.
 
-### [ ] INFRA-6 · `package-lock.json`: 134 of 407 entries record neither `resolved` nor `integrity` `S`
+### [x] INFRA-6 · `package-lock.json`: 134 of 407 entries recorded neither `resolved` nor `integrity` (42 of 407 when it was taken) `S`
 **Why:** Review of P0-12a. [executed] `git grep -c -F '"resolved"' -- package-lock.json` → 273 and `"node_modules/` → 407
 (2026-11-29): those 273 entries (among them `@types/vscode`, since P0-12a) name where the tarball came from and its hash; the other
 134 name only a version, so the lockfile vouches for them nowhere — `npm ci` (CI, `scripts/lanes.sh`) takes whatever the registry
@@ -3327,6 +3377,37 @@ is the same before and after); `npm ci`, `npm run check` and `npm run test:ext` 
 **Notes:** First find out why they are missing (which tool wrote them — `handoff/toolchain/` holds the P0-1 recipe) and which npm
 command completes them (`npm install --package-lock-only` is the candidate). The rewrite is npm-written churn in tabs: how rule 8
 counts it is still open (P0-1 and P0-4a asked).
+**Done:** this commit — the 42 entries that named a version alone when this was taken now carry `resolved` and `integrity`, written by
+hand in npm's order, and checked by npm's own `npm ci` [executed 2026-11-30, macOS, Node 24.22.1].
+*Why they were missing:* npm writes both for a package it resolves itself and for none it keeps. The first commit's lockfile (`d826494`)
+was npm's description of a `node_modules` that bun had installed: all 137 bare entries are in `bun.lock`, which that commit tracked, by name; the
+58 with both are `@vscode/vsce@2.32.0` and what its tree needs — the one devDependency of that manifest that `bun.lock` does not name
+(`vsce@^2.15.0`). In the five npm installs after (P0-1, P0-12a, P2-5, P2-2, P2-40) every entry npm added has both (300 in all) and none was added
+bare; of the bare ones 26 got both, 22 because npm resolved another version in their place, and 69 left the file. So the candidate in Notes
+completes none, by that rule — inferred, not run (it is not allowlisted, and no allowlisted npm command resolves a package again). What completes
+them all moves versions: the lockfile removed and `npm install` run, `npm update`, or the 42 bare entries removed and
+`npm install --package-lock-only` run.
+*What was written:* for each of the 42, `resolved` is the URL npm writes for a name and a version —
+`https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz`, the name without its scope as `<basename>`, the form of all 365 entries npm
+wrote — and `integrity` is the `sha512` that `d826494:bun.lock` names for that name and version. A throwaway spec compared all 407 entries with
+both rules and found no difference. 84 lines
+added, none removed, no version touched. `npm ci` on the file passed (362 packages); with one hash changed by one character it asked for that
+tarball at its URL, twice, and ended `EINTEGRITY`; after the restore it passed again. The lockfile it wrote in `node_modules` has `resolved` for
+each of its 362 entries, and a diff of it against the completed file removes no line: what npm wrote of that install is in the file as it is.
+`npm ls --all --json` is the same before and after: 611 names with versions, one digest of them (`1844f24f`). `npm ci`, `npm run check`,
+`npm run test:ext` (63 passing) and `npm run package` pass; `@types/vscode` is 1.74.0. 18 of the 42 ship with the extension (the dependencies of
+axios), 24 are development packages. `src/test/unit/manifest.test.ts` fails the gate on an entry without both: red on the file as it was, naming
+the 42; and red, naming `wrappy`, with its `resolved` gone, its `integrity` empty, its `integrity` two spaces and its `integrity` gone.
+**Not verified:** 41 of the 42 URLs were not asked for here — npm's cache answered by hash —; CI asks for every URL, and its first run after this is
+the proof. Nothing ran on Linux or Windows; whether `npm install --package-lock-only` leaves the file as it is (inferred above, not run).
+**Review:** one review in the foreground, APPROVE, no must-fix. Taken in: the record's URL rule named `<name>` where npm writes the basename, the
+name without its scope (all 42 are unscoped); the CHANGELOG bullet said `npm ci` checked nothing, where what was lost was the pin; `filled` read a
+value of spaces alone as filled. Declined: to let the spec pass an entry npm writes without both by nature — a link, a bundled dependency, one from
+git —, since none is in the tree, each rule would have no entry to try it on, and the Done when names no exception; the spec's comment says so and
+INFRA-33 decides when one comes. Read again before either was written: npm's lockfile in `node_modules` is in the completed file line for line;
+`npx vsce ls` lists 27 packages under `node_modules`, as CLAUDE.md says (the review's 25 was a miscount).
+Size: 170 raw lines, 84 of them the lockfile's — an `M` by rule 8's count, for an item sized `S`.
+Follow-ups: INFRA-32, INFRA-33.
 
 ### [ ] INFRA-7 · README's search text follows P0-9 and P0-10 `S`
 **Why:** P0-12b made the README describe the search as it is today, where it was wrong before: at most 10 results, lowest number first; the words
@@ -3548,6 +3629,36 @@ under `suggestWidgetHasFocusedSuggestion`, with the list focused, is still unmea
 **Done when:** the context brings a suggestion up — in a file of a language VS Code completes by itself, or by finding why the snippet's
 is not offered —, proves from the log that the list is there and focused, and presses the first key there too; why typing opened no
 widget is recorded here.
+
+### [ ] INFRA-29 · With the extension, 3 s are waited for its keybindings to register; on a slow machine that reads as a bound key `S`
+**Why:** From the review of INFRA-1, kept in INFRA-4's Notes. `launch` sleeps 3000 ms — "the keybindings of the extension under development are
+registered while the window starts" — and INFRA-4 left that as it was. On a machine slower than the one it ran on, a chord's first key can be
+pressed before the extension's keybinding is there, and the check reads "does not start with a chord": a `FAIL` for a start that is not ready.
+**Done when:** with the extension the probe waits, within a deadline, until the first key of a chord starts a chord in VS Code's log — Escape
+leaves it each time — and reports a start where it never does as not ready, as INFRA-4 does for the log; a throwaway that registers the binding
+late passes; what a slow machine does is recorded here when CI first runs (INFRA-1). Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-30 · The probe's window has the focus of the desktop: a keystroke meant for another app lands in it, and between the keys of a chord it ends the chord `S`
+**Why:** INFRA-19 and INFRA-3 saw it; INFRA-4 measured it [executed 2026-11-30, macOS, 1.148.0, a throwaway ArrowRight after each key, since
+removed]. After a single key and after Escape the 12 checks pass since INFRA-4 — the key's own lines are read. Between the keys of a chord
+(`cmd+k`, and `alt+cmd+j cmd+l` with the extension) the stray key ends the chord: "chord mode is seen", "starts with a chord" and "runs
+leetcode.fetchProblem" failed — the first two wrongly ending "and the status bar says so" (INFRA-31) —, and `cmd+l` alone ran
+`expandLineSelection`. Nothing tells this from a binding VS Code really has: a command nobody pressed in a `FAIL` line is the sign.
+**Done when:** decided and built. Either the instance is started so that it does not take the focus of the desktop — `Page.bringToFront` at launch
+is the first suspect, and whether a window that never is in front still takes the probe's keys was not measured; INFRA-25 found that a covered
+window renders nothing and logs every key —, or the probe sees, in the log's lines between the keys of a chord, a key it did not press and reports
+that line as disturbed by the desktop rather than as a `FAIL`. Either is measured on both VS Code versions and recorded here.
+Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-31 · Two reports of the probe that no spec holds: the detail of a chord check, and which of two errors `resolve` raises for a key it cannot read `S`
+**Why:** Review of INFRA-4, and its throwaway with an ArrowRight between the keys of a chord [executed 2026-11-30, macOS, 1.148.0]. (1) "control: chord mode
+is seen" and "with the extension: … starts with a chord" print ", and the status bar says so" whatever the page said: when a keystroke ended the chord
+— measured —, the `FAIL` line says the opposite of what failed; a page slow to show the message may give the same line, which was not seen.
+(2) `resolve` chooses, inline in `launch`, between "logged the key … but no resolution of it that this probe reads" and "logged no line that names
+the key"; both texts were measured by red runs, and a spec pins neither — swap the two and `npm run check` stays green.
+**Done when:** the chord check's detail says when the status bar did not show the chord, naming what may have done it — a keystroke from the desktop, a
+page not drawn yet — and neither as the cause; the choice between the two errors is a pure function of the key, the log's lines and the version,
+exported like `resolution`, and the spec pins each text; `npm run check` exits 0. Not in `scripts/lanes.conf` until the integrator lists it.
 
 ### [ ] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
 **Why:** INFRA-19's throwaway spec [executed 2026-11-30, VS Code 1.148.0]. No file open; `workbench.action.terminal.new`, then

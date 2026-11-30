@@ -15,8 +15,9 @@ vi.mock('vscode', () => ({ window: {}, ProgressLocation: {}, Position: class {} 
 
 /**
  * The parts of `scripts/test/keybinding.test.js` that need no VS Code: its deadlines (a window that stops answering must
- * fail the probe, not hang it), its removal of a profile, its reading of VS Code's log, what it sees of a command and where,
- * and its refusals. What the probe does with real windows and real keys is measured by running it.
+ * fail the probe, not hang it), its removal of a profile, its reading of VS Code's log — of the key the probe pressed —, the
+ * start it proves before any check and what the Command Palette must list for a command to run, what it sees of a command and
+ * where, and its refusals. What the probe does with real windows and real keys is measured by running it.
  */
 
 interface DevTools {
@@ -28,8 +29,16 @@ interface Probe {
   /** Calls `read` until it gives something truthy; undefined after `timeout` ms; rejects when a read has not settled by then. */
   waitFor<T>(read: () => T | Promise<T>, timeout?: number): Promise<T | undefined>;
   connect(url: string, deadline?: number): Promise<DevTools>;
-  /** What VS Code logged for the last key it received, or undefined while the log has not caught up. */
-  resolution(lines: string[]): { chord: boolean; command: string | null; when: string | null; invoked: string | null } | undefined;
+  /** The line of VS Code's log that says it received the key `parts` — "modifiers: [meta], code: KeyD" for cmd+d —, as a pattern. */
+  loggedKey(parts: string[]): RegExp;
+  /** What VS Code logged for the key the probe pressed — named as the probe presses it, ["cmd", "d"] —; undefined while the log has not caught up,
+   * or when no line says VS Code received it. */
+  resolution(lines: string[], pressed: string[]): { chord: boolean; command: string | null; when: string | null; invoked: string | null } | undefined;
+  /** Brings a started instance to where the probe can read it — the log on, proven by a key — and tries again while it is not:
+   * `toggle` switches the log, `press` presses a key and gives the log's lines since it, `say` hears of each attempt not ready. */
+  ready(steps: { toggle(): Promise<void>; press(): Promise<string[]> }, options?: { version?: string; attempts?: number; say?(line: string): void }): Promise<void>;
+  /** An expression of the workbench page, true while the row the Command Palette's Enter would run is titled `title`. */
+  paletteLists(title: string): string;
   removeProfile(dir: string, delays?: number[]): Promise<boolean>;
   /** What the probe can see of a command, to tell that a chord ran it: an expression of the workbench page that is true while
    * the command shows it, and what it is. With `state`: the state the command shows it in, how the probe brings it about and
@@ -159,23 +168,128 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   });
 
   it('resolution: knows no command from the summary of a key alone, and names it once its own line is there', () => {
-    // VS Code's troubleshooting log as the probe reads it, the "[KeybindingService]:" of each line taken off.
-    const received = '| Received keydown event - modifiers: 4, code: KeyL, keyCode: 76, key: l';
+    // VS Code's troubleshooting log as the probe reads it, the "[KeybindingService]:" of each line taken off: the line that
+    // names the key — cmd+l here, named as VS Code names a key —, then what it resolved to.
+    const key = ['cmd', 'l'];
+    const received = '| Received keydown event - modifiers: [meta], code: KeyL, keyCode: 76, key: l';
     const summary = '\\ From 1 keybinding entries, no when clauses matched the context.';
     const invoking = '+ Invoking command leetcode.fetchProblem.';
-    expect(probe.resolution([received])).toBeUndefined();
+    expect(probe.resolution([received], key)).toBeUndefined();
     // The line can come in a later message than the summary, which is why the probe reads the log again after a pause.
-    expect(probe.resolution([received, summary])).toEqual({ chord: false, command: null, when: null, invoked: null });
-    expect(probe.resolution([received, summary, invoking])).toEqual({ chord: false, command: null, when: null, invoked: 'leetcode.fetchProblem' });
+    expect(probe.resolution([received, summary], key)).toEqual({ chord: false, command: null, when: null, invoked: null });
+    expect(probe.resolution([received, summary, invoking], key)).toEqual({ chord: false, command: null, when: null, invoked: 'leetcode.fetchProblem' });
     // The first key of a chord, as VS Code 1.74.0 logs it (1.148.0: "awaiting 1 more chord(s)"): a chord, and no command.
     const chordStart = '\\ From 86 keybinding entries, matched chord, when: workbench.explorer.openEditorsView.active, source: built-in.';
-    expect(probe.resolution([received, chordStart])).toEqual({ chord: true, command: null, when: null, invoked: null });
+    expect(probe.resolution([received, chordStart], key)).toEqual({ chord: true, command: null, when: null, invoked: null });
     // The binding a key matched, with the `when` clause VS Code prints after it: what Escape resolved to with the find widget
     // open, as 1.148.0 logs it and as 1.74.0 does. The clause is how the probe knows which state a key was pressed in.
     for (const when of ['editorFocus && findWidgetVisible', 'editorFocus && findWidgetVisible && !isComposing']) {
       const left = `\\ From 53 keybinding entries, matched closeFindWidget, when: ${when}, source: built-in.`;
-      expect(probe.resolution([received, left])).toEqual({ chord: false, command: 'closeFindWidget', when, invoked: null });
+      expect(probe.resolution([received, left], key)).toEqual({ chord: false, command: 'closeFindWidget', when, invoked: null });
     }
+  });
+
+  it('resolution: reads the lines of the key the probe pressed, not those of a key from the desktop — logged after it, or before it', () => {
+    // VS Code 1.148.0's log as the probe gets it [executed 2026-11-30, macOS]: each line starts with the console's formatting
+    // and the service's name; a key's modifiers are named — cmd is "meta" —, joined by a comma with no space, and none are "[]".
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const received = (modifiers: string, code: string) => line(`/ Received  keydown event - modifiers: [${modifiers}], code: ${code},`);
+    const cmdD = line('/ Received  keydown event - modifiers: [meta], code: KeyD, keyCode: 68, key: d');
+    const typedD = line('/ Received  keydown event - modifiers: [], code: KeyD, keyCode: 68, key: d');
+    const right = line('/ Received  keydown event - modifiers: [], code: ArrowRight, keyCode: 39, key: ArrowRight');
+    const pressed = ['cmd', 'd'];
+    // The line that says VS Code received the key: found by its modifiers and its code, so that no other key's is taken for it.
+    // Two red runs got this wrong: the DevTools bits were looked for ("modifiers: 4"), then a space after the comma.
+    expect(probe.loggedKey(pressed).test(received('meta', 'KeyD'))).toBe(true);
+    for (const [modifiers, code] of [['', 'KeyD'], ['alt,meta', 'KeyD'], ['meta', 'KeyK'], ['ctrl', 'KeyD']]) {
+      expect(probe.loggedKey(pressed).test(received(modifiers, code))).toBe(false);
+    }
+    expect(probe.loggedKey(['alt', 'cmd', 'j']).test(received('alt,meta', 'KeyJ'))).toBe(true);
+    ['meta,alt', 'alt', 'alt, shift,meta'].forEach((other) => expect(probe.loggedKey(['alt', 'cmd', 'j']).test(received(other, 'KeyJ'))).toBe(false));
+    expect(probe.loggedKey(['escape']).test(received('', 'Escape'))).toBe(true);
+    expect(probe.loggedKey(['ctrl', 'space']).test(received('ctrl', 'Space'))).toBe(true);
+    expect(() => probe.loggedKey(['cmd', 'arrowright'])).toThrow('the probe cannot press "cmd+arrowright": add it to its key table');
+
+    // The key pressed, cmd+d, as the workbench resolved and ran it.
+    const resolvedD = line('\\ From 3 keybinding entries, matched editor.action.addSelectionToNextFindMatch, when: editorFocus, source: built-in.');
+    const own = [
+      cmdD, line("| Converted keydown event - modifiers: [meta], code: KeyD, keyCode: 34 ('D')"), line('| Resolving meta+[KeyD]'), resolvedD,
+      line('+ Invoking command editor.action.addSelectionToNextFindMatch.'),
+    ];
+    const addSelection = { chord: false, command: 'editor.action.addSelectionToNextFindMatch', when: 'editorFocus', invoked: 'editor.action.addSelectionToNextFindMatch' };
+    expect(probe.resolution(own, pressed)).toEqual(addSelection);
+    // A first pass that lets an editor claim the key — logged before the line the key is read from, as it was for Escape right
+    // after the log was switched on — is not the key's: the second pass acts. Its summary alone is nothing either.
+    const soft = line('/ Soft dispatching keyboard event');
+    expect(probe.resolution([soft, line('| Resolving [cmd+D]'), resolvedD, ...own], pressed)).toEqual(addSelection);
+    expect(probe.resolution([soft, line('| Resolving [cmd+D]'), resolvedD], pressed)).toBeUndefined();
+
+    // A keystroke from the desktop after it — an ArrowRight, which ran cursorRight: its lines, a first pass of its own included,
+    // are not read for cmd+d. Before INFRA-4 the last key logged was read, so this one was the probe's.
+    const resolvedRight = line('\\ From 84 keybinding entries, matched cursorRight, when: editorTextFocus, source: built-in.');
+    const stray = [
+      soft, line('| Resolving [Right]'), resolvedRight, right,
+      line("| Converted keydown event - modifiers: [], code: ArrowRight, keyCode: 39 ('ArrowRight')"), line('| Resolving [Right]'), resolvedRight,
+      line('+ Invoking command cursorRight.'),
+    ];
+    expect(probe.resolution([...own, ...stray], pressed)).toEqual(addSelection);
+    expect(probe.resolution([...stray, ...own], pressed)).toEqual(addSelection);
+    // Nor a d someone typed: the same key without cmd, bound to nothing here.
+    const unbound = line('\\ From 84 keybinding entries, no when clauses matched the context.');
+    const typed = [soft, line('| Resolving [d]'), unbound, typedD, line("| Converted keydown event - modifiers: [], code: KeyD, keyCode: 68 ('d')"), unbound];
+    expect(probe.resolution([...own, ...typed], pressed)).toEqual(addSelection);
+    expect(probe.resolution(typed, pressed)).toBeUndefined();
+  });
+
+  it('ready: the log is proven with a key before any check reads it — a toggle that did not run or a key not logged is a start not ready, said and tried again; one that never is is reported as that', async () => {
+    const calls: string[] = [];
+    const said: string[] = [];
+    const logged = ['%c INFO color: #33f [KeybindingService]: / Received  keydown event - modifiers: [], code: Escape, keyCode: 27, key: Escape'];
+    const notLogged = 'the key pressed after "Developer: Toggle Keyboard Shortcuts Troubleshooting" left no line in the log';
+    const otherRow = 'the Command Palette lists "Accounts: Manage Accounts" first for the text ">": its Enter would have run another command';
+    const again = (attempt: number, why: string) => `AGAIN  VS Code 1.148.0's start is not ready, attempt ${attempt} of 3: ${why}`;
+    // What each press gives — the log's lines since the key, nothing when it left none —, and what each toggle did, `undefined`
+    // for one that ran. What is left of neither is a key that is logged and a toggle that runs.
+    const start = (presses: string[][], toggles: (Error | undefined)[] = []) => {
+      calls.length = 0;
+      said.length = 0;
+      return probe.ready({
+        toggle: async () => {
+          calls.push('toggle');
+          const failure = toggles.shift();
+          if (failure) {
+            throw failure;
+          }
+        },
+        press: async () => {
+          calls.push('press');
+          return presses.shift() ?? logged;
+        },
+      }, { version: '1.148.0', say: (line) => said.push(line) });
+    };
+    await start([]);
+    expect(calls).toEqual(['toggle', 'press']);
+    expect(said).toEqual([]);
+    // The toggle ran, twice over, and the key was not logged until the third time.
+    await start([[], []]);
+    expect(calls).toEqual(['toggle', 'press', 'toggle', 'press', 'toggle', 'press']);
+    expect(said).toEqual([again(1, notLogged), again(2, notLogged)]);
+    // A toggle that did not run — the palette listed another command — presses no key, and is the same to the probe.
+    await start([], [new Error(otherRow), undefined]);
+    expect(calls).toEqual(['toggle', 'toggle', 'press']);
+    expect(said).toEqual([again(1, otherRow)]);
+    // Never ready: an error that says so and why each attempt failed — one attempt's cause can lie in the one before —; nothing of a check.
+    await expect(start([[], []], [new Error(otherRow), undefined, undefined])).rejects.toThrow(
+      `VS Code 1.148.0 did not get ready for the probe in 3 attempts: ${otherRow}; ${notLogged}; ${notLogged}. No check was read: run the probe again`,
+    );
+    expect(calls).toEqual(['toggle', 'toggle', 'press', 'toggle', 'press']);
+    expect(said).toEqual([again(1, otherRow), again(2, notLogged)]);
+    // Lines, and none that says VS Code received the key — a first pass alone — are no proof.
+    await start([['%c INFO color: #33f [KeybindingService]: / Soft dispatching keyboard event', '%c INFO color: #33f [KeybindingService]: | Resolving [Escape]']]);
+    expect(calls).toEqual(['toggle', 'press', 'toggle', 'press']);
+    const last: string[] = []; // the attempts are the caller's: with one, nothing is said again
+    await expect(probe.ready({ toggle: async () => {}, press: async () => [] }, { version: '1.74.0', attempts: 1, say: (line) => last.push(line) })).rejects.toThrow('VS Code 1.74.0 did not get ready for the probe in 1 attempt');
+    expect(last).toEqual([]);
   });
 
   it('CONTEXTS: the first keys are pressed with the suggest widget and the find widget open, in snippet mode and in a Python file — and a state the probe did not get to is no pass', () => {
@@ -287,7 +401,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   }
 
   /** What an expression of the workbench page gives on that page. */
-  const read = (expression: string, page: Page): boolean => new Function('document', `return (${expression});`)(page);
+  const read = (expression: string, page: Pick<Page, 'querySelector'>): boolean => new Function('document', `return (${expression});`)(page);
 
   it('the daily command: its chord is pressed only with no editor, no code editor focused and its message not up — and what passes the chord is that message', () => {
     const { seen, state } = probe.SHOWN['leetcode.fetchDailyProblem'];
@@ -311,6 +425,20 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(read(seen, workbench({ ...noEditor, alerts: [`Error: ${noEditorMessage}`] }))).toBe(true);
     expect(read(seen, workbench(noEditor))).toBe(false);
     expect(read(seen, workbench({ ...noEditor, toasts: ['Info: Successfully fetched problem: Two Sum (Easy)'] }))).toBe(false);
+  });
+
+  it('the Command Palette: Enter is pressed only once the row it would run is titled with the command', () => {
+    // The page as the expression reads it: the title of the palette's focused row, if there is one.
+    const row = '.quick-input-widget .monaco-list-row.focused .label-name';
+    const palette = (title: string | undefined): Pick<Page, 'querySelector'> => ({ querySelector: (selector) => (selector === row ? { textContent: title } : undefined) });
+    const toggle = 'Developer: Toggle Keyboard Shortcuts Troubleshooting';
+    expect(read(probe.paletteLists(toggle), palette(toggle))).toBe(true);
+    // The row of a list not filtered yet — the first of every command —, no row, the command's name without its category, or
+    // another command whose title begins the same way: none is it. Until INFRA-4 the probe pressed Enter after a fixed pause.
+    expect(read(probe.paletteLists(toggle), palette('Accounts: Manage Accounts'))).toBe(false);
+    expect(read(probe.paletteLists(toggle), palette(undefined))).toBe(false);
+    expect(read(probe.paletteLists('Toggle Keyboard Shortcuts Troubleshooting'), palette(toggle))).toBe(false);
+    expect(read(probe.paletteLists('View: Open Next Editor'), palette('View: Open Next Editor in Group'))).toBe(false);
   });
 
   it('removeProfile: removes the profile of an ended instance', () =>
