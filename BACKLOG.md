@@ -3985,6 +3985,7 @@ as it does now; either way the decision is a line in the Done-when of the slice 
 P0-10e), and a spec states it.
 
 ### [ ] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the query asks for the fields the crawler reads alone (and `total`); a subset of the captured query's fields, so LeetCode accepts it — a live capture of the shorter query is welcome but does not block the change.
 **Why:** Found while building P0-10b. `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) is the query the search has always sent: beside the
 five fields the crawler reads (`frontendQuestionId`, `paidOnly`, `title`, `titleSlug`, `difficulty`) it asks for `acRate`, `freqBar`, `isFavor`,
 `status`, `topicTags` (`name`, `id`, `slug`), `hasSolution` and `hasVideoSolution`. From P0-10c on the full list is downloaded once a day:
@@ -3998,6 +3999,7 @@ and records the answer here (the loop is offline, and no capture holds that quer
 shorter query would be a subset of one LeetCode answered.
 
 ### [ ] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the search strips leading zeros from a number prefix (a run of zeros stays one `0`, which matches no id by itself); the rows keep their padding.
 **Why:** Review of P0-10a. The rows of the list pad an id to four digits ("0841. Keys and Rooms") and README's Search
 Examples writes them so ("Problem 0841", "0084, 0840, 0841"); typed back, `0841` matches nothing. [read] Both searches
 compare the typed digits with `startsWith`: the remote one on `frontendQuestionId` (`src/leetcodeCrawler.ts`), and
@@ -4007,6 +4009,7 @@ it matches, and a run of zeros stays one `0`, which must not match every id — 
 README stop padding ids instead; a spec in `src/test/unit/search/` states it.
 
 ### [ ] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** (b): when the document is still open but not in front, the seam shows it again and inserts; only a closed document is reported. README says so.
 **Why:** Since P0-9c the problem goes into the editor a command read when it ran. VS Code refuses an edit to a `TextEditor` that is no
 longer among `visibleTextEditors` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: when another file is shown in its group the first
 is still open, but to the API its editor is closed (`Error: TextEditor#edit not possible on closed editors`). So a user who clicks
@@ -4066,6 +4069,7 @@ Since P1-3 one such spec is there, for a search typed with a difficulty prefix: 
 VS Code filters itself, and P0-9a's "Not verified".
 
 ### [ ] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** a wording that claims nothing: "Try again later." for both messages; specs and README Troubleshooting follow.
 **Why:** Found while doing P0-4d. Two messages in `src/leetcodeApi.ts` still say "This is usually temporary" without a capture
 to back it: "LeetCode refused the request … and returned no data" when the 4xx carries a JSON body without GraphQL `errors`
 (the branch P0-4d kept), and `responseData`'s "LeetCode did not return data, but an error page or an empty body" (a 2xx answer
@@ -4077,6 +4081,7 @@ advice starts with "Try again later", so it is safe either way.
 needs human), or a wording that claims nothing (e.g. "Try again later."); specs and README Troubleshooting follow.
 
 ### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave it: the rejection stays `network`, kept as `cause`; the spec says so. Closes with that sentence.
 **Why:** Review of P0-4d. `transportError` never throws (P0-4d): when reading the rejection throws, it reports the `network`
 error "Could not reach LeetCode (unknown error)". That is faithful for an object without a readable `response`, less so when
 `response` was a record and only a later read threw (a `status` or `data` getter, a GraphQL `errors` entry whose `String()`
@@ -4262,6 +4267,7 @@ the rule to change — and the pinned rows flip with it; `npm run check` and `np
 the `<pre>` pattern of `src/text/html.ts` is case-sensitive while that of `examples.ts` is not.
 
 ### [ ] P2-35 · The caches live as long as the extension and are never evicted `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave the caches as they are, with a comment saying why it is safe (entries are small, bounded by the problems a user fetches in one session, and expire by the TTL); a spec states that nothing evicts them.
 **Why:** Review of P0-9a. Since the commands share one crawler per activation, `searchCache` and `problemCache`
 (`src/leetcodeCrawler.ts`) grow for as long as VS Code runs: `isCacheValid` is read when an entry is used, nothing
 removes an entry, and nothing calls `clearCache()`. Bounded in practice — at most ten short entries per search and a
@@ -5775,6 +5781,7 @@ Premium problem on its day as the challenge.
 byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
 
 ### [ ] P2-32 · Nothing pins that the daily lookup is not cached `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
 **Why:** Review of P1-2. `fetchDailyProblem` (`src/leetcodeCrawler.ts`) asks LeetCode which problem today's challenge is on every run; only
 the problem itself comes from `fetchProblem`'s 5-minute cache. That is deliberate — the challenge changes at midnight, and the lookup is
 one small request — but no spec says so: a cache added to the lookup later would turn nothing red, and past midnight it could insert
@@ -5870,6 +5877,7 @@ function that returns a boolean — is missing by name from the `new LeetCodeCra
 names three.
 
 ### [ ] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).
 **Why:** Review of P1-10c. `hasLeetCodeShape` (`src/leetcodeCrawler.ts`) asks of `title` that it be a string, and `formatProblemContent`
 writes it as the header's first line: an empty one makes that line blank, in every docstring and every problem file. `docstringUrl`
 ends the header at its first blank line, so such a document gives no URL, and the commands of P1-10d link the problem fetched
