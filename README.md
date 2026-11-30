@@ -349,7 +349,8 @@ A download of VS Code that has not finished after ten minutes fails the run — 
 keybinding probe alike — instead of waiting for ever, and the archive it staged is removed.
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
 reads this README: it checks it against `package.json`, its error messages against the code, the project structure
-above against the files under `src/`, and the demo against the text the extension builds.
+above against the files under `src/`, the demo against the text the extension builds, and its search examples against
+what the search finds.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):

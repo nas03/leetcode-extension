@@ -240,7 +240,11 @@ resolves with its length → a message with the count, or `Error: …` with the 
   2026-11-29, VS Code 1.74.0 and 1.148.0]. So a spec can drive VS Code's own QuickPick (`src/test/suite/pickProblem.test.ts`):
   write its `value` to type (that fires `onDidChangeValue`), read whether a row is listed from `activeItems` (the focused
   row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
-  active row.
+  active row. The filter tells no case apart — "TWO SUM" typed lists `0001. Two Sum` as "Two Sum" does — and a row the
+  search lists in the fallback of "number. title" is hidden unless its line matches what was typed: "41. Keys" listed
+  `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34) [executed 2026-11-30, macOS; 1.148.0 for all of it,
+  1.74.0 for the fallback]. To ask of one row among several: give the QuickPick that row alone as its `items`, then read
+  `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
 - `WorkspaceConfiguration.update()` writes a contributed setting only [executed 2026-11-29, VS Code 1.148.0]: a key `package.json`
   does not contribute is refused (`CodeExpectedError: … is not a registered configuration.`), so a suite spec that sets a setting
   needs it contributed first; reading an uncontributed key gives `undefined`. Not measured on the floor.
@@ -252,8 +256,11 @@ resolves with its length → a message with the count, or `Error: …` with the 
   `src/fetchAndInsert.ts`, `src/problemFile.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
-  file the tree lists turns `npm run check` red until README shows the new text — budget a few README lines for it. The
-  spec reads the README with CRLF and trailing whitespace normalized, since a reader sees neither.
+  file the tree lists, or to what `searchProblemList` lists first for an input of "Search Examples" or for the "8" of the
+  features row and Quick Start (INFRA-7), turns `npm run check` red until README shows the new text — budget a few README
+  lines for it — and so does a change to the third `python` block, the runnable Two Sum file of P1-5c, which the "two" two
+  lines above does not count. The spec reads the README with CRLF and trailing whitespace normalized, since a reader sees
+  neither.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

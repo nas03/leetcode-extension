@@ -92,6 +92,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
   number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
   number last). Every search uses it (see "Changed").
+- `src/test/unit/readme.test.ts` holds the README's "Search Examples" to the search: for each input of the table, the first
+  problems the search lists over a list of the README's own problems must be the numbers its row names, and the "8" of the
+  features row and of Quick Start must find 8, 80, 81 and 82 first. The README already said what the search does. No change
+  to the extension's behaviour.
 - Added `src/text/languages.ts`, the first slice of support for more than Python3 (BACKLOG P1-1): the languages a problem can be
   written in — LeetCode's slug of each, its VS Code languages, the extension of its files and the syntax of its comments — and
   the choice between them from the setting `leetcode.language` and the editor's language. Nothing uses it yet: no command writes

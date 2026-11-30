@@ -3047,6 +3047,33 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-34 · The fallback of "number. title" is hidden by VS Code unless the line matches what was typed — needs human `S`
+**Why:** Found while checking INFRA-7. README's "Search Examples" says that "841. Keys" falls back on the problems whose title contains "Keys",
+whatever their number, and in its next paragraph that VS Code shows only the lines that match what was typed. Read together, the fallback is
+mostly an empty list: [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0, a throwaway spec in the suite of VS Code's own QuickPick, the
+real search over six problems] for "7. Keys" and "4. Keys" the search listed `0841. Keys and Rooms` and VS Code listed nothing; "41. Keys"
+listed it. The same filter stood over the remote search, so the user saw no change with P0-10; the question is what the search keeps a
+fallback for.
+**Done when:** a human decides. If it goes: `searchProblemList` (`src/search/local.ts`) lists nothing when no title match has the typed
+number, P0-10a's spec on the fallback goes with it, and README's row for "841. Keys" ends at "0841, Keys and Rooms". If it stays: that row
+says that VS Code hides such a line unless it matches what was typed, and to type the title alone. Either way a spec states it —
+`src/test/unit/search/local.test.ts` for the search, `readme.test.ts` for the README.
+
+### [ ] INFRA-35 · README's numbers of the search are the code's, and the README's for none: 10, 300 ms, 5 minutes, 24 hours `S`
+**Why:** Found while doing INFRA-7. README states four numbers of the search — "at most 10 problems" ("Search Examples"), "300 ms after you
+stop typing" ("Autocomplete is slow"), "kept for 5 minutes" (a fetched problem; "Fast & Cached") and "kept for 24 hours" (the list; three
+sections). Three are a spec's: the `10` the command asks for and the 300 ms (`src/test/suite/pickProblem.test.ts`), and the list's day at its
+boundary, 23:59:59.999 and 24:00:00 (`src/test/unit/leetcodeCrawler.network.test.ts`). The problem's 5 minutes are pinned at no boundary — the
+clock is moved for the list alone (`useFakeTimers` in `src/test/unit/` is that section's) [read 2026-11-30]. And none is the README's: the
+README can state another number with the gate green.
+**Done when:** specs in `src/test/unit/readme.test.ts` read each number from the README and hold the code to it behaviourally — `pickProblem`
+on a list of the test's own under fake timers asks no earlier than the README's delay and for the README's limit (the module imports `vscode`:
+mock it as `src/test/unit/keybindingProbe.test.ts` does, with the members this one needs, and give a list), and a crawler under a faked `Date` serves a
+list younger than the README's hours and a problem younger than its minutes without a request, and asks again at each boundary; each seen red
+on its number changed in the README alone and in the code alone. "About 42 requests" is left out: it follows LeetCode's `total`, which the
+README does not state. One more text of that kind: the "8, 80, 81..." of the diagram of "How It Works" is held by nothing — INFRA-7's spec
+reads the features row and Quick Start alone.
+
 ### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows — needs human `S`
 **Why:** [executed 2026-11-30, macOS, Node 24.22.1, while doing INFRA-6] `npm ci` ended with `npm warn allow-scripts 2 packages have install scripts
 not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js)`, `fsevents@2.3.3 (install: (install scripts
@@ -3469,7 +3496,7 @@ INFRA-33 decides when one comes. Read again before either was written: npm's loc
 Size: 170 raw lines, 84 of them the lockfile's — an `M` by rule 8's count, for an item sized `S`.
 Follow-ups: INFRA-32, INFRA-33.
 
-### [ ] INFRA-7 · README's search text follows P0-9 and P0-10 `S`
+### [x] INFRA-7 · README's search text follows P0-9 and P0-10 `S`
 **Why:** P0-12b made the README describe the search as it is today, where it was wrong before: at most 10 results, lowest number first; the words
 of a title matched one at a time; "841. Keys" falling back to the title matches; 300 ms after the last keystroke; a cache that lives as long as
 the QuickPick. P0-9 (one crawler per activation, so the cache outlives the list; search errors shown as a list item or a message) and P0-10 (a
@@ -3478,6 +3505,57 @@ the command title, the VS Code floor, error messages and the demo, not the searc
 **Done when:** once P0-9 and P0-10 are `[x]` on `autonomy`, the "Smart Autocomplete" and "Fast & Cached" rows, "Search Examples", the
 "How It Works" steps, Quick Start step 4, the "Autocomplete is slow" and "Network errors" sections and the Troubleshooting intro say what the
 search does then — or those items updated them in their own commits, and this item only checks and closes.
+**Done:** this commit — checked and closed: P0-9 and P0-10 are `[x]` on `autonomy` (`bf63c95`), and their commits had already written
+the search text. Every piece the Done when names was read against the code [read 2026-11-30], and it says what the search does:
+"Smart Autocomplete" and "Prefix Search", Quick Start step 4 and "Search Examples" — a number matches every id that starts with it, a title
+is a substring whatever the case, "number. title" takes the title matches whose id starts with the number and falls back on all the title
+matches, lowest number first, at most 10 (`searchProblemList`, `src/search/local.ts`; `crawler.searchProblems(value, 10)` in
+`src/pickProblem.ts`); "Fast & Cached", "Refresh Problem List" and "Autocomplete is slow" — the list is kept 24 hours and a search starts
+300 ms after the last keystroke (`PROBLEM_LIST_TTL`, `searchDelay`), the first search of a day downloads the list in pages of 100 until
+LeetCode's `total` (42 for the 4,124 of 2026-11-28) and a search typed meanwhile shares that download, a fetched problem is kept 5 minutes
+(`CACHE_TTL`), a late answer is dropped (`latestSearch`); the Troubleshooting intro and "Network errors" — one row labelled `Search error`
+with the cause as its `detail`, `alwaysShow`, cleared by an empty input or replaced by a newer search, Enter on it resolving `undefined`
+(`failureRow`, `pickProblem`); "How It Works" — its five steps and its diagram say the same. The search text is P0-9b's (`326b230`),
+P0-10e's (`e1a0b30`) and P0-10f's (`96c48bd`) [`git log -S`, 2026-11-30]; this commit changes one sentence of the README, the one
+on what `readme.test.ts` checks.
+*What this commit adds:* the Why's gap, a spec. `src/test/unit/readme.test.ts` reads "Search Examples" from the README: every input of the
+table must be one the spec names, and for each the first problems the search lists over the spec's catalogue must be its row's numbers, in
+that order (`841` → 0841; `84` → 0084, 0840, 0841, 0842; `Two Sum` → 0001, 0167; `sum` → 0001, 0015, 0016, 0018; `841. Keys` → 0841); and
+"8", in the features row and in Quick Start, must be the search's first ones, however many are shown. The catalogue is the README's problems
+with neighbours — 2 Add Two Numbers between Two Sum and 3Sum, 17 before 4Sum, 80 to 82 and 84, 840 to 842, two more titled "Two Sum" —, in
+no order of their own: LeetCode's numbers and titles as known, not a capture. [executed, macOS] Green on the code as it is, as a spec of
+current behaviour is; red on six mutations, each
+restored and `git diff --stat` empty for its file: a title matched with its case told apart (`sum: … expected [] to deeply equal [ '0001',
+'0015', '0016', '0018' ]`); a number matched exactly, not by its prefix (`84: … expected [ '0084' ] to deeply equal [ '0084', '0840',
+'0841', '0842' ]`, and for "8" `expected [ '8', '80', '81', '82' ] to deeply equal [ '8' ]`); "82" made "90" in the features row
+(`expected [ '8', '80', '81', '90' ] to deeply equal [ '8', '80', '81', '82' ]`); a row added to the table (`expected [ '3Sum', '84',
+'841', …(3) ] to deeply equal [ '84', '841', '841. Keys', …(2) ]`).
+The first four ran on the spec before the review's fixes; after them — its catalogue in no order of its own, each row read in order — two
+more: the sort deleted from the search (`84: … expected [ '0841', '0842', '0084', '0840' ] to deeply equal [ '0084', '0840', '0841',
+'0842' ]`, and `4 numbers shown: expected [ '841', '80', '842', '84' ] to deeply equal [ '8', '80', '81', '82' ]`); the `84` row's numbers
+written out of order (`84: its row names 0841 after the one before it: expected -1 to be greater than -1`).
+**Review:** one review in the foreground (loop-reviewer), APPROVE, no must-fix, three should-fix — all taken. The catalogue was in
+ascending order, so the search's sort did nothing on it: it is in no order of its own now, and with the sort deleted both specs are red
+(the two mutations after the fixes). The README's half of the tie was a `toContain` per number, blind to the order of a row: each number
+must now be named after the one before it. An orphaned "The" ended a line of CLAUDE.md. Its follow-ups, taken as wording: the "8" spec read
+four numbers where the README's count is the regex's — it reads however many a place shows now; INFRA-35 cited a `vscode` mock that was
+close, not the one `keybindingProbe.test.ts` writes; INFRA-34 said "two specs" for one; three catalogue entries no assertion needed are
+gone. Left as a follow-up in INFRA-35: the "8, 80, 81..." of the diagram of "How It Works" is held by nothing.
+For the next integration: lane features' pending `723387e` (P1-10d) edits the line of CLAUDE.md that counts the README's `python` blocks
+("two"; three since P1-5c). This commit leaves that line as it is and corrects the count two lines below it, so that the two lanes do not
+conflict there; whoever edits that line next can move the correction up.
+*Measured beside it* [executed 2026-11-30, macOS, a throwaway spec in the suite of VS Code's own QuickPick, `src/test/suite/pickProblem.test.ts`,
+removed again: the real `searchProblemList` over six problems, on VS Code's own QuickPick]. VS Code's filter tells no case apart: "Two Sum",
+"two sum" and "TWO SUM" each listed `0001. Two Sum` and `0167. Two Sum II - Input Array Is Sorted`; "sum" listed its three rows, "8" its
+three, "841" and "841. Keys" `0841. Keys and Rooms` [1.148.0]. The fallback: for "7. Keys" and "4. Keys" the search listed
+`0841. Keys and Rooms` and VS Code listed nothing; "41. Keys" listed it, and "Keys" alone did [1.148.0 and 1.74.0]. So the README's
+"whatever the case" holds in the real list, and its fallback row is INFRA-34.
+**Not verified:** LeetCode's list itself — the loop is offline, and the numbers of its examples are as known, not read from the site; that
+"TWO SUM" is listed was measured on 1.148.0 alone; nothing ran on Linux or Windows.
+Read beside it: the infra line of `scripts/lanes.conf` lists INFRA-7 up to INFRA-22 — the "not in `scripts/lanes.conf`" notes under
+INFRA-8 and INFRA-9 are stale.
+Follow-ups: INFRA-34, INFRA-35. Size: 204 raw lines — an `M` by rule 8's count, for an item sized `S`: 104 of them the spec, 80 this
+record and its two follow-ups.
 
 ### [ ] INFRA-8 · Troubleshooting: no spec checks that a new error message gets its README row `S`
 **Why:** Review of P0-12b. `src/test/unit/readme.test.ts` checks one way: every message piece its Troubleshooting table names occurs in the

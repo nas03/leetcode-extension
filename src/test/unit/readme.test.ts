@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { resolve, sep } from 'path';
 import { describe, expect, it } from 'vitest';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent, uncommentClassDefinitions } from '../../text/python';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -9,7 +10,7 @@ import { treeSnippet, twoSumQuestion } from './fixtures';
 // up to 1.0.4 it showed the 1.0.1 shortcut, an insert "at cursor position" where the code inserts at the top
 // of the file, and a hand-written demo with `-` bullets where the code emits `•`. So the README is read here
 // like the other specs read their config file, and held to what `package.json` declares, to the messages the
-// code raises, to the files under `src/` and to the text it builds.
+// code raises, to the files under `src/`, to the text it builds and to what the search lists (INFRA-7).
 
 interface Manifest {
   engines: { vscode: string };
@@ -58,6 +59,77 @@ function troubleshootingPieces(): string[] {
     .map((match) => match[1].replace(/"…"|\(…\)/g, '').trim())
     .filter((piece) => piece !== '');
 }
+
+// The search text of the README (BACKLOG INFRA-7). P0-9 and P0-10 changed what the search does — one kept list, searched
+// in memory — and no spec saw the README fall behind. Each input of "Search Examples" and the "8" the README shows
+// elsewhere are held here to the search over a list of the problems the text names. The rules themselves — the fallback
+// of "number. title" among them — are `src/test/unit/search/local.test.ts`'s to pin.
+
+/** A problem of that list. No search reads the slug or the difficulty, so the slug is made of the id and the title. */
+function listed(questionId: string, title: string): ListedProblem {
+  return {
+    questionId,
+    title,
+    titleSlug: `${questionId} ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    difficulty: 'Easy',
+    paidOnly: false,
+  };
+}
+
+/**
+ * LeetCode's problems as the README's search text names them, each with neighbours that make what it says a result of the
+ * search's rules: a problem between Two Sum and 3Sum, numbers that share a first digit, two more titled "Two Sum". The list is
+ * in no order of its own, so that lowest-number-first is the search's doing.
+ * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline.
+ */
+const catalogue: ListedProblem[] = [
+  listed('841', 'Keys and Rooms'),
+  listed('16', '3Sum Closest'),
+  listed('80', 'Remove Duplicates from Sorted Array II'),
+  listed('1', 'Two Sum'),
+  listed('842', 'Split Array into Fibonacci Sequence'),
+  listed('84', 'Largest Rectangle in Histogram'),
+  listed('17', 'Letter Combinations of a Phone Number'),
+  listed('840', 'Magic Squares In Grid'),
+  listed('18', '4Sum'),
+  listed('82', 'Remove Duplicates from Sorted List II'),
+  listed('167', 'Two Sum II - Input Array Is Sorted'),
+  listed('8', 'String to Integer (atoi)'),
+  listed('15', '3Sum'),
+  listed('2', 'Add Two Numbers'),
+  listed('170', 'Two Sum III - Data structure design'),
+  listed('81', 'Search in Rotated Sorted Array II'),
+];
+
+/** The limit the command gives a search (`src/pickProblem.ts`): at most 10 problems. */
+const SEARCH_LIMIT = 10;
+
+/** What the search lists over the catalogue, as the rows of the list write their numbers: "0001", "0841". */
+function listedAs(query: string): string[] {
+  return searchProblemList(catalogue, query, SEARCH_LIMIT).map(problem => problem.questionId.padStart(4, '0'));
+}
+
+/** The rows of "Search Examples": what was typed, and what the row says is found. */
+function searchExamples(): Map<string, string> {
+  const start = readme.indexOf('### Search Examples');
+  const end = readme.indexOf('\n### ', start);
+  expect(start, '"Search Examples" in README.md').toBeGreaterThan(-1);
+  expect(end, 'a heading after "Search Examples"').toBeGreaterThan(start);
+  const rows = readme.slice(start, end).split('\n').filter(row => row.startsWith('| `'));
+  return new Map(rows.map((row) => {
+    const cells = row.split('|');
+    return [cells[1].trim().replace(/^`|`$/g, ''), cells[2].trim()];
+  }));
+}
+
+/** For each input of "Search Examples", the problems the search lists first — the numbers its row names. */
+const FIRST_LISTED: [input: string, first: string[]][] = [
+  ['841', ['0841']],
+  ['84', ['0084', '0840', '0841', '0842']],
+  ['Two Sum', ['0001', '0167']],
+  ['sum', ['0001', '0015', '0016', '0018']],
+  ['841. Keys', ['0841']],
+];
 
 describe('README.md', () => {
   it('only calls npm scripts that exist in package.json', () => {
@@ -144,6 +216,36 @@ describe('README.md', () => {
     expect(pieces.length).toBeGreaterThan(10);
     for (const piece of pieces) {
       expect(sources.some((source) => source.includes(piece)), piece).toBe(true);
+    }
+  });
+
+  it('names in Search Examples every input it is held to, and for each the problems the search lists first (BACKLOG INFRA-7)', () => {
+    const rows = searchExamples();
+    // A row added to the table is held to nothing until it is named here
+    expect([...rows.keys()].sort()).toEqual(FIRST_LISTED.map(([input]) => input).sort());
+
+    for (const [input, first] of FIRST_LISTED) {
+      expect(listedAs(input).slice(0, first.length), `${input}: what the search lists first`).toEqual(first);
+      // The README's half of the tie: its row names each of them, each after the one before it
+      const row = rows.get(input) ?? '';
+      let namedAt = -1;
+      for (const id of first) {
+        namedAt = row.indexOf(id, namedAt + 1);
+        expect(namedAt, `${input}: its row names ${id} after the one before it`).toBeGreaterThan(-1);
+      }
+    }
+  });
+
+  it('shows 8 finding 8, 80, 81 and 82 first, in its features row and in Quick Start (BACKLOG INFRA-7)', () => {
+    // `(e.g., "8" → 8, 80, 81, 82, ...)` and "By number prefix: `8` (8, 80, 81, 82, ..., the lowest numbers first)"
+    const shown = [...readme.matchAll(/"8" → (\d+(?:, \d+)*)|`8` \((\d+(?:, \d+)*)/g)].map(match => match[1] ?? match[2]);
+    expect(shown.length).toBe(2);
+
+    const first = searchProblemList(catalogue, '8', SEARCH_LIMIT).map(problem => problem.questionId);
+    // However many numbers a place shows, they are the search's first ones
+    for (const numbers of shown) {
+      const shownNumbers = numbers.split(', ');
+      expect(shownNumbers, `${shownNumbers.length} numbers shown`).toEqual(first.slice(0, shownNumbers.length));
     }
   });
 
