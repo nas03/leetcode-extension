@@ -5641,13 +5641,20 @@ exist only on Python 3.9 and 3.10 or later. **Needs a human:** LeetCode's prelud
 **Done when:** the prelude follows the source, cited in a comment; `sortedcontainers` put in when it is installed (a guarded import, no runtime dependency of
 the extension) and, when it is not, a `NameError` for one of its names says so in the report; specs pin both.
 
-### [ ] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
+### [x] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
 **Decision (human, 2026-11-30):** refuse: with no LeetCode docstring in the file, Run Examples says that no LeetCode problem was found in the file, and never falls back on the last fetched problem.
 **Why:** Found by P1-11e's review. The command finds the problem as the link commands do: the `URL:` line of the file's docstring, else the problem the crawler
 last resolved with. For a link that is harmless; for Run Examples, a Python file without the header (`leetcode.showHeader` off, or a file written by hand) is run
 against the examples of whatever problem was fetched last — an unrelated solution then fails every example, or raises (`TypeError` on its parameters). The first
 line of the Output channel names the slug, so it can be told, but nothing stops it. **Needs a human:** keep the fallback, drop it (a message instead), or ask.
 **Done when:** decided; the behaviour and a suite spec follow the decision (`src/test/suite/runExamples.test.ts`, "the problem: …").
+**Done:** this commit — as the human decided: `runExamples` takes the slug of the file's `URL:` line alone; `ExamplesCrawler` is `fetchExamples` alone.
+A file without it: `No LeetCode problem found in the active file: it does not start with a problem's docstring whose URL line names a LeetCode problem.
+Fetch the problem into the file first.` — the text of Debug Examples (P1-12a), which took the decision first. Specs changed on purpose: "no problem named by the
+file" now runs with and without a problem fetched before (both refused, LeetCode not asked); "the problem: the file's URL line alone, whatever was fetched
+last" asks `two-sum` alone. [executed] The fallback put back → that spec red, restored (`git diff --no-index`, empty). README (the bullet, the Troubleshooting
+row), `readme.test.ts`'s piece, CHANGELOG's unreleased "Added" entry and CLAUDE.md follow. `npm run check` exit 0 (1631/1631); `npm run test:ext` on
+1.148.0: 201 passing, exit 0. Show Hints and the link commands keep their fallback (not part of the decision). (2026-11-30)
 
 ### [x] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
 **Decision (human, 2026-11-30):** pre-import like LeetCode: the runner puts LeetCode's usual names (collections' `deque`, `defaultdict`, `Counter`, `OrderedDict`; `heapq`, `bisect`, `math`, `itertools`, `functools`, `string`, `re`, and the like) in the solution's namespace before it runs, so a solution that passes on LeetCode runs here. Build it with P1-11e or right after.

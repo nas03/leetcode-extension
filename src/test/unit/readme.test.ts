@@ -457,7 +457,7 @@ describe('README.md', () => {
     expect(summary).toMatch(/examples are not run/);
     const rows = table('| The message contains').filter((row) => row.includes(title));
     for (const piece of ['Run Examples needs a Python file open in the editor', 'Run Examples runs Python alone', 'Run Examples runs a file on disk',
-      'No problem found to run the examples of', 'The examples of', 'Error: ']) {
+      'No LeetCode problem found in the active file', 'The examples of', 'Error: ']) {
       expect(rows.some((row) => row.includes(`\`${piece}\``)), `a row for a message containing "${piece}"`).toBe(true);
     }
     const errorRow = rows.find((row) => row.includes('`Error: `')) ?? '';

@@ -137,8 +137,8 @@ src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves wi
                         output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript)
 src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the runner — imports the file as `leetcode_solution`, the node helpers,
                         LeetCode's prelude of names (P2-99), PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d)
-src/runExamples.ts      runExamples(crawler, deps): the "Run Examples" command — the active saved Python file, the problem as the link commands
-                        find it, `fetchExamples` → `exampleCases` → `runnerScript` in a `mkdtemp` folder of `os.tmpdir()` (removed after),
+src/runExamples.ts      runExamples(crawler, deps): the "Run Examples" command — the active saved Python file, the problem of its `URL:` line
+                        alone (P2-110), `fetchExamples` → `exampleCases` → `runnerScript` in a `mkdtemp` folder of `os.tmpdir()` (removed after),
                         Python (`interpreterOf` python.defaultInterpreterPath, else python3) on it with a report file, killed at 10 s; the report
                         in the Output channel "LeetCode: Run Examples"; every effect injectable (P1-11e); runExamplesCommand + registration (P1-11f)
 src/debugExamples.ts    debugExamples(crawler, deps): the "Debug Examples" command — the same file checks, the Python extension or a message with an
@@ -208,7 +208,7 @@ request and for a problem without hints, a message and no list — → a QuickPi
 top): Enter reveals the next; Enter on the last, Escape and the focus leaving hide it; the command resolves with how many were revealed.
 Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P1-13).
 `LeetCode: Run Examples` (`src/runExamples.ts`): `runExamplesCommand(crawler)` → `runExamples` → the active editor's saved Python file → the
-slug as Show Hints finds it → `fetchExamples(slug)` under progress → `exampleCases` (a refusal: a message) → `runnerScript(cases, fileName)` written to
+slug of its `URL:` line alone (P2-110) → `fetchExamples(slug)` under progress → `exampleCases` (a refusal: a message) → `runnerScript(cases, fileName)` written to
 `<tmp>/leetcode-run-*/runner.py` → `<interpreter> runner.py report.txt` (cwd: the file's folder; killed at 10 s) → the report, the prints, or why Python
 did not report, in the Output channel; the folder removed (P1-11e, P1-11f).
 `LeetCode: Debug Examples` (`src/debugExamples.ts`): `debugExamplesCommand(crawler)` → `debugExamples` → the same file checks → `pythonDebugger`
