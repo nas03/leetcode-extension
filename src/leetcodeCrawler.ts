@@ -284,7 +284,7 @@ export class LeetCodeCrawler {
 
   /**
    * Clear all caches. The problem list is forgotten in memory alone (BACKLOG P0-10c): the store keeps it, and the
-   * next call takes it from there while it is younger than a day.
+   * next call takes it from there while it is younger than a day. A list fetched again on purpose is `refreshProblemList()`.
    */
   public clearCache(): void {
     this.problemCache.clear();
@@ -489,6 +489,23 @@ export class LeetCodeCrawler {
   }
 
   /**
+   * Asks LeetCode for the problem list again and keeps what came, whatever the crawler keeps in memory and the store
+   * hold (BACKLOG P0-10f): for "LeetCode: Refresh Problem List" (`src/refreshList.ts`), run for a list that may lack
+   * a problem published since it was fetched. From here on every search runs over the list it resolved with, each
+   * call a list of its own.
+   *
+   * A fetch that is on its way is shared, not started over: it asks LeetCode for the list again already, whatever
+   * the store said — and so are calls made while one is on its way. When the fetch fails nothing is kept: the list
+   * kept so far stays where it was, in memory and in the store, as young as it was.
+   * @throws LeetCodeError For every failure, those of `fetchProblemList` when it fetches: a failed request (network,
+   *   timeout, rate-limited, blocked, graphql), an answer without the list, with an empty one or in another shape,
+   *   and one that lists fewer problems than it counts (blocked)
+   */
+  async refreshProblemList(): Promise<ListedProblem[]> {
+    return (await this.downloadedProblemList()).map(problem => ({ ...problem }));
+  }
+
+  /**
    * The kept problem list itself, for `fetchProblemList` alone to copy: the one fetched less than a day ago — from
    * memory, or from the store —, else the one every call fetches until it has arrived.
    */
@@ -497,7 +514,14 @@ export class LeetCodeCrawler {
     if (kept !== undefined) {
       return kept.problems;
     }
-    // Nothing younger than a day: one fetch for every call until it has arrived, and for its failure too
+    // Nothing younger than a day: the list as a fetch downloads it now
+    return this.downloadedProblemList();
+  }
+
+  /**
+   * The list as a fetch downloads it now: one fetch for every call until it has arrived, and for its failure too.
+   */
+  private downloadedProblemList(): Promise<ListedProblem[]> {
     if (this.listFetch === undefined) {
       this.listFetch = this.fetchAndKeepProblemList().finally(() => {
         this.listFetch = undefined;

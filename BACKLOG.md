@@ -1084,7 +1084,7 @@ code 152 (the crawler 129), the specs 245, README, CHANGELOG and CLAUDE.md 75, t
 status line). Over rule 8's ~400 on raw lines, as P0-10b and P0-10c were; `M` was the estimate, and by what was added — 335 lines, 166 of
 them specs — it holds. The measure of rule 8 is the human's (see P0-1) (2026-11-30).
 
-### [ ] P0-10f · The command `LeetCode: Refresh Problem List` `S`
+### [x] P0-10f · The command `LeetCode: Refresh Problem List` `M`
 **Why:** Last slice. A list may be a day old: a problem published since then is not found until the next refresh.
 **Done when:**
 - `leetcode.refreshProblemList` (title `LeetCode: Refresh Problem List`) is in `package.json` `contributes.commands`
@@ -1097,6 +1097,43 @@ them specs — it holds. The measure of rule 8 is the human's (see P0-1) (2026-1
 From P0-10c (its review): `clearCache()` forces no refresh — it forgets the list in memory alone, and the next call takes it from the
 store while that is younger than a day —, and the fetch of the list on its way is not cancelled. "Whatever the store says" needs a way of
 its own: a fetch that skips both, on the crawler.
+**Done:** this commit — `LeetCodeCrawler.refreshProblemList()` (`src/leetcodeCrawler.ts`) asks LeetCode for the whole list again and keeps what came,
+whatever the crawler keeps in memory and the store hold, and resolves with a list of its own. `src/refreshList.ts` is the command
+`leetcode.refreshProblemList`, `LeetCode: Refresh Problem List` — contributed in `package.json`, registered in `activate` — on the seam
+`refreshProblemList(crawler, deps)`: VS Code's progress and messages unless given others; it reports `Problem list refreshed: <n> problems.` or
+`Error: ` and the cause, and reads no editor.
+Decisions: (1) a fetch that is on its way is shared, not started over: it asks LeetCode for the list again already, whatever the store said, and two
+downloads at once would double the about 42 requests (P2-47) and race for the kept list. (2) A refresh that fails keeps nothing and removes nothing
+— the fetch is `fetchProblemList`'s, unchanged: the list kept so far stays in memory and in the store, as dated. (3) Done-when's "CLAUDE.md
+(Commands, …)" is read as not reaching its "Commands": that table is of npm scripts, to which this adds nothing; the command is in Layout, Data flow
+and the "UI seam" bullet. (4) The command is not under vitest, as `src/refreshList.ts` imports `vscode`, which no unit spec loads; its spec holds the
+contribution and the registration, as the other commands' do.
+Specs, in `src/test/unit/leetcodeCrawler.network.test.ts` ("kept from one call to the next" → `refreshProblemList`): a list younger than a day asked
+for again, from memory and from the store — the store's is the Why: a search answered from the store's list misses problem 151 and finds it after
+the refresh, the store re-dated —; a search's download shared by two refreshes; a refresh failing at its second page, with a store and without one:
+the error is the list's `LeetCodeError`, the list kept so far is served without a request and the store holds it as it was; a list of the caller's
+own. Five were red before the code (`refreshProblemList is not a function`). `src/test/suite/refreshList.test.ts` (4), on the extension's own
+`globalState` and VS Code's own progress: the command fetches the list again although the store holds one younger than a day, with no file open,
+reports 151 problems, and a search finds the new problem after; it runs the crawler it is given, once; a failed refresh reports `Error: Could not
+reach LeetCode (Network Error). …` and the store keeps its list; the id is registered. The key is cleared before each spec and after the suite: the
+third first read the 151 problems of the first.
+[executed] Mutations, each red where expected and then restored: the kept list served (3); memory alone skipped (2); a download of the refresh's own
+(1); a failed refresh forgetting the list in memory (1 — the row with a store stays green under it: the store answers) and in the store too (2);
+the kept list handed out itself (1); the count and `Error: ` dropped from the two messages (3, in the suite); the registration commented out (2).
+`npm run check` exit 0 (0 errors / 0 warnings, 560/560), `npm run test:ext` 60/60 on VS Code 1.148.0, `npm run test:ext:floor` 60/60 on VS Code
+1.74.0, `npx vsce ls --no-dependencies`: the 21 project files, `out/refreshList.js` among them and no test file. **Not verified:** the loop is
+offline — no request was sent and no real list was refreshed; that 42 requests in a row are answered is P2-47's.
+**Review (loop-reviewer): APPROVE; no must-fix; its should-fix findings are taken.** The spec on a shared fetch called `fetchProblemList`, not a search,
+under a title that says "a search's included": a search starts the download now, and the mutation is red on it again. README's Troubleshooting said
+"the last five rows belong to `LeetCode: New Problem File` alone", untrue of the row on `Error: `. Follow-ups: P2-57 is filed; a chord for this
+command (P1-13) needs the notification in the probe's `SHOWN` (INFRA-19).
+For the integrator: no hunk of this commit touches a line, or the line next to one, that lane features' pending commits touch (`8f34990`, `ff97366`)
+— compared with `git diff -U0 autonomy..autonomy-features`, file by file, before the commit. `src/test/suite/index.ts` lists its file after
+`newFile.test.js`, not after `problemList.test.js`, after which features adds `problemLink.test.js`; README's new row of the Features table stands
+before "One File per Problem" — features adds one after "Clean Docstrings" —; the CHANGELOG bullet ends "Added".
+`S` was the estimate; `M` by the count (the heading is corrected): raw 432 changed lines (424 added, 8 removed) — code 79, specs 273, README,
+CHANGELOG and CLAUDE.md 31, the rest this file (49: the record 37, P2-57 with its blank line 10, the heading 2). Over rule 8's ~400 on raw lines, as
+P0-10b, P0-10c and P0-10e were. The measure of rule 8 is the human's (see P0-1) (2026-11-30).
 
 <!-- P0-11 was split in place on 2026-11-28 into two ordered slices: 11a (reproduce in a real VS Code), then 11b (move the chord). -->
 
@@ -2215,6 +2252,16 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-57 · A refreshed list reaches the window that ran the refresh alone — needs human `S`
+**Why:** Found while building P0-10f. `refreshProblemList()` keeps the new list in memory and in the store, but a crawler that already holds a list
+younger than a day never reads the store again (`currentProblemList`, `src/leetcodeCrawler.ts`): in a second VS Code window — its own extension
+host and crawler — a search goes on over the old list until it is a day old. So does a later activation when the store could not keep the
+refreshed list: it serves the older one the store holds. Whether one window sees what another wrote to `globalState` was never measured (P0-10c:
+two windows were never run), and the loop cannot run two.
+**Done when:** a human runs two windows and records what the second searches with after a refresh in the first; then either `currentProblemList`
+takes from the store a list fetched later than the one in memory (a `get` hands the list out in under 0.01 ms, P0-10c), with a unit spec for a
+crawler whose memory is older than the store, or a human decides that the window that ran the refresh is enough, and README says so.
 
 ### [ ] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found — needs human `S`
 **Why:** Found in the review of P0-10e. Since P0-10e a title is matched as the text was typed (P0-10a's rule: a contiguous, case-insensitive

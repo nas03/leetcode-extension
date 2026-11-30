@@ -1277,6 +1277,116 @@ describe('fetchProblemList', () => {
 
       expect(transport).toHaveBeenCalledTimes(2);
     });
+
+    // BACKLOG P0-10f. `refreshProblemList()` asks LeetCode for the list again, whatever the crawler keeps in memory and
+    // the store hold: a list younger than a day is served until it is a day old, and lacks a problem published since.
+    // The command that runs it is in src/refreshList.ts
+    describe('refreshProblemList', () => {
+      it('asks LeetCode again for a list younger than a day that it keeps in memory, and keeps what came in its place', async () => {
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport });
+        await crawler.fetchProblemList();
+        vi.setSystemTime(NOW + DAY - 1);
+        // Stated first: one millisecond short of a day, the list is served without a request
+        await crawler.fetchProblemList();
+        expect(transport).toHaveBeenCalledTimes(2);
+        // LeetCode's list grew since
+        transport.mockImplementation(leetCodeListing(151));
+
+        const refreshed = await crawler.refreshProblemList();
+
+        // Two pages more, and what they held is the list kept now
+        expect(transport).toHaveBeenCalledTimes(4);
+        expect(refreshed).toHaveLength(151);
+        expect(await crawler.fetchProblemList()).toEqual(refreshed);
+        expect(transport).toHaveBeenCalledTimes(4);
+      });
+
+      it('asks LeetCode again for a list younger than a day that the store holds: a problem published since is found then, and not before', async () => {
+        const { store, values } = fakeStore();
+        await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
+        vi.setSystemTime(NOW + DAY - 1);
+        // A later activation: its search is answered from the store's list, without a request, and so misses the new problem
+        const transport = vi.fn<Transport>(leetCodeListing(151));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store });
+        expect(await crawler.searchProblems('151')).toEqual([]);
+        expect(transport).not.toHaveBeenCalled();
+
+        const refreshed = await crawler.refreshProblemList();
+
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(refreshed).toHaveLength(151);
+        expect((await crawler.searchProblems('151')).map(problem => problem.questionId)).toEqual(['151']);
+        expect(transport).toHaveBeenCalledTimes(2);
+        // The store holds the new list, dated now
+        expect(values.get(KEY)).toEqual({ fetchedAt: NOW + DAY - 1, problems: refreshed });
+      });
+
+      // A fetch on its way asks LeetCode for the list again already, whatever the store said: a refresh shares it
+      // instead of downloading the list a second time
+      it('shares a fetch that is on its way, a search\'s included, and calls made while one is share it too', async () => {
+        const transport = vi.fn<Transport>(leetCodeListing(250));
+        const crawler = new LeetCodeCrawler({ transport });
+
+        // The search starts the download of the list; the two refreshes join it while it is on its way
+        const [, refreshed, again] = await Promise.all([crawler.searchProblems('1', 10), crawler.refreshProblemList(), crawler.refreshProblemList()]);
+
+        // One download, of three pages: one of the refresh's own would make six
+        expect(transport).toHaveBeenCalledTimes(3);
+        expect(refreshed).toHaveLength(250);
+        expect(again).toEqual(refreshed);
+      });
+
+      // With a store and without one: a search must go on over the list kept so far, and the store must keep it
+      it.each([
+        ['with no store', false],
+        ['with a store', true],
+      ])('when the refresh fails, it rejects with that error and the list kept so far stays — %s', async (_, withStore) => {
+        const rejection = httpError(429);
+        let failing = false;
+        const leetCode = leetCodeListing(150);
+        const transport = vi.fn<Transport>(async (query, variables) => {
+          // The second page: the page before it must not replace the list either
+          if (failing && (variables as { skip: number }).skip === 100) {
+            throw rejection;
+          }
+          return leetCode(query, variables);
+        });
+        const { store, values } = fakeStore();
+        const crawler = new LeetCodeCrawler(withStore ? { transport, listStore: store } : { transport });
+        const kept = await crawler.fetchProblemList();
+        const before = values.get(KEY);
+        // Stated first, so that the line below compares the store's list to one
+        if (withStore) {
+          expect(before).toMatchObject({ fetchedAt: NOW });
+        }
+
+        failing = true;
+        const error = await rejectionOf(crawler.refreshProblemList());
+
+        expect(error).toBeInstanceOf(LeetCodeError);
+        expect(error).toMatchObject({ kind: 'rate-limited' });
+        expect(error.cause).toBe(rejection);
+        // The first page was asked for again and the second failed. The list kept so far is served still, without a request
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 100]);
+        expect(await crawler.fetchProblemList()).toEqual(kept);
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 100]);
+        expect(values.get(KEY)).toBe(before);
+      });
+
+      it('resolves with a list of its own: what the caller changes is in no later search, and not in the store', async () => {
+        const { store, values } = fakeStore();
+        const crawler = new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store });
+
+        const mine = await crawler.refreshProblemList();
+
+        mine[0].title = 'Changed';
+        mine.pop();
+
+        expect((await crawler.fetchProblemList())[0].title).toBe('Problem 1');
+        expect((values.get(KEY) as { problems: unknown[] }).problems).toHaveLength(150);
+      });
+    });
   });
 });
 

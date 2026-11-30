@@ -24,6 +24,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   exists already is opened and left as it is, never overwritten. It goes into the folder of the setting
   `leetcode.workspaceFolder`; with no folder (none open in VS Code and the setting not absolute) the command reports that and
   does nothing. No file needs to be open, and nothing is inserted into an editor. It has no default shortcut.
+- **Command `LeetCode: Refresh Problem List`**: downloads LeetCode's problem list again, whatever the list kept for 24 hours
+  says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
+  found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
+  was. No file needs to be open, and it has no default shortcut.
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`

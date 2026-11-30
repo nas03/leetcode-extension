@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { registerFetchDailyProblem } from './daily';
 import { registerFetchProblem } from './pickProblem';
 import { registerNewProblemFile } from './newFile';
+import { registerRefreshProblemList } from './refreshList';
 import { LeetCodeCrawler } from './leetcodeCrawler';
 
 /**
@@ -35,6 +36,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(registerFetchProblem(crawler));
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));
+    context.subscriptions.push(registerRefreshProblemList(crawler));
 }
 
 export function deactivate() {}

@@ -48,6 +48,8 @@ src/problemFileDisk.ts  fileExists / writeNewFile: the disk behind two of the se
 src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem File" command — pickProblem, then newProblemFile —;
                         newProblemFile(crawler, problem, deps): what runs on a pick — createProblemFile with the setting's
                         folder, the disk, the editor, VS Code's progress and messages; list, folder, progress, messages injectable
+src/refreshList.ts       refreshProblemList(crawler, deps) and its registration: the "Refresh Problem List"
+                        command — the list fetched again, whatever memory and the store hold; the count or the cause shown (P0-10f)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
                         (pure; P0-10a; `searchProblems` answers every form of a query with it, over the kept list (P0-10d, P0-10e))
@@ -56,6 +58,7 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, search
                         `leetcode.keepExamples` given at construction, is read at every fetch; fetchProblemList
                         asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
                         — and so does every other search since P0-10e, through `searchProblemList`: no search asks LeetCode for itself or keeps results, and the 5-minute cache holds fetched problems alone
+                        — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f)
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
@@ -101,6 +104,9 @@ the daily command through the seam, before LeetCode is asked.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
 the problem comes from the same `fetchProblem` path. The command needs no editor: it reads none (P1-9f).
+`LeetCode: Refresh Problem List` (`src/refreshList.ts`): `refreshProblemList(crawler, deps)` → the crawler's `refreshProblemList()`,
+which asks LeetCode for the whole list again, whatever memory and the store hold (a fetch on its way is shared), keeps it and
+resolves with its length → a message with the count, or `Error: …` with the cause. The command reads no editor (P0-10f).
 
 ## Conventions
 
@@ -114,12 +120,13 @@ the problem comes from the same `fetchProblem` path. The command needs no editor
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
 - **UI seam:** extension tests drive each command through a function seam (`fetchAndInsert`, `src/fetchAndInsert.ts`; the
   daily command through `fetchDailyProblem`, `src/daily.ts`; the list through `pickAndFetchProblem` / `pickAndNewProblemFile` (`pickProblem`), on
-  a list of the test's own) with fake `deps` instead of simulating QuickPick input; never block a test on user input.
+  a list of the test's own; the refresh of the list through `refreshProblemList`, `src/refreshList.ts`) with fake `deps` instead
+  of simulating QuickPick input; never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
   `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
   a body too large to copy is an inlined excerpt that names its source file.
-- `fetchProblem`, `fetchDailyProblem`, `searchProblems` and `fetchProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2),
+- `fetchProblem`, `fetchDailyProblem`, `searchProblems`, `fetchProblemList` and `refreshProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2, P0-10f),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
 - User-facing **contributions** — command titles, keybindings, settings — go through `package.json` `contributes`; settings

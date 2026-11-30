@@ -39,6 +39,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API. Every search runs over LeetCode's problem list, which the extension keeps for 24 hours: the first search each day downloads the list (about 42 requests) and every later one asks LeetCode for nothing. A problem you fetched is kept for 5 minutes, so fetching it again needs no second request |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
+| 🔄 **List Refreshed on Demand** | `LeetCode: Refresh Problem List` downloads LeetCode's problem list again, so that a problem published since the list was kept is found without waiting a day |
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`) and opens it. A file that exists already is opened, never overwritten |
 
 ## 🚀 Usage
@@ -113,6 +114,14 @@ and holds the same docstring and starter code; VS Code then opens it. A file tha
 it is, so a solution in it is never overwritten. The command needs no file to be open, and nothing is inserted into an
 editor: the file goes into the folder of `leetcode.workspaceFolder` (see [Settings](#settings)). With no folder (none
 open in VS Code and the setting not an absolute path) the command says so and does nothing. It has no default shortcut.
+
+### Refresh Problem List
+
+Every search runs over LeetCode's problem list, which the extension keeps for 24 hours. A problem LeetCode published
+since the list was downloaded is not found until the list is a day old; run `LeetCode: Refresh Problem List` from the
+Command Palette to download the list again then and there (about 42 requests) and to be told how many problems it
+holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
+extension had is left as it was. No file needs to be open, and the command has no default shortcut.
 
 ### Settings
 
@@ -243,6 +252,7 @@ leetcode-extension/
 │   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it at the top of the file
 │   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own
+│   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
 │   ├── problemFile.ts          # The name and the folder of a problem's own file; opens it or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
 │   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title
@@ -319,9 +329,9 @@ dependencies; a maintainer reviews and merges them.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched, inserted or put into its own file, or a search fails with "Search error"</strong></summary>
+<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, or a search fails with "Search error"</strong></summary>
 
-The error message names the cause. The last five rows belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
+The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
 with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
 it, and nothing pops up. The row is not a problem: pressing Enter on it closes the list and fetches nothing. Before, a
 failed search left the list empty, as if nothing matched:
@@ -343,7 +353,7 @@ failed search left the list empty, as if nothing matched:
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |
 | `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
-| `Error: ` and then one of LeetCode's messages above | The problem could not be fetched. Nothing was written | See that message's row above |
+| `Error: ` and then one of LeetCode's messages above | The problem could not be fetched, or — from `LeetCode: Refresh Problem List` — the problem list could not be fetched again: the list the extension had is left as it was. Nothing was written | See that message's row above |
 | `Error: ` and then another message | The file could not be written or opened. The message is VS Code's or the operating system's; `EEXIST: file already exists, mkdir` names the folder, not the problem file: a file is where the folder should go | No problem file was written (its folder may have been made), unless the file could not be opened: the new file is there, so open it yourself |
 | `already exists: it was opened, not changed.` | Something is at the file's path already: the problem's file, or a folder of that name. The command asks the editor to open it and LeetCode for nothing; what the editor cannot open it reports as `Error: ` with the editor's message | A folder of that name is in the way: rename or remove it |
 
