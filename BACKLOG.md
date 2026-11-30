@@ -3745,6 +3745,7 @@ picks the item up.
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
 ### [ ] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** never take the focus: when the file is visible in any group, insert into that visible editor; when it is open but not visible, show it with `preserveFocus: true` in its own column and insert there. Specs and README follow.
 **Why:** Review of P2-41. When the file a command ran in was switched away from, `editorShowing` (`src/fetchAndInsert.ts`) calls
 `showTextDocument(document, viewColumn)` without `preserveFocus`: the focus moves into that file, so keys typed meanwhile in another
 file, the terminal or a QuickPick go into it; and when its document is still visible in another group (a split), the seam brings it to
