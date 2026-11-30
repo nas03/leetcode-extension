@@ -5,6 +5,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Added
+- **Command `LeetCode: Run Examples`** (`Option+Cmd+J Cmd+E` / `Ctrl+Alt+J Ctrl+E` in the editor): runs the solution in the
+  active Python file on the problem's examples and writes `PASS` or `FAIL` for each — with what came back and what was
+  expected —, the count, and what the solution printed, to the Output channel `LeetCode: Run Examples`. The problem is the one
+  named in the file's `URL:` line, else the one fetched last. Linked lists and trees are built from LeetCode's lists and turned
+  back into them; a float is compared within 1e-5; LeetCode's usual names (`List`, `deque`, `Counter`, `heappush`, `inf`,
+  `lru_cache`…) need no import. Python alone: the interpreter of `python.defaultInterpreterPath`, else `python3`, stopped
+  after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is
+  written into your project. The examples of a design problem are not run. README's "Run Examples" and Troubleshooting say more.
 - **A shortcut for every command**, each a chord that starts with the first pair of `LeetCode: Fetch Problem`'s,
   `Option+Cmd+J` (Mac) / `Ctrl+Alt+J` (Windows/Linux), and ends with a letter: `D` for `LeetCode: Fetch Daily Problem`, `N`
   for `LeetCode: New Problem File`, `R` for `LeetCode: Refresh Problem List`, `O` for `LeetCode: Open Problem in Browser`,

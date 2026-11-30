@@ -282,3 +282,25 @@ export async function runExamples(crawler: ExamplesCrawler, deps: RunExamplesDep
     }
   }
 }
+
+/**
+ * Runs the command with `crawler`: `runExamples`, with what `deps` replaces. Resolves with what the function resolves with, and with `'not-run'` when it
+ * rejects — as it does when the progress indicator or the save does —: the cause is shown as `Error: …`, for a command that rejected would tell the user nothing.
+ */
+export async function runExamplesCommand(crawler: ExamplesCrawler, deps: RunExamplesDeps = {}): Promise<RunOutcome> {
+  try {
+    return await runExamples(crawler, deps);
+  } catch (error) {
+    (deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message)))(`Error: ${causeOf(error)}`);
+    return 'not-run';
+  }
+}
+
+/**
+ * Registers the command. `crawler` is given so that a test can pass one that never reaches LeetCode. Disposing of what it returns disposes of the Output
+ * channel too, which the first run made.
+ */
+export function registerRunExamples(crawler: ExamplesCrawler): vscode.Disposable {
+  const channel = { dispose: () => { outputOfVSCode?.dispose(); outputOfVSCode = undefined; } };
+  return vscode.Disposable.from(vscode.commands.registerCommand('leetcode.runExamples', () => runExamplesCommand(crawler)), channel);
+}

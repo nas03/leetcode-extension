@@ -3225,7 +3225,7 @@ the channel's disposal, the Troubleshooting rows and `readme.test.ts`'s `sources
 Size: raw 580 — code 284 (`src/runExamples.ts`), specs 290, README.md 1, CHANGELOG.md 5, and this file. Past the ~400 of rule 8, as P1-11a…d were; the specs
 drive a real Python and the process's five endings, which the Done when asks for.
 
-### [ ] P1-11f · The command `LeetCode: Run Examples` and the docs `S`
+### [x] P1-11f · The command `LeetCode: Run Examples` and the docs `S`
 **Why:** Last slice: the command in the Command Palette, and what the README and the CHANGELOG say of it.
 **Done when:**
 - `package.json` contributes `LeetCode: Run Examples`; `activate` registers it with the one crawler, through a function behind the seam that reports a rejection;
@@ -3242,6 +3242,29 @@ From P1-11e: its messages too (no editor, not Python, unsaved, no problem, the e
 `sources` of `readme.test.ts`. The Output channel is made at module level at the first run: `activate` should dispose it (a `disposeRunOutput()` or the like).
 A file with changes is saved before the run (`document.save()`, so format-on-save runs): README says so. The registration wraps `runExamples` as
 `showHintsCommand` wraps `showHints`: a rejected progress indicator is still uncaught there.
+
+**Done:** this commit — `package.json` contributes `leetcode.runExamples` (`"title": "Run Examples", "category": "LeetCode"`) and, against "No default shortcut"
+above (written before P1-13a/b, whose `keybindings.test.ts` requires one chord per command), the chord `alt+cmd+j cmd+e` / `ctrl+alt+j ctrl+e` (E for Examples),
+`when: editorTextFocus` — it runs the file of the focused editor, as the fetch's chord inserts into it. `activate` pushes `registerRunExamples(crawler)`, which
+returns `Disposable.from(registerCommand('leetcode.runExamples', () => runExamplesCommand(crawler)), channel)`: disposing it disposes the Output channel too.
+`runExamplesCommand` reports a rejection of `runExamples` (the progress indicator, the save) as `Error: …` and resolves with `'not-run'`. Specs:
+`settings.test.ts` pins the contribution, both registration lines (the channel's disposer among them) and the chord; `keybindings.test.ts`'s `WHEN` gains
+the command; a suite spec finds the command registered and drives `runExamplesCommand` with a rejecting progress indicator. README: a features row, the
+shortcut row (and "the other five" not pressed), a Usage section "Run Examples" (Python alone, saved first, what is compared — in order, so an answer in
+another order is a FAIL —, what is not run, the problem, the prelude's names, the interpreter, the time limit, the temporary folder), the Troubleshooting
+summary and ten rows — the four messages of P1-11e before LeetCode, the refusal, `Error: ` with the three messages of P1-11b, and five lines of the
+Output channel; `readme.test.ts`'s `sources` gains `src/runExamples.ts` and `src/text/runnerScript.ts`, and a spec holds the features row, the section,
+the summary and a row for each. CHANGELOG "Added"; CLAUDE.md: the layout of `src/runExamples.ts` and the data flow.
+What the probe prints for the new chord [executed 2026-11-30, macOS, VS Code 1.148.0, `node scripts/test/keybinding.test.js`, exit 0]: `alt+cmd+j, the first
+key of leetcode.runExamples, is bound to nothing in VS Code` in the plain editor, with the suggest widget, the find widget, snippet mode and a Python file;
+with the extension, `alt+cmd+j cmd+e starts with a chord`, then `SKIP … only its first key is pressed` (the command is not in `SHOWN`: one more chord for
+INFRA-19); last line `all checks passed; 5 chord(s) not pressed to the end`.
+`npm run check` exit 0 (1590/1590); `npm run test:ext` on 1.148.0: 182 passing, exit 0; `npm run test:ext:floor` on 1.74.0: 182 passing, exit 0. `npx vsce ls`
+lists `out/runExamples.js` and no file of the project's specs.
+**Not verified:** a human's look at the Output channel in a real VS Code, a first run on a real problem through LeetCode (P2-87), the chord on Windows/Linux.
+**Review (loop-reviewer): APPROVE.** Should-fix, taken: "the other five"; the not-found message of `fetchExamples` in the Run Examples `Error: ` row (and the
+spec holds all three); the refusal row names every reason; a pin of the channel's disposal; the probe's lines recorded here. Follow-ups: the chord's last key is
+unjudged (INFRA-19, needs a human); P2-87.
 
 ### [ ] P1-12 · Debug examples `S`
 **Why:** Stepping through a failing example is the main debugging need.

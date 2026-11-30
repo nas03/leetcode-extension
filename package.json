@@ -72,6 +72,11 @@
 				"command": "leetcode.showHints",
 				"title": "Show Hints",
 				"category": "LeetCode"
+			},
+			{
+				"command": "leetcode.runExamples",
+				"title": "Run Examples",
+				"category": "LeetCode"
 			}
 		],
 		"keybindings": [
@@ -116,6 +121,12 @@
 				"key": "ctrl+alt+j ctrl+i",
 				"mac": "alt+cmd+j cmd+i",
 				"when": "!terminalFocus"
+			},
+			{
+				"command": "leetcode.runExamples",
+				"key": "ctrl+alt+j ctrl+e",
+				"mac": "alt+cmd+j cmd+e",
+				"when": "editorTextFocus"
 			}
 		],
 		"configuration": {

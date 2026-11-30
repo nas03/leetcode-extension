@@ -338,6 +338,26 @@ describe('the command LeetCode: Show Hints', () => {
   });
 });
 
+// BACKLOG P1-11f. The command that runs a problem's examples on the active Python file. It runs inside VS Code
+// (src/test/suite/runExamples.test.ts), as src/runExamples.ts imports `vscode`: a unit spec holds the contribution, the registration
+// with the one crawler — the one that remembers the problem fetched last — and the chord.
+describe('the command LeetCode: Run Examples', () => {
+  it('package.json contributes under the id src/runExamples.ts registers, which the extension registers with its one crawler', () => {
+    expect(manifest.contributes.commands.find(entry => `${entry.category}: ${entry.title}` === 'LeetCode: Run Examples')).toEqual({ command: 'leetcode.runExamples', title: 'Run Examples', category: 'LeetCode' });
+    // Disposed with the extension, the Output channel too: the registration hands both to `Disposable.from`
+    expect(read('src/runExamples.ts')).toMatch(/^ {2}return vscode\.Disposable\.from\(vscode\.commands\.registerCommand\('leetcode\.runExamples', \(\) => runExamplesCommand\(crawler\)\), channel\);$/m);
+    expect(read('src/runExamples.ts')).toMatch(/^ {2}const channel = \{ dispose: \(\) => \{ outputOfVSCode\?\.dispose\(\); outputOfVSCode = undefined; \} \};$/m);
+    expect(read('src/extension.ts')).toMatch(/^ {4}context\.subscriptions\.push\(registerRunExamples\(crawler\)\);$/m);
+  });
+
+  // E for Examples, under the prefix every chord shares. It runs the file of the focused editor, as the fetch inserts into it
+  it('contributes the chord Option+Cmd+J Cmd+E / Ctrl+Alt+J Ctrl+E in a focused editor, and no other', () => {
+    expect(manifest.contributes.keybindings?.filter(binding => binding.command === 'leetcode.runExamples')).toEqual([
+      { command: 'leetcode.runExamples', key: 'ctrl+alt+j ctrl+e', mac: 'alt+cmd+j cmd+e', when: 'editorTextFocus' },
+    ]);
+  });
+});
+
 // BACKLOG P1-8b. The status-bar item that runs LeetCode: Fetch Problem. Its text, tooltip and command are read from the item
 // itself inside VS Code (src/test/suite/extension.test.ts), as src/statusBar.ts imports `vscode`. What a unit spec can hold is
 // that `activate` makes it and hands it to the extension's subscriptions, so that it is disposed with the extension — a

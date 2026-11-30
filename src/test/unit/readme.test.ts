@@ -59,8 +59,10 @@ function notation(chord: string, mac: boolean): string {
 // The modules that raise the messages of the Troubleshooting table: LeetCode's errors, and those of a problem that
 // is not inserted (`src/fetchAndInsert.ts`), of a problem file that is not made (`src/problemFile.ts`), of a link
 // that is not found, opened or copied (`src/problemLink.ts`), of hints that are not shown (`src/showHints.ts`) — and of a
-// language the table names (`src/text/languages.ts`).
-const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/showHints.ts', 'src/text/languages.ts'].map(read);
+// language the table names (`src/text/languages.ts`) — and of examples that are not run (`src/runExamples.ts`), with the lines of the
+// runner's report (`src/text/runnerScript.ts`).
+const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/showHints.ts', 'src/text/languages.ts',
+  'src/runExamples.ts', 'src/text/runnerScript.ts'].map(read);
 
 /** The lines of the table whose first line is `header`: from it to the first line after it that is no row of a table. */
 function table(header: string): string[] {
@@ -445,6 +447,28 @@ describe('README.md', () => {
   // a Usage section of its own, and — for what can go wrong — the Troubleshooting table, whose summary names it and which has a row
   // for each message the command shows itself, the command named in the row. Held for this command alone: no spec asks the README
   // for the other commands' own messages (BACKLOG INFRA-36)
+  it('gives LeetCode: Run Examples a features row, a Usage section and a Troubleshooting row for each message it shows itself (BACKLOG P1-11f)', () => {
+    const title = '`LeetCode: Run Examples`';
+    expect(table('| Feature | Description |').filter((row) => row.includes(title))).toHaveLength(1);
+    const section = readme.indexOf('### Run Examples');
+    expect(section, '"### Run Examples" in README.md').toBeGreaterThan(-1);
+    expect(readme.slice(section, readme.indexOf('\n### ', section + 1))).toContain(title);
+    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('Search error'));
+    expect(summary).toMatch(/examples are not run/);
+    const rows = table('| The message contains').filter((row) => row.includes(title));
+    for (const piece of ['Run Examples needs a Python file open in the editor', 'Run Examples runs Python alone', 'Run Examples runs a file on disk',
+      'No problem found to run the examples of', 'The examples of', 'Error: ']) {
+      expect(rows.some((row) => row.includes(`\`${piece}\``)), `a row for a message containing "${piece}"`).toBe(true);
+    }
+    const errorRow = rows.find((row) => row.includes('`Error: `')) ?? '';
+    for (const message of ['`LeetCode has no problem "…"`', "`LeetCode's answer about the examples of`", '`is a LeetCode Premium problem`']) {
+      expect(errorRow).toContain(message);
+    }
+    for (const piece of ['Python could not be started', 'Python was stopped after', 'Python ended by the signal', 'Python ended with exit code', 'ERROR the file']) {
+      expect(table('| The message contains').some((row) => row.split('|')[1].includes(`\`${piece}\``)), `a row for "${piece}"`).toBe(true);
+    }
+  });
+
   it('gives LeetCode: Show Hints a features row, a Usage section and a Troubleshooting row for each message it shows itself (BACKLOG P1-10h)', () => {
     const title = '`LeetCode: Show Hints`';
 

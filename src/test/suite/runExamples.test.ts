@@ -10,7 +10,7 @@ import type Mocha from 'mocha';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { ExamplesCrawler, interpreterOf, PythonRun, pythonInterpreter, RunEditor, runExamples, RunExamplesDeps, RunOutput } from '../../runExamples';
+import { ExamplesCrawler, interpreterOf, PythonRun, pythonInterpreter, RunEditor, runExamples, runExamplesCommand, RunExamplesDeps, RunOutput } from '../../runExamples';
 import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
 
@@ -227,6 +227,17 @@ suite('runExamples (P1-11e)', () => {
     assert.strictEqual(interpreterOf({ workspaceValue: '${workspaceFolder}/.venv/bin/python' }, undefined, home), '${workspaceFolder}/.venv/bin/python');
     assert.strictEqual(interpreterOf({ globalValue: '~/.pyenv/shims/python' }, undefined, home), '/home/someone/.pyenv/shims/python');
     assert.strictEqual(interpreterOf({ globalValue: '/opt/~/python' }, undefined, home), '/opt/~/python');
+  });
+
+  test('the command (P1-11f): registered by the extension, and runs runExamplesCommand, which reports a rejection as `Error: …`', async () => {
+    const extension = vscode.extensions.getExtension('nas03.leetcode-problem-fetcher');
+    await extension?.activate();
+    assert.ok((await vscode.commands.getCommands(true)).includes('leetcode.runExamples'));
+    const rejecting = { ...deps(editorOf(twoSumHeader, solution()), ended(0)), withProgress: async () => { throw new Error('The progress indicator is not available'); } };
+    assert.strictEqual(await runExamplesCommand(fakeCrawler(twoSumExamples, asked), rejecting), 'not-run');
+    assert.deepStrictEqual(messages, ['Error: The progress indicator is not available']);
+    // Without a rejection it is the function's outcome
+    assert.strictEqual(await runExamplesCommand(fakeCrawler(twoSumExamples, asked), deps(undefined, ended(0))), 'no-editor');
   });
 
   test('a real python3 on a real file: the examples run, a pass and a fail, and the solution\'s prints apart', async function (this: Mocha.Context) {
