@@ -1,9 +1,11 @@
 // What a command does once it has a problem, picked or looked up as today's challenge: fetch the problem,
-// format it and insert it at the top of an editor. The fetch is injected, and so is everything the seam shows
-// (progress, messages): a test drives it with a fake fetch and reads what it would have shown, without
-// reaching LeetCode.
+// format it and insert it into an editor — at the top of its document, or where the cursor is, as the setting
+// `leetcode.insertPosition` says (src/insertPosition.ts; BACKLOG P1-4a). The fetch is injected, and so is
+// everything the seam shows (progress, messages) and the setting it reads: a test drives it with a fake fetch
+// and reads what it would have shown, without reaching LeetCode.
 import * as vscode from 'vscode';
 import type { LeetCodeProblem } from './leetcodeCrawler';
+import { documentLines, insertion, insertPosition } from './insertPosition';
 import { formatProblemContent } from './text/python';
 
 /**
@@ -31,10 +33,23 @@ export interface FetchAndInsertDeps<TProblem = ProblemSelection> {
    * `Thenable` is what VS Code's `withProgress` returns, so a fake can hand the task straight to it.
    */
   withProgress?(task: ProgressTask): Thenable<void>;
+  /** Reads the setting `leetcode.insertPosition`, as VS Code holds it. Default: `insertPositionSetting`. */
+  insertPositionSetting?(): unknown;
   /** Default: `vscode.window.showErrorMessage`. */
   showErrorMessage?(message: string): unknown;
   /** Default: `vscode.window.showInformationMessage`. */
   showInformationMessage?(message: string): unknown;
+}
+
+/**
+ * The value VS Code holds for `leetcode.insertPosition`: `top` (the default), `cursor`, or, from a settings.json that holds
+ * another type, anything else, which `insertPosition` reads as `top` (src/insertPosition.ts; BACKLOG P1-4a). `fetchAndInsert`
+ * reads it when the problem is inserted, so that a changed setting applies to the next problem. A command that hands the seam a
+ * reader of its own gives it as `deps.insertPositionSetting`; without one, this one is read.
+ */
+export function insertPositionSetting(): unknown {
+    // A configuration object obtained at the read: one obtained earlier does not see a change made since (CLAUDE.md, Gotchas)
+    return vscode.workspace.getConfiguration('leetcode').get<unknown>('insertPosition');
 }
 
 /**
@@ -51,8 +66,9 @@ const editRejectedMessage = 'Could not insert the problem: the file that was act
 
 /**
  * Fetch the problem — the one that was picked, or the one the given fetch looks up — and insert it, as the
- * description in the comments of its language (a Python docstring for Python3) followed by its starter code, at
- * the top of `editor`'s document: the editor a command read when it ran. Which language that is, is the fetch's: the
+ * description in the comments of its language (a Python docstring for Python3) followed by its starter code, into
+ * `editor`: the editor a command read when it ran. Where in its document is the setting `leetcode.insertPosition`'s
+ * (`insertion`, src/insertPosition.ts): above the first line, or by the cursor. Which language that is, is the fetch's: the
  * command chose it before and asks the crawler for it. A missing editor is reported before anything is fetched. A
  * failed fetch is reported as an error message, and so is an edit the editor does not take; nothing is inserted then.
  */
@@ -85,8 +101,18 @@ export async function fetchAndInsert<TProblem>(
       // since — VS Code calls a hidden editor a closed one. Nothing is inserted then, and a success message would
       // say otherwise. (`Thenable` has no `catch`.)
       const text = formatProblemContent(fetched);
+
+      // The setting and the place are read here, once LeetCode has answered and not when the command ran: the text goes by the
+      // cursor the user sees then, wherever it was moved to meanwhile, and by the document as it is then. The editor itself was read
+      // before (P0-9c)
+      const { document, selection } = editor;
+      const place = insertion(
+          insertPosition((deps.insertPositionSetting ?? insertPositionSetting)()),
+          documentLines(document.getText()),
+          selection.active);
+
       const inserted = await editor.edit((editBuilder) => {
-        editBuilder.insert(new vscode.Position(0, 0), text);
+        editBuilder.insert(new vscode.Position(place.line, place.character), (place.lineBreakBefore ? '\n' : '') + text);
       }).then((applied) => applied, () => false);
       if (!inserted) {
         showErrorMessage(editRejectedMessage);

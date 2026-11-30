@@ -40,6 +40,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   code LeetCode gives for it. At `auto` the language is the file's, and Python3 for a file in none of them — and for the file
   `LeetCode: New Problem File` makes, as the command reads no file. A value the setting does not offer is reported when any of the
   three commands runs, and nothing is fetched.
+- **Setting `leetcode.insertPosition`** (default `top`): where `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` put a
+  problem in the file that was active. `top`: above its first line, as before the setting existed. `cursor`: where the cursor is, in
+  whole lines — above the cursor's line when the cursor is at that line's start, and below that line otherwise; no line of the file is
+  cut in two, and nothing of it is removed. The setting is read when the problem is inserted, and a value it does not offer is `top`.
+  `LeetCode: New Problem File` writes a file of its own and does not read it.
 - **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
   list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem and its language (LeetCode's
   number, its own slug and the extension of the language: `1-two-sum.py`, `1-two-sum.java`) and holds the same description and

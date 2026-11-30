@@ -40,7 +40,14 @@ src/languageSetting.ts   languageSetting(): the value VS Code holds for `leetcod
                         (`deps.languageSetting`); the crawler reads no setting of the language: a command chooses and asks (P1-1d)
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
                         LeetCode's own slug, as the search returned it (pure; P1-9e)
-src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
+src/insertPosition.ts    insertPosition(setting): the position the setting `leetcode.insertPosition` names — `top` (the default) or `cursor`;
+                        documentLines(text): a document's text as VS Code counts its lines (CRLF, CR and LF end one);
+                        insertion(position, lines, cursor): where the text goes in a document of `lines` — above the first line, or by
+                        the cursor in whole lines: above the cursor's line when the cursor is at its start, otherwise below that line, on
+                        a new line when no line follows it (pure; P1-4a)
+src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert where the setting
+                        `leetcode.insertPosition` says (`insertion`; `insertPositionSetting` reads the setting and `deps.insertPositionSetting`
+                        replaces the reader; it and the cursor are read once LeetCode has answered; P1-4a).
                         The fetch is injected; progress and messages are too (they default to VS Code's).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c)
@@ -141,7 +148,9 @@ way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeE
 `uncommentClassDefinitions(python3 snippet)` — under `leetcode.makeRunnable` (P1-5c) the starter is then made runnable:
 `runnableCode` of it, with LF line endings, and of `sampleCalls` over `exampleInputs` of the description converted with its
 examples kept (`src/text/runnable.ts`) →
-`formatProblemContent` (header — under `leetcode.showHeader` — + docstring) → `editor.edit` insert at (0,0).
+`formatProblemContent` (header — under `leetcode.showHeader` — + docstring) → `editor.edit` where the setting `leetcode.insertPosition`
+says (`insertion`, `src/insertPosition.ts`): at (0,0) by default (`top`), or by the cursor in whole lines (`cursor`) — the setting and the
+cursor are read once LeetCode has answered (P1-4a).
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem(language)` to `fetchAndInsert`
 as the fetch, in the language the setting and the active document choose — read when the command runs, as the pick
 command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
@@ -265,6 +274,11 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   `tail` reads to the end and is safe. Seen again on 2026-11-29 (lane core, P0-8b): one floor run piped through `head`,
   then five floor runs in a row failed that way, twelve minutes on, while `npm run test:ext` passed — so it is not a
   one-off.
+- Text inserted through `TextEditor.edit` takes the document's line ending [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]: a document opened
+  from content with CRLF (`openTextDocument({ content: 'a\r\nb\r\nc\r\n' })`) has `eol` CRLF and `getText()` gives its text with `\r\n`;
+  the seam's text, which ends its lines with `\n`, came back with `\r\n` (`src/test/suite/fetchAndInsert.test.ts`, its CRLF rows). So the
+  text needs no `document.eol`, and a spec that reads a document's lines splits on `/\r?\n/`. In the same run: the text of
+  `formatProblemContent` ends with one line break, so split it leaves an empty string behind that is not a line of the problem.
 - A `WorkspaceConfiguration` object does not see a change made after it was obtained [executed 2026-11-29, VS Code 1.148.0]:
   after `await configuration.update('leetcode.keepExamples', true, Global)`, `configuration.get(…)` on the object obtained
   before answered `false`, and a fresh `vscode.workspace.getConfiguration('leetcode').get(…)` answered `true` (the old
@@ -277,7 +291,9 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
   its group: a `TextEditor` is editable only while it is among `visibleTextEditors`, whatever group. A file with mode 0o444
   takes the edit. `workbench.action.closeAllEditors` closes dirty untitled and file documents without a prompt, so a spec can
-  reach "no active editor"; the text of a closed document reads as `''`. Since P0-9c the pick command opens no list without
+  reach "no active editor". The text of a closed document reads as `''` on 1.148.0, where a closed editor's selection reads as the
+  document's start too, and as it was on 1.74.0 [executed 2026-11-30; `src/test/suite/fetchAndInsert.test.ts`, its spec of a closed
+  editor at `cursor`]. Since P0-9c the pick command opens no list without
   an editor: both suites of `src/test/suite/pickProblem.test.ts` show an untitled document before each spec.
 - VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
   `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing

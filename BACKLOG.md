@@ -1701,9 +1701,91 @@ filed: P2-86; taken here: the README's pointer to "Troubleshooting", which the r
 verified:** no one has seen the list with a prefix typed, nor the new placeholder, in a real VS Code (P2-84). P2-25's spec is here
 for a prefixed search alone (a note under P2-25) (2026-11-30).
 
-### [ ] P1-4 · Insert position and re-fetch replace `S`
-**Done when:** setting `leetcode.insertPosition` (`top` | `cursor`); re-fetching into a file that already has the
-generated header replaces it instead of duplicating.
+<!-- P1-4 was split in place on 2026-11-30 into ordered slices: 4a (the setting that says where a problem goes: the top of the file, -->
+<!-- or the cursor), then 4b (a re-fetch replaces what the file has already). On paper as one item: about 440 changed lines by the -->
+<!-- estimate made before building, past the ~300 the loop splits at. The former item, `S`: -->
+<!-- **Done when:** setting `leetcode.insertPosition` (`top` | `cursor`); re-fetching into a file that already has the -->
+<!-- generated header replaces it instead of duplicating. -->
+
+### [x] P1-4a · The setting `leetcode.insertPosition`: the top of the file or the cursor `S`
+**Why:** First slice of the former P1-4. Since 1.0.0 a problem goes above the first line of the file that was active, wherever in it
+the user is looking: the README of 1.0.1 promised "at cursor position", and up to 1.0.4 it said so where the code inserted at the
+top (`src/test/unit/readme.test.ts`, its first comment). A setting lets each user choose.
+**Done when:** `package.json` contributes `leetcode.insertPosition`, a string setting that offers `top` (the default) and `cursor`.
+Under `top` the problem goes above the first line, as before. Under `cursor` `Fetch LeetCode Problem` and `LeetCode: Fetch Daily
+Problem` put it where the cursor is, in whole lines: no line of the file is cut in two, and nothing of the file is removed. A value
+that names neither is `top`. README documents the setting.
+**Done:** this commit — `package.json` contributes `leetcode.insertPosition`: a string setting with the enum `top` (the default) and `cursor`, each with
+its description for the settings editor. The rule is `src/insertPosition.ts`, pure: `insertPosition(setting)` reads a value as `top` or `cursor` — only the
+word `cursor` in lower case is `cursor`; another case, another type or no value is `top`, and nothing is reported —, and `insertion(position, lines, cursor)`
+says where the text goes in a document of `lines`: at `top` above the first line, wherever the cursor is; at `cursor` in whole lines — above the cursor's
+line when the cursor is at that line's start, otherwise below that line, and below the last line of a document that ends with no line break the text
+starts on a new line of its own (`lineBreakBefore`). `fetchAndInsert` reads the setting and the cursor once LeetCode has answered
+(`insertPositionSetting` is the reader; a command replaces it with `deps.insertPositionSetting`), gives the rule the document's lines and the primary
+selection's active end, and inserts the text there, a line break before it where the rule says so. `Fetch LeetCode Problem` and `LeetCode: Fetch Daily
+Problem` hand the reader on; `LeetCode: New Problem File` writes a file of its own and reads nothing of this. README: a features row, the last step of
+Quick Start, the paragraph of the daily command, the settings row and a paragraph on how it is read, the "How It Works" step and two lines of the tree;
+CHANGELOG under "Added"; CLAUDE.md's Layout, Data flow and Gotchas. Specs: `src/test/unit/insertPosition.test.ts` (25: 12 values of the setting, 11
+places, where the last line ends, and the lines of a document — a lone CR ends one, as in VS Code); `src/test/unit/settings.test.ts` (4: the contribution,
+the two option descriptions, the two commands named in the description, the README's row and its sentence on when it is read);
+`src/test/suite/fetchAndInsert.test.ts` (12: seven places on a real document — the default, a value the setting does not offer, the cursor at a line's start
+and further in it, the end of a last line with no line break in a document with LF and in one with CRLF, and CRLF —, a selection, two cursors, the setting
+and the cursor changed while LeetCode answered, an editor closed while LeetCode answered, and the setting read from VS Code; a root `suiteSetup` resets the
+setting, as the two command suites do for the language; `openDocument` and `fetchedMeanwhile` moved out of the first suite, to be shared);
+`src/test/suite/pickProblem.test.ts` and `src/test/suite/daily.test.ts` (1 each: the command hands the reader on). Red first: 23 unit, the module not being
+there; then 2 for the README; in the suite 9 — 8 because the setting was not contributed yet, and 1 because I had expected an empty line after the problem's
+lines: the text of `formatProblemContent` ends with a line break, which a split leaves behind as one. Mutants, each red as counted and restored against the
+index — those a row or a spec added since could reach were run again on the committed ones —: the position
+read without its case (2); `top` reading the cursor's line (1); always above the cursor's line (7, and 9 in the suite: four rows, the selection, the several
+cursors, VS Code, the pick and the daily command); the last line taken for one more (4); the end of the last line read as its start (4); the end of the last
+line read one unit early (4: three rows of the last line — the one of a character outside the BMP among them — and where it ends); no line break before the
+text (4, and 3 in the suite: the two rows of a last line with no line break and the daily command); the cursor read before the fetch (2 in the suite on
+1.148.0: the spec of the setting and the cursor changed meanwhile, and that of the editor closed meanwhile — read before the fetch, the cursor is on a line
+the closed document has not); the setting read before the fetch (1 in the suite: the spec of the setting and the cursor changed meanwhile); in the suite, a
+red spec each — the reader reading `language`, the pick and the daily command not handing the reader on (3); a refused edit's rejection left to the seam's
+`catch` (4 in the suite: the closed and the switched-away editor at `top` in the first suite, the daily command's, and the closed editor at `cursor`); the
+default `cursor` (1, with the README's sentence changed: 2, a spec each); the README's sentence without the daily command and the description without it (2,
+a spec each). Decisions: (1) `cursor` means whole lines, not the cursor's character: spliced at a
+cursor mid-line, the text would cut a line in two, and on an indented one it would indent a docstring's opening quotes, which Python refuses at the start of a
+module. Before the line the cursor starts, after the line it is at the end of. (2) Below a last line with no line break the text starts on a new line: a line
+past such a document is not one it has. (3) Nothing selected is removed, and of several cursors the first decides: a fetch takes as long as LeetCode does, and a
+selection is not deleted on that account. (4) The setting and the cursor are read once LeetCode has answered, not when the command ran — the editor is
+(P0-9c): a line read early is a line number by the time it is used, and the text would go by where the cursor was, not where the user sees it. (5) A value that
+names neither is `top` and nothing is reported: nothing fails, and the problem goes in where it went before the setting existed. (6) The reader lives in
+`src/fetchAndInsert.ts`, the seam alone reading the setting, as the crawler's readers live in `src/extension.ts`; the rule is a module of its own because the
+seam imports `vscode`, which no unit spec loads. Measured on the way (CLAUDE.md, Gotchas): text inserted with LF into a document with CRLF comes back
+with CRLF, on 1.148.0 and on 1.74.0; a closed document's text reads as empty on 1.148.0, where a closed editor's selection reads as the document's start
+too, and as it was on 1.74.0. **Not verified:** no one has seen `cursor` in a real VS Code (P2-89); no spec reads where the cursor is after the insert
+(P2-90). Gate, on the committed state: `npm run check` exit 0 (999/999), `npm run test:ext` 139 passing on 1.148.0 and `npm run test:ext:floor` 139 passing
+on 1.74.0 (in a window without the desktop's focus the hints spec skips itself: one pending); `npx vsce ls --no-dependencies` lists 27 entries,
+`out/insertPosition.js` among them, and no test, dev or loop file. Size: raw 620 added + 42 removed over 14 files — the code 117 + 13 (a third of it the
+manifest's entry), the specs 353 + 18, the rest README, CHANGELOG, CLAUDE.md and this file —: past rule 8's ~400 by its specs, as P1-3 was, and although
+P1-4 was split in two for that reason (the estimate before building was about 220 for this half: the suite specs are what it left out). **Review
+(loop-reviewer, 2026-11-30):** APPROVE, no must-fix; four should-fix and three follow-ups. (a) A cursor on a line the document has not. The reviewer traced
+that `insertion` reads `lines[cursor.line].length`, which throws a `TypeError` when the cursor's line is not one of the document's, and reasoned that an
+editor closed while LeetCode answered gets there — its document reads as empty and its selection, it assumed, stays where it was —, so that `Error: Cannot
+read properties of undefined (reading 'length')` would stand in for the message of an edit not taken. Measured on both versions instead of guarded: a
+closed document's text reads as empty on 1.148.0 only, and there its editor's selection reads as the document's start; on 1.74.0 the text is read as it
+was. So the cursor the seam reads after the fetch is on a line the document has on both, and the edit is what VS Code refuses: a suite spec of the closed
+editor at `cursor` states it. No guard was added for a state neither version gives; that spec is what shows one that does — with the cursor read before the
+fetch it is red on 1.148.0. (b) The record's numbers were stale against the tree: corrected here. (c) A comment of `settings.test.ts` claimed that naming
+every command in the description keeps the next one that reads the setting from going unnoticed; the spec reads the description alone. Reworded, and the
+spec's title with it. (d) The size: recorded, for the human who owns rule 8. Taken from the follow-ups: a unit row of a character outside the BMP, whose
+two units both count at the end of a line. Declined, with the reason: `documentLines(document.getText())` splits the whole document at `top` too, where
+`insertion` reads it not — once per fetch, next to a request of LeetCode's; and README's "a change applies to the next problem you fetch with either",
+which a change made while LeetCode is answering also meets — the sentence before says when the setting is read. In one run of the suite's mutants, `running
+leetcode.newProblemFile opens its list with no file open…` failed once with no line of its path mutated, in a window without the desktop's focus: the flake of
+P2-52, noted there. Resumed: the session that built this was cut before its record was finished, with two mutants left in
+`src/fetchAndInsert.ts` — the setting read before the fetch, and no line break before the text —; both were restored to the index first, and their red specs
+counted in one run before that: 1 and 3.
+
+### [ ] P1-4b · A re-fetch into a file that already has the problem's docstring replaces it `S`
+**Why:** Second slice of the former P1-4. Run a command twice on one file and the description and the starter code are in it twice:
+nothing looks for what the file has already.
+**Done when:** re-fetching into a file that already has the generated header replaces it instead of duplicating.
+**Notes:** to decide when built: what is replaced — the docstring alone, the starter being the user's code by then —, which docstring
+counts as the generated one, and where the new text stands then. P1-4a left the place to find it: the seam gives the document's
+lines to `insertion` (`src/insertPosition.ts`) after the fetch. P2-15 is to follow: its shebang is a case of `top` there.
 
 <!-- P1-5 was split in place on 2026-11-30 into ordered slices: 5a (the code of a runnable file, pure), 5b (the sample -->
 <!-- calls, pure), then 5c (the setting that turns it on, and the docs). On paper as one item: about 600 changed lines in -->
@@ -3044,6 +3126,23 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-89 · No one has seen a problem go in at the cursor in a real VS Code — needs human `S`
+**Why:** Found while building P1-4a. With `leetcode.insertPosition` set to `cursor`, where the problem goes was measured through the extension host on
+real documents (`src/test/suite/fetchAndInsert.test.ts`): above the cursor's line, below it, on a new line below a last line. What a user then sees —
+the text appearing a line above or below the blinking cursor, a selection kept, two cursors listed — and where the view ends, the extension host
+cannot say. README's paragraph says where the text goes in each case; it does not say where the cursor is afterwards.
+**Done when:** a human runs `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` in a real VS Code with the setting at `cursor`, with the cursor
+at the start of a line, further in a line, on the last line of a file that ends without a line break, with text selected and with two cursors, and
+records here: that the problem stands where README's paragraph says it does, and where the cursor and the view are after each. A cursor that reads
+wrong is P2-90's decision; text that stands elsewhere corrects the row of the suite's table that says so.
+
+### [ ] P2-90 · After a problem goes in at the cursor, the cursor stays on its line, away from the problem: kept, or moved? `S`
+**Why:** Found while building P1-4a. The seam inserts through `editor.edit` and sets no selection afterwards, so VS Code keeps the cursor where it was:
+at `cursor`, on the line the problem went above or below — not at the problem. A user who puts the cursor on an empty line to have the problem
+there must move up to the description afterwards. [read, not executed: no spec reads the selection after the insert]
+**Done when:** decided — the cursor goes to the line after the problem, to the problem's first line, or stays —, a suite spec in
+`src/test/suite/fetchAndInsert.test.ts` reads `editor.selection` after the insert and states it for `top` and for `cursor`, and README says so if it moves.
+
 ### [ ] P2-84 · No one has seen the list with a difficulty prefix typed, nor the new placeholder, in a real VS Code — needs human `S`
 **Why:** Found while building P1-3. That the rows of a search typed with `m:` are listed on VS Code's own QuickPick was measured through the
 extension host, by walking the list (`listedLabels` in `src/test/suite/pickProblem.test.ts`), not by looking at it. What a row looks like
@@ -3422,6 +3521,10 @@ Predates the loop; no item covered it.
 **Done when:** the text goes below a leading shebang and encoding declaration when the file has them, and the docstring is still the module's
 first statement; an extension test in `src/test/suite/fetchAndInsert.test.ts` covers both lines, alone and together. Decide together with P1-4
 (insert position), which changes the same line.
+**Notes:** P1-4a (2026-11-30) took the decision of where it goes out of the seam's one line: it is `insertion`'s, in `src/insertPosition.ts`, a pure
+function of the setting, the document's lines and the cursor. The `top` case is one branch there, which has the lines at hand: the shebang and the
+encoding line are read in that branch, and its unit specs are `src/test/unit/insertPosition.test.ts`'s. The seam needs no change. That the docstring
+is still the module's first statement below them is what `docstringUrl` reads already (it skips comment lines to find the docstring).
 
 ### [ ] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
 **Why:** Found while doing P0-7a and in its review, left out of both. (1) A numeric reference from 128 to 159 is a control
@@ -4759,6 +4862,8 @@ list" — `executeCommand` had settled within 250 ms. Seen once; the cause is no
 no command.
 **Seen again (2026-11-30, VS Code 1.148.0; the gate after the review of P1-10f, a change that reaches no code of the extension host):** one run failed on that spec alone,
 85 passing and 1 failing; the next run, on the same tree, passed 86/86. Not on the floor this time, and the message of the failing run was not kept.
+**Seen again (2026-11-30, VS Code 1.148.0; a run of P1-4a's suite mutants with two in the tree, neither in a line that command runs):** in a window without
+the desktop's focus — the hints spec skipped itself in the same run —; the runs after it, on the tree restored, passed 139/139 on 1.148.0 and on 1.74.0.
 **Done when:** the cause is found — a throwaway suite spec that opens and closes the list as the suite does, on both VS Code versions, is the
 way to see it — and the spec is made robust or the defect is fixed, with a spec either way; three runs of `npm run test:ext:floor` in a
 row exit 0.

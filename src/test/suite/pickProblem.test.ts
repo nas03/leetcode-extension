@@ -619,6 +619,27 @@ suite('Fetch LeetCode Problem', () => {
         assert.strictEqual(list.disposed, 1);
     });
 
+    // BACKLOG P1-4a. Where the picked problem goes: by the setting `leetcode.insertPosition`, which the command hands to the seam with
+    // its other deps. The rule is the seam's suite's (src/test/suite/fetchAndInsert.test.ts), which also reads the setting from VS Code.
+    test('set to cursor, the picked problem goes where the cursor is, not above the first line', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads and inserts into.
+        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'first\nsecond\n' });
+        const editor = await vscode.window.showTextDocument(document);
+        // Further in the first line: the problem starts below it
+        editor.selection = new vscode.Selection(0, 3, 0, 3);
+        const fetched: Fetched[] = [];
+        const list = new FakeList();
+        const shown: string[] = [];
+
+        const run = pickAndFetchProblem(crawlerAskedBy([], fetched), { ...onList(list, shown), insertPositionSetting: () => 'cursor' });
+
+        list.pick(twoSumRow);
+        await run;
+
+        assert.strictEqual(document.getText(), 'first\n' + formatProblemContent(pascalsTriangleProblem) + 'second\n');
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
+
     // BACKLOG P1-1d. The language the problem is fetched in: the one the setting `leetcode.language` names, or, at `auto`, the
     // language of the file that is active when the command runs (`problemLanguage`, src/text/languages.ts). The reader of the
     // setting is the test's here; VS Code's own is the suite below. What a file looks like in another language is in
