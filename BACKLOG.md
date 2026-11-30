@@ -5443,6 +5443,14 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module `S`
+**Why:** Found by P2-99's review. The prelude P2-99 built is LeetCode's as remembered: no capture of LeetCode's Python 3 environment says which modules it
+star-imports. Known gaps: `SortedList`/`SortedDict`/`SortedSet` (the third-party `sortedcontainers`, which LeetCode provides) are missing, so a solution using
+them fails with a `NameError`; `bisect` is the module here, so a bare `bisect(a, x)` raises `TypeError: 'module' object is not callable`; `cache` and `pairwise`
+exist only on Python 3.9 and 3.10 or later. **Needs a human:** LeetCode's prelude from a source (its help page, or a probe run on LeetCode).
+**Done when:** the prelude follows the source, cited in a comment; `sortedcontainers` put in when it is installed (a guarded import, no runtime dependency of
+the extension) and, when it is not, a `NameError` for one of its names says so in the report; specs pin both.
+
 ### [ ] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
 **Why:** Found by P1-11e's review. The command finds the problem as the link commands do: the `URL:` line of the file's docstring, else the problem the crawler
 last resolved with. For a link that is harmless; for Run Examples, a Python file without the header (`leetcode.showHeader` off, or a file written by hand) is run
@@ -5450,13 +5458,27 @@ against the examples of whatever problem was fetched last — an unrelated solut
 line of the Output channel names the slug, so it can be told, but nothing stops it. **Needs a human:** keep the fallback, drop it (a message instead), or ask.
 **Done when:** decided; the behaviour and a suite spec follow the decision (`src/test/suite/runExamples.test.ts`, "the problem: …").
 
-### [ ] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
+### [x] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
 **Decision (human, 2026-11-30):** pre-import like LeetCode: the runner puts LeetCode's usual names (collections' `deque`, `defaultdict`, `Counter`, `OrderedDict`; `heapq`, `bisect`, `math`, `itertools`, `functools`, `string`, `re`, and the like) in the solution's namespace before it runs, so a solution that passes on LeetCode runs here. Build it with P1-11e or right after.
 **Why:** Found by P1-11d's review. LeetCode runs a Python3 solution with much of the standard library imported already (`collections`, `heapq`, `bisect`,
 `math`, `itertools`, `functools`… — as remembered, not captured), so a solution copied from LeetCode often uses `deque` or `defaultdict` without an import.
 The script of P1-11d puts `typing`'s names and the two node classes in the module's namespace, nothing else: such a solution fails every example with a `NameError`.
 **Done when:** decided whether the runner puts LeetCode's prelude in the namespace (which names, from what source) or README (P1-11f) says to import them;
 a spec pins the choice.
+**Done:** this commit — as the human decided: the runner's `prelude()` (`src/text/runnerScript.ts`) puts in the solution's namespace, before its file runs,
+`typing.__all__`, then the public names (`__all__`, else what `dir` lists without `_`) of `collections`, `heapq`, `bisect`, `math`, `itertools` and
+`functools` — collections' `Counter`/`OrderedDict`/`ChainMap` over typing's, and no name of a builtin (`math.pow` would take `pow(a, b, mod)` away) —, then the
+modules `collections`, `heapq`, `bisect`, `math`, `itertools`, `functools`, `operator`, `string`, `re`, `random`, `copy` by their names (so `bisect` is the module),
+then `ListNode`/`TreeNode`. It runs before the file's folder goes on `sys.path` (a `heapq.py` beside the solution is not imported by it); the file's own imports and
+definitions take the prelude's place. The source is memory, not a capture (2026-11-30).
+Specs: `src/test/unit/text/runnerScript.test.ts` pins `prelude()` and `load()` line by line and the two new imports; `src/test/suite/runExamples.test.ts` runs a real
+`python3` on a Two Sum solution that uses `lru_cache`, `heappush`/`heappop`, `deque`, `Counter`, `defaultdict`, `inf`, `gcd`, `accumulate`, `bisect_left`, `reduce`,
+`pow(2, 10, 7)` and the modules `math`, `string`, `re`, `random`, `copy`, `operator` with no import (3/3 PASS), then on one whose own `Counter` and `inf` win, with
+a `heapq.py` that raises beside it (passes). [executed, python3 3.10, by hand, scripts of the compiled module] Red: no prelude → `NameError: name 'deque'`; no
+builtin filter → `TypeError: pow expected 2 arguments, got 3`; `prelude()` after the `sys.path.insert` → `ERROR … could not be imported: RuntimeError`; the
+prelude applied after `exec_module` → the file's `Counter` lost. `npm run check` exit 0 (1587/1587); `npm run test:ext` 181 passing, exit 0.
+**Review (loop-reviewer): APPROVE.** Should-fix, taken: the prelude before the folder goes on `sys.path`; a spec for the file's own names; this record.
+Follow-ups: P2-111 (LeetCode's prelude as captured: `sortedcontainers`, `bisect` the function or the module); README's list of the names is P1-11f's.
 
 ### [x] P2-95 · `fetchExamples` refuses LeetCode's `exampleTestcases`, which is one text, not a list `S`
 **Why:** Found by P1-11c. P1-11b's crawler requires `exampleTestcases` to be a list of strings and is `blocked` otherwise; the capture made since

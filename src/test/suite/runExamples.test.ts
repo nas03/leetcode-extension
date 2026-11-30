@@ -257,6 +257,35 @@ suite('runExamples (P1-11e)', () => {
     assert.match(output.lines[1], /^Python could not be started \(.*no-python\): spawn .*ENOENT\./);
   });
 
+  test('a real python3: a solution that uses LeetCode\'s prelude without importing it runs (P2-99)', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    @lru_cache(None)\n    def check(self) -> bool:\n`
+      + '        heap = []\n        heappush(heap, 3)\n        heappush(heap, 1)\n        return (heappop(heap) == 1 and deque([1]).popleft() == 1 and Counter("aab")["a"] == 2\n'
+      + '                and defaultdict(int)[0] == 0 and inf > 10**9 and gcd(4, 6) == 2 and list(accumulate([1, 2])) == [1, 3]\n'
+      + '                and bisect_left([1, 3], 2) == 1 and reduce(lambda a, b: a + b, [1, 2]) == 3 and pow(2, 10, 7) == 2\n'
+      + '                and math.isqrt(10) == 3 and string.ascii_lowercase[0] == "a" and re.sub("a", "b", "a") == "b"\n'
+      + '                and isinstance(random.random(), float) and copy.deepcopy([1]) == [1] and operator.add(1, 2) == 3)\n\n'
+      + '    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        assert self.check()\n'
+      + '        seen = {}\n        for i, n in enumerate(nums):\n            if target - n in seen:\n                return [seen[target - n], i]\n            seen[n] = i\n');
+    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked), {
+      activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()), withProgress: (_title, task) => task(),
+      showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output,
+    }), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed']);
+    // The file's own definitions and imports take the prelude's place; a heapq.py beside it is not the prelude's
+    fs.writeFileSync(path.join(parent, 'heapq.py'), 'raise RuntimeError("not the heapq of the standard library")\n');
+    fs.writeFileSync(solution(), `${twoSumHeader}from math import gcd as Counter\n\ndef inf():\n    return 9\n\nclass Solution:\n`
+      + '    def twoSum(self, nums, target):\n        assert Counter(4, 6) == 2 and inf() == 9 and heappop([1]) == 1\n'
+      + '        return [0, 1] if target != 6 else ([1, 2] if nums[0] == 3 and nums[1] == 2 else [0, 1])\n');
+    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked), {
+      activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()), withProgress: (_title, task) => task(),
+      showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output,
+    }), 'passed', output.lines.join('\n'));
+  });
+
   test('a real python3 whose solution prints more than is kept: the first 100000 characters, and a line that says so', async function (this: Mocha.Context) {
     if (!hasPython3) {
       this.skip();

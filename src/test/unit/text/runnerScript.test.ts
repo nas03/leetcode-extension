@@ -100,18 +100,41 @@ describe('runnerScript', () => {
     expect(SOLUTION_MODULE).not.toBe('__main__');
     expect(block(twoSumScript, 'def load():', '    return module')).toBe([
       'def load():',
+      "    # Before the file's folder goes on sys.path: a heapq.py or random.py beside the solution is not the prelude's",
+      '    names = prelude()',
       '    sys.path.insert(0, os.path.dirname(os.path.abspath(SOLUTION_PATH)))',
       '    # A loader of its own: a file whose name does not end in .py is Python source too',
       '    loader = importlib.machinery.SourceFileLoader(SOLUTION_MODULE, SOLUTION_PATH)',
       '    spec = importlib.util.spec_from_file_location(SOLUTION_MODULE, SOLUTION_PATH, loader=loader)',
       '    module = importlib.util.module_from_spec(spec)',
-      "    # The names LeetCode's starter uses without importing them: typing's (List, Optional) and the two node classes",
-      '    vars(module).update({name: getattr(typing, name) for name in typing.__all__})',
-      '    vars(module).update(ListNode=ListNode, TreeNode=TreeNode)',
+      "    # The names a solution uses on LeetCode without importing them: LeetCode's prelude, typing's (List, Optional) and the two node classes. The",
+      "    # file's own imports and definitions take their place",
+      '    vars(module).update(names)',
       "    # Registered before it runs, as importlib's recipe does: a dataclass of the file looks its module up there",
       '    sys.modules[SOLUTION_MODULE] = module',
       '    spec.loader.exec_module(module)',
       '    return module',
+    ].join('\n'));
+  });
+
+  it("puts LeetCode's prelude in the file's namespace: typing's names, then collections', heapq's, bisect's, math's, itertools' and functools' but a builtin's, the modules, the node classes (P2-99)", () => {
+    expect(twoSumScript.split('\n').slice(12, 15)).toEqual(['import builtins', 'import importlib', 'import importlib.machinery']);
+    expect(block(twoSumScript, 'PRELUDE_NAMES = ("collections", "heapq", "bisect", "math", "itertools", "functools")', '    return names')).toBe([
+      'PRELUDE_NAMES = ("collections", "heapq", "bisect", "math", "itertools", "functools")',
+      'PRELUDE_MODULES = PRELUDE_NAMES + ("operator", "string", "re", "random", "copy")',
+      '',
+      '',
+      'def prelude():',
+      "    # typing's names first (List, Optional): those of collections take their place where both have one, as typing's Counter cannot be called",
+      '    names = {name: getattr(typing, name) for name in typing.__all__}',
+      '    for module_name in PRELUDE_NAMES:',
+      '        module = importlib.import_module(module_name)',
+      '        public = getattr(module, "__all__", [name for name in dir(module) if not name.startswith("_")])',
+      "        # A builtin stays the builtin: math's pow would take pow(a, b, mod) away",
+      '        names.update({name: getattr(module, name) for name in public if not hasattr(builtins, name)})',
+      '    names.update({name: importlib.import_module(name) for name in PRELUDE_MODULES})',
+      '    names.update(ListNode=ListNode, TreeNode=TreeNode)',
+      '    return names',
     ].join('\n'));
   });
 
