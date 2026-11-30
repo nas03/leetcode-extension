@@ -51,6 +51,10 @@ interface Probe {
   }>;
   /** The keys of a chord the probe presses with the extension: all of them for a command of SHOWN, the first key alone for any other. */
   pressedKeys(command: string, keys: string[][]): string[][];
+  /** The key of the control "an unbound key is seen" on `platform` (`process.platform`): one VS Code binds to nothing by default. */
+  unboundKey(platform: string): string[];
+  /** Whether what VS Code did with a key is nothing — no command run, no chord started —: what the control requires of its key. */
+  unboundSeen(key: { chord: boolean; command: string | null }): boolean;
   /** `download()` — @vscode/test-electron's download of VS Code — under a deadline. When the call did not finish, the archive
    * it staged in `tmp` since it began is removed. */
   downloadVSCode(download: () => Promise<string>, folders?: { tmp?: string; deadline?: number }): Promise<string>;
@@ -165,6 +169,33 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // — which would say here that VS Code did not answer within 200 ms.
     await expect(inFlight).rejects.toThrow('the probe closed the DevTools connection');
     await expect(cdp.send('Runtime.evaluate', { expression: '1' })).rejects.toThrow('the probe closed the DevTools connection');
+  });
+
+  it('unboundKey: the control presses alt+l on macOS alone — on Linux it runs Toggle Find In Selection — and a key it binds fails the control', () => {
+    // [executed 2026-11-30, CI on ubuntu-latest, VS Code 1.148.0] "FAIL control: an unbound key is seen — alt+l runs
+    // toggleFindInSelection": free on macOS, bound on Linux. Windows and Linux press ctrl+shift+alt+x, chosen from VS Code's
+    // defaults and not yet measured there (the script says how it was chosen).
+    expect(probe.unboundKey('darwin')).toEqual(['alt', 'l']);
+    for (const platform of ['linux', 'win32']) {
+      expect(probe.unboundKey(platform)).toEqual(['ctrl', 'shift', 'alt', 'x']);
+    }
+    // The probe can press either and find VS Code's line for it: modifiers in VS Code's order, ctrl, shift, alt.
+    expect(probe.loggedKey(probe.unboundKey('darwin')).test('Received  keydown event - modifiers: [alt], code: KeyL, keyCode: 76')).toBe(true);
+    expect(probe.loggedKey(probe.unboundKey('linux')).test('Received  keydown event - modifiers: [ctrl,shift,alt], code: KeyX, keyCode: 88')).toBe(true);
+    // A control on a key of this extension's own chords would measure that key twice and the probe's sight of "nothing" not at all.
+    const { contributes } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { contributes: { keybindings: { key?: string; mac?: string }[] } };
+    // Compared with their parts sorted: a manifest may name the modifiers in any order.
+    const sorted = (parts: string[]) => [...parts].sort().join('+');
+    const firstKeys = contributes.keybindings.flatMap(({ key, mac }) => [key, mac]).filter((chord): chord is string => !!chord).map((chord) => sorted(chord.split(' ')[0].split('+')));
+    expect(firstKeys.length).toBeGreaterThan(0);
+    for (const platform of ['darwin', 'linux']) {
+      expect(firstKeys).not.toContain(sorted(probe.unboundKey(platform)));
+    }
+    // The control passes on a key VS Code resolved to nothing alone: one that runs a command, as alt+l did on Linux, or that
+    // starts a chord fails it.
+    expect(probe.unboundSeen({ chord: false, command: null })).toBe(true);
+    expect(probe.unboundSeen({ chord: false, command: 'editor.action.toggleFindInSelection' })).toBe(false);
+    expect(probe.unboundSeen({ chord: true, command: null })).toBe(false);
   });
 
   it('resolution: knows no command from the summary of a key alone, and names it once its own line is there', () => {

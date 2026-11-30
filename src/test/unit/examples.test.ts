@@ -4,7 +4,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { htmlToText } from '../../text/html';
 import { exampleCases } from '../../text/exampleCases';
 import { exampleInputs } from '../../text/runnable';
-import { graphqlResponse, questionListFixture, twoSumQuestion } from './fixtures';
+import { graphqlResponse, noWait, questionListFixture, twoSumQuestion } from './fixtures';
 // Captured from LeetCode and copied byte for byte into src/test/unit/responses/:
 //   live-examples-two-sum.json, live-examples-add-two-numbers.json, live-examples-binary-tree-maximum-path-sum.json, live-examples-lru-cache.json,
 //     live-examples-meeting-rooms.json (2026-11-30, HTTP 200): answers to this very query — `exampleTestcases` one string, an argument per line;
@@ -240,21 +240,22 @@ describe('fetchExamples', () => {
   });
 
   // Which message a kind carries is pinned by leetcodeApi.test.ts: here that a failed request of each kind comes out typed, with its cause
+  // A failure that may pass is tried three times (BACKLOG P1-7), a refusal once
   it.each([
-    ['a network failure', new Error('Network Error'), 'network'],
-    // No request sets a timeout today (P1-14): the OS's code is the one that can occur
-    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout'],
-    ['HTTP 429', httpError(429), 'rate-limited'],
+    ['a network failure', new Error('Network Error'), 'network', 3],
+    // What axios rejects with at a request's deadline (P1-14)
+    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout', 3],
+    ['HTTP 429', httpError(429), 'rate-limited', 3],
     // A server error is an outage
-    ['HTTP 503', httpError(503), 'blocked'],
-    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, dailyRefusedResponse), 'graphql'],
-  ])('rejects with a typed error for %s, keeps the request error as `cause` and asks for nothing more', async (_, rejection, kind) => {
+    ['HTTP 503', httpError(503), 'blocked', 3],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, dailyRefusedResponse), 'graphql', 1],
+  ])('rejects with a typed error for %s, keeps the request error as `cause` and asks for nothing more', async (_, rejection, kind, tries) => {
     const transport = vi.fn<Transport>().mockRejectedValue(rejection);
 
-    const fetching = new LeetCodeCrawler({ transport }).fetchExamples('two-sum');
+    const fetching = new LeetCodeCrawler({ transport, wait: noWait }).fetchExamples('two-sum');
     await expect(fetching).rejects.toBeInstanceOf(LeetCodeError);
     await expect(fetching).rejects.toMatchObject({ kind, cause: rejection });
-    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledTimes(tries);
   });
 
   it('asks LeetCode on every call: no answer of it is kept', async () => {

@@ -96,6 +96,12 @@ export const questionListFixture: RawQuestion[] = [
   { frontendQuestionId: '4', title: 'Median of Two Sorted Arrays', titleSlug: 'median-of-two-sorted-arrays', difficulty: 'Hard', paidOnly: false },
 ];
 
+/**
+ * The crawler's wait before a retry (BACKLOG P1-7), given to a crawler whose spec counts the tries of a failed request and not the
+ * time between them: it waits for nothing. That the waits are what they are is in leetcodeCrawler.network.test.ts, on fake timers.
+ */
+export const noWait = (): Promise<void> => Promise.resolve();
+
 /** Wraps a payload the way the axios response exposes it to the crawler. */
 export function graphqlResponse(payload: unknown): { data: { data: unknown } } {
   return { data: { data: payload } };

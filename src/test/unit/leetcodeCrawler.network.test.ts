@@ -1,9 +1,9 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LeetCodeError, Transport } from '../../leetcodeApi';
-import { cacheTtlMinutesOf, LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
+import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
+import { cacheTtlMinutesOf, LeetCodeCrawler, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
 import { LANGUAGES } from '../../text/languages';
-import { graphqlResponse, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
+import { graphqlResponse, noWait, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r07-details-paid-missing-ranges.json (HTTP 200)
@@ -316,7 +316,7 @@ describe('fetchProblem', () => {
   ])('rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind) => {
     post.mockRejectedValue(rejection);
 
-    const error = await rejectionOf(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum'));
+    const error = await rejectionOf(new LeetCodeCrawler({ wait: noWait }).fetchProblem(1, 'Two Sum', 'two-sum'));
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind });
@@ -494,21 +494,23 @@ describe('searchProblems', () => {
   // Which message a kind carries is pinned by leetcodeApi.test.ts. Here only the class matters:
   // a number search must reject as a typed error — the error of the list it could not take — and keep the request error as `cause`
   it.each([
-    ['a network failure', new Error('Network Error'), 'network'],
-    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout'],
-    ['HTTP 429', httpError(429), 'rate-limited'],
-    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked'],
-    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql'],
-  ])('a number search rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind) => {
+    ['a network failure', new Error('Network Error'), 'network', 3],
+    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout', 3],
+    ['HTTP 429', httpError(429), 'rate-limited', 3],
+    ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked', 1],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql', 1],
+  ])('a number search rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind, tries) => {
     post.mockRejectedValue(rejection);
 
-    const error = await rejectionOf(new LeetCodeCrawler().searchProblems('8', 10));
+    const error = await rejectionOf(new LeetCodeCrawler({ wait: noWait }).searchProblems('8', 10));
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind });
     expect(error.cause).toBe(rejection);
-    // The list's first page is the request that fails: no page after it is asked for
-    expect(post).toHaveBeenCalledTimes(1);
+    // The list's first page is the request that fails — tried three times when the failure may pass (BACKLOG P1-7), else
+    // once: no page after it is asked for
+    expect(post).toHaveBeenCalledTimes(tries);
+    expect(post.mock.calls.every((call) => (call[1] as { variables: { skip: number } }).variables.skip === 0)).toBe(true);
   });
 
   // The list is whole or there is none (BACKLOG P0-10c): a number search reports an unusable list as its own error, by the
@@ -656,7 +658,7 @@ describe('searchProblems', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     post.mockRejectedValue(new Error('Network Error'));
 
-    const error = await rejectionOf(new LeetCodeCrawler().searchProblems('Two Sum', 10));
+    const error = await rejectionOf(new LeetCodeCrawler({ wait: noWait }).searchProblems('Two Sum', 10));
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({
@@ -677,7 +679,7 @@ describe('searchProblems', () => {
   ])('rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind) => {
     post.mockRejectedValue(rejection);
 
-    const error = await rejectionOf(new LeetCodeCrawler().searchProblems('Two Sum', 10));
+    const error = await rejectionOf(new LeetCodeCrawler({ wait: noWait }).searchProblems('Two Sum', 10));
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind });
@@ -693,13 +695,14 @@ describe('searchProblems', () => {
     await expect(new LeetCodeCrawler().searchProblems('Two Sum', 10)).rejects.toMatchObject({ kind });
   });
 
-  // The list's first page is the one request that fails, so no page after it is asked for. Every search downloads the list when
-  // none is kept (BACKLOG P0-10d, P0-10e): by number, by title and in the form "number. title"
-  it.each(['1', 'Two Sum', '1. Two Sum'])('a "%s" query rejects as a typed error too, after one request', async (query) => {
+  // The list's first page is the one request that fails — three tries, as a network failure may pass (BACKLOG P1-7) —, so no
+  // page after it is asked for. Every search downloads the list when none is kept (BACKLOG P0-10d, P0-10e): by number, by title
+  // and in the form "number. title"
+  it.each(['1', 'Two Sum', '1. Two Sum'])('a "%s" query rejects as a typed error too, after three tries of the first page', async (query) => {
     post.mockRejectedValue(new Error('Network Error'));
 
-    await expect(new LeetCodeCrawler().searchProblems(query, 10)).rejects.toMatchObject({ kind: 'network' });
-    expect(post).toHaveBeenCalledTimes(1);
+    await expect(new LeetCodeCrawler({ wait: noWait }).searchProblems(query, 10)).rejects.toMatchObject({ kind: 'network' });
+    expect(post).toHaveBeenCalledTimes(3);
   });
 
   // BACKLOG P0-10d. The list has three pages; the second is rate-limited, so the third is never asked for — and it is the one
@@ -714,33 +717,35 @@ describe('searchProblems', () => {
       }
       return leetCode(query, variables);
     });
-    const crawler = new LeetCodeCrawler({ transport });
+    const crawler = new LeetCodeCrawler({ transport, wait: noWait });
 
     const error = await rejectionOf(crawler.searchProblems('21', 10));
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind: 'rate-limited' });
     expect(error.cause).toBe(rejection);
-    expect(skipsOf(transport)).toEqual([0, 100]);
+    // The second page is tried three times (BACKLOG P1-7)
+    expect(skipsOf(transport)).toEqual([0, 100, 100, 100]);
 
     // Nothing of the failed search is cached: the same search asks LeetCode again, from the first page on, and lists the
     // matches of every page — 21 from the first, 210 to 218 from the third
     failing = false;
     const results = await crawler.searchProblems('21', 10);
 
-    expect(skipsOf(transport)).toEqual([0, 100, 0, 100, 200]);
+    expect(skipsOf(transport)).toEqual([0, 100, 100, 100, 0, 100, 200]);
     expect(results.map(r => r.questionId)).toEqual(['21', '210', '211', '212', '213', '214', '215', '216', '217', '218']);
   });
 
   it('caches nothing from a failed search: the same query asks LeetCode again, and lists its matches once LeetCode answers', async () => {
-    const crawler = new LeetCodeCrawler();
-    post.mockRejectedValueOnce(new Error('Network Error'));
+    const crawler = new LeetCodeCrawler({ wait: noWait });
+    // Three failures: the search's request and its two retries (BACKLOG P1-7)
+    post.mockRejectedValueOnce(new Error('Network Error')).mockRejectedValueOnce(new Error('Network Error')).mockRejectedValueOnce(new Error('Network Error'));
     post.mockResolvedValue(questionListResponse(sumProblems));
 
     await expect(crawler.searchProblems('Two Sum', 10)).rejects.toBeInstanceOf(LeetCodeError);
     const results = await crawler.searchProblems('Two Sum', 10);
 
-    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenCalledTimes(4);
     // The list holds eight problems whose title contains "sum"; the search lists the four that contain "Two Sum"
     expect(results.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
   });
@@ -979,7 +984,7 @@ describe('fetchProblemList', () => {
   ])('rejects with a typed error for %s and keeps the request error as `cause`', async (_, rejection, kind) => {
     const transport = vi.fn<Transport>().mockRejectedValue(rejection);
 
-    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblemList());
+    const error = await rejectionOf(new LeetCodeCrawler({ transport, wait: noWait }).fetchProblemList());
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind });
@@ -1008,20 +1013,21 @@ describe('fetchProblemList', () => {
     });
     // With a store: a failed fetch must leave nothing there either (BACKLOG P0-10c)
     const { store, values } = fakeStore();
-    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+    const crawler = new LeetCodeCrawler({ transport, listStore: store, wait: noWait });
 
     const error = await rejectionOf(crawler.fetchProblemList());
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind: 'rate-limited' });
     expect(error.cause).toBe(rejection);
-    expect(skipsOf(transport)).toEqual([0, 100]);
+    // The failing page is tried three times (BACKLOG P1-7)
+    expect(skipsOf(transport)).toEqual([0, 100, 100, 100]);
     expect(values.size).toBe(0);
 
     failing = false;
     const problems = await crawler.fetchProblemList();
 
-    expect(skipsOf(transport)).toEqual([0, 100, 0, 100, 200]);
+    expect(skipsOf(transport)).toEqual([0, 100, 100, 100, 0, 100, 200]);
     expect(problems).toHaveLength(250);
     expect(problems[0].questionId).toBe('1');
     expect(problems[249].questionId).toBe('250');
@@ -1212,18 +1218,19 @@ describe('fetchProblemList', () => {
         return leetCode(query, variables);
       });
       const { store, values } = fakeStore();
-      const crawler = new LeetCodeCrawler({ transport, listStore: store });
+      const crawler = new LeetCodeCrawler({ transport, listStore: store, wait: noWait });
 
       const errors = await Promise.all([1, 2].map(() => rejectionOf(crawler.fetchProblemList())));
 
       expect(errors.map(error => (error as LeetCodeError).kind)).toEqual(['rate-limited', 'rate-limited']);
-      expect(transport).toHaveBeenCalledTimes(1);
+      // One fetch for both callers: its first page, tried three times (BACKLOG P1-7)
+      expect(transport).toHaveBeenCalledTimes(3);
       expect(values.size).toBe(0);
 
       failing = false;
       await crawler.fetchProblemList();
 
-      expect(transport).toHaveBeenCalledTimes(3);
+      expect(transport).toHaveBeenCalledTimes(5);
       expect(values.get(KEY)).toMatchObject({ fetchedAt: NOW });
     });
 
@@ -1238,7 +1245,7 @@ describe('fetchProblemList', () => {
       expect((before as { problems: unknown[] }).problems).toHaveLength(150);
 
       const failing = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
-      const error = await rejectionOf(new LeetCodeCrawler({ transport: failing, listStore: store }).fetchProblemList());
+      const error = await rejectionOf(new LeetCodeCrawler({ transport: failing, listStore: store, wait: noWait }).fetchProblemList());
 
       expect(error).toBeInstanceOf(LeetCodeError);
       expect(values.get(KEY)).toBe(before);
@@ -1253,7 +1260,7 @@ describe('fetchProblemList', () => {
       vi.setSystemTime(NOW + 2 * DAY);
       const offline = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
 
-      const error = await rejectionOf(new LeetCodeCrawler({ transport: offline, listStore: store }).searchProblems(query, 10));
+      const error = await rejectionOf(new LeetCodeCrawler({ transport: offline, listStore: store, wait: noWait }).searchProblems(query, 10));
 
       expect(error).toMatchObject({ kind: 'network' });
       // The old list is still in the store
@@ -1376,7 +1383,7 @@ describe('fetchProblemList', () => {
           return leetCode(query, variables);
         });
         const { store, values } = fakeStore();
-        const crawler = new LeetCodeCrawler(withStore ? { transport, listStore: store } : { transport });
+        const crawler = new LeetCodeCrawler(withStore ? { transport, listStore: store, wait: noWait } : { transport, wait: noWait });
         const kept = await crawler.fetchProblemList();
         const before = values.get(KEY);
         // Stated first, so that the line below compares the store's list to one
@@ -1390,10 +1397,11 @@ describe('fetchProblemList', () => {
         expect(error).toBeInstanceOf(LeetCodeError);
         expect(error).toMatchObject({ kind: 'rate-limited' });
         expect(error.cause).toBe(rejection);
-        // The first page was asked for again and the second failed. The list kept so far is served still, without a request
-        expect(skipsOf(transport)).toEqual([0, 100, 0, 100]);
+        // The first page was asked for again and the second failed, three times (BACKLOG P1-7). The list kept so far is served
+        // still, without a request
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 100, 100, 100]);
         expect(await crawler.fetchProblemList()).toEqual(kept);
-        expect(skipsOf(transport)).toEqual([0, 100, 0, 100]);
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 100, 100, 100]);
         expect(values.get(KEY)).toBe(before);
       });
 
@@ -1905,5 +1913,397 @@ describe('the setting leetcode.cacheTtlMinutes', () => {
     expect(fetched).not.toBe(first);
     expect(transport).toHaveBeenCalledTimes(2);
     expect(cacheTtlMinutes).toHaveBeenCalledTimes(2);
+  });
+});
+
+// BACKLOG P1-14. Every request has a deadline: the setting `leetcode.requestTimeoutSeconds` (15 by default), a reader given to the
+// crawler and asked at every request. A transport that has not answered by then is given up with what axios rejects with at its own
+// timeout, `ECONNABORTED` "timeout of Nms exceeded", reported as `timeout`. Read from VS Code's configuration, it is in
+// src/test/suite/extension.test.ts.
+describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
+  const SECOND = 1000;
+  const TIMEOUT = 'LeetCode did not answer in time. Try again.';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A transport that never answers, as over a connection that hangs. */
+  const hanging = () => vi.fn<Transport>(() => new Promise<never>(() => undefined));
+
+  /** Whether `promise` has settled, without waiting for it. */
+  async function settled(promise: Promise<unknown>): Promise<boolean> {
+    let done = false;
+    promise.then(() => { done = true; }, () => { done = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    return done;
+  }
+
+  it.each([
+    [5, 5],
+    [1, 1],
+    [2.5, 2.5],
+    [600, 600],
+    [0, 15],
+    [0.5, 15],
+    [601, 15],
+    [-1, 15],
+    [Number.NaN, 15],
+    [Number.POSITIVE_INFINITY, 15],
+    ['10', 15],
+    [true, 15],
+    [null, 15],
+    [undefined, 15],
+  ])('requestTimeoutSecondsOf(%s) is %s', (value, seconds) => {
+    expect(requestTimeoutSecondsOf(value)).toBe(seconds);
+  });
+
+  // Every method that asks LeetCode goes through the one request: each is given up at the deadline
+  it.each([
+    ['fetchProblem', (crawler: LeetCodeCrawler) => crawler.fetchProblem(1, 'Two Sum', 'two-sum')],
+    ['fetchDailyProblem', (crawler: LeetCodeCrawler) => crawler.fetchDailyProblem()],
+    ['searchProblems', (crawler: LeetCodeCrawler) => crawler.searchProblems('two')],
+    ['fetchProblemList', (crawler: LeetCodeCrawler) => crawler.fetchProblemList()],
+    ['refreshProblemList', (crawler: LeetCodeCrawler) => crawler.refreshProblemList()],
+    ['fetchHints', (crawler: LeetCodeCrawler) => crawler.fetchHints('two-sum')],
+    ['fetchExamples', (crawler: LeetCodeCrawler) => crawler.fetchExamples('two-sum')],
+  ])('%s: a transport that hangs is given up after 15 seconds by default, as a timeout', async (_name, call) => {
+    const transport = hanging();
+    // A timeout may pass, so each is tried again (BACKLOG P1-7): here at once, so that the deadlines alone count
+    const result = call(new LeetCodeCrawler({ transport, wait: noWait }));
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(15 * SECOND - 1);
+    expect(transport, 'not given up before 15 seconds').toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport, 'given up at 15 seconds, and tried again').toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(30 * SECOND - 1);
+    expect(await settled(result), 'the third try has its 15 seconds too').toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = await result.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind: 'timeout', message: TIMEOUT });
+    // What axios rejects with at its own timeout: the cause names the deadline
+    expect((error as LeetCodeError).cause).toMatchObject({ code: 'ECONNABORTED', message: 'timeout of 15000ms exceeded' });
+    expect(transport).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount(), 'no timer is left').toBe(0);
+  });
+
+  // The problem list is asked in pages (P0-10b): each page is one request with a deadline of its own, not one for the whole list
+  it('fetchProblemList: each page has its own deadline — two pages of 10 seconds each take 20 and are kept', async () => {
+    const listing = leetCodeListing(150);
+    const transport = vi.fn<Transport>((query, variables) => new Promise((resolve) => {
+      setTimeout(() => resolve(listing(query, variables)), 10 * SECOND);
+    }));
+    const result = new LeetCodeCrawler({ transport }).fetchProblemList();
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(20 * SECOND);
+
+    await expect(result).resolves.toHaveLength(150);
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the transport the deadline, in milliseconds', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: twoSumQuestion }).data);
+
+    await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+    await new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 3 }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000 }, { timeoutMs: 3000 }]);
+  });
+
+  // A retry (BACKLOG P1-7) is a request of its own: it takes the setting as it is when it is sent
+  it('reads the setting at every request: a change applies to the next one', async () => {
+    let seconds = 2;
+    const requestTimeoutSeconds = vi.fn(() => seconds);
+    const transport = hanging();
+    const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds, wait: noWait }).fetchHints('two-sum');
+    result.catch(() => undefined);
+    seconds = 7;
+
+    await vi.advanceTimersByTimeAsync(2 * SECOND);
+    await vi.advanceTimersByTimeAsync(7 * SECOND - 1);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }, { timeoutMs: 7000 }]);
+    expect(requestTimeoutSeconds).toHaveBeenCalledTimes(3);
+  });
+
+  it('an answer before the deadline is the answer, and its timer is cleared', async () => {
+    let answer: (body: unknown) => void = () => undefined;
+    const transport = vi.fn<Transport>(() => new Promise((resolve) => { answer = resolve; }));
+    const result = new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    await vi.advanceTimersByTimeAsync(15 * SECOND - 1);
+    answer(graphqlResponse({ question: twoSumQuestion }).data);
+    await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a failure before the deadline is that failure, not a timeout', async () => {
+    const transport = vi.fn<Transport>().mockRejectedValue(httpError(503));
+
+    await expect(new LeetCodeCrawler({ transport, wait: noWait }).fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'blocked' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // The default transport: axios is told the deadline and gives the request up itself — with this very rejection
+  it('through axios: the request carries the timeout, and axios\'s own rejection at it is a timeout', async () => {
+    post.mockRejectedValue(Object.assign(new Error('timeout of 15000ms exceeded'), { code: 'ECONNABORTED' }));
+
+    await expect(new LeetCodeCrawler({ wait: noWait }).fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'timeout', message: TIMEOUT });
+    // Each of the three tries (BACKLOG P1-7)
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(post.mock.calls.map((call) => call[2])).toEqual(Array(3).fill(expect.objectContaining({ timeout: 15000 })));
+  });
+});
+
+// BACKLOG P1-7. A request that failed for a cause that may pass — no connection, no answer in time, HTTP 429, a server error — is
+// sent again, twice at most, after a jittered backoff; a 429 waits what its `Retry-After` asks, up to 30 seconds. The pages of the
+// problem list share the two retries, so a failing LeetCode gets at most two requests more than the pages. On fake timers: the
+// crawler's own wait, a timer.
+describe('retries (BACKLOG P1-7)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** What axios rejects with for an HTTP 429, with the answer's headers as Node gives them: in lower case. */
+  function tooManyRequests(retryAfter?: string): Error {
+    const headers = retryAfter === undefined ? {} : { 'retry-after': retryAfter };
+    return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers } });
+  }
+
+  const answer = graphqlResponse({ question: twoSumQuestion }).data;
+
+  /** A transport that rejects with each of `failures` in turn, then answers Two Sum. */
+  function failingThenAnswering(...failures: unknown[]) {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    for (const failure of failures) {
+      transport.mockRejectedValueOnce(failure);
+    }
+    return transport;
+  }
+
+  it.each([
+    ['network', new LeetCodeError('network', 'n'), true],
+    ['timeout', new LeetCodeError('timeout', 't'), true],
+    ['rate-limited', new LeetCodeError('rate-limited', 'r'), true],
+    ['blocked by HTTP 503', new LeetCodeError('blocked', 'b', { cause: httpError(503) }), true],
+    ['blocked by HTTP 500', new LeetCodeError('blocked', 'b', { cause: httpError(500) }), true],
+    ['blocked by HTTP 404', new LeetCodeError('blocked', 'b', { cause: httpError(404) }), false],
+    ['blocked by the HTML page of HTTP 499', new LeetCodeError('blocked', 'b', { cause: httpError(499, csrfPage) }), false],
+    ['blocked by an answer of an unexpected shape', new LeetCodeError('blocked', 'b'), false],
+    ['graphql', new LeetCodeError('graphql', 'g', { cause: httpError(500) }), false],
+    ['not-found', new LeetCodeError('not-found', 'x'), false],
+    ['paid-only', new LeetCodeError('paid-only', 'x'), false],
+  ])('isTransient: %s is %s', (_name, error, transient) => {
+    expect(isTransient(error)).toBe(transient);
+  });
+
+  const NOW = Date.parse('2026-11-30T12:00:00Z');
+
+  it.each([
+    ['5', 5000],
+    [' 7 ', 7000],
+    ['0', 0],
+    [5, 5000],
+    ['Mon, 30 Nov 2026 12:00:10 GMT', 10000],
+    ['Mon, 30 Nov 2026 11:00:00 GMT', 0],
+    ['-1', undefined],
+    ['1.5', undefined],
+    ['soon', undefined],
+    // Whole seconds, however many: more than 30 is no retry (`retryDelayMs`)
+    ['2026', 2026000],
+    ['', undefined],
+    [undefined, undefined],
+    [null, undefined],
+  ])('retryAfterMsOf(%j) is %s', (value, ms) => {
+    expect(retryAfterMsOf(value, NOW)).toBe(ms);
+  });
+
+  it('retryDelayMs: a jittered backoff — half to all of 1 s before the first retry, of 2 s before the second', () => {
+    const network = new LeetCodeError('network', 'n');
+
+    expect(retryDelayMs(network, 0, () => 0, NOW)).toBe(500);
+    expect(retryDelayMs(network, 0, () => 0.5, NOW)).toBe(750);
+    expect(retryDelayMs(network, 0, () => 0.999, NOW)).toBeCloseTo(999.5);
+    expect(retryDelayMs(network, 1, () => 0, NOW)).toBe(1000);
+    expect(retryDelayMs(network, 1, () => 0.999, NOW)).toBeCloseTo(1999);
+    expect(retryDelayMs(new LeetCodeError('graphql', 'g'), 0, () => 0, NOW)).toBeUndefined();
+  });
+
+  it('retryDelayMs: a 429 waits what its Retry-After asks, whatever the jitter; longer than 30 s is no retry; none is the backoff', () => {
+    const limited = (retryAfter?: string) => transportError(tooManyRequests(retryAfter));
+
+    expect(retryDelayMs(limited('3'), 0, () => 0, NOW)).toBe(3000);
+    expect(retryDelayMs(limited('3'), 1, () => 0.9, NOW)).toBe(3000);
+    expect(retryDelayMs(limited('30'), 0, () => 0, NOW)).toBe(30000);
+    expect(retryDelayMs(limited('31'), 0, () => 0, NOW)).toBeUndefined();
+    expect(retryDelayMs(limited('Mon, 30 Nov 2026 12:00:04 GMT'), 0, () => 0, NOW)).toBe(4000);
+    expect(retryDelayMs(limited(), 0, () => 0, NOW)).toBe(500);
+    expect(retryDelayMs(limited('soon'), 0, () => 0, NOW)).toBe(500);
+    // An injected transport may name the header in another case
+    const capitalised = transportError(Object.assign(new Error('429'), { response: { status: 429, headers: { 'Retry-After': '2' } } }));
+    expect(retryDelayMs(capitalised, 0, () => 0, NOW)).toBe(2000);
+  });
+
+  it('a network failure is sent again after the jittered wait, not before, and the answer of the retry is the answer', async () => {
+    const transport = failingThenAnswering(new Error('Network Error'));
+    const result = new LeetCodeCrawler({ transport, random: () => 0.5 }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    await vi.advanceTimersByTimeAsync(749);
+    expect(transport).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport).toHaveBeenCalledTimes(2);
+    await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
+  });
+
+  it('twice at most: the second retry waits twice the first, and a third failure is the error, with no request after it', async () => {
+    const rejection = httpError(503);
+    const transport = vi.fn<Transport>().mockRejectedValue(rejection);
+    const result = new LeetCodeCrawler({ transport, random: () => 0 }).fetchHints('two-sum');
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(transport).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(transport).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport).toHaveBeenCalledTimes(3);
+
+    await expect(result).rejects.toMatchObject({ kind: 'blocked', cause: rejection });
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(transport).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the jitter is random\'s: another number, another wait', async () => {
+    const transport = failingThenAnswering(new Error('Network Error'));
+    const result = new LeetCodeCrawler({ transport, random: () => 0.2 }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    await vi.advanceTimersByTimeAsync(599);
+    expect(transport).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(transport).toHaveBeenCalledTimes(2);
+    await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
+  });
+
+  it('an HTTP 429 through axios waits the seconds of its Retry-After header, then asks again', async () => {
+    post.mockRejectedValueOnce(tooManyRequests('3')).mockResolvedValue(graphqlResponse({ question: twoSumQuestion }));
+    const result = new LeetCodeCrawler({ random: () => 0 }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(post).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(post).toHaveBeenCalledTimes(2);
+    await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
+  });
+
+  it('an HTTP 429 whose Retry-After asks for more than 30 seconds is reported at once, with no retry', async () => {
+    const rejection = tooManyRequests('60');
+    const transport = vi.fn<Transport>().mockRejectedValue(rejection);
+
+    await expect(new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
+      kind: 'rate-limited',
+      message: 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.',
+      cause: rejection,
+    });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['GraphQL `errors` with HTTP 400 (captured body)', httpError(400, graphqlErrorsResponse), 'graphql'],
+    ['HTTP 404', httpError(404), 'blocked'],
+    ['the HTML page of HTTP 499', httpError(499, csrfPage), 'blocked'],
+  ])('a refusal is not sent again: %s', async (_name, rejection, kind) => {
+    const transport = vi.fn<Transport>().mockRejectedValue(rejection);
+
+    await expect(new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind });
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  // As `transportError` is (leetcodeApi.test.ts): what the crawler rejects with is a LeetCodeError, whatever the transport rejected with
+  it('a 429 whose headers cannot be read is reported as it is, with no retry', async () => {
+    const rejection = { response: { status: 429, get headers(): never { throw new Error('unreadable'); } } };
+    const transport = vi.fn<Transport>().mockRejectedValue(rejection);
+
+    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum'));
+
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect((error as LeetCodeError).kind).toBe('rate-limited');
+    expect(error.cause).toBe(rejection);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it('an answer of an unexpected shape is not sent again', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(csrfPage);
+
+    await expect(new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'blocked' });
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it('each request has retries of its own: a second fetch after one that used both is retried too', async () => {
+    const transport = failingThenAnswering(new Error('Network Error'), new Error('Network Error'), new Error('Network Error'), new Error('Network Error'));
+    const crawler = new LeetCodeCrawler({ transport, random: () => 0, cacheTtlMinutes: () => 0 });
+
+    const first = crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    first.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(first).rejects.toMatchObject({ kind: 'network' });
+    const second = crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    await vi.advanceTimersByTimeAsync(500);
+
+    await expect(second).resolves.toMatchObject({ title: 'Two Sum' });
+    expect(transport).toHaveBeenCalledTimes(5);
+  });
+
+  // About 42 pages in a row (P0-10b; all answered in the live run of P2-47): retries for each would make a failing LeetCode
+  // three times as many requests. The pages share two, and a list that needs more fails, keeping nothing (P0-10c)
+  it('the pages of the problem list share two retries: the list costs at most two requests more than its pages', async () => {
+    const listing = leetCodeListing(450);
+    const tried = new Set<number>();
+    // Each of the five pages fails at its first try
+    const transport = vi.fn<Transport>(async (query, variables) => {
+      const { skip } = variables as { skip: number };
+      if (!tried.has(skip)) {
+        tried.add(skip);
+        throw new Error('Network Error');
+      }
+      return listing(query, variables);
+    });
+    const result = new LeetCodeCrawler({ transport, random: () => 0 }).fetchProblemList();
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(10 * 1000);
+
+    await expect(result).rejects.toMatchObject({ kind: 'network' });
+    expect(skipsOf(transport)).toEqual([0, 0, 100, 100, 200]);
+  });
+
+  it('a list whose pages need two retries in all is fetched whole', async () => {
+    const listing = leetCodeListing(450);
+    // The first request fails, and the fourth — the third page's first try — too
+    const transport = vi.fn<Transport>(listing)
+      .mockRejectedValueOnce(httpError(502))
+      .mockImplementationOnce(listing)
+      .mockImplementationOnce(listing)
+      .mockRejectedValueOnce(new Error('Network Error'));
+    const result = new LeetCodeCrawler({ transport, random: () => 0 }).fetchProblemList();
+
+    await vi.advanceTimersByTimeAsync(10 * 1000);
+
+    await expect(result).resolves.toHaveLength(450);
+    expect(skipsOf(transport)).toEqual([0, 0, 100, 200, 200, 300, 400]);
   });
 });

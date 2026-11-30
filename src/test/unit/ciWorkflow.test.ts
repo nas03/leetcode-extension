@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
- * runs the gate, the extension tests, the keybinding probe and the suite on the oldest VS Code, and that no job hangs or
- * calls an npm script that does not exist.
+ * runs the gate, the extension tests and the keybinding probe, and in a job of its own the suite on the oldest VS Code, and
+ * that no job hangs or calls an npm script that does not exist.
  */
 
 interface Step {
@@ -24,6 +24,10 @@ interface AnyJob {
 	uses?: string;
 	steps?: Step[];
 	'timeout-minutes'?: number;
+	needs?: string | string[];
+	if?: string;
+	'continue-on-error'?: boolean | string;
+	strategy?: unknown;
 }
 
 interface Job extends AnyJob {
@@ -47,7 +51,7 @@ interface AnyWorkflow {
 interface Workflow extends AnyWorkflow {
 	on: Record<string, unknown>;
 	concurrency: Concurrency;
-	jobs: Record<string, Job>;
+	jobs: { ci: Job; floor: AnyJob & { 'runs-on': string; steps: Step[] } };
 }
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
@@ -69,6 +73,9 @@ const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string
 const job = workflow.jobs.ci;
 const commands = job.steps.map((step) => step.run).filter((run): run is string => run !== undefined);
 const stepIndex = (predicate: (step: Step) => boolean | undefined): number => job.steps.findIndex(predicate);
+const floor = workflow.jobs.floor;
+const floorCommands = floor.steps.map((step) => step.run).filter((run): run is string => run !== undefined);
+const floorIndex = (predicate: (step: Step) => boolean | undefined): number => floor.steps.findIndex(predicate);
 
 /** The npm scripts the `run` steps of a job call. */
 const npmScripts = (job: AnyJob): string[] =>
@@ -147,20 +154,55 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		expect(step).not.toHaveProperty('if');
 	});
 
-	it('runs the suite on the oldest VS Code after the keybinding probe, and lets it fail the job', () => {
-		// `npm run test:ext:floor` downloads a second VS Code — the oldest `engines.vscode` admits, 1.74.0 — into .vscode-test as
-		// well, and runs the same suite on it: `npm run check` compiles against that version's API alone, and the step above runs
-		// the newest release. It runs after the other two: a failed step skips those after it, and a floor that does not pass on
-		// a runner must not hide what the extension tests and the probe found there. A script that does not exist fails the job
-		// when it reaches the step, on GitHub alone.
-		const probe = commands.indexOf('xvfb-run -a node scripts/test/keybinding.test.js');
-		const floor = commands.indexOf('xvfb-run -a npm run test:ext:floor');
-		expect(probe).toBeGreaterThan(-1);
-		expect(floor).toBeGreaterThan(probe);
-		// Either would let a broken floor through: a step that cannot fail the job, or that never runs.
-		const step = job.steps[stepIndex((candidate) => candidate.run === 'xvfb-run -a npm run test:ext:floor')];
+	it('runs the suite on the oldest VS Code in a job of its own, once per run, which no other job can skip', () => {
+		// `npm run test:ext:floor` downloads the oldest VS Code `engines.vscode` admits — 1.74.0 — and runs the same suite on it:
+		// `npm run check` compiles against that version's API alone, and the extension tests run the newest release. A job of its
+		// own (INFRA-9b, a human's decision): in the matrix job it ran once per Node version, although the suite runs on that VS
+		// Code's own Node either way, and a failed keybinding probe skipped it (the first CI run, 2026-11-30).
+		expect(commands).not.toContain('xvfb-run -a npm run test:ext:floor');
+		expect(floor['runs-on']).toBe('ubuntu-latest');
+		expect(floor).not.toHaveProperty('strategy');
+		const setup = floor.steps.find((step) => step.uses?.startsWith('actions/setup-node'));
+		expect(setup?.with?.['node-version']).toBe(22);
+		// Any of these would let a broken floor through or tie it to another job: one that waits for another job is skipped
+		// when that one fails; one that cannot fail the run, or never runs, measures nothing.
+		expect(floor).not.toHaveProperty('needs');
+		expect(floor).not.toHaveProperty('if');
+		expect(floor).not.toHaveProperty('continue-on-error');
+		const install = floorCommands.indexOf('npm ci');
+		const compile = floorCommands.indexOf('npm run compile');
+		const tests = floorCommands.indexOf('xvfb-run -a npm run test:ext:floor');
+		expect(install).toBeGreaterThan(-1);
+		expect(compile).toBeGreaterThan(install);
+		expect(tests).toBeGreaterThan(compile);
+		const step = floor.steps[floorIndex((candidate) => candidate.run === 'xvfb-run -a npm run test:ext:floor')];
 		expect(step).not.toHaveProperty('continue-on-error');
 		expect(step).not.toHaveProperty('if');
+		// VS Code needs a display: the step makes sure Xvfb is there before it.
+		expect(floorIndex((candidate) => candidate.run?.includes('command -v xvfb-run') === true)).toBeGreaterThan(-1);
+		expect(floorIndex((candidate) => candidate.run?.includes('command -v xvfb-run') === true)).toBeLessThan(floorIndex((candidate) => candidate === step));
+	});
+
+	it('caches the floor build under a key of its own, which neither job restores for the other', () => {
+		const cache = floor.steps[floorIndex((step) => step.uses?.startsWith('actions/cache'))];
+		const tests = floorIndex((step) => step.run === 'xvfb-run -a npm run test:ext:floor');
+		expect(floor.steps.indexOf(cache)).toBeGreaterThan(-1);
+		expect(floor.steps.indexOf(cache)).toBeLessThan(tests);
+		expect(cache.with?.path).toBe('.vscode-test');
+		expect(cache.with?.key).toContain('-${{ github.run_id }}');
+		// `restore-keys` restores the newest entry whose key starts with it: a prefix the other job's key starts with would
+		// restore that job's build — the newest release in the floor's job, or the floor's alone in the matrix jobs.
+		const ciCache = job.steps[stepIndex((candidate) => candidate.uses?.startsWith('actions/cache'))];
+		const prefix = (restore: string | undefined): string => (restore ?? '').trim();
+		expect(prefix(cache.with?.['restore-keys'])).not.toBe('');
+		expect(cache.with?.key?.startsWith(prefix(cache.with?.['restore-keys']))).toBe(true);
+		expect(cache.with?.key?.startsWith(prefix(ciCache.with?.['restore-keys']))).toBe(false);
+		expect(ciCache.with?.key?.startsWith(prefix(cache.with?.['restore-keys']))).toBe(false);
+	});
+
+	it('gives the floor job a limit of 30 minutes as well', () => {
+		// One download and one launch of VS Code; without the limit a hung download or launch costs six hours.
+		expect(floor['timeout-minutes']).toBe(30);
 	});
 
 	it('restores the VS Code build before the tests and saves a fresh snapshot after them', () => {
@@ -178,14 +220,15 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 
 	it('only calls npm scripts that exist in package.json', () => {
 		const called = npmScripts(job);
-		expect(called).toEqual(expect.arrayContaining(['check', 'test:ext', 'test:ext:floor']));
-		for (const script of called) {
+		expect(called).toEqual(expect.arrayContaining(['check', 'test:ext']));
+		expect(npmScripts(floor)).toEqual(expect.arrayContaining(['compile', 'test:ext:floor']));
+		for (const script of [...called, ...npmScripts(floor)]) {
 			expect(scripts, `npm run ${script}`).toHaveProperty(script);
 		}
 	});
 
 	it('gives up on a job after 30 minutes', () => {
-		// Several times what the job takes, the two VS Code downloads being its longest steps. Without the limit a hung
+		// Several times what the job takes, its VS Code download being its longest step. Without the limit a hung
 		// download or launch costs the six hours GitHub allows by default.
 		expect(job['timeout-minutes']).toBe(30);
 	});

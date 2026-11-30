@@ -1,6 +1,6 @@
 # CI for every push and pull request: the local gate (`npm run check`) plus the extension tests
-# inside a downloaded VS Code, the keybinding probe on that VS Code and the same tests again on the oldest
-# VS Code the extension declares, on Node 22 and 24.
+# inside a downloaded VS Code and the keybinding probe on that VS Code, on Node 22 and 24; in a job of its
+# own, the same tests again on the oldest VS Code the extension declares.
 # src/test/unit/ciWorkflow.test.ts parses this file, so it must stay valid YAML and only call npm scripts
 # that exist in package.json. It reads every workflow file for both, and for the timeout each job must declare.
 name: CI
@@ -26,8 +26,8 @@ jobs:
     name: Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     # GitHub cancels a job after 360 minutes by default; a hung VS Code download or launch must not
-    # take that long to fail. The job is expected to take a few minutes, the two VS Code downloads
-    # being its longest steps, so 30 leaves several times that for a slow runner.
+    # take that long to fail. The job is expected to take a few minutes, its VS Code download
+    # being its longest step, so 30 leaves several times that for a slow runner.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -44,10 +44,10 @@ jobs:
       - run: npm ci
 
       # `npm run test:ext` downloads VS Code (~370 MB) into .vscode-test/ on first use, always the
-      # newest stable release; the last step puts a second, older build there. The key is new for
-      # every run, so no existing entry skips the post-job save: a job that succeeded caches both
-      # builds; `restore-keys` first restores the previous run's snapshot. Both matrix jobs share
-      # the key: the second save is skipped with a warning.
+      # newest stable release. The key is new for every run, so no existing entry skips the post-job
+      # save: a job that succeeded caches its build; `restore-keys` first restores the previous run's
+      # snapshot. Both matrix jobs share the key: the second save is skipped with a warning. The floor
+      # job keeps its build under a key of its own.
       - name: Cache the downloaded VS Code build
         uses: actions/cache@v4
         with:
@@ -75,10 +75,40 @@ jobs:
       - name: Keybinding probe
         run: xvfb-run -a node scripts/test/keybinding.test.js
 
-      # The same suite on the oldest VS Code `engines.vscode` admits (`npm run test:ext:floor`: 1.74.0 today), a second
-      # download into .vscode-test. `npm run check` only compiles against that version's API, and "Extension tests" runs the
-      # newest release, so nothing else notices a suite that cannot load or does not pass on the floor (BACKLOG P2-5,
-      # INFRA-9a). It runs after the other two: a failed step skips those after it, and a floor that does not pass on a
-      # runner must not hide what the extension tests and the probe found there.
+  # The same suite on the oldest VS Code `engines.vscode` admits (`npm run test:ext:floor`: 1.74.0 today). `npm run check`
+  # only compiles against that version's API, and "Extension tests" runs the newest release, so nothing else notices a suite
+  # that cannot load or does not pass on the floor (BACKLOG P2-5, INFRA-9a). A job of its own (INFRA-9b, a human's decision):
+  # one download of that build per run, not one per Node version — the suite runs on that VS Code's own Node whatever
+  # launches it —, and no failed step of the other jobs, the keybinding probe's for one, skips it.
+  floor:
+    name: Extension tests on the floor
+    runs-on: ubuntu-latest
+    # One download and one launch of VS Code: the limit of the other jobs, which do more, is ample here too.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The floor's build (~118 MB for 1.74.0) under a key of its own: in the entry of the other jobs it would grow theirs,
+      # and a save of either would hold one build alone. The key is new for every run, as theirs is.
+      - name: Cache the downloaded VS Code build
+        uses: actions/cache@v4
+        with:
+          path: .vscode-test
+          key: vscode-test-floor-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          restore-keys: |
+            vscode-test-floor-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - run: npm run compile
+
+      - name: Ensure Xvfb
+        run: command -v xvfb-run > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb; }
+
       - name: Extension tests on the floor
         run: xvfb-run -a npm run test:ext:floor

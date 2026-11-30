@@ -10,6 +10,7 @@ import { refreshProblemList, RefreshListDeps } from '../../refreshList';
 import { globalState } from '../../extension';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { Transport } from '../../leetcodeApi';
+import { noWait } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 /** The key the crawler keeps the list under (src/leetcodeCrawler.ts). */
@@ -119,7 +120,7 @@ suite('LeetCode: Refresh Problem List', () => {
         assert.strictEqual(before?.problems.length, 150);
         const shown = nothingShown();
 
-        await refreshProblemList(new LeetCodeCrawler({ transport: async () => { throw new Error('Network Error'); }, listStore: store() }), recording(shown));
+        await refreshProblemList(new LeetCodeCrawler({ transport: async () => { throw new Error('Network Error'); }, listStore: store(), wait: noWait }), recording(shown));
 
         assert.deepStrictEqual(shown.errors, ['Error: Could not reach LeetCode (Network Error). Check your internet connection, then try again.']);
         assert.deepStrictEqual(shown.information, []);

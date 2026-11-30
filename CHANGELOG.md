@@ -34,6 +34,16 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   starter code alone. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `LeetCode: Fetch
   Problem`, by `LeetCode: Fetch Daily Problem` and by `LeetCode: New Problem File` — so a change applies to the next
   problem you fetch.
+- **Retries**: a request that fails for a cause that may pass — no connection, no answer in time, HTTP 429, a server error
+  (HTTP 5xx) — is sent again, twice at most, after a jittered wait of half a second to a second, then one to two seconds.
+  After an HTTP 429 the wait is what LeetCode's `Retry-After` asks, up to 30 seconds; a longer one is reported at once. A
+  refusal (GraphQL `errors`, another HTTP error, an answer of an unexpected shape) is reported at once, as before. The pages of
+  the list of all problems share two retries, so a failing LeetCode gets at most two requests more than the pages.
+- **Setting `leetcode.requestTimeoutSeconds`** (default `15`): every request to LeetCode now has a deadline. A request LeetCode
+  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time` — before, a connection
+  that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
+  take (`0`, a negative number, more than `600`, a string) counts as `15`. It is read at each request, and each page of the problem list has
+  its own deadline.
 - **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory
   before LeetCode is asked for it again — `0` asks every time. A value the setting does not take (a negative number, a string)
   counts as `5`. It is read each time a problem could be served from memory, so a change applies at once, to the problems
@@ -110,8 +120,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
   original error as `cause` (since "Fixed" below, `fetchProblem` throws typed errors instead).
 - Added continuous integration (`.github/workflows/ci.yml`): every push and pull request runs `npm ci`,
-  `npm run check`, the extension tests, the keybinding probe (`node scripts/test/keybinding.test.js`) and the extension tests
-  again on the oldest VS Code the extension declares (`npm run test:ext:floor`), on Node 22 and 24. A unit test checks the
+  `npm run check`, the extension tests and the keybinding probe (`node scripts/test/keybinding.test.js`) on Node 22 and 24,
+  and in a job of its own, on Node 22, the extension tests again on the oldest VS Code the extension declares
+  (`npm run test:ext:floor`). A unit test checks the
   workflow file, because GitHub Actions cannot be run locally.
 - Added `src/leetcodeApi.ts`, the HTTP seam for LeetCode's GraphQL API: an injectable transport and a typed
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,

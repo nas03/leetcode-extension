@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
-import { graphqlResponse, twoSumQuestion } from './fixtures';
+import { graphqlResponse, noWait, twoSumQuestion } from './fixtures';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r10-daily.json (HTTP 400): LeetCode's refusal of a query that asked for a field
 //   it does not serve on that query. Read here as what a refusal of `hints` would come back as.
@@ -81,21 +81,22 @@ describe('fetchHints', () => {
   });
 
   // Which message a kind carries is pinned by leetcodeApi.test.ts: here that a failed request of each kind comes out typed, with its cause
+  // A failure that may pass is tried three times (BACKLOG P1-7), a refusal once
   it.each([
-    ['a network failure', new Error('Network Error'), 'network'],
-    // No request sets a timeout today (P1-14): the OS's code is the one that can occur
-    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout'],
-    ['HTTP 429', httpError(429), 'rate-limited'],
+    ['a network failure', new Error('Network Error'), 'network', 3],
+    // What axios rejects with at a request's deadline (P1-14)
+    ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout', 3],
+    ['HTTP 429', httpError(429), 'rate-limited', 3],
     // A server error is an outage
-    ['HTTP 503', httpError(503), 'blocked'],
-    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, dailyRefusedResponse), 'graphql'],
-  ])('rejects with a typed error for %s, keeps the request error as `cause` and asks for nothing more', async (_, rejection, kind) => {
+    ['HTTP 503', httpError(503), 'blocked', 3],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, dailyRefusedResponse), 'graphql', 1],
+  ])('rejects with a typed error for %s, keeps the request error as `cause` and asks for nothing more', async (_, rejection, kind, tries) => {
     const transport = vi.fn<Transport>().mockRejectedValue(rejection);
 
-    const fetching = new LeetCodeCrawler({ transport }).fetchHints('two-sum');
+    const fetching = new LeetCodeCrawler({ transport, wait: noWait }).fetchHints('two-sum');
     await expect(fetching).rejects.toBeInstanceOf(LeetCodeError);
     await expect(fetching).rejects.toMatchObject({ kind, cause: rejection });
-    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledTimes(tries);
   });
 
   // Reading such an answer would crash, or show a hint that is not text

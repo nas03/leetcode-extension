@@ -1965,8 +1965,20 @@ need the setting, and the setting may not land without them. P1-5 is done in 5a,
 ### [ ] P1-6 · Favourites `S`
 **Done when:** star a problem from the QuickPick; favourites listed first; stored in `globalState`.
 
-### [ ] P1-7 · Retry/backoff and 429 handling `S`
+### [x] P1-7 · Retry/backoff and 429 handling `S`
 **Done when:** transient errors retry with jittered backoff (max 2); 429 honours `Retry-After`; tests with fake timers.
+**Done:** this commit — the crawler's one `request()` sends a failure that may pass again, twice at most: `isTransient`
+(`src/leetcodeApi.ts`: `network`, `timeout` — 408, `ECONNABORTED`, `ETIMEDOUT` —, `rate-limited`, and `blocked` from HTTP 5xx; not a
+refusal, GraphQL `errors` or an answer of an unexpected shape) and `retryDelayMs`: a 429's `Retry-After` (`retryAfterMsOf`: whole
+seconds or an IMF date) up to 30 s, a longer one no retry; else `1000 × 2^retry` ms times 0.5…1 from `random`. Each try has its own
+P1-14 deadline. A request has two retries of its own; the pages of the problem list share two, so a failing LeetCode gets at most
+pages + 2 requests — not 42 × 3. Constructor options `random` and `wait` (a timer by default); `noWait` in `fixtures.ts` for specs
+that count tries. 39 new unit specs on fake timers; the specs that pinned one request for a transient failure now pin three, refusals
+still one, and the suite's failing transports take `noWait`. No new kind or message. README paragraph (with the worst cases),
+CHANGELOG. Review (loop-reviewer): approve; fixed — a 429 whose headers throw on a second read made `request()` reject with a plain
+Error (`retryDelayMs` is guarded; spec), the README worst case of a rate-limited request. Size: 536 added / 101 deleted lines raw, this file's 44 of them —
+past rule 8's ~400 and the `S`: the ripple through existing specs (~100 lines) cannot land apart from the behaviour, so not split
+once built. `npm run check` exit 0 (1559 unit tests), `npm run test:ext` exit 0 on VS Code 1.148.0 (2026-11-30).
 
 <!-- P1-8 was split in place on 2026-11-30 into two slices of their own: 8a (the setting of the cache's minutes), then 8b (the -->
 <!-- status-bar item). The two share no code; together, with their specs and docs, past one iteration's ~400 lines. -->
@@ -3297,7 +3309,7 @@ bound to nothing without the extension, `cmd+d` still VS Code's, the L, D and N 
 QuickPick), `SKIP` for R, O, C and I; `all checks passed; 4 chord(s) not pressed to the end`. **Not verified:** what Keyboard Shortcuts shows
 for a command (it too reads `category: title`; not looked at). `npm run check` 1490/1490, `npm run test:ext` 163 passing. P1-13 is done in 13a/13b.
 
-### [ ] P1-14 · Request timeout `S`
+### [x] P1-14 · Request timeout `S`
 **Why:** [read] No request sets a timeout (the axios call in `src/leetcodeApi.ts`), so a hung connection leaves the
 "Fetching LeetCode problem…" notification — `cancellable: false` in `extension.ts` — spinning until the OS gives up. The
 `timeout` error kind of P0-4a is reachable only through OS-level timeouts.
@@ -3305,6 +3317,16 @@ for a command (it too reads `category: title`; not looked at). `npm run check` 1
 transport yields the typed `timeout` error; README documents the setting.
 **Notes:** from the review of P0-4a: with `timeout` set, axios 1.13.2 rejects with `ECONNABORTED` ("timeout of Nms
 exceeded"), which `transportError` already reports as `timeout` — use that real message in the test.
+**Done:** this commit — `sendWithTimeout` (`src/leetcodeApi.ts`) races each request against a timer that rejects as axios does at
+its own timeout (`ECONNABORTED` "timeout of Nms exceeded", reported as `timeout` by `transportError`, no new kind or message); the
+transport is told the deadline (`TransportOptions.timeoutMs`), which `axiosTransport` hands axios as `timeout`. The crawler's one
+`request()` takes it from a reader `requestTimeoutSeconds` given at construction and asked at every request; `requestTimeoutSecondsOf`
+takes a finite number of 1 to 600 as written, anything else as 15 (no value turns the deadline off). `src/extension.ts` reads the
+setting; package.json contributes it (default 15, 1…600); README row, sentence and Troubleshooting cause; each page of the problem
+list has its own deadline. Unit specs: a hanging transport for each of the seven methods that ask LeetCode (not before 15 s, at 15 s a
+`timeout` with axios's message as the cause, no timer left), a two-page list of 10 s a page, the reader read per request, the
+`axios.post` options. Review (loop-reviewer): approve; the per-page spec and the CHANGELOG's range were its should-fixes; P2-97 and
+P2-98 its follow-ups. `npm run check` exit 0, `npm run test:ext` exit 0 on VS Code 1.148.0 (2026-11-30).
 
 ---
 
@@ -3596,6 +3618,34 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-100 · `Retry-After` and the waits of a 429, after a live observation `S`
+**Why:** Found in the review of P1-7. No capture shows LeetCode sending `Retry-After` at all, nor how long its rate limit lasts. A
+429 without the header is retried after 0.5–1 s and 1–2 s — likely too soon against a real limit, and it spends the problem list's
+two shared retries at once. `retryAfterMsOf` reads whole seconds and the IMF date alone: the obsolete RFC 850 and asctime dates,
+which RFC 9110 says a recipient must accept, fall back to the backoff, and `Date.parse` after the `Xxx, ` gate is lenient. A 503 that
+carries `Retry-After` is not read either.
+**Done when:** a human has seen what LeetCode sends with a 429 (headers, how long it lasts); the waits follow it — a floor for a 429
+without the header, the other date forms, a 503's header — each with a spec on fake timers.
+
+### [ ] P2-98 · The first list download of a day can take ten minutes to fail `S`
+**Why:** Found in the review of P1-14. The problem list is about 42 requests in a row (P0-10b, P2-47), and each now has a deadline of
+`leetcode.requestTimeoutSeconds` (15 s by default) of its own. A LeetCode that answers each page just inside it, or hangs on the last,
+keeps a search's or a refresh's wait going for up to 42 × 15 s, about ten minutes, behind a progress that cannot be cancelled.
+**Done when:** a decision (needs human): a deadline for the whole list download, a cancellable progress, or neither; built with a spec
+on fake timers.
+**Notes:** since P1-7 the list's pages share two retries, each a try with its own deadline after a wait of up to 2 s, or up to 30 s
+for a 429's `Retry-After`: up to about 44 × 15 s plus a minute more in the worst case.
+
+### [ ] P2-97 · A request given up at its deadline is not aborted `S`
+**Why:** Found in the review of P1-14. `sendWithTimeout` (`src/leetcodeApi.ts`) stops waiting at the deadline, but the axios request
+it raced goes on: its socket and any download of its answer carry on in the background until axios's own `timeout` fires — which
+in Node's http adapter counts from the request's start [not measured], and does not cut a slow answer that has started arriving [not
+measured]. Nothing reads that answer.
+**Done when:** the transport is given an `AbortSignal` (through `TransportOptions`), `axiosTransport` hands it to axios, and the
+deadline aborts it; a spec shows the signal aborted at the deadline and not before.
+**Notes:** since P1-7 a request given up at its deadline is tried again: up to three hung requests of one call can be in flight at
+once (it was one).
 
 ### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
 **Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip
@@ -4151,6 +4201,13 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 ## Inbox — lane infra
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
+
+### [ ] INFRA-52 · The probe's Windows control key, ctrl+shift+alt+x, may be AltGr on some layouts `S`
+**Why:** Review of INFRA-9b. The control "an unbound key is seen" presses `ctrl+shift+alt+x` on Windows and Linux, chosen from
+VS Code's defaults and measured on neither. On Windows, Ctrl+Alt is AltGr on several keyboard layouts, so the key could type a
+character instead of reaching VS Code's keybinding resolution; CI runs on Linux alone, so nothing measures it there.
+**Done when:** the probe has run on Windows (by a human) and its control line is recorded here, or the Windows key is changed to
+one without Ctrl+Alt and pinned in `src/test/unit/keybindingProbe.test.ts`.
 
 ### [ ] INFRA-50 · Four chords of P1-13a are pressed to their first key only `S`
 **Why:** The review of P1-13a. The probe's `SHOWN` names what three commands show; the chords of `leetcode.refreshProblemList`,
@@ -5113,9 +5170,12 @@ alone, two lines below it.
 Size: 146 raw lines, these two among them — 83 in this file (this record, INFRA-9b, INFRA-38, P2-79 and a sentence of INFRA-12), 63
 the workflow, its spec and the three documents; an `S` is 100 by rule 8's count.
 
-### [ ] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided `S`
+### [x] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided `S`
+**Done (2026-11-30, CI run 46397000907 on `autonomy` @ e165ef6, read by the integrator at the human's push):** all three jobs green. Job "Extension tests on the floor" (`ubuntu-latest`, Node 22): `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing`. Node 22 and Node 24: `Extension tests on VS Code 1.148.0 (v24.22.1).`, `163 passing`; keybinding probe `PASS  control: an unbound key is seen — ctrl+shift+alt+x is bound to nothing` and `all checks passed; 4 chord(s) not pressed to the end`. Annotation on every job: actions/cache@v4, actions/checkout@v4 and actions/setup-node@v4 target the deprecated Node.js 20 and are forced onto Node.js 24 (Dependabot, P2-6, watches the actions).
 **Decision (human, 2026-11-30):** the floor suite gets a job of its own in `.github/workflows/ci.yml` (one run per push, not one per Node version, and not skipped when the keybinding probe fails); the workflow's spec follows.
 **CI, read 2026-11-30 (run 46393184545 on `autonomy` @ ef018dd, `ubuntu-latest`, Node 22 and 24):** `npm ci`, `npm run check` and the extension tests passed in both jobs. The keybinding probe failed one check in both — `FAIL control: an unbound key is seen — alt+l runs toggleFindInSelection`: `alt+l` is free on macOS only (`scripts/test/keybinding.test.js`, the `unbound` control). Every other probe line passed on Linux, among them `ctrl+alt+j` bound to nothing in the editor and its four states, `ctrl+d` still Add Selection To Next Find Match with the extension, and `ctrl+alt+j ctrl+l runs leetcode.fetchProblem — the probe sees its QuickPick`: the first measurement of the Windows/Linux chord. "Extension tests on the floor" was skipped after that failure, so the floor's Linux result is still unrecorded.
+**Done (the two changes, this commit, 2026-11-30):** (1) the probe's control "an unbound key is seen" presses `unboundKey(process.platform)` (`scripts/test/keybinding.test.js`): `alt+l` on macOS, as before, and `ctrl+shift+alt+x` on Windows and Linux — chosen from the defaults, not yet measured on Linux or Windows. Source [read 2026-11-30]: VS Code 1.148.0's and 1.74.0's own `workbench.desktop.main.js` (the macOS builds in `.vscode-test/`, which carry every platform's `linux`/`win` overrides): no `primary` or `secondary` keybinding, override or chord start decodes to it — its code, 3638 (CtrlCmd 2048 + Shift 1024 + Alt 512 + KeyX 54), occurs nowhere in the file — and no `key`/`linux`/`win` of a built-in extension names it; the same scan finds `alt+l` bound and `ctrl+alt+j` free, as the CI run measured them. The check is `unboundSeen` (no command, no chord), unchanged, so a default that binds the key still fails the control. `src/test/unit/keybindingProbe.test.ts` pins the per-platform key, that the probe can press and read it, that it is the first key of none of the manifest's chords, and that `unboundSeen` fails a command and a chord start. (2) The human's decision: "Extension tests on the floor" is the job `floor` of `.github/workflows/ci.yml` — `ubuntu-latest`, Node 22, `npm ci`, the `.vscode-test/` cache under a key of its own (`vscode-test-floor-…`, which neither job's `restore-keys` matches for the other), `npm run compile`, Xvfb, `xvfb-run -a npm run test:ext:floor`, `timeout-minutes: 30`, no `needs`/`if`/`continue-on-error`; the matrix jobs no longer run it. `src/test/unit/ciWorkflow.test.ts` holds that shape; CLAUDE.md, README and CHANGELOG say so.
+**Still open:** the floor's Linux result and the new control key's: both are read on the next CI run, by a human (the loop cannot read runs).
 **Why:** INFRA-9's fourth clause, "the Linux result is recorded here", and the reason of its step: the floor run had passed on macOS
 arm64 only. GitHub Actions run on GitHub alone, and the loop can neither push nor read a run (rule 1).
 **Done when:** a human has read the step "Extension tests on the floor" of a CI run on `ubuntu-latest` and recorded here what it

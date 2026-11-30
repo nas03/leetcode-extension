@@ -3,22 +3,46 @@ import axios from 'axios';
 /** LeetCode's public GraphQL endpoint: every request is one unauthenticated JSON POST. */
 export const GRAPHQL_URL = 'https://leetcode.com/graphql/';
 
+/** What the caller asks of one request: `timeoutMs`, the milliseconds after which it is given up (BACKLOG P1-14). */
+export interface TransportOptions {
+	timeoutMs?: number;
+}
+
 /**
  * Sends one GraphQL request and resolves with the parsed response body; rejects when the
  * request fails. `transportError` and `responseData` turn both into typed errors.
  */
-export type Transport = (query: string, variables: Record<string, unknown>) => Promise<unknown>;
+export type Transport = (query: string, variables: Record<string, unknown>, options?: TransportOptions) => Promise<unknown>;
 
-/** The default transport. */
-export const axiosTransport: Transport = async (query, variables) => {
+/** The default transport. With `timeoutMs`, axios gives the request up after that long (`ECONNABORTED`). */
+export const axiosTransport: Transport = async (query, variables, options) => {
 	const response = await axios.post(GRAPHQL_URL, { query, variables }, {
 		headers: {
 			'Content-Type': 'application/json',
 			'User-Agent': 'Mozilla/5.0'
-		}
+		},
+		...(options?.timeoutMs === undefined ? {} : { timeout: options.timeoutMs })
 	});
 	return response.data;
 };
+
+/**
+ * Sends one request through `transport` with a deadline of `timeoutMs` (BACKLOG P1-14). The transport is told the deadline
+ * (axios gives the request up at it); a transport that has not settled by then — one that ignores it — is given up all the
+ * same: the request rejects with what axios rejects with at its own timeout, `ECONNABORTED` "timeout of Nms exceeded",
+ * which `transportError` reports as `timeout`. The timer is cleared as soon as the transport settles.
+ */
+export function sendWithTimeout(transport: Transport, query: string, variables: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => {
+			reject(Object.assign(new Error(`timeout of ${timeoutMs}ms exceeded`), { code: 'ECONNABORTED' }));
+		}, timeoutMs);
+	});
+	// A transport that throws instead of returning a promise rejects too, as an async call would
+	const sent = (async () => transport(query, variables, { timeoutMs }))();
+	return Promise.race([sent, deadline]).finally(() => clearTimeout(timer));
+}
 
 /** What went wrong, so callers can branch without matching on message text. */
 export type LeetCodeErrorKind =
@@ -234,4 +258,96 @@ export function transportError(error: unknown): LeetCodeError {
 		// A rejection that cannot even be read (an object whose getter throws) is reported like one without a detail
 		return networkError(error, '');
 	}
+}
+
+/** How many times a request that failed for a passing cause is sent again, at most (BACKLOG P1-7): three tries in all. */
+export const MAX_RETRIES = 2;
+
+/** The wait before the first retry is half of this to all of it, before the second twice that (BACKLOG P1-7). */
+export const BACKOFF_BASE_MS = 1000;
+
+/**
+ * The longest `Retry-After` a retry waits for (BACKLOG P1-7). LeetCode asking for a longer wait is reported at once as
+ * `rate-limited` ("Wait a minute, then try again"): the progress a command shows cannot be cancelled.
+ */
+export const MAX_RETRY_AFTER_MS = 30_000;
+
+/** The HTTP status of the rejection a LeetCodeError was made from, when it had one. */
+function statusOf(cause: unknown): number | undefined {
+	const response = isRecord(cause) && isRecord(cause.response) ? cause.response : undefined;
+	const status = response?.status;
+	return typeof status === 'number' && Number.isFinite(status) ? status : undefined;
+}
+
+/**
+ * The milliseconds a `Retry-After` header asks for, read at `now`: a whole number of seconds, or an HTTP date (a date
+ * gone by is 0). Anything else — no header, a negative number, a fraction, a word — is undefined.
+ */
+export function retryAfterMsOf(value: unknown, now: number): number | undefined {
+	const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : undefined;
+	if (text === undefined || text === '') {
+		return undefined;
+	}
+	if (/^\d+$/.test(text)) {
+		return Number(text) * 1000;
+	}
+	// An HTTP date names a weekday and a time zone: no bare number or word passes Date.parse with both
+	if (!/^[A-Za-z]{3}, /.test(text)) {
+		return undefined;
+	}
+	const date = Date.parse(text);
+	return Number.isNaN(date) ? undefined : Math.max(0, date - now);
+}
+
+/** The `Retry-After` header of the answer a LeetCodeError was made from, by any case of its name (axios gives it in lower case). */
+function retryAfterHeader(cause: unknown): unknown {
+	const response = isRecord(cause) && isRecord(cause.response) ? cause.response : undefined;
+	const headers = response !== undefined && isRecord(response.headers) ? response.headers : undefined;
+	if (headers === undefined) {
+		return undefined;
+	}
+	const name = Object.keys(headers).find((key) => key.toLowerCase() === 'retry-after');
+	return name === undefined ? undefined : headers[name];
+}
+
+/**
+ * Whether a request that failed with `error` may succeed when sent again (BACKLOG P1-7): LeetCode could not be reached
+ * (`network`), did not answer in time (`timeout`), is rate-limiting (`rate-limited`), or had a server error (HTTP 5xx).
+ * An answer about the query — a refusal, GraphQL `errors`, data of an unexpected shape — is sent again to no purpose.
+ */
+export function isTransient(error: LeetCodeError): boolean {
+	if (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'rate-limited') {
+		return true;
+	}
+	const status = statusOf(error.cause);
+	return error.kind === 'blocked' && status !== undefined && status >= 500;
+}
+
+/**
+ * The milliseconds to wait before `retry` (0 for the first retry, 1 for the second) of a request that failed with
+ * `error`, or undefined when it is not sent again: the error is not transient (`isTransient`), or LeetCode's `Retry-After`
+ * asks for longer than `MAX_RETRY_AFTER_MS`. A 429 with a `Retry-After` waits what it asks; every other transient failure
+ * waits a jittered backoff, `BACKOFF_BASE_MS × 2^retry` times a factor from 0.5 to 1 that `random` (0 to 1) picks.
+ */
+export function retryDelayMs(error: LeetCodeError, retry: number, random: () => number, now: number): number | undefined {
+	try {
+		return delayOf(error, retry, random, now);
+	} catch {
+		// A rejection that cannot be read twice (a getter that throws): reported as it was classified, not sent again, so that
+		// the caller's `catch` still ends up with the LeetCodeError
+		return undefined;
+	}
+}
+
+function delayOf(error: LeetCodeError, retry: number, random: () => number, now: number): number | undefined {
+	if (!isTransient(error)) {
+		return undefined;
+	}
+	if (error.kind === 'rate-limited') {
+		const asked = retryAfterMsOf(retryAfterHeader(error.cause), now);
+		if (asked !== undefined) {
+			return asked <= MAX_RETRY_AFTER_MS ? asked : undefined;
+		}
+	}
+	return BACKOFF_BASE_MS * 2 ** retry * (0.5 + random() / 2);
 }

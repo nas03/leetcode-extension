@@ -1,6 +1,6 @@
 import axios from 'axios';
-import { describe, expect, it, vi } from 'vitest';
-import { axiosTransport, LeetCodeError, LeetCodeErrorKind, responseData, transportError } from '../../leetcodeApi';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axiosTransport, LeetCodeError, LeetCodeErrorKind, responseData, sendWithTimeout, transportError } from '../../leetcodeApi';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 // handoff/repro/api-probe/responses/r10-daily.json — the body that came with HTTP 400 for an invalid query.
 import graphqlErrorsResponse from './responses/r10-daily.json';
@@ -44,6 +44,48 @@ describe('axiosTransport', () => {
 
     await expect(axiosTransport('query q { a }', {})).rejects.toBe(failure);
   });
+
+  // BACKLOG P1-14: axios gives the request up at the deadline itself, so the socket is not left open
+  it('hands a deadline to axios as its timeout', async () => {
+    post.mockResolvedValue({ data: {} });
+
+    await axiosTransport('query q { a }', {}, { timeoutMs: 15000 });
+
+    expect(post).toHaveBeenLastCalledWith(
+      'https://leetcode.com/graphql/',
+      { query: 'query q { a }', variables: {} },
+      { headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, timeout: 15000 },
+    );
+  });
+});
+
+// BACKLOG P1-14. The deadline itself, on fake timers; what the crawler does with it is in leetcodeCrawler.network.test.ts
+describe('sendWithTimeout', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('rejects at the deadline with what axios rejects with at its own timeout, which is a timeout', async () => {
+    const result = sendWithTimeout(() => new Promise(() => undefined), 'query q { a }', {}, 2000);
+    const caught = result.catch((error: unknown) => error);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    const error = await caught;
+
+    expect(error).toMatchObject({ code: 'ECONNABORTED', message: 'timeout of 2000ms exceeded' });
+    expect(transportError(error)).toMatchObject({ kind: 'timeout', message: 'LeetCode did not answer in time. Try again.' });
+  });
+
+  it('a transport that throws instead of returning a promise rejects with what it threw, and leaves no timer', async () => {
+    const failure = new Error('thrown');
+
+    await expect(sendWithTimeout(() => { throw failure; }, 'query q { a }', {}, 2000)).rejects.toBe(failure);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 describe('LeetCodeError', () => {
@@ -68,7 +110,7 @@ describe('transportError', () => {
   it.each([
     ['a network failure', new Error('Network Error'), 'network', 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.'],
     ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout', 'LeetCode did not answer in time. Try again.'],
-    // No request sets a timeout today (P1-14), so the OS's code is the one that can really occur.
+    // The OS's code, met when the connection times out before the request's own deadline (P1-14).
     ['an OS timeout', Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }), 'timeout', 'LeetCode did not answer in time. Try again.'],
     ['HTTP 429', httpError(429), 'rate-limited', 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.'],
     ['HTTP 429 with a GraphQL-shaped body', httpError(429, graphqlErrorsResponse), 'rate-limited', 'LeetCode is rate-limiting requests (HTTP 429). Wait a minute, then try again.'],

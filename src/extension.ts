@@ -6,7 +6,7 @@ import { registerRefreshProblemList } from './refreshList';
 import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
 import { registerShowHints } from './showHints';
 import { createFetchStatusBarItem } from './statusBar';
-import { cacheTtlMinutesOf, LeetCodeCrawler } from './leetcodeCrawler';
+import { cacheTtlMinutesOf, LeetCodeCrawler, requestTimeoutSecondsOf } from './leetcodeCrawler';
 
 /**
  * The setting `leetcode.keepExamples`: on, the examples of a problem stay in its description. The crawler every
@@ -49,6 +49,16 @@ export function cacheTtlMinutes(): number {
     return cacheTtlMinutesOf(vscode.workspace.getConfiguration('leetcode').get<unknown>('cacheTtlMinutes'));
 }
 
+/**
+ * The setting `leetcode.requestTimeoutSeconds` (BACKLOG P1-14): after how many seconds a request LeetCode has not answered is
+ * given up, and reported as "LeetCode did not answer in time". The crawler every command shares reads it here at every request,
+ * so that a changed setting applies to the next one.
+ */
+export function requestTimeoutSeconds(): number {
+    // A value the setting does not declare — 0, a negative number, a string — leaves the default (`requestTimeoutSecondsOf`)
+    return requestTimeoutSecondsOf(vscode.workspace.getConfiguration('leetcode').get<unknown>('requestTimeoutSeconds'));
+}
+
 // This extension's `globalState` as VS Code gave it to `activate`: where the one crawler keeps the problem list from
 // one activation to the next (BACKLOG P0-10c). Kept here because a test cannot be given a context — VS Code calls
 // `activate` for the extension and `run` for the suite (src/test/suite/problemList.test.ts) —, so the suite reads
@@ -76,7 +86,7 @@ export function activate(context: vscode.ExtensionContext) {
     // from its cache, and every search runs over the one problem list
     const listStore = context.globalState;
     globalStateOf = listStore;
-    const crawler = new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, cacheTtlMinutes, listStore });
+    const crawler = new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, cacheTtlMinutes, requestTimeoutSeconds, listStore });
     context.subscriptions.push(registerFetchProblem(crawler));
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));
