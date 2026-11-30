@@ -1,4 +1,4 @@
-import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, MAX_RETRIES, responseData, retryDelayMs, sendWithTimeout, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
 import { isPython, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './text/languages';
@@ -322,6 +322,21 @@ export function cacheTtlMinutesOf(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_CACHE_TTL_MINUTES;
 }
 
+/** The seconds a request is given before it is given up as a `timeout` when no other is set: the default of `leetcode.requestTimeoutSeconds`. */
+export const DEFAULT_REQUEST_TIMEOUT_SECONDS = 15;
+
+/** The most seconds `leetcode.requestTimeoutSeconds` takes: ten minutes, far inside what a timer can count. */
+export const MAX_REQUEST_TIMEOUT_SECONDS = 600;
+
+/**
+ * The seconds of the setting `leetcode.requestTimeoutSeconds` (BACKLOG P1-14) as `value` gives them: a finite number of 1 to 600
+ * is used as it is, anything else (0, a negative number, more than 600, a string, nothing) is the default. No value turns the
+ * deadline off.
+ */
+export function requestTimeoutSecondsOf(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= MAX_REQUEST_TIMEOUT_SECONDS ? value : DEFAULT_REQUEST_TIMEOUT_SECONDS;
+}
+
 /** No reader of `leetcode.keepExamples` given: the examples are removed, as they are by default. */
 const examplesRemoved = (): boolean => false;
 
@@ -343,6 +358,14 @@ function runnableStarter(content: string, code: string): string {
   return runnableCode(starter, sampleCalls(starter, exampleInputs(htmlToText(content, { keepExamples: true }))));
 }
 
+/** Resolves after `ms` milliseconds: the wait before a retry, on the timers a test can fake. */
+const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The retries a request may still make (BACKLOG P1-7): its own, or shared by the pages of the problem list. */
+interface RetryBudget {
+  retries: number;
+}
+
 export class LeetCodeCrawler {
   // Cache for problem details. A search has no cache: it runs over the problem list, which is kept for a day (below)
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
@@ -351,6 +374,12 @@ export class LeetCodeCrawler {
   /** The minutes a problem is served from the cache (the setting `leetcode.cacheTtlMinutes`), asked at every look at a cached one. */
   private readonly cacheTtlMinutes: () => number;
   private readonly transport: Transport;
+  /** The seconds a request is given before it is given up (the setting `leetcode.requestTimeoutSeconds`), asked at every request. */
+  private readonly requestTimeoutSeconds: () => number;
+  /** The jitter of a retry's wait, from 0 to 1 (`retryDelayMs`): `Math.random` unless a test gives its own. */
+  private readonly random: () => number;
+  /** Resolves after the milliseconds it is given: the wait before a retry. */
+  private readonly wait: (ms: number) => Promise<void>;
   private readonly keepExamples: () => boolean;
   private readonly showHeader: () => boolean;
   private readonly makeRunnable: () => boolean;
@@ -372,12 +401,19 @@ export class LeetCodeCrawler {
    * `cacheTtlMinutes` says for how many minutes a fetched problem is served from the cache (the setting
    * `leetcode.cacheTtlMinutes`; 0 serves none from it). It is asked each time a cached problem could be served, so that a
    * changed setting applies to the problems cached already, and must not throw.
+   * `requestTimeoutSeconds` says after how many seconds a request LeetCode has not answered is given up as a `timeout` (the
+   * setting `leetcode.requestTimeoutSeconds`, BACKLOG P1-14). It is asked at every request, and must not throw.
+   * `random` picks the jitter of the wait before a failed request is sent again (BACKLOG P1-7): a number from 0 to 1.
+   * `wait` is that wait: it resolves after the milliseconds it is given (a timer, unless a test gives its own).
    *
    * `listStore` keeps the problem list from one activation of the extension to the next; with none given, the
    * list lives in the crawler's memory for as long as the crawler does.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, cacheTtlMinutes = () => DEFAULT_CACHE_TTL_MINUTES, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; cacheTtlMinutes?: () => number; listStore?: ProblemListStore } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, cacheTtlMinutes = () => DEFAULT_CACHE_TTL_MINUTES, requestTimeoutSeconds = () => DEFAULT_REQUEST_TIMEOUT_SECONDS, random = Math.random, wait = waitFor, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; cacheTtlMinutes?: () => number; requestTimeoutSeconds?: () => number; random?: () => number; wait?: (ms: number) => Promise<void>; listStore?: ProblemListStore } = {}) {
     this.transport = transport;
+    this.random = random;
+    this.wait = wait;
+    this.requestTimeoutSeconds = requestTimeoutSeconds;
     this.keepExamples = keepExamples;
     this.showHeader = showHeader;
     this.makeRunnable = makeRunnable;
@@ -406,11 +442,22 @@ export class LeetCodeCrawler {
    * Send a GraphQL query and resolve with its `data` object. Rejects with a LeetCodeError for
    * every failure, so a failed request is never mistaken for a missing problem or an empty search.
    */
-  private async request<T extends object>(query: string, variables: Record<string, unknown>): Promise<T> {
-    try {
-      return responseData<T>(await this.transport(query, variables));
-    } catch (error) {
-      throw transportError(error);
+  private async request<T extends object>(query: string, variables: Record<string, unknown>, budget: RetryBudget = { retries: MAX_RETRIES }): Promise<T> {
+    // A failure that may pass is sent again (BACKLOG P1-7), while `budget` has retries left: each request has its own,
+    // and the pages of the problem list share one, so that a LeetCode that fails does not get about 42 × 3 requests
+    for (let retry = 0; ; retry++) {
+      try {
+        // The deadline is read at each try, so that a changed setting applies to the next one (BACKLOG P1-14)
+        return responseData<T>(await sendWithTimeout(this.transport, query, variables, this.requestTimeoutSeconds() * 1000));
+      } catch (error) {
+        const failure = transportError(error);
+        const delay = budget.retries > 0 ? retryDelayMs(failure, retry, this.random, Date.now()) : undefined;
+        if (delay === undefined) {
+          throw failure;
+        }
+        budget.retries--;
+        await this.wait(delay);
+      }
     }
   }
 
@@ -723,8 +770,10 @@ export class LeetCodeCrawler {
    */
   private async downloadProblemList(): Promise<ListedProblem[]> {
     const problems: ListedProblem[] = [];
+    // One budget of retries for all the pages (BACKLOG P1-7): the list costs at most `MAX_RETRIES` requests more than its pages
+    const budget: RetryBudget = { retries: MAX_RETRIES };
     for (let skip = 0; ; skip += PROBLEM_LIST_PAGE) {
-      const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit: PROBLEM_LIST_PAGE, skip, filters: {} });
+      const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit: PROBLEM_LIST_PAGE, skip, filters: {} }, budget);
       const { total, questions } = questionList(data);
       // Read here alone, and it is what ends the requests: a count of problems is a whole number, 0 or more
       if (!(typeof total === 'number' && Number.isInteger(total) && total >= 0)) {

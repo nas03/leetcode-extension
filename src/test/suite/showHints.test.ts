@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { HintsCrawler, showHints, ShowHintsDeps, showHintsCommand } from '../../showHints';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
-import { twoSumQuestion } from '../unit/fixtures';
+import { noWait, twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 
@@ -68,6 +68,8 @@ async function crawlerRememberingTwoSum(answer: unknown, asked: Asked[], progres
       }
       return { data: { question: Array.isArray(answer) ? { hints: answer } : answer } };
     },
+    // A failure that may pass is tried three times (BACKLOG P1-7): here without the waits between
+    wait: noWait,
   });
   await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
   // Stated, so that a spec that means to fall back on the remembered problem does not pass on a crawler without one

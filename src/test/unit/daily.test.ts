@@ -3,7 +3,7 @@ import { resolve } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
-import { graphqlResponse, twoSumQuestion } from './fixtures';
+import { graphqlResponse, noWait, twoSumQuestion } from './fixtures';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r07-details-paid-missing-ranges.json (HTTP 200)
 //   handoff/repro/api-probe/responses/r10-daily.json (HTTP 400)
@@ -156,20 +156,21 @@ describe('fetchDailyProblem', () => {
   });
 
   // Which message a kind carries is pinned by leetcodeApi.test.ts. Here only the class matters, and that a
-  // failed lookup asks for no problem
+  // failed lookup asks for no problem: a failure that may pass is tried three times (BACKLOG P1-7), a refusal once
   it.each([
-    ['a network failure', new Error('Network Error'), 'network'],
-    ['HTTP 429', httpError(429), 'rate-limited'],
-    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, dailyRefusedResponse), 'graphql'],
-  ])('rejects with a typed error for %s of the lookup, keeps the request error as `cause` and asks for no problem', async (_, rejection, kind) => {
+    ['a network failure', new Error('Network Error'), 'network', 3],
+    ['HTTP 429', httpError(429), 'rate-limited', 3],
+    ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, dailyRefusedResponse), 'graphql', 1],
+  ])('rejects with a typed error for %s of the lookup, keeps the request error as `cause` and asks for no problem', async (_, rejection, kind, tries) => {
     const transport = vi.fn<Transport>().mockRejectedValue(rejection);
 
-    const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchDailyProblem());
+    const error = await rejectionOf(new LeetCodeCrawler({ transport, wait: noWait }).fetchDailyProblem());
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({ kind });
     expect(error.cause).toBe(rejection);
-    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledTimes(tries);
+    expect(transport.mock.calls.every((call) => /activeDailyCodingChallengeQuestion/.test(call[0]))).toBe(true);
   });
 
   // Reading such an answer would crash, or fetch a problem called "undefined"

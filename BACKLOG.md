@@ -1965,8 +1965,20 @@ need the setting, and the setting may not land without them. P1-5 is done in 5a,
 ### [ ] P1-6 · Favourites `S`
 **Done when:** star a problem from the QuickPick; favourites listed first; stored in `globalState`.
 
-### [ ] P1-7 · Retry/backoff and 429 handling `S`
+### [x] P1-7 · Retry/backoff and 429 handling `S`
 **Done when:** transient errors retry with jittered backoff (max 2); 429 honours `Retry-After`; tests with fake timers.
+**Done:** this commit — the crawler's one `request()` sends a failure that may pass again, twice at most: `isTransient`
+(`src/leetcodeApi.ts`: `network`, `timeout` — 408, `ECONNABORTED`, `ETIMEDOUT` —, `rate-limited`, and `blocked` from HTTP 5xx; not a
+refusal, GraphQL `errors` or an answer of an unexpected shape) and `retryDelayMs`: a 429's `Retry-After` (`retryAfterMsOf`: whole
+seconds or an IMF date) up to 30 s, a longer one no retry; else `1000 × 2^retry` ms times 0.5…1 from `random`. Each try has its own
+P1-14 deadline. A request has two retries of its own; the pages of the problem list share two, so a failing LeetCode gets at most
+pages + 2 requests — not 42 × 3. Constructor options `random` and `wait` (a timer by default); `noWait` in `fixtures.ts` for specs
+that count tries. 39 new unit specs on fake timers; the specs that pinned one request for a transient failure now pin three, refusals
+still one, and the suite's failing transports take `noWait`. No new kind or message. README paragraph (with the worst cases),
+CHANGELOG. Review (loop-reviewer): approve; fixed — a 429 whose headers throw on a second read made `request()` reject with a plain
+Error (`retryDelayMs` is guarded; spec), the README worst case of a rate-limited request. Size: 536 added / 101 deleted lines raw, this file's 44 of them —
+past rule 8's ~400 and the `S`: the ripple through existing specs (~100 lines) cannot land apart from the behaviour, so not split
+once built. `npm run check` exit 0 (1559 unit tests), `npm run test:ext` exit 0 on VS Code 1.148.0 (2026-11-30).
 
 <!-- P1-8 was split in place on 2026-11-30 into two slices of their own: 8a (the setting of the cache's minutes), then 8b (the -->
 <!-- status-bar item). The two share no code; together, with their specs and docs, past one iteration's ~400 lines. -->
@@ -3262,7 +3274,7 @@ bound to nothing without the extension, `cmd+d` still VS Code's, the L, D and N 
 QuickPick), `SKIP` for R, O, C and I; `all checks passed; 4 chord(s) not pressed to the end`. **Not verified:** what Keyboard Shortcuts shows
 for a command (it too reads `category: title`; not looked at). `npm run check` 1490/1490, `npm run test:ext` 163 passing. P1-13 is done in 13a/13b.
 
-### [ ] P1-14 · Request timeout `S`
+### [x] P1-14 · Request timeout `S`
 **Why:** [read] No request sets a timeout (the axios call in `src/leetcodeApi.ts`), so a hung connection leaves the
 "Fetching LeetCode problem…" notification — `cancellable: false` in `extension.ts` — spinning until the OS gives up. The
 `timeout` error kind of P0-4a is reachable only through OS-level timeouts.
@@ -3270,6 +3282,16 @@ for a command (it too reads `category: title`; not looked at). `npm run check` 1
 transport yields the typed `timeout` error; README documents the setting.
 **Notes:** from the review of P0-4a: with `timeout` set, axios 1.13.2 rejects with `ECONNABORTED` ("timeout of Nms
 exceeded"), which `transportError` already reports as `timeout` — use that real message in the test.
+**Done:** this commit — `sendWithTimeout` (`src/leetcodeApi.ts`) races each request against a timer that rejects as axios does at
+its own timeout (`ECONNABORTED` "timeout of Nms exceeded", reported as `timeout` by `transportError`, no new kind or message); the
+transport is told the deadline (`TransportOptions.timeoutMs`), which `axiosTransport` hands axios as `timeout`. The crawler's one
+`request()` takes it from a reader `requestTimeoutSeconds` given at construction and asked at every request; `requestTimeoutSecondsOf`
+takes a finite number of 1 to 600 as written, anything else as 15 (no value turns the deadline off). `src/extension.ts` reads the
+setting; package.json contributes it (default 15, 1…600); README row, sentence and Troubleshooting cause; each page of the problem
+list has its own deadline. Unit specs: a hanging transport for each of the seven methods that ask LeetCode (not before 15 s, at 15 s a
+`timeout` with axios's message as the cause, no timer left), a two-page list of 10 s a page, the reader read per request, the
+`axios.post` options. Review (loop-reviewer): approve; the per-page spec and the CHANGELOG's range were its should-fixes; P2-97 and
+P2-98 its follow-ups. `npm run check` exit 0, `npm run test:ext` exit 0 on VS Code 1.148.0 (2026-11-30).
 
 ---
 
@@ -3561,6 +3583,34 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-100 · `Retry-After` and the waits of a 429, after a live observation `S`
+**Why:** Found in the review of P1-7. No capture shows LeetCode sending `Retry-After` at all, nor how long its rate limit lasts. A
+429 without the header is retried after 0.5–1 s and 1–2 s — likely too soon against a real limit, and it spends the problem list's
+two shared retries at once. `retryAfterMsOf` reads whole seconds and the IMF date alone: the obsolete RFC 850 and asctime dates,
+which RFC 9110 says a recipient must accept, fall back to the backoff, and `Date.parse` after the `Xxx, ` gate is lenient. A 503 that
+carries `Retry-After` is not read either.
+**Done when:** a human has seen what LeetCode sends with a 429 (headers, how long it lasts); the waits follow it — a floor for a 429
+without the header, the other date forms, a 503's header — each with a spec on fake timers.
+
+### [ ] P2-98 · The first list download of a day can take ten minutes to fail `S`
+**Why:** Found in the review of P1-14. The problem list is about 42 requests in a row (P0-10b, P2-47), and each now has a deadline of
+`leetcode.requestTimeoutSeconds` (15 s by default) of its own. A LeetCode that answers each page just inside it, or hangs on the last,
+keeps a search's or a refresh's wait going for up to 42 × 15 s, about ten minutes, behind a progress that cannot be cancelled.
+**Done when:** a decision (needs human): a deadline for the whole list download, a cancellable progress, or neither; built with a spec
+on fake timers.
+**Notes:** since P1-7 the list's pages share two retries, each a try with its own deadline after a wait of up to 2 s, or up to 30 s
+for a 429's `Retry-After`: up to about 44 × 15 s plus a minute more in the worst case.
+
+### [ ] P2-97 · A request given up at its deadline is not aborted `S`
+**Why:** Found in the review of P1-14. `sendWithTimeout` (`src/leetcodeApi.ts`) stops waiting at the deadline, but the axios request
+it raced goes on: its socket and any download of its answer carry on in the background until axios's own `timeout` fires — which
+in Node's http adapter counts from the request's start [not measured], and does not cut a slow answer that has started arriving [not
+measured]. Nothing reads that answer.
+**Done when:** the transport is given an `AbortSignal` (through `TransportOptions`), `axiosTransport` hands it to axios, and the
+deadline aborts it; a spec shows the signal aborted at the deadline and not before.
+**Notes:** since P1-7 a request given up at its deadline is tried again: up to three hung requests of one call can be in flight at
+once (it was one).
 
 ### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
 **Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip
