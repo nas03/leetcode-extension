@@ -47,6 +47,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
   found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
   was. No file needs to be open, and it has no default shortcut.
+- **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
+  LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
+  LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
+  fetched last since the extension was loaded; with neither, the command says so. Neither has a default shortcut.
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`
@@ -80,6 +84,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The crawler now remembers the problem `fetchProblem` last resolved with — one from its cache too — and hands it out
   through `lastFetchedProblem()`; `docstringUrl` (`src/text/python.ts`) reads the `URL:` line back from the header of a
   document's docstring. No command uses either yet (BACKLOG P1-10d). No change to the extension's behaviour.
+- The crawler can now fetch a problem's hints, `fetchHints(slug)`, in a request of their own that asks for `hints` alone and
+  keeps nothing. A failed request and an answer of an unexpected shape are reported as a `LeetCodeError`, as every request
+  reports them. No command uses it yet (BACKLOG P1-10f). No answer of LeetCode's to this query is captured under `src/test/`,
+  so the field is not verified against LeetCode (BACKLOG P2-73). No change to the extension's behaviour.
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and

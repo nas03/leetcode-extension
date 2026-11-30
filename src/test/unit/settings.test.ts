@@ -17,10 +17,12 @@ import { AUTO, LANGUAGES } from '../../text/languages';
  * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec below states the one literal that
  * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
  * configuration, in `src/test/suite/extension.test.ts`.
+ * Of the two commands that act on a problem's link (BACKLOG P1-10d), what the Command Palette runs: the contribution and
+ * the registration.
  */
 
 interface Manifest {
-  contributes: { configuration?: { title: string; properties: Record<string, unknown> } };
+  contributes: { commands: { command: string; title: string }[]; configuration?: { title: string; properties: Record<string, unknown> } };
 }
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
@@ -176,5 +178,22 @@ describe('the store of the problem list', () => {
     expect(source).toMatch(/^ {4}const listStore = context\.globalState;$/m);
     expect(source).toMatch(/^ {4}globalStateOf = listStore;$/m);
     expect(source).toMatch(/^ {4}return globalStateOf;$/m);
+  });
+});
+
+// BACKLOG P1-10d. The two commands that act on a problem's link. They run inside VS Code (src/test/suite/problemLink.test.ts), as
+// src/problemLink.ts imports `vscode`, which no unit spec loads. What a unit spec can hold is what the Command Palette runs:
+// the contribution and the registration, which VS Code ties together outside the extension — as for the refresh of the list
+// (src/test/unit/refreshList.test.ts).
+describe('the commands LeetCode: Open Problem in Browser and LeetCode: Copy Problem Link', () => {
+  // One row per command, so that a registration missing for one of the two alone is seen. The registrations are matched as
+  // statements, so that a commented-out line cannot stand in for them
+  it.each([
+    ['LeetCode: Open Problem in Browser', 'leetcode.openProblemInBrowser', 'registerOpenProblemInBrowser'],
+    ['LeetCode: Copy Problem Link', 'leetcode.copyProblemLink', 'registerCopyProblemLink'],
+  ])('package.json contributes %s under the id src/problemLink.ts registers, which the extension registers', (title, id, register) => {
+    expect(manifest.contributes.commands.find(entry => entry.title === title)).toEqual({ command: id, title });
+    expect(read('src/problemLink.ts')).toContain(`registerCommand('${id}', `);
+    expect(read('src/extension.ts')).toMatch(new RegExp(`^ {4}context\\.subscriptions\\.push\\(${register}\\(crawler\\)\\);$`, 'm'));
   });
 });

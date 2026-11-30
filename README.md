@@ -41,6 +41,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 | 🔄 **List Refreshed on Demand** | `LeetCode: Refresh Problem List` downloads LeetCode's problem list again, so that a problem published since the list was kept is found without waiting a day |
+| 🔗 **A Problem's Link, In Two Commands** | `LeetCode: Open Problem in Browser` opens the page of the problem in the active file on LeetCode, and `LeetCode: Copy Problem Link` puts the page's address on the clipboard. Neither asks LeetCode |
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`) and opens it. A file that exists already is opened, never overwritten |
 | 🏃 **A File That Runs** | A setting makes the Python3 starter code run as it is: a typing import above it, `pass` in every empty body under a one-line `def` or `class`, and a main block with a call of the method for each example (see [Settings](#settings)) |
 | 🌐 **Other Languages** | A setting, `leetcode.language`, has `Fetch LeetCode Problem` write the description in the comments of another language (Java, C++, Go, Kotlin, Swift, …) above the starter code LeetCode gives for it. By default the language of the file decides (see [Settings](#settings)) |
@@ -126,6 +127,16 @@ since the list was downloaded is not found until the list is a day old; run `Lee
 Command Palette to download the list again then and there (about 42 requests) and to be told how many problems it
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
 extension had is left as it was. No file needs to be open, and the command has no default shortcut.
+
+### Problem Link
+
+`LeetCode: Open Problem in Browser` opens a problem's page on LeetCode in your browser, and `LeetCode: Copy Problem Link`
+puts the page's address on the clipboard and says which address it copied. Neither asks LeetCode. The address is the
+`URL:` line of the docstring at the top of the active file — the docstring `Fetch LeetCode Problem`, `LeetCode: Fetch
+Daily Problem` and `LeetCode: New Problem File` write (see the demo below); a docstring that stands under imports is not
+read. When the active file gives none — `leetcode.showHeader` is off, another file is active, no file is open —, the
+address is that of the problem the extension fetched last since VS Code loaded it. With neither, the command says so
+(see "Troubleshooting"). Neither command has a default shortcut.
 
 ### Settings
 
@@ -301,6 +312,7 @@ leetcode-extension/
 │   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
+│   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name and the folder of a problem's own file; opens it or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
 │   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title
@@ -309,7 +321,7 @@ leetcode-extension/
 │   ├── text/html.ts            # LeetCode's HTML as plain text
 │   ├── text/languages.ts       # The languages a problem can be written in, each with the comments its description is written in, and how the setting and the editor choose one
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
-│   ├── text/python.ts          # The docstring, and the starter code with its class definitions uncommented
+│   ├── text/python.ts          # The docstring; docstringUrl, which reads the link of a problem back from it; the starter code with its class definitions uncommented
 │   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block and the calls
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
@@ -381,7 +393,7 @@ dependencies; a maintainer reviews and merges them.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, or a search fails with "Search error"</strong></summary>
+<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, or a search fails with "Search error"</strong></summary>
 
 The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
 with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
@@ -405,6 +417,10 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
+| `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
+| `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
+| `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
+| `Error: ` and then VS Code's message, from one of the two link commands | The browser could not be opened for the address, or the clipboard could not be written | Nothing was opened or copied. Try again |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |
 | `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
 | `Error: ` and then one of LeetCode's messages above | The problem could not be fetched, or — from `LeetCode: Refresh Problem List` — the problem list could not be fetched again: the list the extension had is left as it was. Nothing was written | See that message's row above |

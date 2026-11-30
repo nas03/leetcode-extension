@@ -105,6 +105,18 @@ export interface DailyChallengeData {
 	} | null;
 }
 
+/**
+ * `data` of the `questionHints` query, which asks a question for its `hints` alone (the crawler's `fetchHints`, BACKLOG P1-10e).
+ * No capture of an answer is under `src/test/` (P2-73): `hints` is written as a list of strings, and whether LeetCode sends
+ * null for a problem it lists no hints for is not known. `question` is null when LeetCode has no such problem, as with the
+ * problem query.
+ */
+export interface HintsData {
+	question: {
+		hints: string[];
+	} | null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }

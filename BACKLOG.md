@@ -2363,7 +2363,7 @@ crawler's hunks are its field block and `fetchProblem`, far from `searchProblems
 Size: raw 419 (399 added + 20 removed) — code 56 + 3, specs 239 + 1, CHANGELOG.md 3, CLAUDE.md 4 + 2, and this file 97 + 14: the split, this
 record, P2-51 and P2-52. Code and specs alone are 299; the whole is past the ~400 of rule 8 by this file's text.
 
-### [ ] P1-10d · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
+### [x] P1-10d · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
 **Why:** Fourth slice. From P1-10c a problem's link is found in the header of the active editor's docstring, else in the last
 problem the crawler resolved with: the browser and the clipboard are a command away.
 **Done when:**
@@ -2387,25 +2387,110 @@ the crawler remembers the last fetch to resolve, which need not be the last the 
 `lastFetchedProblem()` hands out the object its cache holds, as `fetchProblem` does, so the commands change nothing on it; and
 a docstring under `from __future__ import …` is one whose first line is not `r"""`.
 
-### [ ] P1-10e · `LeetCode: Show Hints` `M`
-**Why:** Last slice. LeetCode keeps a problem's hints behind a field no capture under `src/test/` holds, and a hint is a
-spoiler: none is asked for until the user wants one.
+**Done:** this commit. As the Done when names: `package.json` contributes `leetcode.openProblemInBrowser` and `leetcode.copyProblemLink`, and `activate` registers both with the one
+crawler. Both are in `src/problemLink.ts` — `openProblemInBrowser(crawler, deps)` and `copyProblemLink(crawler, deps)` —, each over one lookup, `docstringUrl` of the active
+editor's document and else the URL of `lastFetchedProblem()`; with neither, the message `No problem link found. …` and nothing asked of LeetCode (the commands take a
+`Pick<LeetCodeCrawler, 'lastFetchedProblem'>`). The URL goes to `vscode.env.openExternal`, or to `vscode.env.clipboard.writeText` and then `Problem link copied to the
+clipboard: <address>`. The editor, the open, the write and the two messages are injectable (`ProblemLinkDeps`). No default shortcut.
+Decisions: (1) Beyond the Done when: an open that resolves `false` is reported (`Could not open the link in a browser: <address>`), and a rejection of the open or of the
+write as `Error: <cause>` — a command that did nothing in silence was not accepted. (2) The "nothing found" message names its two conditions and remedies: with
+`leetcode.showHeader` off the file in front of the user is the problem's own and gives no link. (3) The copy's message shows the address, so that the user sees which
+problem's link was taken. (4) One module and one deps type for both commands; the suite states each spec for both, from one table.
+Specs: 2 in `settings.test.ts` (the contribution, the registration in the module and in `activate`); 1 line in `readme.test.ts`; 14 in
+`src/test/suite/problemLink.test.ts`, 7 per command: the file's link before the remembered problem; a docstring under imports; no file open; the editor given is read; no link
+at all; a `false` and rejections reported; registered. [executed 2026-11-30] `npm run check` exit 0 (854/854), `npm run test:ext` 79/79 on VS Code 1.148.0,
+`npm run test:ext:floor` 79/79 on 1.74.0 — the last two again after the review —, `npx vsce ls --no-dependencies`: 22 project files, no test file. Red first: the 2 unit specs
+on the old manifest; the suite's spec on the missing module. Mutants of `src/problemLink.ts`, each reverted, and run before the suite's recorders were folded into one function:
+the remembered problem first → 2; no fallback → 6; the editor given ignored → 2; nothing said with no link → 2; `openExternal`'s answer read the other way round → 3; the
+copy's message dropped → 2; its rejection uncaught → 1; `vscode.Uri.file` for `vscode.Uri.parse` → 2; an `undefined` link handed on does not compile (TS2345).
+Not run: VS Code's own `openExternal` and `clipboard.writeText`, which would open a page in the browser of the machine that runs the suite and write its clipboard — read from
+the typings of 1.74.0 (P2-69).
+**Review (loop-reviewer): APPROVE, no must-fix; its two should-fix findings are taken:** the size, stated below, and the spec of no link asserting both records, as its title
+says. It re-ran `npm run check`, `npm run test:ext` and `npx vsce ls --no-dependencies`. Follow-ups: P2-69, P2-70.
+Size: raw 438 (425 added + 13 removed) — code 121 (`src/problemLink.ts` 110, `package.json` 8, `src/extension.ts` 3), specs 237 (`problemLink.test.ts` 211,
+`settings.test.ts` 21, `readme.test.ts` 5), README.md 20, CHANGELOG.md 4, CLAUDE.md 12, and this file 44 (the record, P2-69, P2-70 and the checkbox). Sized on paper at about 330:
+past the ~300 its Notes set, and past the ~400 of rule 8 by this file's record and inbox items alone (395 without them). Not split once built: one lookup, one seam and one
+table of specs serve both commands, and the review found nothing that could come out without weakening the Done when.
+
+### [x] P1-10e · The crawler's `fetchHints(slug)` `S`
+**Why:** Fourth slice, cut from the command on 2026-11-30: on paper the command with what it needed came to about 400 changed lines in sixteen files,
+past the ~300 its Notes set. LeetCode keeps a problem's hints behind a field no capture under `src/test/` holds, and a hint is a spoiler: none is
+asked for until the user wants one. So the hints come in a request of their own, and this slice is that request. The command is P1-10f.
+**Done when:**
+- The crawler's `fetchHints(slug)` asks LeetCode in a request of its own — `question(titleSlug: $titleSlug) { hints }`, for that field alone — and
+  resolves with the hints, in LeetCode's order: `[]` for a problem LeetCode lists no hints for. Nothing is kept, and the problem
+  `lastFetchedProblem()` hands out is left as it was.
+- It rejects with a `LeetCodeError` and nothing else: of the kinds a request gets (network, timeout, rate-limited, blocked, graphql), with `blocked`
+  for hints that are not a list of strings — null included — and with `not-found` for an answer without the problem, as `fetchProblem` reports it.
+- Unit specs on an injected transport, in `src/test/unit/hints.test.ts`: the request (the field on a line of its own, the slug as `titleSlug`, no other
+  field); the order; the empty list; a failed request of each kind; each unexpected shape; the remembered problem; that one request is made and no
+  other.
+- Nothing uses it yet (P1-10f): no command, no message shown, the README untouched. `npm run check`, `npm run test:ext` and `npm run test:ext:floor`
+  exit 0; `npx vsce ls` unchanged; CHANGELOG "Development".
+**Notes:** No capture of an answer exists: the loop reads neither LeetCode (CLAUDE.md, rule 9) nor `handoff/repro/api-probe/` (P2-14), so the answer of
+the specs is written to the shape the Done when names (P2-73). If LeetCode refuses the field, the command of P1-10f reports that as `graphql`, with
+LeetCode's message, which names the unknown field. The query and its operation name, `questionHints`, are those of the clients that ask LeetCode for hints,
+as the one who wrote them remembers them [read from memory, not from a capture]. For the integrator: lane core's P1-1c (`3c4c698` on `autonomy-core`) edits `fetchProblem`, the
+constructor of the crawler and the first lines of the crawler's entry in the Layout of CLAUDE.md; `fetchHints` stands at the end of the class, below the problem list, and `HintsData`
+after `DailyChallengeData` (`src/leetcodeApi.ts`). One conflict is to be expected, at the first line of that entry, which both lanes change: keep both.
+
+**Done:** this commit. As the Done when names: `fetchHints(titleSlug)` (`src/leetcodeCrawler.ts`) sends
+`query questionHints($titleSlug: String!) { question(titleSlug: $titleSlug) { hints } }` and resolves with LeetCode's hints; `HintsData` (`src/leetcodeApi.ts`) is the answer's type.
+Decisions: (1) An answer without the problem is `not-found`, by the slug the request asked with — the kind and the words `fetchProblem` gives it — and not `blocked`: the former
+Done when named the kinds a request gets and `blocked` alone, and `question: null` is what LeetCode answers an unknown slug, not a shape the extension cannot read. (2) `hints: null`
+stays `blocked`, as the former Done when says ("not a list of strings"). If LeetCode sends null for a problem without hints, the command will report an answer of an unexpected shape —
+wrong, but loud, and naming the problem — where null read as none would say "no hints" of a Premium-only problem as well, in silence. No capture tells which LeetCode sends (P2-73).
+(3) Nothing is cached, as the lookup of the daily challenge is not (P2-32): one small request on every call.
+Specs, 17 new in `src/test/unit/hints.test.ts`, on an injected transport: 15 when the review came, and two after it — a failed request of the kinds `timeout` and `blocked` (a server
+error) —, for the Done when names five kinds and the table proved three. [executed] red first on the sources of HEAD: the 15, all of them, as the method did not exist. Mutants of
+`fetchHints`, each reverted (`git diff --stat` against the index empty after each batch): the field dropped from the query → 1; the slug not sent → 1; an answer without the problem read
+on → 2 (a `data` without `question`: a TypeError where a `blocked` error belongs; the `not-found` spec); null hints read as none → 1; the hints sorted → 1; an empty list refused → 1; the
+remembered problem forgotten → 0 at first, for its spec ran a failed request alone, whose throw comes before that line — the spec runs an answered request too now, and the mutant is red →
+1; the answer kept and served again → 1; a hint that is not a string let through → 1; an answer with no question object read on → 1 (a `data` without `question`); a failed request
+rethrown as a plain `Error` → 5, the table's five rows, the two new ones among them, run after the review.
+`npm run check` exit 0 (869/869 before the review, 871/871 after it), `npm run test:ext` 79/79 on VS Code 1.148.0 and `npm run test:ext:floor` 79/79 on 1.74.0 — both before the review and
+again after it —, `npx vsce ls --no-dependencies`: 19 files under `out/` and the five of the root, no test file, unchanged.
+**Not verified:** that LeetCode serves `hints` on `question(titleSlug:)`, and what it sends for a problem without hints and for a Premium-only one (P2-73, needs human). Nothing was run
+against LeetCode. A body is read as the JSON axios parses it to: a transport that resolves with a throwing getter makes `fetchHints` reject with a plain `Error`, and a list with a hole
+resolves with the hole — as it is for `fetchProblem` and `fetchDailyProblem` (P2-74).
+**Review (loop-reviewer): CHANGES_REQUIRED on two must-fix, both fixed, with no second pass.** Must-fix: (1) the inbox item was numbered P2-71, an id lane core had taken in the meantime
+(`3c4c698`): it is P2-73, here and in the four places that name it. (2) The Done when names five kinds a request gets and the table proved three: the two rows are added. Should-fix, taken:
+the note for the integrator named every overlap but the one line of CLAUDE.md that both lanes change; the count of `npx vsce ls` was wrong (22 and 4 for 19 and 5); the row labelled `no
+data` proves a `data` without `question`, and says so now; two facts in P1-10f's Notes said more than the probe measured (its Notes say which). It re-ran `npm run check` (869/869, before
+the two rows), `npm run test:ext` (79/79) and `npx vsce ls --no-dependencies`, and compared the hunks of both lanes with `git diff -U0`. Its follow-ups: P2-74; the README rows of the two
+messages stay owed to P1-10f, which nothing shows until then.
+Size: raw 314 (293 added + 21 removed) — code 44 + 1 (`src/leetcodeCrawler.ts` 32 + 1, `src/leetcodeApi.ts` 12), specs 147 (`src/test/unit/hints.test.ts`), CHANGELOG.md 4,
+CLAUDE.md 4 + 3, and this file 94 + 17: the split, this record, P1-10f, P2-73 and P2-74. `S` is the label the split gave; code and specs are past the ~100 CLAUDE.md gives an `S`.
+
+### [ ] P1-10f · `LeetCode: Show Hints` `M`
+**Why:** Last slice. From P1-10e the crawler fetches a problem's hints in a request of their own, and a hint is a spoiler: none is shown until the user asks
+for one, and the next only when they ask again.
 **Done when:**
 - `package.json` contributes `LeetCode: Show Hints`; `activate` registers it with the one crawler.
-- The crawler's `fetchHints(slug)` asks LeetCode in a request of its own (`question(titleSlug:) { hints }`), so that a
-  field LeetCode may not serve fails this command alone. It rejects with a `LeetCodeError`, of the kinds a request gets and
-  with `blocked` for hints that are not a list of strings.
-- The command finds the problem as the two commands of P1-10d do — the slug of the header's URL, else the last problem
-  fetched —, asks for the hints and reveals them one at a time, each after the user asks for the next; Escape ends it. A
-  problem without hints: a message says so.
-- Through a function seam with what it shows injectable; extension tests in `src/test/suite/` wait for no input; unit specs
-  for the crawler's request on an injected transport; `src/test/unit/settings.test.ts` pins the registration; README
-  (Usage, Troubleshooting) and CHANGELOG "Added".
-- What is unmeasured of VS Code's QuickPick is probed in a throwaway suite spec on both VS Code versions before the way a
-  hint is revealed is chosen.
-- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file. No default
-  shortcut (P1-13).
-**Notes:** Size on paper before building, and cut again if it passes ~300 changed lines.
+- The command finds the problem as the two commands of P1-10d do — the slug of the header's URL, else the last problem fetched —, asks for the hints
+  (`fetchHints`, P1-10e) and reveals them one at a time, each after the user asks for the next; Escape ends it. A problem without hints: a message says so.
+- Through a function seam with what it shows injectable; extension tests in `src/test/suite/` wait for no input; `src/test/unit/settings.test.ts` pins
+  the registration; README (Usage, Troubleshooting) and CHANGELOG "Added".
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file. No default shortcut (P1-13).
+**Notes:** The QuickPick was probed before the split, in a throwaway suite spec since removed [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both].
+(1) Enter on a row (`workbench.action.acceptSelectedQuickOpenItem`) fires `onDidAccept` with the row in `selectedItems` and does not hide the list: no `onDidHide`.
+(2) Rows replaced while the list is shown: it stays open, the focused row is the first of the new rows, and Enter accepts that one. (3) `workbench.action.quickOpenSelectNext`
+moves the focus to the next listed row. (4) Typed text that no row contains hides every row without `alwaysShow`, with `matchOnDescription` and `matchOnDetail` off and `matchOnLabel`
+off too — not a property the typings of 1.74.0 have: it was set through a cast, and whether the floor reads it is not known, as nothing changed on either — while two rows with
+`alwaysShow: true` stay listed and the focus walks from one to the other. Not measured: a row that contains the typed text, and whether it stays listed without `alwaysShow`.
+(5) `workbench.action.focusActiveEditorGroup` hides the list: `onDidHide` fires when the focus leaves it. `workbench.action.closeQuickOpen` hid it on 1.148.0, where it was shown; on the
+floor it was run after the list was hidden already, and the suite of the pick relies on it there. Escape itself was not pressed: `closeQuickOpen` is the command its default binding
+runs in a quick input [read from VS Code's keybindings as remembered, not measured here]. (6) `workbench.action.quickInputNext` is no command. (7) A modal information message with a
+button — `showInformationMessage(message, { modal: true }, 'Next hint')` — was ended by none of `workbench.action.closeMessages`, `workbench.action.closeNotification`,
+`workbench.action.closeAllNotifications`, `notifications.hideToasts` and `notifications.clearAll`: its thenable stayed unresolved, so a spec can neither drive nor end such a dialog.
+(8) Not measurable from the extension host, which has no page to read: how much of a long row the list shows. [read from VS Code's stylesheet as remembered, not measured here] A row
+is one line, cut off at the width of the list.
+Chosen from that, before building: the list is a QuickPick; each hint becomes rows of its text, at most about 50 characters each and each `alwaysShow: true`, so that a hint is read in
+full whatever the font — a fact for a human to see in a real VS Code —; the newest hint stands on top; Enter on any row reveals the next hint; Escape, and the focus leaving, end it. A
+modal message was the other way: (7) leaves it untested by any spec, and it blocks the editor while a hint is read. The pure part — the rows a hint becomes, and the slug in a problem's
+URL — goes in a module of its own, free of `vscode`, so that vitest reads it; `src/text/python.ts` is lane core's to edit. Size on paper again before building, and cut again if it passes
+~300 changed lines. Owed with the command: README's Troubleshooting names the two messages of P1-10e, which nothing shows until then, and the command joins those P2-23 and P2-58 name
+(P2-70).
 
 ### [ ] P1-11 · Run examples locally (test runner) `M`
 **Why:** Users want to check a solution against the examples without leaving VS Code.
@@ -4043,6 +4128,40 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-73 · No capture shows LeetCode's answer to the hints query — needs human `S`
+**Why:** P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) asks `question(titleSlug: $titleSlug) { hints }`, and its 17 specs answer with a shape written to the backlog's words,
+`hints` a list of strings: no capture of an answer is under `src/test/`, and the loop reads neither LeetCode (CLAUDE.md, rule 9) nor `handoff/repro/api-probe/` (P2-14). Unknown:
+that LeetCode serves the field at all; what it sends for a problem without hints — `[]` or null, and null is refused as `blocked`, so such a problem is reported as an answer of an
+unexpected shape today —; and what it sends for a Premium-only problem.
+**Done when:** a human runs the query against LeetCode once, for a problem with hints, one without and a Premium-only one (needs human: the network). Each answer is copied byte for byte
+into `src/test/unit/responses/`, a spec in `src/test/unit/hints.test.ts` uses it, and it is said here what the three show. If LeetCode sends null for no hints, `fetchHints` reads it
+as none, its specs changed on purpose. Either this item records the date of the answers, or the field is refused: then this item says so, and P1-10f is blocked on a field LeetCode
+does not serve.
+
+### [ ] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
+**Why:** Review of P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) reads `data.question` and its `hints` outside any `try`: a transport that resolves with a throwing getter makes it reject
+with a plain `Error`, not a `LeetCodeError`, and a list with a hole passes `every`, which skips holes, and resolves with the hole. Unreachable through axios, whose body is what
+`JSON.parse` made; `fetchProblem` and `fetchDailyProblem` read theirs the same way. Read from the code, not executed.
+**Done when:** decided once for the three reads: either each rejects with a `LeetCodeError` for a body that cannot be read, with a spec apiece, or this item records that a body is JSON by
+contract and CLAUDE.md's convention says so.
+
+### [ ] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands — needs human `S`
+**Why:** Review of P1-10d. The suite of `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/test/suite/problemLink.test.ts`) replaces
+`vscode.env.openExternal` and `vscode.env.clipboard.writeText` with recorders: the real ones would open a page in the browser of the machine that runs the suite and
+write its clipboard. So the two defaults of `src/problemLink.ts` are read from the typings of 1.74.0 alone, and no run shows when `openExternal` resolves `false` for
+an `https:` address — an external opener that declined, for one — or what it rejects with.
+**Done when:** a human runs each command once in a real VS Code, the newest and 1.74.0 — a problem's file active, then no file open after a fetch, then neither —, and
+records here what the browser, the clipboard and the messages showed; for what `openExternal` resolves `false` is recorded here too, and the README's row of `Could not
+open the link in a browser` says it.
+
+### [ ] P2-70 · The two link commands join the commands P2-23 and P2-58 name `S`
+**Why:** Review of P1-10d. `openProblemInBrowser` and `copyProblemLink` (`src/problemLink.ts`) read `vscode.window.activeTextEditor` as the daily command does (P2-58:
+the terminal's accessible buffer is taken for an editor), and two of their messages show an address as it came — `Problem link copied to the clipboard: <address>`
+and `Could not open the link in a browser: <address>` —, where the address is the `URL:` line of a document of the user's own (P2-23: VS Code may read `$(name)` in a
+message as an icon). Neither was measured.
+**Done when:** P2-23 and P2-58 name the two commands when they are taken, and a spec of the suite of P1-10d covers what is found for each: a buffer of the terminal's
+gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be.
 
 ### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.
