@@ -3146,6 +3146,7 @@ if the Python extension is missing, a clear message with an install button. Exte
 config; manual verification steps written into the commit body.
 
 ### [x] P1-13a · Keyboard shortcuts for every command: the chords `S`
+**Decision (human, 2026-11-30):** the seven chords are approved as built.
 **Why:** Shortcuts are the point of the extension; new commands need non-conflicting defaults.
 **Done when:** every command has a default chord under one non-conflicting prefix (chosen in P0-11), listed in a README
 table and in `contributes.keybindings` with sensible `when` clauses; a unit test parses `package.json` and asserts every
@@ -3175,6 +3176,7 @@ first key outside an editor (INFRA-51), and that a focused terminal keeps `ctrl+
 passing, 1 pending.
 
 ### [ ] P1-13b · Keyboard shortcuts for every command: category `LeetCode` `S`
+**Decision (human, 2026-11-30):** every command gets the category `LeetCode`, and `Fetch LeetCode Problem` is renamed to `Fetch Problem`, so the palette reads `LeetCode: Fetch Problem`; README, CHANGELOG, setting descriptions, messages and specs follow the new name.
 **Why:** The second half of P1-13's Done-when. VS Code shows a command as `<category>: <title>`, so a command keeps the name it
 has in the Command Palette only when `LeetCode: ` leaves its title for `category`. Six titles start with `LeetCode: ` and do; the
 seventh, `Fetch LeetCode Problem`, would read `LeetCode: Fetch LeetCode Problem`, or be renamed (`LeetCode: Fetch Problem`) — a
