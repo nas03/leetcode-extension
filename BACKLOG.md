@@ -3364,8 +3364,19 @@ P2-98 its follow-ups. `npm run check` exit 0, `npm run test:ext` exit 0 on VS Co
 
 ## P2 — polish
 
-### [ ] P2-1 · Bundle with esbuild `S`
+### [x] P2-1 · Bundle with esbuild `S`
 **Done when:** `out/extension.js` is a single bundle; vsce's "you should bundle" warning gone; VSIX lists only the bundle.
+**Done:** this commit — `npm run compile` is `tsc -p ./ && npm run bundle`; esbuild (devDependency 0.28.2) writes the bundle, axios
+inside, `vscode` external, `--target=node16`, over tsc's `out/extension.js`, which `main` names. Design: the suite keeps importing
+`out/`; `out/extension.js` is the bundle in both places, so `globalState()`/`statusBarItem()` stay the activation's. The bundle's own
+copy of `src/pickProblem.ts` broke one spec (`favouritesStore()` from `out/pickProblem.js` was `undefined`): `src/extension.ts`
+re-exports it and the spec reads it there. `"vsce": { "dependencies": false }` + `.vscodeignore` `out/**`, `!out/extension.js`,
+`node_modules/**`. VSIX 383 files / 870 KB → 8 files / 187 KB (bundle 642 KB unminified), no bundle warning. A suite spec holds
+that VS Code runs the file the suite imports and that it requires `vscode` and Node's modules alone (fails against tsc's output,
+run once); a unit spec compares vsce's own file listing (`listFiles`, with and without dependencies) with the six files (fails on
+`!out/**/*.js`, run once). `npm run check`, `npm run test:ext` (1.148.0) and `npm run test:ext:floor` (1.74.0, Node v16.14.2) green
+(2026-11-30). Review (loop-reviewer): approve; its should-fixes (a stale CLAUDE.md Gotcha, no automated listing, watch) are done
+or P2-153; P2-152 its follow-up.
 
 ### [x] P2-2 · Review `npm audit` (17 findings: 8 moderate, 9 high) `S`
 **Done when:** each finding classified (dev-only / runtime / reachable); safe upgrades applied; the rest documented.
@@ -5848,6 +5859,38 @@ row exit 0.
 ## Inbox — lane final
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-150 · esbuild's install script runs at `npm ci`, and INFRA-32's decision named two packages `S` — needs human
+**Why:** P2-1 made esbuild a devDependency. Its lockfile entry carries `hasInstallScript` (`postinstall: node install.js`), npm's
+allow-scripts warning now names three packages, and [executed 2026-11-30, npm 11.16.0, macOS arm64] npm ran it: it put the native
+binary at `node_modules/esbuild/bin/esbuild`. [read] the script validates the platform package (`@esbuild/<platform>`, an optional
+dependency) and falls back to an `npm install` or a download from the npm registry; esbuild's `lib/main.js` finds the platform package
+on its own. INFRA-32's decision ("leave both scripts off") was about `@vscode/vsce-sign` and `fsevents`; the spec and the `npm ci` row
+of CLAUDE.md now list esbuild as the third, as they say to.
+**Done when:** a human decides whether esbuild's script is covered by that decision (or wants another bundler without one), and the
+`npm ci` row says so.
+
+### [ ] P2-151 · Minify the bundle? `S` — needs human
+**Why:** the bundle is 642 KB unminified (32 % of it `mime-db`'s table, through axios's `form-data`); `--minify` gave 331 KB
+[executed 2026-11-30, esbuild 0.28.2]. The VSIX with the unminified bundle is 187 KB; with a minified one it was not measured. Minified, a user's stack trace names
+no function of ours; the source map is not shipped (`**/*.map`).
+**Done when:** a human chooses readable or smaller; if smaller, `--minify` in `npm run bundle`, the manifest spec and the CHANGELOG.
+
+### [ ] P2-152 · A module-level state the suite reads from its own `out/*.js` is the wrong copy since the bundle `S`
+**Why:** P2-1 (review follow-up): VS Code runs the bundle, the suite imports tsc's per-module files. `favouritesStore()` read from
+`out/pickProblem.js` answered `undefined` until it was read through `src/extension.ts`. Today the module-level `let`s set at activation
+are `globalStateOf`, `statusBarItemOf` (read through `extension`), `favouritesOfActivation` (re-exported) and `runExamples`'
+`outputOfVSCode` (not read by the suite) [reviewer's grep, 2026-11-30]. A new one read straight from its module passes or fails on
+the wrong copy, silently.
+**Done when:** a unit spec fails on a suite import of a module-level accessor of activation state from any module but `extension`,
+or the suite is bundled with the extension so that there is one copy.
+
+### [ ] P2-153 · `npm run watch` writes tsc's unbundled `out/extension.js` over the bundle `S`
+**Why:** P2-1: `watch` is `tsc -watch -p ./`, VS Code's default build task (`.vscode/tasks.json`, F5's `preLaunchTask`). A save
+rewrites `out/extension.js` unbundled: F5 still runs (from `node_modules`), but the suite's bundle spec fails if `npm run test:ext`
+runs while it watches, and F5 no longer runs what ships.
+**Done when:** watch bundles too (e.g. esbuild's `--watch` beside tsc's), or a human decides the gap is fine; `.vscode/**` is
+protected, so a change to the task needs a human.
 
 ---
 

@@ -80,6 +80,10 @@ export function statusBarItem(): vscode.StatusBarItem | undefined {
     return statusBarItemOf;
 }
 
+// VS Code runs out/extension.js, the bundle esbuild writes (BACKLOG P2-1): it holds its own copy of every module, so what
+// `activate` stored in another module is read by the suite from here, not from that module's out/*.js, which no command uses.
+export { favouritesStore } from './pickProblem';
+
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
 

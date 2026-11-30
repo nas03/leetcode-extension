@@ -355,6 +355,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   an answer as an error when an entry does not say whether the problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 
 ### Changed
+- **The extension ships as one script.** esbuild bundles it, `axios` included, into `out/extension.js`: the package holds
+  that file, the manifest, README, CHANGELOG, LICENSE and the icon — 8 files and 187 KB, where it held 383 files and 870 KB,
+  of them 347 under `node_modules`. VS Code loads one file at start-up instead of 215 scripts. No change to what the commands do.
 - **Every command is in the category `LeetCode`**, so the Command Palette lists them together, each as `LeetCode: <title>`.
   `Fetch LeetCode Problem` is now `LeetCode: Fetch Problem`; the other commands keep the names they had. A keybinding of your
   own names the command by its id, `leetcode.fetchProblem`, which did not change.

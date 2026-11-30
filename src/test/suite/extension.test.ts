@@ -4,6 +4,9 @@
  * each opens (see CLAUDE.md, "UI seam").
  */
 import * as assert from 'assert';
+import { readFileSync } from 'fs';
+import { builtinModules } from 'module';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
@@ -73,6 +76,26 @@ suite('LeetCode Problem Fetcher', () => {
         // The extension activates once start-up finished (P1-8b); force it here, so that this test does not depend on that.
         await ext.activate();
         assert.strictEqual(ext.isActive, true, 'extension should be active after activate()');
+    });
+
+    test('VS Code runs the bundle, the module this suite imports, and it needs nothing from node_modules (P2-1)', () => {
+        const ext = vscode.extensions.getExtension(EXTENSION_ID);
+        if (!ext) {
+            throw new Error(`Extension ${EXTENSION_ID} not found in the Extension Development Host`);
+        }
+        // `npm run compile` writes esbuild's bundle over tsc's out/extension.js. The suite imports '../../extension' for
+        // globalState() and statusBarItem(), which hold what activate() of the running extension stored: one file, so one module.
+        const main = path.resolve(ext.extensionPath, ext.packageJSON.main as string);
+        assert.strictEqual(require.resolve('../../extension'), main);
+        // The VSIX holds no node_modules (package.json "vsce": { "dependencies": false }), so axios must be inside the bundle:
+        // what it still requires is VS Code's API and Node's own modules. `supports-color` is the one exception, an optional
+        // require of `debug` (in axios's tree) inside a try/catch, which falls back to no colours.
+        const required = [...readFileSync(main, 'utf8').matchAll(/\brequire\("([^"]+)"\)/g)].map((match) => match[1]);
+        const outside = required.filter(
+            (name) => name !== 'vscode' && name !== 'supports-color' && !builtinModules.includes(name.replace(/^node:/, ''))
+        );
+        assert.deepStrictEqual([...new Set(outside)], [], 'modules the bundle requires from outside it');
+        assert.ok(required.includes('vscode'), `no require("vscode") in ${main}: is it the bundle?`);
     });
 
     test('command leetcode.fetchProblem is registered', async () => {

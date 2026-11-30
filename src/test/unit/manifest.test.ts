@@ -1,5 +1,6 @@
+import { listFiles, PackageManager } from '@vscode/vsce';
 import { execFileSync } from 'child_process';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { floorOf } from '../vscodeVersion';
@@ -15,6 +16,9 @@ interface Manifest {
     activationEvents?: string[];
     contributes: { commands: { command: string }[] };
     devDependencies: Record<string, string>;
+    main: string;
+    scripts: Record<string, string>;
+    vsce?: { dependencies?: boolean };
 }
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
@@ -101,6 +105,53 @@ describe('package.json', () => {
     });
 });
 
+describe('the bundle (P2-1)', () => {
+    it('is what VS Code loads: esbuild writes it over the out/extension.js that tsc wrote, at every compile', () => {
+        // The suite imports out/extension.js for what activate() stored (globalState(), statusBarItem()): with main on the
+        // file the bundle replaces, the module VS Code activated and the module the suite reads are one.
+        expect(manifest.main).toBe('./out/extension.js');
+        expect(manifest.scripts.compile).toBe('tsc -p ./ && npm run bundle');
+        expect(manifest.scripts['vscode:prepublish']).toBe('npm run compile');
+        const bundle = manifest.scripts.bundle.split(' ');
+        expect(bundle[0]).toBe('esbuild');
+        expect(bundle).toContain('./src/extension.ts');
+        expect(bundle).toContain('--bundle');
+        expect(bundle).toContain('--outfile=out/extension.js');
+        expect(bundle).toContain('--external:vscode');
+        expect(bundle).toContain('--format=cjs');
+        expect(bundle).toContain('--platform=node');
+        // The floor's extension host runs Node v16.14.2 (VS Code 1.74.0, CLAUDE.md Gotchas); a later target can emit syntax it
+        // cannot parse. Move it with the floor (P2-3).
+        expect(bundle).toContain('--target=node16');
+        expect(manifest.devDependencies.esbuild).toBeDefined();
+    });
+
+    it('ships alone: vsce adds no runtime dependency, and .vscodeignore lets in nothing of out/ but the bundle', () => {
+        // axios is inside the bundle. "vsce": { "dependencies": false } is read by vsce's package and publish commands whatever
+        // their command line [read: vsce 4.1.1, patchOptionsWithManifest]; `vsce ls` does not read it, so node_modules/** keeps
+        // its listing the same.
+        expect(manifest.vsce?.dependencies).toBe(false);
+        expect(ignores('.vscodeignore', 'node_modules/**')).toBe(true);
+        expect(ignores('.vscodeignore', 'out/**')).toBe(true);
+        expect(ignores('.vscodeignore', 'out/extension.js')).toBe(false);
+        const lines = read('.vscodeignore').split('\n').map((line) => line.trim());
+        expect(lines.indexOf('!out/extension.js'), 'the negation comes after out/**').toBeGreaterThan(lines.indexOf('out/**'));
+    });
+
+    it('is the one script vsce lists: as `vsce ls` lists the package, and as its package command does (no dependencies)', async () => {
+        // vsce's own listing, offline: the lines above are matched literally, and a glob such as `!out/**/*.js` would pass them
+        // and ship tsc's copies. The bundle exists once `npm run compile` ran (`npm run check` runs it first).
+        const wanted = ['CHANGELOG.md', 'LICENSE', 'README.md', 'leetcode.png', 'package.json'];
+        if (existsSync(resolve(root, 'out', 'extension.js'))) {
+            wanted.push('out/extension.js');
+        }
+        for (const packageManager of [PackageManager.Npm, PackageManager.None]) {
+            const files = await listFiles({ cwd: root, packageManager });
+            expect([...files].sort(), PackageManager[packageManager]).toEqual([...wanted].sort());
+        }
+    }, 30_000);
+});
+
 describe('bun.lock', () => {
     it('is no longer in the git index', () => {
         // `git ls-files --error-unmatch` exits 1 for a path the index does not hold, and 128 outside a repository.
@@ -140,16 +191,19 @@ describe('package-lock.json', () => {
         expect(bare, 'entries without resolved and integrity').toEqual([]);
     });
 
-    it('carries `hasInstallScript` for two packages alone: npm\'s mark, on the two its warning names (INFRA-32)', () => {
+    it('carries `hasInstallScript` for three packages alone: npm\'s mark, on the three its warning names (INFRA-32, P2-1)', () => {
         // The mark is npm's, not a script: [read] fsevents declares none (the spec above says so), and only this entry says it has
-        // one. The two that npm's allow-scripts warning names at `npm ci` on macOS (the spec above quotes it; on Linux `fsevents`,
+        // one. The three that npm's allow-scripts warning names at `npm ci` on macOS (the spec above quotes it; on Linux `fsevents`,
         // `os: darwin`, is not installed). A package with the mark that comes, or one that goes, changes what that warning says,
-        // and with it the `npm ci` row of CLAUDE.md.
+        // and with it the `npm ci` row of CLAUDE.md. esbuild came with P2-1 (`postinstall: node install.js`); npm 11.16.0 ran it [executed
+        // 2026-11-30: it had put the native binary at node_modules/esbuild/bin/esbuild]; esbuild's own code finds the platform
+        // package npm installs as an optional dependency [read: lib/main.js, generateBinPath]; a run without it was not tried.
         type Entry = { hasInstallScript?: unknown };
         const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, Entry> };
         const withScript = Object.entries(packages).filter(([, entry]) => entry.hasInstallScript === true).map(([path]) => path);
         expect(withScript, 'entries with an install script; the npm ci row of CLAUDE.md names them').toEqual([
             'node_modules/@vscode/vsce-sign',
+            'node_modules/esbuild',
             'node_modules/fsevents'
         ]);
     });
@@ -199,12 +253,12 @@ describe('ignore files', () => {
         expect(ignoring(text, 'coverage')).toBe(false); // never named
     });
 
-    it('negate only what P0-1 negated: out/*.js in .vscodeignore, nothing in .gitignore', () => {
+    it('negate only the bundle in .vscodeignore (out/*.js up to P2-1), nothing in .gitignore', () => {
         // A negation lets files back in, and a broad one (`!out/**`, `!*.lock`) undoes guarded lines without naming
         // them, so the lists are exact.
         const negations = (file: string): string[] =>
             read(file).split('\n').map((line) => line.trim()).filter((line) => line.startsWith('!'));
-        expect(negations('.vscodeignore')).toEqual(['!out/*.js']);
+        expect(negations('.vscodeignore')).toEqual(['!out/extension.js']);
         expect(negations('.gitignore')).toEqual([]);
     });
 });
