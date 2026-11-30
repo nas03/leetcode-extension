@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { floorOf } from '../vscodeVersion';
 
 /**
- * `package.json`, `package-lock.json`, `.gitignore` and `.vscodeignore` (P0-12a, INFRA-6). Each fact below could be
+ * `package.json`, `package-lock.json`, `.gitignore` and `.vscodeignore` (P0-12a, INFRA-6, INFRA-32). Each fact below could be
  * undone by a hand edit that nothing else notices: `npx vsce ls` is read by eye, and the compiler accepts whichever
  * `@types/vscode` a range happens to install.
  */
@@ -81,6 +81,21 @@ describe('package.json', () => {
         // On an older VS Code than 1.74.0 the command would need the entry back.
         expect(atLeast(engineFloor(), '1.74.0'), 'engines.vscode floor').toBe(true);
     });
+
+    it('declares no allowScripts: npm is answered on no install script, and the warning at `npm ci` is expected (INFRA-32)', () => {
+        // [executed 2026-11-30, npm 11.16.0, macOS arm64] `npm ci` ends with `npm warn allow-scripts 2 packages have install scripts
+        // not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js), fsevents@2.3.3 (install:
+        // (install scripts present))` and `Run npm approve-scripts --allow-scripts-pending to review, or npm approve-scripts <pkg>
+        // to allow`. A human decided that the warning is expected and that no entry answers it (INFRA-32): this fails the gate on an
+        // entry in either file. To answer on purpose, change this line and the `npm ci` row of CLAUDE.md with it. Where
+        // `npm approve-scripts` writes an answer was not read (npm's reference is offline for the loop), and an answer elsewhere —
+        // a project `.npmrc`, of which there is none — fails nothing here. [read] vsce 4.1.1 calls the one package's module in its
+        // `package` command for `--signTool` alone, and the other package declares no install script at all.
+        // The same decision says both scripts stay off. In the one install that was looked at, that npm had run the postinstall all
+        // the same — whether it is to run is open, and a human's to settle (INFRA-37): not this spec's to say.
+        expect(read('package.json').includes('allowScripts'), 'package.json names allowScripts').toBe(false);
+        expect(read('package-lock.json').includes('allowScripts'), 'package-lock.json names allowScripts').toBe(false);
+    });
 });
 
 describe('bun.lock', () => {
@@ -120,6 +135,20 @@ describe('package-lock.json', () => {
             .filter(([path, entry]) => path !== '' && !(filled(entry.resolved) && filled(entry.integrity)))
             .map(([path]) => path);
         expect(bare, 'entries without resolved and integrity').toEqual([]);
+    });
+
+    it('carries `hasInstallScript` for two packages alone: npm\'s mark, on the two its warning names (INFRA-32)', () => {
+        // The mark is npm's, not a script: [read] fsevents declares none (the spec above says so), and only this entry says it has
+        // one. The two that npm's allow-scripts warning names at `npm ci` on macOS (the spec above quotes it; on Linux `fsevents`,
+        // `os: darwin`, is not installed). A package with the mark that comes, or one that goes, changes what that warning says,
+        // and with it the `npm ci` row of CLAUDE.md.
+        type Entry = { hasInstallScript?: unknown };
+        const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, Entry> };
+        const withScript = Object.entries(packages).filter(([, entry]) => entry.hasInstallScript === true).map(([path]) => path);
+        expect(withScript, 'entries with an install script; the npm ci row of CLAUDE.md names them').toEqual([
+            'node_modules/@vscode/vsce-sign',
+            'node_modules/fsevents'
+        ]);
     });
 });
 

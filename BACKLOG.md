@@ -3279,6 +3279,27 @@ opening sentence and the two rows say that another language comes with `leetcode
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off — needs human `S`
+**Why:** Found while doing INFRA-32. Its decision — "leave both scripts off" — reads as taken for an npm that skips a script no `allowScripts`
+entry covers. [executed 2026-11-30, macOS arm64, npm 11.16.0, one install looked at] that npm did not: `npm ci` printed the `allow-scripts`
+warning and had run `@vscode/vsce-sign`'s postinstall all the same (its copy of the platform package's binary was born inside the install;
+INFRA-32's record). What ran copies a file the lockfile's hash already vouched for, from one folder of `node_modules` into another — no
+request, no compiler —, so nothing is broken and no gate is red. The same script does more when it cannot resolve the platform's package
+[read: its `src/postinstall.js`] — `--no-optional`, a platform without a package of its own —: it runs `npm install --force` of that package
+and, when that fails, downloads it from the registry. But "off" is not what the tree does, and no entry is no way to turn a script off.
+**Done when:** a human decides whether that postinstall is to run at every install. If it is, INFRA-32's decision is read as "no entry; the script
+runs", and this item closes with that sentence. If it is not: with npm's reference at hand (the loop is offline: rule 9), a human names what keeps
+the script from running — an entry that denies it, `--ignore-scripts`, or nothing at all — and where npm keeps such an entry: `npm approve-scripts`
+writes one somewhere the loop has not read, and the spec pins `package.json` and `package-lock.json` alone (a project `.npmrc` there is none).
+The tree says so; `src/test/unit/manifest.test.ts` pins that in place of its pin on no entry; the `npm ci` row of CLAUDE.md says what to
+expect; and `npm run package` is run once with `node_modules/@vscode/vsce-sign/bin/` empty — a human removes the file, the loop cannot
+delete —, since [read] `--signTool` alone calls the binary.
+For the same sitting: a human reads one CI run — whether the npm of Node 22 on `ubuntu-latest` prints the warning at all, and for `fsevents`
+(`os: darwin`, not installed there) or not; README's Building block shows `npm ci` and says nothing of the warning, and a contributor is the reader
+least likely to read CLAUDE.md — it gets a line that says what to expect, worded as npm's warning and not the extension's (`readme.test.ts` holds
+the Troubleshooting table to the code); and why npm marks `fsevents` `hasInstallScript` is looked up with npm's reference, although the package
+declares no install script.
+
 ### [ ] INFRA-34 · The fallback of "number. title" is hidden by VS Code unless the line matches what was typed — needs human `S`
 **Why:** Found while checking INFRA-7. README's "Search Examples" says that "841. Keys" falls back on the problems whose title contains "Keys",
 whatever their number, and in its next paragraph that VS Code shows only the lines that match what was typed. Read together, the fallback is
@@ -3321,7 +3342,7 @@ none) — or it is, each one that has a row being held to it: decide and say whi
 that has no row, and on a row of its own taken from the README. Decide there too whether a piece of another row may stand for a message: a
 `LeetCodeError` message that contains `Error:` or `the extension may need an update` passes by those rows today (INFRA-8).
 
-### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows `S`
+### [x] INFRA-32 · `npm ci` reports two install scripts that nothing allows `S`
 **Decision (human, 2026-11-30):** leave both scripts off — neither is needed by `npm run package`; the `npm ci` row of CLAUDE.md says the warning is expected. No `allowScripts` entry.
 **Why:** [executed 2026-11-30, macOS, Node 24.22.1, while doing INFRA-6] `npm ci` ended with `npm warn allow-scripts 2 packages have install scripts
 not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js)`, `fsevents@2.3.3 (install: (install scripts
@@ -3334,6 +3355,46 @@ the `npm ci` row of CLAUDE.md says what a reader of that warning should expect.
 `node_modules/fsevents/package.json` declares no install script, so for `fsevents` there is nothing to approve; the postinstall of
 `@vscode/vsce-sign` copies the binary of `@vscode/vsce-sign-<target>` into its own `bin/`, and when it cannot find it, runs `npm install` of that
 package and then downloads from the registry — it prepares `vsce sign`, which `npm run package` does not call.
+**Done:** this commit — the `npm ci` row of CLAUDE.md quotes npm's `allow-scripts` warning, says that it is expected and that nobody answers it,
+quotes the decision and says not to run `npm approve-scripts`. No entry was added, and `src/test/unit/manifest.test.ts` holds `package.json` and
+`package-lock.json` to that, and holds the lockfile to `hasInstallScript` on `node_modules/@vscode/vsce-sign` and `node_modules/fsevents` alone —
+npm's mark, on the two its warning names —, so that an answer written into either file, or a third package with the mark, is red until the row is
+changed with the spec. [executed 2026-11-30, macOS arm64] Red on `"allowScripts": {}` written into `package.json` and into the lockfile's root
+entry, naming the file each time, and on the mark given to `wrappy`, naming it. After `npm ci` on this tree, which printed the warning: `npm run
+check` (27 files, 905 tests — 903 before), `npm run test:ext` (86 passing on 1.148.0) and `npm run package` (374 files, 825.78 KB, written under
+`$TMPDIR`) pass, and `npx vsce ls --no-dependencies` lists what it listed before.
+*Not what the decision says.* Its first clause, "leave both scripts off", is not what the tree does, and whether that is what a human wants is open
+(INFRA-37). [executed 2026-11-30, macOS arm64, one install looked at] `npm ci` printed the warning and had run `@vscode/vsce-sign`'s postinstall:
+`node_modules/@vscode/vsce-sign/bin/vsce-sign` was born at 05:07:58.126Z, after the package's own `package.json` (57.943) and before the install's
+last file, `node_modules/.package-lock.json` (58.543); it is the binary of `@vscode/vsce-sign-darwin-arm64` — one size, 14,705,968 bytes, and one
+sha256 to its first 16 signs, `8a86c14481c04726` —, copied there as the script does when it resolves the platform's package [read: its
+`src/postinstall.js`; when it cannot, it runs `npm install --force` of that package and then downloads]. `fsevents` has no script to run [read:
+`clean`, `build`, `test`, `prepublishOnly`; only its lockfile entry says `hasInstallScript`]. The versions: npm 11.16.0 by the `npm_config_user_agent`
+of a run in the same shell (`npm --version` is not allowlisted), Node v24.18.0 by `process.version` under vitest — INFRA-6's "Node 24.22.1" is the
+extension host's, which the suite prints. The copy was in the tree before this install as well, read before it was run again; the warning came at
+two installs, INFRA-6's and this one.
+*Read for the row:* vsce 4.1.1 has no `vsce sign`, as the Notes say: `package` and `publish` call the signing module for `--signTool` alone, and two
+commands of its own, `generate-manifest` and `verify-signature`, call its binary (`out/main.js`; `packageCommand` in `out/package.js`;
+`out/publish.js`); `require("@vscode/vsce-sign")` at load reads the module alone, not its `bin/`. So "neither is needed" is a reading and a run with
+the binary present — not a run without it, which INFRA-37 asks of a human.
+**Not verified:** whether the npm of Node 22 in CI prints the warning — a human reads a run; on `ubuntu-latest` `fsevents` (`os: darwin`) is not
+installed, so it would name one package or none. Where `npm approve-scripts` writes an answer (npm's reference is offline: rule 9), so an answer in
+a project `.npmrc` would fail nothing — none is tracked. What another npm does with a script no entry covers, and why npm marks `fsevents`. The mark
+taken from one of the two packages was not a mutant: the list is exact, and `wrappy` showed the comparison live. README's Building block names `npm
+ci` and says nothing of the warning — the Done when names CLAUDE.md's row alone, and it is in INFRA-37 now. `npm run test:ext` and `npm run package`
+are this session's runs; the reviewer ran `npm run check` alone (exit 0, 905 tests) and read the rest.
+**Review:** one review in the foreground, CHANGES_REQUIRED. One must-fix, taken: the row set "a human decided to leave it unanswered" beside "npm
+runs it" without the decision's own words, so a later session could take a new install script for running by decision — the row, the spec's
+comment and the CHANGELOG bullet now quote "leave both scripts off" and say that the script's running is open (INFRA-37, needs human). Six
+should-fix, all taken: INFRA-37 said the script copies alone (its fallbacks, an `npm install --force` and a download, are in it now); "it runs it
+and asks again" was one install's fact (scoped to it); "`npm approve-scripts` writes into the manifest" was untagged (marked as not read); the
+row's "Neither file", "from `package`", "asks again", "makes this row stale" and "and" read wrong (named; "in its `package` command"; "prints it
+and goes on"; "that third package"; "either"); the two titles overclaimed — two scripts at every install, and a mark as a script (retitled). Its
+follow-ups are in INFRA-37: README's Building block, why npm marks `fsevents`, the npm of CI's Node 22, and an answer kept outside the two files.
+No second pass: the fixes are wording, read against each finding; the gate ran again on this tree.
+Size: 101 raw lines — 62 this record and INFRA-37's text, 31 the two specs, 6 the CHANGELOG bullet, 2 the row of CLAUDE.md; one line over the
+~100 of rule 8, for an item sized `S`.
+Follow-ups: INFRA-37.
 
 ### [ ] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
 **Why:** Found in the review of INFRA-6. `src/test/unit/manifest.test.ts` holds each entry of `package-lock.json` to a non-empty `resolved` and a
