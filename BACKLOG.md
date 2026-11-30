@@ -3589,6 +3589,7 @@ picks the item up.
 **Done when:** the flaky spec is named — run `npm run test:ext` repeatedly keeping the whole output (never through `head`) until a run fails, or read the specs that depend on focus or on real timers —, and it is made deterministic (or, if it depends on desktop focus, it skips itself as the focus spec does, said so), with no spec weakened.
 
 ### [ ] P2-100 · `Retry-After` and the waits of a 429, after a live observation `S`
+**Decision (human, 2026-11-30):** a 429 without `Retry-After` waits 5–10 s (jittered) before a retry; every other retried failure keeps 0.5–1 s, then 1–2 s. A human still owes the capture of a real 429.
 **Why:** Found in the review of P1-7. No capture shows LeetCode sending `Retry-After` at all, nor how long its rate limit lasts. A
 429 without the header is retried after 0.5–1 s and 1–2 s — likely too soon against a real limit, and it spends the problem list's
 two shared retries at once. `retryAfterMsOf` reads whole seconds and the IMF date alone: the obsolete RFC 850 and asctime dates,
@@ -3598,6 +3599,7 @@ carries `Retry-After` is not read either.
 without the header, the other date forms, a 503's header — each with a spec on fake timers.
 
 ### [ ] P2-98 · The first list download of a day can take ten minutes to fail `S`
+**Decision (human, 2026-11-30):** both — a cap of 2 minutes on the whole list download (all pages and retries together, reported as a `timeout` with a message saying the list could not be downloaded in time), and a Cancel button on the progress notification that stops the download and reports nothing as an error.
 **Why:** Found in the review of P1-14. The problem list is about 42 requests in a row (P0-10b, P2-47), and each now has a deadline of
 `leetcode.requestTimeoutSeconds` (15 s by default) of its own. A LeetCode that answers each page just inside it, or hangs on the last,
 keeps a search's or a refresh's wait going for up to 42 × 15 s, about ten minutes, behind a progress that cannot be cancelled.
