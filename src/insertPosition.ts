@@ -31,6 +31,12 @@ export interface Insertion {
   character: number;
   /** A line break goes before the text: the position is the end of the document's last line, which no line break follows. */
   lineBreakBefore: boolean;
+  /**
+   * The last of the lines the text takes the place of, when it replaces a block that is in the document already (BACKLOG P1-4b): the
+   * text then starts at the block's first line — `line`, character 0 — and stands in for every line up to this one, line breaks
+   * included, all but the last's, which stays. `undefined` when nothing is replaced: the text is inserted.
+   */
+  replacesThrough?: number;
 }
 
 /**
@@ -43,8 +49,22 @@ export interface Insertion {
  * when the cursor is further in it: before the line the cursor starts, after the line it ends. Below the last line of a document
  * that ends with no line break is no place the document has: the text then starts at that line's end, after a line break of its
  * own (`lineBreakBefore`). Nothing of the document is removed.
+ *
+ * `replacing` is a block of the lines the comments the extension wrote for the problem take at the start of the document
+ * (`problemComments`, src/text/python.ts), when it holds them. Where the text would go is where they are, and they are replaced
+ * instead: at `top` always, as they are what the document starts with; at `cursor` when the cursor is on one of their lines or above
+ * them — there the text would go into them or right above them. Under them the cursor is left to the rule above, and the problem
+ * goes in as a second copy.
  */
-export function insertion(position: InsertPosition, lines: readonly string[], cursor: { line: number; character: number }): Insertion {
+export function insertion(
+  position: InsertPosition,
+  lines: readonly string[],
+  cursor: { line: number; character: number },
+  replacing?: { readonly start: number; readonly end: number },
+): Insertion {
+  if (replacing !== undefined && (position === 'top' || cursor.line <= replacing.end)) {
+    return { line: replacing.start, character: 0, lineBreakBefore: false, replacesThrough: replacing.end };
+  }
   if (position === 'top') {
     return { line: 0, character: 0, lineBreakBefore: false };
   }

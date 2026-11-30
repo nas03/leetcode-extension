@@ -1779,13 +1779,16 @@ P2-52, noted there. Resumed: the session that built this was cut before its reco
 `src/fetchAndInsert.ts` — the setting read before the fetch, and no line break before the text —; both were restored to the index first, and their red specs
 counted in one run before that: 1 and 3.
 
-### [ ] P1-4b · A re-fetch into a file that already has the problem's docstring replaces it `S`
+### [x] P1-4b · A re-fetch into a file that already has the problem's docstring replaces it `S`
 **Why:** Second slice of the former P1-4. Run a command twice on one file and the description and the starter code are in it twice:
 nothing looks for what the file has already.
 **Done when:** re-fetching into a file that already has the generated header replaces it instead of duplicating.
 **Notes:** to decide when built: what is replaced — the docstring alone, the starter being the user's code by then —, which docstring
 counts as the generated one, and where the new text stands then. P1-4a left the place to find it: the seam gives the document's
 lines to `insertion` (`src/insertPosition.ts`) after the fetch. P2-15 is to follow: its shebang is a case of `top` there.
+**Done:** this commit — the comments of the same problem at the start of the file (`problemComments`, known by the header's number line) are
+replaced by the new ones (`formatProblemComments`); the code under them stays and the starter is not written again; at `cursor` only when the cursor
+is in them or above them. Header off, another problem or a docstring of the user's: inserted as before. Follow-up P2-91 (2026-11-30)
 
 <!-- P1-5 was split in place on 2026-11-30 into ordered slices: 5a (the code of a runnable file, pure), 5b (the sample -->
 <!-- calls, pure), then 5c (the setting that turns it on, and the docs). On paper as one item: about 600 changed lines in -->
@@ -3333,6 +3336,13 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
+**Why:** Found in the review of P1-4b. For a language whose description is a line comment (`#`, `//`), `problemComments` (`src/text/python.ts`)
+ends the block at the last line that starts with the prefix. The extension writes a blank line under it, but once the user removes that line and
+writes a comment of their own right under the description, a re-fetch counts that comment as the description's and replaces it.
+**Done when:** the block of a line comment ends where the description the extension wrote ends (e.g. at its own last line as `formatProblemComments`
+would write it, or at the blank line), and a spec shows a comment line of the user's right under it kept through a re-fetch.
 
 ### [ ] P2-89 · No one has seen a problem go in at the cursor in a real VS Code — needs human `S`
 **Why:** Found while building P1-4a. With `leetcode.insertPosition` set to `cursor`, where the problem goes was measured through the extension host on

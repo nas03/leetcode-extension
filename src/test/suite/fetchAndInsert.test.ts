@@ -73,9 +73,9 @@ function fakeDeps(shown: Shown, rejection?: unknown): FetchAndInsertDeps {
     };
 }
 
-// Untitled: needs no workspace and writes nothing to disk.
-async function openDocument(content = 'x = 1\n') {
-    const document = await vscode.workspace.openTextDocument({ language: 'python', content });
+// Untitled: needs no workspace and writes nothing to disk. Python's unless the test names another language.
+async function openDocument(content = 'x = 1\n', language = 'python') {
+    const document = await vscode.workspace.openTextDocument({ language, content });
     const editor = await vscode.window.showTextDocument(document);
     return { document, editor };
 }
@@ -87,6 +87,16 @@ function fetchedMeanwhile(shown: Shown, meanwhile: () => unknown): FetchAndInser
         shown.fetched.push(picked);
         await meanwhile();
         return problem;
+    };
+    return deps;
+}
+
+/** `fakeDeps(shown)`, resolving with `fetched` instead of `problem` (BACKLOG P1-4b). */
+function fetching(shown: Shown, fetched: LeetCodeProblem): FetchAndInsertDeps {
+    const deps = fakeDeps(shown);
+    deps.fetchProblem = async (picked) => {
+        shown.fetched.push(picked);
+        return fetched;
     };
     return deps;
 }
@@ -369,5 +379,198 @@ suite('the setting leetcode.insertPosition, from VS Code', () => {
 
         assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', ...problemLines, 'c', '']);
         assert.deepStrictEqual(shown.errors, []);
+    });
+});
+
+// BACKLOG P1-4b. A problem fetched again into a document that holds the comments the extension wrote for it: they are replaced — the code under
+// them stays as it is, and the starter code is not written again. Which lines are the problem's is `problemComments`'s and whether they are
+// replaced `insertion`'s (src/test/unit/text/comments.test.ts, src/test/unit/insertPosition.test.ts); here the seam gives them the real editor's
+// document and makes the edit.
+suite('a problem fetched again into a document that holds its comments', () => {
+    // No dirty untitled editor is left open for later tests.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    /** The solution the user writes under the description, in place of the starter. */
+    const code = ['class Solution:', '    def inorderTraversal(self, root):', '        return []'];
+
+    /** The problem fetched again: another description, of another length — fetched with other settings, or after LeetCode changed it. */
+    const again: LeetCodeProblem = {
+        ...problem,
+        description: `${problem.description}\n\nExample:\n• Input: root = [1, null, 2, 3]\n• Output: [1, 3, 2]`,
+    };
+
+    /** Every line of the text for `fetched`, the last empty one left out. */
+    const textLines = (fetched: LeetCodeProblem): string[] => formatProblemContent(fetched).split('\n').slice(0, -1);
+
+    /** The lines of the comments of `fetched`: what its text holds above the blank line and the starter — all that a replace writes. */
+    const commentsOf = (fetched: LeetCodeProblem): string[] => textLines(fetched).slice(0, -fetched.codeSnippet.split('\n').length - 1);
+
+    /** The document as a first fetch and the user leave it: `fetched`'s comments, a blank line, `solution` in place of its starter. */
+    const fileHolding = (fetched: LeetCodeProblem, solution: readonly string[] = code): string[] => [...commentsOf(fetched), '', ...solution, ''];
+
+    const fetchedMessage = 'Successfully fetched problem: Binary Tree Inorder Traversal (Easy)';
+    /** What the seam says when it replaced the description. */
+    const replacedMessage = 'Replaced the description of Binary Tree Inorder Traversal (Easy). The code below it is unchanged, and the starter code was not written again.';
+
+    // One file of each comment syntax. The setting is read from VS Code, where it is at `top` unless a test wrote it: the problem goes above the
+    // first line, and the comments are what the document starts with
+    for (const [languageId, language, starter, solution] of [
+        ['python', 'python3', problem.codeSnippet, code],
+        ['java', 'java', 'class Solution {\n    public List<Integer> inorderTraversal(TreeNode root) {\n        ', ['class Solution {', '    public List<Integer> inorderTraversal(TreeNode root) {', '        return null;', '    }']],
+        ['go', 'golang', 'func inorderTraversal(root *TreeNode) []int {', ['func inorderTraversal(root *TreeNode) []int {', '\treturn nil', '}']],
+    ] as const) {
+        test(`in a ${languageId} file: the comments are replaced by the new ones, the code under them is as it was, and the starter is not written again`, async () => {
+            const { document, editor } = await openDocument(fileHolding({ ...problem, language, codeSnippet: starter }, solution).join('\n'), languageId);
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, fetching(shown, { ...again, language, codeSnippet: starter }));
+
+            // The document afterwards: what a fetch of the new problem into a document with that solution writes — its comments, then the solution
+            assert.deepStrictEqual(document.getText().split(/\r?\n/), fileHolding({ ...again, language, codeSnippet: starter }, solution));
+            assert.deepStrictEqual(shown.fetched, [selection]);
+            assert.deepStrictEqual(shown.information, [replacedMessage]);
+            assert.deepStrictEqual(shown.errors, []);
+        });
+    }
+
+    // The setting and the cursor decide where the text would go. At `cursor` the comments are replaced when the cursor is in them or above them;
+    // under them the problem goes in where the cursor is, as the setting says (P1-4a) — a second copy, with its starter. The document is the
+    // Python file: eight lines of comments (0 to 7), a blank line, and the solution on lines 9 to 11
+    for (const [caseName, setting, at, expected, message] of [
+        ['the cursor further in a line of the description: they are replaced', 'cursor', new vscode.Position(3, 9), fileHolding(again), replacedMessage],
+        ['the cursor at the end of the closing quotes: they are replaced', 'cursor', new vscode.Position(7, 3), fileHolding(again), replacedMessage],
+        ['the cursor at the start of the line the comments open on: they are replaced', 'cursor', new vscode.Position(0, 0), fileHolding(again), replacedMessage],
+        ['a value the setting does not offer, read as the default, with the cursor in the solution: they are replaced', 'Cursor', new vscode.Position(10, 8), fileHolding(again), replacedMessage],
+        ['the cursor further in a line of the solution: the problem goes in below that line, a second copy', 'cursor', new vscode.Position(10, 8), [...fileHolding(problem).slice(0, 11), ...textLines(again), '        return []', ''], fetchedMessage],
+        ['the cursor at the start of the blank line under them: the problem goes in above that line, a second copy', 'cursor', new vscode.Position(8, 0), [...commentsOf(problem), ...textLines(again), '', ...code, ''], fetchedMessage],
+    ] as const) {
+        test(`with the setting ${setting}: ${caseName}`, async () => {
+            const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+            editor.selection = new vscode.Selection(at, at);
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, { ...fetching(shown, again), insertPositionSetting: () => setting });
+
+            assert.deepStrictEqual(document.getText().split(/\r?\n/), expected);
+            assert.deepStrictEqual(shown.information, [message]);
+            assert.deepStrictEqual(shown.errors, []);
+        });
+    }
+
+    // Another problem's comments are not this problem's: it goes in where the setting says, with its starter, and they stay
+    test('another problem: it goes in above the first line with its starter, and the file keeps the first problem\'s comments and solution', async () => {
+        const twoSum: LeetCodeProblem = {
+            ...problem,
+            title: 'Two Sum',
+            description: 'Given an array of integers nums, return indices of the two numbers such that they add up to target.',
+            problemNumber: 1,
+            topics: ['Array', 'Hash Table'],
+            url: 'https://leetcode.com/problems/two-sum/',
+        };
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, { problemNumber: 1, problemName: 'Two Sum', titleSlug: 'two-sum' }, fetching(shown, twoSum));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...textLines(twoSum), ...fileHolding(problem)]);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Two Sum (Easy)']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // With `leetcode.showHeader` off the comments have no header to know them by: they are not found, and the problem goes in a second time
+    test('comments written with the header off are not found: the problem goes in above them, a second time', async () => {
+        const headerOff = { ...problem, showHeader: false };
+        const { document, editor } = await openDocument(fileHolding(headerOff).join('\n'));
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, again));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...textLines(again), ...fileHolding(headerOff)]);
+        assert.deepStrictEqual(shown.information, [fetchedMessage]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    test('a docstring of the user\'s own at the top of the file is left alone: the problem goes in above it', async () => {
+        const content = 'r"""\nMy solutions.\n"""\n\nx = 1\n';
+        const { document, editor } = await openDocument(content);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, again));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...textLines(again), ...content.split('\n')]);
+        assert.deepStrictEqual(shown.information, [fetchedMessage]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // Python lets a shebang and a comment stand above a docstring: the comments are replaced where they are, and the lines above stay
+    test('under a shebang and a comment: the comments are replaced where they are, and the lines above them stay', async () => {
+        const above = ['#!/usr/bin/env python3', '# my solutions'];
+        const { document, editor } = await openDocument([...above, ...fileHolding(problem)].join('\n'));
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, again));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...above, ...fileHolding(again)]);
+        // The progress is reported as it is for an insert
+        assert.deepStrictEqual(shown.progress, [
+            { increment: 0, message: 'Connecting to LeetCode...' },
+            { increment: 50, message: 'Problem fetched, inserting into editor...' },
+            { increment: 100, message: 'Done!' },
+        ]);
+        assert.deepStrictEqual(shown.information, [replacedMessage]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // A Bash starter may open with a shebang, which the text keeps on the first line of the file, above the comments: the comments are
+    // found under it and replaced there, as a docstring is under a shebang, and the shebang stays
+    test('in a bash file whose text opens with the shebang of its starter: the comments under it are replaced, and the shebang stays', async () => {
+        // The same problem without the shebang in the way: its text has the comments the first fetch wrote under the shebang
+        const plain = { ...problem, language: 'bash', codeSnippet: 'echo hi' };
+        const { document, editor } = await openDocument(['#!/usr/bin/env bash', ...fileHolding(plain, ['echo hi'])].join('\n'), 'shellscript');
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, { ...again, language: 'bash', codeSnippet: '#!/usr/bin/env bash\necho hi' }));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['#!/usr/bin/env bash', ...fileHolding({ ...again, language: 'bash', codeSnippet: 'echo hi' }, ['echo hi'])]);
+        assert.deepStrictEqual(shown.information, [replacedMessage]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // Text put in through `TextEditor.edit` takes the document's line ending (CLAUDE.md, Gotchas): so does text that replaces
+    test('in a document with CRLF line endings: the new comments end their lines with CRLF, as the document does', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\r\n'));
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, again));
+
+        // The premise of what follows: the document keeps the line ending it was opened with
+        assert.strictEqual(document.eol, vscode.EndOfLine.CRLF);
+        assert.strictEqual(document.getText(), fileHolding(again).join('\r\n'));
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // An edit that replaces is refused as an insert is: of two edits issued back to back the second resolves `false` (measured in VS Code 1.74.0
+    // and 1.148.0, the first suite's spec)
+    test('an edit that would replace them and is not taken is reported, and the comments stay as they are', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        const shown = nothingShown();
+        const deps = fetching(shown, again);
+        deps.withProgress = (task) => task({
+            report: (value) => {
+                shown.progress.push(value);
+                if (value.message === 'Problem fetched, inserting into editor...') {
+                    void editor.edit((editBuilder) => editBuilder.insert(new vscode.Position(0, 0), 'typed meanwhile\n'));
+                }
+            },
+        });
+
+        await fetchAndInsert(editor, selection, deps);
+
+        // The comments as they were, under what was typed meanwhile: nothing of the new description is in the document
+        assert.strictEqual(document.getText(), `typed meanwhile\n${fileHolding(problem).join('\n')}`);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
     });
 });

@@ -175,6 +175,82 @@ export function formatProblemContent(problem: LeetCodeProblem): string {
 }
 
 /**
+ * The header and the description of `problem` in the comments of its language, as `formatProblemContent` writes them — and nothing else
+ * of its text: no shebang, no blank line, no starter code, and no line break after the last line. It is what a fetch of a problem puts
+ * where the comments the extension wrote for it before are found (`problemComments`; BACKLOG P1-4b): they take the block's lines, the
+ * last of them keeping its line break.
+ */
+export function formatProblemComments(problem: LeetCodeProblem): string {
+  return commentLines(problem, languageBySlug(problem.language) ?? PYTHON).join('\n');
+}
+
+/** The comments the extension wrote for a problem at the start of a document: the line they open on and the line they end on. */
+export interface ProblemComments {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The line of the header that names the problem, as `textLines` writes it — `LeetCode <number> - Difficulty: <difficulty>` —, with the number on its own. */
+const NUMBER_LINE = /^LeetCode (\d+) - Difficulty: /;
+
+/**
+ * The line that opens the docstring a document of `lines` starts with: the first that is neither blank nor a comment — a shebang, an
+ * encoding line, a comment or a blank line may stand above a docstring, as Python lets them. `-1` when the document has no such line.
+ */
+function docstringOpener(lines: readonly string[]): number {
+  return lines.findIndex(line => line.trim() !== '' && !line.trimStart().startsWith('#'));
+}
+
+/**
+ * The lines the comments the extension wrote for `problem` take at the start of a document of `lines` — counted as `vscode` counts
+ * them, the first and the last —, or undefined when the document holds none there (BACKLOG P1-4b). A fetch of the problem takes their
+ * place instead of writing itself in a second time; the code under them is the user's by then and is not touched.
+ *
+ * The comments are looked for in the syntax of the problem's language, where `formatProblemContent` writes them: at the start of the
+ * document, under blank lines and a shebang — and, for a docstring, under an encoding line and comments too, which Python lets stand
+ * there; `docstringUrl` reads it from the same line. What tells them from comments of the user's is the header, where the extension writes
+ * it: the title on the line the comments open with — for a docstring and a block comment, the line after its opening one —, and under
+ * the title the line that names the problem, with the number of `problem`. The comments end where their syntax does: a docstring at
+ * its closing quotes, a block comment at the line its closer ends, a line comment at its last line that starts with the prefix.
+ *
+ * So none is found under code, nor with the setting `leetcode.showHeader` off — then there is no header —, nor for another problem,
+ * and comments of the user's are not mistaken for them unless they carry the header, line for line where the extension writes it.
+ */
+export function problemComments(problem: LeetCodeProblem, lines: readonly string[]): ProblemComments | undefined {
+  const { comments } = languageBySlug(problem.language) ?? PYTHON;
+  const { kind } = comments;
+  // What may stand above the comments is skipped: blank lines; the shebang a text keeps on the first line of a file, which a starter
+  // opens with; and, above a docstring, any comment, as Python lets them (`docstringOpener`)
+  const start = kind === 'docstring'
+    ? docstringOpener(lines)
+    : lines.findIndex(line => line.trim() !== '' && !line.startsWith('#!'));
+  if (start < 0) {
+    return undefined;
+  }
+  const opens = kind === 'docstring' ? lines[start] === 'r"""' : kind === 'block' ? lines[start] === comments.open : lines[start].startsWith(comments.prefix);
+  // The number line: under the title, which is the line the comments open with for a line comment and the one after for the others
+  const lead = kind === 'line' ? `${comments.prefix} ` : '';
+  const numberLine = lines[start + (kind === 'line' ? 1 : 2)];
+  const number = opens && numberLine?.startsWith(lead) ? NUMBER_LINE.exec(numberLine.slice(lead.length)) : null;
+  if (number === null || Number(number[1]) !== problem.problemNumber) {
+    return undefined;
+  }
+  let end = start;
+  if (kind === 'line') {
+    while (lines[end + 1]?.startsWith(comments.prefix)) {
+      end += 1;
+    }
+  } else {
+    const closes = kind === 'docstring' ? (line: string) => line.startsWith('"""') : (line: string) => line.trimEnd().endsWith(comments.close);
+    end = lines.findIndex((line, index) => index > start && closes(line));
+    if (end < 0) {
+      return undefined;
+    }
+  }
+  return { start, end };
+}
+
+/**
  * The URL in the header of the docstring a document starts with — the `URL:` line `formatProblemContent` writes —,
  * or undefined when the document holds none to read (BACKLOG P1-10c). `text` is the whole document.
  *
@@ -192,7 +268,7 @@ export function docstringUrl(text: string): string | undefined {
   // Either line ending: a document with CRLF holds the same lines
   const lines = text.split(/\r?\n/);
   // No such line at all (`-1`) reads as no opener
-  const opener = lines.findIndex(line => line.trim() !== '' && !line.trimStart().startsWith('#'));
+  const opener = docstringOpener(lines);
   if (lines[opener] !== 'r"""') {
     return undefined;
   }

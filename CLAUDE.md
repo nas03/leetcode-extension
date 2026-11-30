@@ -44,10 +44,15 @@ src/insertPosition.ts    insertPosition(setting): the position the setting `leet
                         documentLines(text): a document's text as VS Code counts its lines (CRLF, CR and LF end one);
                         insertion(position, lines, cursor): where the text goes in a document of `lines` — above the first line, or by
                         the cursor in whole lines: above the cursor's line when the cursor is at its start, otherwise below that line, on
-                        a new line when no line follows it (pure; P1-4a)
+                        a new line when no line follows it (pure; P1-4a); given `replacing` — the lines of the description of the same
+                        problem at the start of the document (`problemComments`, `src/text/python.ts`) —, the text takes their place
+                        instead: at `top` whatever the cursor, at `cursor` when the cursor is in them or above them (`replacesThrough`; P1-4b)
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert where the setting
                         `leetcode.insertPosition` says (`insertion`; `insertPositionSetting` reads the setting and `deps.insertPositionSetting`
                         replaces the reader; it and the cursor are read once LeetCode has answered; P1-4a).
+                        Where the rule says so, the lines of the description the extension wrote for that problem are replaced by the
+                        new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
+                        message says so (P1-4b).
                         The fetch is injected; progress and messages are too (they default to VS Code's).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c)
@@ -107,7 +112,9 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
-                        document's docstring starts with; P1-10c) and uncommentClassDefinitions (pure)
+                        document's docstring starts with; P1-10c), formatProblemComments (the comments alone, no line break after the
+                        last: what a re-fetch puts where the old ones were) and problemComments (the lines of the description of a problem
+                        at the start of a document, known by the number line of its header; P1-4b) and uncommentClassDefinitions (pure)
 src/text/runnable.ts    runnableCode(code, calls): the text below the docstring of a file made runnable — `from typing import *`,
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
@@ -154,7 +161,9 @@ way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeE
 examples kept (`src/text/runnable.ts`) →
 `formatProblemContent` (header — under `leetcode.showHeader` — + docstring) → `editor.edit` where the setting `leetcode.insertPosition`
 says (`insertion`, `src/insertPosition.ts`): at (0,0) by default (`top`), or by the cursor in whole lines (`cursor`) — the setting and the
-cursor are read once LeetCode has answered (P1-4a).
+cursor are read once LeetCode has answered (P1-4a). The same lines are read for the description of that problem (`problemComments`):
+where the text would go there, those lines are replaced by the problem's new comments, the code under them stays and the starter
+is not written again (P1-4b).
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem(language)` to `fetchAndInsert`
 as the fetch, in the language the setting and the active document choose — read when the command runs, as the pick
 command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs

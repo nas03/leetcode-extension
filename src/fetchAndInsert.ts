@@ -1,12 +1,13 @@
 // What a command does once it has a problem, picked or looked up as today's challenge: fetch the problem,
 // format it and insert it into an editor — at the top of its document, or where the cursor is, as the setting
-// `leetcode.insertPosition` says (src/insertPosition.ts; BACKLOG P1-4a). The fetch is injected, and so is
+// `leetcode.insertPosition` says (src/insertPosition.ts; BACKLOG P1-4a); where the document holds the comments
+// the extension wrote for that problem already, in their place (BACKLOG P1-4b). The fetch is injected, and so is
 // everything the seam shows (progress, messages) and the setting it reads: a test drives it with a fake fetch
 // and reads what it would have shown, without reaching LeetCode.
 import * as vscode from 'vscode';
 import type { LeetCodeProblem } from './leetcodeCrawler';
 import { documentLines, insertion, insertPosition } from './insertPosition';
-import { formatProblemContent } from './text/python';
+import { formatProblemComments, formatProblemContent, problemComments } from './text/python';
 
 /**
  * The problem the user picked: LeetCode's number, its title and LeetCode's own slug — the one the search returned, which
@@ -68,9 +69,12 @@ const editRejectedMessage = 'Could not insert the problem: the file that was act
  * Fetch the problem — the one that was picked, or the one the given fetch looks up — and insert it, as the
  * description in the comments of its language (a Python docstring for Python3) followed by its starter code, into
  * `editor`: the editor a command read when it ran. Where in its document is the setting `leetcode.insertPosition`'s
- * (`insertion`, src/insertPosition.ts): above the first line, or by the cursor. Which language that is, is the fetch's: the
- * command chose it before and asks the crawler for it. A missing editor is reported before anything is fetched. A
- * failed fetch is reported as an error message, and so is an edit the editor does not take; nothing is inserted then.
+ * (`insertion`, src/insertPosition.ts): above the first line, or by the cursor. Where the document holds the comments the
+ * extension wrote for this problem already (`problemComments`, src/text/python.ts), the description takes their place
+ * instead: the code under it stays, the starter is not written again, and the message says so (BACKLOG P1-4b). Which
+ * language that is, is the fetch's: the command chose it before and asks the crawler for it. A missing editor is reported
+ * before anything is fetched. A failed fetch is reported as an error message, and so is an edit the editor does not take;
+ * nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -106,13 +110,26 @@ export async function fetchAndInsert<TProblem>(
       // cursor the user sees then, wherever it was moved to meanwhile, and by the document as it is then. The editor itself was read
       // before (P0-9c)
       const { document, selection } = editor;
+      const lines = documentLines(document.getText());
       const place = insertion(
           insertPosition((deps.insertPositionSetting ?? insertPositionSetting)()),
-          documentLines(document.getText()),
-          selection.active);
+          lines,
+          selection.active,
+          // The comments the extension wrote for this problem at the start of the document, when it holds them: where the text would
+          // go there, they are replaced and the starter is not written again (P1-4b)
+          problemComments(fetched, lines));
+      // The edit that replaces them, built before the edit is made as the text was: the new comments, from the block's first line to its last
+      const replacement = place.replacesThrough === undefined ? undefined : {
+          range: new vscode.Range(place.line, place.character, place.replacesThrough, lines[place.replacesThrough].length),
+          text: formatProblemComments(fetched),
+      };
 
       const inserted = await editor.edit((editBuilder) => {
-        editBuilder.insert(new vscode.Position(place.line, place.character), (place.lineBreakBefore ? '\n' : '') + text);
+        if (replacement === undefined) {
+            editBuilder.insert(new vscode.Position(place.line, place.character), (place.lineBreakBefore ? '\n' : '') + text);
+        } else {
+            editBuilder.replace(replacement.range, replacement.text);
+        }
       }).then((applied) => applied, () => false);
       if (!inserted) {
         showErrorMessage(editRejectedMessage);
@@ -121,7 +138,9 @@ export async function fetchAndInsert<TProblem>(
 
       progress.report({ increment: 100, message: 'Done!' });
 
-      showInformationMessage(`Successfully fetched problem: ${fetched.title} (${fetched.difficulty})`);
+      showInformationMessage(replacement === undefined
+          ? `Successfully fetched problem: ${fetched.title} (${fetched.difficulty})`
+          : `Replaced the description of ${fetched.title} (${fetched.difficulty}). The code below it is unchanged, and the starter code was not written again.`);
     } catch (error) {
       showErrorMessage(`Error: ${error instanceof Error ? error.message : String(error)}`);
     }

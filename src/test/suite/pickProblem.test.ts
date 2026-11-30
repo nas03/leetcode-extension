@@ -640,6 +640,29 @@ suite('Fetch LeetCode Problem', () => {
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 
+    // BACKLOG P1-4b. Picked again into the file that holds it, the problem replaces the description it wrote before: the starter is not written in
+    // twice. The command hands the seam nothing new for it. What is replaced and where is the seam's suite's (src/test/suite/fetchAndInsert.test.ts)
+    test('picked again into the file that holds it, the problem replaces its description: the starter is not written in twice', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
+        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        await vscode.window.showTextDocument(document);
+        const shown: string[] = [];
+
+        for (let pick = 0; pick < 2; pick++) {
+            const list = new FakeList();
+            const run = pickAndFetchProblem(crawlerAskedBy([]), onList(list, shown));
+            list.pick(twoSumRow);
+            await run;
+        }
+
+        // The document afterwards: what the first pick wrote — the file was asked for the problem twice, and holds it once
+        assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n');
+        assert.deepStrictEqual(shown, [
+            "Successfully fetched problem: Pascal's Triangle (Easy)",
+            "Replaced the description of Pascal's Triangle (Easy). The code below it is unchanged, and the starter code was not written again.",
+        ]);
+    });
+
     // BACKLOG P1-1d. The language the problem is fetched in: the one the setting `leetcode.language` names, or, at `auto`, the
     // language of the file that is active when the command runs (`problemLanguage`, src/text/languages.ts). The reader of the
     // setting is the test's here; VS Code's own is the suite below. What a file looks like in another language is in

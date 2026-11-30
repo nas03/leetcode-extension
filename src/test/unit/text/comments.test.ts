@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LeetCodeProblem } from '../../../leetcodeCrawler';
 import { htmlToText } from '../../../text/html';
 import { CommentStyle, LANGUAGES } from '../../../text/languages';
-import { formatProblemContent } from '../../../text/python';
+import { docstringUrl, formatProblemComments, formatProblemContent, problemComments } from '../../../text/python';
 import sqlProblem from '../responses/combine-two-tables.json';
 
 // BACKLOG P1-1b. The header and the description of a problem in the comment syntax of its language — the one its row of `LANGUAGES`
@@ -255,5 +255,164 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
     expect(text.slice(-5)).toEqual(['# The result format is in the following example.', '', '# Write your MySQL query statement below', '', '']);
     // Between them the rest of the description, each line under the prefix
     expect(text.slice(8, -5)).toEqual(description.split('\n').slice(4, -1).map(line => (line === '' ? '#' : `# ${line}`)));
+  });
+});
+
+// BACKLOG P1-4b. A problem fetched again into a document that holds its comments: they are replaced, not written in a second time. Which
+// lines are the problem's is `problemComments`'s, and what stands in their place is `formatProblemComments`'s (src/text/python.ts); whether
+// they are replaced is `insertion`'s (src/test/unit/insertPosition.test.ts), and what the seam does on a real document the suite's
+// (src/test/suite/fetchAndInsert.test.ts).
+describe('the comments of a problem, found in a document and written again in their place', () => {
+  /** Every line of the text for the problem written in `slug` with `changes`, but the blank line, the starter and the final line break: the comments. */
+  const commentsOf = (slug: string, changes: Partial<LeetCodeProblem> = {}): string[] => lines(written(slug, changes)).slice(0, -UNDER_COMMENTS.length);
+
+  /** A document as a fetch and the user leave it: `above`, the comments of the problem written in `slug` with `changes`, then `code` of the user's. */
+  const file = (slug: string, changes: Partial<LeetCodeProblem> = {}, above: string[] = [], code: string[] = ['x = my solution', '']): string[] =>
+    [...above, ...commentsOf(slug, changes), ...code];
+
+  /** The languages whose comments are a docstring. */
+  const DOCSTRING = ['python3', 'pythondata'];
+
+  // The block is the comments alone: from the line they open on to their last, and the code under it is not theirs
+  it.each(LANGUAGES)('$name: finds its comments from the line they open on to their last line', (language) => {
+    const comments = commentsOf(language.slug);
+    const document = file(language.slug);
+    // The premise of what follows: the comments open the document — with a line of their own, or with the title under the prefix —, and the
+    // line after them is the user's
+    const first = language.comments.kind === 'docstring' ? 'r"""' : language.comments.kind === 'block' ? language.comments.open : `${language.comments.prefix} Two Sum`;
+    expect(document[0]).toBe(first);
+    expect(document[comments.length]).toBe('x = my solution');
+
+    expect(problemComments(written(language.slug), document)).toEqual({ start: 0, end: comments.length - 1 });
+  });
+
+  // The comments are looked for under blank lines; a docstring, which Python lets stand under a shebang, an encoding line and comments,
+  // under those too
+  it.each(LANGUAGES)('$name: finds its comments under blank lines', (language) => {
+    const start = 2;
+
+    expect(problemComments(written(language.slug), file(language.slug, {}, ['', '']))).toEqual({ start, end: start + commentsOf(language.slug).length - 1 });
+  });
+
+  // A shebang that a starter opens with stands on the first line of the file, above the comments (`formatProblemContent`), in every language:
+  // the comments are found under it, and it is not theirs
+  it.each(LANGUAGES)('$name: finds its comments under a shebang, which stays out of the block', (language) => {
+    const comments = commentsOf(language.slug);
+
+    expect(problemComments(written(language.slug), ['#!/usr/bin/env bash', ...file(language.slug)])).toEqual({ start: 1, end: comments.length });
+  });
+
+  // The text as the extension writes it for a Bash starter that opens with a shebang: the shebang first, the comments under it
+  it('bash: finds the comments of a text that opens with the shebang of its starter, under the shebang', () => {
+    const withShebang = written('bash', { codeSnippet: '#!/usr/bin/env bash\necho hi' });
+    // The text the first fetch wrote, and a line of the user's under it
+    const document = [...lines(withShebang).slice(0, -1), 'echo my solution'];
+
+    // The premise of what follows: the first line is the shebang, and under it the comments `problem` has in Bash
+    expect(document[0]).toBe('#!/usr/bin/env bash');
+    expect(document.slice(1)).toEqual([...commentsOf('bash'), '', 'echo hi', 'echo my solution']);
+
+    expect(problemComments(withShebang, document)).toEqual({ start: 1, end: commentsOf('bash').length });
+  });
+
+  // From the same line the two link commands read the docstring's URL from: the docstring replaced is the docstring they read
+  it.each(DOCSTRING)('%s: finds its docstring under a shebang, an encoding line, comments and blank lines, where docstringUrl reads it', (slug) => {
+    const document = file(slug, {}, ['#!/usr/bin/env python3', '# -*- coding: utf-8 -*-', '', '# My solutions', '']);
+    const start = 5;
+
+    expect(docstringUrl(document.join('\n'))).toBe(problem.url);
+    expect(problemComments(written(slug), document)).toEqual({ start, end: start + commentsOf(slug).length - 1 });
+  });
+
+  // Only the comments of the problem fetched are its: another problem's are left alone, and the number is read whole
+  it.each(LANGUAGES)('$name: does not find the comments of another problem', (language) => {
+    expect(problemComments(written(language.slug), file(language.slug, { problemNumber: 2 }))).toBeUndefined();
+    // 1 is not the start of 12, nor does 12 end in the 1 that is asked for
+    expect(problemComments(written(language.slug), file(language.slug, { problemNumber: 12 }))).toBeUndefined();
+    expect(problemComments(written(language.slug, { problemNumber: 12 }), file(language.slug))).toBeUndefined();
+  });
+
+  // The header is what tells the extension's comments from the user's. With `leetcode.showHeader` off there is none: the comments are not
+  // found, and the problem goes in a second time (README, Quick Start) — a description that opens with the number line's text makes none
+  it.each(LANGUAGES)('$name: does not find its comments when they were written with the header off', (language) => {
+    const headerOff = { showHeader: false, description: `LeetCode 1 - Difficulty: Easy\n\n${problem.description}` };
+
+    expect(problemComments(written(language.slug), file(language.slug, headerOff))).toBeUndefined();
+    // With the header on, the number line under the title is the header's, wherever the description says so
+    expect(problemComments(written(language.slug), file(language.slug, { description: headerOff.description }))).toEqual({
+      start: 0,
+      end: commentsOf(language.slug, { description: headerOff.description }).length - 1,
+    });
+  });
+
+  // The header is looked for where the extension writes it: the title on the line the comments open on, the number under it. So comments
+  // of the user's are not found, whatever their lines say
+  it.each([
+    ['a docstring of the user\'s own', 'python3', ['r"""', 'My solutions', '"""', '', 'x = my solution', '']],
+    ['a block comment of the user\'s own', 'java', ['/*', 'My solutions', '*/', '', 'x = my solution', '']],
+    ['line comments of the user\'s own, with //', 'golang', ['// My solutions', '// LeetCode is where I practise', '', 'x = my solution', '']],
+    ['line comments of the user\'s own, with #', 'mysql', ['# My solutions', '# LeetCode is where I practise', '', 'x = my solution', '']],
+    ['line comments of the user\'s own, with --', 'postgresql', ['-- My solutions', '-- LeetCode is where I practise', '', 'x = my solution', '']],
+    ['a line of the user\'s between the opening quotes and the title', 'python3', ['r"""', 'My note', 'Two Sum', 'LeetCode 1 - Difficulty: Easy', '"""', '', 'x = my solution', '']],
+    ['a comment of the user\'s right above the title', 'golang', ['// My solutions', '// Two Sum', '// LeetCode 1 - Difficulty: Easy', '//', '// Given an array.', 'x = my solution', '']],
+    ['a comment of the user\'s above the title, a blank line between', 'golang', ['// My solutions', '', '// Two Sum', '// LeetCode 1 - Difficulty: Easy', '//', '// Given an array.', 'x = my solution', '']],
+    ['the number line in another case', 'python3', ['r"""', 'Two Sum', 'LeetCode 1 - difficulty: Easy', '"""', '', 'x = my solution', '']],
+    ['the number line without its word "Difficulty"', 'python3', ['r"""', 'Two Sum', 'LeetCode 1 - Easy', '"""', '', 'x = my solution', '']],
+    ['line comments without the space after the prefix', 'golang', ['//Two Sum', '//LeetCode 1 - Difficulty: Easy', '//', '// Given an array.', 'x = my solution', '']],
+  ] as const)('does not find %s', (_, slug, document) => {
+    expect(problemComments(written(slug), document)).toBeUndefined();
+  });
+
+  // Comments are looked for at the start of the document alone
+  it.each(LANGUAGES)('$name: does not find its comments under code of the user\'s', (language) => {
+    expect(problemComments(written(language.slug), ['x = my_solution', ...file(language.slug)])).toBeUndefined();
+  });
+
+  // A docstring ends at its closing quotes and a block comment at its closer: with that line gone there is no block to take the place of
+  it.each([...DOCSTRING, ...BLOCK])('%s: does not find its comments when the line that closes them is gone', (slug) => {
+    const document = file(slug);
+    const closer = commentsOf(slug).length - 1;
+    // The premise of what follows: the last of the comments closes them
+    expect(document[closer]).toBe(DOCSTRING.includes(slug) ? '"""' : '*/');
+    document.splice(closer, 1);
+
+    expect(problemComments(written(slug), document)).toBeUndefined();
+  });
+
+  // A line comment has no line that closes it: its comments end with their last line, and what follows is not theirs
+  it.each(LINE)('%s: ends its comments at their last line, before the blank line and any comment of the user\'s under it', (slug, prefix) => {
+    expect(problemComments(written(slug), file(slug, {}, [], ['', `${prefix} mine`, 'x = my solution', '']))).toEqual({ start: 0, end: commentsOf(slug).length - 1 });
+  });
+
+  // Nothing else tells them apart: a docstring of the user's that carries the header, where the extension writes it, is taken for the extension's
+  it('finds a docstring that copies the header, line for line', () => {
+    expect(problemComments(written('python3'), ['r"""', 'Two Sum', 'LeetCode 1 - Difficulty: Easy', '"""', '', 'x = my solution', ''])).toEqual({ start: 0, end: 3 });
+  });
+
+  it.each(LANGUAGES)('$name: writes the comments again as the first lines of its text, and no line break after the last', (language) => {
+    const again = formatProblemComments(written(language.slug));
+
+    expect(again.split('\n')).toEqual(commentsOf(language.slug));
+    expect(again.endsWith('\n')).toBe(false);
+  });
+
+  // A shebang stands above the description on the first line of a file. It is the starter's, and the starter is not written again
+  it.each(LANGUAGES)('$name: writes the comments again without the shebang of the starter', (language) => {
+    expect(formatProblemComments(written(language.slug, { codeSnippet: `#!/usr/bin/env bash\n${problem.codeSnippet}` }))).toBe(formatProblemComments(written(language.slug)));
+  });
+
+  // What the document holds afterwards: the new comments where the old ones were, the lines above them and the code under them as they were —
+  // as though the problem had been fetched into the document with that code from the start. And the next fetch finds them in turn
+  it.each(LANGUAGES)('$name: in the place of the old comments, they make the document a fetch into it with the code there writes', (language) => {
+    const description = 'Given an array of integers nums.\n\nA description of another length, that says LeetCode 1 - Difficulty: Easy in a paragraph of its own';
+    const again = written(language.slug, { description });
+    const document = file(language.slug);
+    const found = problemComments(written(language.slug), document);
+    expect(found, 'the comments before').toBeDefined();
+    const { start, end } = found ?? { start: -1, end: -1 };
+    const after = [...document.slice(0, start), ...formatProblemComments(again).split('\n'), ...document.slice(end + 1)];
+
+    expect(after).toEqual([...commentsOf(language.slug, { description }), 'x = my solution', '']);
+    expect(problemComments(again, after)).toEqual({ start, end: start + commentsOf(language.slug, { description }).length - 1 });
   });
 });
