@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { floorOf } from '../vscodeVersion';
 
 /**
- * `package.json`, `.gitignore` and `.vscodeignore` (P0-12a). Each fact below could be undone by a hand edit that
- * nothing else notices: `npx vsce ls` is read by eye, and the compiler accepts whichever `@types/vscode` a range
- * happens to install.
+ * `package.json`, `package-lock.json`, `.gitignore` and `.vscodeignore` (P0-12a, INFRA-6). Each fact below could be
+ * undone by a hand edit that nothing else notices: `npx vsce ls` is read by eye, and the compiler accepts whichever
+ * `@types/vscode` a range happens to install.
  */
 
 interface Manifest {
@@ -103,6 +103,23 @@ describe('bun.lock', () => {
         // A copy that bun writes again, or that an old checkout still has, must not come back through either door.
         expect(ignores('.gitignore', 'bun.lock')).toBe(true);
         expect(ignores('.vscodeignore', 'bun.lock')).toBe(true);
+    });
+});
+
+describe('package-lock.json', () => {
+    it('names for every package where its tarball came from, and its hash', () => {
+        // Without `resolved` and `integrity` an entry vouches for nothing: `npm ci` takes whatever the registry serves
+        // under that name and version. npm writes both for a package it resolves itself and keeps a package it did not
+        // as its entry was, so an entry that lost them once stays that way through every install after (INFRA-6).
+        // No entry here is a link, bundled or from git — kinds npm writes without both. One that comes fails this,
+        // and that is the moment to say what the spec holds of it (INFRA-33).
+        type Entry = { resolved?: unknown; integrity?: unknown };
+        const filled = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+        const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, Entry> };
+        const bare = Object.entries(packages)
+            .filter(([path, entry]) => path !== '' && !(filled(entry.resolved) && filled(entry.integrity)))
+            .map(([path]) => path);
+        expect(bare, 'entries without resolved and integrity').toEqual([]);
     });
 });
 

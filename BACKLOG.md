@@ -2845,6 +2845,30 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows — needs human `S`
+**Why:** [executed 2026-11-30, macOS, Node 24.22.1, while doing INFRA-6] `npm ci` ended with `npm warn allow-scripts 2 packages have install scripts
+not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js)`, `fsevents@2.3.3 (install: (install scripts
+present))` and `Run npm approve-scripts --allow-scripts-pending to review`. Neither `package.json` nor `package-lock.json` names `allowScripts`;
+`npm run check`, `npm run test:ext` and `npm run package` passed after it. Not looked at: whether the two scripts ran, what this npm does with a
+script nothing allows, and whether the npm of Node 22, which CI runs too, reports the same.
+**Done when:** a human decides whether the two scripts are to run; if they are, the tree says so where this npm reads it, and a spec pins that;
+the `npm ci` row of CLAUDE.md says what a reader of that warning should expect.
+**Notes:** First seen in INFRA-6's `npm ci`, which ran unpiped; whether earlier installs printed it is not recorded. Read for the review of INFRA-6:
+`node_modules/fsevents/package.json` declares no install script, so for `fsevents` there is nothing to approve; the postinstall of
+`@vscode/vsce-sign` copies the binary of `@vscode/vsce-sign-<target>` into its own `bin/`, and when it cannot find it, runs `npm install` of that
+package and then downloads from the registry — it prepares `vsce sign`, which `npm run package` does not call.
+
+### [ ] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
+**Why:** Found in the review of INFRA-6. `src/test/unit/manifest.test.ts` holds each entry of `package-lock.json` to a non-empty `resolved` and a
+non-empty `integrity`, no more: a `resolved` of `"x"` passes. INFRA-6's 42 URLs were checked by a throwaway spec against the form npm writes,
+`https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<basename>` is the name without its scope —, and that check is gone with it.
+**Done when:** the spec derives that URL from each entry's name and version and fails on one that differs, naming it; seen red on a URL changed by one
+character and on a scoped name spelled without its folder. Kinds npm writes without both fields — a `link: true` entry, a bundled dependency
+(`inBundle`), a dependency from git — are then no longer "an entry without both": the spec says of each what it holds, or that none is allowed,
+and a fixture of its own states it.
+**Notes:** None of those kinds is in the tree (read 2026-11-30: no `link`, no `inBundle`, 407 `resolved` on `registry.npmjs.org`), so a rule for
+one would have no real entry to try it on: copy entries from a lockfile that has them, and say so.
+
 ### [x] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
 **Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is
 open — the one effect the probe can see, and what `leetcode.fetchProblem` shows. A chord for any other command would fail with
@@ -3201,7 +3225,7 @@ its fixes and one after. Taken in: the error names every attempt; the proof need
 always. Deferred to INFRA-31: the two reports no spec holds. 390 raw lines, an `M` by rule 8's count, for an item sized `S`.
 Follow-ups: INFRA-29, INFRA-30, INFRA-31.
 
-### [ ] INFRA-6 · `package-lock.json`: 134 of 407 entries record neither `resolved` nor `integrity` `S`
+### [x] INFRA-6 · `package-lock.json`: 134 of 407 entries recorded neither `resolved` nor `integrity` (42 of 407 when it was taken) `S`
 **Why:** Review of P0-12a. [executed] `git grep -c -F '"resolved"' -- package-lock.json` → 273 and `"node_modules/` → 407
 (2026-11-29): those 273 entries (among them `@types/vscode`, since P0-12a) name where the tarball came from and its hash; the other
 134 name only a version, so the lockfile vouches for them nowhere — `npm ci` (CI, `scripts/lanes.sh`) takes whatever the registry
@@ -3211,6 +3235,37 @@ is the same before and after); `npm ci`, `npm run check` and `npm run test:ext` 
 **Notes:** First find out why they are missing (which tool wrote them — `handoff/toolchain/` holds the P0-1 recipe) and which npm
 command completes them (`npm install --package-lock-only` is the candidate). The rewrite is npm-written churn in tabs: how rule 8
 counts it is still open (P0-1 and P0-4a asked).
+**Done:** this commit — the 42 entries that named a version alone when this was taken now carry `resolved` and `integrity`, written by
+hand in npm's order, and checked by npm's own `npm ci` [executed 2026-11-30, macOS, Node 24.22.1].
+*Why they were missing:* npm writes both for a package it resolves itself and for none it keeps. The first commit's lockfile (`d826494`)
+was npm's description of a `node_modules` that bun had installed: all 137 bare entries are in `bun.lock`, which that commit tracked, by name; the
+58 with both are `@vscode/vsce@2.32.0` and what its tree needs — the one devDependency of that manifest that `bun.lock` does not name
+(`vsce@^2.15.0`). In the five npm installs after (P0-1, P0-12a, P2-5, P2-2, P2-40) every entry npm added has both (300 in all) and none was added
+bare; of the bare ones 26 got both, 22 because npm resolved another version in their place, and 69 left the file. So the candidate in Notes
+completes none, by that rule — inferred, not run (it is not allowlisted, and no allowlisted npm command resolves a package again). What completes
+them all moves versions: the lockfile removed and `npm install` run, `npm update`, or the 42 bare entries removed and
+`npm install --package-lock-only` run.
+*What was written:* for each of the 42, `resolved` is the URL npm writes for a name and a version —
+`https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz`, the name without its scope as `<basename>`, the form of all 365 entries npm
+wrote — and `integrity` is the `sha512` that `d826494:bun.lock` names for that name and version. A throwaway spec compared all 407 entries with
+both rules and found no difference. 84 lines
+added, none removed, no version touched. `npm ci` on the file passed (362 packages); with one hash changed by one character it asked for that
+tarball at its URL, twice, and ended `EINTEGRITY`; after the restore it passed again. The lockfile it wrote in `node_modules` has `resolved` for
+each of its 362 entries, and a diff of it against the completed file removes no line: what npm wrote of that install is in the file as it is.
+`npm ls --all --json` is the same before and after: 611 names with versions, one digest of them (`1844f24f`). `npm ci`, `npm run check`,
+`npm run test:ext` (63 passing) and `npm run package` pass; `@types/vscode` is 1.74.0. 18 of the 42 ship with the extension (the dependencies of
+axios), 24 are development packages. `src/test/unit/manifest.test.ts` fails the gate on an entry without both: red on the file as it was, naming
+the 42; and red, naming `wrappy`, with its `resolved` gone, its `integrity` empty, its `integrity` two spaces and its `integrity` gone.
+**Not verified:** 41 of the 42 URLs were not asked for here — npm's cache answered by hash —; CI asks for every URL, and its first run after this is
+the proof. Nothing ran on Linux or Windows; whether `npm install --package-lock-only` leaves the file as it is (inferred above, not run).
+**Review:** one review in the foreground, APPROVE, no must-fix. Taken in: the record's URL rule named `<name>` where npm writes the basename, the
+name without its scope (all 42 are unscoped); the CHANGELOG bullet said `npm ci` checked nothing, where what was lost was the pin; `filled` read a
+value of spaces alone as filled. Declined: to let the spec pass an entry npm writes without both by nature — a link, a bundled dependency, one from
+git —, since none is in the tree, each rule would have no entry to try it on, and the Done when names no exception; the spec's comment says so and
+INFRA-33 decides when one comes. Read again before either was written: npm's lockfile in `node_modules` is in the completed file line for line;
+`npx vsce ls` lists 27 packages under `node_modules`, as CLAUDE.md says (the review's 25 was a miscount).
+Size: 170 raw lines, 84 of them the lockfile's — an `M` by rule 8's count, for an item sized `S`.
+Follow-ups: INFRA-32, INFRA-33.
 
 ### [ ] INFRA-7 · README's search text follows P0-9 and P0-10 `S`
 **Why:** P0-12b made the README describe the search as it is today, where it was wrong before: at most 10 results, lowest number first; the words

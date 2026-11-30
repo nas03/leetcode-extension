@@ -43,6 +43,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `serialize-javascript` stays and is accepted: neither is in the package, and the mocha version with the fix cannot run on
   the oldest VS Code this extension supports. The other findings are not named yet. `.vscodeignore` now names `.vscode-test`
   and `handoff` themselves, because vsce 4 treats a folder that is a symbolic link as one file.
+- `package-lock.json` records for every package where its tarball came from and its hash. 42 of its 407 entries named a
+  version alone — among them the 18 packages that ship with the extension as dependencies of `axios` —, so the file pinned
+  none of them: `npm ci` accepted whatever the registry itself vouched for under that name and version. It now checks
+  each package against the hash in the file. No installed version changed.
 
 ### Development
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).

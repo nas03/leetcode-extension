@@ -191,7 +191,7 @@ resolves with its length → a message with the count, or `Error: …` with the 
   `when` a focused editor does not meet (INFRA-3). Observed once in a throwaway profile (the code was not kept): a user
   `keybindings.json` took the old chord from `key`; the same entry with the chord only in `mac` did not take effect.
   Keybindings are invisible to the extension API and to unit tests — only `scripts/test/keybinding.test.js` checks them.
-- `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space).
+- `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space). npm writes `resolved` and `integrity` for a package it resolves itself and for none it keeps: the first commit's file described a `node_modules` that bun had installed, and those entries stayed bare through five installs (`npm install --package-lock-only` completes none — inferred, never run). They were completed by hand from `d826494:bun.lock`'s hashes, which `npm ci` verifies (INFRA-6); `src/test/unit/manifest.test.ts` turns `npm run check` red on an entry without both.
 - The extension suite cannot load on the floor with mocha 12 [executed 2026-11-29]. mocha 12.0.3 is an ES module
   (`"type": "module"`, `engines.node` `^20.19.0 || >=22.12.0`), and the extension host of VS Code 1.74.0 (Node
   v16.14.2) cannot `require()` one: `npm run test:ext:floor` failed in `out/test/suite/index.js` before a test ran
