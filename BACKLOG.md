@@ -2631,7 +2631,8 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-59 · No capture shows the slug of any language but the five of problem 175 — needs human `S`
+### [ ] P2-59 · No capture shows the slug of any language but the five of problem 175 `S`
+**Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-two-sum.json` offers 19 languages (`lang`/`langSlug`): C++ cpp, Java java, Python3 python3, Python python, JavaScript javascript, TypeScript typescript, C# csharp, C c, Go golang, Kotlin kotlin, Swift swift, Rust rust, Ruby ruby, PHP php, Dart dart, Scala scala, Elixir elixir, Erlang erlang, Racket racket — Scala is back. The shell `live-word-frequency.json` offers `bash` (Bash) alone; the database `live-second-highest-salary.json` five. Left: `languages.test.ts` holds the table to them, and a decision for any language the table leaves out.
 **Why:** Found while building P1-1a. Its table names nineteen languages by the slug LeetCode's `codeSnippets` carries (`src/text/languages.ts`).
 Five — MySQL, MS SQL Server, PostgreSQL, Oracle and Pandas — are as `src/test/unit/responses/combine-two-tables.json` sends them, and a spec
 holds the table to them. The other fourteen are written from what LeetCode is known to send: the loop is offline, and no capture under
@@ -2745,7 +2746,8 @@ README says so.
 number waiting. P1-7 (retry): a 429 on page *n* rejects every search waiting for the list, and each later pause in typing starts the download again
 from the first page — P2-47 asks a human whether 42 requests in a row draw one.
 
-### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last — needs human `S`
+### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
+**Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.
 **Why:** Found in the review of P0-10c. From P0-10c a fetched list is kept for a day, so the list is whole or there is none: a page that
 comes back short, or a `total` LeetCode does not list, is `blocked`. That rests on P0-10b's Done-when and on no capture — the loop is
 offline. If LeetCode's paging really answers a short page in the middle, P0-10d would make every search by number an error.
@@ -3744,7 +3746,8 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies — needs human `S`
+### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
+**Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.
 **Why:** Review of P1-5c. With `leetcode.makeRunnable` on, `pass` goes only where a blank line follows a one-line `def` or `class`
 (`withPassBodies`, `src/text/runnable.ts`). A body LeetCode fills with a comment alone, or a `def` wrapped over two lines, stays as it is —
 an `IndentationError` in a file the setting says runs. With the setting off, a starter with CRLF comes out with mixed endings:
@@ -3767,7 +3770,8 @@ for the calls (see "Added").` in place of its `No setting asks for the calls yet
 `leetcode.makeRunnable` closes first; this one is P1-10b's.
 **Done when:** the editors are closed before the setting is reset and checked; `npm run test:ext` exits 0.
 
-### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it — needs human `S`
+### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it `S`
+**Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `question` answers with `content`, byte for byte: an ordinary one with lists and strings (`live-two-sum.json`, `live-minimum-window-substring.json`), design ones (`live-lru-cache.json`, `live-find-median-from-data-stream.json`), bits (`live-reverse-bits.json` 190, `live-number-of-1-bits.json` 191), and linked lists / trees (`live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`). Left: a spec runs `exampleInputs` and `sampleCalls` on them.
 **Why:** Review of P1-5b. `exampleInputs` and `sampleCalls` (`src/text/runnable.ts`) read what `htmlToText` makes of a description, and the one description
 with examples under `src/test/` is written (`twoSumQuestion` in `src/test/unit/fixtures.ts`; P2-14). By reading the code, not executed: three inputs would
 give no call, or a call whose file does not run, and whether LeetCode writes any of them is not known — a name wrapped in `<code>` outside a code block,
@@ -3778,6 +3782,7 @@ with a boolean or the bits of a number (190, 191) — under `src/test/unit/respo
 them; what they show is added to the rules of P1-5b, or recorded here as not LeetCode's.
 
 ### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
+**Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-daily.json`: HTTP 200, `{"data":{"activeDailyCodingChallengeQuestion":{"question":{"questionId":"1459","title":"Apply Discount Every n Orders","titleSlug":"apply-discount-every-n-orders"}}}}` — `questionId` is a string. Left: a spec checks `isDailyChallenge` against it.
 **Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under
 `src/test/` is the refusal of `frontendQuestionId` (`responses/r10-daily.json`), and the loop is offline (P2-14 for `handoff/`). So the
 guard `isDailyChallenge` (`src/leetcodeCrawler.ts`) was never checked against what LeetCode really sends — e.g. that `questionId` is a
@@ -3855,7 +3860,8 @@ two readers to keep alike.
 it), both files use it, and their specs pass as they are; `npm run check` and `npm run test:ext` exit 0. It touches core's
 spec file, so it is the integrator's to assign.
 
-### [ ] P2-46 · No capture of the problem query's answer with `topicTags` — needs human `S`
+### [ ] P2-46 · No capture of the problem query's answer with `topicTags` `S`
+**Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `topicTags` is served: every one of twelve `question(titleSlug:)` answers is HTTP 200 with `topicTags` a list of `{ name }` — `live-*.json` in `src/test/unit/responses/`, byte for byte. The Premium-only `live-meeting-rooms.json` (252) answers `content: null`, `codeSnippets: null` and its topics (`Array`, `Sorting`, `Quicksort`), not `null`; the database `live-second-highest-salary.json` and the shell `live-word-frequency.json` carry theirs (`Database`, `Shell`). Left: a spec that uses them.
 **Why:** P1-10a. Since P1-10a the crawler's query asks LeetCode for `topicTags { name }` as well, and no capture under `src/test/` holds
 that query's answer with the field: the three captured answers are answers to the query as it was. The loop is offline (CLAUDE.md, rule 9) and
 cannot read `handoff/repro/api-probe/` (P2-14), so the specs answer with a fixture written from the schema as the one who wrote it remembers it.
