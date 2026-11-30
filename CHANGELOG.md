@@ -375,6 +375,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   it there, and Dependabot proposes no major version of it.
 
 ### Changed
+- When you switch to another file while LeetCode answers `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`, the file you
+  ran the command in is shown again and takes the problem, instead of `Could not insert the problem`. Only a file closed meanwhile
+  is reported.
 - Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
   request … and returned no data` (an HTTP error with a JSON body but no GraphQL errors) and `LeetCode did not return data, but
   an error page or an empty body` now end with `Try again later.`

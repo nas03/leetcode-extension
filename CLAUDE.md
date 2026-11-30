@@ -188,7 +188,7 @@ as the fetch, in the language the setting and the active document choose — rea
 command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
-the file that was active then. With no editor both show `noEditorMessage` before anything else runs — the pick command
+the file that was active then — shown again first when another file was shown in its place meanwhile; a closed one is reported (P2-41). With no editor both show `noEditorMessage` before anything else runs — the pick command
 before its list opens, the daily command before its fetch —, and with a setting that names no language both show
 `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of

@@ -3744,6 +3744,24 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
+**Why:** Review of P2-41. When the file a command ran in was switched away from, `editorShowing` (`src/fetchAndInsert.ts`) calls
+`showTextDocument(document, viewColumn)` without `preserveFocus`: the focus moves into that file, so keys typed meanwhile in another
+file, the terminal or a QuickPick go into it; and when its document is still visible in another group (a split), the seam brings it to
+the front of its old group instead of inserting into the editor already in view. On 1.74.0 `activeTextEditor` named the second group's
+file right after the seam was done; on 1.148.0 the file shown again [executed 2026-11-30, `fetchAndInsert.test.ts`].
+**Done when:** a human decides — keep it (focus follows the problem, as the decision of P2-41 reads), `preserveFocus: true`, and/or
+insert into an editor of the document already visible in another group — and a suite spec states it.
+**Notes:** needs human.
+
+### [ ] P2-181 · Two "edit not applied" suite specs rest on a timing margin `S`
+**Why:** Review of P2-41. `fetchAndInsert.test.ts`'s "an edit the editor does not apply is reported…" and the replace variant start a
+competing `editor.edit` from the progress report and rely on its reply not having reached the extension host when the seam reads the
+text. P2-41 added an `await` (`editorShowing`) before that read: a microtask, while the reply comes over IPC, so both still pass on
+1.74.0 and 1.148.0; the margin is not measured.
+**Done when:** the two specs make the competing edit land between the seam's read and its edit by construction (e.g. a hook the seam
+offers for tests, or a `deps` step after the read), or a measurement shows the margin is not a flake source; `npm run test:ext` exits 0.
+
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
 **Why:** Found building P2-98. A search waits for the problem list behind the QuickPick's busy bar, not a progress notification, so
@@ -4081,7 +4099,7 @@ README stop padding ids instead; a spec in `src/test/unit/search/` states it.
 `0841` is 841 and `0000` is one `0`, which no id starts with; the rows keep their padding. Specs in `query.test.ts` and `local.test.ts`
 (both kill the mutations "no strip" and "strip every zero"); README's Search Examples has a `0841` row, held by `readme.test.ts` (2026-11-30)
 
-### [ ] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
+### [x] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** (b): when the document is still open but not in front, the seam shows it again and inserts; only a closed document is reported. README says so.
 **Why:** Since P0-9c the problem goes into the editor a command read when it ran. VS Code refuses an edit to a `TextEditor` that is no
 longer among `visibleTextEditors` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: when another file is shown in its group the first
@@ -4094,6 +4112,14 @@ shown in its group again, and for one switched away from twice.
 **Notes:** needs human — (b) changes what is in front, which is why it is not P0-9c's. Measured beside it: an editor in a group that is
 not focused takes the edit; `vscode.workspace.textDocuments` still holds a hidden document and no longer a closed one, which is how (b)
 could tell the two apart on the floor's API.
+**Done:** this commit — (b): `editorShowing` (`src/fetchAndInsert.ts`) takes the editor while it is among `visibleTextEditors`; when it is
+not but `workspace.textDocuments` still holds its document, `showTextDocument(document, viewColumn)` shows it again and the editor it
+returns takes the problem; a closed document is reported (`Could not insert the problem …`, as before). Suite specs: switched away from
+once and twice (`fetchAndInsert.test.ts`), through the pick command (`pickProblem.test.ts`, whose spec of the old behaviour was changed
+on purpose, under the decision) and a file closed meanwhile; dropping the `textDocuments` check fails the three closed-file specs.
+README (Quick Start step 6, Troubleshooting) says so. From the review: a closed file on disk can stay in `textDocuments`, so a tab must
+show the document too (`hasTab`) — without it the file was opened again (spec "a file on disk closed …"); specs for the focus in another
+group (shown again in its own group) and for `cursor` on a file shown again; `npm run test:ext:floor` passes (2026-11-30)
 
 ### [ ] P2-42 · An editor that cannot hold the problem: a read-only file takes the insert, an output panel drops it `S`
 **Why:** [executed 2026-11-29] A file whose mode is 0o444, opened in VS Code 1.74.0 and 1.148.0: `TextEditor.edit` resolves `true` and
