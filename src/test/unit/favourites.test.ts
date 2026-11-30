@@ -1,0 +1,101 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+import { favouritesFirst, favouritesOf, isStarred, toggledFavourites } from '../../favourites';
+import type { LeetCodeProblemInfo } from '../../leetcodeCrawler';
+
+// BACKLOG P1-6. The favourites of the list, as they are kept in `globalState` and read back. What the list does with them — the
+// star on a row, the favourites first, the store written — is in src/test/suite/pickProblem.test.ts, as src/pickProblem.ts
+// imports `vscode`. "Pascal's Triangle" is there so that a favourite known by a slug made from its title would be red.
+
+const twoSum: LeetCodeProblemInfo = { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' };
+const threeSum: LeetCodeProblemInfo = { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium' };
+const pascalsTriangle: LeetCodeProblemInfo = { questionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy' };
+
+describe('favouritesOf', () => {
+  it('is the entries kept, in their order', () => {
+    expect(favouritesOf([pascalsTriangle, twoSum])).toEqual([pascalsTriangle, twoSum]);
+  });
+
+  it('is none for nothing kept, or for a value that is no list', () => {
+    expect(favouritesOf(undefined)).toEqual([]);
+    expect(favouritesOf(null)).toEqual([]);
+    expect(favouritesOf({ 0: twoSum, length: 1 })).toEqual([]);
+    expect(favouritesOf('two-sum')).toEqual([]);
+  });
+
+  it('leaves out an entry of another shape, and keeps the rest', () => {
+    const noDifficulty = { questionId: '15', title: '3Sum', titleSlug: '3sum' };
+    expect(favouritesOf([null, 'two-sum', { ...twoSum, questionId: 1 }, noDifficulty, { ...threeSum, titleSlug: '' }, pascalsTriangle]))
+      .toEqual([pascalsTriangle]);
+  });
+
+  it('counts a slug kept twice once, where it was first', () => {
+    expect(favouritesOf([twoSum, pascalsTriangle, { ...twoSum, title: 'Two Sum again' }])).toEqual([twoSum, pascalsTriangle]);
+  });
+
+  it('keeps the four fields of a problem alone', () => {
+    expect(favouritesOf([{ ...twoSum, paidOnly: false, extra: 'x' }])).toEqual([twoSum]);
+  });
+});
+
+describe('isStarred', () => {
+  it('knows a problem by its slug', () => {
+    expect(isStarred([pascalsTriangle], 'pascals-triangle')).toBe(true);
+    expect(isStarred([pascalsTriangle], 'pascal-s-triangle')).toBe(false);
+    expect(isStarred([], 'two-sum')).toBe(false);
+  });
+});
+
+describe('toggledFavourites', () => {
+  it('adds a problem that is no favourite at the end', () => {
+    expect(toggledFavourites([twoSum], pascalsTriangle)).toEqual([twoSum, pascalsTriangle]);
+  });
+
+  it('takes a favourite out, known by its slug, whatever else the entry says', () => {
+    expect(toggledFavourites([twoSum, pascalsTriangle, threeSum], { ...pascalsTriangle, title: 'renamed' })).toEqual([twoSum, threeSum]);
+  });
+
+  it('keeps the four fields of the problem alone, and leaves the favourites given as they were', () => {
+    const favourites = [twoSum];
+    const listed = { ...threeSum, paidOnly: true } as LeetCodeProblemInfo;
+
+    expect(toggledFavourites(favourites, listed)).toEqual([twoSum, threeSum]);
+    expect(favourites).toEqual([twoSum]);
+  });
+
+  it('gives back what was there when a problem is starred and unstarred', () => {
+    expect(toggledFavourites(toggledFavourites([twoSum], threeSum), threeSum)).toEqual([twoSum]);
+  });
+});
+
+describe('favouritesFirst', () => {
+  // The search's order is by number; the favourites were starred in another order, which must not win
+  it('puts the favourites first, each part in the order of the problems given', () => {
+    const problems = [twoSum, threeSum, pascalsTriangle];
+
+    expect(favouritesFirst(problems, [pascalsTriangle, twoSum])).toEqual([twoSum, pascalsTriangle, threeSum]);
+    expect(problems).toEqual([twoSum, threeSum, pascalsTriangle]);
+  });
+
+  it('leaves the order as it is without a favourite among the problems', () => {
+    expect(favouritesFirst([threeSum, twoSum], [pascalsTriangle])).toEqual([threeSum, twoSum]);
+    expect(favouritesFirst([threeSum, twoSum], [])).toEqual([threeSum, twoSum]);
+  });
+});
+
+// The two registered commands show the list with the store `activate` hands over: its `globalState`. A command module imports
+// `vscode`, so what it registers is read here as source, a statement each; that the store is the extension's `globalState` is
+// asserted in the suite (src/test/suite/pickProblem.test.ts, the last spec of its favourites)
+describe('the favourites of the registered commands', () => {
+  const read = (path: string): string => readFileSync(join(__dirname, '..', '..', '..', path), 'utf8');
+
+  it('are kept in the globalState activate is given', () => {
+    expect(read('src/extension.ts')).toMatch(/^ {4}useFavourites\(context\.globalState\);$/m);
+  });
+
+  it('are given to the list of LeetCode: Fetch Problem and of LeetCode: New Problem File', () => {
+    expect(read('src/pickProblem.ts')).toMatch(/^ {2}return vscode\.commands\.registerCommand\('leetcode\.fetchProblem', \(\) => pickAndFetchProblem\(crawler, \{ favourites: favouritesStore\(\) \}\)\);$/m);
+    expect(read('src/newFile.ts')).toMatch(/^ {4}return vscode\.commands\.registerCommand\('leetcode\.newProblemFile', \(\) => pickAndNewProblemFile\(crawler, \{ favourites: favouritesStore\(\) \}\)\);$/m);
+  });
+});

@@ -7,10 +7,12 @@
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { globalState } from '../../extension';
+import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
-import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
+import { favouritesStore, PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
@@ -1035,5 +1037,206 @@ suite('the setting leetcode.language, as LeetCode: Fetch Problem reads it', () =
         await run;
 
         assert.deepStrictEqual(fetched, [[1, 'Two Sum', 'two-sum', 'golang']]);
+    });
+});
+
+// BACKLOG P1-6. The favourites: a star on every row of the list, which stars or unstars its problem in the store the command is
+// given; the favourites first among a search's rows, and listed before anything is typed. The list is the test's own, with the
+// buttons VS Code's has; the store is a map of the test's own. That the registered commands keep them in the extension's own
+// `globalState` is the last spec. The pure part — what is kept, and read back — is in src/test/unit/favourites.test.ts.
+
+/** A list whose rows' buttons the test can click, as VS Code's QuickPick has them. */
+class StarList extends FakeList {
+    activeItems: readonly vscode.QuickPickItem[] = [];
+    /** Each value `keepScrollPosition` was set to. */
+    readonly scrollKept: boolean[] = [];
+    private readonly clicked: ((event: vscode.QuickPickItemButtonEvent<vscode.QuickPickItem>) => void)[] = [];
+
+    onDidTriggerItemButton(listener: (event: vscode.QuickPickItemButtonEvent<vscode.QuickPickItem>) => unknown): vscode.Disposable {
+        this.clicked.push(listener);
+        return new vscode.Disposable(() => undefined);
+    }
+
+    set keepScrollPosition(keep: boolean) {
+        this.scrollKept.push(keep);
+    }
+
+    /** The user clicks the star of the row labelled `label`. */
+    star(label: string): void {
+        const item = this.items.find((row) => row.label === label);
+        const button = item?.buttons?.[0];
+        assert.ok(item && button, `a star on the row ${label}`);
+        this.clicked.forEach((listener) => listener({ item, button }));
+    }
+}
+
+/** A store of the test's own, as `globalState` is one: what it keeps, and what it was asked to keep. */
+function storeOf(kept: unknown): FavouritesStore & { kept: unknown; writes: unknown[] } {
+    const store = {
+        kept,
+        writes: [] as unknown[],
+        get<T>(key: string): T | undefined {
+            return key === FAVOURITES_STORE_KEY ? store.kept as T : undefined;
+        },
+        update(key: string, value: unknown): Promise<void> {
+            assert.strictEqual(key, FAVOURITES_STORE_KEY);
+            store.writes.push(value);
+            store.kept = value;
+            return Promise.resolve();
+        },
+    };
+    return store;
+}
+
+/** Each row as its label and its star: the icon's id and the tooltip; `none` for a row without one. */
+function stars(list: ProblemList): string[] {
+    return list.items.map((row) => {
+        const button = row.buttons?.[0];
+        return button === undefined ? `${row.label}: none` : `${row.label}: ${(button.iconPath as vscode.ThemeIcon).id} (${button.tooltip})`;
+    });
+}
+
+/** A favourite as it is kept: the four fields of a problem, `paidOnly` left out. */
+function kept(problem: ListedProblem): { questionId: string; title: string; titleSlug: string; difficulty: string } {
+    return { questionId: problem.questionId, title: problem.title, titleSlug: problem.titleSlug, difficulty: problem.difficulty };
+}
+
+suite('LeetCode: Fetch Problem, its favourites', () => {
+    setup(async () => {
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+    });
+
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    test('a click on the star of a row stars its problem in the store, and the row shows it in its place; a second click unstars it', async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        const store = storeOf(undefined);
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), { ...onList(list, []), favourites: store });
+
+        list.type('two sum');
+        await until(() => asked.length === 1, 'LeetCode is asked');
+        asked[0].resolve([twoSum, pascalsTriangle]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(stars(list), [
+            '0001. Two Sum: star-empty (Add to favourites)',
+            "0118. Pascal's Triangle: star-empty (Add to favourites)",
+        ]);
+
+        // The focus is on Two Sum, as VS Code moves it with the arrow keys; the star clicked is Pascal's Triangle's
+        list.activeItems = [list.items[0]];
+        list.star("0118. Pascal's Triangle");
+        await until(() => store.writes.length === 1 && list.items[1].buttons?.[0].tooltip === 'Remove from favourites', 'the star is kept');
+        // The new row of the focused problem is focused, and the list was kept scrolled while its rows were replaced
+        assert.strictEqual(list.activeItems.length, 1);
+        assert.strictEqual(list.activeItems[0], list.items[0]);
+        assert.deepStrictEqual(list.scrollKept, [true, false]);
+        assert.deepStrictEqual(store.writes, [[kept(pascalsTriangle)]]);
+        // Not moved: the row clicked stays under the pointer
+        assert.deepStrictEqual(stars(list), [
+            '0001. Two Sum: star-empty (Add to favourites)',
+            "0118. Pascal's Triangle: star-full (Remove from favourites)",
+        ]);
+        // What a row hands over on a pick is as it was
+        assert.deepStrictEqual(list.items.map((row) => ({ ...row, buttons: undefined })), [{ ...twoSumRow, buttons: undefined }, { ...pascalsTriangleRow, buttons: undefined }]);
+
+        list.star('0001. Two Sum');
+        await until(() => store.writes.length === 2, 'the second star is kept');
+        list.star("0118. Pascal's Triangle");
+        await until(() => store.writes.length === 3 && list.items[1].buttons?.[0].tooltip === 'Add to favourites', 'the unstar is kept');
+        assert.deepStrictEqual(store.writes[2], [kept(twoSum)]);
+        assert.deepStrictEqual(stars(list), [
+            '0001. Two Sum: star-full (Remove from favourites)',
+            "0118. Pascal's Triangle: star-empty (Add to favourites)",
+        ]);
+
+        list.escape();
+        await run;
+    });
+
+    test("the favourites come first among a search's rows, each part in the search's order", async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        // Starred in another order than the search's: the search's wins
+        const store = storeOf([kept(keysAndRooms), kept(pascalsTriangle)]);
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), { ...onList(list, []), favourites: store });
+
+        list.type('a');
+        await until(() => asked.length === 1, 'LeetCode is asked');
+        asked[0].resolve([twoSum, threeSum, pascalsTriangle, keysAndRooms]);
+        await until(() => !list.busy, 'the list stops waiting');
+
+        assert.deepStrictEqual(list.items.map((row) => row.label), ["0118. Pascal's Triangle", '0841. Keys and Rooms', '0001. Two Sum', '0015. 3Sum']);
+        assert.deepStrictEqual(store.writes, []);
+
+        list.escape();
+        await run;
+    });
+
+    test('before anything is typed, and once the text is cleared, the favourites are listed, and Enter on one fetches it', async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const store = storeOf([kept(pascalsTriangle), kept(twoSum)]);
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), { ...onList(list, []), favourites: store });
+
+        // In the order they were starred, LeetCode not asked
+        assert.deepStrictEqual(stars(list), [
+            "0118. Pascal's Triangle: star-full (Remove from favourites)",
+            '0001. Two Sum: star-full (Remove from favourites)',
+        ]);
+
+        list.type('3sum');
+        await until(() => asked.length === 1, 'LeetCode is asked');
+        asked[0].resolve([threeSum]);
+        await until(() => !list.busy, 'the list stops waiting');
+        list.type('');
+        assert.deepStrictEqual(list.items.map((row) => row.label), ["0118. Pascal's Triangle", '0001. Two Sum']);
+        assert.strictEqual(asked.length, 1);
+
+        list.pick(list.items[0]);
+        await run;
+        assert.deepStrictEqual(fetched, [[118, "Pascal's Triangle", 'pascals-triangle', 'python3']]);
+    });
+
+    // VS Code's `globalState` holds the change in memory before the write that fails: the rows show what the store holds, either way
+    test('a store whose write fails: the rows show what it holds afterwards, and the list goes on', async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        const store = storeOf(undefined);
+        let refused = 0;
+        store.update = (_key, value) => {
+            refused++;
+            // The first write is refused and nothing held, the second is held in memory and refused all the same
+            if (refused === 2) {
+                store.kept = value;
+            }
+            return Promise.reject(new Error('disk full'));
+        };
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), { ...onList(list, shown), favourites: store });
+
+        list.type('1');
+        await until(() => asked.length === 1, 'LeetCode is asked');
+        asked[0].resolve([twoSum]);
+        await until(() => !list.busy, 'the list stops waiting');
+        list.star('0001. Two Sum');
+        await until(() => refused === 1, 'the store is asked');
+        await pause(20);
+        assert.deepStrictEqual(stars(list), ['0001. Two Sum: star-empty (Add to favourites)']);
+
+        list.star('0001. Two Sum');
+        await until(() => refused === 2 && list.items[0].buttons?.[0].tooltip === 'Remove from favourites', 'the row shows what the store holds');
+        list.escape();
+        await run;
+        assert.deepStrictEqual(shown, []);
+    });
+
+    test('the registered commands keep the favourites in the extension\'s own globalState', () => {
+        const found = globalState();
+        assert.ok(found, 'the extension is active');
+        assert.strictEqual(favouritesStore(), found);
     });
 });
