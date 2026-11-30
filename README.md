@@ -451,6 +451,7 @@ leetcode-extension/
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
 │   ├── showHints.ts            # The command "LeetCode: Show Hints": a problem's hints asked for, then revealed one at a time in a list
 │   ├── runExamples.ts          # The command "LeetCode: Run Examples": the runner's script written to a temporary folder, Python started on it, the report in an Output channel
+│   ├── debugExamples.ts        # What Debug Examples will do: the runner of Run Examples started under the Python extension's debugger, with a configuration of its own
 │   ├── statusBar.ts            # The status-bar item "LeetCode", which runs "LeetCode: Fetch Problem"
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it
@@ -467,6 +468,7 @@ leetcode-extension/
 │   ├── text/literal.ts         # The value of an example as LeetCode writes it, read into a tree and written back as Python writes it
 │   ├── text/exampleCases.ts    # Each example as the runner of Run Examples takes it: the arguments by the types of metaData, the expected output
 │   ├── text/runnerScript.ts    # The Python script of Run Examples: it imports your file, calls Solution's method on each example and reports PASS or FAIL
+│   ├── text/debugConfiguration.ts # The debug configuration of Debug Examples, and the debugger type it names: debugpy, or python of an older Python extension
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
