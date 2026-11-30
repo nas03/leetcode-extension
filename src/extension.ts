@@ -27,8 +27,8 @@ export function globalState(): vscode.Memento | undefined {
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
 
-    // One crawler for as long as the extension is active, for every command: what one of them fetched or found in
-    // a search, another answers from its cache
+    // One crawler for as long as the extension is active, for every command: what one of them fetched, another answers
+    // from its cache, and every search runs over the one problem list
     const listStore = context.globalState;
     globalStateOf = listStore;
     const crawler = new LeetCodeCrawler({ keepExamples, listStore });

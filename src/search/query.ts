@@ -1,7 +1,7 @@
 // How the QuickPick's input is read: a problem number, a title, or "number. title".
 // Pure: no I/O, no `vscode` import.
 
-/** A search query split into what the search asks LeetCode for. */
+/** A search query split into what the search over the problem list matches by. Its one reader is `searchProblemList`. */
 export interface ParsedQuery {
   /**
    * The leading digits, kept as a string for prefix matching (e.g. "8" matches 8, 80, 81, etc.); null when the query

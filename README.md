@@ -35,8 +35,8 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings |
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
-| 🎯 **Prefix Search** | Search by problem number, title, or "number. title" format |
-| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API; an answer is kept for 5 minutes, so a search you repeat — also after closing the list — needs no second request. A search by number runs over LeetCode's problem list, which the extension keeps for 24 hours: the first one each day downloads the list (about 42 requests) and every later one asks LeetCode for nothing. A search by title still asks LeetCode each time |
+| 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory |
+| 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API. Every search runs over LeetCode's problem list, which the extension keeps for 24 hours: the first search each day downloads the list (about 42 requests) and every later one asks LeetCode for nothing. A problem you fetched is kept for 5 minutes, so fetching it again needs no second request |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`) and opens it. A file that exists already is opened, never overwritten |
@@ -89,8 +89,11 @@ add the line for your platform (only the Mac line was measured):
 |-------|---------|
 | `841` | Problem 0841 |
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
-| `Two Sum` | Problems LeetCode's search finds for the words "Two" and "Sum"; either word on its own can match |
-| `841. Keys` | Of the problems LeetCode's search finds for "Keys", those whose number starts with 841; when there are none, the problems it found for "Keys", whatever their number |
+| `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
+| `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |
+| `841. Keys` | The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms; when there are none, the problems whose title contains "Keys", whatever their number |
+
+A title is searched for as the text you typed it, so its words are found in the title's order and next to each other.
 
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
 what you typed. The row of a failed search is the exception: it stays whatever you type (see "Troubleshooting").
@@ -215,13 +218,14 @@ Perfect for:
 └─────────────────┘     └──────────────────┘     └─────────────────┘
          │                       │                        │
          ▼                       ▼                        ▼
-    Prefix Match           Fetch Problem           Triple-quote
-    8, 80, 81...          Description +           Docstring +
-                          Python3 Code            Starter Code
+    Search in the         Fetch Problem           Triple-quote
+    problem list:         Description +           Docstring +
+    8, 80, 81...          Python3 Code            Starter Code
 ```
 
 1. **Parse Input**: Detects if input is a number prefix, title, or combined format
-2. **Smart Search**: Scans LeetCode's problem database with intelligent pagination
+2. **Search**: Finds the matching problems in LeetCode's problem list, which the extension keeps for 24 hours and downloads once
+   a day (about 42 requests). No search asks LeetCode by itself
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
 4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text
 5. **Insert**: Places the docstring and the starter code at the top of the file that was active when the command ran, before its first line
@@ -242,7 +246,7 @@ leetcode-extension/
 │   ├── problemFile.ts          # The name and the folder of a problem's own file; opens it or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
 │   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title
-│   ├── search/local.ts         # searchProblemList: the search over a list of problems in memory (the search by number uses it)
+│   ├── search/local.ts         # searchProblemList: the search over a list of problems in memory (every search uses it)
 │   ├── leetcodeCrawler.ts      # The requests to LeetCode, and a cache of their answers
 │   ├── text/html.ts            # LeetCode's HTML as plain text
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
@@ -338,7 +342,7 @@ failed search left the list empty, as if nothing matched:
 | `No active editor found` | No file was active when you ran `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |
-| `This problem has no slug, so there is no name for its file` | LeetCode's search returned the problem without a slug | Pick another problem, and report the problem's number |
+| `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
 | `Error: ` and then one of LeetCode's messages above | The problem could not be fetched. Nothing was written | See that message's row above |
 | `Error: ` and then another message | The file could not be written or opened. The message is VS Code's or the operating system's; `EEXIST: file already exists, mkdir` names the folder, not the problem file: a file is where the folder should go | No problem file was written (its folder may have been made), unless the file could not be opened: the new file is there, so open it yourself |
 | `already exists: it was opened, not changed.` | Something is at the file's path already: the problem's file, or a folder of that name. The command asks the editor to open it and LeetCode for nothing; what the editor cannot open it reports as `Error: ` with the editor's message | A folder of that name is in the way: rename or remove it |
@@ -348,10 +352,11 @@ failed search left the list empty, as if nothing matched:
 <details>
 <summary><strong>Autocomplete is slow</strong></summary>
 
-- A search starts 300 ms after you stop typing, then asks LeetCode: the first search by number of a day downloads LeetCode's problem
-  list (about 42 requests in a row) and a later one asks for nothing; a search by title makes one request
-- A search by title can take a few seconds
-- An answer LeetCode gave in the last 5 minutes is not asked for again, also after the list was closed and reopened
+- A search starts 300 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
+  exception is the first search of a day, and any typed while it is still on its way: they wait for the list to download first
+  (about 42 requests in a row)
+- The problem list is kept for 24 hours, in the window and in VS Code's storage for the extension. A problem you fetched is kept for
+  5 minutes, so fetching it again asks LeetCode for nothing
 - An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last
 
 </details>

@@ -372,9 +372,13 @@ suite('LeetCode: New Problem File', () => {
         }
     }
 
-    /** What LeetCode answers the search with: one problem, whose slug is not the one its title would give. */
+    /**
+     * What LeetCode answers the problem-list query with: one page, counted, holding the one problem — whose slug is not the one its
+     * title would give. The search takes that list (BACKLOG P0-10e), and the crawler keeps it whole or not at all (P0-10c).
+     */
     const found = {
         problemsetQuestionList: {
+            total: 1,
             questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false }],
         },
     };
@@ -382,7 +386,7 @@ suite('LeetCode: New Problem File', () => {
     /** The row the list makes of it (pickProblem.test.ts states how). */
     const row = { label: "0118. Pascal's Triangle", description: 'Difficulty: Easy', detail: 'pascals-triangle', problemNumber: 118, problemName: "Pascal's Triangle", titleSlug: 'pascals-triangle' };
 
-    /** A crawler whose transport records every request, the search's included, and answers like LeetCode: the search with `found`, the problem query with `answer`. */
+    /** A crawler whose transport records every request, the list's included, and answers like LeetCode: the problem list with `found`, the problem query with `answer`. */
     function asked(requests: Request[], answer: unknown = problem): LeetCodeCrawler {
         return new LeetCodeCrawler({
             transport: async (query, variables) => {
@@ -421,7 +425,7 @@ suite('LeetCode: New Problem File', () => {
         list.pick();
         await run;
 
-        // Two requests: the search, then the problem, asked for by LeetCode's own slug
+        // Two requests: the problem list the search takes, then the problem, asked for by LeetCode's own slug
         assert.strictEqual(requests.length, 2);
         assert.deepStrictEqual(requests[1].variables, { titleSlug: 'pascals-triangle' });
         // No folder of the test's own: the command read the setting itself

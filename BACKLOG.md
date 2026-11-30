@@ -1007,7 +1007,7 @@ P2-48's "a spec states it" for as long as its decision is open. From its follow-
 pass: after the review one pinned spec and comments changed, no product code beyond a comment. `M` by the count: raw 389 changed lines, code and tests
 302 — the crawler 87, the specs 211, 41 of them the three helpers moved —; the rest is documentation and this record (2026-11-30).
 
-### [ ] P0-10e · A title search runs over the list too; `searchKeywords` and the search cache go `M`
+### [x] P0-10e · A title search runs over the list too; `searchKeywords` and the search cache go `M`
 **Why:** Fifth slice. The other two branches of `searchProblems` still ask LeetCode's `searchKeywords`, which matches
 the words of a title one at a time, ranked by relevance, slowly (the former item's Why).
 **Done when:**
@@ -1027,6 +1027,62 @@ the two remote branches strip it — make the three alike and declare `ListedPro
 entries are copies: `searchProblemList` hands out the entries it is given, and the kept list must stay out of a caller's reach (a spec of P0-10d,
 "the entries a number search resolves with are the caller's own", holds it). `parseSearchQuery` then runs once, in `searchProblemList` — today a
 number search parses the query twice. The KNOWN QUIRK pin of P0-10d (a day-old list is not served while offline, P2-48) stays until a human decides.
+**Done:** this commit — `searchProblems(query, limit)` (`src/leetcodeCrawler.ts`) is one line. Every form of the query — a number, a title,
+"number. title" — is answered from the problem list that `fetchProblemList` keeps (P0-10b, P0-10c) through `searchProblemList` (P0-10a): a
+title lists the problems whose title contains the text, whatever the case, and "number. title" those among them whose id starts with the number,
+or all of them when none does. It declares `ListedProblem[]`: the three forms are alike, and every entry carries `paidOnly`. `searchCache`,
+`QuestionListFilters` (`src/leetcodeApi.ts`), `requestQuestionList` and the request with `searchKeywords` are gone, and the crawler no longer
+imports `parseSearchQuery`, which `searchProblemList` alone reads. From the Notes: `UNEXPECTED_LIST_SHAPE` says "LeetCode's answer to the problem
+list has an unexpected shape — …" (its specs state it; README's row names `has an unexpected shape`, which stays); the list is still taken through
+`fetchProblemList()`, whose entries are copies; the KNOWN QUIRK pin of P2-48 stays, and now names a title search too.
+Decisions: (1) a title is matched as the text was typed — its words in the title's order and next to each other —, which is P0-10a's rule; the
+README and the CHANGELOG say so, as LeetCode's search matched the words one at a time (VS Code's own filter on the rows already hid a title
+whose words were typed out of order). What that loses is filed, not fixed here: words in a title's order but apart from each other — "tree
+sum" no longer finds 124 —, which LeetCode's search found and VS Code's filter would have shown (P2-56, needs a human).
+(2) What a search resolves with is cached no more: nothing is asked per search. That absence no spec states
+— a cache of correct results would change no request count —; the spec in the old cache's place states that every query and limit is answered
+from the list's one page. (3) The search still waits 300 ms after a keystroke (`pickProblem`): not this item's (P2-54).
+Suite: `pickProblem.test.ts` has its fake search resolve with `ListedProblem[]` (`paidOnly: false` on both fixtures). "What a search found is
+still cached …" keeps its two assertions and is retitled "the problem list a search took is still kept when the list is opened again: the same
+search asks LeetCode once"; it also states that the one request is the list's page, with no keywords. `newFile.test.ts` answers the list query
+with a counted page (`total: 1`), which `fetchProblemList` insists on: its title search was the remote one before, which read no `total`.
+Specs, in `src/test/unit/leetcodeCrawler.network.test.ts`, on a fixture of eight problems whose titles share "sum" (`sumProblems`: LeetCode's
+numbers and titles, written and not captured; `paidOnly` is the spec's choice): the title search's one request is the list's page, with no
+filters, and its eight matches come lowest number first, `paidOnly` included; the case, the text as typed ("sum two" finds nothing) and the
+limit; "number. title" both ways; no problem whose number starts with the number but whose title lacks the text; the captured excerpt with its
+`paidOnly` through a title search; the injected transport; the list kept across the forms, and read from the store by a later crawler; the
+failure specs of a title search, now on four matches; and "keeps no results of its own". 30 were red before the code: 17 in `searchProblems` —
+10 on what the search does, 7 on the reworded message — and 13 in `fetchProblemList`, all on the message. One expectation was wrong when written
+("1. sum": 112 starts with 1 too) and is corrected; the code was right.
+[executed] Mutations, each red where expected: `paidOnly` stripped from the results (4); the kept list's own entries handed out (1); the limit
+ignored (4); the list forgotten before every search (2 — the spec with a store stays green under it, as `clearCache()` forgets memory alone,
+P0-10c); a failed search resolving with nothing (29, the pin among them).
+Measured [executed 2026-11-30, a throwaway spec under vitest, Node 24 — not in VS Code's extension host] on a kept list of 4,124 entries, 200
+searches each: a title search 0.19 and 0.21 ms, a number search 0.08 and 0.10 ms, of which copying the list 0.04 and 0.08 ms.
+`npm run check` exit 0 (0 errors / 0 warnings, 553/553), `npm run test:ext` 56/56 on VS Code 1.148.0, the floor run 56/56 on 1.74.0,
+`npx vsce ls --no-dependencies` unchanged (the 20 project files). **Not verified:** the loop is offline — no request was sent, and no real
+title list was searched; the eight titles of the fixture are LeetCode's as remembered, not captured.
+README: "Prefix Search", "Fast & Cached", Search Examples, How It Works, the tree, "Autocomplete is slow". CHANGELOG: "Changed" — the bullet of the
+number search covers every form — and three "Development" bullets. CLAUDE.md: Layout, Data flow. `src/extension.ts`: the comment on the one
+crawler. For the integrator: no hunk of this commit touches a line, or the line next to one, that lane features' pending commits touch (`8f34990`,
+P1-10b, and `ff97366`, P1-10c, committed while this was built) — compared with `git diff -U0 autonomy..autonomy-features`, file by file, before
+the commit — because two lines keep their text for that: CHANGELOG's bullet on the 5-minute cache, its first line, and CLAUDE.md's Layout line
+that ends "a search by number takes it (P0-10d)", which a line added after it completes (P2-53). The four inbox items were first numbered
+P2-51 to P2-54; `ff97366` took P2-51 and P2-52 in its own inbox meanwhile, so they are P2-53 to P2-56 here and the commit was amended. `git log
+-S` did not list that commit for either id; `git grep` on the branch does. Follow-ups: P2-53 to P2-56, in the inbox.
+**Review (loop-reviewer): APPROVE WITH FIXES; no must-fix; its should-fix findings are taken.** The line for the integrator above was wrong
+for CLAUDE.md: this commit had rewritten the Layout line right under the two that `8f34990` rewrites, with no unchanged line between — a
+conflict at the integration. That line keeps its text now, and a line added after it says what every search does (P2-53). The size line
+miscounted: its buckets left 19 lines out, and called 108 removed lines "the two remote branches", which are 81 with `requestQuestionList`'s
+9. README's Troubleshooting row of a problem without a slug said "LeetCode's search returned": the list gives it. Also taken: the
+injected-transport spec states the eight ids, not a length; the comment on the one crawler in `src/extension.ts` said a search's results were
+served from a cache. From its follow-ups: P2-56 is filed — words of a title in its order but apart from each other ("tree sum") were found by
+LeetCode's search and are no longer. No second pass: after the review one comment, one README cell, one assertion, this record and the
+inbox changed.
+Size: raw 569 changed lines — 335 added, 234 removed, 90 of the removed the two remote branches with `requestQuestionList` —: product
+code 152 (the crawler 129), the specs 245, README, CHANGELOG and CLAUDE.md 75, this file 97 (the record 56, the inbox items 39, the
+status line). Over rule 8's ~400 on raw lines, as P0-10b and P0-10c were; `M` was the estimate, and by what was added — 335 lines, 166 of
+them specs — it holds. The measure of rule 8 is the human's (see P0-1) (2026-11-30).
 
 ### [ ] P0-10f · The command `LeetCode: Refresh Problem List` `S`
 **Why:** Last slice. A list may be a day old: a problem published since then is not found until the next refresh.
@@ -2159,6 +2215,45 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found — needs human `S`
+**Why:** Found in the review of P0-10e. Since P0-10e a title is matched as the text was typed (P0-10a's rule: a contiguous, case-insensitive
+substring), where LeetCode's `searchKeywords` matched the words of a title one at a time. So "tree sum" no longer lists 124, Binary Tree
+Maximum Path Sum, nor "two sum" 1477 (Find Two Non-overlapping Sub-arrays Each With Target Sum), although VS Code's own filter would show those
+rows: their labels match the typed words in order. Words out of a title's order are no loss: VS Code hides those rows anyway. Not observed
+live — the loop is offline —; the titles are LeetCode's as remembered.
+**Done when:** a human decides whether a title may match by its words — every word of the typed text somewhere in the title, whatever the case,
+the whitespace within it collapsed —, as LeetCode's search did for words in order, or whether the text stays contiguous. If it may:
+`searchProblemList` (`src/search/local.ts`) matches so, P0-10a's specs change with it (a spec states that words apart are found), the "sum two"
+row of P0-10e's spec is decided on purpose, and README's "Search Examples" says so.
+
+### [ ] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which — needs human `S`
+**Why:** Found while finishing P0-10e. Since P0-10d and P0-10e every search resolves with the list's entries, `paidOnly` included
+(`ListedProblem`, `src/search/local.ts`), and the list shows nothing of it: the row of a Premium-only problem says "Difficulty: Easy" as a
+free problem's does, and the user learns it from the fetch, after the pick (`"…" (…) is a LeetCode Premium problem`).
+**Done when:** a human decides whether the row of a Premium-only problem says so — in its `description`, beside the difficulty, or not at all
+(P2-23: VS Code may read `$(…)` in a row as an icon) —; if it does, `toRow` (`src/pickProblem.ts`) shows it, a suite spec states the row through
+`pickProblem`, and README's "Search Examples" says so.
+
+### [ ] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request — needs human `S`
+**Why:** Found while measuring P0-10e. `pickProblem` (`src/pickProblem.ts`) waits `searchDelay`, 300 ms, after a keystroke before it searches —
+from when every search asked LeetCode. Since P0-10e a search over a kept list of 4,124 problems takes about 0.2 ms in memory (measured under
+vitest, not in VS Code), and one typed while the list is still downloading shares that download: the wait spares no request, and is now most of
+the time between the last keystroke and the rows.
+**Done when:** a human decides whether the pause stays — README ("Autocomplete is slow") and two specs of `src/test/suite/pickProblem.test.ts`
+state it —, gets shorter, or goes; what is decided is built with its specs, and README says so. To decide with P2-49 (what the list shows while
+the list downloads) and P1-3 (a difficulty filter, which would run in memory too).
+
+### [ ] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
+**Why:** Left by P0-10e. Lane features' P1-10b (`8f34990`) was not integrated when P0-10e was built, and git reports a conflict for hunks that
+touch — two edits with no unchanged line between them. So (1) the CHANGELOG bullet under "Changed" keeps its first line, "Searches and fetched
+problems are cached for 5 minutes …": P1-10b inserts a bullet right above it, and from its second line on it says that the searches' half is
+past. (2) CLAUDE.md's Layout line of `src/leetcodeCrawler.ts` keeps its ending, "a search by number takes it (P0-10d)": P1-10b rewrites the two
+lines above it, and the line added after it says that every search does. The line P1-10b rewrites still opens "5-min in-memory caches", plural:
+one is left.
+**Done when:** once P1-10b is on `autonomy`, the CHANGELOG bullet opens with "Fetched problems are cached for 5 minutes …" and no longer tells
+the searches' half; CLAUDE.md's crawler entry says what every search does in one place and names the one 5-minute cache.
+**Notes:** First numbered P2-51, the id that lane features' `ff97366` gave an item of its own meanwhile: renumbered before the integration.
 
 ### [ ] P2-49 · While the problem list downloads, the list shows neither a problem nor a word `S`
 **Why:** Found in the review of P0-10d. The first search by number of a day downloads the problem list — about 42 requests, one after the other

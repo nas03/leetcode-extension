@@ -50,11 +50,12 @@ src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem F
                         folder, the disk, the editor, VS Code's progress and messages; list, folder, progress, messages injectable
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
-                        (pure; P0-10a; `searchProblems` uses it for a number alone (P0-10d), not yet for a title (P0-10e))
+                        (pure; P0-10a; `searchProblems` answers every form of a query with it, over the kept list (P0-10d, P0-10e))
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, searchProblems and fetchProblemList
                         (each through the seam), 5-min in-memory caches; `keepExamples`, a reader of
                         `leetcode.keepExamples` given at construction, is read at every fetch; fetchProblemList
                         asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
+                        — and so does every other search since P0-10e, through `searchProblemList`: no search asks LeetCode for itself or keeps results, and the 5-minute cache holds fetched problems alone
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
@@ -85,8 +86,8 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 ## Data flow
 
-QuickPick input → debounce → `searchProblems(query)` (`parseSearchQuery`: a number alone → the problem list that
-`fetchProblemList` keeps, searched in memory by `searchProblemList`; a title or "number. title" → `searchKeywords`) → user picks → `fetchAndInsert` →
+QuickPick input → debounce → `searchProblems(query)` (every form — number, title, "number. title" — over the problem
+list that `fetchProblemList` keeps for 24 h, by `searchProblemList`, which reads the query with `parseSearchQuery`; no request per search) → user picks → `fetchAndInsert` →
 `fetchProblem(id, title, slug)` → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` →

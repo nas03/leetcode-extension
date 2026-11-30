@@ -1,6 +1,5 @@
-import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, QuestionListFilters, responseData, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
-import { parseSearchQuery } from './search/query';
 import { htmlToText } from './text/html';
 import { uncommentClassDefinitions } from './text/python';
 
@@ -92,9 +91,9 @@ function hasLeetCodeShape(question: unknown): boolean {
 }
 
 /**
- * The problem list query, as the search and `fetchProblemList` send it. It asks for the fields the extension
- * reads — `questionFrontendId` and `isPaidOnly` under the names the extension gives them — and for more that it
- * has always asked for; an excerpt of a captured answer is in `src/test/unit/leetcodeCrawler.network.test.ts`.
+ * The problem list query, as `fetchProblemList` sends it — with no filters, for a page of the whole list. It asks for the fields the
+ * extension reads — `questionFrontendId` and `isPaidOnly` under the names the extension gives them — and for more that it has always
+ * asked for; an excerpt of a captured answer is in `src/test/unit/leetcodeCrawler.network.test.ts`.
  */
 const PROBLEM_LIST_QUERY = `
   query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
@@ -130,8 +129,8 @@ const PROBLEM_LIST_QUERY = `
 /** The most entries LeetCode answers one request of the problem list with, whatever `limit` asks for. */
 const PROBLEM_LIST_PAGE = 100;
 
-/** The error message for an answer to `PROBLEM_LIST_QUERY` whose list is not a list of entries. */
-const UNEXPECTED_LIST_SHAPE = `LeetCode's answer to the search has an unexpected shape — the extension may need an update.`;
+/** The error message for an answer to `PROBLEM_LIST_QUERY` that does not hold the whole list: no list of entries, or fewer problems than LeetCode counts. */
+const UNEXPECTED_LIST_SHAPE = `LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.`;
 
 /** The error message for an answer to `PROBLEM_LIST_QUERY` without a problem list — or with one LeetCode counts as empty. */
 const NO_PROBLEM_LIST = 'LeetCode did not return the problem list. Try again in a few minutes.';
@@ -212,8 +211,8 @@ export interface ProblemListStore {
 
 /**
  * The list of a `problemsetQuestionList` answer: its entries, checked, and the `total` LeetCode sent with them —
- * not checked here, as a search does not read it. Throws a LeetCodeError when LeetCode sent no list or one of
- * another shape: neither may be shown, or cached, as a search without matches.
+ * not checked here: `downloadProblemList` alone reads it, and defensively. Throws a LeetCodeError when LeetCode sent
+ * no list or one of another shape: neither may be kept as the problem list, which every search is answered from.
  */
 function questionList(data: QuestionListData): { total: unknown; questions: QuestionListEntry[] } {
   const list: unknown = data.problemsetQuestionList;
@@ -250,8 +249,7 @@ function isDailyChallenge(value: unknown): value is DailyChallenge {
 const examplesRemoved = (): boolean => false;
 
 export class LeetCodeCrawler {
-  // Cache for search results and problem details
-  private searchCache: Map<string, CacheEntry<LeetCodeProblemInfo[]>> = new Map();
+  // Cache for problem details. A search has no cache: it runs over the problem list, which is kept for a day (below)
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
   private readonly transport: Transport;
@@ -289,7 +287,6 @@ export class LeetCodeCrawler {
    * next call takes it from there while it is younger than a day.
    */
   public clearCache(): void {
-    this.searchCache.clear();
     this.problemCache.clear();
     this.keptList = undefined;
   }
@@ -304,15 +301,6 @@ export class LeetCodeCrawler {
     } catch (error) {
       throw transportError(error);
     }
-  }
-
-  /**
-   * Request one window of the problem list and resolve with its entries. Rejects with a
-   * LeetCodeError when the request fails or the answer has no usable list.
-   */
-  private async requestQuestionList(limit: number, skip: number, filters: QuestionListFilters): Promise<QuestionListEntry[]> {
-    const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit, skip, filters });
-    return questionList(data).questions;
   }
 
   /**
@@ -464,95 +452,20 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Search for LeetCode problems by query (supports number, title, or "number. title" format). A number alone is
-   * answered from the problem list, which `fetchProblemList` keeps for a day (BACKLOG P0-10d): at most `limit` of the
-   * problems whose id starts with the number, lowest number first, each with its `paidOnly`. The other two forms still
-   * ask LeetCode for every search (P0-10e).
+   * Search for LeetCode problems by query: a number ("8", "841."), a title ("Two Sum") or "number. title" ("1. Two Sum").
+   * Every form is answered from the problem list that `fetchProblemList` keeps for a day (BACKLOG P0-10c), searched in memory
+   * by `searchProblemList` (`src/search/local.ts`; P0-10d, P0-10e): at most `limit` problems, lowest number first, each with its
+   * `paidOnly` — for a number, those whose id starts with it; for a title, those whose title contains the text, whatever the case.
+   * So a search makes no request of its own and keeps no results: another one runs over the same list. When the list cannot be
+   * fetched, the search rejects with that LeetCodeError.
    * @throws LeetCodeError For every failure (network, timeout, rate-limited, blocked, graphql): a failed
-   *   search rejects instead of resolving without matches, and nothing is cached — for a number, with the error
-   *   of the list that could not be fetched
+   *   search rejects instead of resolving without matches, and nothing is kept — with the error of the list that
+   *   could not be fetched
    */
-  async searchProblems(query: string, limit: number = 10): Promise<LeetCodeProblemInfo[]> {
-    // Check cache first
-    const cacheKey = `search:${query.trim().toLowerCase()}:${limit}`;
-    const cachedResults = this.searchCache.get(cacheKey);
-    if (this.isCacheValid(cachedResults)) {
-      return cachedResults!.data;
-    }
-
-    // Parse query - could be "1", "Two Sum", or "1. Two Sum"
-    const { numberPrefix, searchQuery } = parseSearchQuery(query);
-
-    // A number alone, "8" or "841." (BACKLOG P0-10d): at most `limit` of the problems of the list whose id starts with it,
-    // lowest number first. The list is the one `fetchProblemList` keeps for a day, searched in memory (`src/search/local.ts`),
-    // so the search makes no request of its own; when the list cannot be fetched, it rejects with that LeetCodeError
-    if (numberPrefix !== null && !searchQuery) {
-      const results = searchProblemList(await this.fetchProblemList(), query, limit);
-
-      // Store in cache
-      this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
-      return results;
-
-    } else if (numberPrefix !== null && searchQuery) {
-      // Have both number prefix and title - search by title and filter by number prefix
-      const filters: QuestionListFilters = {
-        searchKeywords: searchQuery
-      };
-
-      const questions = await this.requestQuestionList(50, 0, filters);
-        
-      // Filter by number prefix (e.g., "8" matches 8, 80, 81, etc.)
-      let filtered = questions.filter(q => q.frontendQuestionId.startsWith(numberPrefix!));
-
-      // If no prefix match found, return all title matches
-      if (filtered.length === 0) {
-        filtered = questions;
-      }
-
-      // Sort by problem number
-      filtered.sort((a, b) => {
-        const aNum = parseInt(a.frontendQuestionId);
-        const bNum = parseInt(b.frontendQuestionId);
-        return aNum - bNum;
-      });
-
-      const results = filtered.slice(0, limit).map(q => ({
-        questionId: q.frontendQuestionId,
-        title: q.title,
-        titleSlug: q.titleSlug,
-        difficulty: q.difficulty
-      }));
-
-      // Store in cache
-      this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
-      return results;
-        
-    } else {
-      // Search by title/keywords only
-      const filters: QuestionListFilters = {
-        searchKeywords: searchQuery
-      };
-
-      const questions = await this.requestQuestionList(limit, 0, filters);
-        
-      // Sort by problem number (ascending)
-      questions.sort((a, b) => {
-        const aNum = parseInt(a.frontendQuestionId);
-        const bNum = parseInt(b.frontendQuestionId);
-        return aNum - bNum;
-      });
-
-      const results = questions.map(q => ({
-        questionId: q.frontendQuestionId,
-        title: q.title,
-        titleSlug: q.titleSlug,
-        difficulty: q.difficulty
-      }));
-
-      // Store in cache
-      this.searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
-      return results;
-    }
+  async searchProblems(query: string, limit: number = 10): Promise<ListedProblem[]> {
+    // The list through `fetchProblemList()`, whose entries are copies: `searchProblemList` hands out the entries it is given,
+    // and what a caller changes must not reach a list kept for a day
+    return searchProblemList(await this.fetchProblemList(), query, limit);
   }
 
   /**
