@@ -1560,7 +1560,7 @@ another language (the suite's answers are the test's, none captured), and the co
 must-fix, two should-fix, both taken: the setting's `description` in `package.json` named the pick command alone; a comment gave the order of `index.ts`
 as a reason for this file's root hook, which it cannot be. Filed: P2-77.
 
-### [ ] P1-1f · `New Problem File` writes in the setting's language and names the file by its extension `M`
+### [x] P1-1f · `New Problem File` writes in the setting's language and names the file by its extension `M`
 **Why:** Last part of what P1-1d was. `New Problem File` still writes Python3 into a `.py` file whatever the setting says.
 **Done when:** `solutionFileName(number, slug, fileExtension)` names the file by the language's extension (`1-two-sum.java`,
 `1-two-sum.go`, `1-two-sum.sql`), and `newProblemFile` chooses the language with `problemLanguage(setting, undefined)`: no editor is read,
@@ -1576,6 +1576,39 @@ two commands since P1-1e. README's settings row then says it of no command: the 
 change with it, as do the paragraph's sentence on when the setting is read, and the Troubleshooting rows of `no-snippet` and of a value the
 setting does not offer, which name this command as the one still writing Python3. The comment on `language` in
 `src/test/unit/problemFile.test.ts` says this command asks for no language until this item: it is this item's to change.
+**Done:** this commit — `solutionFileName(number, slug, fileExtension)` ends a file's name in the extension of its language, as its row of `LANGUAGES` gives it;
+`FILE_EXTENSION` is gone and `ProblemFileDeps` has `fileExtension`, which every caller states and the seam does not check. `newProblemFile` reads the setting when it
+runs (`deps.languageSetting`, by default `languageSetting()`), chooses with `problemLanguage(setting, undefined)` — no editor is read —, gives the seam the
+language's extension and the crawler its slug, and reports a value that names none before the seam runs: the folder is not asked for, no progress, no request.
+`pickAndNewProblemFile` reads the setting before its list opens and reports a value that names none there. Decision: in a run that ends in a pick the setting is read
+twice — before the list, and again when the pick is handled —, and the second reading decides: the file is written in the language the setting names then, and a
+value that names none by then is reported at the pick; each function refuses such a value itself, and the reader is handed on. So a problem gets a file of its own
+under another setting and the older one is left as it is — but languages that share an extension share a file (P2-80, pinned as a KNOWN QUIRK; README says so).
+README: the features rows "One File per Problem" and "Other Languages", the section "New Problem File", the settings row and its paragraph, the tree comments on
+`newFile.ts` and `problemFile.ts`, and the Troubleshooting rows of `no-snippet` and of a value the setting does not offer. The setting's `description` in
+`package.json` names the three commands; CHANGELOG; CLAUDE.md's Layout and Data flow. Specs: `problemFile.test.ts` — one per row of the table, the names written
+out, one that the rows are the table's, and the seam's by the extension the deps give —; `settings.test.ts` pins the row and the paragraph's sentence, and holds the
+commands the `description`'s first sentence names to the three; `src/test/suite/newFile.test.ts` (11): Java on the real crawler, whose answer offers Java's starter
+alone; three rows through an injected reader with a Java file active (the setting's language; Python3 at `auto`; Python3 for a value of another type); the value that
+names none; a Python file left as it is under a Java setting; the file the SQL dialects share; and through the command: the value that names none before the list
+opens, a pick in Java, a value that names none only by the time of the pick, and the setting read from VS Code. Red first: 18 unit — 17 rows and the seam's —, and 10
+of the suite, run against the new types and `fileExtension: 'py'` alone; one more on the run after: the spec that reads the setting from VS Code went through the real
+crawler, whose answer offers Python3's starter alone, so asked for Go it reported the problem as having none — it fetches through a crawler of the test's now.
+Mutants, each restored against the staged files and red as counted. Unit: the extension argument ignored and the seam passing `'py'`, batched (18). Suite: the
+language not passed to the fetch (7); the file named as Python's (6, where 8 were counted: the two rows at `auto` name a Python file, as the mutant does); the
+value that names none not reported by `newProblemFile` (1), the check before the list removed (1) and the reader not handed on (1), batched; the default reader
+answering `auto` (1), the active editor's language read in place of none (2) and the value reported as information (1), batched; from the review, the language frozen
+when the list opened (1). README and manifest: the `description`'s sentence without the third command and the paragraph's sentence about two commands, batched (2)
+— the first spec on the `description` stayed green under the first of them, as its last clause names the command too, so it holds the first sentence's commands
+now —; the row as it was (1); the row saying the command always writes Python3 beside the three names (1). Gate: `npm run check` exit 0 (925/925), `npm run test:ext`
+105/105, `npm run test:ext:floor` 105/105 on 1.74.0, `npx vsce ls --no-dependencies` ships no test, dev or loop file. One floor run was read through `head` and
+cut short (CLAUDE.md, Gotchas); the next passed on the same profile, so none was left behind that a run could see. Size: raw 563 added + 105 removed: the two
+modules 92 + 36, the specs 373 + 30, README, CHANGELOG, CLAUDE.md, `package.json` and a comment 52 + 38, this file 46 + 1. Past rule 8's ~400 by its specs: an
+`M` by its code. **Not verified:** a problem file in another language as a user sees it in a real VS Code — the test host wrote and showed the Java one —, and
+LeetCode's own starter for it: the suite's Java answer is the test's, not a capture. **Review (loop-reviewer): APPROVE**, no must-fix, one should-fix, taken: README and
+the JSDoc let a reader take the language for frozen when the list opened, as the pick command freezes it — both say now that the reading at the pick decides, with a
+spec for a value set while the list was open. Its follow-ups: README's "Problem Link" is P2-77's and P2-67's; an extension's shape is P2-80's to decide. Filed: P2-80
+— P2-79 was taken by lane infra (`dace852`) while this was built.
 
 ### [x] P1-2 · Fetch today's daily problem `S`
 **Why:** Verified working unauthenticated: `query { activeDailyCodingChallengeQuestion { date link question { questionId title titleSlug difficulty } } }`
@@ -2850,6 +2883,18 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-80 · Languages that share an extension share a problem file: one made in MySQL is opened for PostgreSQL `S`
+**Why:** Found while building P1-1f. A problem's own file is named by the extension of its language (`solutionFileName`), as that item's Done when has it
+(`1-two-sum.sql`) — and Python3 and Pandas share `py`, the four SQL dialects `sql`. So `LeetCode: New Problem File` finds one file for all of them: asked
+for PostgreSQL while the file was made under `mysql`, it opens that file, says `already exists: it was opened, not changed.` and asks LeetCode for
+nothing; the other dialect's starter is not to be had while the file is there. `src/test/suite/newFile.test.ts` pins it as a KNOWN QUIRK, and README's
+section "New Problem File" tells the user to rename the file or move it away first.
+**Done when:** a decision — the name tells languages with one extension apart (`175-combine-two-tables.mysql.sql`?), or the message says which language
+the file was made in, or README's sentence is the answer — and, for the first, `solutionFileName` takes what it needs, its specs change with it and the
+KNOWN QUIRK is flipped on purpose. The decision also says what becomes of the files made before it, which keep the shorter name, and whether
+`solutionFileName` is to check the shape of an extension, which it takes as it is (from the review of P1-1f: its one source is the table, whose every
+extension `src/test/unit/problemFile.test.ts` names, so nothing can go wrong today).
 
 ### [ ] P2-59 · No capture shows the slug of any language but the five of problem 175 `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-two-sum.json` offers 19 languages (`lang`/`langSlug`): C++ cpp, Java java, Python3 python3, Python python, JavaScript javascript, TypeScript typescript, C# csharp, C c, Go golang, Kotlin kotlin, Swift swift, Rust rust, Ruby ruby, PHP php, Dart dart, Scala scala, Elixir elixir, Erlang erlang, Racket racket — Scala is back. The shell `live-word-frequency.json` offers `bash` (Bash) alone; the database `live-second-highest-salary.json` five. Left: `languages.test.ts` holds the table to them, and a decision for any language the table leaves out.

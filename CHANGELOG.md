@@ -34,15 +34,18 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
   path or one inside the workspace's first folder; empty means a folder named `leetcode` there. `~` is not expanded and
   `..` is taken as written, so a relative path can leave the first folder; on Windows, give the path its drive letter.
-- **Setting `leetcode.language`** (default `auto`): the language `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` write
-  a problem in. Set it to one of the values the setting offers, as LeetCode names them (`java`, `cpp`, `golang`, `kotlin`,
-  `python3`, …), and the description goes into the file as comments of that language, above the starter code LeetCode gives for it.
-  At `auto` the language is the file's, and Python3 for a file in none of them. A value the setting does not offer is reported when
-  either command runs, and nothing is fetched. `LeetCode: New Problem File` always writes Python3.
+- **Setting `leetcode.language`** (default `auto`): the language `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and
+  `LeetCode: New Problem File` write a problem in. Set it to one of the values the setting offers, as LeetCode names them (`java`,
+  `cpp`, `golang`, `kotlin`, `python3`, …), and the description goes into the file as comments of that language, above the starter
+  code LeetCode gives for it. At `auto` the language is the file's, and Python3 for a file in none of them — and for the file
+  `LeetCode: New Problem File` makes, as the command reads no file. A value the setting does not offer is reported when any of the
+  three commands runs, and nothing is fetched.
 - **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
-  list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem (LeetCode's number and
-  its own slug, `1-two-sum.py`) and holds the same docstring and Python3 starter code as an inserted problem. A file that
-  exists already is opened and left as it is, never overwritten. It goes into the folder of the setting
+  list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem and its language (LeetCode's
+  number, its own slug and the extension of the language: `1-two-sum.py`, `1-two-sum.java`) and holds the same description and
+  starter code as an inserted problem, in the language `leetcode.language` names — Python3 at `auto`. A file that
+  exists already is opened and left as it is, never overwritten; languages that share an extension (the four SQL dialects,
+  Python3 and Pandas) share that file. It goes into the folder of the setting
   `leetcode.workspaceFolder`; with no folder (none open in VS Code and the setting not absolute) the command reports that and
   does nothing. No file needs to be open, and nothing is inserted into an editor. It has no default shortcut.
 - **Command `LeetCode: Refresh Problem List`**: downloads LeetCode's problem list again, whatever the list kept for 24 hours
@@ -131,8 +134,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the same for Python3 since P1-1d, and says so when there is none. A language the extension does not support is refused
   before LeetCode is asked, with the new error kind `unsupported-language`. The class definitions LeetCode ships as comments are
   uncommented, and `leetcode.makeRunnable` applies, to a Python starter alone (Python3, Pandas). `Fetch LeetCode Problem` passes a
-  language since P1-1d and `LeetCode: Fetch Daily Problem` since P1-1e (see "Added"); `LeetCode: New Problem File` passes
-  none (BACKLOG P1-1f).
+  language since P1-1d, `LeetCode: Fetch Daily Problem` since P1-1e and `LeetCode: New Problem File` since P1-1f (see "Added"),
+  the last from the setting alone: it reads no editor, so `auto` is Python3 there.
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the
@@ -207,9 +210,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   not only on the newest. Its first run showed that the test runner, mocha 12, could not even load there, so mocha
   is now on 10.x, which passed on both versions (11 was not tried). The floor run fails when it is not on that VS Code
   version. Unit tests check the script and keep the runner on that major. No change to the extension's behaviour.
-- Added `src/problemFile.ts`: how the file of a problem is named — `1-two-sum.py`, after LeetCode's number of the problem
-  and its own slug — and where it goes: in the folder of the setting `leetcode.workspaceFolder` (an absolute path, or a
-  path inside the workspace's first folder), by default in a folder named `leetcode` there. The command that uses it is under "Added"; until then nothing did, and
+- Added `src/problemFile.ts`: how the file of a problem is named — `1-two-sum.py`, after LeetCode's number of the problem,
+  its own slug and, since P1-1f, the extension of its language — and where it goes: in the folder of the setting
+  `leetcode.workspaceFolder` (an absolute path, or a path inside the workspace's first folder), by default in a folder named `leetcode` there. The command that uses it is under "Added"; until then nothing did, and
   the setting was not contributed yet. No change to the extension's behaviour on its own.
 - Added Dependabot (`.github/dependabot.yml`), configured to open pull requests once a week: for newer GitHub Actions
   in the CI workflow, and for newer dev dependencies — minor and patch updates together, each major version on its own.

@@ -13,8 +13,8 @@ import { AUTO, LANGUAGES } from '../../text/languages';
  * Of `leetcode.showHeader` (BACKLOG P1-10b), that the same crawler reads it too. What it leaves out of a docstring is in
  * `src/test/unit/text/python.test.ts`; read from VS Code's configuration, in `src/test/suite/extension.test.ts`.
  * Of `leetcode.language` (BACKLOG P1-1d), what package.json contributes and where the README documents it. The crawler does not read
- * it: `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` do, when the command runs (src/test/suite/pickProblem.test.ts,
- * src/test/suite/daily.test.ts).
+ * it: `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` do, when the command runs
+ * (src/test/suite/pickProblem.test.ts, src/test/suite/daily.test.ts, src/test/suite/newFile.test.ts).
  * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec below states the one literal that
  * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
  * configuration, in `src/test/suite/extension.test.ts`.
@@ -153,18 +153,32 @@ describe('leetcode.language (BACKLOG P1-1d)', () => {
     expect((descriptions as unknown[]).slice(1)).toEqual(LANGUAGES.map(language => language.name));
   });
 
+  // Shown under the setting in the editor. The description named one command (P1-1d), then two (P1-1e): every command that reads the
+  // setting is named, as one that writes a problem in the language — in the sentence that says which commands do —, so that the next
+  // one to read it is not left out unnoticed. Named anywhere else in the text is not enough: the last clause names a command too
+  it('names in its description every command that reads the setting', () => {
+    const description = String(setting('leetcode.language')?.description);
+    const named = description.slice(0, description.indexOf(' write a problem in'));
+
+    expect([...named.matchAll(/"([^"]+)"/g)].map((match) => match[1])).toEqual([
+      'Fetch LeetCode Problem',
+      'LeetCode: Fetch Daily Problem',
+      'LeetCode: New Problem File',
+    ]);
+  });
+
   it('is documented in the README, with the default package.json declares and how it is read', () => {
     const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.language`'));
 
     expect(row, 'the row of `leetcode.language` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.language')?.default}\` |`);
-    // Read when a command runs, not at every fetch as the three settings above are: the crawler is told the language. Both commands
-    // that read it are named, so that the sentence about one alone does not pass
-    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem` runs/);
-    // (BACKLOG P1-1e) Both commands write in the language the setting chooses, and the row says so; `LeetCode: New Problem File` alone
-    // still writes Python3 (until P1-1f), and the row says so of that command alone
-    expect(row).toContain('`Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem`');
-    expect(row).toContain('`LeetCode: New Problem File` always writes Python3');
+    // Read when a command runs, not at every fetch as the three settings above are: the crawler is told the language. Every command
+    // that reads it is named — three since BACKLOG P1-1f —, so that the sentence about one or two alone does not pass
+    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` or `LeetCode: New Problem File` runs/);
+    // Every command that writes in the language the setting chooses is named in the row, and none is said to always write Python3:
+    // up to P1-1f the row said so of `LeetCode: New Problem File`
+    expect(row).toContain('`Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File`');
+    expect(row).not.toContain('always writes Python3');
   });
 });
 

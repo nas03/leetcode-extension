@@ -138,7 +138,7 @@
 						"PostgreSQL",
 						"Oracle"
 					],
-					"description": "The language \"Fetch LeetCode Problem\" and \"LeetCode: Fetch Daily Problem\" write a problem in, as LeetCode names it (java, golang, cpp, python3, ...). The description goes into the file as comments of that language, above the starter code LeetCode gives for it. \"auto\": the language of the file, and Python3 for a file in none of these languages."
+					"description": "The language \"Fetch LeetCode Problem\", \"LeetCode: Fetch Daily Problem\" and \"LeetCode: New Problem File\" write a problem in, as LeetCode names it (java, golang, cpp, python3, ...). The description goes into the file as comments of that language, above the starter code LeetCode gives for it. \"auto\": the language of the file, and Python3 for a file in none of these languages or for the file \"LeetCode: New Problem File\" makes, as no file's language decides there."
 				}
 			}
 		}
