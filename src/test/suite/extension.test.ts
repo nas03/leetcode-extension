@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
-import { keepExamples, showHeader } from '../../extension';
+import { keepExamples, makeRunnable, showHeader } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -230,6 +230,85 @@ suite('the setting leetcode.keepExamples', () => {
             'class Solution:',
             '    def twoSum(self, nums: List[int], target: int) -> List[int]:',
             '        ',
+            'x = 1',
+            '',
+        ]);
+    });
+});
+
+// BACKLOG P1-5c. The setting `leetcode.makeRunnable`, from VS Code's own configuration to the document: the reader that
+// `activate` gives the one crawler (`makeRunnable` in src/extension.ts), here given to a crawler of the test's own, whose
+// transport never leaves the machine. That it is read at every fetch and keys the cache is the crawler's
+// (leetcodeCrawler.network.test.ts).
+suite('the setting leetcode.makeRunnable', () => {
+    // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever
+    // the test came to — checked, as in the suite below: a value left behind would put the runnable code into every
+    // document the other specs state line by line —, and no dirty editor is left open. The editors are closed first, so that
+    // a failed check leaves none open either.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await vscode.workspace.getConfiguration('leetcode').update('makeRunnable', undefined, vscode.ConfigurationTarget.Global);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('makeRunnable'), false, 'the setting leetcode.makeRunnable is back at its default');
+    });
+
+    /** A transport that answers like LeetCode: today's challenge is Two Sum, a problem with two examples. */
+    function leetCode(): Transport {
+        const challenge = { activeDailyCodingChallengeQuestion: { question: { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' } } };
+        return async (query) => ({ data: query.includes('activeDailyCodingChallengeQuestion') ? challenge : { question: twoSumQuestion } });
+    }
+
+    test('read from VS Code: off by default, on as a boolean true, and off for a value of another type', async () => {
+        // Contributed by package.json, so VS Code knows the default without a user setting
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').inspect<boolean>('makeRunnable')?.defaultValue, false);
+        // Each reads a configuration object obtained then: `get` on an object obtained earlier answers with the value
+        // of that moment (CLAUDE.md, Gotchas)
+        const set = (value: unknown) => vscode.workspace.getConfiguration('leetcode').update('makeRunnable', value, vscode.ConfigurationTarget.Global);
+
+        // Unset first, whatever an earlier run left in the profile the runs share
+        await set(undefined);
+        assert.strictEqual(makeRunnable(), false, 'by default the starter code is not made runnable');
+        await set(true);
+        assert.strictEqual(makeRunnable(), true, 'a boolean true turns the setting on');
+        // What a typo in settings.json leaves: not a value the setting declares, so it does not turn the setting on.
+        // VS Code stored the string as written, so the next two lines prove something
+        await set('true');
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('makeRunnable'), 'true');
+        assert.strictEqual(makeRunnable(), false, 'the string "true" does not turn the setting on');
+    });
+
+    // The daily command as the user runs it — the lookup, the fetch and the insert — with the setting read by VS Code
+    test('on, the daily command inserts a file that runs: the typing import below the docstring, pass in the body, and the main block with the calls', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
+        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        await vscode.window.showTextDocument(document);
+        const shown: string[] = [];
+        await vscode.workspace.getConfiguration('leetcode').update('makeRunnable', true, vscode.ConfigurationTarget.Global);
+        // Written, and read back from a configuration object obtained now (CLAUDE.md, Gotchas): VS Code stores a value of
+        // another type as written, so a string here would leave the setting off
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('makeRunnable'), true);
+
+        await fetchDailyProblem(new LeetCodeCrawler({ transport: leetCode(), makeRunnable }), {
+            showErrorMessage: (message) => { shown.push(`Error: ${message}`); },
+            showInformationMessage: (message) => { shown.push(message); },
+        });
+
+        assert.deepStrictEqual(shown, ['Successfully fetched problem: Two Sum (Easy)']);
+        // From the docstring's closing quotes on — the docstring above it is unchanged, the demo's of the README, which
+        // src/test/unit/readme.test.ts holds to the code —, then the line the document started with
+        const lines = document.getText().split(/\r?\n/);
+        assert.deepStrictEqual(lines.slice(lines.indexOf('"""')), [
+            '"""',
+            '',
+            'from typing import *',
+            '',
+            'class Solution:',
+            '    def twoSum(self, nums: List[int], target: int) -> List[int]:',
+            '        pass',
+            '',
+            '',
+            'if __name__ == "__main__":',
+            '    print(Solution().twoSum(nums=[2,7,11,15], target=9))',
+            '    print(Solution().twoSum(nums=[3,2,4], target=6))',
             'x = 1',
             '',
         ]);

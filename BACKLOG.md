@@ -1555,7 +1555,7 @@ and P1-5c; `async def` is in no starter and not in the rule. No second pass: aft
 Size: raw 302 (298 added + 4 removed) — module 54, specs 125, CHANGELOG.md 4, CLAUDE.md 3, README.md 1 and this file 115 (111 + 4): the
 split with its three slices, and this record.
 
-### [ ] P1-5b · The sample calls: the input of each example, as a call of the starter's method `M`
+### [x] P1-5b · The sample calls: the input of each example, as a call of the starter's method `L`
 **Why:** Second slice of the former P1-5. A call of P1-5a is the problem's own example: LeetCode states the input of each
 as `Input: nums = [2,7,11,15], target = 9`, names that are the method's parameters. Read from the description as text with
 its examples kept, the calls are found whether or not `leetcode.keepExamples` is on.
@@ -1583,8 +1583,40 @@ output is not written next to a call (P1-11 compares outputs). A design problem'
 its line, its calls and their arguments on the lines below —: the input reads no other way. From the review of P1-5a: the
 leading zeros above, the only input known that is no Python as LeetCode writes it, are a rule of their own because no
 capture under `src/test/` holds one; add to the rule what a capture shows.
+**Done:** this commit. As the Done when names: `exampleInputs(text)` and `sampleCalls(code, inputs)` in `src/text/runnable.ts`, pure and used by
+nothing yet. The first reads the input of each example from a description with its examples kept: every line that starts with the label, read by `INPUT`
+of `src/text/examples.ts`, exported for it so that both read it alike. The second makes each a statement `print(<Class>().<method>(name=value, …))` or
+none. The probe the Notes ask for [executed]: `htmlToText(twoSumQuestion.content, { keepExamples: true })` makes an example's lines a code block's —
+`    Input: nums = [2,7,11,15], target = 9`, four spaces of indentation, the label as LeetCode writes it —, and the two inputs are those of P1-5a's calls;
+the first spec pins it, on the written fixture. Decided here: an input and each value are read as tokens (`TOKEN`: a string in double quotes with its
+escapes, a number with its sign, a word, one sign, spaces and tabs, any other character), so that a comma inside a string or inside brackets belongs to a
+value and `null` inside a string stays; "a number" is Python's decimal family — a sign, digits, a fraction (`5.` and `.5` too), an exponent; `00` is
+refused although Python takes it, as LeetCode does not write it; only the lowercase `null`, `true` and `false` are rewritten, a string is one in double
+quotes, and a list has no comma after its last element; a `def` with a parameter that is not read as a name (`*args`) gives no call, as one outside every
+class; the class of a `def` is the nearest `class` line above it that is less indented, by characters.
+[executed] red first on HEAD: 46 failed, the two exports being absent. `npm run check` exit 0 (663/663), `npm run test:ext` 63/63 on VS Code 1.148.0,
+`npm run test:ext:floor` 63/63 on 1.74.0, `npx vsce ls --no-dependencies`: the 21 project files, no test file. Specs: 51 in
+`src/test/unit/text/runnable.test.ts`, 5 of `exampleInputs` and 46 of `sampleCalls`, 36 of them rows of three tables.
+Mutants: 20, each reverted — gone by the next batch's count or by `npm run check` —, each with the red it was named for. The label read without the line's
+indentation → 3; the spaces at an input's end kept → 2; the leading-zero rule off → 1; `null`, `true` and `false` not rewritten → 6; `__init__` read as a
+method → 1; the last matching method for the first → 1; the arguments in the input's order → 1; the length in "exactly the parameters" off → 3; a name given
+twice accepted → 1; a `def` outside every class given `Solution` → 1; the bracket depth not counted → 1; `self` kept → 22; a bare word read as a literal → 2.
+The seven the review named, with what kills each: the class written as the literal `Solution` → 1 (`Codec`); an unreadable parameter skipped → 1 (`*args`); a
+number's exponent dropped → 1; a number narrowed to digits and a fraction → 3; all-zero integers admitted → 1 (`00`); the spaces in an empty list not
+skipped → 1; the spaces after an element not skipped → 1. Two batches count for nothing: as first typed, the mutant of the empty list moved the loop's start
+with it and 22 went red — retyped, six for six —, and the bare word was masked by `self` kept and run alone. Two more did not run: a revert left five lines
+of `methods` twice, and another was typed into one line with a mutant, so the spec file did not load; both were repaired first. Not run: a mutant of the
+string's escapes or of the space class, which the rows "a string with a comma, brackets and an escaped double quote in it" and "a string with null, true and
+false in it" are there to catch.
+**Review (loop-reviewer): APPROVE, no must-fix; all six should-fix findings are taken:** five rules that no spec pinned, each with its row or its spec — the
+class of a `def` under a name other than `Solution`, a `def` with `*args`, a number's exponent and its two bare forms, `00`, spaces inside a list —, and the
+size, recorded below. Its follow-ups are P2-62. No second pass: after it came specs alone and no line of the module; `npm run check` ran again.
+Size: raw 533 (521 added + 12 removed) — module 256 (254 + 2), specs 218 (214 + 4), `src/text/examples.ts` 4, CHANGELOG.md 5 (4 + 1: the entry of
+P1-5a said its last sentence twice, the copy is gone; P2-61 in lane core's inbox names it), CLAUDE.md 4 (3 + 1), README.md 2 (1 + 1) and this file 44 (43 + 1). `M` was the estimate; `L` by the count
+(the heading is corrected). Code and specs alone are past the ~400 of rule 8. Not split once it was built: a cut between the two functions leaves a slice of
+about 435 raw lines and one of about 70, and renames P1-5c, the setting. The measure of rule 8 is the human's (see P0-1, P0-4a) (2026-11-30).
 
-### [ ] P1-5c · The setting `leetcode.makeRunnable`, and the docs `M`
+### [x] P1-5c · The setting `leetcode.makeRunnable`, and the docs `M`
 **Why:** Last slice of the former P1-5. What P1-5a and P1-5b build is turned on by a setting, off by default: the text a
 command inserts stays as it is unless the user asks for a file that runs.
 **Done when:**
@@ -1604,6 +1636,34 @@ so the reader's name gives no clash. Read P1-5b's Notes for what the README must
 endings LF before `runnableCode`, as `htmlToText` makes the description's (from the review of P1-5a): with CRLF the lines it
 writes end in LF among lines that end in CRLF. The snippets are assumed to come with LF — no capture under `src/test/` shows
 the line endings of one.
+
+**Done:** this commit. As the Done when names: `leetcode.makeRunnable` is contributed (boolean, off by default), read by `makeRunnable()` in `src/extension.ts` as
+`keepExamples()` is and handed to the one crawler; `fetchProblem` asks it at every fetch, keys its cache under it (`…:runnable:<slug>` or `…:starter:<slug>`) and,
+with it on, puts `runnableStarter(content, processedCode)` in the problem's `codeSnippet` — a function of the crawler that makes the starter's line endings LF
+and hands it to `runnableCode` with the calls of `sampleCalls` over `exampleInputs` of a second conversion of the HTML, its examples kept. So `fetchAndInsert`,
+`createProblemFile` and `formatProblemContent` are untouched, and `LeetCode: New Problem File` writes the runnable code too.
+Specs: 7 in `leetcodeCrawler.network.test.ts` (off by default, on differing in `codeSnippet` alone; the calls found whether or not the docstring keeps the
+examples; read at every fetch; cached under it; CRLF made LF on the runnable path alone; no example, no main block; a tree problem's class definition
+uncommented), 2 in `settings.test.ts`, 1 in `readme.test.ts` (the third python block) and a suite of 2 in `src/test/suite/extension.test.ts` (the reader from VS
+Code's configuration; the daily command's document). [executed] red first on HEAD: 10 failed, the setting and the reader being absent; the spec of a repeated
+fetch passed all the same, as a cache needs no setting to work. Mutants, each reverted and seen gone in `git diff`: the cache key without the setting → 1; the
+setting ignored → 6; line endings kept → 1; the calls read from a description without its examples → 5; the reader `!== false` → 1 failing in the suite; the
+reader reading `keepExamples` → 2. Not run: a mutant that finds the calls only while `leetcode.keepExamples` is on. `npm run check` exit 0 (673/673), `npm run
+test:ext` 65/65 on VS Code 1.148.0, `npm run test:ext:floor` 65/65 on 1.74.0 — all three again after the review —, `npx vsce ls --no-dependencies`: the 21 project
+files, no test file. One run of the baseline was cut short by a pipe through `head`, against CLAUDE.md's rule: the run after it passed on the profile the two
+share, so the cut one left no instance holding it.
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix findings are taken:** a spec for a tree problem — the runnable code is built from the
+starter with its class definition uncommented; the mutant that builds it from the starter as LeetCode wrote it lets every other spec pass (run once: 1 red) —;
+"under a one-line `def` or `class`" wherever `pass` is promised (CHANGELOG, README, package.json, two comments); where `runnableStarter` lives (CLAUDE.md).
+Its follow-ups are P2-63, P2-64 and P2-65. Decided here: the README block is the file from its closing `"""` on, the demo above it showing the docstring, and
+the suite spec states the same part; the suite's teardown closes the editors before it resets the setting. No second pass: after the review came specs alone
+and wording; `npm run check` ran again.
+**For the integrator:** the line of P1-5b's entry in CHANGELOG.md is kept as it was, beside lane core's pending insertion (P2-64); the other hunks there, in
+CLAUDE.md, README.md and this file are apart from `9f0ba64`'s (compared with `git diff -U0`). Size: raw 438 (411 added + 27 removed) — modules 61
+(`leetcodeCrawler.ts` 38, `extension.ts` 13, `runnable.ts` 5, `package.json` 5), specs 263 (`leetcodeCrawler.network.test.ts` 135, the suite 81, `settings.test.ts` 33,
+`readme.test.ts` 10, `runnable.test.ts` 4), README.md 34, CHANGELOG.md 11, CLAUDE.md 16 and this file 53 (the three inbox items and this record). Sized on paper
+at about 300 before building; past the ~400 of rule 8 by the spec the review named and the inbox. Not split once built: the specs of the README and the suite
+need the setting, and the setting may not land without them. P1-5 is done in 5a, 5b and 5c.
 
 ### [ ] P1-6 · Favourites `S`
 **Done when:** star a problem from the QuickPick; favourites listed first; stored in `globalState`.
@@ -3676,6 +3736,39 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies — needs human `S`
+**Why:** Review of P1-5c. With `leetcode.makeRunnable` on, `pass` goes only where a blank line follows a one-line `def` or `class`
+(`withPassBodies`, `src/text/runnable.ts`). A body LeetCode fills with a comment alone, or a `def` wrapped over two lines, stays as it is —
+an `IndentationError` in a file the setting says runs. With the setting off, a starter with CRLF comes out with mixed endings:
+`uncommentClassDefinitions` writes the empty comment line of a definition as `''`, with no `\r`. The starters under `src/test/` are written,
+not captured (P2-14, P2-62).
+**Done when:** a human captures the `question` answers of several problems under `src/test/unit/responses/`, byte for byte — one with a long
+`def` signature, one with a commented class definition, a database one —; a spec states what their `codeSnippets` show of line endings and of
+empty bodies; from that the rules of P1-5a are widened or the case is closed as not LeetCode's, and it is decided whether the starter is made
+LF whatever the setting says.
+
+### [ ] P2-64 · CHANGELOG's entry of P1-5b still says that no setting asks for the calls: lane core's pending commit inserts right after that line `S`
+**Why:** P1-5c changed the line of P1-5a's entry above it but kept this one: `9f0ba64` on `autonomy-core` inserts its entry of P1-1a right after
+it (`git diff -U0 autonomy..autonomy-core -- CHANGELOG.md`), and an edit beside another lane's insertion is a conflict at the integration (P2-53).
+**Done when:** once `9f0ba64` is integrated, the line reads `problem's, or an integer with leading zeros). The setting `leetcode.makeRunnable` asks
+for the calls (see "Added").` in place of its `No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.`
+
+### [ ] P2-65 · The teardown of the suite of `leetcode.showHeader` closes the editors only after it checks that the setting is back `S`
+**Why:** Review of P1-5c. In `src/test/suite/extension.test.ts` that suite's `teardown` resets the setting, asserts the default, then runs
+`workbench.action.closeAllEditors`: a failed assertion skips the last step and leaves a dirty untitled editor to the next suite. The suite of
+`leetcode.makeRunnable` closes first; this one is P1-10b's.
+**Done when:** the editors are closed before the setting is reset and checked; `npm run test:ext` exits 0.
+
+### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it — needs human `S`
+**Why:** Review of P1-5b. `exampleInputs` and `sampleCalls` (`src/text/runnable.ts`) read what `htmlToText` makes of a description, and the one description
+with examples under `src/test/` is written (`twoSumQuestion` in `src/test/unit/fixtures.ts`; P2-14). By reading the code, not executed: three inputs would
+give no call, or a call whose file does not run, and whether LeetCode writes any of them is not known — a name wrapped in `<code>` outside a code block,
+which `htmlToText` writes as `'nums'`; a raw U+00A0 inside a value (`&nbsp;` becomes a space, `&#160;` does not); a string with an escape Python refuses
+(`"\u"` without four hex digits, `"\x"`, `"\N{"`), which is taken for a literal.
+**Done when:** a human captures the `question` answers of three problems with their `content` — an ordinary one with lists and strings, a design one, one
+with a boolean or the bits of a number (190, 191) — under `src/test/unit/responses/`, byte for byte; a spec runs `exampleInputs` and `sampleCalls` on
+them; what they show is added to the rules of P1-5b, or recorded here as not LeetCode's.
 
 ### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
 **Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under

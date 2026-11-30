@@ -28,8 +28,8 @@ export const CODE_BLOCK = '\u0000';
 const HEADING = /^examples?\s*\d*\s*(?::|(?=\s*$))/i;
 /** The label of a part of an example at the start of a line or a block. */
 const LABEL = /^(?:input|output|explanation)\s*:/i;
-/** The label of an input: where an example without a heading starts. */
-const INPUT = /^input\s*:/i;
+/** The label of an input: where an example without a heading starts, and the line `exampleInputs` (`./runnable`) reads. */
+export const INPUT = /^input\s*:/i;
 /**
  * The heading of a section: up to a few words and a colon at the start of a line or a block ("Constraints:",
  * "Follow up:", "Follow-up: Could you …"). In HTML, a paragraph whose bold text is such words without the colon is
