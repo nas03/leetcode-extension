@@ -3863,7 +3863,34 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-42 · The diagram of "How It Works" draws a search that asks LeetCode's API, and Python3 code alone `S`
+### [!] INFRA-44 · The diagram's "(Python3 by default)" is one more place where the README says Python3 alone: for the decision of P2-76 to weigh — needs human `S`
+**Why:** The review of INFRA-42. The diagram drawn again ends `in the language leetcode.language chooses (Python3 by default)`, as INFRA-42's Done
+when asked and as the section "Daily Challenge" says of the daily problem. The features row "Other Languages" says "By default the language of the file
+decides", and Settings that at `auto` a `.java` file gets Java, and Python3 comes for a file in none of the languages the extension writes in and for
+the file `LeetCode: New Problem File` makes. Both are true — INFRA-42's spec holds the code to both —, but a reader of the diagram alone may take
+Python3 for what a `.java` file gets at the default. P2-76 names the description, the README's opening sentence and two feature rows: the diagram's
+line is not among them, and was not written when P2-76 was.
+**Done when:** a human decides with P2-76 whether the line says what the default does — as `(the file's language by default, Python3 otherwise)` —,
+and INFRA-42's spec is changed with it; or that it stays as it is, and this closes with that sentence.
+**Blocked:** a human's decision, taken with P2-76's — unblocked when a human has written here whether the line stays or is to say what the default does.
+**Attempts:** 0 — nothing for the loop to try.
+
+### [ ] INFRA-43 · A spec of the difficulty prefix's rows, on VS Code's own QuickPick, failed once in four runs of a tree that stayed clean: "the focus reaches row 2: not within 2 s" `S`
+**Why:** The baseline of INFRA-42, on a clean tree [executed 2026-11-30, macOS arm64, VS Code 1.148.0, four runs of `npm run test:ext`; between the
+first and the second nothing changed, and from the second on no file of the suite and no source of the extension]. The first was red:
+126 passing, 1 pending, 1 failing — `Fetch LeetCode Problem, on VS Code's own QuickPick`, `the rows of a search typed with a difficulty prefix are
+listed although no line matches what is typed, in the search's order`: `AssertionError: the focus reaches row 2: not within 2 s`, out of
+`listedLabels` → `moveFocus`, after `workbench.action.quickOpenSelectNext` (`src/test/suite/pickProblem.test.ts`; lane core's, P1-3). The second
+passed with 128 passing and none pending; the third with 127 passing and 1 pending; the fourth, after INFRA-42's changes, with 128 passing and
+none pending. So the window's focus alone is not the cause, if the pending spec was the one that skips itself in a window without the desktop's
+focus (CLAUDE.md, Gotchas; which spec was pending was not read): the third run passed with one pending too. Not looked at: VS Code's source, and
+what else the first run's window was doing. A guess to read first — CLAUDE.md says that a move asked a few milliseconds after the focus last
+moved leaves it where it is, and `moveFocus` waits 150 ms and asks once.
+**Done when:** the cause is read and named here; then `moveFocus` asks for the move again when the focus has not moved within its wait, or the
+spec skips itself as `showHints.test.ts`'s does when the window has no focus, whichever the cause asks for. A red run to show it by is not needed:
+one in four is above.
+
+### [x] INFRA-42 · The diagram of "How It Works" draws a search that asks LeetCode's API, and Python3 code alone `S`
 **Why:** Found in the review of INFRA-35, which held the diagram's numbers to the search. Its three boxes read "User Input", "LeetCode API
 (GraphQL)" and "Format & Insert", with a line under each — "Search in the problem list: 8, 80, 81...", "Fetch Problem Description + Python3 Code",
 "Triple-quote Docstring + Starter Code" —, so that a search is drawn under "LeetCode API", while the README's text says a search runs over
@@ -3874,6 +3901,61 @@ setting `leetcode.language` has had another language's starter written since P1-
 once a day —, a picked problem is asked of LeetCode, and the starter is that of the language `leetcode.language` chooses, Python3 by default;
 INFRA-35's spec reads the input and the numbers off the diagram as it is then, or is changed with it; `npm run check` exits 0. Whether
 "Python3 Code" goes with P2-76 — a human's decision on the README's first lines — is said in the record.
+**Done:** this commit — the diagram of README's "How It Works" has four boxes: `User Input`, `Problem List (kept for 24 hours)`, `LeetCode API
+(GraphQL)` and `Format & Insert (the active file)`. Under the list's: `Search in the problem list: 8, 80, 81...` and `No search asks LeetCode; the
+list is downloaded once a day`. Under LeetCode's: `Fetch the problem picked: description and starter code`. Under the last: `Docstring or comments
+with the starter code, in the language leetcode.language chooses (Python3 by default)`. INFRA-35's spec reads `"8"` and the numbers where it did;
+its pattern needs the numbers to be the first text of their line, so the first box has one line under it. A spec of its own in
+`src/test/unit/readme.test.ts` reads the diagram box by box (`diagramBoxes`: a box is a `┌───┐` of the first line; a line under the boxes is
+cut into pieces by more than one space, and a piece belongs to the box it starts in; the text under one box starts in one column) and holds it
+to sentences of the README's text, written in the spec: the four titles in order; under the list's box, the search with its matches right after
+it and the sentence that no search asks LeetCode; under LeetCode's, the problem picked; under the last, the setting, which is one `package.json`
+contributes. Two of the three claims are held to the code there, each way: while the diagram says that no search asks LeetCode, two searches
+over a kept list make one request, the list's; while it says Python3 by default, `problemLanguage` at the setting's default chooses `python3` for
+a Python file and without an editor, and `java` for a Java file — the file decides, as Settings says. That a problem is asked of LeetCode is
+every fetch spec's. Nothing is read from the README's prose: a sentence of it that contradicts the diagram fails nothing, as before this item.
+Decision: "Python3 Code" does not go with P2-76. That item waits on what the marketplace's description — `package.json`'s `description` — is to
+name, and its three places, the description, the README's opening sentence and two feature rows, are as they were. The diagram is not among them,
+and what it says of the starter does not depend on that decision: the features row "Other Languages" and the Settings section have documented
+`leetcode.language` since P1-1, and this item's Done when names the starter. So the diagram says now what those say. Its "(Python3 by default)"
+stays as the Done when wrote it, as the Daily Challenge section says too; whether it is to say what the default does is INFRA-44's.
+[executed 2026-11-30, macOS arm64, vitest 5.1.2] Red when written, on the diagram as it was: `expected [ 'User Input', 'LeetCode API', …(1) ] to
+deeply equal [ 'User Input', 'Problem List', …(2) ]`. Red on each mutant, one at a time and each restored, the restore proved by an empty `git diff
+--stat` on the work staged first. In the README alone: "No search asks LeetCode;" made "No request is made;" — `expected '(kept for 24 hours)
+Search in the pro…' to contain 'No search asks LeetCode; the list is …'`; "once a day" taken out — that assertion, the box's text ending `the list
+is downloaded`; "picked" made "chosen" under LeetCode's box — `expected '(GraphQL) Fetch the problem chosen: d…' to contain 'Fetch the problem
+picked: description…'`; `leetcode.language` made "the setting above" — `expected '(the active file) Docstring or commen…' to contain 'in the
+language leetcode.language cho…'`; "Python3" made "Java 17" — that assertion, with `(Java 17 by default)`; the titles of the list's box and
+LeetCode's swapped — the titles'; the list's hours made 12 in the box alone — INFRA-35's: `one number where the README states 24, 24, 12, 24, 24:
+expected 2 to be 1`, the diagram being the third of five places now. A piece one column off — two mutants meant for the phrases were one character
+short and one long, and went red on the column: `"and starter code": the column the text under its box starts in: expected 55 to be 56`, and
+`"(Python3 by default)": the column the text under its box starts in: expected 79 to be 80`. In the code alone: a search made to call `request`
+(`src/leetcodeCrawler.ts`) — `requests for two searches over the kept list: expected "vi.fn()" to be called 1 times, but got 3 times`; the
+language without an editor made Java (`src/text/languages.ts`), and the setting's default made `java` (`package.json`) — `the language the
+setting's default chooses without an editor: expected 'java' to be 'python3'`. After the review, on its fixes: the matches moved under the first
+box, first on their line as INFRA-35's pattern wants — `expected '(kept for 24 hours) Search in the pro…' to match /Search in the problem list:
+\d+(?:, \…/`, INFRA-35's spec green; the file's language made not to decide (`src/text/languages.ts`) — `the language the setting's default
+chooses for a Java file: the file decides: expected 'python3' to be 'java'`.
+The diagram's columns, read by a throwaway spec that was removed again: the boxes at 0–18, 24–48, 54–73 and 79–101 and their lines at the same
+places, the joins at 9, 36, 63 and 90, and the text under the boxes starting at 6, 26, 56 and 80 — read twice, before the review and after it
+widened the last box by one, for a space before its right border.
+`npm run check` exit 0 (29 files, 1076 tests — 1075 before this item), before the review and after its fixes; `npm run test:ext` exit 0 on
+1.148.0 twice, before the review (127 passing, 1 pending) and after its fixes (128 passing, none pending); `npx vsce ls --no-dependencies` lists
+28 project files, `README.md` among them, no spec and no file of the loop's.
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix are taken.** (1) The code's half of "Python3 by default" was the case without
+an editor — `LeetCode: New Problem File`'s —, where the diagram's last box says "the active file": the spec holds the default to the file's
+language too, `python3` for a Python file and `java` for a Java file. (2) Nothing pinned the matches under the list's box: moved under the first
+box, INFRA-35's pattern still read them and the gate stayed green; the spec reads the search with its matches right after it, under the list's
+box. (3) The README and the CHANGELOG said the diagram was held to the README's text: it is held to sentences written in the spec, and both say
+so now. A fourth, cosmetic: the arrows stood on the top line of the boxes too, and the last box's second line touched its border — both corrected.
+Left as its nits: "No search asks LeetCode;" without step 2's "by itself" — the clause after the semicolon is that qualifier —; and a double space
+inside a sentence of the diagram, reported as a column — its message names both now. The reviewer read the code, the README and the diff, and ran
+`npm run check` (green); the mutants and `npm run test:ext` are this record's runs. Its follow-up is INFRA-44.
+**Not verified:** the diagram was not looked at as GitHub or VS Code render it: its columns are the probe's. Nothing ran on the floor: no file of
+the suite changed. The runs of `npm run test:ext` of this session, the first red, are INFRA-43's.
+Size: 216 raw lines — BACKLOG.md 84 (this record, INFRA-43's and INFRA-44's text and the heading), the spec 97, README 23, the CHANGELOG bullet
+7, CLAUDE.md 5: `S` was the estimate.
+Follow-ups: INFRA-43 (Ready, lane core's file), INFRA-44 (needs human).
 
 ### [ ] INFRA-41 · A number of the search that the README states in a phrasing the readers do not know is read by nothing `S`
 **Why:** Found in the review of INFRA-35. Its four readers each know one phrasing — "300 ms", "at most 10 problems", "kept for N hours",

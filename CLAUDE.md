@@ -350,7 +350,10 @@ Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P
   README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`
   must do what they say, so a change to one of them in the code alone, or in the README alone, is red (P2-54 changes the
   pause: README with it). In words the README is read for "a day" alone: while it says it of the list, the hours are 24. A
-  number in a phrasing the readers do not know — "0.3 s", "10 results" — is read by nothing (INFRA-41). A unit spec imports
+  number in a phrasing the readers do not know — "0.3 s", "10 results" — is read by nothing (INFRA-41). The diagram of "How It
+  Works" is read box by box (INFRA-42): its four titles in order — `User Input`, `Problem List`, `LeetCode API`, `Format &
+  Insert` — and, under each box, the text that starts in its width, in one column and cut from the next box's by more than one
+  space; so a box retitled, reordered or moved out from under its text is red until the spec is changed with it. A unit spec imports
   `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an

@@ -7,6 +7,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { parseSearchQuery } from '../../search/query';
+import { problemLanguage } from '../../text/languages';
 import { formatProblemContent, uncommentClassDefinitions } from '../../text/python';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -26,6 +27,7 @@ interface Manifest {
   contributes: {
     commands: { command: string; title: string }[];
     keybindings: { key: string; mac?: string }[];
+    configuration?: { properties: Record<string, unknown> };
   };
   scripts: Record<string, string>;
 }
@@ -302,6 +304,58 @@ function numberStated(pattern: RegExp): number {
   expect(stated.length, `a number stated where ${pattern} reads one`).toBeGreaterThan(0);
   expect(new Set(stated).size, `one number where the README states ${stated.join(', ')}`).toBe(1);
   return stated[0];
+}
+
+// The diagram of "How It Works" (BACKLOG INFRA-42). It drew three boxes — "User Input", "LeetCode API", "Format & Insert" — with no stage for
+// the search of its own, and "Python3 Code" under LeetCode's, although the README's text says that every search runs over the problem list in
+// memory and that the setting `leetcode.language` chooses the starter. So the diagram is read box by box, and held to that text.
+
+/**
+ * The boxes of the diagram of "How It Works", from left to right: each one's title — the first line in it — and what is written with it — the
+ * box's other lines and the lines under the boxes —, with line breaks made spaces, so that a sentence wrapped over lines reads as one. A box is
+ * a `┌───┐` of the diagram's first line. A line under the boxes holds the text of several boxes, each cut from the next by more than one
+ * space, and a piece belongs to the box it starts in; the text under one box starts in one column.
+ */
+function diagramBoxes(): { title: string; text: string }[] {
+  const diagram = /^## [^\n]*How It Works\n\s*```\n([\s\S]*?)\n```/m.exec(readme)?.[1] ?? '';
+  expect(diagram, 'the diagram of "How It Works" in README.md').not.toBe('');
+  const [frame = '', ...rest] = diagram.split('\n');
+  // Where each box begins and ends, by character: a `┌───┐` of the diagram's first line
+  const spans = [...frame.matchAll(/┌─+┐/g)].map((match) => {
+    const from = match.index ?? 0;
+    return [from, from + match[0].length - 1] as const;
+  });
+  expect(spans.length, 'the boxes of the diagram, on its first line').toBeGreaterThan(0);
+  const written: string[][] = spans.map(() => []);
+  // Where the text under each box starts: the column of its first line, or none read yet
+  const columns: (number | undefined)[] = [];
+  for (const line of rest) {
+    // A line of box drawing alone — the bottom of the boxes, the joins to their text, `│` and `▼` — or a blank one says nothing
+    if (/^[\s│▼└┘─]*$/.test(line)) {
+      continue;
+    }
+    // A line in the boxes: `│` stands where every box begins and where it ends. Its piece of a box goes to that box
+    if (spans.every(([from, to]) => line[from] === '│' && line[to] === '│')) {
+      spans.forEach(([from, to], box) => {
+        const piece = line.slice(from + 1, to).trim();
+        if (piece !== '') {
+          written[box].push(piece);
+        }
+      });
+      continue;
+    }
+    // A line under the boxes holds the text of several boxes: its pieces, each cut from the next by more than one space, go to the boxes
+    // they start in — and the text under one box starts in one column
+    for (const match of line.matchAll(/\S+(?: \S+)*/g)) {
+      const at = match.index ?? 0;
+      const under = spans.findIndex(([from, to]) => from <= at && at <= to);
+      expect(under, `"${match[0]}": text of the diagram under a box`).toBeGreaterThan(-1);
+      expect(at, `"${match[0]}": the column the text under its box starts in — or two spaces cut its sentence in two`).toBe(columns[under] ?? at);
+      columns[under] = at;
+      written[under].push(match[0]);
+    }
+  }
+  return written.map(([title = '', ...text]) => ({ title, text: text.join(' ') }));
 }
 
 /** A list of the spec's own, as the extension suite gives the command one (`src/test/suite/pickProblem.test.ts`): the user types into it, and closes it. */
@@ -628,7 +682,9 @@ describe('README.md', () => {
     });
 
     it('shows in its diagram the problems the search lists first for what it says was typed', () => {
-      // The first box of "How It Works" — `"8"` on the line under "User Input" —, and under its search: `8, 80, 81...`
+      // The first box of "How It Works" — `"8"` on the line under "User Input" —, and under the search of the second box, the problem list's:
+      // `8, 80, 81...`, read as the first text of its line — so nothing is written under the first box on that line (the boxes: the spec
+      // after this describe)
       const typed = /User Input[^\n]*\n│\s+"(\d+)"/.exec(readme)?.[1] ?? '';
       const shown = /problem list:[^\n]*\n\s+(\d+(?:, \d+)*)\.\.\./.exec(readme)?.[1] ?? '';
       expect(typed, 'what the diagram says was typed').not.toBe('');
@@ -638,6 +694,45 @@ describe('README.md', () => {
       // However many numbers the diagram shows, they are the search's first ones
       expect(shown.split(', ')).toEqual(first.slice(0, shown.split(', ').length));
     });
+  });
+
+  // BACKLOG INFRA-42. What the README's text says: every search runs over the problem list the extension keeps, which is downloaded once a
+  // day, and asks LeetCode for nothing ("Fast & Cached"; step 2 under the diagram); LeetCode is asked for the problem picked (step 3); the
+  // starter code is the one of the language `leetcode.language` chooses, Python3 by default (Settings). The first and the last are held to
+  // the code here, each way; the second — that a problem is asked of LeetCode — every spec of a fetch is.
+  it('draws in its diagram what its text says of a search, of the problem picked and of the starter code (BACKLOG INFRA-42)', async () => {
+    const boxes = diagramBoxes();
+    // The stages from left to right: what is typed, the search — over a list of the extension's own, before LeetCode's box —, LeetCode, the file
+    expect(boxes.map((box) => box.title)).toEqual(['User Input', 'Problem List', 'LeetCode API', 'Format & Insert']);
+    const [, list, leetCode, inserted] = boxes.map((box) => box.text);
+
+    // A search runs over the problem list the extension keeps, and asks LeetCode for nothing: the matches are written under the list's box,
+    // right after its search (their values are INFRA-35's spec's, above)
+    expect(list).toMatch(/Search in the problem list: \d+(?:, \d+)*\.\.\./);
+    expect(list).toContain('No search asks LeetCode; the list is downloaded once a day');
+    // And so it is: two searches over the kept list, one request — the list's
+    const transport = vi.fn<Transport>(catalogueList);
+    const crawler = new LeetCodeCrawler({ transport });
+    await crawler.searchProblems('8');
+    await crawler.searchProblems('Keys');
+    expect(transport, 'requests for two searches over the kept list').toHaveBeenCalledTimes(1);
+
+    // The problem picked is what LeetCode is asked for: written under LeetCode's box
+    expect(leetCode).toContain('Fetch the problem picked: description and starter code');
+
+    // The starter is in the language the setting `leetcode.language` chooses, Python3 by default. A setting package.json contributes, whose
+    // default leaves the language to the file's — Python3 for the `.py` file of Quick Start, Java for a `.java` file — and is Python3 without
+    // an editor (`problemLanguage`, src/text/languages.ts)
+    expect(inserted).toContain('in the language leetcode.language chooses (Python3 by default)');
+    const language = manifest.contributes.configuration?.properties['leetcode.language'] as { default?: unknown } | undefined;
+    expect(language, '`leetcode.language`, as package.json contributes it').toBeDefined();
+    const atDefault = (editorLanguage: string | undefined): string => {
+      const chosen = problemLanguage(language?.default, editorLanguage);
+      return 'language' in chosen ? chosen.language.slug : chosen.unsupported;
+    };
+    expect(atDefault('python'), 'the language the setting\'s default chooses for a Python file').toBe('python3');
+    expect(atDefault('java'), 'the language the setting\'s default chooses for a Java file: the file decides').toBe('java');
+    expect(atDefault(undefined), 'the language the setting\'s default chooses without an editor').toBe('python3');
   });
 
   it('shows as its demo the text the extension inserts for Two Sum', async () => {
