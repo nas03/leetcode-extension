@@ -121,6 +121,7 @@ the cursor is in it or above it; below it, the problem goes in where the cursor 
 | Input | Results |
 |-------|---------|
 | `841` | Problem 0841 |
+| `0841` | Problem 0841 too: leading zeros, as the list writes a number, are dropped. Zeros alone match nothing |
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
 | `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
 | `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |

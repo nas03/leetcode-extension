@@ -25,7 +25,9 @@ export interface ParsedQuery {
   difficulty: Difficulty | null;
   /**
    * The leading digits, kept as a string for prefix matching (e.g. "8" matches 8, 80, 81, etc.); null when the query
-   * starts with no digits, or when neither a dot nor whitespace follows them ("3Sum").
+   * starts with no digits, or when neither a dot nor whitespace follows them ("3Sum"). Leading zeros are stripped, so a
+   * number typed as the list pads it ("0841") is the number (BACKLOG P2-43); a run of zeros alone stays one "0", which
+   * no id starts with.
    */
   numberPrefix: string | null;
   /** The title text; '' when the query is a number alone. */
@@ -48,7 +50,8 @@ export function parseSearchQuery(query: string): ParsedQuery {
   const match = trimmed.match(/^(\d+)(?:\.\s*|\s+|$)(.*)$/);
 
   if (match) {
-    return { difficulty, numberPrefix: match[1], searchQuery: match[2] }; // The prefix is kept as a string, for prefix matching
+    // The prefix is kept as a string, for prefix matching, without the zeros the list pads an id with: "0841" is 841, "000" is 0
+    return { difficulty, numberPrefix: match[1].replace(/^0+(?=\d)/, ''), searchQuery: match[2] };
   }
   return { difficulty, numberPrefix: null, searchQuery: trimmed };
 }

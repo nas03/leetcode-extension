@@ -283,7 +283,9 @@ function searchExamples(): Map<string, string> {
 /** For each input of "Search Examples", the problems the search lists first — the numbers its row names. */
 const FIRST_LISTED: [input: string, first: string[]][] = [
   ['841', ['0841']],
-  ['84', ['0084', '0840', '0841', '0842']],
+  // Typed with the zeros the list pads it with (BACKLOG P2-43)
+  ['0841', ['0841']],
+  ['84',['0084', '0840', '0841', '0842']],
   ['Two Sum', ['0001', '0167']],
   ['sum', ['0001', '0015', '0016', '0018']],
   ['841. Keys', ['0841']],

@@ -4038,7 +4038,7 @@ and records the answer here (the loop is offline, and no capture holds that quer
 `handoff/` is not readable by the loop (P2-14). Each of the five fields is asked for by the captured query, under the same alias, so the
 shorter query would be a subset of one LeetCode answered.
 
-### [ ] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
+### [x] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the search strips leading zeros from a number prefix (a run of zeros stays one `0`, which matches no id by itself); the rows keep their padding.
 **Why:** Review of P0-10a. The rows of the list pad an id to four digits ("0841. Keys and Rooms") and README's Search
 Examples writes them so ("Problem 0841", "0084, 0840, 0841"); typed back, `0841` matches nothing. [read] Both searches
@@ -4047,6 +4047,9 @@ compare the typed digits with `startsWith`: the remote one on `frontendQuestionI
 **Done when:** a number typed with leading zeros finds its problem — the search strips them from a number prefix before
 it matches, and a run of zeros stays one `0`, which must not match every id — or a human decides that the rows and the
 README stop padding ids instead; a spec in `src/test/unit/search/` states it.
+**Done:** this commit — `parseSearchQuery` (`src/search/query.ts`) strips leading zeros from a number prefix (`/^0+(?=\d)/`), so
+`0841` is 841 and `0000` is one `0`, which no id starts with; the rows keep their padding. Specs in `query.test.ts` and `local.test.ts`
+(both kill the mutations "no strip" and "strip every zero"); README's Search Examples has a `0841` row, held by `readme.test.ts` (2026-11-30)
 
 ### [ ] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** (b): when the document is still open but not in front, the seam shows it again and inserts; only a closed document is reported. README says so.

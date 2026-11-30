@@ -415,6 +415,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it
+  matches. Zeros alone (`0`, `0000`) match no problem.
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
   Premium-only (LeetCode's answer to it was reported as "not found"), it has no starter code in the language asked for, Python3
   by default (the message lists the languages LeetCode offers, when there are any, and how to ask for one), LeetCode could not be
