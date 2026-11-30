@@ -159,8 +159,11 @@ resolves with its length → a message with the count, or `Error: …` with the 
   are documented in README. **Runtime messages** are string literals in the TypeScript module that raises them, not
   localized: `contributes` has no place for them, and the modules that raise LeetCode's errors stay free of `vscode`.
   A spec states each `LeetCodeError` message and README Troubleshooting lists them, so a changed message updates its
-  spec and the README in the same commit. `src/test/unit/readme.test.ts` checks one direction: every message its
-  Troubleshooting table names occurs in the code. That a new message gets its README row is for review to check.
+  spec and the README in the same commit. `src/test/unit/readme.test.ts` checks both ways: every piece of a message its
+  Troubleshooting table names occurs in the code, and every `new LeetCodeError(` the sources raise — read as TypeScript: a
+  string, a template, either branch of a conditional, a constant of the module's top level — carries a piece of the table's
+  first column (INFRA-8), so a new message is red until the README has its row. One the spec cannot read (a call, a
+  concatenation, one branch of a conditional) is named with its row in the spec's `NAMED_BY_HAND`.
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 
 ## Testing
@@ -250,7 +253,11 @@ resolves with its length → a message with the count, or `Error: …` with the 
   2026-11-29, VS Code 1.74.0 and 1.148.0]. So a spec can drive VS Code's own QuickPick (`src/test/suite/pickProblem.test.ts`):
   write its `value` to type (that fires `onDidChangeValue`), read whether a row is listed from `activeItems` (the focused
   row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
-  active row.
+  active row. The filter tells no case apart — "TWO SUM" typed lists `0001. Two Sum` as "Two Sum" does — and a row the
+  search lists in the fallback of "number. title" is hidden unless its line matches what was typed: "41. Keys" listed
+  `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34) [executed 2026-11-30, macOS; 1.148.0 for all of it,
+  1.74.0 for the fallback]. To ask of one row among several: give the QuickPick that row alone as its `items`, then read
+  `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
 - `WorkspaceConfiguration.update()` writes a contributed setting only [executed 2026-11-29, VS Code 1.148.0]: a key `package.json`
   does not contribute is refused (`CodeExpectedError: … is not a registered configuration.`), so a suite spec that sets a setting
   needs it contributed first; reading an uncontributed key gives `undefined`. Not measured on the floor.
@@ -262,8 +269,14 @@ resolves with its length → a message with the count, or `Error: …` with the 
   `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/text/languages.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
-  file the tree lists turns `npm run check` red until README shows the new text — budget a few README lines for it. The
-  spec reads the README with CRLF and trailing whitespace normalized, since a reader sees neither.
+  file the tree lists, or to what `searchProblemList` lists first for an input of "Search Examples" or for the "8" of the
+  features row and Quick Start (INFRA-7), turns `npm run check` red until README shows the new text — budget a few README
+  lines for it — and so does a change to the third `python` block, the runnable Two Sum file of P1-5c, which the "two" two
+  lines above does not count. The spec reads the README with CRLF and trailing whitespace normalized, since a reader sees
+  neither. The other way round (INFRA-8): every `LeetCodeError` a source under `src/` raises — the sources parsed with the
+  TypeScript compiler, the specs left out — must carry a piece of the table's first column, as its source types it, so a new
+  `LeetCodeError` message, in any module, is red until the README has its row. A message that contains a piece of another row
+  passes by that row. The messages `fetchAndInsert`, `problemFile` and the commands show themselves are checked one way alone.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.
