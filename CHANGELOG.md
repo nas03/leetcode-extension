@@ -143,6 +143,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   name, each argument as a Python expression by its type in `metaData` (a linked list or a tree as a call of the helper that builds it), what the
   method returns, and the expected output from the description's `Output:` lines (`exampleOutputs(text)`) — or refuses the problem by a reason
   of its own. The third slice of `LeetCode: Run Examples` (BACKLOG P1-11c); nothing uses it yet, so no change to the extension's behaviour.
+- Added `src/text/runnerScript.ts`: `runnerScript(cases, solutionPath)` writes the Python script of `LeetCode: Run Examples` — it imports the
+  user's file under a module name of its own (a main block in it does not run), calls the method of a new `Solution` on each example by
+  name, turns a returned linked list or tree back into LeetCode's list, compares (a float within 1e-5), and reports `PASS` or `FAIL` with got
+  and expected, a method that raises with the last line of its traceback, and the count — to the file its first argument names, else to the
+  error output. The `ListNode`/`TreeNode` helpers are in it. The fourth slice (BACKLOG P1-11d); nothing uses it yet, so no change to the
+  extension's behaviour.
 - Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
   commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top —, and
   `showHintsCommand`, what the command runs: the same, with a rejection reported as `Error: ` with the cause (see "Added").

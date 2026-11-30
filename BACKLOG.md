@@ -3104,7 +3104,7 @@ names; a null in a linked list; this size line; the output checked against the r
 Size: raw 506 — code 233 (`src/text/exampleCases.ts`), specs 207, README.md 1, CHANGELOG.md 4, CLAUDE.md 3, and this file 58 (this record, P1-11d's Notes,
 P2-95, P2-96). Past the ~400 of rule 8, as P1-11a and P1-11b were; the code is an `M`'s.
 
-### [ ] P1-11d · The script of the runner `M`
+### [x] P1-11d · The script of the runner `M`
 **Why:** Fourth slice, pure: the Python that imports the user's file, calls the method on each example and says whether what came back is what was expected.
 **Done when:**
 - A pure module builds the text of the script from what P1-11c resolved with and the path of the user's file: it imports that file by its path under a module name
@@ -3123,6 +3123,46 @@ Python's default), a method that raises (reported for its example, with the last
 (the limit on the process is P1-11e's). From P1-11c's review: an output of a `double` (`2.00000`) is compared as a number with a tolerance, not as text; and a
 parameter `metaData` lists that the Python method does not take (`pos` of Linked List Cycle, if listed) — the script reads the `def`, or passes it by name and fails.
 
+**Done:** this commit — `src/text/runnerScript.ts`, pure: `runnerScript(cases, solutionPath)` writes the script from what `exampleCases` resolves with (kind
+`cases`, `RunnableCases`) and the path (2026-11-30). Its own part: `SOLUTION_PATH` (by `pythonLiteral`), `SOLUTION_MODULE = "leetcode_solution"`, `METHOD`,
+`RETURNS` (the name of the helper that turns the return back: `as_returned`, `list_node_values`, `tree_node_values`), and `EXAMPLES`, per example a lambda that
+builds its arguments by name (`dict(nums=[2, 7, 11, 15], target=9)`) and the expected output. The shared part: `ListNode`, `TreeNode`, `list_node`, `tree_node`,
+`list_node_values`, `tree_node_values` (both refuse a cycle), `same`, `as_text` (JSON-like, `repr` when JSON cannot), `load`, `run`, `main`. Nothing uses it yet (P1-11e).
+Decisions: (1) The report goes to the file `sys.argv[1]` names, else to stderr; exit code 0 when every example passed, else 1. P1-11e passes a file: what the
+solution writes to stderr lands among the report's lines otherwise [executed]. (2) The file is imported under `leetcode_solution` by a `SourceFileLoader` of its
+own (a file not ending in `.py` is source too), registered in `sys.modules` before it runs (a `@dataclass` with `from __future__ import annotations` needs it),
+its folder first on `sys.path`, and `typing.__all__`, `ListNode` and `TreeNode` put in its namespace first — LeetCode's starter names `List` and `Optional`
+without an import; a file that defines its own classes overrides them. (3) A new `Solution` and the arguments built anew for each example; a method that raises —
+`SystemExit` of an `exit()` among it — or a comparison that raises is `FAIL example n: raised <last line of the traceback>`, and the next example runs; a file that
+cannot be imported, or has no class `Solution`, is one `ERROR` line and no example. (4) `same`: a float, on either side, by `math.isclose` with 1e-5 relative
+and absolute (LeetCode's tolerance, as remembered); a boolean is the same boolean alone (`1` is not `true`); a list item by item, a tuple taken for one.
+(5) `pos`: passed by name like any parameter, so a method without it fails with Python's `TypeError … unexpected keyword argument 'pos'` — dropping it would
+run a list without its cycle and report a wrong answer as the user's. (6) The run is in a thread with a 512 MB stack (`threading.stack_size`, guarded) and a
+recursion limit of 100000. The time limit is P1-11e's.
+Specs: 15 in `src/test/unit/text/runnerScript.test.ts`: the problem's part for Two Sum, Add Two Numbers and Binary Tree Maximum Path Sum as `exampleCases`
+reads their captures (`live-examples-*.json`, test cases line by line, P2-95), and a tree return; a helper defined for each return type; the path in five
+spellings (plain, Windows, a quote, a line break, beyond ASCII) and named once; `load`, the classes, the four helpers, `same`, the loop of `run`, its two ERROR
+lines and `main` pinned line by line; no `print(`; four-space indentation and one final line break. [executed] Green at the first run (the module was written
+first); red by 14 mutants, each reverted (an empty `diff` against a copy): the module named `__main__` → 2; the path unescaped → 3; no tolerance → 1; the loop
+stopped at a raise → 1; the two node helpers swapped → 2; the report to stdout → 1; the arguments by position → 2; no `typing` names → 1; the arguments built
+once → 2; trailing nulls kept → 1; booleans compared by `==` → 1; `SystemExit` not caught → 1; not registered in `sys.modules` → 1; no loader of its own → 1.
+[executed, python3 3.10 on this machine, by hand — not a spec] Scripts written by the compiled module for the three captures and for hand-written cases, run on
+solution files under `/tmp`: Two Sum 2 PASS and `FAIL example 3: raised ZeroDivisionError: boom` (the solution's prints on stdout, its main block not run, exit 1);
+Add Two Numbers 3/3 (exit 0); Binary Tree Maximum Path Sum `FAIL example 1: got 7, expected 6`; `pow` with floats 2/2 (`2.1 ** 3`); a tree returned 2/2; a recursion
+50000 deep; a syntax error and a file without `Solution` (one ERROR line each); `pos` (the `TypeError`); a path with a quote and a backslash; `sys.exit(3)` in a
+method (`FAIL … raised SystemExit: 3`, the next example runs); `10**400` against `1.5` (`OverflowError`, a FAIL); a `.txt` file with a dataclass (passes).
+`npm run check` exit 0 (1508/1508 before merging `autonomy` at `5a7cf74`, 1512/1512 after); `npm run test:ext` on VS Code 1.148.0: 162 passing, exit 0 (after the
+merge: 162 passing, 1 pending); `npm run test:ext:floor` on 1.74.0 before the merge: 162 passing, exit 0. `npx vsce ls --no-dependencies` lists
+`out/text/runnerScript.js` and no test file.
+**Not verified:** LeetCode's float tolerance (1e-5) is remembered; the 512 MB stack on Windows and Linux; nothing of it ran through VS Code (P1-11e).
+**Review (loop-reviewer): CHANGES_REQUIRED, taken.** Must-fix: a solution that calls `sys.exit()` ended the thread without a word — no line for its example nor
+the next, no count; `SystemExit` is caught per example now. Should-fix, all taken: the comparison inside the guard (an `__eq__` that raises; `OverflowError`);
+`sys.modules` registration; a loader of its own for a path not ending in `.py`; this record; the stderr fallback written into P1-11e's Notes. Follow-ups: LeetCode's
+prelude of imports is P2-99; the rest — a `SyntaxError`'s line number in the ERROR line, `Thread.start()` failing under a tight memory limit, a conversion failure
+worded as the method's raise, the script's folder first on `sys.path` — go into P1-11e's Notes.
+Size: raw 579 — code 234 (`src/text/runnerScript.ts`), specs 280, README.md 1, CHANGELOG.md 6, CLAUDE.md 3 + 1, and this file 52 + 2. Past the ~400 of rule 8, as
+P1-11a…c were: the specs pin the Python line by line, which the Done when asks for; the code is an `M`'s.
+
 ### [ ] P1-11e · The function behind the command, `runExamples` `M`
 **Why:** Fifth slice: what the command does, without the command — behind a seam, run by the suite.
 **Done when:**
@@ -3137,7 +3177,10 @@ parameter `metaData` lists that the Python method does not take (`pos` of Linked
   `npx vsce ls --no-dependencies` lists `out/runExamples.js` and no test file.
 **Notes:** `python.defaultInterpreterPath` is the Python extension's setting, not this extension's: [read from the VS Code API as remembered; measure in the suite]
 it can be read whether or not that extension is installed, and a value that is unset is `python3`. `os.tmpdir()` is short on macOS; the script is removed once Python
-has ended.
+has ended. From P1-11d (its record): pass the script a report file as its first argument — without one the report goes to stderr, where what the solution writes
+to stderr lands among its lines; exit code 0 means every example passed. Its review's follow-ups, to weigh here: the script's folder is `sys.path[0]`, ahead of
+the user's, so write it into a folder of its own (or run `python3 -I`); `Thread.start()` with a 512 MB stack may fail under a tight memory limit (fall back to the
+main thread?); a `SyntaxError` at import reports no line number; a returned value that is not the node its type says is worded as the method's raise.
 
 ### [ ] P1-11f · The command `LeetCode: Run Examples` and the docs `S`
 **Why:** Last slice: the command in the Command Palette, and what the README and the CHANGELOG say of it.
@@ -5304,6 +5347,13 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
+**Why:** Found by P1-11d's review. LeetCode runs a Python3 solution with much of the standard library imported already (`collections`, `heapq`, `bisect`,
+`math`, `itertools`, `functools`… — as remembered, not captured), so a solution copied from LeetCode often uses `deque` or `defaultdict` without an import.
+The script of P1-11d puts `typing`'s names and the two node classes in the module's namespace, nothing else: such a solution fails every example with a `NameError`.
+**Done when:** decided whether the runner puts LeetCode's prelude in the namespace (which names, from what source) or README (P1-11f) says to import them;
+a spec pins the choice.
 
 ### [x] P2-95 · `fetchExamples` refuses LeetCode's `exampleTestcases`, which is one text, not a list `S`
 **Why:** Found by P1-11c. P1-11b's crawler requires `exampleTestcases` to be a list of strings and is `blocked` otherwise; the capture made since
