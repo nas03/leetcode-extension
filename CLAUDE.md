@@ -284,7 +284,7 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
   active row. The filter tells no case apart — "TWO SUM" typed lists `0001. Two Sum` as "Two Sum" does — and a row the
   search lists in the fallback of "number. title" is hidden unless its line matches what was typed: "41. Keys" listed
-  `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34) [executed 2026-11-30, macOS; 1.148.0 for all of it,
+  `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34a) [executed 2026-11-30, macOS; 1.148.0 for all of it,
   1.74.0 for the fallback]. To ask of one row among several: give the QuickPick that row alone as its `items`, then read
   `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
 - A QuickPick of the suite's own, driven by the workbench's commands [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both]:

@@ -4,6 +4,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { ListedProblem, searchProblemList } from '../../search/local';
+import { parseSearchQuery } from '../../search/query';
 import { formatProblemContent, uncommentClassDefinitions } from '../../text/python';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -402,6 +403,36 @@ describe('README.md', () => {
       const shownNumbers = numbers.split(', ');
       expect(shownNumbers, `${shownNumbers.length} numbers shown`).toEqual(first.slice(0, shownNumbers.length));
     }
+  });
+
+  it('says of the fallback of "841. Keys" what VS Code shows of it, with inputs the search answers by that fallback (BACKLOG INFRA-34a)', () => {
+    // The search lists the fallback for "7. Keys" — 0841 — and VS Code's own list then hides that line, which does not match
+    // what was typed [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0; CLAUDE.md, Gotchas]. A row that stops at
+    // "whatever their number" promises a list that is not shown. Which lines VS Code hides cannot be asked here: the row is
+    // held to saying so, and its examples to being the fallback's — for each, the search lists the row's problem although
+    // its number does not start with the typed one.
+    const row = searchExamples().get('841. Keys') ?? '';
+    expect(row).toContain('VS Code hides such a line unless it matches what was typed');
+
+    // The inputs the row says show nothing: "4. Keys" and "7. Keys", the two that were measured. The loop below asks the search alone,
+    // and the search answers "41. Keys" by the fallback too — VS Code shows that line —, so which inputs VS Code hides is pinned by hand:
+    // a third example is measured before it is written here.
+    const showingNothing = /([^:]+) show nothing/.exec(row)?.[1] ?? '';
+    const hidden = [...showingNothing.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+    expect(hidden, 'the inputs the row says show nothing: the ones measured').toEqual(['4. Keys', '7. Keys']);
+    const { searchQuery: title } = parseSearchQuery('841. Keys');
+    for (const input of hidden) {
+      const { numberPrefix, searchQuery } = parseSearchQuery(input);
+      expect(searchQuery, `${input}: its title`).toBe(title);
+      // The id as the catalogue holds it, "841" — `listedAs` pads it to "0841"
+      expect('841'.startsWith(numberPrefix ?? ''), `${input}: 841 starts with its number, so the search needs no fallback`).toBe(false);
+      expect(listedAs(input), `${input}: what the search lists`).toEqual(['0841']);
+    }
+
+    // What the row says to type instead: the title alone, which lists the row's problem
+    const alone = /type the title alone \(`([^`]+)`\)/.exec(row)?.[1];
+    expect(alone, 'the title the row says to type alone').toBe(title);
+    expect(listedAs(alone ?? '')).toEqual(['0841']);
   });
 
   it('shows as its demo the text the extension inserts for Two Sum', async () => {

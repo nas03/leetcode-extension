@@ -3475,6 +3475,17 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
+**Why:** Found in the review of INFRA-34a. README's row for "841. Keys" says that VS Code hides a line of the fallback unless it matches what was
+typed: "4. Keys" and "7. Keys" show nothing. `src/test/unit/readme.test.ts` holds the row to those two inputs, named in the spec as the ones
+measured — on 2026-11-30, by a throwaway spec of the suite that was removed again (INFRA-7's record), on 1.148.0 and 1.74.0. So nothing in the
+tree would notice VS Code's filter changing, and a third example cannot be written without a throwaway spec again: the unit spec cannot ask VS
+Code, and it asks the search alone, which answers "41. Keys" by the fallback too where VS Code shows the line (INFRA-34a's record).
+**Done when:** a spec of the suite — `src/test/suite/pickProblem.test.ts`, where VS Code's own QuickPick is driven with a list of the test's own
+and the real `searchProblemList` — types each of "4. Keys", "7. Keys", "41. Keys" and "Keys" and reads whether `0841. Keys and Rooms` is listed:
+not for the first two, for the others; seen red on a typed text changed in its table; `src/test/suite/index.ts` lists it; it passes on the newest
+VS Code and on the floor (`npm run test:ext:floor`). The unit spec's pinned pair then names it as where an input is measured before it is written.
+
 ### [ ] INFRA-38 · On Linux the download stages no archive, and the deadline's message says it removed one `S`
 **Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
 is written to `vscode-test-<ms>.zip` under the temporary folder and unzipped from there; any other — the archive of a Linux desktop
@@ -3515,17 +3526,64 @@ least likely to read CLAUDE.md — it gets a line that says what to expect, word
 the Troubleshooting table to the code); and why npm marks `fsevents` `hasInstallScript` is looked up with npm's reference, although the package
 declares no install script.
 
-### [ ] INFRA-34 · The fallback of "number. title" is hidden by VS Code unless the line matches what was typed — needs human `S`
-**Why:** Found while checking INFRA-7. README's "Search Examples" says that "841. Keys" falls back on the problems whose title contains "Keys",
+### [x] INFRA-34a · README's row for the fallback of "number. title" says what VS Code shows of it `S`
+**Why:** Found while checking INFRA-7. README's "Search Examples" said that "841. Keys" falls back on the problems whose title contains "Keys",
 whatever their number, and in its next paragraph that VS Code shows only the lines that match what was typed. Read together, the fallback is
 mostly an empty list: [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0, a throwaway spec in the suite of VS Code's own QuickPick, the
 real search over six problems] for "7. Keys" and "4. Keys" the search listed `0841. Keys and Rooms` and VS Code listed nothing; "41. Keys"
 listed it. The same filter stood over the remote search, so the user saw no change with P0-10; the question is what the search keeps a
-fallback for.
+fallback for (INFRA-34b).
+**Done when:** the clause of INFRA-34's Done when that holds of the code whichever way its decision goes: README's row for "841. Keys" says
+that VS Code hides such a line unless it matches what was typed, and to type the title alone; a spec in `src/test/unit/readme.test.ts` states
+it, seen red on the sentence removed and on an example that is not the fallback's.
+**Done:** this commit — the row of `841. Keys` in README's "Search Examples" goes on: `VS Code hides such a line unless it matches what was
+typed: "4. Keys" and "7. Keys" show nothing. To find those problems, type the title alone (`Keys`)`. The search is as it was: nothing under
+`src/` outside the specs changed, and P0-10a's spec on the fallback stands (`"7. Keys"` → 841, `src/test/unit/search/local.test.ts`). INFRA-34's
+other clauses wait on its decision, so the item is split here as INFRA-9 was: they are INFRA-34b. A spec in `src/test/unit/readme.test.ts` reads
+the row three ways: it says that VS Code hides such a line unless it matches what was typed; the inputs it says show nothing are the two that
+were measured, each with the row's title and each one the search answers by the fallback — it lists 841 although 841 does not start with the
+typed number —; and the title it
+says to type alone is the row's own, and typed alone lists the row's problem. What VS Code hides is not asked of VS Code: no spec of the tree
+drives its list for it, and this one cites the Why's measurement, which CLAUDE.md's Gotchas hold too.
+[executed 2026-11-30, macOS] `npm test -- src/test/unit/readme.test.ts`: red before the row changed (`AssertionError: expected 'The problems
+whose title contains "Ke…' to contain 'VS Code hides such a line unless it m…'`), green after (15 of 15). Red on five mutations of the README, each
+restored, and the README's diff read again: the one line. The sentence removed: the assertion above. "4. Keys" made
+"841. Keys" in the row: `841. Keys: 841 starts with its number, so the search needs no fallback: expected true to be false`. "7. Keys" made
+"7. Locks": `7. Locks: its title: expected 'Locks' to be 'Keys'`. `Keys` made `Sum` in the advice: `the title the row says to type alone: expected
+'Sum' to be 'Keys'`.
+A fifth, "4. Keys" made "41. Keys", stayed green at first, and the record called it no mutant: it was the spec's gap. 841 does not start with 41
+either, so the search answers "41. Keys" by the fallback too, while VS Code shows that line — the search alone cannot say which inputs VS Code
+hides. The row's two inputs are pinned by hand now, as the ones measured, and that mutation is red: `the inputs the row says show nothing: the
+ones measured: expected [ '41. Keys', '7. Keys' ] to deeply equal [ '4. Keys', '7. Keys' ]`. That VS Code shows that line and hides the one for
+"4. Keys" is inferred, not read from its filter: the line reads `0841. Keys and Rooms` — `pickProblem` pads the number —, where "41." is to be
+found and "4." is not. The spec compares the typed number with the id as the search reads it, `841`, not with the `0841` that `listedAs` pads it
+to; written against `0841` first, that gave the same answer for every input tried.
+`npm run check` exit 0 (28 files, 958 tests — 957 before this item); `npm run test:ext` exit 0 on 1.148.0, 120 passing and 1 pending (121
+passing in this session's run before the change; which spec was pending was not read — CLAUDE.md's Testing knows one that skips itself when the
+window lacks the desktop's focus); `npx vsce ls --no-dependencies` lists `README.md`, no spec and no file of the loop's.
+**Not verified:** the hiding was not measured again: it is INFRA-7's measurement of 2026-11-30 on 1.148.0 and 1.74.0, read here. Nothing ran on
+the floor. LeetCode's list was not read (the loop is offline): whether a problem other than 0841 has "Keys" in its title, and whether its ids
+come as `841` or `0841` — the search answers alike for both, as neither starts with 4, 7 or 41.
+**Review (loop-reviewer): APPROVE, no must-fix, two should-fix — both taken.** The spec held the row's inputs to being the fallback's, not to
+being hidden: with "4. Keys" made "41. Keys" it stayed green and the row false — the gap the fifth mutation had shown, closed by pinning the two
+measured inputs. CLAUDE.md's Gotchas cited INFRA-34 for the measurement, a heading this commit replaces: it names INFRA-34a now. Its follow-up is
+INFRA-39. The reviewer ran `npm test -- src/test/unit/readme.test.ts` and `npm run check` (958 tests); the mutations it reasoned through, and
+`npm run test:ext` it left to the runs of this record. The gate ran again after both — only lines of this record were written after it —:
+`npm run check` exit 0 (28 files, 958 tests), `npm run test:ext` exit 0 on 1.148.0 (120 passing, 1 pending), and `npx vsce ls
+--no-dependencies` listing what it listed before them.
+Size: 109 raw lines with this one — 70 in this file (this record, INFRA-34b's and INFRA-39's text), 31 the spec, 4 the CHANGELOG bullet, 2 the row of CLAUDE.md, 2 the row of the README: over an `S`'s ~100 by rule 8's count, and by record text alone.
+Follow-ups: INFRA-34b, INFRA-39.
+
+### [!] INFRA-34b · The fallback of "number. title": whether it goes or stays — needs human `S`
+**Why:** INFRA-34's question, which is not the loop's to answer: what the search keeps a fallback for. The search lists the fallback's lines
+and VS Code then hides each unless it matches what was typed (INFRA-34a's Why), so a user sees one only when what was typed is in the
+problem's own line, as "41. Keys" is in `0841. Keys and Rooms`.
 **Done when:** a human decides. If it goes: `searchProblemList` (`src/search/local.ts`) lists nothing when no title match has the typed
-number, P0-10a's spec on the fallback goes with it, and README's row for "841. Keys" ends at "0841, Keys and Rooms". If it stays: that row
-says that VS Code hides such a line unless it matches what was typed, and to type the title alone. Either way a spec states it —
-`src/test/unit/search/local.test.ts` for the search, `readme.test.ts` for the README.
+number, P0-10a's spec on the fallback goes with it (`src/test/unit/search/local.test.ts`), README's row for "841. Keys" ends at "0841, Keys and
+Rooms", and the sentence INFRA-34a wrote goes with it, and its spec. If it stays: this closes with that sentence — the README has said since
+INFRA-34a what VS Code shows of the fallback.
+**Blocked:** a human's decision — unblocked when a human has written here whether the fallback goes or stays.
+**Attempts:** 0 — nothing for the loop to try.
 
 ### [ ] INFRA-35 · README's numbers of the search are the code's, and the README's for none: 10, 300 ms, 5 minutes, 24 hours `S`
 **Why:** Found while doing INFRA-7. README states four numbers of the search — "at most 10 problems" ("Search Examples"), "300 ms after you

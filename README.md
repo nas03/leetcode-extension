@@ -97,7 +97,7 @@ add the line for your platform (only the Mac line was measured):
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
 | `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
 | `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |
-| `841. Keys` | The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms; when there are none, the problems whose title contains "Keys", whatever their number |
+| `841. Keys` | The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms; when there are none, the problems whose title contains "Keys", whatever their number. VS Code hides such a line unless it matches what was typed: "4. Keys" and "7. Keys" show nothing. To find those problems, type the title alone (`Keys`) |
 
 A title is searched for as the text you typed it, so its words are found in the title's order and next to each other.
 

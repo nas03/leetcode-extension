@@ -121,6 +121,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problems the search lists over a list of the README's own problems must be the numbers its row names, and the "8" of the
   features row and of Quick Start must find 8, 80, 81 and 82 first. The README already said what the search does. No change
   to the extension's behaviour.
+- The row of `841. Keys` in the README's "Search Examples" says what VS Code shows of the search's fallback — the problems whose title
+  contains "Keys", whatever their number, when none of them has the typed number: VS Code hides such a line unless it matches what was
+  typed, so "4. Keys" and "7. Keys" show nothing, and to find those problems the title alone is to be typed (`Keys`). A unit test holds
+  the row to it. No change to the extension's behaviour.
 - `src/test/unit/readme.test.ts` checks the README's Troubleshooting table the other way round too: every `LeetCodeError` a source under
   `src/` raises — read as TypeScript, so a string, a template, either branch of a conditional and a string constant — must carry a piece of
   the table's first column. A new error message without its row failed no test until now. No change to the extension's behaviour.
