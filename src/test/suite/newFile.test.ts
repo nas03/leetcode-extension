@@ -619,7 +619,7 @@ suite('LeetCode: New Problem File', () => {
         const { list, shown, run } = await typedPascal(asked(requests));
 
         // The list is the one of "Fetch LeetCode Problem"
-        assert.strictEqual(list.placeholder, 'Type problem number, title, or "number. title" (e.g., "1. Two Sum")');
+        assert.strictEqual(list.placeholder, 'Number, title or "number. title"; e:, m: or h: first for a difficulty');
         assert.deepStrictEqual(list.items, [row]);
         list.pick();
         await run;

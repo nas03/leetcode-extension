@@ -36,7 +36,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🧭 **Topics and Link** | The docstring's header names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
 | 💻 **Starter Code** | Automatically includes the default Python3 code template |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
-| 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory |
+| 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory. Start with `e:`, `m:` or `h:` to search the Easy, Medium or Hard problems alone |
 | 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API. Every search runs over LeetCode's problem list, which the extension keeps for 24 hours: the first search each day downloads the list (about 42 requests) and every later one asks LeetCode for nothing. A problem you fetched is kept for 5 minutes, so fetching it again needs no second request |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
 | 📅 **Daily Challenge** | `LeetCode: Fetch Daily Problem` inserts the problem LeetCode features today, without a search |
@@ -86,6 +86,7 @@ add the line for your platform (only the Mac line was measured):
    - By number prefix: `8` (8, 80, 81, 82, ..., the lowest numbers first)
    - By title: `Two Sum`
    - Combined: `1. Two Sum`
+   - Within one difficulty: start with `e:`, `m:` or `h:` — `h:` alone, `h: 4`, `e: sum`
 5. **Select** from the list
 6. **Done!** The problem is inserted at the top of the file that was active when you ran the command
 
@@ -101,8 +102,19 @@ add the line for your platform (only the Mac line was measured):
 
 A title is searched for as the text you typed it, so its words are found in the title's order and next to each other.
 
+Start what you type with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone. The prefix
+goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a title (`e: sum`) or "number. title"
+(`m: 1. sum`). The letter may be typed in either case.
+
+| Input | Results |
+|-------|---------|
+| `e: sum` | The Easy problems whose title contains "sum": 0001 Two Sum first |
+| `h: 8` | The Hard problems whose number starts with 8: 0084 first |
+| `m:` | Every Medium problem, lowest number first: 0002 and 0008 among them |
+
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
-what you typed. The row of a failed search is the exception: it stays whatever you type (see "Troubleshooting").
+what you typed. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
+line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
 
 ### Daily Challenge
 
@@ -297,7 +309,8 @@ Perfect for:
     8, 80, 81...          Python3 Code            Starter Code
 ```
 
-1. **Parse Input**: Detects if input is a number prefix, title, or combined format
+1. **Parse Input**: Detects if input is a number prefix, title, or combined format — and whether a difficulty
+   prefix (`e:`, `m:`, `h:`) comes before it
 2. **Search**: Finds the matching problems in LeetCode's problem list, which the extension keeps for 24 hours and downloads once
    a day (about 42 requests). No search asks LeetCode by itself
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
@@ -324,7 +337,7 @@ leetcode-extension/
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
-│   ├── search/query.ts         # parseSearchQuery: the typed text as a number and a title
+│   ├── search/query.ts         # parseSearchQuery: the typed text as a difficulty, a number and a title
 │   ├── search/local.ts         # searchProblemList: the search over a list of problems in memory (every search uses it)
 │   ├── leetcodeCrawler.ts      # The requests to LeetCode, and a cache of their answers
 │   ├── text/html.ts            # LeetCode's HTML as plain text

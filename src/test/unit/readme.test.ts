@@ -200,40 +200,42 @@ describe('what a source raises', () => {
 // elsewhere are held here to the search over a list of the problems the text names. The rules themselves — the fallback
 // of "number. title" among them — are `src/test/unit/search/local.test.ts`'s to pin.
 
-/** A problem of that list. No search reads the slug or the difficulty, so the slug is made of the id and the title. */
-function listed(questionId: string, title: string): ListedProblem {
+/** A problem of that list. No search reads the slug, so the slug is made of the id and the title; the difficulty is LeetCode's. */
+function listed(questionId: string, title: string, difficulty: 'Easy' | 'Medium' | 'Hard'): ListedProblem {
   return {
     questionId,
     title,
     titleSlug: `${questionId} ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-    difficulty: 'Easy',
+    difficulty,
     paidOnly: false,
   };
 }
 
 /**
  * LeetCode's problems as the README's search text names them, each with neighbours that make what it says a result of the
- * search's rules: a problem between Two Sum and 3Sum, numbers that share a first digit, two more titled "Two Sum". The list is
- * in no order of its own, so that lowest-number-first is the search's doing.
- * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline.
+ * search's rules: a problem between Two Sum and 3Sum, numbers that share a first digit, two more titled "Two Sum", and — for a
+ * difficulty prefix (BACKLOG P1-3) — a Hard problem and a Medium one under the first digit 8. The list is in no order of its
+ * own, so that lowest-number-first is the search's doing.
+ * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline — and their difficulties as
+ * known the same day, except 167 and 170, which `src/test/unit/responses/live-list-page-skip100.json` sends as Medium and Easy.
  */
 const catalogue: ListedProblem[] = [
-  listed('841', 'Keys and Rooms'),
-  listed('16', '3Sum Closest'),
-  listed('80', 'Remove Duplicates from Sorted Array II'),
-  listed('1', 'Two Sum'),
-  listed('842', 'Split Array into Fibonacci Sequence'),
-  listed('84', 'Largest Rectangle in Histogram'),
-  listed('17', 'Letter Combinations of a Phone Number'),
-  listed('840', 'Magic Squares In Grid'),
-  listed('18', '4Sum'),
-  listed('82', 'Remove Duplicates from Sorted List II'),
-  listed('167', 'Two Sum II - Input Array Is Sorted'),
-  listed('8', 'String to Integer (atoi)'),
-  listed('15', '3Sum'),
-  listed('2', 'Add Two Numbers'),
-  listed('170', 'Two Sum III - Data structure design'),
-  listed('81', 'Search in Rotated Sorted Array II'),
+  listed('841', 'Keys and Rooms', 'Medium'),
+  listed('16', '3Sum Closest', 'Medium'),
+  listed('80', 'Remove Duplicates from Sorted Array II', 'Medium'),
+  listed('1', 'Two Sum', 'Easy'),
+  listed('842', 'Split Array into Fibonacci Sequence', 'Medium'),
+  listed('84', 'Largest Rectangle in Histogram', 'Hard'),
+  listed('17', 'Letter Combinations of a Phone Number', 'Medium'),
+  listed('840', 'Magic Squares In Grid', 'Medium'),
+  listed('18', '4Sum', 'Medium'),
+  listed('82', 'Remove Duplicates from Sorted List II', 'Medium'),
+  listed('167', 'Two Sum II - Input Array Is Sorted', 'Medium'),
+  listed('8', 'String to Integer (atoi)', 'Medium'),
+  listed('15', '3Sum', 'Medium'),
+  listed('2', 'Add Two Numbers', 'Medium'),
+  listed('170', 'Two Sum III - Data structure design', 'Easy'),
+  listed('81', 'Search in Rotated Sorted Array II', 'Medium'),
 ];
 
 /** The limit the command gives a search (`src/pickProblem.ts`): at most 10 problems. */
@@ -264,6 +266,10 @@ const FIRST_LISTED: [input: string, first: string[]][] = [
   ['Two Sum', ['0001', '0167']],
   ['sum', ['0001', '0015', '0016', '0018']],
   ['841. Keys', ['0841']],
+  // A difficulty prefix before each form: a title, a number, and alone (BACKLOG P1-3)
+  ['e: sum', ['0001']],
+  ['h: 8', ['0084']],
+  ['m:', ['0002', '0008']],
 ];
 
 describe('README.md', () => {

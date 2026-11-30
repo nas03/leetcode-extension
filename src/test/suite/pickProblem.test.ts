@@ -9,8 +9,9 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
+import { pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
-import { ListedProblem } from '../../search/local';
+import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 
@@ -33,6 +34,25 @@ const pascalsTriangleRow = { label: "0118. Pascal's Triangle", description: 'Dif
 /** What a search rejects with when LeetCode cannot be reached: the message, and the row the command makes of it. */
 const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
 const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow: true };
+
+// BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles, slugs and difficulties as known on
+// 2026-11-30 — the loop is offline —, except 167, which the captured page `src/test/unit/responses/live-list-page-skip100.json` sends
+// as Medium. With Two Sum (Easy) they make a list of five: three of its four "sum" titles are Medium, and Two Sum III is Easy
+const threeSum: ListedProblem = { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false };
+const twoSumII: ListedProblem = { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false };
+const twoSumIII: ListedProblem = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true };
+const keysAndRooms: ListedProblem = { questionId: '841', title: 'Keys and Rooms', titleSlug: 'keys-and-rooms', difficulty: 'Medium', paidOnly: true };
+
+/** The rows the command makes of them: unmarked, as the rows of every search without a difficulty prefix are. */
+const threeSumRow = { label: '0015. 3Sum', description: 'Difficulty: Medium', detail: '3sum', problemNumber: 15, problemName: '3Sum', titleSlug: '3sum' };
+const twoSumIIRow = { label: '0167. Two Sum II - Input Array Is Sorted', description: 'Difficulty: Medium', detail: 'two-sum-ii-input-array-is-sorted', problemNumber: 167, problemName: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted' };
+const twoSumIIIRow = { label: '0170. Two Sum III - Data structure design', description: 'Difficulty: Easy', detail: 'two-sum-iii-data-structure-design', problemNumber: 170, problemName: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design' };
+const keysAndRoomsRow = { label: '0841. Keys and Rooms', description: 'Difficulty: Medium', detail: 'keys-and-rooms', problemNumber: 841, problemName: 'Keys and Rooms', titleSlug: 'keys-and-rooms' };
+
+/** The same row with the mark of one that stays listed whatever is typed: the rows of a search typed with a difficulty prefix. */
+function alwaysShown(row: vscode.QuickPickItem): vscode.QuickPickItem {
+    return { ...row, alwaysShow: true };
+}
 
 /** A problem as `fetchProblem` resolves with it. */
 const pascalsTriangleProblem: LeetCodeProblem = {
@@ -133,6 +153,21 @@ function crawlerAskedBy(asked: Asked[], fetched: Fetched[] = []): PickCrawler {
     };
 }
 
+/**
+ * A crawler whose search is the real one over `problems`, a list of the test's own — as `searchProblems` runs over the list the
+ * crawler keeps —, and whose fetch answers Pascal's Triangle, as `crawlerAskedBy`'s does. Each search's text goes to `asked`, as
+ * the command typed it.
+ */
+function crawlerOver(problems: ListedProblem[], asked: string[], fetched: Fetched[] = []): PickCrawler {
+    return {
+        ...crawlerAskedBy([], fetched),
+        searchProblems: async (query, limit) => {
+            asked.push(query);
+            return searchProblemList(problems, query, limit ?? 10);
+        },
+    };
+}
+
 /** `deps` on the list given — the test's own or VS Code's: no delay, and the messages recorded in `shown`. */
 function onList(list: ProblemList, shown: string[]): PickProblemDeps {
     return {
@@ -154,6 +189,56 @@ async function until(ready: () => boolean, what: string): Promise<void> {
         await pause(5);
     }
     assert.ok(ready(), `${what}: not within 2 s`);
+}
+
+/** The label of the focused row of a real QuickPick; undefined when no row has the focus. */
+function focusedLabel(pick: vscode.QuickPick<vscode.QuickPickItem>): string | undefined {
+    return pick.activeItems[0]?.label;
+}
+
+/**
+ * The workbench's own "select next": the focus moves to the next listed row, and past the last back to the first. VS Code moves
+ * it on its own time, and a move asked for a few milliseconds after the focus last moved leaves it where it is (CLAUDE.md,
+ * Gotchas). So 150 ms are waited before each move, and the move is waited for after it. Resolves with the label the focus came to.
+ */
+async function moveFocus(pick: vscode.QuickPick<vscode.QuickPickItem>, what: string): Promise<string | undefined> {
+    await pause(150);
+    const before = focusedLabel(pick);
+    await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
+    await until(() => focusedLabel(pick) !== undefined && focusedLabel(pick) !== before, what);
+    return focusedLabel(pick);
+}
+
+/**
+ * The labels of the rows as VS Code lists them, from the first of those the command set: once the focus has settled, it is moved
+ * to that row, wherever VS Code lists it, and then from row to row as many times as there are rows. A row VS Code hides is never
+ * reached, so the label before it comes round again in its place. The focus is left on the last row listed.
+ */
+async function listedLabels(pick: vscode.QuickPick<vscode.QuickPickItem>): Promise<(string | undefined)[]> {
+    await pause(150);
+    for (let moves = 0; moves < pick.items.length && focusedLabel(pick) !== pick.items[0].label; moves++) {
+        await moveFocus(pick, 'the focus moves on');
+    }
+    const labels = [focusedLabel(pick)];
+    for (let step = 1; step < pick.items.length; step++) {
+        labels.push(await moveFocus(pick, `the focus reaches row ${step + 1}`));
+    }
+    return labels;
+}
+
+/**
+ * Runs the command on a real QuickPick, with the search of the real one over `problems`, types `text` and resolves once the search
+ * is answered: the list has stopped waiting with its rows, and VS Code's filter has had its time over them.
+ */
+async function typedOnQuickPick(problems: ListedProblem[], text: string, fetched: Fetched[] = []):
+    Promise<{ pick: vscode.QuickPick<vscode.QuickPickItem>; run: Promise<void> }> {
+    const pick = vscode.window.createQuickPick();
+    const run = pickAndFetchProblem(crawlerOver(problems, [], fetched), onList(pick, []));
+    pick.value = text;
+    await until(() => !pick.busy && pick.items.length > 0, 'the search is answered');
+    // VS Code filters on its own time
+    await pause(200);
+    return { pick, run };
 }
 
 suite('Fetch LeetCode Problem', () => {
@@ -181,7 +266,8 @@ suite('Fetch LeetCode Problem', () => {
         asked[0].resolve([twoSum, pascalsTriangle]);
         await until(() => !list.busy, 'the list stops waiting');
 
-        assert.strictEqual(list.placeholder, 'Type problem number, title, or "number. title" (e.g., "1. Two Sum")');
+        // The forms a search takes, the difficulty prefix among them (BACKLOG P1-3)
+        assert.strictEqual(list.placeholder, 'Number, title or "number. title"; e:, m: or h: first for a difficulty');
         assert.strictEqual(list.matchOnDescription, false);
         assert.strictEqual(list.matchOnDetail, false);
         assert.deepStrictEqual(list.items, [twoSumRow, pascalsTriangleRow]);
@@ -190,6 +276,56 @@ suite('Fetch LeetCode Problem', () => {
         await run;
         assert.strictEqual(list.shown, 1);
         assert.strictEqual(list.disposed, 1);
+        assert.deepStrictEqual(shown, []);
+    });
+
+    // BACKLOG P1-3. A search typed with a difficulty prefix. The command asks the crawler for the text as typed — the prefix is the
+    // search's to read —, and the rows it makes of the answer carry the mark of a row that stays listed whatever is typed: VS Code's
+    // own list hides a row whose line does not match what is typed, and no line of a problem contains "m:" (the suite below, on that
+    // list). The search here is the real one over a list of the test's own
+    test('a search typed with a difficulty prefix is asked for as typed, lists the problems of that difficulty alone, and its rows are made to stay listed', async () => {
+        const list = new FakeList();
+        const asked: string[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerOver([twoSum, threeSum, twoSumIII, twoSumII], asked), onList(list, shown));
+
+        // With a title: of the three "Two Sum" problems, Two Sum II alone is Medium
+        list.type('m: two sum');
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(asked, ['m: two sum']);
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)]);
+
+        // Alone: every problem of the difficulty, lowest number first
+        list.type('m:');
+        await until(() => asked.length === 2 && !list.busy, 'the second search is answered');
+        assert.deepStrictEqual(list.items, [alwaysShown(threeSumRow), alwaysShown(twoSumIIRow)]);
+
+        // The prefix typed away: the same list is searched as a whole, and its rows are left to VS Code's filter, unmarked
+        list.type('two sum');
+        await until(() => asked.length === 3 && !list.busy, 'the third search is answered');
+        assert.deepStrictEqual(asked, ['m: two sum', 'm:', 'two sum']);
+        assert.deepStrictEqual(list.items, [twoSumRow, twoSumIIRow, twoSumIIIRow]);
+
+        list.escape();
+        await run;
+        assert.deepStrictEqual(shown, []);
+    });
+
+    // One list for both commands (`pickProblem`): `LeetCode: New Problem File` searches with the prefix too
+    test('the list of LeetCode: New Problem File takes a difficulty prefix too: it is the same list', async () => {
+        const list = new FakeList();
+        const fetched: Fetched[] = [];
+        const shown: string[] = [];
+        const run = pickAndNewProblemFile(crawlerOver([twoSum, threeSum, twoSumII], [], fetched), onList(list, shown));
+
+        // Two Sum is the one Easy problem of the three
+        list.type('e:');
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumRow)]);
+
+        list.escape();
+        await run;
+        assert.deepStrictEqual(fetched, []);
         assert.deepStrictEqual(shown, []);
     });
 
@@ -785,6 +921,43 @@ suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
         assert.strictEqual(rejected, false, 'the command did not reject');
         assert.deepStrictEqual(fetched, []);
         assert.deepStrictEqual(shown, []);
+    });
+
+    // BACKLOG P1-3. No line of a problem contains "m:", so on the real list a search typed with that prefix would list nothing: its
+    // rows always show (`toRow`). Every row is listed, from the search's first to its last, and no problem of another difficulty
+    // is among them. Three rows, and the focus read before the walk: with two, rows read round from the first are the same in the
+    // reverse order
+    test('the rows of a search typed with a difficulty prefix are listed although no line matches what is typed, in the search\'s order', async () => {
+        const { pick, run } = await typedOnQuickPick([twoSum, threeSum, twoSumIII, twoSumII, keysAndRooms], 'm:');
+
+        // The focus is on the row listed first, and that is the search's first
+        await until(() => focusedLabel(pick) === threeSumRow.label, 'the focus is on the first row of the search');
+        // Two Sum and Two Sum III are Easy; the Medium ones by number: 15, 167, 841
+        assert.deepStrictEqual(await listedLabels(pick), [threeSumRow.label, twoSumIIRow.label, keysAndRoomsRow.label]);
+
+        // The control: the same three rows without the mark. VS Code lists none of them, as no line contains "m:"
+        pick.items = [threeSumRow, twoSumIIRow, keysAndRoomsRow];
+        await pause(200);
+        assert.deepStrictEqual(pick.activeItems, []);
+
+        pick.hide();
+        await run;
+    });
+
+    test('Enter on a row of such a search fetches that problem', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into
+        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        await vscode.window.showTextDocument(document);
+        const fetched: Fetched[] = [];
+        const { pick, run } = await typedOnQuickPick([twoSum, threeSum, twoSumIII, twoSumII, keysAndRooms], 'm:', fetched);
+
+        // The walk leaves the focus on the last row listed: Keys and Rooms
+        assert.deepStrictEqual(await listedLabels(pick), [threeSumRow.label, twoSumIIRow.label, keysAndRoomsRow.label]);
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await run;
+
+        assert.deepStrictEqual(fetched, [[841, 'Keys and Rooms', 'keys-and-rooms', 'python3']]);
+        assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n');
     });
 });
 

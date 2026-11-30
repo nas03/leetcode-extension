@@ -429,6 +429,22 @@ describe('searchProblems', () => {
     expect(results.map(r => r.questionId)).toEqual(['8', '80']);
   });
 
+  // BACKLOG P1-3. A difficulty prefix is one more form of the query, read by the search over the list as every form is: the list's page
+  // is still the only request, and the prefix is sent as no keyword and no filter
+  it('a difficulty prefix ("h:") is answered from the list: its problems of that difficulty alone, and the list\'s page is the only request', async () => {
+    post.mockResolvedValue(questionListResponse(questionListFixture));
+
+    // The fixture holds two Hard problems (4, 85) and three Medium ones whose id starts with 8 (8, 80, 86); 85 is Hard
+    expect((await new LeetCodeCrawler().searchProblems('h:', 10)).map(r => r.questionId)).toEqual(['4', '85']);
+    expect((await new LeetCodeCrawler().searchProblems('m: 8', 10)).map(r => r.questionId)).toEqual(['8', '80', '86']);
+
+    // One page a search: the list's, as `fetchProblemList` asks for it
+    expect(post).toHaveBeenCalledTimes(2);
+    for (const call of post.mock.calls) {
+      expect((call[1] as { variables: Record<string, unknown> }).variables).toEqual({ categorySlug: '', limit: 100, skip: 0, filters: {} });
+    }
+  });
+
   it('numeric query "41": downloads the whole list, and finds the problems above 4000, which no window asked for', async () => {
     const transport = vi.fn<Transport>(leetCodeListing(4124));
 
