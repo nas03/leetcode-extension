@@ -3,7 +3,7 @@
 // its comments — and the choice between them: what the setting `leetcode.language` says, with the language of the editor the
 // problem goes into. Pure: no I/O, no `vscode` import.
 // `formatProblemContent` (`src/text/python.ts`) writes a problem's description in the comments of its row (P1-1b), and the crawler
-// fetches the starter code of the language it is asked for (P1-1c). `Fetch LeetCode Problem` reads the setting when the command
+// fetches the starter code of the language it is asked for (P1-1c). `LeetCode: Fetch Problem` reads the setting when the command
 // runs, chooses with `problemLanguage` and hands the crawler the language it chose (P1-1d), and so does `Fetch Daily Problem`
 // (P1-1e); so does `New Problem File`, asked with no editor, so that `auto` is Python3 there (P1-1f).
 

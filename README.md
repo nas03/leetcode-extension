@@ -44,10 +44,10 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🔗 **A Problem's Link, In Two Commands** | `LeetCode: Open Problem in Browser` opens the page of the problem in the active file on LeetCode, and `LeetCode: Copy Problem Link` puts the page's address on the clipboard. Neither asks LeetCode |
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`, `1-two-sum.java`) and opens it. A file that exists already is opened, never overwritten |
 | 🏃 **A File That Runs** | A setting makes the Python3 starter code run as it is: a typing import above it, `pass` in every empty body under a one-line `def` or `class`, and a main block with a call of the method for each example (see [Settings](#settings)) |
-| 📌 **Top of the File or at the Cursor** | A problem goes above the first line of the file by default. A setting, `leetcode.insertPosition`, has `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` put it where the cursor is instead (see [Settings](#settings)) |
-| 🔁 **Fetched Again, Replaced** | Run `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem` again for a problem whose description is at the top of the file, and the description is replaced instead of put in twice. The code under it stays, and the starter code is not written again (see [Quick Start](#quick-start)) |
-| 🌐 **Other Languages** | A setting, `leetcode.language`, has `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write the description in the comments of another language (Java, C++, Go, Kotlin, Swift, …) above the starter code LeetCode gives for it. By default the language of the file decides (see [Settings](#settings)) |
-| 🖱️ **One Click in the Status Bar** | A `LeetCode` item at the left of the status bar runs `Fetch LeetCode Problem`. It is there once VS Code has started: the extension activates at start-up for it. Right-click the status bar to hide it |
+| 📌 **Top of the File or at the Cursor** | A problem goes above the first line of the file by default. A setting, `leetcode.insertPosition`, has `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put it where the cursor is instead (see [Settings](#settings)) |
+| 🔁 **Fetched Again, Replaced** | Run `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` again for a problem whose description is at the top of the file, and the description is replaced instead of put in twice. The code under it stays, and the starter code is not written again (see [Quick Start](#quick-start)) |
+| 🌐 **Other Languages** | A setting, `leetcode.language`, has `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write the description in the comments of another language (Java, C++, Go, Kotlin, Swift, …) above the starter code LeetCode gives for it. By default the language of the file decides (see [Settings](#settings)) |
+| 🖱️ **One Click in the Status Bar** | A `LeetCode` item at the left of the status bar runs `LeetCode: Fetch Problem`. It is there once VS Code has started: the extension activates at start-up for it. Right-click the status bar to hide it |
 | 💡 **Hints, One at a Time** | `LeetCode: Show Hints` asks LeetCode for the hints of the problem in the active file — or of the one fetched last — and lists them one at a time, the newest on top: Enter reveals the next, and nothing reveals it before that |
 
 ## 🚀 Usage
@@ -56,7 +56,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 
 | Command | Mac | Windows/Linux |
 |---------|-----|---------------|
-| `Fetch LeetCode Problem` (in a focused editor) | `Option+Cmd+J Cmd+L` | `Ctrl+Alt+J Ctrl+L` |
+| `LeetCode: Fetch Problem` (in a focused editor) | `Option+Cmd+J Cmd+L` | `Ctrl+Alt+J Ctrl+L` |
 | `LeetCode: Fetch Daily Problem` | `Option+Cmd+J Cmd+D` | `Ctrl+Alt+J Ctrl+D` |
 | `LeetCode: New Problem File` | `Option+Cmd+J Cmd+N` | `Ctrl+Alt+J Ctrl+N` |
 | `LeetCode: Refresh Problem List` | `Option+Cmd+J Cmd+R` | `Ctrl+Alt+J Ctrl+R` |
@@ -65,10 +65,10 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | `LeetCode: Show Hints` | `Option+Cmd+J Cmd+I` | `Ctrl+Alt+J Ctrl+I` |
 
 Each is a chord: press the first pair, release it, then press the second while the status bar reads
-"Waiting for second key of chord". All of them start with the same first pair. `Fetch LeetCode Problem` inserts into the
+"Waiting for second key of chord". All of them start with the same first pair. `LeetCode: Fetch Problem` inserts into the
 editor that has the focus, so its chord works there alone; the others work wherever the focus is but in a terminal, which
 keeps the first pair for its shell. To change one, open *Preferences: Open Keyboard Shortcuts* and search for `leetcode.`.
-Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and the chords of `Fetch LeetCode Problem`,
+Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and the chords of `LeetCode: Fetch Problem`,
 `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` run their commands; the second keys of the other four were not
 pressed in that run, and the Windows/Linux chords were not measured.
 
@@ -96,7 +96,7 @@ add the line for your platform (only the Mac line was measured):
 1. **Open any file** in Cursor/VS Code (preferably a `.py` file)
 2. **Click LeetCode in the status bar** (bottom left), **press the shortcut** or open Command Palette (`Cmd+Shift+P` on Mac,
    `Ctrl+Shift+P` on Windows/Linux)
-3. **Run**: `Fetch LeetCode Problem`
+3. **Run**: `LeetCode: Fetch Problem`
 4. **Search** for a problem using any of these formats:
    - By number: `841`
    - By number prefix: `8` (8, 80, 81, 82, ..., the lowest numbers first)
@@ -142,7 +142,7 @@ line of a problem contains the prefix. The row of a failed search is one too (se
 ### Daily Challenge
 
 No search is needed for the problem LeetCode features today: run `LeetCode: Fetch Daily Problem` from the
-Command Palette. It inserts today's daily coding challenge where `Fetch LeetCode Problem` puts a problem you
+Command Palette. It inserts today's daily coding challenge where `LeetCode: Fetch Problem` puts a problem you
 searched for: at the top of the file that was active when you ran the command, or where the cursor is when
 `leetcode.insertPosition` says so (see "Settings"). It is written in the language the setting
 `leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code
@@ -153,7 +153,7 @@ language too, before LeetCode is asked for the challenge. Its shortcut is `Optio
 ### New Problem File
 
 To solve a problem in a file of its own, run `LeetCode: New Problem File` from the Command Palette and pick a problem
-from the list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem and the language it is
+from the list `LeetCode: Fetch Problem` shows, with the same search. The file is named after the problem and the language it is
 written in (`1-two-sum.py`; `1-two-sum.java` when the language is Java) and holds the same description and starter code as a
 picked problem; VS Code then opens it. The language is the one `leetcode.language` names (see [Settings](#settings)); at the
 default, `auto`, it is Python3, because the command reads no file: it needs none to be open, and nothing is inserted into an
@@ -176,7 +176,7 @@ extension had is left as it was. No file needs to be open. Its shortcut is `Opti
 
 `LeetCode: Open Problem in Browser` opens a problem's page on LeetCode in your browser, and `LeetCode: Copy Problem Link`
 puts the page's address on the clipboard and says which address it copied. Neither asks LeetCode. The address is the
-`URL:` line of the docstring at the top of the active file — the docstring `Fetch LeetCode Problem`, `LeetCode: Fetch
+`URL:` line of the docstring at the top of the active file — the docstring `LeetCode: Fetch Problem`, `LeetCode: Fetch
 Daily Problem` and `LeetCode: New Problem File` write (see the demo below); a docstring that stands under imports is not
 read. When the active file gives none — `leetcode.showHeader` is off, another file is active, no file is open —, the
 address is that of the problem the extension fetched last since VS Code loaded it. With neither, the command says so
@@ -209,8 +209,8 @@ problem LeetCode lists no hints for is reported by a message, and a failed reque
 | `leetcode.makeRunnable` | `false` | The Python3 starter code runs as it is: `from typing import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block with a call of the method for each example of the problem, for every command that fetches a problem. By default the starter code is inserted as LeetCode wrote it |
 | `leetcode.cacheTtlMinutes` | `5` | For how many minutes a problem fetched once is served again from memory, by every command that fetches a problem, before LeetCode is asked for it again. `0` asks LeetCode every time. A value the setting does not take — a negative number, a string — counts as `5` |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
-| `leetcode.language` | `auto` | The language `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write a problem in: one of the values the setting offers, as LeetCode names them (`java`, `golang`, `cpp`, `python3`, …), or `auto` for the language of the file — Python3 for the file `LeetCode: New Problem File` makes |
-| `leetcode.insertPosition` | `top` | Where `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
+| `leetcode.language` | `auto` | The language `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write a problem in: one of the values the setting offers, as LeetCode names them (`java`, `golang`, `cpp`, `python3`, …), or `auto` for the language of the file — Python3 for the file `LeetCode: New Problem File` makes |
+| `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
 
 `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` are read each time a problem is fetched, so a
 change to one of them applies to the next problem you fetch.
@@ -222,7 +222,7 @@ first folder. `~` is not expanded: `~/leetcode` is a folder named `~` inside tha
 relative path can leave the first folder. On Windows, give an absolute path with its drive letter (`C:\problems`):
 `/problems` has none, and `C:problems` is joined into the first workspace folder, to a path that is no folder.
 
-`leetcode.language` is read when `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` or `LeetCode: New Problem File` runs,
+`leetcode.language` is read when `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` or `LeetCode: New Problem File` runs,
 so a change applies to the next problem you fetch with any of them.
 Set it to a value the setting offers, spelled as LeetCode spells it: `java`, `cpp`, `golang` for Go, `kotlin`, `pythondata` for
 Pandas. The description then goes into the file as comments of that language, above the starter code LeetCode gives for it. At
@@ -233,7 +233,7 @@ VS Code (`sql` is MySQL's), so only the setting asks for them. A value the setti
 command runs, and nothing is fetched (see "Troubleshooting"): before the list opens, for the two commands that show one.
 `LeetCode: New Problem File` reads the setting again when you pick, so a value set while its list is open is what the pick meets.
 
-`leetcode.insertPosition` is read when `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem` is about to insert a problem,
+`leetcode.insertPosition` is read when `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` is about to insert a problem,
 so a change applies to the next problem you fetch with either. At `cursor` the problem goes in as whole lines: above the cursor's
 line when the cursor is at that line's start, and below that line otherwise — on a new line when the cursor is on the last line of
 a file that does not end with one. Nothing selected is removed, and of several cursors the first decides. The place is the cursor's
@@ -385,7 +385,7 @@ Perfect for:
 leetcode-extension/
 ├── src/                    # TypeScript: the extension and its tests
 │   ├── extension.ts            # activate(): makes the one crawler and registers the commands
-│   ├── pickProblem.ts          # The list of the two commands that pick a problem; "Fetch LeetCode Problem" then calls fetchAndInsert
+│   ├── pickProblem.ts          # The list of the two commands that pick a problem; "LeetCode: Fetch Problem" then calls fetchAndInsert
 │   ├── pickedProblem.ts        # What a pick in the list hands over: the number, the title and LeetCode's slug
 │   ├── languageSetting.ts      # The setting leetcode.language, as a command reads it: the language a problem is written in
 │   ├── insertPosition.ts       # Where a fetched problem goes in a document: above the first line, or by the cursor, as the setting leetcode.insertPosition says; in the place of the description of the same problem, where there is one
@@ -394,7 +394,7 @@ leetcode-extension/
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
 │   ├── showHints.ts            # The command "LeetCode: Show Hints": a problem's hints asked for, then revealed one at a time in a list
-│   ├── statusBar.ts            # The status-bar item "LeetCode", which runs "Fetch LeetCode Problem"
+│   ├── statusBar.ts            # The status-bar item "LeetCode", which runs "LeetCode: Fetch Problem"
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts
@@ -444,7 +444,7 @@ npm run package
 
 1. Open the project in Cursor/VS Code
 2. Press `F5` to launch Extension Development Host
-3. In the new window, run `Fetch LeetCode Problem`
+3. In the new window, run `LeetCode: Fetch Problem`
 
 ### Automated Tests and CI
 
@@ -494,9 +494,9 @@ failed search left the list empty, as if nothing matched:
 |-------------------------|-------|------------|
 | `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title. From `LeetCode: Show Hints`, see its own row below |
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
-| `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file (database and Pandas problems have no Python3 code). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
+| `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file (database and Pandas problems have no Python3 code). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
 | `is not a language this extension supports` | A language the extension does not know was asked for. No command asks for one: it is refused before LeetCode is asked | Nothing was fetched. Report the message |
-| `"leetcode.language" is set to` | The setting names no language the extension supports: a typo, another case than LeetCode's (`Python3`), or a language the extension leaves out (`php`, `python`, which is LeetCode's Python 2). `Fetch LeetCode Problem` reports it before its list opens, so nothing is searched or fetched, and so does `LeetCode: New Problem File`; `LeetCode: Fetch Daily Problem` reports it before LeetCode is asked for today's challenge | Set it to `auto` or to a value the setting offers, spelled as it lists it |
+| `"leetcode.language" is set to` | The setting names no language the extension supports: a typo, another case than LeetCode's (`Python3`), or a language the extension leaves out (`php`, `python`, which is LeetCode's Python 2). `LeetCode: Fetch Problem` reports it before its list opens, so nothing is searched or fetched, and so does `LeetCode: New Problem File`; `LeetCode: Fetch Daily Problem` reports it before LeetCode is asked for today's challenge | Set it to `auto` or to a value the setting offers, spelled as it lists it |
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
 | `LeetCode did not answer in time` | LeetCode took too long to answer | Try again |
@@ -505,7 +505,7 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
-| `No active editor found` | No file was active when you ran `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
+| `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
 | `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |

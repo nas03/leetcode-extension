@@ -89,12 +89,12 @@ suite('LeetCode Problem Fetcher', () => {
     // BACKLOG P1-8b. VS Code lists no extension's status-bar items, so the item is read where `activate` keeps it
     // (`statusBarItem()`). Its command runs as a click runs it: by its id, here with an editor open, so that it opens the list
     // — which asks LeetCode for nothing until something is typed — and returns once the list is closed.
-    test('a status-bar item naming LeetCode runs Fetch LeetCode Problem (BACKLOG P1-8b)', async () => {
+    test('a status-bar item naming LeetCode runs LeetCode: Fetch Problem (BACKLOG P1-8b)', async () => {
         await vscode.extensions.getExtension(EXTENSION_ID)?.activate();
         const item = statusBarItem();
         assert.ok(item, 'activate made no status-bar item');
         assert.strictEqual(item.text, '$(code) LeetCode');
-        assert.strictEqual(item.tooltip, 'Fetch LeetCode Problem');
+        assert.strictEqual(item.tooltip, 'LeetCode: Fetch Problem');
         assert.strictEqual(item.command, COMMAND_ID);
         assert.strictEqual(item.alignment, vscode.StatusBarAlignment.Left);
 
