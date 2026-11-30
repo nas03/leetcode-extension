@@ -49,6 +49,7 @@ describe('leetcode.keepExamples', () => {
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
+    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerRefreshProblemList\(crawler\)\);$/m);
   });
 });
 

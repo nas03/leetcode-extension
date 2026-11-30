@@ -46,6 +46,10 @@
 			{
 				"command": "leetcode.newProblemFile",
 				"title": "LeetCode: New Problem File"
+			},
+			{
+				"command": "leetcode.refreshProblemList",
+				"title": "LeetCode: Refresh Problem List"
 			}
 		],
 		"keybindings": [

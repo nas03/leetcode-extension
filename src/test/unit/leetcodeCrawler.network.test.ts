@@ -78,6 +78,22 @@ function leetCodeListing(count: number): Transport {
   };
 }
 
+/**
+ * Problems whose titles share a word, "sum", for a search by title (BACKLOG P0-10e): LeetCode's numbers and titles, written for
+ * these specs and not captured. `paidOnly` is the spec's choice, so that both values occur. In an order that is neither
+ * alphabetical nor by number, so that the order of a search is seen to be the search's.
+ */
+const sumProblems: RawQuestion[] = [
+  { frontendQuestionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
+  { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
+  { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+  { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
+  { frontendQuestionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false },
+  { frontendQuestionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
+  { frontendQuestionId: '16', title: '3Sum Closest', titleSlug: '3sum-closest', difficulty: 'Medium', paidOnly: false },
+  { frontendQuestionId: '653', title: 'Two Sum IV - Input is a BST', titleSlug: 'two-sum-iv-input-is-a-bst', difficulty: 'Easy', paidOnly: false },
+];
+
 /** The `skip` of every request a `vi.fn<Transport>` got. */
 function skipsOf(transport: { mock: { calls: unknown[][] } }): number[] {
   return transport.mock.calls.map(call => (call[1] as { skip: number }).skip);
@@ -376,9 +392,10 @@ describe('fetchProblem', () => {
 });
 
 describe('searchProblems', () => {
-  // BACKLOG P0-10d. A number alone is answered from the problem list, which `fetchProblemList` keeps for a day (P0-10b, P0-10c).
-  // It used to be answered from windows of that list — 200 asked, 100 answered — placed by the number's value: 2 to 4 requests
-  // per search, and none that reached the ids above 4000 for a prefix like "41"
+  // BACKLOG P0-10d, P0-10e. Every form of the query is answered from the problem list, which `fetchProblemList` keeps for a day
+  // (P0-10b, P0-10c): a number alone since P0-10d, a title and "number. title" since P0-10e. A number alone used to be answered from
+  // windows of that list — 200 asked, 100 answered — placed by the number's value: 2 to 4 requests per search, and none that reached
+  // the ids above 4000 for a prefix like "41". The other two forms asked LeetCode's `searchKeywords` for every query (further down)
   it('numeric query "8": takes the problem list and returns only ids starting with 8, ascending', async () => {
     post.mockResolvedValue(questionListResponse(questionListFixture));
 
@@ -431,8 +448,7 @@ describe('searchProblems', () => {
     await crawler.searchProblems('8', 10);
     const others = await crawler.searchProblems('12', 10);
 
-    // The list's three pages, for the first search alone. The second search is answered by the 5-minute search cache, which
-    // P0-10e removes; the third, for another number, by the list kept — it is the one that shows the list is kept
+    // The list's three pages, for the first search alone: the other two are answered by the list kept
     expect(skipsOf(transport)).toEqual([0, 100, 200]);
     expect(others.map(r => r.questionId)).toEqual(['12', '120', '121', '122', '123', '124', '125', '126', '127', '128']);
   });
@@ -479,7 +495,7 @@ describe('searchProblems', () => {
     [
       'an entry that does not say whether the problem is Premium-only',
       { total: 1, questions: [{ frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium' }] },
-      "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
+      "LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.",
     ],
     [
       'a count above 10,000 problems',
@@ -496,63 +512,119 @@ describe('searchProblems', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it('title query searches by keywords and sorts by problem number', async () => {
-    post.mockResolvedValue(questionListResponse([...questionListFixture].reverse()));
+  // BACKLOG P0-10e. A title search used to send LeetCode `searchKeywords` with the query and to list what LeetCode answered for the
+  // words of the title. It takes the problem list now, as a number alone does (above), and matches the text against the titles itself
+  it('title query "sum": takes the problem list, and lists the problems whose title contains the text, lowest number first', async () => {
+    post.mockResolvedValue(questionListResponse(sumProblems));
 
-    const results = await new LeetCodeCrawler().searchProblems('Sum', 10);
+    const results = await new LeetCodeCrawler().searchProblems('sum', 10);
 
+    // One request: the list's page, as `fetchProblemList` asks for it, with no keywords. The fixture holds eight problems: one page
     expect(post).toHaveBeenCalledTimes(1);
-    const vars = (post.mock.calls[0][1] as { variables: Record<string, unknown> }).variables;
-    expect(vars).toMatchObject({ limit: 10, skip: 0, filters: { searchKeywords: 'Sum' } });
-    expect(results.map(r => r.questionId)).toEqual(['1', '4', '8', '80', '85', '86', '800']);
+    expect((post.mock.calls[0][1] as { variables: Record<string, unknown> }).variables).toEqual({ categorySlug: '', limit: 100, skip: 0, filters: {} });
+    // Every problem whose title contains "sum", whatever the case — all eight —, lowest number first: an order the fixture has not.
+    // Each as the list says it, `paidOnly` included, which the remote search stripped
+    expect(results).toEqual([
+      { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
+      { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false },
+      { questionId: '16', title: '3Sum Closest', titleSlug: '3sum-closest', difficulty: 'Medium', paidOnly: false },
+      { questionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
+      { questionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
+      { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
+      { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+      { questionId: '653', title: 'Two Sum IV - Input is a BST', titleSlug: 'two-sum-iv-input-is-a-bst', difficulty: 'Easy', paidOnly: false },
+    ]);
   });
 
-  it('"number. title" query delegates title matching to the server and filters by number prefix locally', async () => {
-    // Title filtering happens server-side (searchKeywords); the client only
-    // keeps ids that start with the number prefix. Simulate a loose server
-    // response that also contains non-8 matches to prove the local filter.
-    post.mockResolvedValue(
-      questionListResponse([
-        { frontendQuestionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy', paidOnly: false },
-        { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
-        { frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium', paidOnly: false },
-      ]),
-    );
+  it('a title is matched whatever the case and as the text was typed, and at most `limit` problems are listed', async () => {
+    post.mockResolvedValue(questionListResponse(sumProblems));
+    const crawler = new LeetCodeCrawler();
+
+    const upper = await crawler.searchProblems('TWO sUm', 10);
+    const five = await crawler.searchProblems('sum', 5);
+    // LeetCode's search matched the words of a title one at a time, so "sum two" found Two Sum. The list is matched by its text:
+    // a word out of its place finds nothing
+    const apart = await crawler.searchProblems('sum two', 10);
+
+    expect(upper.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
+    expect(five.map(r => r.questionId)).toEqual(['1', '15', '16', '39', '112']);
+    expect(apart).toEqual([]);
+  });
+
+  it('"number. title": the title matches whose number starts with the number, and all the title matches when none does', async () => {
+    post.mockResolvedValue(questionListResponse(sumProblems));
+
+    const numbered = await new LeetCodeCrawler().searchProblems('16. sum', 10);
+    const others = await new LeetCodeCrawler().searchProblems('7. Two Sum', 10);
+
+    // Of the eight title matches, two — not 170, whose number starts with 17
+    expect(numbered.map(r => r.questionId)).toEqual(['16', '167']);
+    // No title match has a number that starts with 7: the four title matches are listed anyway
+    expect(others.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
+  });
+
+  // The title used to be LeetCode's to match, and the number only a filter on what LeetCode answered for it
+  it('"number. title" lists no problem whose number starts with the number but whose title does not contain the text', async () => {
+    post.mockResolvedValue(questionListResponse(questionListFixture));
 
     const results = await new LeetCodeCrawler().searchProblems('8. String to Integer', 10);
 
-    expect(post).toHaveBeenCalledTimes(1);
-    const vars = (post.mock.calls[0][1] as { variables: Record<string, unknown> }).variables;
-    expect(vars).toMatchObject({ limit: 50, skip: 0, filters: { searchKeywords: 'String to Integer' } });
-    expect(results.map(r => r.questionId)).toEqual(['8', '800']);
+    // 80, 85, 86 and 800 start with 8; only 8 is "String to Integer (atoi)"
+    expect(results.map(r => r.questionId)).toEqual(['8']);
   });
 
-  it('"number. title" query falls back to all title matches when none share the prefix', async () => {
-    post.mockResolvedValue(questionListResponse([questionListFixture[0]]));
+  it('reads a list entry as LeetCode sends it, and resolves with it as the list holds it (excerpt of a captured answer)', async () => {
+    post.mockResolvedValue(graphqlResponse({ problemsetQuestionList: { total: 1, questions: [capturedListEntry] } }));
 
-    const results = await new LeetCodeCrawler().searchProblems('7. Two Sum', 10);
+    const results = await new LeetCodeCrawler().searchProblems('two', 10);
 
-    expect(results.map(r => r.questionId)).toEqual(['1']);
-  });
-
-  it('reads a list entry as LeetCode sends it (excerpt of a captured answer)', async () => {
-    post.mockResolvedValue(graphqlResponse({ problemsetQuestionList: { total: 4124, questions: [capturedListEntry] } }));
-
-    const results = await new LeetCodeCrawler().searchProblems('Two Sum', 10);
-
-    expect(results).toEqual([{ questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' }]);
+    expect(results).toEqual([{ questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false }]);
   });
 
   it('sends its requests through an injected transport instead of axios', async () => {
-    const transport = vi.fn<Transport>().mockResolvedValue(questionListResponse(questionListFixture).data);
+    const transport = vi.fn<Transport>().mockResolvedValue(questionListResponse(sumProblems).data);
 
     const results = await new LeetCodeCrawler({ transport }).searchProblems('Sum', 10);
 
     expect(post).not.toHaveBeenCalled();
     expect(transport).toHaveBeenCalledTimes(1);
     expect(transport.mock.calls[0][0]).toContain('query problemsetQuestionList(');
-    expect(transport.mock.calls[0][1]).toEqual({ categorySlug: '', limit: 10, skip: 0, filters: { searchKeywords: 'Sum' } });
-    expect(results.map(r => r.questionId)).toEqual(['1', '4', '8', '80', '85', '86', '800']);
+    expect(transport.mock.calls[0][1]).toEqual({ categorySlug: '', limit: 100, skip: 0, filters: {} });
+    expect(results.map(r => r.questionId)).toEqual(['1', '15', '16', '39', '112', '167', '170', '653']);
+  });
+
+  // The search keeps no results of its own since P0-10e: what it takes is the list, kept by `fetchProblemList` (BACKLOG P0-10c)
+  it('the list is kept for the searches that follow, whatever their form, and a later activation reads it from the store', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(questionListResponse(sumProblems).data);
+    let stored: unknown;
+    const store: ProblemListStore = {
+      get: <T>() => stored as T | undefined,
+      // As VS Code's store keeps a value: as JSON, a copy that shares nothing with what was kept
+      update: async (_key, value) => { stored = JSON.parse(JSON.stringify(value)); },
+    };
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+
+    const sums = await crawler.searchProblems('sum', 10);
+    const twoSums = await crawler.searchProblems('Two Sum', 10);
+    const numbered = await crawler.searchProblems('1. sum', 10);
+    const byNumber = await crawler.searchProblems('16', 10);
+
+    // The list's one page, for the first search alone: each form is answered by the list kept. "1. sum": the six title matches
+    // whose number starts with 1
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect([sums, twoSums, numbered, byNumber].map(problems => problems.map(problem => problem.questionId))).toEqual([
+      ['1', '15', '16', '39', '112', '167', '170', '653'],
+      ['1', '167', '170', '653'],
+      ['1', '15', '16', '112', '167', '170'],
+      ['16', '167'],
+    ]);
+
+    // A later activation: its first search reads the list from the store and asks LeetCode for nothing
+    const later = vi.fn<Transport>().mockResolvedValue(questionListResponse(sumProblems).data);
+    const read = await new LeetCodeCrawler({ transport: later, listStore: store }).searchProblems('sum', 10);
+
+    expect(later).not.toHaveBeenCalled();
+    expect(read).toEqual(sums);
   });
 
   // Used to resolve with [] (after a console.error), which the QuickPick shows as "no matches".
@@ -598,9 +670,9 @@ describe('searchProblems', () => {
     await expect(new LeetCodeCrawler().searchProblems('Two Sum', 10)).rejects.toMatchObject({ kind });
   });
 
-  // The list's first page is the one request that fails, so no page after it is asked for. A number search downloads the list
-  // (BACKLOG P0-10d); "1. Two Sum" is the number + title form
-  it.each(['1', '1. Two Sum'])('a "%s" query rejects as a typed error too, after one request', async (query) => {
+  // The list's first page is the one request that fails, so no page after it is asked for. Every search downloads the list when
+  // none is kept (BACKLOG P0-10d, P0-10e): by number, by title and in the form "number. title"
+  it.each(['1', 'Two Sum', '1. Two Sum'])('a "%s" query rejects as a typed error too, after one request', async (query) => {
     post.mockRejectedValue(new Error('Network Error'));
 
     await expect(new LeetCodeCrawler().searchProblems(query, 10)).rejects.toMatchObject({ kind: 'network' });
@@ -637,25 +709,26 @@ describe('searchProblems', () => {
     expect(results.map(r => r.questionId)).toEqual(['21', '210', '211', '212', '213', '214', '215', '216', '217', '218']);
   });
 
-  it('caches nothing from a failed search: the same query is asked again once LeetCode answers', async () => {
+  it('caches nothing from a failed search: the same query asks LeetCode again, and lists its matches once LeetCode answers', async () => {
     const crawler = new LeetCodeCrawler();
     post.mockRejectedValueOnce(new Error('Network Error'));
-    post.mockResolvedValue(questionListResponse(questionListFixture));
+    post.mockResolvedValue(questionListResponse(sumProblems));
 
-    await expect(crawler.searchProblems('Sum', 10)).rejects.toBeInstanceOf(LeetCodeError);
-    const results = await crawler.searchProblems('Sum', 10);
+    await expect(crawler.searchProblems('Two Sum', 10)).rejects.toBeInstanceOf(LeetCodeError);
+    const results = await crawler.searchProblems('Two Sum', 10);
 
     expect(post).toHaveBeenCalledTimes(2);
-    expect(results.map(r => r.questionId)).toEqual(['1', '4', '8', '80', '85', '86', '800']);
+    // The list holds eight problems whose title contains "sum"; the search lists the four that contain "Two Sum"
+    expect(results.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
   });
 
   // Used to be shown, and cached for 5 minutes, as "no matches"
   it('reports an answer without a problem list as an error instead of "no matches", and caches nothing', async () => {
     post.mockResolvedValueOnce(graphqlResponse({ problemsetQuestionList: null }));
-    post.mockResolvedValue(questionListResponse(questionListFixture));
+    post.mockResolvedValue(questionListResponse(sumProblems));
     const crawler = new LeetCodeCrawler();
 
-    const error = await rejectionOf(crawler.searchProblems('Sum', 10));
+    const error = await rejectionOf(crawler.searchProblems('Two Sum', 10));
 
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({
@@ -663,9 +736,9 @@ describe('searchProblems', () => {
       message: 'LeetCode did not return the problem list. Try again in a few minutes.',
     });
 
-    const results = await crawler.searchProblems('Sum', 10);
+    const results = await crawler.searchProblems('Two Sum', 10);
     expect(post).toHaveBeenCalledTimes(2);
-    expect(results.map(r => r.questionId)).toEqual(['1', '4', '8', '80', '85', '86', '800']);
+    expect(results.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
   });
 
   // Reading such an answer used to crash, or list a problem without a title
@@ -684,26 +757,31 @@ describe('searchProblems', () => {
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({
       kind: 'blocked',
-      message: "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
+      message: "LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.",
     });
   });
 
-  it('caches by normalised query and limit', async () => {
-    post.mockResolvedValue(questionListResponse(questionListFixture));
+  // Used to be cached for 5 minutes, by the normalised query and the limit. Since P0-10e a search keeps nothing of its own:
+  // every query and every limit is answered from the list kept — the one request is its page —, and neither the case of a query
+  // nor the whitespace around it changes what it finds
+  it('keeps no results of its own: whatever the query, its case or the limit, a search asks LeetCode for nothing once the list is kept', async () => {
+    post.mockResolvedValue(questionListResponse(sumProblems));
     const crawler = new LeetCodeCrawler();
 
-    await crawler.searchProblems('Two Sum', 10);
-    await crawler.searchProblems('  two sum ', 10);
-    expect(post).toHaveBeenCalledTimes(1);
+    const first = await crawler.searchProblems('Two Sum', 10);
+    const padded = await crawler.searchProblems('  two sum ', 10);
+    const five = await crawler.searchProblems('sum', 5);
 
-    await crawler.searchProblems('Two Sum', 5);
-    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(padded).toEqual(first);
+    expect(first.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
+    expect(five.map(r => r.questionId)).toEqual(['1', '15', '16', '39', '112']);
   });
 });
 
 // BACKLOG P0-10b. The searches of P0-10d and P0-10e run over every problem LeetCode lists, and no request gets more
 // than 100 entries, whatever `limit` asks for (captured 2026-11-28: 200 asked, 100 answered), so the list comes in
-// pages. A number search takes the list (BACKLOG P0-10d, the specs at the top of `searchProblems`).
+// pages. Every search takes the list (BACKLOG P0-10d, P0-10e, the specs at the top of `searchProblems`).
 describe('fetchProblemList', () => {
   /**
    * A store as VS Code's `globalState` is to the crawler (BACKLOG P0-10c): values by key, and what is kept is read back
@@ -815,7 +893,7 @@ describe('fetchProblemList', () => {
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({
       kind: 'blocked',
-      message: "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
+      message: "LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.",
     });
     expect(skipsOf(transport)).toEqual(skips);
   });
@@ -927,7 +1005,7 @@ describe('fetchProblemList', () => {
     expect(values.get('problemList')).toMatchObject({ problems });
   });
 
-  it('reports an answer without a problem list as an error, with the message the search gives', async () => {
+  it('reports an answer without a problem list as an error, as a search reports it', async () => {
     const transport = answeringOnePage(null);
 
     const error = await rejectionOf(new LeetCodeCrawler({ transport }).fetchProblemList());
@@ -959,7 +1037,7 @@ describe('fetchProblemList', () => {
     expect(error).toBeInstanceOf(LeetCodeError);
     expect(error).toMatchObject({
       kind: 'blocked',
-      message: "LeetCode's answer to the search has an unexpected shape — the extension may need an update.",
+      message: "LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.",
     });
   });
 
@@ -1143,16 +1221,16 @@ describe('fetchProblemList', () => {
       expect(values.get(KEY)).toBe(before);
     });
 
-    // KNOWN QUIRK (pinned, not endorsed) — whether it is one is for a human to decide (BACKLOG P2-48). A search by number takes
-    // the list (P0-10d), so offline with a day-old list in the store it finds nothing, although the list is there. Pinned as it is
+    // KNOWN QUIRK (pinned, not endorsed) — whether it is one is for a human to decide (BACKLOG P2-48). Every search takes the list
+    // (P0-10d, P0-10e), so offline with a day-old list in the store it finds nothing, although the list is there. Pinned as it is
     // today: a decision to serve the old list, or to keep this error, flips this spec on purpose
-    it('so does a number search: offline with a day-old list in the store, it rejects with the error of the refresh', async () => {
+    it.each(['8', 'Problem 8'])('so does a search, "%s": offline with a day-old list in the store, it rejects with the error of the refresh', async (query) => {
       const { store, values } = fakeStore();
       await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
       vi.setSystemTime(NOW + 2 * DAY);
       const offline = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
 
-      const error = await rejectionOf(new LeetCodeCrawler({ transport: offline, listStore: store }).searchProblems('8', 10));
+      const error = await rejectionOf(new LeetCodeCrawler({ transport: offline, listStore: store }).searchProblems(query, 10));
 
       expect(error).toMatchObject({ kind: 'network' });
       // The old list is still in the store
@@ -1198,6 +1276,116 @@ describe('fetchProblemList', () => {
       await crawler.fetchProblemList();
 
       expect(transport).toHaveBeenCalledTimes(2);
+    });
+
+    // BACKLOG P0-10f. `refreshProblemList()` asks LeetCode for the list again, whatever the crawler keeps in memory and
+    // the store hold: a list younger than a day is served until it is a day old, and lacks a problem published since.
+    // The command that runs it is in src/refreshList.ts
+    describe('refreshProblemList', () => {
+      it('asks LeetCode again for a list younger than a day that it keeps in memory, and keeps what came in its place', async () => {
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport });
+        await crawler.fetchProblemList();
+        vi.setSystemTime(NOW + DAY - 1);
+        // Stated first: one millisecond short of a day, the list is served without a request
+        await crawler.fetchProblemList();
+        expect(transport).toHaveBeenCalledTimes(2);
+        // LeetCode's list grew since
+        transport.mockImplementation(leetCodeListing(151));
+
+        const refreshed = await crawler.refreshProblemList();
+
+        // Two pages more, and what they held is the list kept now
+        expect(transport).toHaveBeenCalledTimes(4);
+        expect(refreshed).toHaveLength(151);
+        expect(await crawler.fetchProblemList()).toEqual(refreshed);
+        expect(transport).toHaveBeenCalledTimes(4);
+      });
+
+      it('asks LeetCode again for a list younger than a day that the store holds: a problem published since is found then, and not before', async () => {
+        const { store, values } = fakeStore();
+        await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
+        vi.setSystemTime(NOW + DAY - 1);
+        // A later activation: its search is answered from the store's list, without a request, and so misses the new problem
+        const transport = vi.fn<Transport>(leetCodeListing(151));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store });
+        expect(await crawler.searchProblems('151')).toEqual([]);
+        expect(transport).not.toHaveBeenCalled();
+
+        const refreshed = await crawler.refreshProblemList();
+
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(refreshed).toHaveLength(151);
+        expect((await crawler.searchProblems('151')).map(problem => problem.questionId)).toEqual(['151']);
+        expect(transport).toHaveBeenCalledTimes(2);
+        // The store holds the new list, dated now
+        expect(values.get(KEY)).toEqual({ fetchedAt: NOW + DAY - 1, problems: refreshed });
+      });
+
+      // A fetch on its way asks LeetCode for the list again already, whatever the store said: a refresh shares it
+      // instead of downloading the list a second time
+      it('shares a fetch that is on its way, a search\'s included, and calls made while one is share it too', async () => {
+        const transport = vi.fn<Transport>(leetCodeListing(250));
+        const crawler = new LeetCodeCrawler({ transport });
+
+        // The search starts the download of the list; the two refreshes join it while it is on its way
+        const [, refreshed, again] = await Promise.all([crawler.searchProblems('1', 10), crawler.refreshProblemList(), crawler.refreshProblemList()]);
+
+        // One download, of three pages: one of the refresh's own would make six
+        expect(transport).toHaveBeenCalledTimes(3);
+        expect(refreshed).toHaveLength(250);
+        expect(again).toEqual(refreshed);
+      });
+
+      // With a store and without one: a search must go on over the list kept so far, and the store must keep it
+      it.each([
+        ['with no store', false],
+        ['with a store', true],
+      ])('when the refresh fails, it rejects with that error and the list kept so far stays — %s', async (_, withStore) => {
+        const rejection = httpError(429);
+        let failing = false;
+        const leetCode = leetCodeListing(150);
+        const transport = vi.fn<Transport>(async (query, variables) => {
+          // The second page: the page before it must not replace the list either
+          if (failing && (variables as { skip: number }).skip === 100) {
+            throw rejection;
+          }
+          return leetCode(query, variables);
+        });
+        const { store, values } = fakeStore();
+        const crawler = new LeetCodeCrawler(withStore ? { transport, listStore: store } : { transport });
+        const kept = await crawler.fetchProblemList();
+        const before = values.get(KEY);
+        // Stated first, so that the line below compares the store's list to one
+        if (withStore) {
+          expect(before).toMatchObject({ fetchedAt: NOW });
+        }
+
+        failing = true;
+        const error = await rejectionOf(crawler.refreshProblemList());
+
+        expect(error).toBeInstanceOf(LeetCodeError);
+        expect(error).toMatchObject({ kind: 'rate-limited' });
+        expect(error.cause).toBe(rejection);
+        // The first page was asked for again and the second failed. The list kept so far is served still, without a request
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 100]);
+        expect(await crawler.fetchProblemList()).toEqual(kept);
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 100]);
+        expect(values.get(KEY)).toBe(before);
+      });
+
+      it('resolves with a list of its own: what the caller changes is in no later search, and not in the store', async () => {
+        const { store, values } = fakeStore();
+        const crawler = new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store });
+
+        const mine = await crawler.refreshProblemList();
+
+        mine[0].title = 'Changed';
+        mine.pop();
+
+        expect((await crawler.fetchProblemList())[0].title).toBe('Problem 1');
+        expect((values.get(KEY) as { problems: unknown[] }).problems).toHaveLength(150);
+      });
     });
   });
 });

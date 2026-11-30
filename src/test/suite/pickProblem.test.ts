@@ -8,13 +8,14 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { LeetCodeError } from '../../leetcodeApi';
-import { LeetCodeCrawler, LeetCodeProblem, LeetCodeProblemInfo } from '../../leetcodeCrawler';
+import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
+import { ListedProblem } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 
-/** Two problems as `searchProblems` resolves with them, in a search's order: the lowest number first. */
-const twoSum: LeetCodeProblemInfo = { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy' };
-const pascalsTriangle: LeetCodeProblemInfo = { questionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy' };
+/** Two problems as `searchProblems` resolves with them, in a search's order: the lowest number first; neither is Premium-only on LeetCode. */
+const twoSum: ListedProblem = { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false };
+const pascalsTriangle: ListedProblem = { questionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false };
 
 /** The rows the command makes of them. */
 const twoSumRow = { label: '0001. Two Sum', description: 'Difficulty: Easy', detail: 'two-sum', problemNumber: 1, problemName: 'Two Sum', titleSlug: 'two-sum' };
@@ -96,7 +97,7 @@ interface Asked {
     limit: number | undefined;
     /** When the command asked. */
     at: number;
-    resolve(problems: LeetCodeProblemInfo[]): void;
+    resolve(problems: ListedProblem[]): void;
     reject(error: unknown): void;
 }
 
@@ -584,13 +585,15 @@ suite('Fetch LeetCode Problem', () => {
         assert.deepStrictEqual(shown, [editRejected]);
     });
 
-    test("what a search found is still cached when the list is opened again: the same search asks LeetCode once", async () => {
-        const requests: unknown[] = [];
+    // The real crawler, on a transport that answers in full as soon as it is asked. Since BACKLOG P0-10e a search takes the problem
+    // list, which the crawler keeps for a day (P0-10c): the list's one page is the only request, and the search keeps nothing of its own
+    test("the problem list a search took is still kept when the list is opened again: the same search asks LeetCode once", async () => {
+        const requests: { query: string; variables: unknown }[] = [];
         const crawler = new LeetCodeCrawler({
-            // Every search is answered with the one problem, however it is asked
+            // LeetCode's answer to the problem-list query: one page, holding the one problem
             transport: async (query, variables) => {
                 requests.push({ query, variables });
-                return { data: { problemsetQuestionList: { questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false }] } } };
+                return { data: { problemsetQuestionList: { total: 1, questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false }] } } };
             },
         });
 
@@ -610,6 +613,8 @@ suite('Fetch LeetCode Problem', () => {
 
         assert.deepStrictEqual(again.items, [pascalsTriangleRow]);
         assert.strictEqual(requests.length, 1);
+        // That request is the list's page, as the crawler downloads the list — no search with keywords
+        assert.deepStrictEqual(requests[0].variables, { categorySlug: '', limit: 100, skip: 0, filters: {} });
     });
 });
 

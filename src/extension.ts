@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { registerFetchDailyProblem } from './daily';
 import { registerFetchProblem } from './pickProblem';
 import { registerNewProblemFile } from './newFile';
+import { registerRefreshProblemList } from './refreshList';
 import { LeetCodeCrawler } from './leetcodeCrawler';
 
 /**
@@ -27,14 +28,15 @@ export function globalState(): vscode.Memento | undefined {
 export function activate(context: vscode.ExtensionContext) {
     console.log('LeetCode Extension is now active!');
 
-    // One crawler for as long as the extension is active, for every command: what one of them fetched or found in
-    // a search, another answers from its cache
+    // One crawler for as long as the extension is active, for every command: what one of them fetched, another answers
+    // from its cache, and every search runs over the one problem list
     const listStore = context.globalState;
     globalStateOf = listStore;
     const crawler = new LeetCodeCrawler({ keepExamples, listStore });
     context.subscriptions.push(registerFetchProblem(crawler));
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));
+    context.subscriptions.push(registerRefreshProblemList(crawler));
 }
 
 export function deactivate() {}
