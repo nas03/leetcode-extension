@@ -3619,6 +3619,10 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-130 · One extension test run failed once after core's P1-7 merge, and nothing says which test `S`
+**Why:** [executed 2026-11-30, integration checkout at the merge of `autonomy-core` @ eaca65c] `npm run test:ext` on VS Code 1.148.0 printed `163 passing`, `1 pending`, `1 failing`, exit 1; the three runs right after it, on the same tree, printed `165 passing` and exit 0. The failing title was not kept (the output was filtered). The core agent of P1-7 saw the count of pending tests vary too (164 + 1 pending, then 165 + 0). The pending one is the spec that skips itself without desktop focus; whether the failure is the same focus-dependent spec, or a timing spec newly affected by P1-7's retries (`noWait`) or P1-14's deadline timer, is unknown.
+**Done when:** the flaky spec is named — run `npm run test:ext` repeatedly keeping the whole output (never through `head`) until a run fails, or read the specs that depend on focus or on real timers —, and it is made deterministic (or, if it depends on desktop focus, it skips itself as the focus spec does, said so), with no spec weakened.
+
 ### [ ] P2-100 · `Retry-After` and the waits of a 429, after a live observation `S`
 **Why:** Found in the review of P1-7. No capture shows LeetCode sending `Retry-After` at all, nor how long its rate limit lasts. A
 429 without the header is retried after 0.5–1 s and 1–2 s — likely too soon against a real limit, and it spends the problem list's
