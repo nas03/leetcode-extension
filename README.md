@@ -50,6 +50,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🌐 **Other Languages** | A setting, `leetcode.language`, has `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write the description in the comments of another language (Java, C++, Go, Kotlin, Swift, …) above the starter code LeetCode gives for it. By default the language of the file decides (see [Settings](#settings)) |
 | 🖱️ **One Click in the Status Bar** | A `LeetCode` item at the left of the status bar runs `LeetCode: Fetch Problem`. It is there once VS Code has started: the extension activates at start-up for it. Right-click the status bar to hide it |
 | 💡 **Hints, One at a Time** | `LeetCode: Show Hints` asks LeetCode for the hints of the problem in the active file — or of the one fetched last — and lists them one at a time, the newest on top: Enter reveals the next, and nothing reveals it before that |
+| ▶️ **Examples Run Locally** | `LeetCode: Run Examples` runs the solution in the active Python file on the problem's examples and reports `PASS` or `FAIL` for each, with what came back and what was expected, in an Output channel |
 
 ## 🚀 Usage
 
@@ -64,13 +65,14 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | `LeetCode: Open Problem in Browser` | `Option+Cmd+J Cmd+O` | `Ctrl+Alt+J Ctrl+O` |
 | `LeetCode: Copy Problem Link` | `Option+Cmd+J Cmd+C` | `Ctrl+Alt+J Ctrl+C` |
 | `LeetCode: Show Hints` | `Option+Cmd+J Cmd+I` | `Ctrl+Alt+J Ctrl+I` |
+| `LeetCode: Run Examples` (in a focused editor) | `Option+Cmd+J Cmd+E` | `Ctrl+Alt+J Ctrl+E` |
 
 Each is a chord: press the first pair, release it, then press the second while the status bar reads
 "Waiting for second key of chord". All of them start with the same first pair. `LeetCode: Fetch Problem` inserts into the
-editor that has the focus, so its chord works there alone; the others work wherever the focus is but in a terminal, which
+editor that has the focus, and `LeetCode: Run Examples` runs the file in it, so their chords work there alone; the others work wherever the focus is but in a terminal, which
 keeps the first pair for its shell. To change one, open *Preferences: Open Keyboard Shortcuts* and search for `leetcode.`.
 Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and the chords of `LeetCode: Fetch Problem`,
-`LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` run their commands; the second keys of the other four were not
+`LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` run their commands; the second keys of the other five were not
 pressed in that run, and the Windows/Linux chords were not measured.
 
 **Changed from `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`**, the default up to version 1.0.4. While this extension was installed,
@@ -213,6 +215,33 @@ one the extension fetched last since VS Code loaded it. With neither, the comman
 problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause (see
 "Troubleshooting"). A hint LeetCode sends blank adds no row: it counts as revealed all the same. Its shortcut is
 `Option+Cmd+J Cmd+I` / `Ctrl+Alt+J Ctrl+I`.
+
+### Run Examples
+
+Open the Python file of your solution and run `LeetCode: Run Examples` (`Option+Cmd+J Cmd+E` / `Ctrl+Alt+J Ctrl+E` in the
+editor). It asks LeetCode for the problem's examples, calls the method of a new `Solution` on each with its arguments, and
+writes to the Output channel `LeetCode: Run Examples` one line per example — `PASS example 1`, or `FAIL example 2: got [2,1],
+expected [1,2]` —, the count, and below them what your code printed. A method that raises fails its example with the last line
+of the traceback, and the next example runs. A file with unsaved changes is saved first (so format-on-save runs).
+
+- **Python alone.** The active file must be a Python file saved on this machine; any other file is refused by a message.
+- **What is compared.** What the method returns is compared with the `Output:` of each example in the description: a list
+  item by item and in order — an answer LeetCode accepts in any order is a `FAIL` here when its order differs —, a float
+  within 1e-5, `true` with a boolean alone. A linked list or a tree is built from LeetCode's list (`ListNode`, `TreeNode`),
+  and one that is returned is turned back into it.
+- **Not run:** the examples of a design problem (a class LeetCode's calls make, such as `LRUCache`), of a problem whose
+  types the extension cannot build, and of a problem whose description does not state one output per example: a message
+  says which.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, as for the link commands;
+  when the file names none, the problem fetched last since VS Code loaded the extension.
+- **The names LeetCode gives a solution** are given here too, without an import: `List`, `Optional` and the rest of
+  `typing`; `deque`, `defaultdict`, `Counter`, `OrderedDict` and the rest of `collections`; the functions of `heapq`,
+  `bisect`, `math` (`inf`, `gcd`, `sqrt`…), `itertools` and `functools` (`lru_cache`, `reduce`…), but never in the place of a
+  builtin (`pow` stays Python's); the modules `collections`, `heapq`, `bisect`, `math`, `itertools`, `functools`, `operator`,
+  `string`, `re`, `random` and `copy`; `ListNode` and `TreeNode`. Your file's own imports and definitions take their place.
+- **The interpreter** is the one the setting `python.defaultInterpreterPath` names (of the Python extension; `${workspaceFolder}`
+  and a leading `~` are read), else `python3`. The run is stopped after 10 seconds. A script of the extension is written to a
+  folder of its own in the system's temporary folder and removed after: nothing is written into your project.
 
 ### Settings
 
@@ -421,6 +450,7 @@ leetcode-extension/
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
 │   ├── showHints.ts            # The command "LeetCode: Show Hints": a problem's hints asked for, then revealed one at a time in a list
+│   ├── runExamples.ts          # The command "LeetCode: Run Examples": the runner's script written to a temporary folder, Python started on it, the report in an Output channel
 │   ├── statusBar.ts            # The status-bar item "LeetCode", which runs "LeetCode: Fetch Problem"
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it
@@ -512,7 +542,7 @@ dependencies; a maintainer reviews and merges them.
 ## ❓ Troubleshooting
 
 <details>
-<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, or a search fails with "Search error"</strong></summary>
+<summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, its examples are not run, or a search fails with "Search error"</strong></summary>
 
 The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
 with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
@@ -543,6 +573,16 @@ failed search left the list empty, as if nothing matched:
 | `No problem found to show hints for` | `LeetCode: Show Hints` found no problem to ask about: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
 | `No hints to show` | `LeetCode: Show Hints` asked LeetCode for the hints of the problem the message names, and LeetCode lists none for it | Nothing to fix |
 | `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the hints of` `"…"` `has an unexpected shape` or another of LeetCode's messages above, from `LeetCode: Show Hints` | The hints could not be fetched. The first: LeetCode has no problem by that name — the `URL:` line of the active file was written by hand, or the problem was removed or renamed. The second: LeetCode's API changed in a way this version does not know. Another message: the request failed, as it can for a fetched problem | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch the problem again by its title, then run the command on that file. For an answer of an unexpected shape: update the extension |
+| `Run Examples needs a Python file open in the editor` | `LeetCode: Run Examples` found no active editor | Open the Python file of your solution and run the command again |
+| `Run Examples runs Python alone` | `LeetCode: Run Examples` was run on a file that is not Python | Open the Python file of your solution |
+| `Run Examples runs a file on disk` | `LeetCode: Run Examples` was run on a file never saved, one of a remote or virtual workspace, or one whose save failed | Save the file to a folder on this machine |
+| `No problem found to run the examples of` | `LeetCode: Run Examples` found no problem: the file does not start with the docstring of a problem with its `URL:` line, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch the problem into the file first |
+| `The examples of` `"…"` `cannot be run` | `LeetCode: Run Examples` cannot run this problem's examples; the message says why: a design problem, a description of its method the extension does not read, a type it cannot build, no example, examples that do not give every parameter a value, a value it cannot read or not of its type, or not one output per example | Run the examples on LeetCode |
+| `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the examples of` `"…"` `has an unexpected shape`, `is a LeetCode Premium problem` or another of LeetCode's messages above, from `LeetCode: Run Examples` | The examples could not be fetched: LeetCode has no problem by the name of the file's `URL:` line (written by hand, or the problem was renamed), LeetCode's API changed, the problem is for subscribers alone, or the request failed. `Error: ` and another message: the script could not be written or Python not started | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch it again by its title into the file. Otherwise update the extension, or report the message |
+| `Python could not be started`, in the Output channel | `LeetCode: Run Examples` could not start the interpreter the message names | Install Python 3, or set `python.defaultInterpreterPath` to one |
+| `Python was stopped after`, in the Output channel | The examples did not finish in 10 seconds: an endless loop, or a solution far too slow | Look for a loop that does not end |
+| `Python ended by the signal` or `Python ended with exit code`, in the Output channel | Python ended before it reported: it crashed, ran out of memory, or is not Python 3. What it wrote to its error output follows | Check the interpreter's version; the lines below the message say more |
+| `ERROR the file` … `could not be imported` or `has no class Solution`, in the Output channel | Your file raises on import (a syntax error, a missing module), or defines no class `Solution` | Fix the file; the message ends with the last line of the traceback |
 | `No folder to put the problem file in` | No folder is open in VS Code and `leetcode.workspaceFolder` is empty or relative. Nothing was asked of LeetCode | Open a folder in VS Code, or set `leetcode.workspaceFolder` to an absolute path |
 | `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
 | `Error: ` and then one of LeetCode's messages above | The problem could not be fetched, or — from `LeetCode: Refresh Problem List` — the problem list could not be fetched again: the list the extension had is left as it was. Nothing was written | See that message's row above |

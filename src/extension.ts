@@ -5,6 +5,7 @@ import { registerNewProblemFile } from './newFile';
 import { registerRefreshProblemList } from './refreshList';
 import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
 import { registerShowHints } from './showHints';
+import { registerRunExamples } from './runExamples';
 import { createFetchStatusBarItem } from './statusBar';
 import { cacheTtlMinutesOf, LeetCodeCrawler, requestTimeoutSecondsOf } from './leetcodeCrawler';
 
@@ -97,6 +98,7 @@ export function activate(context: vscode.ExtensionContext) {
     // The favourites the list of "LeetCode: Fetch Problem" and "LeetCode: New Problem File" stars, kept from one activation to the
     // next (BACKLOG P1-6)
     useFavourites(context.globalState);
+    context.subscriptions.push(registerRunExamples(crawler));
 
     // Disposed with the extension, as the commands are
     const fetchItem = createFetchStatusBarItem();
