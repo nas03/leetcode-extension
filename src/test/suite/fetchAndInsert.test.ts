@@ -27,6 +27,8 @@ const problem: LeetCodeProblem = {
     topics: ['Tree', 'Depth-First Search'],
     url: 'https://leetcode.com/problems/binary-tree-inorder-traversal/',
     showHeader: true,
+    // Python3, the language every problem is written in until BACKLOG P1-1c
+    language: 'python3',
 };
 
 /** What the fake `deps` was asked to do. */

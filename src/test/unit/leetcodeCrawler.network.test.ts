@@ -139,6 +139,8 @@ describe('fetchProblem', () => {
       url: 'https://leetcode.com/problems/two-sum/',
       // The header is written above the description by default (BACKLOG P1-10b)
       showHeader: true,
+      // Python3, the language of the snippet picked above, until the fetch takes a language of its own (BACKLOG P1-1b, P1-1c)
+      language: 'python3',
     });
     expect(problem.description).not.toContain('Example 1');
   });

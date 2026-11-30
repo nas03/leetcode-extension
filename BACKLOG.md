@@ -1343,10 +1343,104 @@ reviewer could not verify from the tree that every assertion was seen red: the r
 
 ## P1 — features
 
-### [ ] P1-1 · Multi-language starter code `M`
-**Why:** Python-only today; the API returns snippets for every language.
-**Done when:** setting `leetcode.language` (default `auto` = the editor's language, fallback python3); per-language comment
-syntax for the description block; SQL/shell problems get comment-only output; unsupported language → clear message.
+<!-- P1-1 was split in place on 2026-11-30 into ordered slices: 1a (the languages as a pure table, and the choice between -->
+<!-- them), 1b (the description written in each language's comment syntax), 1c (the crawler fetches the starter code of a -->
+<!-- language), then 1d (the commands write in the language of the setting `leetcode.language`, which it contributes). On -->
+<!-- paper as one item: about 1,100 changed lines in fifteen files — the crawler, two seams, four command modules, the -->
+<!-- manifest, README, and a spec for each. The former item, `M`: -->
+<!-- **Why:** Python-only today; the API returns snippets for every language. -->
+<!-- **Done when:** setting `leetcode.language` (default `auto` = the editor's language, fallback python3); per-language comment -->
+<!-- syntax for the description block; SQL/shell problems get comment-only output; unsupported language → clear message. -->
+
+### [x] P1-1a · The languages a problem can be written in, and the choice between them `M`
+**Why:** First slice of P1-1. Which languages LeetCode offers starter code in, what VS Code calls them, the extension of their
+files and the syntax of their comments is a table; which one a problem is written in, given the setting and the editor, is a
+pure function of it. Both are built here, before anything shows: P1-1b writes the description in the syntax, P1-1c fetches the
+starter code, and P1-1d hands the commands the setting.
+**Done when:** `src/text/languages.ts` (pure) holds one row per language the extension supports — LeetCode's `langSlug`, its name
+as LeetCode sends it, the languages VS Code gives documents written in it, the extension of its files and its comment syntax —
+and `problemLanguage(setting, editorLanguage)`: a supported slug → that language, whatever the editor's; `auto` (the default) or
+a value that is not a string → the editor's language's, Python3 where the editor names none; any other string → `unsupported`,
+with `unsupportedLanguageMessage(value)` naming the value and every supported one. The five languages of the captured answer to
+problem 175 are held to the capture. README's tree and CLAUDE.md's Layout list the file. Nothing uses the module yet: no
+command writes in another language.
+**Notes:** Decisions taken here. (1) A setting names a language by LeetCode's `langSlug` (`java`, `golang`, `mysql`), the key
+`codeSnippets` carries: exact, case included — `Python3` and `python` (LeetCode's Python 2) are unsupported. (2) VS Code has one
+language for every SQL dialect: under `auto`, `sql` is MySQL alone, the first of LeetCode's; the other three and Pandas
+(`pythondata`, Python to VS Code) have no language of VS Code's and are asked for by the setting. (3) Nineteen languages: not
+PHP (its starter is known to open with `<?php`, above which a comment is output, not a comment — from memory, P2-59), Racket,
+Erlang nor Elixir. (4) The comment syntax each row names is what P1-1b writes: the docstring for the two Python ones, a `/* */`
+block for Java, C, C++, C#, JavaScript and TypeScript, `//` for Go, Kotlin, Swift, Rust and Dart, `#` for Ruby, Bash and MySQL
+(as LeetCode's own MySQL starter comments, in the capture), `--` for MS SQL Server, PostgreSQL and Oracle.
+**Done:** this commit — `src/text/languages.ts` (pure; used by nothing yet): `LANGUAGES`, nineteen rows — LeetCode's `langSlug`, its name as LeetCode sends it,
+the languages of VS Code, the extension of its files, its comment syntax —; `languageBySlug` / `languageByEditor`; `problemLanguage(setting, editorLanguage)`,
+which hands on `{ language }` or `{ unsupported }`; `unsupportedLanguageMessage(value)`. 48 specs in `src/test/unit/text/languages.test.ts`: the table row by
+row, its five captured languages held to `responses/combine-two-tables.json`, the choice in each of its four branches. Red first (the module missing); the
+first run against the module was red too — a named language came back bare, not as `{ language }` —: vitest ran it and `tsc` refuses it (TS2322).
+Mutations, each restored (an empty `git diff --stat` against the staged files): `javascript` without `javascriptreact`, two table mutations batched (5 red); Go
+with a block comment (1); `auto` ignoring the editor (8); a fallback that is not Python3 (7); an unsupported setting falling back (6); no type guard (4);
+`auto` not recognised (8); the message without its list (1); a lookup by prefix (3); the setting lower-cased (2). Gate: `npm run check` exit 0 (660/660),
+`npm run test:ext` 63/63, `npx vsce ls --no-dependencies` ships `out/text/languages.js` alone of the new files. Size: raw 398 added + 4 removed — code and
+specs 286, the rest this file, CHANGELOG, README and CLAUDE.md —: an `M` by its code, past the ~300 of one once its bookkeeping is counted; inside rule 8's ~400.
+**Review (loop-reviewer): APPROVE**, no must-fix, six should-fix, four taken: MySQL comments with `#` — `--` opens a comment there only when a space follows,
+and LeetCode's own starter uses `#` in the capture —; `csharp`, `Auto` and `AUTO` in the spec's tables (two mutants had stayed green); PHP's starter marked as
+from memory. Not taken: the fallback row's identity (`toEqual` is structural) — P1-1c keys its cache by the slug. **Not verified:** fourteen slugs and names,
+the VS Code language ids, PHP's starter — from memory, offline (P2-59) (2026-11-30).
+
+### [x] P1-1b · The description in the comment syntax of a language `M`
+**Why:** Second slice of P1-1. A problem's description is a Python docstring today, which no other language has: each row of
+P1-1a names its syntax, and the text has to be written in it.
+**Done when:** `formatProblemContent(problem)` writes the header and the description in the comment syntax of
+`problem.language` — Python3's docstring as today, so every spec and README's demo stay as they are; a block comment, with the
+description's own closers made harmless; line comments — and the starter code under it, left out when it is blank, so that a
+problem whose starter is a comment alone (SQL, shell: the captured problem 175) comes out as comments alone. `LeetCodeProblem`
+carries `language`, `python3` from the crawler until P1-1c. Unit specs state the exact lines for one language of each syntax.
+**Notes:** from the review of P1-1a. A line comment is `prefix`, a space, then the text. Java reads `\u` escapes inside comments
+too, so a description's ill-formed `\u` must be made harmless there, as `docstringText` does for `"""`; a starter that opens with a
+shebang (Bash's may: P2-59) must keep it on its first line. `LeetCodeProblem.language` is the slug — a string, light in the suite's
+fixtures —, and `languageBySlug` recovers the row.
+**Done:** this commit — `LeetCodeProblem.language` (a slug the crawler puts on every problem: `python3` until P1-1c) and `formatProblemContent`
+writing the header and the description in its row's comments: Python3's docstring as it was (Pandas' too); a `/* */` block, every closer given a
+backslash before its slash — in Java alone every `\u` Java would read one backslash more (JLS 3.3; the row's `unicodeEscapes`) —; a line comment:
+the prefix, a space and the text, the prefix alone for a blank line. Then a blank line and the starter as LeetCode sent it — left out when blank
+(Python3's too: a blank line used to follow the docstring) — with a starter's shebang kept on the first line. A slug the table does not hold is
+written as Python3 is. 127 specs in `src/test/unit/text/comments.test.ts`: every row by exact lines (Go, PostgreSQL and Java written out, MySQL
+from the capture of 175), header off and no Topics line per row, the closers, Java's runs of backslashes, the blank and the shebang starter,
+LeetCode's four captured SQL starters (the blank line they leave at the end of a file, tagged KNOWN QUIRK: P2-66). Red first: 95 red before the
+implementation — 93 of the new file's then 128 specs (a written-out MySQL array was dropped afterwards as redundant), the crawler's and the daily
+command's whole-problem comparisons — and 6 compile errors. Thirteen mutations, each restored against the staged files and red as predicted: the
+shebang not first (19), an unknown slug written as Go (4), a blank starter kept (4), the closers kept (7), Java's flag ignored (8), its rule on
+every block language (5), a blank line written with a space (25), no space after a prefix (26), the backslash parity flipped (10), the crawler
+handing on `python` (2), Java's row without its flag (9), a whitespace starter kept (3), well-formed escapes alone (2). Gate: `npm run check`
+exit 0 (787/787), `npm run test:ext` 63/63. Size: raw 430 added + 43 removed — the three modules 142, the specs 274, the rest
+bookkeeping —: past rule 8's ~400; not sized on paper first. Decisions for P1-1c and P1-1d: a starter is written as LeetCode sent it, a newline at
+its end included (P2-66); `python.ts` keeps its name although it formats every language. **Review (loop-reviewer): CHANGES_REQUIRED**, all taken:
+the inbox ids (lane features took P2-62…P2-65 while this was built), the KNOWN QUIRK tag, a sentence of the CHANGELOG that said every Python3
+file was written as before. Filed: P2-67, P2-68. **Not verified:** the Java rule by a compiler; the comment syntax of the fourteen uncaptured
+languages (P2-59); which of them count U+2028 a line break (P2-68) (2026-11-30).
+
+### [ ] P1-1c · The crawler fetches the starter code of a language `M`
+**Why:** Third slice of P1-1. The crawler still finds the Python3 snippet alone; the language P1-1a chose has to reach it.
+**Done when:** `fetchProblem(number, name, titleSlug, language)` takes the snippet whose `langSlug` is `language` (Python3 when
+none is given, so no caller changes), keeps `uncommentClassDefinitions` to Python's starters (how, its Notes say), caches under the language as under
+`keepExamples` and `showHeader`, and reports a problem without that language with `no-snippet`, naming the language and how to
+ask for one LeetCode offers; `fetchDailyProblem(language)` hands it on. The message for Python3 stays as it is, spec and
+README row included.
+**Notes:** `language` is the slug, Python3 when none is given; the cache is keyed by it, as it is by the problem's slug. Decide here
+whether `uncommentClassDefinitions` runs on every starter (it reads the `# Definition …` blocks that Python's alone hold) or on the
+table's Python rows alone; `runnableCode` (P1-5c) is Python's either way and needs to tell its two rows apart.
+
+### [ ] P1-1d · The commands write in the language of the setting; the setting `leetcode.language` `L`
+**Why:** Last slice of P1-1: what the user sees.
+**Done when:** the setting `leetcode.language` is contributed (`auto`, the default, and the slugs of P1-1a's table); every
+command writes the problem in the language it chooses: `Fetch LeetCode Problem` and `Fetch Daily Problem` from the setting
+and the editor's language, `New Problem File` from the setting alone (no editor is read, as P1-9f has it: `auto` is Python3)
+and names the file by the language's extension; an unsupported value is reported before LeetCode is asked; README documents
+the setting and the message. Size it on paper and split again before building.
+**Notes:** for whoever builds it: read the setting through a reader given at run time, as `keepExamples` is read (P0-8b);
+`readme.test.ts`'s list of the modules that raise Troubleshooting messages needs `src/text/languages.ts` once its message has
+its row; `runnableCode` (P1-5c, lane features) is Python's — it must not be applied to a problem in another language.
+Contribute `enumDescriptions` from the table's names, so that the settings UI says Go beside `golang`.
 
 ### [x] P1-2 · Fetch today's daily problem `S`
 **Why:** Verified working unauthenticated: `query { activeDailyCodingChallengeQuestion { date link question { questionId title titleSlug difficulty } } }`
@@ -2476,6 +2570,54 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-59 · No capture shows the slug of any language but the five of problem 175 — needs human `S`
+**Why:** Found while building P1-1a. Its table names nineteen languages by the slug LeetCode's `codeSnippets` carries (`src/text/languages.ts`).
+Five — MySQL, MS SQL Server, PostgreSQL, Oracle and Pandas — are as `src/test/unit/responses/combine-two-tables.json` sends them, and a spec
+holds the table to them. The other fourteen are written from what LeetCode is known to send: the loop is offline, and no capture under
+`src/test/` holds a snippet in any of them (`python3` alone has been in use since 1.0.0, and is in a fixture written by hand). So are their
+names as LeetCode sends them (`lang`), and that PHP's starter opens with `<?php`. A wrong slug would show as a problem LeetCode does offer in
+that language being reported as having none — never as a wrong insert.
+**Done when:** a human copies the answer of the problem query for an ordinary problem (Two Sum's `codeSnippets` hold most of the fourteen)
+and for a shell one into `src/test/unit/responses/`, and `languages.test.ts` holds every row of the table to them, as it holds the five;
+any language LeetCode offers that the table leaves out — Scala may be back — gets a decision.
+
+### [ ] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
+**Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file
+takes Python3 and a `sql` file MySQL (P1-1a's decision 2). A database problem that LeetCode offers in Pandas and in no other Python, or in
+PostgreSQL alone, is then refused with `no-snippet`, although the file could hold it; the setting `leetcode.language` has to name the language.
+**Done when:** a decision — the crawler takes the one language of the editor's family that LeetCode offers when the chosen one is missing, or
+the message alone tells how to name one in the setting (what P1-1c's message does) — and, for the first, a unit spec per family.
+Extensions give SQL files language ids of their own (`pgsql`, by one account): whether such an id names a row is part of the decision.
+
+### [ ] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
+**Why:** Found while placing P1-1a's bullet in `## [Unreleased]`. Under "Development", "Added `src/text/runnable.ts`" ends with "No setting
+asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour." and says it again on the line after — so in lane features' own commit
+`0769466`, not in the integration.
+**Done when:** the second sentence is gone. Not fixed in P1-1a, which does not touch that bullet: lane features' P1-5b and P1-5c rewrite it.
+
+### [ ] P2-66 · A starter that ends with a newline leaves a blank line at the end of the file `S`
+**Why:** Found while building P1-1b. `formatProblemContent` writes the starter as LeetCode sent it and one newline after it. All four SQL starters
+of the captured problem 175 end with a newline (`src/test/unit/responses/combine-two-tables.json`), so a file of such a problem ends with a blank
+line; Python3's starters end without one, so their files end with exactly one newline. `src/test/unit/text/comments.test.ts` pins it as LeetCode's
+text, not as behaviour anybody chose.
+**Done when:** a decision — the line breaks at a starter's end are left out, so that every file ends with one newline, or they stay — and, for the
+first, a spec in `comments.test.ts` for it, with the Python3 specs as they are. Best taken with P1-1c, which first fetches such a starter.
+
+### [ ] P2-67 · The link commands read no URL from a file written in another language's comments `S`
+**Why:** Found while building P1-1b. `docstringUrl` (`src/text/python.ts`) reads the `URL:` line of a Python docstring alone. In a file written in
+a block or a line comment it finds none, so `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (P1-10d, lane features) fall
+back on `lastFetchedProblem()` — the link of another problem when that was the last one fetched. No command writes another language before P1-1d.
+**Done when:** the reader finds the header's `URL:` line in every syntax `LANGUAGES` names — under its prefix, or between a block comment's opener
+and closer —, with a spec on the text `formatProblemContent` writes for each; and a spec of P1-10d covers a file that is not Python's.
+
+### [ ] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field `S`
+**Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is
+stripped by `htmlToText`). A U+2028 or U+2029 in a description — which an entity of LeetCode's could decode to; no capture shows one — would end
+the comment in a language that counts it a line break, and the rest of that line would be code: the review named Swift and Dart, from memory.
+The title, a topic and the URL are not split at all: a line break in one would be an uncommented line under a line comment. LeetCode sends none.
+**Done when:** a decision per language — the line-comment path splits on every character the language counts a line break, or makes such a
+character harmless — read from each language's reference and not from memory; the header's fields take the path of the description's; a spec a case.
 
 ### [ ] P2-57 · A refreshed list reaches the window that ran the refresh alone — needs human `S`
 **Why:** Found while building P0-10f. `refreshProblemList()` keeps the new list in memory and in the store, but a crawler that already holds a list

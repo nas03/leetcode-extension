@@ -1,9 +1,11 @@
-// The Python the extension inserts: the problem as a raw docstring and LeetCode's starter code, with the class
-// definitions LeetCode ships as comments (TreeNode, ListNode, etc.) uncommented. And read back from a document: the URL
-// of the docstring's header.
+// The problem as the extension inserts it: the description in the comments of the problem's language (BACKLOG P1-1b) — a
+// Python docstring for Python3, a block comment or a line comment for the other languages of `./languages.ts` — above
+// LeetCode's starter code, with the class definitions LeetCode ships as Python comments (TreeNode, ListNode, etc.)
+// uncommented. And read back from a document: the URL of the docstring's header.
 // Pure: no I/O, no `vscode` import. `LeetCodeProblem` is a type-only import: erased when compiled, so this
 // module never loads the crawler.
 import type { LeetCodeProblem } from '../leetcodeCrawler';
+import { CommentStyle, languageBySlug, ProblemLanguage, PYTHON } from './languages';
 
 /**
  * Uncomment class definitions in the code snippet (TreeNode, ListNode, etc.)
@@ -83,41 +85,93 @@ function docstringText(text: string): string {
 }
 
 /**
- * Format problem content as a raw Python docstring (`r"""…"""`) with code. The docstring starts with the problem's
- * header — its title; its number and difficulty; its topics, as LeetCode files them, on one line, left out for a problem
- * LeetCode files under none; and its URL on LeetCode — unless the problem was fetched with the setting
- * `leetcode.showHeader` off (`showHeader`): then it holds the description alone.
+ * The lines of the header and of the description, as LeetCode wrote them: what every comment syntax writes between its
+ * comments (`commentLines`).
+ */
+function textLines(problem: LeetCodeProblem): string[] {
+  const lines: string[] = [];
+  if (problem.showHeader) {
+    lines.push(problem.title, `LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`);
+    if (problem.topics.length > 0) {
+      lines.push(`Topics: ${problem.topics.join(', ')}`);
+    }
+    lines.push(`${URL_LINE}${problem.url}`, '');
+  }
+  lines.push(...problem.description.split('\n'));
+  return lines;
+}
+
+/**
+ * `text` with every Unicode escape Java reads made harmless (JLS 3.3). Java reads one when the backslash before the `u` has
+ * an even number of backslashes before it — so a run of an odd length before one or more `u` gets one backslash more, which
+ * makes it a run Java does not read, and the backslashes stay in the comment as written. A run of an even length stays, and so
+ * does a backslash that no `u` follows.
+ */
+function harmlessUnicodeEscapes(text: string): string {
+  return text.replace(/(\\+)(u+)/g, (escape, backslashes: string) => (backslashes.length % 2 === 1 ? `\\${escape}` : escape));
+}
+
+/**
+ * A line of the header or of the description as it goes into the comments `comments` names (BACKLOG P1-1b): as LeetCode wrote
+ * it, but for what would end them early. A raw docstring takes `docstringText`. In a block comment every closer in the line — a
+ * star and then a slash — gets a backslash before its slash, which these languages leave in the comment; an opener stays, as
+ * none of them nests block comments. Where `unicodeEscapes` is set, the `\u` escapes are made harmless too. A line comment
+ * takes the line as it is: nothing in a line can end a comment that runs to the end of its line.
+ */
+function commentText(comments: CommentStyle, text: string): string {
+  switch (comments.kind) {
+    case 'docstring':
+      return docstringText(text);
+    case 'block': {
+      const harmless = text.replace(/\*\//g, '*\\/');
+      return comments.unicodeEscapes === true ? harmlessUnicodeEscapes(harmless) : harmless;
+    }
+    default:
+      return text;
+  }
+}
+
+/**
+ * The header and the description of `problem` in the comments of `language`, one line of comment for a line of text: a raw
+ * docstring; a block comment, each line between an opener and a closer of their own; a line comment — the prefix, a space and
+ * the text, and the prefix alone for a blank line.
+ */
+function commentLines(problem: LeetCodeProblem, language: ProblemLanguage): string[] {
+  const { comments } = language;
+  const texts = textLines(problem).map(text => commentText(comments, text));
+  switch (comments.kind) {
+    case 'docstring':
+      return ['r"""', ...texts, '"""'];
+    case 'block':
+      return [comments.open, ...texts, comments.close];
+    default:
+      return texts.map(text => (text === '' ? comments.prefix : `${comments.prefix} ${text}`));
+  }
+}
+
+/**
+ * Format a problem as the extension inserts it: its header and description in the comment syntax of the problem's language
+ * (`commentLines`; BACKLOG P1-1b) — for Python3 a raw docstring (`r"""…"""`), as every problem was written until P1-1 —,
+ * a blank line, and the starter code as LeetCode sent it. The header is the title; the number and difficulty; the topics, as
+ * LeetCode files them, on one line, left out for a problem LeetCode files under none; and the URL on LeetCode — unless the
+ * problem was fetched with the setting `leetcode.showHeader` off (`showHeader`): then the comments hold the description alone.
+ *
+ * `problem.language` is LeetCode's slug of a row of `LANGUAGES` (`./languages.ts`); a slug the table does not hold — none the
+ * crawler builds — is written as Python3 is. A starter that is blank — empty, or blank lines alone — is left out. One that
+ * opens with a shebang keeps it on the first line of the file, where alone a kernel reads it: above the description, the rest
+ * of the starter under it. The text ends with a newline.
  */
 export function formatProblemContent(problem: LeetCodeProblem): string {
-  const lines: string[] = [];
-
-  // Start triple-quoted raw docstring
-  lines.push('r"""');
-  if (problem.showHeader) {
-    lines.push(docstringText(problem.title));
-    lines.push(docstringText(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`));
-    if (problem.topics.length > 0) {
-      lines.push(docstringText(`Topics: ${problem.topics.join(', ')}`));
-    }
-    lines.push(docstringText(`${URL_LINE}${problem.url}`));
-    lines.push('');
-  }
-
-  // Description as docstring content
-  const descriptionLines = problem.description.split('\n');
-  for (const line of descriptionLines) {
-    lines.push(docstringText(line));
-  }
-
-  // End triple-quoted docstring
-  lines.push('"""');
-  lines.push('');
-
-  // Code snippet
-  lines.push(problem.codeSnippet);
-  lines.push('');
-
-  return lines.join('\n');
+  // Blank, or blank lines alone: nothing goes under the comments
+  const starter = problem.codeSnippet.trim() === '' ? [] : problem.codeSnippet.split('\n');
+  // A kernel reads a shebang on the first line of a file alone, so one a starter opens with is written above the description
+  const shebang = starter[0]?.startsWith('#!') ? starter.shift() : undefined;
+  return [
+    ...(shebang === undefined ? [] : [shebang]),
+    ...commentLines(problem, languageBySlug(problem.language) ?? PYTHON),
+    ...(starter.length === 0 ? [] : ['', ...starter]),
+    '',
+  ].join('\n');
 }
 
 /**
