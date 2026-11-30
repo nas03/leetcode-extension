@@ -3359,6 +3359,46 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-38 · On Linux the download stages no archive, and the deadline's message says it removed one `S`
+**Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
+is written to `vscode-test-<ms>.zip` under the temporary folder and unzipped from there; any other — the archive of a Linux desktop
+build — is streamed into `tar` as it comes, and nothing is staged. The deadline's message in `src/test/vscodeDownload.ts`,
+that of the probe (`DOWNLOAD_DEADLINE`, `scripts/test/keybinding.test.js`), the rows of `npm run test:ext` and of the probe in
+CLAUDE.md and README's "Automated Tests and CI" all say that the archive it staged is removed. On Linux there is none: the removal in
+`downloadVSCode` finds nothing, and the sentence names nothing. INFRA-9b's Notes say so for whoever reads the first run on Linux.
+**Done when:** the two messages and the documents say what is true where — an archive staged, and removed, where the library stages
+one (a zip); none where it streams —, and a spec states both: a staged zip is removed and a `.tar.gz` stages none, each seen red on its
+wording changed. Whether that is worth the words is a human's call too: closing this item with that sentence is an answer.
+
+### [ ] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
+**Why:** Review of INFRA-9a. `src/test/suite/index.ts` resolves when mocha reports 0 failures and never asks how many tests ran. A
+suite file that holds no spec — its `suite` blocks lost, a file emptied by a merge — is green in `npm run test:ext` and in the floor
+run alike; the floor's own guard sees nothing of it, as it checks the VS Code, not the tests; and in CI the floor step would pass on
+a runner where nothing ran. Whether a file of the list that is missing fails the run or passes it empty was not looked at.
+**Done when:** `run()` rejects when the runner counted no test, with a message that says so; the count is read where a spec of the
+suite can hand it 0, and that spec is seen red on the check removed; CLAUDE.md's Testing section names the message.
+
+### [ ] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off — needs human `S`
+**Why:** Found while doing INFRA-32. Its decision — "leave both scripts off" — reads as taken for an npm that skips a script no `allowScripts`
+entry covers. [executed 2026-11-30, macOS arm64, npm 11.16.0, one install looked at] that npm did not: `npm ci` printed the `allow-scripts`
+warning and had run `@vscode/vsce-sign`'s postinstall all the same (its copy of the platform package's binary was born inside the install;
+INFRA-32's record). What ran copies a file the lockfile's hash already vouched for, from one folder of `node_modules` into another — no
+request, no compiler —, so nothing is broken and no gate is red. The same script does more when it cannot resolve the platform's package
+[read: its `src/postinstall.js`] — `--no-optional`, a platform without a package of its own —: it runs `npm install --force` of that package
+and, when that fails, downloads it from the registry. But "off" is not what the tree does, and no entry is no way to turn a script off.
+**Done when:** a human decides whether that postinstall is to run at every install. If it is, INFRA-32's decision is read as "no entry; the script
+runs", and this item closes with that sentence. If it is not: with npm's reference at hand (the loop is offline: rule 9), a human names what keeps
+the script from running — an entry that denies it, `--ignore-scripts`, or nothing at all — and where npm keeps such an entry: `npm approve-scripts`
+writes one somewhere the loop has not read, and the spec pins `package.json` and `package-lock.json` alone (a project `.npmrc` there is none).
+The tree says so; `src/test/unit/manifest.test.ts` pins that in place of its pin on no entry; the `npm ci` row of CLAUDE.md says what to
+expect; and `npm run package` is run once with `node_modules/@vscode/vsce-sign/bin/` empty — a human removes the file, the loop cannot
+delete —, since [read] `--signTool` alone calls the binary.
+For the same sitting: a human reads one CI run — whether the npm of Node 22 on `ubuntu-latest` prints the warning at all, and for `fsevents`
+(`os: darwin`, not installed there) or not; README's Building block shows `npm ci` and says nothing of the warning, and a contributor is the reader
+least likely to read CLAUDE.md — it gets a line that says what to expect, worded as npm's warning and not the extension's (`readme.test.ts` holds
+the Troubleshooting table to the code); and why npm marks `fsevents` `hasInstallScript` is looked up with npm's reference, although the package
+declares no install script.
+
 ### [ ] INFRA-34 · The fallback of "number. title" is hidden by VS Code unless the line matches what was typed — needs human `S`
 **Why:** Found while checking INFRA-7. README's "Search Examples" says that "841. Keys" falls back on the problems whose title contains "Keys",
 whatever their number, and in its next paragraph that VS Code shows only the lines that match what was typed. Read together, the fallback is
@@ -3401,7 +3441,7 @@ none) — or it is, each one that has a row being held to it: decide and say whi
 that has no row, and on a row of its own taken from the README. Decide there too whether a piece of another row may stand for a message: a
 `LeetCodeError` message that contains `Error:` or `the extension may need an update` passes by those rows today (INFRA-8).
 
-### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows `S`
+### [x] INFRA-32 · `npm ci` reports two install scripts that nothing allows `S`
 **Decision (human, 2026-11-30):** leave both scripts off — neither is needed by `npm run package`; the `npm ci` row of CLAUDE.md says the warning is expected. No `allowScripts` entry.
 **Why:** [executed 2026-11-30, macOS, Node 24.22.1, while doing INFRA-6] `npm ci` ended with `npm warn allow-scripts 2 packages have install scripts
 not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js)`, `fsevents@2.3.3 (install: (install scripts
@@ -3414,6 +3454,46 @@ the `npm ci` row of CLAUDE.md says what a reader of that warning should expect.
 `node_modules/fsevents/package.json` declares no install script, so for `fsevents` there is nothing to approve; the postinstall of
 `@vscode/vsce-sign` copies the binary of `@vscode/vsce-sign-<target>` into its own `bin/`, and when it cannot find it, runs `npm install` of that
 package and then downloads from the registry — it prepares `vsce sign`, which `npm run package` does not call.
+**Done:** this commit — the `npm ci` row of CLAUDE.md quotes npm's `allow-scripts` warning, says that it is expected and that nobody answers it,
+quotes the decision and says not to run `npm approve-scripts`. No entry was added, and `src/test/unit/manifest.test.ts` holds `package.json` and
+`package-lock.json` to that, and holds the lockfile to `hasInstallScript` on `node_modules/@vscode/vsce-sign` and `node_modules/fsevents` alone —
+npm's mark, on the two its warning names —, so that an answer written into either file, or a third package with the mark, is red until the row is
+changed with the spec. [executed 2026-11-30, macOS arm64] Red on `"allowScripts": {}` written into `package.json` and into the lockfile's root
+entry, naming the file each time, and on the mark given to `wrappy`, naming it. After `npm ci` on this tree, which printed the warning: `npm run
+check` (27 files, 905 tests — 903 before), `npm run test:ext` (86 passing on 1.148.0) and `npm run package` (374 files, 825.78 KB, written under
+`$TMPDIR`) pass, and `npx vsce ls --no-dependencies` lists what it listed before.
+*Not what the decision says.* Its first clause, "leave both scripts off", is not what the tree does, and whether that is what a human wants is open
+(INFRA-37). [executed 2026-11-30, macOS arm64, one install looked at] `npm ci` printed the warning and had run `@vscode/vsce-sign`'s postinstall:
+`node_modules/@vscode/vsce-sign/bin/vsce-sign` was born at 05:07:58.126Z, after the package's own `package.json` (57.943) and before the install's
+last file, `node_modules/.package-lock.json` (58.543); it is the binary of `@vscode/vsce-sign-darwin-arm64` — one size, 14,705,968 bytes, and one
+sha256 to its first 16 signs, `8a86c14481c04726` —, copied there as the script does when it resolves the platform's package [read: its
+`src/postinstall.js`; when it cannot, it runs `npm install --force` of that package and then downloads]. `fsevents` has no script to run [read:
+`clean`, `build`, `test`, `prepublishOnly`; only its lockfile entry says `hasInstallScript`]. The versions: npm 11.16.0 by the `npm_config_user_agent`
+of a run in the same shell (`npm --version` is not allowlisted), Node v24.18.0 by `process.version` under vitest — INFRA-6's "Node 24.22.1" is the
+extension host's, which the suite prints. The copy was in the tree before this install as well, read before it was run again; the warning came at
+two installs, INFRA-6's and this one.
+*Read for the row:* vsce 4.1.1 has no `vsce sign`, as the Notes say: `package` and `publish` call the signing module for `--signTool` alone, and two
+commands of its own, `generate-manifest` and `verify-signature`, call its binary (`out/main.js`; `packageCommand` in `out/package.js`;
+`out/publish.js`); `require("@vscode/vsce-sign")` at load reads the module alone, not its `bin/`. So "neither is needed" is a reading and a run with
+the binary present — not a run without it, which INFRA-37 asks of a human.
+**Not verified:** whether the npm of Node 22 in CI prints the warning — a human reads a run; on `ubuntu-latest` `fsevents` (`os: darwin`) is not
+installed, so it would name one package or none. Where `npm approve-scripts` writes an answer (npm's reference is offline: rule 9), so an answer in
+a project `.npmrc` would fail nothing — none is tracked. What another npm does with a script no entry covers, and why npm marks `fsevents`. The mark
+taken from one of the two packages was not a mutant: the list is exact, and `wrappy` showed the comparison live. README's Building block names `npm
+ci` and says nothing of the warning — the Done when names CLAUDE.md's row alone, and it is in INFRA-37 now. `npm run test:ext` and `npm run package`
+are this session's runs; the reviewer ran `npm run check` alone (exit 0, 905 tests) and read the rest.
+**Review:** one review in the foreground, CHANGES_REQUIRED. One must-fix, taken: the row set "a human decided to leave it unanswered" beside "npm
+runs it" without the decision's own words, so a later session could take a new install script for running by decision — the row, the spec's
+comment and the CHANGELOG bullet now quote "leave both scripts off" and say that the script's running is open (INFRA-37, needs human). Six
+should-fix, all taken: INFRA-37 said the script copies alone (its fallbacks, an `npm install --force` and a download, are in it now); "it runs it
+and asks again" was one install's fact (scoped to it); "`npm approve-scripts` writes into the manifest" was untagged (marked as not read); the
+row's "Neither file", "from `package`", "asks again", "makes this row stale" and "and" read wrong (named; "in its `package` command"; "prints it
+and goes on"; "that third package"; "either"); the two titles overclaimed — two scripts at every install, and a mark as a script (retitled). Its
+follow-ups are in INFRA-37: README's Building block, why npm marks `fsevents`, the npm of CI's Node 22, and an answer kept outside the two files.
+No second pass: the fixes are wording, read against each finding; the gate ran again on this tree.
+Size: 101 raw lines — 62 this record and INFRA-37's text, 31 the two specs, 6 the CHANGELOG bullet, 2 the row of CLAUDE.md; one line over the
+~100 of rule 8, for an item sized `S`.
+Follow-ups: INFRA-37.
 
 ### [ ] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
 **Why:** Found in the review of INFRA-6. `src/test/unit/manifest.test.ts` holds each entry of `package-lock.json` to a non-empty `resolved` and a
@@ -3961,16 +4041,66 @@ passes by a piece of another row is under INFRA-36.
 Follow-ups: INFRA-36. Size: 262 raw lines — an `M` by rule 8's count, for an item sized `S`: 156 of them the spec, 84 this record and
 INFRA-36's text, 22 the three documents.
 
-### [ ] INFRA-9 · Run the floor suite in CI, on Linux `S`
+### [x] INFRA-9a · CI runs the floor suite, after the keybinding probe `S`
 **Why:** Found while doing P2-5. `npm run test:ext:floor` passed on VS Code 1.74.0 on macOS arm64 only, by hand; CI runs the
 extension tests on the newest release alone. P2-5 also showed that the gate stays green while the suite cannot load on the floor
 (mocha 12): only this run notices.
 **Done when:** `.github/workflows/ci.yml` runs `xvfb-run -a npm run test:ext:floor` after the extension tests (or in a job of its
 own: a human decides whether every push downloads a second VS Code); `src/test/unit/ciWorkflow.test.ts` covers the step; the CI row
-in CLAUDE.md mentions it; the Linux result is recorded here.
-**Notes:** INFRA-1 wants the same workflow file for the keybinding probe — do both in one change. The lockfile changed with P2-5, so
-the first CI run after it downloads VS Code again for both jobs of the matrix: the cache key hashes `package-lock.json`. Like INFRA-7 and INFRA-8, this item
-is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it: add it there (needs human).
+in CLAUDE.md mentions it.
+**Done:** this commit — `.github/workflows/ci.yml` has a step of its own for it, "Extension tests on the floor", after "Extension
+tests" and "Keybinding probe": the last step of the job, because a failed step skips those after it and a floor that does not pass on
+a runner is to hide no result of the two before it. It is in the job of the other steps, so in both matrix jobs: the cache step saves
+`.vscode-test` already — the second build goes into the same entry —, and the launcher's Node is all that differs between the two jobs,
+the suite running on 1.74.0's own Node either way. A job of its own would run it once: that saving is the human's decision the Done
+when names, and it is not taken here. A spec in `src/test/unit/ciWorkflow.test.ts` holds the step: its command, its place after the
+probe, and that it has neither `continue-on-error` nor `if`, so a floor that fails there fails the job; "only calls npm scripts that
+exist in package.json" names its script too. [executed] Red without the step (2 specs), with `continue-on-error: true` on it (1), with
+`if: false` (1), with the floor before the probe (1) and with the name of a script that does not exist (3); green with the step, 11 of
+11. CLAUDE.md: the rows of the floor script and of CI, and the floor bullet under Testing. README: the CI paragraph. CHANGELOG: its CI
+bullet names the floor run.
+The script CI now calls passed on macOS arm64 right before this commit: `Extension tests on VS Code 1.74.0 (v16.14.2)`, 86 passing,
+exit 0 (2026-11-30) — the line to compare a runner's with; the count is that day's, what the suite held on this branch, and it grows
+with the suite (review). INFRA-9 is split here: its fourth clause, the Linux result, is INFRA-9b, which a human alone can meet.
+**Review (loop-reviewer): APPROVE; its six should-fix, all taken.** The step's comment named INFRA-9 for what is two slices now;
+README's "all on a virtual display" took in `npm ci` and `npm run check`, which need none; the spec's comment on the job's limit still
+spoke of one download; the decision INFRA-9's Done when leaves to a human — a job of its own — is INFRA-9b's to close on; a count is
+that day's; and the job's limit is described for what can reach it. Taken from its follow-ups: the suite passes when no test ran
+(P2-79), and INFRA-12's sentence says what a red floor step costs the cache.
+**Not verified:** nothing of this ran on Linux — CI has never run (INFRA-1). Nor was the merge with lane core's `7397141`: it
+rewrites the last line of the CLAUDE.md bullet before the floor bullet, and this commit changes the third line of the floor bullet
+alone, two lines below it.
+Size: 146 raw lines, these two among them — 83 in this file (this record, INFRA-9b, INFRA-38, P2-79 and a sentence of INFRA-12), 63
+the workflow, its spec and the three documents; an `S` is 100 by rule 8's count.
+
+### [!] INFRA-9b · The floor suite's result on a Linux runner is recorded, and the step's place in CI is decided — needs human `S`
+**Why:** INFRA-9's fourth clause, "the Linux result is recorded here", and the reason of its step: the floor run had passed on macOS
+arm64 only. GitHub Actions run on GitHub alone, and the loop can neither push nor read a run (rule 1).
+**Done when:** a human has read the step "Extension tests on the floor" of a CI run on `ubuntu-latest` and recorded here what it
+printed: the suite's line and its count when it passed — on macOS `Extension tests on VS Code 1.74.0 (v16.14.2)` (INFRA-9a) —, or
+the failure and what became of it. And has said whether the step stays in the job of the other steps — it downloads 1.74.0 in each
+of the two matrix jobs, although the suite runs on that VS Code's own Node either way — or gets a job of its own, which would run
+it once: the decision INFRA-9's Done when left to a human and INFRA-9a did not take. A job of its own is a change to the workflow
+file and its spec, recorded here when made.
+**Blocked:** the loop cannot push or read a run — unblocked when a human has read one and written its result here.
+**Attempts:** 0 — nothing for the loop to try.
+**Notes:** What a red step can be, [read] from this repository and from `@vscode/test-electron`; none of it ran on a runner:
+- The download: past ten minutes the launcher fails with the message of `src/test/vscodeDownload.ts`. It says that the archive the
+  library staged is removed; on Linux the library stages none — an archive that is not a zip it streams into `tar` as it comes
+  (`out/download.js`) —, so there is nothing to remove (INFRA-38).
+- VS Code 1.74.0 does not start on the runner image — a build of 2022 on an image of today. What it prints is not known here. The
+  library starts it with `--no-sandbox` (`out/runTest.js`), so the Chromium sandbox is not what fails.
+- A spec fails there alone: its title and the count are in the step's output. The same suite passes on 1.74.0 on macOS, so it is
+  Linux's, the virtual display's or the timing's doing, not that VS Code version's alone.
+- Another VS Code than the one asked for: `These extension tests were asked for VS Code 1.74.0 and run on …`.
+- VS Code opens and nothing more is printed: the run itself has no deadline (`src/test/runTest.ts` waits for VS Code to exit; the
+  download alone is under one), so the job's 30 minutes end it — GitHub's line about the maximum execution time, and none from
+  the step.
+A red floor step fails the job in both matrix jobs and — from memory of the cache action, INFRA-12 — skips the save of the VS Code
+cache too, so every later run downloads both builds until the step passes. What the step takes on a runner is not measured; what
+can reach the job's 30 minutes is two downloads that stay under their deadline and three launches, since one that reaches it fails
+before. With the second build, an entry of the cache is the larger: INFRA-12, whose key would then have to name the floor's version
+too, weighs the more for it.
 
 ### [ ] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
 **Why:** [executed 2026-11-29] `npm run test:ext:floor 2>&1 | head -24`: `head` exited first, the launcher died of the broken pipe.
@@ -4004,7 +4134,9 @@ follows, with its specs.
 **Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
 `${{ github.run_id }}`, so its primary key never hits and every job that reaches its end uploads the whole build again (the second matrix
 job's save is skipped with a warning); and a run restores the build of the run before it, which `npm run test:ext` downloads again whenever
-a newer VS Code was released.
+a newer VS Code was released. Since INFRA-9a the folder holds a second build, the floor's: an entry is the larger for it, and a key by
+build has to name that version too. And a red floor step — the first run on Linux may be one (INFRA-9b) — keeps every entry from
+being saved, the newest build's with it: a save in a step of its own, before the floor step, would keep that one (review of INFRA-9a).
 **Done when:** the key names the VS Code build, so that one is saved once and restored by every later run until the next release:
 `actions/cache/restore` before the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach —
 P2-7 made cancelled runs routine — keyed on the version the run resolves (`stable` was 1.148.0 on 2026-11-28), which a step has to find out

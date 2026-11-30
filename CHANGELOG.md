@@ -77,8 +77,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
   original error as `cause` (since "Fixed" below, `fetchProblem` throws typed errors instead).
 - Added continuous integration (`.github/workflows/ci.yml`): every push and pull request runs `npm ci`,
-  `npm run check`, the extension tests and the keybinding probe (`node scripts/test/keybinding.test.js`) on Node 22 and 24.
-  A unit test checks the workflow file, because GitHub Actions cannot be run locally.
+  `npm run check`, the extension tests, the keybinding probe (`node scripts/test/keybinding.test.js`) and the extension tests
+  again on the oldest VS Code the extension declares (`npm run test:ext:floor`), on Node 22 and 24. A unit test checks the
+  workflow file, because GitHub Actions cannot be run locally.
 - Added `src/leetcodeApi.ts`, the HTTP seam for LeetCode's GraphQL API: an injectable transport and a typed
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
@@ -117,6 +118,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `src/test/unit/readme.test.ts` checks the README's Troubleshooting table the other way round too: every `LeetCodeError` a source under
   `src/` raises — read as TypeScript, so a string, a template, either branch of a conditional and a string constant — must carry a piece of
   the table's first column. A new error message without its row failed no test until now. No change to the extension's behaviour.
+- `npm ci` ends with npm's `allow-scripts` warning: two packages, `@vscode/vsce-sign` and `fsevents`, have install scripts that no
+  `allowScripts` entry covers. That warning is expected: by decision (2026-11-30) it is left unanswered, so do not run `npm approve-scripts`.
+  A unit test, `src/test/unit/manifest.test.ts`, fails `npm run check` on an entry and on a third package with an install script. The
+  decision was to leave both scripts off, and that is open still (BACKLOG INFRA-37): in the one install looked at, npm 11.16.0 ran
+  `@vscode/vsce-sign`'s postinstall — it copied a binary npm had installed already —, although `fsevents` declares no script and
+  `npm run package` does not sign. No change to the extension's behaviour.
 - Added `src/text/languages.ts`, the first slice of support for more than Python3 (BACKLOG P1-1): the languages a problem can be
   written in — LeetCode's slug of each, its VS Code languages, the extension of its files and the syntax of its comments — and
   the choice between them from the setting `leetcode.language` and the editor's language. Nothing used the table at this step, and
