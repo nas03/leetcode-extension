@@ -70,8 +70,8 @@ const notPythonMessage = 'Run Examples runs Python alone: the active file is not
 const unsavedMessage = 'Run Examples runs a file on disk: save the active file to a folder on this machine first.';
 const noProblemMessage = 'No problem found to run the examples of. The active file does not start with a problem\'s docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.';
 
-/** Why the examples of a problem cannot be run, by the reason `exampleCases` gave. */
-const REFUSALS: Readonly<Record<Refusal, string>> = {
+/** Why the examples of a problem cannot be run, by the reason `exampleCases` gave. Debug Examples (src/debugExamples.ts) says the same. */
+export const REFUSALS: Readonly<Record<Refusal, string>> = {
   metaData: 'LeetCode\'s description of its method is not one the extension reads',
   design: 'it is a design problem, whose examples call a class of their own, not Solution',
   type: 'it takes or returns a type the extension cannot build',
