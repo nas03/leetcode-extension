@@ -149,6 +149,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   and expected, a method that raises with the last line of its traceback, and the count — to the file its first argument names, else to the
   error output. The `ListNode`/`TreeNode` helpers are in it. The fourth slice (BACKLOG P1-11d); nothing uses it yet, so no change to the
   extension's behaviour.
+- Added `src/runExamples.ts`: `runExamples(crawler, deps)`, what `LeetCode: Run Examples` does behind a seam — on the active Python file (saved
+  first), the problem found as the two link commands find it, its examples asked for under a progress indicator, the runner's script written to a
+  folder of its own under the system's temporary folder and removed after, Python (`python.defaultInterpreterPath` when set, else `python3`) started
+  on it with a report file and stopped after ten seconds, and the report, what the solution printed, or why Python did not report, in an Output
+  channel. The fifth slice (BACKLOG P1-11e); no command runs it yet, so no change to the extension's behaviour.
 - Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
   commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top —, and
   `showHintsCommand`, what the command runs: the same, with a rejection reported as `Error: ` with the cause (see "Added").

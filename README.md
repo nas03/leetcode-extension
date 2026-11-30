@@ -394,6 +394,7 @@ leetcode-extension/
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
 │   ├── showHints.ts            # The command "LeetCode: Show Hints": a problem's hints asked for, then revealed one at a time in a list
+│   ├── runExamples.ts          # What "LeetCode: Run Examples" does: the runner's script written to a temporary folder, Python started on it, the report in an Output channel
 │   ├── statusBar.ts            # The status-bar item "LeetCode", which runs "LeetCode: Fetch Problem"
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it

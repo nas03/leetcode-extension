@@ -3163,7 +3163,7 @@ worded as the method's raise, the script's folder first on `sys.path` — go int
 Size: raw 579 — code 234 (`src/text/runnerScript.ts`), specs 280, README.md 1, CHANGELOG.md 6, CLAUDE.md 3 + 1, and this file 52 + 2. Past the ~400 of rule 8, as
 P1-11a…c were: the specs pin the Python line by line, which the Done when asks for; the code is an `M`'s.
 
-### [ ] P1-11e · The function behind the command, `runExamples` `M`
+### [x] P1-11e · The function behind the command, `runExamples` `M`
 **Why:** Fifth slice: what the command does, without the command — behind a seam, run by the suite.
 **Done when:**
 - `runExamples(crawler, deps)`: with no active editor, or one whose file is not Python, a message says so and nothing else runs. The problem is found as the link
@@ -3182,6 +3182,37 @@ to stderr lands among its lines; exit code 0 means every example passed. Its rev
 the user's, so write it into a folder of its own (or run `python3 -I`); `Thread.start()` with a 512 MB stack may fail under a tight memory limit (fall back to the
 main thread?); a `SyntaxError` at import reports no line number; a returned value that is not the node its type says is worded as the method's raise.
 
+**Done:** this commit — `src/runExamples.ts`: `runExamples(crawler, deps)` resolves with how far it went (`RunOutcome`). No editor, a file that is not Python
+(`languageId`), one untitled or not of the `file:` scheme, or one with changes whose save fails: a message, nothing else; a file with changes is saved first.
+The problem as the link commands find it (`docstringUrl` → `problemSlug`, else `lastFetchedProblem()`); `fetchExamples` under a progress indicator, a
+rejection as `Error: …`; a refusal of `exampleCases` as `The examples of "<slug>" cannot be run: <reason>[ (<detail>)].`, one reason per `Refusal`. The script
+goes to `runner.py` in a folder of its own (`mkdtemp` under `folder()`, default `os.tmpdir()`), so its folder, first on `sys.path`, holds nothing of the user's;
+Python runs as `<interpreter> runner.py report.txt` with the file's folder as `cwd`, `PYTHONIOENCODING=utf-8`, killed (SIGKILL) after `TIME_LIMIT_MS` = 10 s; the
+folder is removed after, at best. The Output channel "LeetCode: Run Examples" (made at the first run) is cleared, then: a heading line, the report as written
+(whatever ended Python), and why Python did not report — it could not be started, it was stopped at the time limit, it ended by a signal, or with an exit code
+other than 0, or 1 with an empty report —, then what it printed on stdout and stderr under headings, each cut at 100000 characters with a line that says so;
+shown with the focus kept. A failure to make the folder, write the script or start Python is `Error: …`. The interpreter: `interpreterOf(inspect of
+python.defaultInterpreterPath, workspace folder, home)` — the folder's, the workspace's, then the user's value; never the default (`python`); `${workspaceFolder}`
+and a leading `~` replaced; else `python3`. Every effect is in `deps`.
+Specs: 14 in `src/test/suite/runExamples.test.ts` — the four refusals before LeetCode (no editor, not Python, untitled / virtual / save refused, no problem),
+the slug from the file and from the last fetch, a failed request, two refusals, the script's folder, arguments, `cwd`, text and removal with the channel's lines,
+the five ways Python does not report, a throwing `writeFile` and `startPython`, the interpreter unset in the test profile (no Python extension there,
+measured: `inspect` of an uncontributed key answers) and `interpreterOf`'s eleven cases; and with a real `python3` where `spawnSync('python3', ['--version'])`
+succeeds: Two Sum on a real file (2 PASS, 1 FAIL, the prints apart, a missing interpreter's ENOENT), 60000 + 60000 characters printed (cut, and said), and an
+endless loop stopped at 1.5 s. [executed] Red by 3 mutants, each reverted (`git diff --no-index` against a copy, empty): exit 1 with an empty report taken
+for a FAIL → 1, the user's value before the folder's → 1, the `file:` scheme unchecked → 1. In that mutant run `LeetCode: Fetch Problem, on VS Code's own
+QuickPick` › `Enter on a row of such a search fetches that problem` failed once and passed on the rerun of the restored code (a timing flake, as P2-52's).
+`npm run check` exit 0 (1512/1512); `npm run test:ext` on VS Code 1.148.0: 178 passing, exit 0; `npm run test:ext:floor` on 1.74.0 (Node v16.14.2): 178 passing,
+exit 0. `npx vsce ls --no-dependencies` lists `out/runExamples.js` and no test file. Nothing contributes or registers the command (P1-11f).
+**Not verified:** Windows (a `python3` there is often the Store's alias; `SIGKILL` is `TerminateProcess`); a `${workspaceFolder}` in a multi-root workspace;
+the Python extension's own interpreter choice (`python.interpreterPath` of its API) is not read — only the setting.
+**Review (loop-reviewer): CHANGES_REQUIRED, taken.** Must-fix: the floor run (done, above); a spec for a set interpreter (`interpreterOf`, pure, with the
+folder's resource passed). Should-fix, all taken: errors of the folder, the writing and the start reported and the removal at best; exit 1 with no report;
+`${workspaceFolder}` and `~`; a line for cut output; settle on `exit` after the kill, as a process the solution started may hold the pipes; this size. Follow-ups:
+the channel's disposal, the Troubleshooting rows and `readme.test.ts`'s `sources`, the save's side effects → P1-11f's Notes; the fallback to the last fetch → P2-110.
+Size: raw 580 — code 284 (`src/runExamples.ts`), specs 290, README.md 1, CHANGELOG.md 5, and this file. Past the ~400 of rule 8, as P1-11a…d were; the specs
+drive a real Python and the process's five endings, which the Done when asks for.
+
 ### [ ] P1-11f · The command `LeetCode: Run Examples` and the docs `S`
 **Why:** Last slice: the command in the Command Palette, and what the README and the CHANGELOG say of it.
 **Done when:**
@@ -3195,6 +3226,10 @@ main thread?); a `SyntaxError` at import reports no line number; a returned valu
 file it is written to and the stream of its report are that item's to reuse. Also owed here: the Troubleshooting rows of the three messages of P1-11b. They pass
 `readme.test.ts` (INFRA-8) by rows that name no command — `LeetCode has no problem "…"`, `is a LeetCode Premium problem`, `has an unexpected shape` —, and the
 paid-only one names the slug alone (`"two-sum" is a LeetCode Premium problem`), where the problem query's row shows `"…" (…)`.
+From P1-11e: its messages too (no editor, not Python, unsaved, no problem, the eight refusals, and the channel's lines), and `src/runExamples.ts` joins the
+`sources` of `readme.test.ts`. The Output channel is made at module level at the first run: `activate` should dispose it (a `disposeRunOutput()` or the like).
+A file with changes is saved before the run (`document.save()`, so format-on-save runs): README says so. The registration wraps `runExamples` as
+`showHintsCommand` wraps `showHints`: a rejected progress indicator is still uncaught there.
 
 ### [ ] P1-12 · Debug examples `S`
 **Why:** Stepping through a failing example is the main debugging need.
@@ -5347,6 +5382,13 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
+**Why:** Found by P1-11e's review. The command finds the problem as the link commands do: the `URL:` line of the file's docstring, else the problem the crawler
+last resolved with. For a link that is harmless; for Run Examples, a Python file without the header (`leetcode.showHeader` off, or a file written by hand) is run
+against the examples of whatever problem was fetched last — an unrelated solution then fails every example, or raises (`TypeError` on its parameters). The first
+line of the Output channel names the slug, so it can be told, but nothing stops it. **Needs a human:** keep the fallback, drop it (a message instead), or ask.
+**Done when:** decided; the behaviour and a suite spec follow the decision (`src/test/suite/runExamples.test.ts`, "the problem: …").
 
 ### [ ] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
 **Decision (human, 2026-11-30):** pre-import like LeetCode: the runner puts LeetCode's usual names (collections' `deque`, `defaultdict`, `Counter`, `OrderedDict`; `heapq`, `bisect`, `math`, `itertools`, `functools`, `string`, `re`, and the like) in the solution's namespace before it runs, so a solution that passes on LeetCode runs here. Build it with P1-11e or right after.
