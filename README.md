@@ -222,6 +222,7 @@ problem LeetCode lists no hints for is reported by a message, and a failed reque
 | `leetcode.showHeader` | `true` | The docstring starts with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone |
 | `leetcode.makeRunnable` | `false` | The Python3 starter code runs as it is: `from typing import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block with a call of the method for each example of the problem, for every command that fetches a problem. By default the starter code is inserted as LeetCode wrote it |
 | `leetcode.cacheTtlMinutes` | `5` | For how many minutes a problem fetched once is served again from memory, by every command that fetches a problem, before LeetCode is asked for it again. `0` asks LeetCode every time. A value the setting does not take — a negative number, a string — counts as `5` |
+| `leetcode.requestTimeoutSeconds` | `15` | After how many seconds a request LeetCode has not answered is given up, by every command that asks LeetCode — and reported as `LeetCode did not answer in time` (see "Troubleshooting"). From `1` to `600`. A value the setting does not take — `0`, a negative number, more than `600`, a string — counts as `15` |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 | `leetcode.language` | `auto` | The language `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write a problem in: one of the values the setting offers, as LeetCode names them (`java`, `golang`, `cpp`, `python3`, …), or `auto` for the language of the file — Python3 for the file `LeetCode: New Problem File` makes |
 | `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
@@ -230,6 +231,17 @@ problem LeetCode lists no hints for is reported by a message, and a failed reque
 change to one of them applies to the next problem you fetch.
 `leetcode.cacheTtlMinutes` is read each time a problem could be served from memory, so a change applies at once, to the
 problems fetched before it too. The list of all problems the search runs over is not affected: it is kept for a day.
+`leetcode.requestTimeoutSeconds` is read at each request LeetCode is sent, so a change applies to the next one. Each
+request has its own deadline: the list of all problems, fetched in pages of 100, gives each page that many seconds.
+
+A request that fails for a cause that may pass — `Could not reach LeetCode`, `LeetCode did not answer in time`,
+`LeetCode is rate-limiting requests` or `LeetCode had a server error` — is sent again, twice at most: after half a second
+to a second, then after one to two seconds. After an HTTP 429 the extension waits what LeetCode's `Retry-After` asks instead,
+up to 30 seconds; when it asks for longer, the message comes at once. The pages of the list of all problems share those two
+retries, so a failing LeetCode is asked at most two times more than there are pages. A retry has its own deadline: with the
+default `leetcode.requestTimeoutSeconds`, a request that never gets an answer is reported after 46 to 48 seconds, and
+one that LeetCode keeps rate-limiting with a `Retry-After` of 30 seconds after about a minute and three answers. The
+messages of "Troubleshooting" on a failed request come after the last try.
 
 `leetcode.workspaceFolder` takes an absolute path, used as it is, or a relative one, which lies inside the workspace's
 first folder. `~` is not expanded: `~/leetcode` is a folder named `~` inside that folder. `..` is taken as written, so a
@@ -516,7 +528,7 @@ failed search left the list empty, as if nothing matched:
 | `"leetcode.language" is set to` | The setting names no language the extension supports: a typo, another case than LeetCode's (`Python3`), or a language the extension leaves out (`php`, `python`, which is LeetCode's Python 2). `LeetCode: Fetch Problem` reports it before its list opens, so nothing is searched or fetched, and so does `LeetCode: New Problem File`; `LeetCode: Fetch Daily Problem` reports it before LeetCode is asked for today's challenge | Set it to `auto` or to a value the setting offers, spelled as it lists it |
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
 | `LeetCode is rate-limiting requests` | Too many requests in a short time | Wait a minute, then try again |
-| `LeetCode did not answer in time` | LeetCode took too long to answer | Try again |
+| `LeetCode did not answer in time` | LeetCode took too long to answer: longer than `leetcode.requestTimeoutSeconds` (15 seconds by default), or the connection timed out first | Try again; on a slow connection, raise `leetcode.requestTimeoutSeconds` |
 | `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |

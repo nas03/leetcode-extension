@@ -62,7 +62,7 @@ describe('leetcode.keepExamples', () => {
     const source = read('src/extension.ts');
     const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
 
-    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, cacheTtlMinutes, listStore })']);
+    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, cacheTtlMinutes, requestTimeoutSeconds, listStore })']);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
@@ -150,6 +150,27 @@ describe('leetcode.cacheTtlMinutes (BACKLOG P1-8a)', () => {
     expect(row).toContain(`| \`${setting('leetcode.cacheTtlMinutes')?.default}\` |`);
     expect(row).toContain('`0`');
     expect(read('README.md')).toMatch(/`leetcode\.cacheTtlMinutes` is read each time a problem could be served from memory, so a\s+change applies at once/);
+  });
+});
+
+// BACKLOG P1-14. After how many seconds a request LeetCode has not answered is given up. What the crawler does with it is in
+// src/test/unit/leetcodeCrawler.network.test.ts; read from VS Code's configuration, in src/test/suite/extension.test.ts. That the one
+// crawler `activate` makes reads it: the spec of `leetcode.keepExamples` above, whose literal names this reader.
+describe('leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
+  // The settings editor offers a number box from 1 to 600 and starts from the default; a value outside is read as the default
+  // (`requestTimeoutSecondsOf`), so no value turns the deadline off
+  it('is contributed as a number setting of 1 to 600, 15 by default', () => {
+    expect(setting('leetcode.requestTimeoutSeconds')).toEqual({ type: 'number', default: 15, minimum: 1, maximum: 600, description: expect.any(String) });
+    expect(String(setting('leetcode.requestTimeoutSeconds')?.description)).toContain('LeetCode did not answer in time');
+  });
+
+  it('is documented in the README, with the default package.json declares and how it is read', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.requestTimeoutSeconds`'));
+
+    expect(row, 'the row of `leetcode.requestTimeoutSeconds` in README.md').toBeDefined();
+    expect(row).toContain(`| \`${setting('leetcode.requestTimeoutSeconds')?.default}\` |`);
+    expect(row).toContain('`LeetCode did not answer in time`');
+    expect(read('README.md')).toMatch(/`leetcode\.requestTimeoutSeconds` is read at each request LeetCode is sent, so a change applies to the next one/);
   });
 });
 

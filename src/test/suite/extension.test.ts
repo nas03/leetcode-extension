@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
-import { cacheTtlMinutes, keepExamples, makeRunnable, showHeader, statusBarItem } from '../../extension';
+import { cacheTtlMinutes, keepExamples, makeRunnable, requestTimeoutSeconds, showHeader, statusBarItem } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -477,5 +477,52 @@ suite('the setting leetcode.cacheTtlMinutes', () => {
         await set(0);
         await twice();
         assert.strictEqual(requests.length, 3, 'set to 0, both fetches ask LeetCode');
+    });
+});
+
+// BACKLOG P1-14. The setting `leetcode.requestTimeoutSeconds`, from VS Code's own configuration to the crawler: the reader that
+// `activate` gives the one crawler (`requestTimeoutSeconds` in src/extension.ts), here given to a crawler of the test's own, whose
+// transport never leaves the machine. What the deadline does to a request, on fake timers, is the crawler's (leetcodeCrawler.network.test.ts).
+suite('the setting leetcode.requestTimeoutSeconds', () => {
+    // A test writes the setting into the user settings of this test's profile; it is put back afterwards, whatever the test came to
+    teardown(async () => {
+        await vscode.workspace.getConfiguration('leetcode').update('requestTimeoutSeconds', undefined, vscode.ConfigurationTarget.Global);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('requestTimeoutSeconds'), 15, 'the setting leetcode.requestTimeoutSeconds is back at its default');
+    });
+
+    /** Each reads a configuration object obtained then (CLAUDE.md, Gotchas). */
+    const set = (value: unknown) => vscode.workspace.getConfiguration('leetcode').update('requestTimeoutSeconds', value, vscode.ConfigurationTarget.Global);
+
+    test('read from VS Code: 15 by default, a number of 1 to 600 as written, and 15 for a value the setting does not take', async () => {
+        // Contributed by package.json, so VS Code knows the default without a user setting
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').inspect<number>('requestTimeoutSeconds')?.defaultValue, 15);
+
+        // Unset first, whatever an earlier run left in the profile the runs share
+        await set(undefined);
+        assert.strictEqual(requestTimeoutSeconds(), 15, 'by default a request is given 15 seconds');
+        await set(30);
+        assert.strictEqual(requestTimeoutSeconds(), 30);
+        // What a typo in settings.json leaves. VS Code stores each as written, so the lines after each prove something
+        await set(0);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('requestTimeoutSeconds'), 0);
+        assert.strictEqual(requestTimeoutSeconds(), 15, '0 does not turn the deadline off: it is the default');
+        await set('10');
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('requestTimeoutSeconds'), '10');
+        assert.strictEqual(requestTimeoutSeconds(), 15, 'a string is the default');
+    });
+
+    test('a crawler given the reader tells its transport the deadline the setting holds at each request', async () => {
+        const deadlines: unknown[] = [];
+        const transport: Transport = async (_query, _variables, options) => {
+            deadlines.push(options?.timeoutMs);
+            return { data: { question: twoSumQuestion } };
+        };
+        const crawler = new LeetCodeCrawler({ transport, requestTimeoutSeconds, cacheTtlMinutes: () => 0 });
+
+        await set(undefined);
+        await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+        await set(2);
+        await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+        assert.deepStrictEqual(deadlines, [15000, 2000]);
     });
 });

@@ -137,7 +137,8 @@ src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves wi
                         output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript)
 src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the runner — imports the file as `leetcode_solution`, the node helpers,
                         PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d; used by nothing yet, P1-11e)
-src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
+src/leetcodeApi.ts      HTTP seam: Transport (default axios), sendWithTimeout (every request's deadline, P1-14), retryDelayMs (which failure
+                        is sent again and after how long, P1-7), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
 src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints the VS Code and Node versions
