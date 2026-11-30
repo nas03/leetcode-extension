@@ -3275,12 +3275,63 @@ lists `out/runExamples.js` and no file of the project's specs.
 spec holds all three); the refusal row names every reason; a pin of the channel's disposal; the probe's lines recorded here. Follow-ups: the chord's last key is
 unjudged (INFRA-19, needs a human); P2-87.
 
-### [ ] P1-12 · Debug examples `S`
-**Why:** Stepping through a failing example is the main debugging need.
-**Done when:** command `LeetCode: Debug Examples` starts `vscode.debug.startDebugging` with an inline `debugpy`
-configuration (no `.vscode/launch.json` edits) on the P1-11 runner, stopping on breakpoints in the user's file;
-if the Python extension is missing, a clear message with an install button. Extension test asserts the generated
-config; manual verification steps written into the commit body.
+<!-- P1-12 was split in place on 2026-11-30, as P1-11e/P1-11f were, into 12a (the function behind a seam) and 12b (the command and the docs). Its Done when:
+command `LeetCode: Debug Examples` starts `vscode.debug.startDebugging` with an inline `debugpy` configuration (no `.vscode/launch.json` edits) on the P1-11
+runner, stopping on breakpoints in the user's file; if the Python extension is missing, a clear message with an install button. Extension test asserts the
+generated config; manual verification steps written into the commit body. The problem is the file's docstring's alone: the human's decision under P2-110
+(no fallback to the last fetch), taken for this command too. -->
+
+### [x] P1-12a · The function behind the command, `debugExamples` `M`
+**Why:** First slice: what the command does, without the command — behind a seam, run by the suite.
+**Done when:** `debugExamples(crawler, deps)` in `src/debugExamples.ts`: no editor, not Python, unsaved — a message each; without the Python extension a
+message with an install button, before LeetCode is asked; the problem from the file's `URL:` line alone (P2-110); its examples under a progress indicator;
+the runner of P1-11 written to a folder of its own under `os.tmpdir()` and handed to `startDebugging` in an inline configuration built by the pure
+`debugConfiguration` (`src/text/debugConfiguration.ts`, no `vscode`); every effect injectable; suite specs assert the configuration; nothing registers the
+command yet; no runtime dependency, nothing needs the Python extension at activation; README's tree lists both files; CHANGELOG "Development"; gates exit 0.
+
+**Done:** this commit — `debugExamples` resolves with a `DebugOutcome`. Its messages begin `Debug Examples needs a Python file open`, `Debug Examples debugs Python
+alone`, `Debug Examples debugs a file on disk`, `Debug Examples needs the Python extension (ms-python.python)` (button `Install Python Extension`, which runs
+`workbench.extensions.installExtension ms-python.python`; not awaited, an install that fails is `Error: …`), `No LeetCode problem found in the active file`,
+`The examples of "<slug>" cannot be debugged: <reason>` (Run Examples' `REFUSALS`, now exported), `The debugger did not start`, and `Error: …`. The debugger
+type: `pythonDebugger` — `debugpy` when `ms-python.debugpy` is installed, `python` for an older Python extension alone, else the message. The configuration:
+`{ type, request: 'launch', name: 'LeetCode: Debug Examples (<slug>)', program: <tmp>/leetcode-debug-*/runner.py, args: [], cwd: the file's folder,
+console: 'internalConsole', justMyCode: true, env: { PYTHONIOENCODING: 'utf-8' } }` — no report argument, so the runner reports to stderr, on the Debug
+Console; no `python`, so the debugger starts the interpreter the Python extension selected (Run Examples starts `python.defaultInterpreterPath` or `python3`).
+The folder of a started session is kept for a restart of it and removed at the next run's start (`removeDebugFolder`, for P1-12b's registration to call
+on deactivation); one whose session did not start is removed at once.
+Specs: 4 in `src/test/unit/debugConfiguration.test.ts`; 10 in `src/test/suite/debugExamples.test.ts` — the configuration and the script (`runnerScript` of the
+editor's file) with the folder kept through a run that starts nothing and replaced by the next, `python` for an older extension, the install button
+(pressed, dismissed, failing), the default finding no Python extension in the test VS Code, the four refusals of the file, the order (no debugger before no
+problem), no docstring refused while a problem was fetched (P2-110), a failed request and a design problem, a debugger that answers `false` or throws.
+[executed] Red by 2 mutants in one run, then restored (`git diff --no-index` against a copy, empty): no removal at the next run → 1, the problem's check
+before the debugger's → 1. `npm run check` exit 0 (1609/1609); `npm run test:ext` on VS Code 1.148.0: 197 passing, exit 0, in the last three runs; in two
+earlier runs of the tree, a Show Hints spec on VS Code's own QuickPick failed with `the focus reaches row 3: not within 2 s` (as INFRA-43), and passed again.
+**Not verified:** nothing started a real debugger: the Python extension is not in the test VS Code, and the loop has no human. `npm run test:ext:floor` not run.
+**Review (loop-reviewer): CHANGES_REQUIRED, taken.** Must-fix: this record and the split; the size, recorded below. Should-fix, taken: a restart of the session
+would find its script removed by a removal at `onDidTerminateDebugSession` → kept until the next run instead, which also leaves no listener registered; the
+not-started message names the Python Debugger too (a Python extension of 2024 or later with `ms-python.debugpy` disabled gets type `python`, which it no longer
+contributes); the extensions' ids pinned; the order pinned; the spec on the test profile says where its extensions come from. Not taken: the default
+`installPython` and `startDebugging(undefined, …)` stay unpinned (they are VS Code's; P1-12b's manual steps run them). Follow-ups → P1-12b's Notes.
+Size: raw ≈ 560 — code 220 (`src/debugExamples.ts`, `src/text/debugConfiguration.ts`, 2 lines of `src/runExamples.ts`), specs 260, README 2, CHANGELOG 5,
+and this file. Past the ~400 of rule 8, as P1-11e was: the specs drive each refusal and the folder's life, which the Done when asks for.
+
+### [ ] P1-12b · The command `LeetCode: Debug Examples` and the docs `S`
+**Why:** Last slice: the command in the Command Palette, its chord, and what the README and the CHANGELOG say of it.
+**Done when:**
+- `package.json` contributes `leetcode.debugExamples` (`"title": "Debug Examples", "category": "LeetCode"`) with one chord under `alt+cmd+j` / `ctrl+alt+j`,
+  a one-letter second key, the same on both platforms, not h/m/q/w and not one taken (`G` for debuG is free as of 2026-11-30); `activate` registers it with
+  the one crawler through a function that reports a rejection as `Error: …` (as `runExamplesCommand`), and disposing the registration calls
+  `removeDebugFolder`; `settings.test.ts` and `keybindings.test.ts` pin them; the keybinding probe's lines for the chord recorded here.
+- README: a features row, the shortcut row, a Usage section "Debug Examples" (needs the Python extension; the interpreter is the one it selected; the report
+  and prints on the Debug Console; the file's docstring names the problem), a Troubleshooting row for each message of P1-12a, and `src/debugExamples.ts`
+  in `readme.test.ts`'s `sources`. CHANGELOG "Added"; CLAUDE.md layout and data flow.
+- The three gates exit 0; manual verification steps written into the commit body (below).
+**Notes:** From P1-12a's review, for the manual steps (a human, with the Python extension): a breakpoint in the solution stops the run (as read: the runner
+loads the file by its absolute path, so `co_filename` is the editor's file; pydevd traces `threading.Thread`; the temporary `runner.py` is no library under
+`justMyCode`); Restart (Ctrl+Shift+F5) runs again; a deep recursion under the debugger (512 MB stack, recursion limit 100000, pydevd's tracer or
+`sys.monitoring` on 3.12+) — does it crash sooner than under Run Examples?; the install button on a VS Code without the Python extension; VS Code 1.74 with
+a Python extension of its time (type `python`). README should say: the runner catches what the solution raises and reports FAIL, so the "Uncaught Exceptions"
+breakpoint does not stop there (turn on "Raised Exceptions"); `input()` waits forever on the Debug Console.
 
 ### [x] P1-13a · Keyboard shortcuts for every command: the chords `S`
 **Decision (human, 2026-11-30):** the seven chords are approved as built.
@@ -3945,6 +3996,7 @@ as it does now; either way the decision is a line in the Done-when of the slice 
 P0-10e), and a spec states it.
 
 ### [ ] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the query asks for the fields the crawler reads alone (and `total`); a subset of the captured query's fields, so LeetCode accepts it — a live capture of the shorter query is welcome but does not block the change.
 **Why:** Found while building P0-10b. `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) is the query the search has always sent: beside the
 five fields the crawler reads (`frontendQuestionId`, `paidOnly`, `title`, `titleSlug`, `difficulty`) it asks for `acRate`, `freqBar`, `isFavor`,
 `status`, `topicTags` (`name`, `id`, `slug`), `hasSolution` and `hasVideoSolution`. From P0-10c on the full list is downloaded once a day:
@@ -3958,6 +4010,7 @@ and records the answer here (the loop is offline, and no capture holds that quer
 shorter query would be a subset of one LeetCode answered.
 
 ### [ ] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the search strips leading zeros from a number prefix (a run of zeros stays one `0`, which matches no id by itself); the rows keep their padding.
 **Why:** Review of P0-10a. The rows of the list pad an id to four digits ("0841. Keys and Rooms") and README's Search
 Examples writes them so ("Problem 0841", "0084, 0840, 0841"); typed back, `0841` matches nothing. [read] Both searches
 compare the typed digits with `startsWith`: the remote one on `frontendQuestionId` (`src/leetcodeCrawler.ts`), and
@@ -3967,6 +4020,7 @@ it matches, and a run of zeros stays one `0`, which must not match every id — 
 README stop padding ids instead; a spec in `src/test/unit/search/` states it.
 
 ### [ ] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** (b): when the document is still open but not in front, the seam shows it again and inserts; only a closed document is reported. README says so.
 **Why:** Since P0-9c the problem goes into the editor a command read when it ran. VS Code refuses an edit to a `TextEditor` that is no
 longer among `visibleTextEditors` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: when another file is shown in its group the first
 is still open, but to the API its editor is closed (`Error: TextEditor#edit not possible on closed editors`). So a user who clicks
@@ -4026,6 +4080,7 @@ Since P1-3 one such spec is there, for a search typed with a difficulty prefix: 
 VS Code filters itself, and P0-9a's "Not verified".
 
 ### [ ] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** a wording that claims nothing: "Try again later." for both messages; specs and README Troubleshooting follow.
 **Why:** Found while doing P0-4d. Two messages in `src/leetcodeApi.ts` still say "This is usually temporary" without a capture
 to back it: "LeetCode refused the request … and returned no data" when the 4xx carries a JSON body without GraphQL `errors`
 (the branch P0-4d kept), and `responseData`'s "LeetCode did not return data, but an error page or an empty body" (a 2xx answer
@@ -4037,6 +4092,7 @@ advice starts with "Try again later", so it is safe either way.
 needs human), or a wording that claims nothing (e.g. "Try again later."); specs and README Troubleshooting follow.
 
 ### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave it: the rejection stays `network`, kept as `cause`; the spec says so. Closes with that sentence.
 **Why:** Review of P0-4d. `transportError` never throws (P0-4d): when reading the rejection throws, it reports the `network`
 error "Could not reach LeetCode (unknown error)". That is faithful for an object without a readable `response`, less so when
 `response` was a record and only a later read threw (a `status` or `data` getter, a GraphQL `errors` entry whose `String()`
@@ -4222,6 +4278,7 @@ the rule to change — and the pinned rows flip with it; `npm run check` and `np
 the `<pre>` pattern of `src/text/html.ts` is case-sensitive while that of `examples.ts` is not.
 
 ### [ ] P2-35 · The caches live as long as the extension and are never evicted `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave the caches as they are, with a comment saying why it is safe (entries are small, bounded by the problems a user fetches in one session, and expire by the TTL); a spec states that nothing evicts them.
 **Why:** Review of P0-9a. Since the commands share one crawler per activation, `searchCache` and `problemCache`
 (`src/leetcodeCrawler.ts`) grow for as long as VS Code runs: `isCacheValid` is read when an entry is used, nothing
 removes an entry, and nothing calls `clearCache()`. Bounded in practice — at most ten short entries per search and a
@@ -5735,6 +5792,7 @@ Premium problem on its day as the challenge.
 byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
 
 ### [ ] P2-32 · Nothing pins that the daily lookup is not cached `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
 **Why:** Review of P1-2. `fetchDailyProblem` (`src/leetcodeCrawler.ts`) asks LeetCode which problem today's challenge is on every run; only
 the problem itself comes from `fetchProblem`'s 5-minute cache. That is deliberate — the challenge changes at midnight, and the lookup is
 one small request — but no spec says so: a cache added to the lookup later would turn nothing red, and past midnight it could insert
@@ -5830,6 +5888,7 @@ function that returns a boolean — is missing by name from the `new LeetCodeCra
 names three.
 
 ### [ ] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).
 **Why:** Review of P1-10c. `hasLeetCodeShape` (`src/leetcodeCrawler.ts`) asks of `title` that it be a string, and `formatProblemContent`
 writes it as the header's first line: an empty one makes that line blank, in every docstring and every problem file. `docstringUrl`
 ends the header at its first blank line, so such a document gives no URL, and the commands of P1-10d link the problem fetched
