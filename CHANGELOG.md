@@ -177,6 +177,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   folder of its own under the system's temporary folder and removed after, Python (`python.defaultInterpreterPath` when set, else `python3`) started
   on it with a report file and stopped after ten seconds, and the report, what the solution printed, or why Python did not report, in an Output
   channel. The fifth slice (BACKLOG P1-11e); no command runs it yet, so no change to the extension's behaviour.
+- Added `src/debugExamples.ts`: `debugExamples(crawler, deps)`, what `LeetCode: Debug Examples` will do behind a seam — on the active Python file
+  (saved first) whose docstring names the problem (no fallback to the last fetch), the runner of Run Examples written to a temporary folder and
+  started by `vscode.debug.startDebugging` with an inline `debugpy` configuration (`src/text/debugConfiguration.ts`), the folder kept for a
+  restart of the session until the next run; without the Python extension, a message with an install button. BACKLOG P1-12a; no command runs it yet, so no change to the
+  extension's behaviour.
 - Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
   commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top —, and
   `showHintsCommand`, what the command runs: the same, with a rejection reported as `Error: ` with the cause (see "Added").
