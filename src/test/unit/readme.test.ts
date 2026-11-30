@@ -25,7 +25,7 @@ vi.mock('vscode', () => ({ window: {}, commands: {} }));
 interface Manifest {
   engines: { vscode: string };
   contributes: {
-    commands: { command: string; title: string }[];
+    commands: { command: string; title: string; category: string }[];
     keybindings: { key: string; mac?: string }[];
     configuration?: { properties: Record<string, unknown> };
   };
@@ -435,9 +435,9 @@ describe('README.md', () => {
     }
   });
 
-  it('names every command by the title package.json contributes', () => {
+  it('names every command as the Command Palette shows it: the category package.json contributes, then the title', () => {
     for (const command of manifest.contributes.commands) {
-      expect(readme).toContain(`\`${command.title}\``);
+      expect(readme).toContain(`\`${command.category}: ${command.title}\``);
     }
   });
 

@@ -23,7 +23,7 @@ export type DailyCommandDeps = Pick<FetchAndInsertDeps, 'withProgress' | 'insert
  * editor that was active when the command ran — at the top of its document, or where the cursor is as the setting
  * `leetcode.insertPosition` says —, with the progress, the messages and the errors of a picked
  * problem — in the language the setting `leetcode.language` and that editor's document choose (`problemLanguage`),
- * as `Fetch LeetCode Problem` writes a picked one (src/pickProblem.ts). With no editor, that is reported, and so is
+ * as `LeetCode: Fetch Problem` writes a picked one (src/pickProblem.ts). With no editor, that is reported, and so is
  * a setting that names no language the extension supports: the missing file first. Both end the command there, before
  * LeetCode is asked for the challenge and without a progress notification. `deps` replaces the setting and what the
  * command shows (they default to VS Code's own), so that a test can read them instead of showing them.

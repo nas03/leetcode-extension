@@ -1,4 +1,4 @@
-// The status-bar item that runs "Fetch LeetCode Problem" (BACKLOG P1-8b): one click, without the Command Palette or the
+// The status-bar item that runs "LeetCode: Fetch Problem" (BACKLOG P1-8b): one click, without the Command Palette or the
 // chord. `contributes` has no place for a status-bar item, so it is made here, with its text as a literal of this module. The
 // extension activates on `onStartupFinished` (a human's decision, 2026-11-30), so the item is there once VS Code has started.
 import * as vscode from 'vscode';
@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
 export const STATUS_BAR_TEXT = '$(code) LeetCode';
 
 /** What the item shows on hover. */
-export const STATUS_BAR_TOOLTIP = 'Fetch LeetCode Problem';
+export const STATUS_BAR_TOOLTIP = 'LeetCode: Fetch Problem';
 
 /** The command a click on the item runs. */
 export const STATUS_BAR_COMMAND = 'leetcode.fetchProblem';

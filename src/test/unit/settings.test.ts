@@ -13,7 +13,7 @@ import { AUTO, LANGUAGES } from '../../text/languages';
  * Of `leetcode.showHeader` (BACKLOG P1-10b), that the same crawler reads it too. What it leaves out of a docstring is in
  * `src/test/unit/text/python.test.ts`; read from VS Code's configuration, in `src/test/suite/extension.test.ts`.
  * Of `leetcode.language` (BACKLOG P1-1d), what package.json contributes and where the README documents it. The crawler does not read
- * it: `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` do, when the command runs
+ * it: `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` do, when the command runs
  * (src/test/suite/pickProblem.test.ts, src/test/suite/daily.test.ts, src/test/suite/newFile.test.ts).
  * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec below states the one literal that
  * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
@@ -26,7 +26,7 @@ import { AUTO, LANGUAGES } from '../../text/languages';
 
 interface Manifest {
   contributes: {
-    commands: { command: string; title: string }[];
+    commands: { command: string; title: string; category: string }[];
     keybindings?: { command: string }[];
     configuration?: { title: string; properties: Record<string, unknown> };
   };
@@ -188,7 +188,7 @@ describe('leetcode.language (BACKLOG P1-1d)', () => {
     const named = description.slice(0, description.indexOf(' write a problem in'));
 
     expect([...named.matchAll(/"([^"]+)"/g)].map((match) => match[1])).toEqual([
-      'Fetch LeetCode Problem',
+      'LeetCode: Fetch Problem',
       'LeetCode: Fetch Daily Problem',
       'LeetCode: New Problem File',
     ]);
@@ -201,10 +201,10 @@ describe('leetcode.language (BACKLOG P1-1d)', () => {
     expect(row).toContain(`| \`${setting('leetcode.language')?.default}\` |`);
     // Read when a command runs, not at every fetch as the three settings above are: the crawler is told the language. Every command
     // that reads it is named — three since BACKLOG P1-1f —, so that the sentence about one or two alone does not pass
-    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` or `LeetCode: New Problem File` runs/);
+    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` or `LeetCode: New Problem File` runs/);
     // Every command that writes in the language the setting chooses is named in the row, and none is said to always write Python3:
     // up to P1-1f the row said so of `LeetCode: New Problem File`
-    expect(row).toContain('`Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File`');
+    expect(row).toContain('`LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File`');
     expect(row).not.toContain('always writes Python3');
   });
 });
@@ -243,7 +243,7 @@ describe('leetcode.insertPosition (BACKLOG P1-4a)', () => {
     const named = description.slice(0, description.indexOf(' insert a problem'));
 
     expect([...named.matchAll(/"([^"]+)"/g)].map((match) => match[1])).toEqual([
-      'Fetch LeetCode Problem',
+      'LeetCode: Fetch Problem',
       'LeetCode: Fetch Daily Problem',
     ]);
   });
@@ -255,10 +255,10 @@ describe('leetcode.insertPosition (BACKLOG P1-4a)', () => {
     expect(row).toContain(`| \`${setting('leetcode.insertPosition')?.default}\` |`);
     // Read when a problem is inserted, not at every fetch and not when the command runs: the cursor is read with it. Every command
     // that reads it is named
-    expect(read('README.md')).toMatch(/`leetcode\.insertPosition` is read when `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem` is about to insert a problem/);
+    expect(read('README.md')).toMatch(/`leetcode\.insertPosition` is read when `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` is about to insert a problem/);
     // What becomes of a value the setting does not offer is said too, as the paragraph of `leetcode.language` says it of that one
     expect(read('README.md')).toMatch(/value the setting does not offer[^.]* is read\s+as `top`/);
-    expect(row).toContain('`Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem`');
+    expect(row).toContain('`LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem`');
   });
 });
 
@@ -289,7 +289,7 @@ describe('the commands LeetCode: Open Problem in Browser and LeetCode: Copy Prob
     ['LeetCode: Open Problem in Browser', 'leetcode.openProblemInBrowser', 'registerOpenProblemInBrowser'],
     ['LeetCode: Copy Problem Link', 'leetcode.copyProblemLink', 'registerCopyProblemLink'],
   ])('package.json contributes %s under the id src/problemLink.ts registers, which the extension registers', (title, id, register) => {
-    expect(manifest.contributes.commands.find(entry => entry.title === title)).toEqual({ command: id, title });
+    expect(manifest.contributes.commands.find(entry => `${entry.category}: ${entry.title}` === title)).toEqual({ command: id, title: title.replace(/^LeetCode: /, ''), category: 'LeetCode' });
     expect(read('src/problemLink.ts')).toContain(`registerCommand('${id}', `);
     expect(read('src/extension.ts')).toMatch(new RegExp(`^ {4}context\\.subscriptions\\.push\\(${register}\\(crawler\\)\\);$`, 'm'));
   });
@@ -302,7 +302,7 @@ describe('the command LeetCode: Show Hints', () => {
   // Both matched as statements, so that a commented-out line cannot stand in for them. The command runs `showHintsCommand` with the
   // one crawler `activate` made: it is what remembers the problem fetched last, and a crawler of its own would remember none
   it('package.json contributes under the id src/showHints.ts registers, which the extension registers with its one crawler', () => {
-    expect(manifest.contributes.commands.find(entry => entry.title === 'LeetCode: Show Hints')).toEqual({ command: 'leetcode.showHints', title: 'LeetCode: Show Hints' });
+    expect(manifest.contributes.commands.find(entry => `${entry.category}: ${entry.title}` === 'LeetCode: Show Hints')).toEqual({ command: 'leetcode.showHints', title: 'Show Hints', category: 'LeetCode' });
     expect(read('src/showHints.ts')).toMatch(/^ {2}return vscode\.commands\.registerCommand\('leetcode\.showHints', \(\) => showHintsCommand\(crawler\)\);$/m);
     expect(read('src/extension.ts')).toMatch(/^ {4}context\.subscriptions\.push\(registerShowHints\(crawler\)\);$/m);
   });
@@ -317,7 +317,7 @@ describe('the command LeetCode: Show Hints', () => {
   });
 });
 
-// BACKLOG P1-8b. The status-bar item that runs Fetch LeetCode Problem. Its text, tooltip and command are read from the item
+// BACKLOG P1-8b. The status-bar item that runs LeetCode: Fetch Problem. Its text, tooltip and command are read from the item
 // itself inside VS Code (src/test/suite/extension.test.ts), as src/statusBar.ts imports `vscode`. What a unit spec can hold is
 // that `activate` makes it and hands it to the extension's subscriptions, so that it is disposed with the extension — a
 // deactivation no suite spec can bring about. Matched as statements, so that a commented-out line cannot stand in for them
@@ -330,8 +330,8 @@ describe('the status-bar item', () => {
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(fetchItem\);$/m);
   });
 
-  it('runs the command package.json contributes as Fetch LeetCode Problem', () => {
-    const command = manifest.contributes.commands.find(entry => entry.title === 'Fetch LeetCode Problem')?.command;
+  it('runs the command package.json contributes as LeetCode: Fetch Problem', () => {
+    const command = manifest.contributes.commands.find(entry => `${entry.category}: ${entry.title}` === 'LeetCode: Fetch Problem')?.command;
 
     expect(command).toBe('leetcode.fetchProblem');
     expect(read('src/statusBar.ts')).toMatch(new RegExp(`^export const STATUS_BAR_COMMAND = '${command}';$`, 'm'));

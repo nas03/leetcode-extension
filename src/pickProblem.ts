@@ -1,4 +1,4 @@
-// The list of "Fetch LeetCode Problem": the user types into it, a search runs once they stop typing, and a pick hands
+// The list of "LeetCode: Fetch Problem": the user types into it, a search runs once they stop typing, and a pick hands
 // the problem on. This command then fetches it and inserts it (`fetchAndInsert`); "LeetCode: New Problem File" puts it
 // into a file of its own (src/newFile.ts) and shows the same list. The problem is fetched in the language the setting
 // `leetcode.language` and the language of the active file choose (`problemLanguage`, src/text/languages.ts; BACKLOG P1-1d). The

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 interface Manifest {
   contributes: {
-    commands: { command: string; title?: string }[];
+    commands: { command: string; title?: string; category?: string }[];
     keybindings: { command: string; key: string; mac?: string; when?: string }[];
   };
 }
@@ -43,6 +43,20 @@ describe('package.json keybindings (P1-13a)', () => {
     for (const { command, title } of commands) {
       expect(typeof title === 'string' && title.trim() !== '', `${command} has a title`).toBe(true);
     }
+  });
+
+  // VS Code shows a command as `<category>: <title>` in the Command Palette and in Keyboard Shortcuts. One category for all
+  // lists them together; a title that kept the prefix would read "LeetCode: LeetCode: …" (BACKLOG P1-13b, the human's decision)
+  it('puts every command in the category LeetCode, with a title that does not name LeetCode again (P1-13b)', () => {
+    for (const { command, title, category } of commands) {
+      expect(category, `the category of ${command}`).toBe('LeetCode');
+      expect(title, `the title of ${command}`).not.toMatch(/leetcode/i);
+    }
+  });
+
+  // The human's decision on P1-13b: the palette reads `LeetCode: Fetch Problem`, not `LeetCode: Fetch LeetCode Problem`
+  it('names the fetch Fetch Problem (P1-13b)', () => {
+    expect(commands.find(({ command }) => command === 'leetcode.fetchProblem')?.title).toBe('Fetch Problem');
   });
 
   it('gives every command exactly one chord, and no chord to a command it does not contribute', () => {

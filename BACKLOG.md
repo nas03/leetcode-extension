@@ -3190,7 +3190,7 @@ on VS Code's own `cmd+k cmd+r/o/c/i` using them as second keys — INFRA-50), an
 first key outside an editor (INFRA-51), and that a focused terminal keeps `ctrl+alt+j`. `npm run check` 1142/1142, `npm run test:ext` 141
 passing, 1 pending.
 
-### [ ] P1-13b · Keyboard shortcuts for every command: category `LeetCode` `S`
+### [x] P1-13b · Keyboard shortcuts for every command: category `LeetCode` `S`
 **Decision (human, 2026-11-30):** every command gets the category `LeetCode`, and `Fetch LeetCode Problem` is renamed to `Fetch Problem`, so the palette reads `LeetCode: Fetch Problem`; README, CHANGELOG, setting descriptions, messages and specs follow the new name.
 **Why:** The second half of P1-13's Done-when. VS Code shows a command as `<category>: <title>`, so a command keeps the name it
 has in the Command Palette only when `LeetCode: ` leaves its title for `category`. Six titles start with `LeetCode: ` and do; the
@@ -3207,6 +3207,17 @@ command asks LeetCode when a code editor of the workbench has the focus and no f
 success (P2-58). No `when` was found that both passes the probe and keeps the chord from that buffer: which clause the daily chord gets waits on
 P2-58, or on such a `when`. Record under this item what the probe prints for each chord it contributes; INFRA-17 and INFRA-19 were measured with
 throwaway chords.
+**Done:** this commit — `"category": "LeetCode"` on all seven commands, their titles without the prefix, the fetch titled `Fetch Problem` (the
+palette reads `LeetCode: Fetch Problem`; the six others read as before). `keybindings.test.ts`: every command in the category, no title naming
+LeetCode again, the fetch titled `Fetch Problem`; the specs that find a command by its title (`daily`, `newFile`, `refreshList`, `settings`,
+`readme`) read `category: title` — changed on purpose, by the human's decision. `Fetch LeetCode Problem` → `LeetCode: Fetch Problem` in README,
+CLAUDE.md, CHANGELOG `[Unreleased]` (and a Changed entry), the descriptions of `leetcode.language` and `leetcode.insertPosition` (two, not three:
+`leetcode.workspaceFolder` names New Problem File alone), the status-bar tooltip of P1-8b (`STATUS_BAR_TOOLTIP`) and its specs, and the code's
+comments and suite titles; no runtime message named the command. A command without category (Show Hints kept `LeetCode: Show Hints`) turned 3
+specs red. The probe [executed 2026-11-30, macOS, VS Code 1.148.0, the code as committed] prints what P1-13a recorded: every chord's first key
+bound to nothing without the extension, `cmd+d` still VS Code's, the L, D and N chords run their commands (QuickPick, message with no editor,
+QuickPick), `SKIP` for R, O, C and I; `all checks passed; 4 chord(s) not pressed to the end`. **Not verified:** what Keyboard Shortcuts shows
+for a command (it too reads `category: title`; not looked at). `npm run check` 1490/1490, `npm run test:ext` 163 passing. P1-13 is done in 13a/13b.
 
 ### [ ] P1-14 · Request timeout `S`
 **Why:** [read] No request sets a timeout (the axios call in `src/leetcodeApi.ts`), so a hung connection leaves the

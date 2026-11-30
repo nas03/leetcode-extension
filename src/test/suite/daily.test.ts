@@ -258,7 +258,7 @@ suite('LeetCode: Fetch Daily Problem', () => {
 });
 
 // BACKLOG P1-1e. The language today's challenge is fetched in: the one the setting `leetcode.language` names, or, at `auto`, the
-// language of the file that is active when the command runs (`problemLanguage`, src/text/languages.ts) — as for `Fetch LeetCode
+// language of the file that is active when the command runs (`problemLanguage`, src/text/languages.ts) — as for `LeetCode: Fetch
 // Problem` (src/test/suite/pickProblem.test.ts). The reader of the setting is the test's in the first four specs; what the choice
 // makes of a value is that suite's and src/test/unit/text/languages.test.ts's. What a file looks like in another language is the
 // Java spec of the suite above and src/test/unit/text/comments.test.ts (P1-1b): the answer here is the test's, a Python problem

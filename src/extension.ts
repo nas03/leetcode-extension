@@ -64,7 +64,7 @@ export function globalState(): vscode.Memento | undefined {
 // extension's status-bar items, so the suite reads this one from here.
 let statusBarItemOf: vscode.StatusBarItem | undefined;
 
-/** The status-bar item that runs "Fetch LeetCode Problem". `undefined` until `activate` ran. */
+/** The status-bar item that runs "LeetCode: Fetch Problem". `undefined` until `activate` ran. */
 export function statusBarItem(): vscode.StatusBarItem | undefined {
     return statusBarItemOf;
 }
