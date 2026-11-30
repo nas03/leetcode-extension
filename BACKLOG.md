@@ -3516,11 +3516,18 @@ the 366-file warning of `npm run package` is P2-1's. It re-ran the gate, `npm ru
 No second pass: code and spec did not change after it. Not measured by anyone: `npm run package` where the two folders are
 real folders.
 
-### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
+### [x] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
 **Decision (human, 2026-11-30):** TypeScript 5, and the floor stays VS Code 1.74.0 (`engines.vscode` and `@types/vscode ~1.74.0` unchanged); `mocha` stays on 10.x. No floor move.
 **Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lagged
 `mocha` 12.0.3 (review finding on P0-1) until P2-5 pinned `mocha` to `^10.8.2`: 12 cannot load on the floor's Node. A newer mocha needs a
 floor whose extension host runs it, `manifest.test.ts` changed with it, and a run of `npm run test:ext:floor`.
+**Done:** this commit — `typescript` `^4.9.4` (4.9.5) → `^5.9.3` (5.9.3, the newest 5.x; `npm install --save-dev typescript@^5`).
+`tsconfig.json` unchanged (`strict`, CommonJS, `"include": ["src"]`), esbuild's bundle unchanged (`--target=node16`). The compiler
+reported nothing: `npm run compile` exited 0 with no error on the first run. ESLint 10.16.0 and typescript-eslint 8.74.0 unchanged — its
+peer range is `typescript >=4.8.4 <6.1.0`, and `npm run lint` exits 0 without the unsupported-version warning. No `manifest.test.ts` pin
+names `typescript`, so none changed. Gate [executed 2026-11-30, macOS]: `npm run check` (36 files, 1628 tests), `npm run test:ext` 199
+passing on VS Code 1.148.0, `npm run test:ext:floor` 199 passing on VS Code 1.74.0 (Node v16.14.2), `npm run package` 8 files.
+`npm ci`'s audit count 4 (3 moderate, 1 high) before and after. Follow-up: P2-170 (TypeScript 6/7). (2026-11-30)
 
 ### [ ] P2-4 · End-to-end acceptance pass `S`
 **Why:** Final confirmation that the whole extension works together.
@@ -5954,6 +5961,17 @@ row exit 0.
 ## Inbox — lane final
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-170 · TypeScript 6/7: a major move, and 6.1+ needs typescript-eslint's support first `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** stay on TypeScript 5 for now; `.github/dependabot.yml` ignores TypeScript major updates (its spec follows) until typescript-eslint supports 6.1+/7, when this item is taken up again. Fix the stale "move it with the floor (P2-3)" comments in `manifest.test.ts` with it.
+**Why:** P2-3 moved `typescript` to `^5.9.3`. [executed 2026-11-30, `npm view typescript dist-tags`] `latest` is 7.0.2, while the
+installed typescript-eslint 8.74.0 declares the peer range `typescript >=4.8.4 <6.1.0` [read]: 6.0.x is inside it, 6.1+ and 7 are not.
+Dependabot (P2-6) opens a pull request of its own for each major; one for TypeScript 7 would likely be red (a peer conflict at
+`npm ci`) [inferred, not run].
+**Done when:** a human decides whether to follow TypeScript 6/7 (once a typescript-eslint release admits the version), and whether
+`.github/dependabot.yml` ignores `typescript`'s major updates until then; a move gets its own gate (compile, lint, both extension runs,
+the floor's `--target=node16` bundle). Until then the `^5` range stays. Also: `manifest.test.ts` comments still say "move it with the
+floor (P2-3)" — P2-3 closed with no floor move; repoint them when a floor item exists.
 
 ### [x] P2-150 · esbuild's install script runs at `npm ci`, and INFRA-32's decision named two packages `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** esbuild's postinstall runs (it puts the platform binary in place; dev-only, not in the VSIX): INFRA-32/INFRA-37's "no `allowScripts` entry; the script runs" covers it. The pins already name it; closed.
