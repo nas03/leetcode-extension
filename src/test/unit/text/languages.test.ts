@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sqlProblem from '../responses/combine-two-tables.json';
 import {
-  AUTO, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
+  AUTO, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
 } from '../../../text/languages';
 
 // BACKLOG P1-1a. The languages a problem can be written in — one row of the table for each — and the choice between them: what
@@ -145,6 +145,14 @@ describe('problemLanguage', () => {
       expect(problemLanguage(setting, undefined)).toEqual({ unsupported: setting });
     },
   );
+});
+
+// BACKLOG P1-1c. The crawler uncomments the class definitions of a Python starter, and makes it runnable under `leetcode.makeRunnable`.
+// Both are Python's, and this is what tells the table's two Python rows from its other seventeen
+describe('isPython', () => {
+  it('is true for Python3 and Pandas alone, the rows whose starter code is Python', () => {
+    expect(LANGUAGES.filter(isPython).map(language => language.slug)).toEqual(['python3', 'pythondata']);
+  });
 });
 
 describe('unsupportedLanguageMessage', () => {

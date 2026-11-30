@@ -82,6 +82,55 @@
 					"type": "string",
 					"default": "",
 					"description": "The folder \"LeetCode: New Problem File\" creates a problem's file in: an absolute path, or a path inside the workspace's first folder. Empty: a folder named \"leetcode\" in the workspace's first folder."
+				},
+				"leetcode.language": {
+					"type": "string",
+					"default": "auto",
+					"enum": [
+						"auto",
+						"python3",
+						"pythondata",
+						"java",
+						"cpp",
+						"c",
+						"csharp",
+						"javascript",
+						"typescript",
+						"golang",
+						"kotlin",
+						"swift",
+						"rust",
+						"dart",
+						"ruby",
+						"bash",
+						"mysql",
+						"mssql",
+						"postgresql",
+						"oraclesql"
+					],
+					"enumDescriptions": [
+						"The language of the file the problem goes into, and Python3 for a file in none of the other languages",
+						"Python3",
+						"Pandas",
+						"Java",
+						"C++",
+						"C",
+						"C#",
+						"JavaScript",
+						"TypeScript",
+						"Go",
+						"Kotlin",
+						"Swift",
+						"Rust",
+						"Dart",
+						"Ruby",
+						"Bash",
+						"MySQL",
+						"MS SQL Server",
+						"PostgreSQL",
+						"Oracle"
+					],
+					"description": "The language \"Fetch LeetCode Problem\" writes a problem in, as LeetCode names it (java, golang, cpp, python3, ...). The description goes into the file as comments of that language, above the starter code LeetCode gives for it. \"auto\": the language of the file, and Python3 for a file in none of these languages."
 				}
 			}
 		}

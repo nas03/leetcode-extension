@@ -7,7 +7,8 @@
 A VS Code extension (`leetcode-problem-fetcher`, publisher `nas03`, v1.0.4). Command
 `leetcode.fetchProblem` opens a QuickPick, searches LeetCode's public GraphQL API
 (`POST https://leetcode.com/graphql/`, no auth), and inserts the problem description as a Python
-docstring plus the python3 starter code into the active editor. Runtime dependency: `axios` only.
+docstring plus the python3 starter code into the active editor — or, by the setting `leetcode.language` (under `auto`: the
+active file's language), in the comments of another language plus its starter (P1-1d). Runtime dependency: `axios` only.
 
 ## Commands
 
@@ -31,7 +32,11 @@ docstring plus the python3 starter code into the active editor. Runtime dependen
 ```
 src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`, makeRunnable() `leetcode.makeRunnable` (P1-5c); globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "Fetch LeetCode Problem", which New Problem File shows too;
-                        pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then fetchAndInsert
+                        pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
+                        setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
+                        which asks for the problem in that language (P1-1d)
+src/languageSetting.ts   languageSetting(): the value VS Code holds for `leetcode.language` — the reader a command falls back to
+                        (`deps.languageSetting`); the crawler reads no setting of the language: a command chooses and asks (P1-1d)
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
                         LeetCode's own slug, as the search returned it (pure; P1-9e)
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert at (0,0).
@@ -57,9 +62,13 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, search
                         (each through the seam), 5-min in-memory caches; `lastFetchedProblem()`: the problem `fetchProblem` last
                         resolved with, from its cache too (P1-10c); `keepExamples`, `showHeader` and `makeRunnable`, readers of
                         `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` given at construction, are read at
-                        every fetch and key the problem cache — with the last on, a problem's `codeSnippet` is its starter made
-                        runnable by `runnableStarter`, a function of this module over `runnableCode`, `sampleCalls` and
-                        `exampleInputs` of `src/text/runnable.ts` (P1-5c); fetchProblemList
+                        every fetch and key the problem cache, as does the language `fetchProblem(number, name, titleSlug, language)` is
+                        asked for (P1-1c: a row of `LANGUAGES` by LeetCode's `langSlug`, Python3 when none is given — its starter is the
+                        problem's; `no-snippet` names how to ask for one LeetCode offers, and a slug outside the table is
+                        `unsupported-language`, before LeetCode is asked; `fetchDailyProblem(language)` hands it on) — with the last
+                        on, a problem whose starter is Python's (Python3, Pandas: `isPython`, as `uncommentClassDefinitions` is) has its
+                        `codeSnippet` made runnable by `runnableStarter`, a function of this module over `runnableCode`,
+                        `sampleCalls` and `exampleInputs` of `src/text/runnable.ts` (P1-5c); fetchProblemList
                         asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
                         — and so does every other search since P0-10e, through `searchProblemList`: no search asks LeetCode for itself or keeps results, and the 5-minute cache holds fetched problems alone
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f)
@@ -68,7 +77,8 @@ src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples se
                         after htmlToText (pure)
 src/text/languages.ts    LANGUAGES: the languages a problem can be written in — LeetCode's slug, the languages VS Code gives its
                         files, the extension of its files, its comment syntax —; problemLanguage(setting, editorLanguage): which
-                        one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; each row's comment syntax is `formatProblemContent`'s since P1-1b; `problemLanguage` is used by nothing yet)
+                        one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; each row's comment syntax is `formatProblemContent`'s since P1-1b;
+                        `isPython(language)`: Python3's and Pandas' rows alone, whose starter code is Python (P1-1c); `problemLanguage` chooses the language of `Fetch LeetCode Problem` since P1-1d)
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
@@ -105,7 +115,7 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 QuickPick input → debounce → `searchProblems(query)` (every form — number, title, "number. title" — over the problem
 list that `fetchProblemList` keeps for 24 h, by `searchProblemList`, which reads the query with `parseSearchQuery`; no request per search) → user picks → `fetchAndInsert` →
-`fetchProblem(id, title, slug)` → `question(titleSlug)` → `htmlToText` (removes the Examples on the
+`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `Fetch LeetCode Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` and `New Problem File` pass none, which is Python3, until P1-1e and P1-1f — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` — under `leetcode.makeRunnable` (P1-5c) the starter is then made runnable:
 `runnableCode` of it, with LF line endings, and of `sampleCalls` over `exampleInputs` of the description converted with its
@@ -249,7 +259,7 @@ resolves with its length → a message with the count, or `Error: …` with the 
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
   two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
   Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
-  `src/fetchAndInsert.ts`, `src/problemFile.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/text/languages.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
   file the tree lists turns `npm run check` red until README shows the new text — budget a few README lines for it. The

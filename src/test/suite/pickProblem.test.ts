@@ -3,7 +3,7 @@
  * own instead of the QuickPick — typed into, picked from and closed by the test — and a crawler whose search waits for
  * the test. The insert runs on a real document. Nothing here reaches LeetCode or waits for user input
  * (CLAUDE.md, "UI seam"); the messages are recorded, not shown. The last group runs the command on VS Code's own
- * QuickPick, for what only the real list can show.
+ * QuickPick, for what only the real list can show, and the one after it with the setting `leetcode.language` read from VS Code.
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
@@ -12,6 +12,15 @@ import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
+import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
+
+// BACKLOG P1-1d. The first suite gives no reader of `leetcode.language` in its specs, so the command's own reads VS Code, where the
+// setting is at `auto` unless a test wrote it. The last suite writes one and puts it back in its teardown: a run stopped in between
+// would leave it in the profile the runs share, and the next run would fetch in it. So the file starts from the default, whatever
+// an earlier run left. (`suiteSetup` is this interface's root hook: `before` is typed, and not defined here)
+suiteSetup(async () => {
+    await vscode.workspace.getConfiguration('leetcode').update('language', undefined, vscode.ConfigurationTarget.Global);
+});
 
 /** Two problems as `searchProblems` resolves with them, in a search's order: the lowest number first; neither is Premium-only on LeetCode. */
 const twoSum: ListedProblem = { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false };
@@ -36,9 +45,13 @@ const pascalsTriangleProblem: LeetCodeProblem = {
     topics: ['Array', 'Dynamic Programming'],
     url: 'https://leetcode.com/problems/pascals-triangle/',
     showHeader: true,
-    // Python3, the language every problem is written in until BACKLOG P1-1c
+    // Python3: the language a fetch is asked for when none is given (BACKLOG P1-1c). The answer is the test's, whatever language the
+    // command asked for; what it asks for is this suite's
     language: 'python3',
 };
+
+/** What the command asked the crawler for a problem: the number, the title, LeetCode's slug and the language (BACKLOG P1-1d). */
+type Fetched = [number, string, string | undefined, string | undefined];
 
 /** The list the command works on: what the command sets, and what the test can make the user do with it. */
 class FakeList implements ProblemList {
@@ -106,15 +119,15 @@ interface Asked {
 
 /**
  * A crawler whose search waits for the test: each request is added to `asked`. Its fetch answers with Pascal's
- * Triangle and records what it was asked for in `fetched`: number, title and slug.
+ * Triangle and records what it was asked for in `fetched`: the number, the title, the slug and the language.
  */
-function crawlerAskedBy(asked: Asked[], fetched: [number, string, string | undefined][] = []): PickCrawler {
+function crawlerAskedBy(asked: Asked[], fetched: Fetched[] = []): PickCrawler {
     return {
         searchProblems: (query, limit) => new Promise((resolve, reject) => {
             asked.push({ query, limit, at: Date.now(), resolve, reject });
         }),
-        fetchProblem: async (problemNumber, problemName, titleSlug) => {
-            fetched.push([problemNumber, problemName, titleSlug]);
+        fetchProblem: async (problemNumber, problemName, titleSlug, language) => {
+            fetched.push([problemNumber, problemName, titleSlug, language]);
             return pascalsTriangleProblem;
         },
     };
@@ -341,7 +354,7 @@ suite('Fetch LeetCode Problem', () => {
      * Runs the command on the test's list and types a search LeetCode cannot be reached for. Resolves once the row
      * of that failure is in the list; `fetched` records what a pick would fetch.
      */
-    async function failedSearchOnList(fetched: [number, string, string | undefined][] = []): Promise<{ list: FakeList; asked: Asked[]; shown: string[]; run: Promise<void> }> {
+    async function failedSearchOnList(fetched: Fetched[] = []): Promise<{ list: FakeList; asked: Asked[]; shown: string[]; run: Promise<void> }> {
         const list = new FakeList();
         const asked: Asked[] = [];
         const shown: string[] = [];
@@ -398,7 +411,7 @@ suite('Fetch LeetCode Problem', () => {
     });
 
     test('the row is never picked: Enter on it fetches nothing and closes the list', async () => {
-        const fetched: [number, string, string | undefined][] = [];
+        const fetched: Fetched[] = [];
         const { list, shown, run } = await failedSearchOnList(fetched);
 
         list.pick(list.items[0]);
@@ -449,7 +462,7 @@ suite('Fetch LeetCode Problem', () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
         const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
         await vscode.window.showTextDocument(document);
-        const fetched: [number, string, string | undefined][] = [];
+        const fetched: Fetched[] = [];
         const list = new FakeList();
         const asked: Asked[] = [];
         const shown: string[] = [];
@@ -462,18 +475,96 @@ suite('Fetch LeetCode Problem', () => {
         list.pick();
         await run;
 
-        assert.deepStrictEqual(fetched, [[118, "Pascal's Triangle", 'pascals-triangle']]);
+        // The file is Python's and the setting is at auto: the language of the file (BACKLOG P1-1d, the specs below)
+        assert.deepStrictEqual(fetched, [[118, "Pascal's Triangle", 'pascals-triangle', 'python3']]);
         // The document afterwards: the problem as `formatProblemContent` builds it, above the line the document started with
         assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n');
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
         assert.strictEqual(list.disposed, 1);
     });
 
+    // BACKLOG P1-1d. The language the problem is fetched in: the one the setting `leetcode.language` names, or, at `auto`, the
+    // language of the file that is active when the command runs (`problemLanguage`, src/text/languages.ts). The reader of the
+    // setting is the test's here; VS Code's own is the suite below. What a file looks like in another language is in
+    // src/test/unit/text/comments.test.ts (P1-1b): the answer is the test's to give, a Python problem in every row
+    for (const [caseName, setting, languageId, language] of [
+        ['the language the setting names', 'golang', 'python', 'golang'],
+        ['at auto, the language of the file', AUTO, 'java', 'java'],
+        ['at auto, Python3 for a file in a language the extension does not write in', AUTO, 'plaintext', 'python3'],
+        // What a typo in settings.json leaves: a value of another type counts as the default
+        ['at auto for a setting of another type', true, 'java', 'java'],
+    ] as const) {
+        test(`fetches the problem in ${caseName}`, async () => {
+            // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads
+            const document = await vscode.workspace.openTextDocument({ language: languageId, content: 'x = 1\n' });
+            await vscode.window.showTextDocument(document);
+            assert.strictEqual(document.languageId, languageId, 'VS Code gives the document the language it was opened with');
+            const fetched: Fetched[] = [];
+            const list = new FakeList();
+            const shown: string[] = [];
+            const run = pickAndFetchProblem(crawlerAskedBy([], fetched), { ...onList(list, shown), languageSetting: () => setting });
+
+            list.pick(twoSumRow);
+            await run;
+
+            assert.deepStrictEqual(fetched, [[1, 'Two Sum', 'two-sum', language]]);
+            // The answer is the test's: the Python problem, above the line the document started with
+            assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n');
+            assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+        });
+    }
+
+    // The file is in a language the extension writes in: the setting decides alone, and is reported alone
+    test('a setting that names no language the extension supports is reported before the list opens: nothing is searched, fetched or inserted', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads
+        const document = await vscode.workspace.openTextDocument({ language: 'java', content: 'x = 1\n' });
+        await vscode.window.showTextDocument(document);
+        const fetched: Fetched[] = [];
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        // Recorded apart, as `onList` does not: that it is an error, and that nothing else is said
+        const errors: string[] = [];
+        const information: string[] = [];
+        // `python` is what VS Code calls Python. LeetCode's Python 2 is `python` too, which the extension leaves out
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), {
+            ...onList(list, []),
+            showErrorMessage: (message) => { errors.push(message); },
+            showInformationMessage: (message) => { information.push(message); },
+            languageSetting: () => 'python',
+        });
+        // Escape, should a list have opened after all: no test waits for input
+        list.escape();
+        await run;
+
+        assert.deepStrictEqual(errors, [unsupportedLanguageMessage('python')]);
+        assert.deepStrictEqual(information, []);
+        assert.strictEqual(list.shown, 0);
+        assert.deepStrictEqual(asked, []);
+        assert.deepStrictEqual(fetched, []);
+        assert.strictEqual(document.getText(), 'x = 1\n');
+    });
+
+    test('with no file open, the missing file is what is reported: it comes before a setting that names no language', async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        const fetched: Fetched[] = [];
+        const list = new FakeList();
+        const shown: string[] = [];
+
+        const run = pickAndFetchProblem(crawlerAskedBy([], fetched), { ...onList(list, shown), languageSetting: () => 'python' });
+        // Escape, should a list have opened after all: no test waits for input
+        list.escape();
+        await run;
+
+        assert.deepStrictEqual(shown, ['No active editor found. Please open a file first.']);
+        assert.strictEqual(list.shown, 0);
+        assert.deepStrictEqual(fetched, []);
+    });
+
     test('closing the list without a pick fetches nothing and inserts nothing', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
         const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
         await vscode.window.showTextDocument(document);
-        const fetched: [number, string, string | undefined][] = [];
+        const fetched: Fetched[] = [];
         const list = new FakeList();
         const asked: Asked[] = [];
         const shown: string[] = [];
@@ -492,7 +583,7 @@ suite('Fetch LeetCode Problem', () => {
     });
 
     test('Enter on an empty list closes it, and nothing is fetched', async () => {
-        const fetched: [number, string, string | undefined][] = [];
+        const fetched: Fetched[] = [];
         const list = new FakeList();
         const run = pickAndFetchProblem(crawlerAskedBy([], fetched), onList(list, []));
 
@@ -506,7 +597,7 @@ suite('Fetch LeetCode Problem', () => {
 
     test('with no file open, the command reports that at once: no list opens, and nothing is searched or fetched', async () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-        const fetched: [number, string, string | undefined][] = [];
+        const fetched: Fetched[] = [];
         const list = new FakeList();
         const asked: Asked[] = [];
         const shown: string[] = [];
@@ -641,7 +732,7 @@ suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
     });
 
     /** Runs the command on a real QuickPick and types a search LeetCode cannot be reached for. Resolves once the list stops waiting. */
-    async function failedSearchOnQuickPick(fetched: [number, string, string | undefined][]):
+    async function failedSearchOnQuickPick(fetched: Fetched[]):
         Promise<{ pick: vscode.QuickPick<vscode.QuickPickItem>; asked: Asked[]; shown: string[]; run: Promise<void> }> {
         const pick = vscode.window.createQuickPick();
         const asked: Asked[] = [];
@@ -676,7 +767,7 @@ suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
     });
 
     test('Enter on the row fetches nothing and closes the list', async () => {
-        const fetched: [number, string, string | undefined][] = [];
+        const fetched: Fetched[] = [];
         const { pick, shown, run } = await failedSearchOnQuickPick(fetched);
         // What the list was accepted with: read in the event, before the command disposes the list
         let accepted: readonly vscode.QuickPickItem[] = [];
@@ -694,5 +785,38 @@ suite("Fetch LeetCode Problem, on VS Code's own QuickPick", () => {
         assert.strictEqual(rejected, false, 'the command did not reject');
         assert.deepStrictEqual(fetched, []);
         assert.deepStrictEqual(shown, []);
+    });
+});
+
+// BACKLOG P1-1d. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader
+// (`languageSetting`, src/languageSetting.ts), which a command falls back to when it is given no other. What the choice makes of
+// the value is the first suite's, and src/test/unit/text/languages.test.ts's.
+suite('the setting leetcode.language, as Fetch LeetCode Problem reads it', () => {
+    // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever the test came
+    // to, and checked: a language left behind would have every later run of the command fetch in it, or (a value that names none)
+    // open no list at all. The editors are closed first, so that a failed check leaves none open either.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await vscode.workspace.getConfiguration('leetcode').update('language', undefined, vscode.ConfigurationTarget.Global);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'auto', 'the setting leetcode.language is back at its default');
+    });
+
+    // At `auto` from VS Code the command asks for the language of the file: the spec of the pick in the first suite, which gives
+    // no reader and opens a Python file
+    test('read from VS Code: set to a language, the command fetches in it', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'java', content: 'x = 1\n' }));
+        await vscode.workspace.getConfiguration('leetcode').update('language', 'golang', vscode.ConfigurationTarget.Global);
+        // That VS Code stored the value is the premise of what follows, so it is read back, from an object obtained now (CLAUDE.md, Gotchas)
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'golang');
+        const fetched: Fetched[] = [];
+        const list = new FakeList();
+        // No reader is given: the command's own reads VS Code. The file is Java's, so the language can only be the setting's
+        const run = pickAndFetchProblem(crawlerAskedBy([], fetched), onList(list, []));
+
+        list.pick(twoSumRow);
+        await run;
+
+        assert.deepStrictEqual(fetched, [[1, 'Two Sum', 'two-sum', 'golang']]);
     });
 });

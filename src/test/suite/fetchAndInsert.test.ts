@@ -27,7 +27,8 @@ const problem: LeetCodeProblem = {
     topics: ['Tree', 'Depth-First Search'],
     url: 'https://leetcode.com/problems/binary-tree-inorder-traversal/',
     showHeader: true,
-    // Python3, the language every problem is written in until BACKLOG P1-1c
+    // Python3: the language a fetch is asked for when none is given (BACKLOG P1-1c). The seam writes the problem it is given in
+    // whatever language that is; which one a command asks for is the command's suite
     language: 'python3',
 };
 

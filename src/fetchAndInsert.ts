@@ -50,10 +50,11 @@ export const noEditorMessage = 'No active editor found. Please open a file first
 const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
 
 /**
- * Fetch the problem — the one that was picked, or the one the given fetch looks up — and insert it, as a
- * Python docstring followed by its starter code, at the top of `editor`'s document: the editor a command read
- * when it ran. A missing editor is reported before anything is fetched. A failed fetch is reported as an error
- * message, and so is an edit the editor does not take; nothing is inserted then.
+ * Fetch the problem — the one that was picked, or the one the given fetch looks up — and insert it, as the
+ * description in the comments of its language (a Python docstring for Python3) followed by its starter code, at
+ * the top of `editor`'s document: the editor a command read when it ran. Which language that is, is the fetch's: the
+ * command chose it before and asks the crawler for it. A missing editor is reported before anything is fetched. A
+ * failed fetch is reported as an error message, and so is an edit the editor does not take; nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
