@@ -52,7 +52,8 @@ src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + ti
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
                         (pure; P0-10a; `searchProblems` uses it for a number alone (P0-10d), not yet for a title (P0-10e))
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, searchProblems and fetchProblemList
-                        (each through the seam), 5-min in-memory caches; `keepExamples` and `showHeader`, readers of
+                        (each through the seam), 5-min in-memory caches; `lastFetchedProblem()`: the problem `fetchProblem` last
+                        resolved with, from its cache too (P1-10c); `keepExamples` and `showHeader`, readers of
                         `leetcode.keepExamples` and `leetcode.showHeader` given at construction, are read at every fetch and
                         key the problem cache; fetchProblemList
                         asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
@@ -60,7 +61,8 @@ src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → 
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
-                        `showHeader` is off (`leetcode.showHeader`) — docstring, starter code) and uncommentClassDefinitions (pure)
+                        `showHeader` is off (`leetcode.showHeader`) — docstring, starter code), docstringUrl (the URL of the header a
+                        document's docstring starts with; P1-10c) and uncommentClassDefinitions (pure)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies

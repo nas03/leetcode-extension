@@ -263,6 +263,8 @@ export class LeetCodeCrawler {
   // Cache for search results and problem details
   private searchCache: Map<string, CacheEntry<LeetCodeProblemInfo[]>> = new Map();
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
+  /** The problem `fetchProblem` last resolved with — from the cache too —, handed out by `lastFetchedProblem()` (BACKLOG P1-10c). */
+  private lastFetched?: LeetCodeProblem;
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
   private readonly transport: Transport;
   private readonly keepExamples: () => boolean;
@@ -334,7 +336,8 @@ export class LeetCodeCrawler {
    * Fetch problem details from LeetCode using problem number and name. The examples stay in the description
    * when `keepExamples` says so at this call, and the problem carries its header when `showHeader` does
    * (BACKLOG P1-10b); it is cached under both values. The problem carries its topics and its URL too
-   * (BACKLOG P1-10a).
+   * (BACKLOG P1-10a), and from here on it is the one `lastFetchedProblem()` hands out (BACKLOG P1-10c), a
+   * fetch answered from the cache included.
    * @param problemNumber The problem number
    * @param problemName The problem name
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
@@ -359,6 +362,7 @@ export class LeetCodeCrawler {
     const cacheKey = `${keepExamples ? 'examples' : 'problem'}:${showHeader ? 'header' : 'no-header'}:${problemSlug}`;
     const cachedProblem = this.problemCache.get(cacheKey);
     if (this.isCacheValid(cachedProblem)) {
+      this.lastFetched = cachedProblem!.data;
       return cachedProblem!.data;
     }
     
@@ -429,8 +433,19 @@ export class LeetCodeCrawler {
 
     // Store in cache
     this.problemCache.set(cacheKey, { data: result, timestamp: Date.now() });
+    this.lastFetched = result;
 
     return result;
+  }
+
+  /**
+   * The problem `fetchProblem` last resolved with — a fetch the cache answered included —, or undefined until one did
+   * (BACKLOG P1-10c): the URL of a problem, for a command that runs when no fetch is at hand. A fetch that rejects
+   * leaves it as it was. It is no answer kept to be served again, so `clearCache()` forgets it not; it lives as long
+   * as the crawler does.
+   */
+  public lastFetchedProblem(): LeetCodeProblem | undefined {
+    return this.lastFetched;
   }
 
   /**

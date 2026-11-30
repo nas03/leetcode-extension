@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LeetCodeProblem } from '../../../leetcodeCrawler';
-import { formatProblemContent, uncommentClassDefinitions } from '../../../text/python';
+import { docstringUrl, formatProblemContent, uncommentClassDefinitions } from '../../../text/python';
 import { listSnippet, treeSnippet, twoSumQuestion } from '../fixtures';
 
 describe('uncommentClassDefinitions', () => {
@@ -187,6 +187,28 @@ describe('formatProblemContent', () => {
     });
   });
 
+  // BACKLOG P1-10c. The text read back by `docstringUrl`: what a command finds a problem's link from when the active file
+  // holds the problem (P1-10d). That the writer and the reader agree is shown on the writer's own text; the reader's rules are
+  // `describe('docstringUrl')` at the end of this file
+  describe('read back by docstringUrl', () => {
+    it('gives the URL of the header — with a Topics line or without —, whatever the line ending of the document', () => {
+      expect(docstringUrl(formatProblemContent(problem))).toBe(problem.url);
+      expect(docstringUrl(formatProblemContent({ ...problem, topics: [] }))).toBe(problem.url);
+      // A document with Windows line endings
+      expect(docstringUrl(formatProblemContent(problem).split('\n').join('\r\n'))).toBe(problem.url);
+    });
+
+    // With the header off the description stands where the header is: its first paragraph is read like one (no description
+    // of LeetCode's begins with a URL line), and what follows a blank line is not
+    it('reads a docstring written with the header off as one whose description stands where the header is', () => {
+      const headerOff = (description: string): string => formatProblemContent({ ...problem, showHeader: false, description });
+
+      expect(docstringUrl(headerOff(problem.description))).toBeUndefined();
+      expect(docstringUrl(headerOff(`URL: ${problem.url}`))).toBe(problem.url);
+      expect(docstringUrl(headerOff(`Given the root of a binary tree.\n\nURL: ${problem.url}`))).toBeUndefined();
+    });
+  });
+
   /**
    * Where Python ends the docstring at the start of `text`, by the rule of its reference for string
    * literals: a backslash carries the character after it, and three quotes in a row end the string.
@@ -221,5 +243,64 @@ describe('formatProblemContent', () => {
         expect(docstringEnd(text), JSON.stringify(description)).toBe(text.indexOf('\n"""') + 4);
       }
     }
+  });
+});
+
+// BACKLOG P1-10c. `docstringUrl`: the URL of the header of the docstring a document starts with — where a command finds a
+// problem's link before the last problem the crawler resolved with (P1-10d). Above, that it reads the header
+// `formatProblemContent` writes; here its rules, on texts of the test's own.
+describe('docstringUrl', () => {
+  const url = 'https://leetcode.com/problems/two-sum/';
+
+  /** The header of a problem LeetCode files under no topic: what `formatProblemContent` writes up to its blank line. */
+  const header = ['Two Sum', 'LeetCode 1 - Difficulty: Easy', `URL: ${url}`];
+
+  /** A document that starts with a docstring: `r"""`, the lines given, and nothing more unless given. */
+  const file = (...lines: string[]): string => ['r"""', ...lines].join('\n');
+
+  it('reads the URL of the header', () => {
+    expect(docstringUrl(file(...header, '', 'Given an array of integers nums.', '"""', 'class Solution:'))).toBe(url);
+  });
+
+  it('reads it from under a shebang, an encoding line, a comment and a blank line, after which Python lets a docstring start', () => {
+    const above = ['#!/usr/bin/env python3', '# -*- coding: utf-8 -*-', '    # Solved on 2026-11-30', '', file(...header)];
+
+    expect(docstringUrl(above.join('\n'))).toBe(url);
+  });
+
+  it('reads an http address, and takes the spaces from around the address off', () => {
+    expect(docstringUrl(file('URL: \thttp://localhost:8000/a  '))).toBe('http://localhost:8000/a');
+  });
+
+  // None of these carries the header the extension writes, so none may give a link: a command then falls back on the last
+  // problem the crawler resolved with, which is another problem's link if the file is not one of the extension's
+  it.each([
+    ['an empty document', ''],
+    ['blank lines and comments alone', '\n   \n# Two Sum\n'],
+    ['a document whose first line is code', `import os\nURL: ${url}`],
+    ['a docstring below a line of code', `import os\n${file(`URL: ${url}`)}`],
+    ['a docstring of three plain quotes', `"""\nTwo Sum\nURL: ${url}\n"""`],
+    ['a docstring in single quotes', `'''\nURL: ${url}\n'''`],
+    ['an opener with text on its line', `r"""Two Sum\nURL: ${url}`],
+    ['a header without a URL line, the description saying one after its blank line', file('Two Sum', '', `URL: ${url}`)],
+    ['a URL line after the closing quotes', file('Two Sum', '"""', `URL: ${url}`)],
+    ['a line that begins like the URL line and is another word', file(`URLs: ${url}`)],
+    ['a URL line that is indented', file(`  URL: ${url}`)],
+  ])('reads none from %s', (_, text) => {
+    expect(docstringUrl(text)).toBeUndefined();
+  });
+
+  // The header's URL line is handed to a browser and to the clipboard (P1-10d): it is read only when it holds an address
+  it.each([
+    '',
+    'leetcode.com/problems/two-sum/',
+    'see the printed sheet',
+    'file:///etc/hosts',
+    'javascript:alert(1)',
+    'ftp://leetcode.com/problems/two-sum/',
+    'https://',
+    'https://two sum/',
+  ])('reads none from a URL line whose text is "%s"', (text) => {
+    expect(docstringUrl(file(`URL: ${text}`))).toBeUndefined();
   });
 });

@@ -55,6 +55,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `fetchProblem` now asks LeetCode for a problem's topics (`topicTags`) as well, and the problem it resolves with carries them
   and its URL (`https://leetcode.com/problems/<slug>/`). Neither was shown until the header gained its `Topics:` and
   `URL:` lines — see "Changed". The field is not yet verified against LeetCode (BACKLOG P2-46).
+- The crawler now remembers the problem `fetchProblem` last resolved with — one from its cache too — and hands it out
+  through `lastFetchedProblem()`; `docstringUrl` (`src/text/python.ts`) reads the `URL:` line back from the header of a
+  document's docstring. No command uses either yet (BACKLOG P1-10d). No change to the extension's behaviour.
 - The description pipeline (Examples removal, HTML → text) moved out of the crawler into two pure modules,
   `src/text/examples.ts` and `src/text/html.ts`, which are tested directly. No change to the extension's behaviour.
 - The docstring formatting and the uncommenting of class definitions (`TreeNode`, `ListNode`) moved out of `extension.ts` and

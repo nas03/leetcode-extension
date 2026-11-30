@@ -1679,7 +1679,8 @@ Size: raw 524 changed lines, 484 before the review — code, manifest and tests 
 record — over rule 8's ~400, whose measure is still open (P0-1).
 
 <!-- P1-10 was split in place on 2026-11-30 into ordered slices: 10a (the crawler hands on the topics and the URL), 10b (the -->
-<!-- header and its setting), 10c (the two commands that open and copy the link), then 10d (Show Hints). The former item, `S`: -->
+<!-- header and its setting), 10c (what a problem's link is found from), 10d (the two commands that open and copy the link), -->
+<!-- then 10e (Show Hints). The former item, `S`: -->
 <!-- the inserted header shows id, title, difficulty, tags and the URL (setting to turn it off); commands `LeetCode: Open Problem -->
 <!-- in Browser` (uses the header URL / last fetched problem, `vscode.env.openExternal`), `LeetCode: Show Hints` (QuickPick/markdown -->
 <!-- preview of hints, revealed one at a time) and `LeetCode: Copy Problem Link`. Fields verified against `handoff/repro/api-probe/` -->
@@ -1843,24 +1844,88 @@ hands the reader to a crawler of its own.
 Size: raw 323 added + 36 removed before this record and the review — code 47 + 10, specs 244 + 16, `package.json` 5, the four
 docs 27 + 10. With this record, the fixes of the review and P2-50: raw 421 (381 added + 40 removed).
 
-### [ ] P1-10c · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
-**Why:** Third slice. From P1-10b a docstring carries the problem's URL: the browser and the clipboard are a command away.
+### [x] P1-10c · What a problem's link is found from: the last problem the crawler resolved with, and a docstring's header `M`
+**Why:** Third slice, cut in two on 2026-11-30: on paper the two commands with what they need came to about 480 changed lines, past the
+~300 its Notes set (the commands are P1-10d). From P1-10b a docstring carries the problem's URL, and the crawler hands a
+problem's URL on with the problem. A command that opens or copies a problem's link needs one of the two when no fetch is at
+hand: nothing remembers a problem past the fetch that resolved with it, and nothing reads a docstring back.
+**Done when:**
+- `fetchProblem` remembers the problem it last resolved with — one from its cache included —, and the crawler hands it out
+  through `lastFetchedProblem()`: `undefined` until a fetch resolved, the problem that fetch resolved with after. A fetch
+  that rejects changes nothing, `clearCache()` forgets it not, and each crawler remembers its own.
+- `docstringUrl(text)` in `src/text/python.ts`, pure: the URL of the header of the docstring a document starts with — the
+  `URL:` line `formatProblemContent` writes. Read from the text `formatProblemContent` builds, with any line ending, and
+  with a shebang, an encoding line, a comment or a blank line above the docstring. `undefined` when the first line after
+  those is not `r"""` alone; when no `URL:` line comes before the header ends (a blank line ends it, and so do the closing
+  quotes) — with `leetcode.showHeader` off there is no header: the description's first paragraph stands where it is and is
+  read the same way, and no description of LeetCode's begins with a `URL:` line —; and when what follows `URL:` is not an
+  address that starts with `http://` or `https://`, with no space in it.
+- Unit specs for each line above — for the reader on texts of the test's own and on the text `formatProblemContent` builds —,
+  red first on the old code; `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` unchanged;
+  CHANGELOG "Development".
+- Nothing uses the two yet (P1-10d): no command, no message; the README is untouched.
+**Notes:** From P1-10b (its review): with `leetcode.showHeader` off no docstring carries a `URL:` line, so the last problem the
+crawler resolved with is then the only source of a link. That problem lives as long as the crawler does — one activation: after
+a reload of VS Code, and with the header off, the commands of P1-10d find no link until one is fetched.
+
+**Done:** this commit. As the Done when names: `fetchProblem` remembers what it resolves with at its two returns, the one from the cache
+included (`src/leetcodeCrawler.ts`), and `lastFetchedProblem()` hands it out; `docstringUrl` (`src/text/python.ts`) reads the header's
+`URL:` line back, from one constant that the writer and the reader share. Decisions: (1) the remembered problem is no cache: `clearCache()`
+leaves it, as a later fetch that asks LeetCode again does not undo what was resolved with. (2) Only `http://` or `https://`, with no space
+in it, is an address: P1-10d hands the line to `vscode.env.openExternal`, which opens any scheme, and to the clipboard. (3) The opener must
+be `r"""` alone, on the first line that is neither blank nor a comment — a shebang above the docstring is what P2-15 will leave —, and the
+header ends at its first blank line or at the closing quotes, so neither the description nor the code after it is read. (4) With the header
+off, the description's first paragraph is read in the header's place; no description of LeetCode's begins with a `URL:` line. A document
+that gives no URL makes the commands of P1-10d link the problem fetched last (P2-51, and P1-10d's Notes).
+Specs: 30 new in vitest — 24 in `src/test/unit/text/python.test.ts`: two on the writer's own text, the reader's rules on texts of the test's
+own; 6 in `src/test/unit/leetcodeCrawler.lastFetchedProblem.test.ts` — and one in the suite, `src/test/suite/problemLink.test.ts`, on what the
+unit specs state by hand. [executed 2026-11-30, VS Code 1.148.0 and 1.74.0] After the daily command's insert into a document opened with CRLF,
+the inserted lines come back ending in CRLF, no line ends in a lone LF, and `docstringUrl(document.getText())` gives the URL.
+[executed] red first on the sources of HEAD: 30 of 30, as neither function existed. Mutations, each reverted (`git diff --numstat` of the two
+sources back at what it was): the reader — the opener not checked → 5 red; searched anywhere in the document → 1; a comment above not
+skipped → 1, an indented one → 1; a blank line not ending the header → 2; the closing quotes not ending it → 1; any line beginning `URL` → 1;
+the spaces around the address kept → 1; the address not checked → 8; anything after `https://` an address → 2; CRLF not read → 1 unit spec, and
+in the suite 58 passing, 1 failing; the line spelled `Url: ` by writer and reader together → 39. The crawler — a fetch that asked LeetCode
+not remembered → 5; one the cache answered → 1; every fetch forgetting first → 1; `clearCache()` forgetting → 1; one field for every crawler
+→ 2. No spec kills two mutants, on purpose: `URL:https://…` without the space is read by the mutant and not by the code, and `private static`
+on the field alone changes nothing in JavaScript.
+`npm run check` exit 0 (587/587), `npm run test:ext` 59/59 on VS Code 1.148.0, `npm run test:ext:floor` 59/59 on 1.74.0 — three runs while it
+was built: one failed in a spec that is not this change's (P2-52), the two others passed —, `npx vsce ls --no-dependencies`: the 19 project
+files, no test file, unchanged.
+**Review (loop-reviewer): APPROVE, no must-fix; its five should-fix findings are taken, with no second pass** — the wording on the header off
+(decision 4), the header-off spec on a description that says `URL: ` where the header is and after a blank line, the suite spec asserting on
+the text and not on `eol`, which an edit does not change, the size below, and the note for the integrator. Its follow-ups are P2-51 and
+the three sentences in P1-10d's Notes. It re-ran `npm run check` and `npx vsce ls --no-dependencies`.
+**For the integrator:** CLAUDE.md's Layout entry of the crawler gains its clause on the line lane core is to edit too: keep both. The
+crawler's hunks are its field block and `fetchProblem`, far from `searchProblems`.
+Size: raw 419 (399 added + 20 removed) — code 56 + 3, specs 239 + 1, CHANGELOG.md 3, CLAUDE.md 4 + 2, and this file 97 + 14: the split, this
+record, P2-51 and P2-52. Code and specs alone are 299; the whole is past the ~400 of rule 8 by this file's text.
+
+### [ ] P1-10d · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
+**Why:** Fourth slice. From P1-10c a problem's link is found in the header of the active editor's docstring, else in the last
+problem the crawler resolved with: the browser and the clipboard are a command away.
 **Done when:**
 - `package.json` contributes the two commands; `activate` registers them with the one crawler.
-- Both find the problem's URL alike: in the header of the active editor's docstring (`URL: …`), else that of the last
-  problem the crawler resolved with, which it then remembers (a fetch from its cache included). With neither, an error
-  message says so and nothing is asked of LeetCode.
+- Both find the problem's URL alike: `docstringUrl` of the active editor's document, else the URL of `lastFetchedProblem()`.
+  With neither, an error message says so and nothing is asked of LeetCode.
 - `LeetCode: Open Problem in Browser` hands the URL to `vscode.env.openExternal`; `LeetCode: Copy Problem Link` writes it
   to `vscode.env.clipboard` and says so.
-- Each runs through a function seam with the editor, the open, the write and the messages injectable; reading a docstring's
-  URL is a pure function with unit specs; extension tests drive both commands in `src/test/suite/` and wait for no input;
-  `src/test/unit/settings.test.ts` pins the registrations; README (Usage, Troubleshooting) and CHANGELOG "Added".
+- Each runs through a function seam with the editor, the open, the write and the messages injectable; extension tests drive both
+  commands in `src/test/suite/` and wait for no input; `src/test/unit/settings.test.ts` pins the registrations; README (Usage,
+  Troubleshooting) and CHANGELOG "Added".
 - `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; `npx vsce ls` lists no test file. No default
   shortcut (P1-13).
-**Notes:** From P1-10b (its review): with `leetcode.showHeader` off no docstring carries a `URL:` line, so the last problem the
-crawler resolved with is then the only source of a link. Size on paper before building, and cut again if it passes ~300 changed lines.
+**Notes:** Size on paper before building, and cut again if it passes ~300 changed lines: on 2026-11-30, on paper, about 330 changed
+lines in eleven files — one to three of them in all but the module, its suite spec and this file. From P1-10c: the two are
+`docstringUrl` (`src/text/python.ts`) and `lastFetchedProblem()`; the suite spec `src/test/suite/problemLink.test.ts` is open for the
+commands. The README's tree line of `text/python.ts` does not name the reader yet: name it here. A reader's rule to know before
+the message "nothing found" is written: a docstring whose first line is not `r"""` gives no URL, a docstring moved under imports
+included, and the commands then link the problem fetched last. Three more things to know of the two, from the review of P1-10c:
+the crawler remembers the last fetch to resolve, which need not be the last the user asked for when two are in flight;
+`lastFetchedProblem()` hands out the object its cache holds, as `fetchProblem` does, so the commands change nothing on it; and
+a docstring under `from __future__ import …` is one whose first line is not `r"""`.
 
-### [ ] P1-10d · `LeetCode: Show Hints` `M`
+### [ ] P1-10e · `LeetCode: Show Hints` `M`
 **Why:** Last slice. LeetCode keeps a problem's hints behind a field no capture under `src/test/` holds, and a hint is a
 spoiler: none is asked for until the user wants one.
 **Done when:**
@@ -1868,7 +1933,7 @@ spoiler: none is asked for until the user wants one.
 - The crawler's `fetchHints(slug)` asks LeetCode in a request of its own (`question(titleSlug:) { hints }`), so that a
   field LeetCode may not serve fails this command alone. It rejects with a `LeetCodeError`, of the kinds a request gets and
   with `blocked` for hints that are not a list of strings.
-- The command finds the problem as the two commands of P1-10c do — the slug of the header's URL, else the last problem
+- The command finds the problem as the two commands of P1-10d do — the slug of the header's URL, else the last problem
   fetched —, asks for the hints and reveals them one at a time, each after the user asks for the next; Escape ends it. A
   problem without hints: a message says so.
 - Through a function seam with what it shows injectable; extension tests in `src/test/suite/` wait for no input; unit specs
@@ -3032,6 +3097,24 @@ function that returns a boolean — is missing by name from the `new LeetCodeCra
 `keepExamples` and `showHeader` both named. Shown red once by a mutation that drops one of the two, and the count is in its record.
 **Notes:** `listStore` is a store, not a reader: it is not one the spec asks for. After the integration of P1-10b's round the literal
 names three.
+
+### [ ] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
+**Why:** Review of P1-10c. `hasLeetCodeShape` (`src/leetcodeCrawler.ts`) asks of `title` that it be a string, and `formatProblemContent`
+writes it as the header's first line: an empty one makes that line blank, in every docstring and every problem file. `docstringUrl`
+ends the header at its first blank line, so such a document gives no URL, and the commands of P1-10d link the problem fetched
+last instead. No problem of LeetCode's is known to have no title, and nothing was run against LeetCode.
+**Done when:** a human decides — refuse such an answer as `blocked`, or write the header without a title line — and a spec in
+`src/test/unit/text/python.test.ts` states it; `npm run check` exits 0.
+
+### [ ] P2-52 · On the floor, the registered `leetcode.newProblemFile` once returned at once, where its list should have waited `S`
+**Why:** The gate of P1-10c (2026-11-30): three runs of `npm run test:ext:floor` while it was built gave 59 passing; then, after edits to a
+comment, a unit spec and the new suite spec, 58 passing and 1 failing; then, on the code of the failing run, 59 passing. The failing spec is
+`src/test/suite/extension.test.ts`'s, "running leetcode.newProblemFile opens its list with no file open…" (P1-9f): "the command waits for its
+list" — `executeCommand` had settled within 250 ms. Seen once; the cause is not known. Nothing of P1-10c runs before that spec, and it adds
+no command.
+**Done when:** the cause is found — a throwaway suite spec that opens and closes the list as the suite does, on both VS Code versions, is the
+way to see it — and the spec is made robust or the defect is fixed, with a spec either way; three runs of `npm run test:ext:floor` in a
+row exit 0.
 
 ---
 
