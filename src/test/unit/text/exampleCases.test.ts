@@ -14,7 +14,7 @@ import twoSum from '../responses/live-two-sum.json';
 // (src/test/unit/responses/, the descriptions as `htmlToText` writes them with their examples kept): the answers to `fetchExamples`' own query for Two Sum, Add
 // Two Numbers, Binary Tree Maximum Path Sum and LRU Cache (`live-examples-*.json`) whole; for Merge k Sorted Lists, Minimum Window Substring and Number of 1
 // Bits the description alone (`live-*.json`), their test cases and `metaData` as remembered (P2-87). LeetCode sends `exampleTestcases` as one text, which the
-// crawler does not take yet (P2-95): it stands here as the one text of `testcases`.
+// crawler hands over line by line (P2-95; `examples.test.ts` feeds its result to `exampleCases`): it stands here as the one text of `testcases`.
 
 /** A captured answer to `fetchExamples`' query, as the source `exampleCases` reads: the description as text, the test cases as their one text. */
 function captured(capture: { data: { question: { content: string; exampleTestcases: string; metaData: string } } }): ExamplesSource {
@@ -176,7 +176,7 @@ describe('exampleCases', () => {
     ['literal', 'an argument with a leading zero', { testcases: ['[2,7,11,15]\n09\n[3,2,4]\n6\n[3,3]\n6'] }, '09'],
     ['mismatch', 'an integer given a list', { testcases: ['[2,7,11,15]\n[9]\n[3,2,4]\n6\n[3,3]\n6'] }, 'target = [9]'],
     ['mismatch', 'a list given an integer', { testcases: ['2\n9\n[3,2,4]\n6\n[3,3]\n6'] }, 'nums = 2'],
-    ['mismatch', 'the texts of P1-11b\'s fixture, one per parameter: an integer given a list', { testcases: ['[2,7,11,15]\n[3,2,4]\n[3,3]', '9\n6\n6'] }, 'target = [3,2,4]'],
+    ['mismatch', 'texts one per parameter, the shape P1-11b had remembered: an integer given a list', { testcases: ['[2,7,11,15]\n[3,2,4]\n[3,3]', '9\n6\n6'] }, 'target = [3,2,4]'],
     ['outputs', 'an example without an Output: line', { description: twoSumSource.description.replace("Output: '[1,2]'", '') }],
     ['outputs', 'an Output: line too many', { description: `${twoSumSource.description}\nOutput: 1` }],
     ['literal', 'an output that is no literal', { description: twoSumSource.description.replace("Output: '[1,2]'", 'Output: [1,2] (any order)') }, '[1,2] (any order)'],

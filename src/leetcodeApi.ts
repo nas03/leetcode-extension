@@ -119,16 +119,17 @@ export interface HintsData {
 
 /**
  * `data` of the `questionExamples` query, which asks a question for the fields of its examples alone (the crawler's `fetchExamples`,
- * BACKLOG P1-11b). No capture of an answer is under `src/test/` (P2-87): `exampleTestcases` is written as a list of strings, one per
- * parameter, and `metaData` as a string — the text of a JSON object; whether LeetCode sends an empty list or null for a problem without
- * examples, and what either is for a Premium-only problem, is not known. `content` is null for Premium-only problems, as with the problem
- * query; `question` is null when LeetCode has no such problem, as with the others.
+ * BACKLOG P1-11b). As captured (`src/test/unit/responses/live-examples-*.json`, 2026-11-30): `exampleTestcases` is one string, the
+ * value of one argument on each line, those of an example following the last's (`"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`, Two Sum), and
+ * `metaData` a string, the text of a JSON object, its line endings CRLF in some answers. For a Premium-only problem all three are null
+ * (`meeting-rooms`). What a problem without examples comes back with is not captured. `question` is null when LeetCode has no such
+ * problem, as with the others.
  */
 export interface ExamplesData {
 	question: {
 		content: string | null;
-		exampleTestcases: string[];
-		metaData: string;
+		exampleTestcases: string | null;
+		metaData: string | null;
 	} | null;
 }
 

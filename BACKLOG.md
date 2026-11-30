@@ -5267,7 +5267,7 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-95 · `fetchExamples` refuses LeetCode's `exampleTestcases`, which is one text, not a list `S`
+### [x] P2-95 · `fetchExamples` refuses LeetCode's `exampleTestcases`, which is one text, not a list `S`
 **Why:** Found by P1-11c. P1-11b's crawler requires `exampleTestcases` to be a list of strings and is `blocked` otherwise; the capture made since
 (`live-examples-two-sum.json`, P2-87) shows LeetCode sends one string, an argument per line (`"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`). So every real
 Run Examples would end in "an unexpected shape". The comments of `LeetCodeExamples.testcases` (`src/leetcodeCrawler.ts`) and `ExamplesData`
@@ -5276,6 +5276,24 @@ one text per parameter, which `exampleCases` (P1-11c) refuses.
 **Done when:** `fetchExamples` takes a string `exampleTestcases` and resolves with it as `testcases` (its lines, or the one text: `exampleCases` reads both);
 a list is `blocked`, unless a capture shows it; the specs of `examples.test.ts` read the captured answers (`live-examples-*.json`) where they help, and the
 Premium-only one (`meeting-rooms`: all three fields `null`) for `paid-only`; the comments and the fixture say the shape as captured. Before P1-11e.
+
+**Done:** this commit — `fetchExamples` takes `exampleTestcases` as one string and resolves with its lines as `testcases` (an empty text as `[]`); anything
+else, a list among them, is `blocked`. `ExamplesData` types the three fields as captured (`string | null`), and the comments of `ExamplesData`,
+`LeetCodeExamples.testcases`, `fetchExamples` and `ExamplesSource` say the shape as captured (2026-11-30).
+Decisions: (1) `testcases` stays `string[]`, the lines of the text: each entry is one argument, which says more than the one text, and `exampleCases` reads it
+unchanged. (2) Split on `\n` alone, as captured; a CRLF or a trailing line break in `exampleTestcases` is not captured, and would do no harm today —
+`exampleCases` drops blank lines and `parseLiteral` reads `\r` as whitespace —: whether the crawler should split on `\r?\n` is left for P1-11e, with a capture.
+(3) `metaData` is handed over as sent, CRLF kept (a spec on Add Two Numbers). (4) The paid-only check is unchanged: the captured Meeting Rooms answer reaches it.
+Specs: `src/test/unit/examples.test.ts`, 35 (28 before): every answer of an accepted shape is a capture (`live-examples-*.json`) but an empty text and the short
+description of three rows; new — `metaData` with CRLF kept; the captures of Two Sum, Add Two Numbers and Binary Tree Maximum Path Sum handed to `exampleCases`
+give 3, 3 and 2 cases; LRU Cache's is refused as `design`; the Premium capture holds three nulls; the two list shapes and a number are `blocked` rows. The order
+spec runs on Two Sum's captured lines, which no sort, nor its reverse, gives back. [mutants] 7 of `fetchExamples`, each reverted: `testcases` as `[text]` → 5;
+a list accepted → 2; `''` not special-cased → 1; paid-only only when the test cases are not null → 1; the lines sorted → 4; reversed → 4.
+`npm run check` exit 0 (1492/1492 before the review's fixes, 1493 after); `npm run test:ext` on VS Code 1.148.0: 161 passing, 1 pending, exit 0. Not run:
+`npm run test:ext:floor` (nothing reaches the extension host).
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix findings are taken** — this record and P2-87's Why; a comment line rewrapped; the capture's
+claim in a spec of its own. Follow-ups noted, not filed: the split on `\r?\n` (Decision 2); `exampleCases.test.ts` feeds the one text, a shape the crawler no
+longer hands over, which `exampleCases` still reads.
 
 ### [ ] P2-96 · A problem that changes its argument in place (`void`, Rotate Array) is refused by Run Examples `S`
 **Why:** Found by P1-11c's review. `exampleCases` refuses a return of `void` as a type it does not know: the expected output of such a problem is the
@@ -5290,7 +5308,8 @@ README's sentence alone.
 2026-11-30: none), and on Python that the loop cannot run (CLAUDE.md, rule 9). So the arguments the specs of P1-11a read are LeetCode's as remembered, and the texts its specs
 say are Python's are read from Python's reference. Unknown until captured: that LeetCode serves both fields to a query like P1-11b's; the spellings of the types in `metaData`;
 whether the test cases of one example follow the last's; what both are for a Premium-only problem; whether a problem without examples comes back with an empty
-list — which P1-11b resolves with, and P1-11c is to refuse by a reason of its own — or with null, which P1-11b reports as an answer of an unexpected shape.
+text — which the crawler resolves with as `[]` since P2-95, and P1-11c refuses by a reason of its own — or with null, which the crawler reports as an answer of an
+unexpected shape (still not captured).
 **Done when:** a human (needs human: the network, and a Python): (1) captures the answer to `question(titleSlug:)` with `exampleTestcases` and `metaData` for a plain problem, one
 of linked lists, one of trees and a design problem, copies each byte for byte into `src/test/unit/responses/`, and a spec reads each; (2) runs `LeetCode: Run Examples` in a real
 VS Code on a problem of each kind, with a solution that passes and one that fails; (3) has Python read the texts that the specs of P1-11a to P1-11d say are Python's
