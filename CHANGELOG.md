@@ -125,6 +125,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   contains "Keys", whatever their number, when none of them has the typed number: VS Code hides such a line unless it matches what was
   typed, so "4. Keys" and "7. Keys" show nothing, and to find those problems the title alone is to be typed (`Keys`). A unit test holds
   the row to it. No change to the extension's behaviour.
+- `src/test/unit/readme.test.ts` holds the numbers the README states for the search to the code, each way: the pause after a keystroke, the
+  most problems the list shows, how long a fetched problem is kept and how long the problem list is are read in digits from every place the
+  README states them, and the command and the crawler must do what they say. Another number in the README alone fails `npm run check`, and so
+  does another in the code alone; until now each was a spec's and the README could state another with the gate green. While the README says
+  "a day" of the problem list, its hours must be 24. The numbers of the diagram in "How It Works" are held to the search as well. No change
+  to the extension's behaviour.
 - `src/test/unit/readme.test.ts` checks the README's Troubleshooting table the other way round too: every `LeetCodeError` a source under
   `src/` raises — read as TypeScript, so a string, a template, either branch of a conditional and a string constant — must carry a piece of
   the table's first column. A new error message without its row failed no test until now. No change to the extension's behaviour.

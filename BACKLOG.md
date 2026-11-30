@@ -3475,6 +3475,43 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-42 · The diagram of "How It Works" draws a search that asks LeetCode's API, and Python3 code alone `S`
+**Why:** Found in the review of INFRA-35, which held the diagram's numbers to the search. Its three boxes read "User Input", "LeetCode API
+(GraphQL)" and "Format & Insert", with a line under each — "Search in the problem list: 8, 80, 81...", "Fetch Problem Description + Python3 Code",
+"Triple-quote Docstring + Starter Code" —, so that a search is drawn under "LeetCode API", while the README's text says a search runs over
+the list in memory and asks LeetCode for nothing ("Fast & Cached", "Autocomplete is slow"). The second line says "Python3 Code", where the
+setting `leetcode.language` has had another language's starter written since P1-1. The review of P0-12b changed the diagram's input from
+"841" to "8" and left the rest; P2-76 names the opening sentence and two feature rows, not the diagram.
+**Done when:** the diagram says what the README's text says: a search runs over the problem list the extension keeps — asked of LeetCode
+once a day —, a picked problem is asked of LeetCode, and the starter is that of the language `leetcode.language` chooses, Python3 by default;
+INFRA-35's spec reads the input and the numbers off the diagram as it is then, or is changed with it; `npm run check` exits 0. Whether
+"Python3 Code" goes with P2-76 — a human's decision on the README's first lines — is said in the record.
+
+### [ ] INFRA-41 · A number of the search that the README states in a phrasing the readers do not know is read by nothing `S`
+**Why:** Found in the review of INFRA-35. Its four readers each know one phrasing — "300 ms", "at most 10 problems", "kept for N hours",
+"kept for N minutes" —, so a sentence that states one of them otherwise, "waits 0.3 s" or "lists 10 results", keeps the gate green. [read in
+that review, 2026-11-30, not run] a catch-all for `\d+ (ms|problems|hours|minutes)` over the README finds the nine places INFRA-35 reads and
+one more: "2-3 minutes" of "Why This Extension?", which is no code's.
+**Done when:** a spec in `src/test/unit/readme.test.ts` fails on a number with one of those units that none of INFRA-35's readers reads,
+naming the sentence and what to do — give it a reader that holds the code to it, or name it in the spec as no code's —; "2-3 minutes" is
+named so; seen red on a sentence "A search waits 0.3 s" added to the README and restored. A unit the catch-all does not list ("0.3 s") is
+then the next phrasing: the spec says so.
+
+### [ ] INFRA-40 · Three more numbers of the README are the code's, and the README's for none: 10000, 50 characters, ten minutes `S`
+**Why:** Found while doing INFRA-35, which listed every line of the README that states a number (`git grep -n -i -E
+"most|hours|minutes|[0-9][0-9][0-9][0-9]" -- README.md`). Three more are the code's, and no spec reads any of them from the README: the
+Troubleshooting row of `LeetCode says it lists` says "this version of the extension reads (10000)" — `PROBLEM_LIST_MAX`,
+`src/leetcodeCrawler.ts`; the project tree's line for `text/hints.ts` says "at most 50 characters each" — `ROW_WIDTH` behind `hintRows`,
+`src/text/hints.ts` (lane features' P1-10h says it again in a Usage section of its own); and "Automated Tests and CI" says a download that
+"has not finished after ten minutes fails the run" — `downloadDeadlineMs` of `src/test/vscodeDownload.ts` and `DOWNLOAD_DEADLINE` of the
+keybinding probe. Each is held to the code by a spec that states its number by hand, as the four of INFRA-35 were. Left out as no code's:
+"2-3 minutes" and "5 seconds".
+**Done when:** specs in `src/test/unit/readme.test.ts` read each and hold the code to it behaviourally — a list LeetCode counts at exactly
+the most is read whole, and one it counts above is refused at its first page; a hint longer than the width is wrapped and a shorter one is
+one row; a download that ends before the deadline resolves and one that does not rejects (`downloadVSCode`, on a download of the test's
+own) — each seen red on its number changed in the README alone and in the code alone. The third is written in words, "ten": the README
+writes the digits, or the reader has a table of the words.
+
 ### [ ] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
 **Why:** Found in the review of INFRA-34a. README's row for "841. Keys" says that VS Code hides a line of the fallback unless it matches what was
 typed: "4. Keys" and "7. Keys" show nothing. `src/test/unit/readme.test.ts` holds the row to those two inputs, named in the spec as the ones
@@ -3585,7 +3622,7 @@ INFRA-34a what VS Code shows of the fallback.
 **Blocked:** a human's decision — unblocked when a human has written here whether the fallback goes or stays.
 **Attempts:** 0 — nothing for the loop to try.
 
-### [ ] INFRA-35 · README's numbers of the search are the code's, and the README's for none: 10, 300 ms, 5 minutes, 24 hours `S`
+### [x] INFRA-35 · README's numbers of the search are the code's, and the README's for none: 10, 300 ms, 5 minutes, 24 hours `S`
 **Why:** Found while doing INFRA-7. README states four numbers of the search — "at most 10 problems" ("Search Examples"), "300 ms after you
 stop typing" ("Autocomplete is slow"), "kept for 5 minutes" (a fetched problem; "Fast & Cached") and "kept for 24 hours" (the list; three
 sections). Three are a spec's: the `10` the command asks for and the 300 ms (`src/test/suite/pickProblem.test.ts`), and the list's day at its
@@ -3599,6 +3636,56 @@ list younger than the README's hours and a problem younger than its minutes with
 on its number changed in the README alone and in the code alone. "About 42 requests" is left out: it follows LeetCode's `total`, which the
 README does not state. One more text of that kind: the "8, 80, 81..." of the diagram of "How It Works" is held by nothing — INFRA-7's spec
 reads the features row and Quick Start alone.
+**Done:** this commit — five specs in `src/test/unit/readme.test.ts`, a `describe` of their own, read the README's four numbers and hold the
+code to them. `numberStated(pattern)` reads a number from every place the README states it in the phrasing the pattern knows — one number, or
+the spec fails: none stated, or two places that disagree —: the delay at its one place, the limit at two (the features row, Search Examples),
+the list's hours at four, the problem's minutes at two, one across a line break. `pickProblem` runs on a list of the spec's own under fake
+timers (`typedFor`), `vscode` mocked as `src/test/unit/keybindingProbe.test.ts` mocks it: one millisecond short of the README's delay nothing
+is asked, at it what was typed is; the command asks the search for the README's limit, and with more problems matching than that, the list
+shows that many rows. A crawler under a faked `Date` serves a list one millisecond younger than the README's hours, and a problem one
+millisecond younger than its minutes, without a request, and asks again at each boundary. A fifth spec reads the diagram of "How It Works",
+`"8"` and `8, 80, 81...`, and holds its numbers to what the search lists first. Nothing under `src/` outside the specs changed: the README's
+numbers were the code's.
+Decision: the README states the list's duration in words as well — "a day old", "once a day", "the first search each day" —, and the hours
+spec holds them to 24 while the README says them. One way: the words are no number the code is asked for, and a README that stops saying
+"a day" fails nothing. The check stands after the requests, so that a number the code does not go by is reported as that first. Left out, as
+the Done when says: "about 42 requests". Left for INFRA-40: three numbers that are no search's — 10000, the hints' 50 characters, the
+download's ten minutes.
+[executed 2026-11-30, macOS arm64, vitest 5.1.2] Green when written: the code was the README's already. Red on each number changed in the
+README alone, one mutant at a time and each restored, the restore proved by an empty `git diff --stat` on the file. The delay made 400: `asked
+before the README's delay: expected [ { text: '8', limit: 10 } ] to deeply equal []`. The limit made 12 in both places: `what the command asked
+the crawler: expected [ { text: 's', limit: 10 } ] to deeply equal [ { text: 's', limit: 12 } ]`; in one place alone: `one number where the
+README states 10, 12: expected 2 to be 1`. The hours made 48 in all four: `requests for a list younger than the README says: expected "vi.fn()"
+to be called 1 times, but got 2 times`; made 12 in all four: `requests for a list as old as the README says: expected "vi.fn()" to be called 2
+times, but got 1 times`. The minutes made 15 in both: `requests for a problem younger than the README says: expected "vi.fn()" to be called 1
+times, but got 2 times`. The diagram's `81` made `82`: `expected [ '8', '80', '82' ] to deeply equal [ '8', '80', '81' ]`.
+Red on each changed in the code alone: `searchDelay` 400 in `src/pickProblem.ts` — `expected [] to deeply equal [ '8' ]`; the limit it asks
+for made 12 — `expected [ { text: 's', limit: 12 } ] to deeply equal [ { text: 's', limit: 10 } ]`; `PROBLEM_LIST_TTL` 12 hours — the hours
+spec's, and three of `src/test/unit/leetcodeCrawler.network.test.ts`, which state the day by hand; `CACHE_TTL` 15 minutes — `requests for a
+problem as old as the README says: expected "vi.fn()" to be called 2 times, but got 1 times`, this spec alone: the 5 minutes were pinned at no
+boundary before. The words check: red with the hours at 12 in the README's four places and in the code both, "a day" left — `hours, where the
+README also says "a day": expected 12 to be 24`.
+Run after the last change to the lines they redden: the limit's three mutants (its pattern became `/at most (\d+) problems/gi` after they had
+run once), the code's delay (the limit's spec has waited a minute of the fake clock since, so that it is red for the limit alone), and the last
+two above (the words check stood before the requests when the hours' 12 first ran). The other mutants ran before any of that, on lines none of
+it touched.
+`npm run check` exit 0 (28 files, 963 tests — 958 before this item); `npm run test:ext` exit 0 on 1.148.0 (120 passing, 1 pending, as before
+the change; the pending one in the run before it was `the focus leaving the list closes it`, which skips itself in a window without the
+desktop's focus); `npx vsce ls --no-dependencies` lists 27 project files, `README.md` among them, no spec and no file of the loop's — README is
+the only one of them this item changed. README's "Automated Tests and CI" names the numbers among what
+`readme.test.ts` reads; the Gotchas of CLAUDE.md say what is red from here on, for whoever takes P2-54.
+**Review (loop-reviewer): APPROVE, no must-fix; its two should-fix are taken.** (1) CLAUDE.md and the CHANGELOG said the four numbers were
+read from every place the README states them, and the words "a day" were read one way alone: both say "digits" now, and that "a day" is
+held to 24 hours while the README says it — a two-way check would be red on a README that merely stops saying it. (2) The record quoted
+the hours' 12 from a run in which the words check did not stand: it stands after the requests now, and that mutant and the words check's ran
+again on the final spec. Its follow-ups are INFRA-41 — a number in a phrasing the readers do not know — and INFRA-42, the diagram's text: the
+search asks LeetCode for nothing, and the starter is not always Python3's. Left as its nit: `SEARCH_LIMIT` of INFRA-7's specs is a third copy
+of the limit, by hand; those specs look at the first rows alone. The reviewer ran `npm test -- src/test/unit/readme.test.ts` and `npm run
+check` (green) and read the rest; the mutants are this record's runs.
+Size: 275 raw lines — BACKLOG.md 89 (this record and the three inbox items), the spec 167, CLAUDE.md 7, the CHANGELOG bullet 6, README 6: `S` was the estimate.
+Follow-ups: INFRA-40, INFRA-41, INFRA-42.
+**Not verified:** nothing ran on the floor: no file of the suite changed. "a day" is read by a pattern, so "half a day" — a right wording for
+12 hours — would be red. A wording of the minutes in words was not looked for.
 
 ### [ ] INFRA-36 · The messages the commands show themselves are checked one way alone: a new one without its README row fails nothing `S`
 **Why:** Found while doing INFRA-8, whose Done when names `new LeetCodeError(` alone. The Troubleshooting table has rows for messages no

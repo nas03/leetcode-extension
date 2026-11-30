@@ -314,6 +314,13 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   TypeScript compiler, the specs left out — must carry a piece of the table's first column, as its source types it, so a new
   `LeetCodeError` message, in any module, is red until the README has its row. A message that contains a piece of another row
   passes by that row. The messages `fetchAndInsert`, `problemFile` and the commands show themselves are checked one way alone.
+  The numbers of the search are held to the code each way (INFRA-35): the digits of the pause after a keystroke, of the most
+  problems listed, of how long a fetched problem is kept and of how long the problem list is are read from every place the
+  README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`
+  must do what they say, so a change to one of them in the code alone, or in the README alone, is red (P2-54 changes the
+  pause: README with it). In words the README is read for "a day" alone: while it says it of the list, the hours are 24. A
+  number in a phrasing the readers do not know — "0.3 s", "10 results" — is read by nothing (INFRA-41). A unit spec imports
+  `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

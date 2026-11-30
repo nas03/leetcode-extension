@@ -384,8 +384,10 @@ keybinding probe alike — instead of waiting for ever, and the archive it stage
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
 reads this README: it checks it against `package.json`, its error messages against the code (each way: every piece of a
 message the Troubleshooting table names occurs in the code, and every error of LeetCode's the code can raise has its row),
-the project structure above against the files under `src/`, the demo against the text the extension builds, and its search
-examples against what the search finds.
+the project structure above against the files under `src/`, the demo against the text the extension builds, its search
+examples against what the search finds, and the numbers it states for the search — the pause after a keystroke, how many
+problems are listed, how long a problem and the list are kept — against what the code does, each way: a number changed in
+this README alone, or in the code alone, fails it.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
