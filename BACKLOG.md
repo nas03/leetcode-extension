@@ -5349,6 +5349,7 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
 ### [ ] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
+**Decision (human, 2026-11-30):** pre-import like LeetCode: the runner puts LeetCode's usual names (collections' `deque`, `defaultdict`, `Counter`, `OrderedDict`; `heapq`, `bisect`, `math`, `itertools`, `functools`, `string`, `re`, and the like) in the solution's namespace before it runs, so a solution that passes on LeetCode runs here. Build it with P1-11e or right after.
 **Why:** Found by P1-11d's review. LeetCode runs a Python3 solution with much of the standard library imported already (`collections`, `heapq`, `bisect`,
 `math`, `itertools`, `functools`… — as remembered, not captured), so a solution copied from LeetCode often uses `deque` or `defaultdict` without an import.
 The script of P1-11d puts `typing`'s names and the two node classes in the module's namespace, nothing else: such a solution fails every example with a `NameError`.
