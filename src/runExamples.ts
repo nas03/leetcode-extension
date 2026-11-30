@@ -1,6 +1,6 @@
 // What "LeetCode: Run Examples" does (BACKLOG P1-11e), behind a seam: the examples of the problem at hand run on the active Python file. The problem is
-// found as the link commands find it (src/problemLink.ts): the slug in the `URL:` line of the file's docstring, else that of the problem the crawler last
-// resolved with. Its examples are asked for (`fetchExamples`), read into cases (`exampleCases`), and the runner's script (`runnerScript`) is written to a
+// the one the `URL:` line of the file's docstring names, and no other: a file without it is refused, never run against the problem fetched last (the
+// human's decision under BACKLOG P2-110). Its examples are asked for (`fetchExamples`), read into cases (`exampleCases`), and the runner's script (`runnerScript`) is written to a
 // folder of its own under the system's temporary folder — never into the user's project; the script's folder is first on `sys.path`, ahead of the user's —
 // and Python is started on it with a report file as its first argument. What the report says goes to an Output channel, with what the solution printed.
 // Every effect can be replaced through `deps`, so that a test reads what would have been written, started and shown.
@@ -15,8 +15,8 @@ import { problemSlug } from './text/hints';
 import { docstringUrl } from './text/python';
 import { runnerScript } from './text/runnerScript';
 
-/** What the function needs of the crawler: the examples of a problem, and the problem `fetchProblem` last resolved with. */
-export type ExamplesCrawler = Pick<LeetCodeCrawler, 'fetchExamples' | 'lastFetchedProblem'>;
+/** What the function needs of the crawler: the examples of a problem. */
+export type ExamplesCrawler = Pick<LeetCodeCrawler, 'fetchExamples'>;
 
 /** What it reads of an editor: its document — the language, the text, where the file is, and whether it must be saved first. */
 export type RunEditor = { document: Pick<vscode.TextDocument, 'getText' | 'languageId' | 'fileName' | 'uri' | 'isUntitled' | 'isDirty' | 'save'> };
@@ -68,7 +68,7 @@ const PRINTED_LIMIT = 100_000;
 const noEditorMessage = 'Run Examples needs a Python file open in the editor: open the file of your solution and run it again.';
 const notPythonMessage = 'Run Examples runs Python alone: the active file is not a Python file.';
 const unsavedMessage = 'Run Examples runs a file on disk: save the active file to a folder on this machine first.';
-const noProblemMessage = 'No problem found to run the examples of. The active file does not start with a problem\'s docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.';
+const noProblemMessage = 'No LeetCode problem found in the active file: it does not start with a problem\'s docstring whose URL line names a LeetCode problem. Fetch the problem into the file first.';
 
 /** Why the examples of a problem cannot be run, by the reason `exampleCases` gave. Debug Examples (src/debugExamples.ts) says the same. */
 export const REFUSALS: Readonly<Record<Refusal, string>> = {
@@ -188,7 +188,7 @@ function printed(output: RunOutput, heading: string | undefined, text: string): 
 
 /**
  * What "LeetCode: Run Examples" does with `crawler`. With no active editor, a file that is not Python, or one never saved, a message says so and nothing
- * else runs; a file with changes is saved first. The problem is the one at hand (the file's `URL:` line, else the last fetch); with none, that is reported.
+ * else runs; a file with changes is saved first. The problem is the one the file's `URL:` line names (P2-110); with none, that is reported.
  * Its examples are asked for under a progress indicator — a failed request is reported as `Error: …` —, and a problem whose examples cannot be run is
  * reported with the reason. Else the script is written to a folder of its own under `folder()`, Python is started on it, and the Output channel is
  * cleared, written and shown: the report of each example, what the solution printed, or why Python did not report — it could not be started, it was
@@ -212,7 +212,7 @@ export async function runExamples(crawler: ExamplesCrawler, deps: RunExamplesDep
     showErrorMessage(unsavedMessage);
     return 'unsaved';
   }
-  const slug = problemSlug(docstringUrl(document.getText())) ?? problemSlug(crawler.lastFetchedProblem()?.url);
+  const slug = problemSlug(docstringUrl(document.getText()));
   if (slug === undefined) {
     showErrorMessage(noProblemMessage);
     return 'no-problem';

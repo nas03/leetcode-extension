@@ -38,9 +38,11 @@ function byNumber(a: ListedProblem, b: ListedProblem): number {
  * matches: a number that matches nothing then does not hide the problems the title names (README, "Search Examples").
  * A leading `e:`, `m:` or `h:` narrows every one of these forms to the problems LeetCode gives that difficulty, whatever
  * the case it sends it in, and names every one of them when nothing follows it (BACKLOG P1-3).
+ * The matches whose slug is among `first` — the favourites (BACKLOG P2-120) — come before the others, each part lowest number
+ * first, and before the limit is applied: a favourite that matches is listed even when ten other matches have lower numbers.
  * A query that is empty matches nothing. `problems` is left as it is.
  */
-export function searchProblemList(problems: readonly ListedProblem[], query: string, limit: number): ListedProblem[] {
+export function searchProblemList(problems: readonly ListedProblem[], query: string, limit: number, first: ReadonlySet<string> = new Set()): ListedProblem[] {
   const { difficulty, numberPrefix, searchQuery } = parseSearchQuery(query);
   // The problems LeetCode gives the difficulty a prefix names — whatever the case it sends it in —, and none for a query without
   // the prefix
@@ -71,5 +73,7 @@ export function searchProblemList(problems: readonly ListedProblem[], query: str
 
   // `filter` gives an array of its own, so the list given is not sorted. A negative limit would make `slice` count
   // from the end, so it counts as 0
-  return matches.sort(byNumber).slice(0, Math.max(0, limit));
+  const sorted = matches.sort(byNumber);
+  const ordered = [...sorted.filter(problem => first.has(problem.titleSlug)), ...sorted.filter(problem => !first.has(problem.titleSlug))];
+  return ordered.slice(0, Math.max(0, limit));
 }

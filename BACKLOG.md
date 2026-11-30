@@ -3779,18 +3779,37 @@ gone by) is still retried at once, twice: the 5–10 s floor holds only when no 
 **Done when:** a human has captured a real 429 (headers, how long it lasts); the waits follow it — the other date forms and a
 503's header, if they occur — each with a spec on fake timers.
 
-### [ ] P2-120 · A favourite outside a search's ten rows is never listed first `S`
+### [x] P2-120 · A favourite outside a search's ten rows is never listed first `S`
 **Decision (human, 2026-11-30):** a favourite that matches the typed search is listed first even when it is outside the search's 10 rows.
 **Why:** Found in the review of P1-6. `favouritesFirst` reorders the rows `searchProblems` returned, at most 10: a starred problem that
 matches but is the 11th match is not listed at all. README says so. Whether "listed first" should lift starred matches before the
 limit (in `searchProblemList`) is a product decision.
 **Done when:** a human decided; if lifted, a unit spec in `search/local.test.ts` with a favourite past the tenth match.
+**Done:** this commit — as the human decided: `searchProblemList(problems, query, limit, first)` (`src/search/local.ts`) lists the matches whose slug is in
+`first` before the others, each part lowest number first, and only then cuts at the limit; `searchProblems(query, limit, first?)` forwards it; the list
+(`src/pickProblem.ts`) reads the favourites once per search and hands both the search and `favouritesFirst` the same ones (by the review: a star clicked
+during the search no longer makes the two disagree). A favourite that does not match is never added; with more than 10 favourites matching, the 10 lowest
+numbers. Specs: 4 in `search/local.test.ts` (a favourite past the tenth match of a shuffled list, several favourites, none that match or none at all, the
+limit and a number alone), 1 in `leetcodeCrawler.network.test.ts`, 1 suite spec in `pickProblem.test.ts` (`crawlerOver` forwards `first`; the focus
+helpers of INFRA-43 untouched). [executed] Red by 3 mutants, each restored: the favourites ordered after the cut → 3 red; the crawler dropping `first` → 1;
+the list passing no favourites → the suite spec. README's Favourites bullet and CHANGELOG's unreleased entry follow. `npm run check` exit 0 (1637/1637);
+`npm run test:ext` on 1.148.0: 201 passing, 1 pending (the skipped Show Hints spec), exit 0.
+**Review (loop-reviewer): APPROVE.** Should-fix, taken: the README's wording past 10 matching favourites; the new describe moved off the P1-3 comment;
+this record. Follow-up taken: one read of the favourites. Left: README's search sections say "lowest number first" without naming the favourites (as
+since P1-6). (2026-11-30)
 
-### [ ] P2-121 · Favourites on every machine (Settings Sync) `S`
+### [x] P2-121 · Favourites on every machine (Settings Sync) `S`
 **Decision (human, 2026-11-30):** favourites sync across machines: `context.globalState.setKeysForSync(['leetcode.favourites'])` (VS Code Settings Sync); README says so.
 **Why:** Found in the review of P1-6. The favourites are kept in `globalState`, which Settings Sync leaves out unless
 `globalState.setKeysForSync(['leetcode.favourites'])` is called in `activate`. Whether to sync them is a product decision.
 **Done when:** a human decided; if synced, `activate` calls it and a suite spec reads the key back.
+**Done:** this commit — as the human decided: `syncFavourites(store)` in `src/favourites.ts` (pure: a `SyncedStore` is what `globalState` offers) calls
+`setKeysForSync(['leetcode.favourites'])` — that key alone: the problem list kept in `globalState` stays on each machine —, and `activate` calls
+`syncFavourites(context.globalState)` after `useFavourites`. VS Code gives no way to read the synced keys back, so: a unit spec with a fake store holds the
+key, one pins the statement in `activate`, and a suite spec finds `setKeysForSync` on the activation's own `globalState` and calls it — on 1.148.0 and on the
+1.74.0 floor. [executed] Red by 2 mutants (no key; no call in `activate`), restored. README's Favourites section and CHANGELOG's unreleased entry say so.
+`npm run check` exit 0 (1639/1639); `npm run test:ext` on 1.148.0: 202 passing, 1 pending, exit 0; `npm run test:ext:floor` on 1.74.0: the same, exit 0.
+**Not verified:** a sync between two machines (needs a human signed in to Settings Sync). (2026-11-30)
 
 ### [ ] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
 **Why:** Found in the review of P1-6. The empty-input view lists the favourites as they were kept; a title LeetCode renamed or a
@@ -5674,13 +5693,20 @@ exist only on Python 3.9 and 3.10 or later. **Needs a human:** LeetCode's prelud
 **Done when:** the prelude follows the source, cited in a comment; `sortedcontainers` put in when it is installed (a guarded import, no runtime dependency of
 the extension) and, when it is not, a `NameError` for one of its names says so in the report; specs pin both.
 
-### [ ] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
+### [x] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
 **Decision (human, 2026-11-30):** refuse: with no LeetCode docstring in the file, Run Examples says that no LeetCode problem was found in the file, and never falls back on the last fetched problem.
 **Why:** Found by P1-11e's review. The command finds the problem as the link commands do: the `URL:` line of the file's docstring, else the problem the crawler
 last resolved with. For a link that is harmless; for Run Examples, a Python file without the header (`leetcode.showHeader` off, or a file written by hand) is run
 against the examples of whatever problem was fetched last — an unrelated solution then fails every example, or raises (`TypeError` on its parameters). The first
 line of the Output channel names the slug, so it can be told, but nothing stops it. **Needs a human:** keep the fallback, drop it (a message instead), or ask.
 **Done when:** decided; the behaviour and a suite spec follow the decision (`src/test/suite/runExamples.test.ts`, "the problem: …").
+**Done:** this commit — as the human decided: `runExamples` takes the slug of the file's `URL:` line alone; `ExamplesCrawler` is `fetchExamples` alone.
+A file without it: `No LeetCode problem found in the active file: it does not start with a problem's docstring whose URL line names a LeetCode problem.
+Fetch the problem into the file first.` — the text of Debug Examples (P1-12a), which took the decision first. Specs changed on purpose: "no problem named by the
+file" now runs with and without a problem fetched before (both refused, LeetCode not asked); "the problem: the file's URL line alone, whatever was fetched
+last" asks `two-sum` alone. [executed] The fallback put back → that spec red, restored (`git diff --no-index`, empty). README (the bullet, the Troubleshooting
+row), `readme.test.ts`'s piece, CHANGELOG's unreleased "Added" entry and CLAUDE.md follow. `npm run check` exit 0 (1631/1631); `npm run test:ext` on
+1.148.0: 201 passing, exit 0. Show Hints and the link commands keep their fallback (not part of the decision). (2026-11-30)
 
 ### [x] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
 **Decision (human, 2026-11-30):** pre-import like LeetCode: the runner puts LeetCode's usual names (collections' `deque`, `defaultdict`, `Counter`, `OrderedDict`; `heapq`, `bisect`, `math`, `itertools`, `functools`, `string`, `re`, and the like) in the solution's namespace before it runs, so a solution that passes on LeetCode runs here. Build it with P1-11e or right after.
