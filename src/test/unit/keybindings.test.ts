@@ -37,6 +37,8 @@ const WHEN: Record<string, string | undefined> = {
   'leetcode.showHints': '!terminalFocus',
   // It runs the file of the focused editor (P1-11f)
   'leetcode.runExamples': 'editorTextFocus',
+  // It debugs the file of the focused editor, as Run Examples runs it (P1-12b)
+  'leetcode.debugExamples': 'editorTextFocus',
 };
 
 describe('package.json keybindings (P1-13a)', () => {

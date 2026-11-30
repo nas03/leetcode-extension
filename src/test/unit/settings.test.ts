@@ -358,6 +358,26 @@ describe('the command LeetCode: Run Examples', () => {
   });
 });
 
+// BACKLOG P1-12b. The command that debugs a problem's examples on the active Python file. It runs inside VS Code
+// (src/test/suite/debugExamples.test.ts), as src/debugExamples.ts imports `vscode`: a unit spec holds the contribution, the registration
+// with the one crawler, its disposal of the last session's folder, and the chord.
+describe('the command LeetCode: Debug Examples', () => {
+  it('package.json contributes under the id src/debugExamples.ts registers, which the extension registers with its one crawler', () => {
+    expect(manifest.contributes.commands.find(entry => `${entry.category}: ${entry.title}` === 'LeetCode: Debug Examples')).toEqual({ command: 'leetcode.debugExamples', title: 'Debug Examples', category: 'LeetCode' });
+    // Disposed with the extension, the folder of the last session too: the registration hands both to `Disposable.from`
+    expect(read('src/debugExamples.ts')).toMatch(/^ {2}return vscode\.Disposable\.from\(vscode\.commands\.registerCommand\('leetcode\.debugExamples', \(\) => debugExamplesCommand\(crawler\)\), folder\);$/m);
+    expect(read('src/debugExamples.ts')).toMatch(/^ {2}const folder = \{ dispose: removeDebugFolderNow \};$/m);
+    expect(read('src/extension.ts')).toMatch(/^ {4}context\.subscriptions\.push\(registerDebugExamples\(crawler\)\);$/m);
+  });
+
+  // G for debuG (D is the daily problem's), under the prefix every chord shares. It debugs the file of the focused editor, as Run Examples runs it
+  it('contributes the chord Option+Cmd+J Cmd+G / Ctrl+Alt+J Ctrl+G in a focused editor, and no other', () => {
+    expect(manifest.contributes.keybindings?.filter(binding => binding.command === 'leetcode.debugExamples')).toEqual([
+      { command: 'leetcode.debugExamples', key: 'ctrl+alt+j ctrl+g', mac: 'alt+cmd+j cmd+g', when: 'editorTextFocus' },
+    ]);
+  });
+});
+
 // BACKLOG P1-8b. The status-bar item that runs LeetCode: Fetch Problem. Its text, tooltip and command are read from the item
 // itself inside VS Code (src/test/suite/extension.test.ts), as src/statusBar.ts imports `vscode`. What a unit spec can hold is
 // that `activate` makes it and hands it to the extension's subscriptions, so that it is disposed with the extension — a
