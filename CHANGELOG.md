@@ -5,6 +5,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Added
+- **Cancel on `LeetCode: Refresh Problem List`**: its progress notification has a Cancel button, which stops the download of the
+  problem list — no page more is asked for, nothing of it is kept, the list kept before stays — and shows no message. A search
+  waiting for the same download still gets the list.
+- **A cap of 2 minutes on the download of the problem list**: all its pages and their retries together, by a search or by
+  `LeetCode: Refresh Problem List`. Past it the download ends with `The problem list could not be downloaded in time` and keeps
+  nothing; before, a LeetCode answering each page just inside its deadline kept the wait going for about ten minutes.
 - **Favourites**: every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star. Click it
   to keep the problem as a favourite, again to drop it. The favourites are listed before anything is typed, in the order they
   were starred, and come first among the problems a search finds. They are kept in VS Code's storage for the extension, from
@@ -365,6 +371,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   an answer as an error when an entry does not say whether the problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 
 ### Changed
+- **An HTTP 429 without `Retry-After` waits longer**: five to ten seconds (jittered) before each of the two retries, instead of
+  the half second to two seconds of the other retried failures, which keep that wait. At worst 20 seconds of waiting before the
+  message `LeetCode is rate-limiting requests`.
+- **The extension ships as one script.** esbuild bundles it, `axios` included, into `out/extension.js`: the package holds
+  that file, the manifest, README, CHANGELOG, LICENSE and the icon — 8 files and 187 KB, where it held 383 files and 870 KB,
+  of them 347 under `node_modules`. VS Code loads one file at start-up instead of 215 scripts. No change to what the commands do.
 - **Every command is in the category `LeetCode`**, so the Command Palette lists them together, each as `LeetCode: <title>`.
   `Fetch LeetCode Problem` is now `LeetCode: Fetch Problem`; the other commands keep the names they had. A keybinding of your
   own names the command by its id, `leetcode.fetchProblem`, which did not change.

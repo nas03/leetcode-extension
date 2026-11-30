@@ -11,8 +11,13 @@ src/**
 tsconfig*.json
 **/*.map
 **/*.ts
-!out/*.js
+# The package holds one script: the bundle esbuild writes over tsc's out/extension.js (`npm run bundle`, P2-1), with
+# axios inside it. The rest of out/ (what tsc compiled, the tests) and node_modules stay out; package.json's
+# "vsce": { "dependencies": false } keeps vsce from adding the runtime dependencies on its own.
+out/**
+!out/extension.js
 out/test/**
+node_modules/**
 node_modules/@types/**
 node_modules/@vscode/**
 node_modules/typescript/**
@@ -22,8 +27,6 @@ bun.lock
 package-lock.json
 
 # Development-only: autonomous-loop tooling, docs and test/lint configs never ship.
-# `!out/**/*.js` would re-include everything under out/, so only `out/*.js` is un-ignored
-# and the compiled tests (`out/test/**`) stay excluded.
 CLAUDE.md
 BACKLOG.md
 HANDOFF.md

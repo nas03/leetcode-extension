@@ -24,4 +24,13 @@ describe('the command LeetCode: Refresh Problem List', () => {
     expect(read('src/refreshList.ts')).toContain(`registerCommand('${command?.command}', `);
     expect(read('src/extension.ts')).toMatch(/^ {4}context\.subscriptions\.push\(registerRefreshProblemList\(crawler\)\);$/m);
   });
+
+  // BACKLOG P2-98: VS Code shows a Cancel button on a progress notification only when it is asked for one, which no
+  // suite spec can see — the suite hands the command a progress of its own
+  it('shows its progress with a Cancel button, whose token it hands to the crawler', () => {
+    const source = read('src/refreshList.ts');
+
+    expect(source).toContain(`title: 'Refreshing the problem list...', cancellable: true }, task)`);
+    expect(source).toMatch(/^ {6}const problems = await crawler\.refreshProblemList\(token\);$/m);
+  });
 });
