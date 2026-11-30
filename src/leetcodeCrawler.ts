@@ -1,4 +1,4 @@
-import { axiosTransport, CodeSnippet, DailyChallengeData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, CodeSnippet, DailyChallengeData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
 import { PYTHON } from './text/languages';
@@ -674,6 +674,37 @@ export class LeetCodeCrawler {
         return problems;
       }
     }
+  }
+
+  /**
+   * Fetch the hints of a problem from LeetCode, in a request of their own that asks for `hints` alone (BACKLOG P1-10e): a
+   * hint is a spoiler, and a field LeetCode may not serve then fails this request alone. Resolves with LeetCode's hints, in
+   * its order — an empty list for a problem it lists no hints for. Nothing is kept: every call asks LeetCode, and the
+   * problem `lastFetchedProblem()` hands out is left as it was.
+   * @param titleSlug LeetCode's own slug of the problem
+   * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an
+   *   answer whose `hints` is not a list of strings (blocked) and an answer without the problem (not-found)
+   */
+  async fetchHints(titleSlug: string): Promise<string[]> {
+    const query = `
+      query questionHints($titleSlug: String!) {
+        question(titleSlug: $titleSlug) {
+          hints
+        }
+      }
+    `;
+
+    const data = await this.request<HintsData>(query, { titleSlug });
+    const question: unknown = data.question;
+    if (question === null) {
+      throw new LeetCodeError('not-found', `LeetCode has no problem "${titleSlug}". It may have been removed or renamed.`);
+    }
+    // Read as unknown: only `T` of the request says what the answer is. Reading on would crash, or show a hint that is not text
+    const hints: unknown = typeof question === 'object' ? (question as { hints?: unknown }).hints : undefined;
+    if (!Array.isArray(hints) || !hints.every(hint => typeof hint === 'string')) {
+      throw new LeetCodeError('blocked', `LeetCode's answer about the hints of "${titleSlug}" has an unexpected shape — the extension may need an update.`);
+    }
+    return hints;
   }
 }
 
