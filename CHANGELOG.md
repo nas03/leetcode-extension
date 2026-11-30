@@ -105,6 +105,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/text/hints.ts`: `hintRows`, the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —; `hintList`, the rows of the
   hints shown so far, the newest on top; and `problemSlug`, the slug in the address of a problem's page. `LeetCode: Show Hints` is built
   on them (see "Added").
+- Added `src/text/literal.ts`: `parseLiteral(text)` reads the value of an example as LeetCode writes it — `[2,7,11,15]`, `"abcabcbb"`, `null`, `[1,null,2,3]`,
+  a list among lists — and `pythonLiteral(literal)` writes the same value as Python writes it. It is the first slice of `LeetCode: Run Examples`
+  (BACKLOG P1-11a), and nothing uses it yet. No change to the extension's behaviour.
 - Added `src/showHints.ts`: `showHints(crawler, deps)`, what "LeetCode: Show Hints" does behind a seam — the problem found as the two link
   commands find it, its hints asked for under a progress indicator, and a list that reveals them one at a time, the newest on top —, and
   `showHintsCommand`, what the command runs: the same, with a rejection reported as `Error: ` with the cause (see "Added").

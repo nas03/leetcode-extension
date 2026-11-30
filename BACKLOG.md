@@ -2711,16 +2711,181 @@ Size: raw 306 (263 added + 43 removed) — code 50 (42 + 8: `src/showHints.ts` 3
 `src/test/unit/readme.test.ts` 41 + 3, `src/test/suite/showHints.test.ts` 42 + 2), README.md 24 + 3, CHANGELOG.md 15 + 7, CLAUDE.md 14 + 7, and this file 60 + 11: the checkbox, this record,
 P2-70 and P2-82. `S` is the label the split gave: the code is under the ~100 CLAUDE.md gives an `S`, and the specs and the docs are past it.
 
-### [ ] P1-11 · Run examples locally (test runner) `M`
-**Why:** Users want to check a solution against the examples without leaving VS Code.
-The API's `exampleTestcases` (newline-separated inputs) and `metaData` (method name, param names/types) give inputs;
-expected outputs come from the content's `Output:` lines.
-**Done when:** command `LeetCode: Run Examples` (Python first) builds a temporary runner that imports the current file,
-instantiates `Solution`, calls the method from `metaData` with each example's parsed inputs, compares with the expected
-output, and prints PASS/FAIL with got/expected to an Output channel. Parsing of inputs/outputs (`[1,2]`, strings,
-`null`, nested lists) is a pure tested module; `ListNode`/`TreeNode` conversion helpers included and tested.
-The runner script is generated to `os.tmpdir()`, never written into the user's project. Python binary from the
-`python.defaultInterpreterPath` setting or `python3`. Needs P1-1 metadata plumbing only for Python.
+<!-- P1-11 was split in place on 2026-11-30 into ordered slices: 11a (the value of an example as LeetCode writes it, pure), 11b (the crawler's request for a -->
+<!-- problem's examples), 11c (each example as the runner takes it, pure), 11d (the script of the runner, pure), 11e (the function behind the command, on a seam) -->
+<!-- and 11f (the command and the docs). On paper as one item: a command, the process it starts, two pure modules and the docs, past 300 changed lines and eight files. -->
+<!-- The former item, `M`: -->
+<!-- **Why:** Users want to check a solution against the examples without leaving VS Code. -->
+<!-- The API's `exampleTestcases` (newline-separated inputs) and `metaData` (method name, param names/types) give inputs; -->
+<!-- expected outputs come from the content's `Output:` lines. -->
+<!-- **Done when:** command `LeetCode: Run Examples` (Python first) builds a temporary runner that imports the current file, -->
+<!-- instantiates `Solution`, calls the method from `metaData` with each example's parsed inputs, compares with the expected -->
+<!-- output, and prints PASS/FAIL with got/expected to an Output channel. Parsing of inputs/outputs (`[1,2]`, strings, -->
+<!-- `null`, nested lists) is a pure tested module; `ListNode`/`TreeNode` conversion helpers included and tested. -->
+<!-- The runner script is generated to `os.tmpdir()`, never written into the user's project. Python binary from the -->
+<!-- `python.defaultInterpreterPath` setting or `python3`. Needs P1-1 metadata plumbing only for Python. -->
+<!-- What no slice can verify here: no capture under src/test/unit/responses/ holds `exampleTestcases` or `metaData` (2026-11-30), and the loop has no Python to run -->
+<!-- what 11d writes. A human's, both (P2-87). -->
+
+### [x] P1-11a · The value of an example as LeetCode writes it, parsed and written as Python writes it `M`
+**Why:** First slice of the former P1-11. A runner can call a solution on an example only when the example's arguments and its expected output are values. LeetCode
+states each as a text — `[2,7,11,15]`, `"abcabcbb"`, `null`, `[1,null,2,3]`, `[["5","3","."],["6",".","."]]` — in a syntax Python reads as it is, but for `null`,
+`true` and `false`, the escapes of a string and the digits of a number. Reading it into a tree and writing it back as Python's text is pure, and every slice after
+this one builds on it: so it comes first, with nothing of the command.
+**Done when:**
+- `src/text/literal.ts`, pure (no I/O, no `vscode`): `parseLiteral(text)` reads the whole of `text` as one value — `null`, `true` or `false`; a number, kept by the
+  text LeetCode wrote it in; a string in double quotes, its escapes read as JSON reads them; a list of values between `[` and `]`, nested — at most 16 lists deep —,
+  a comma between two, spaces, tabs and line breaks around them — into a `Literal`, or `undefined` for anything else: nothing, a second value or text after the one,
+  a trailing or a missing comma, an integer with a leading zero, a string in single quotes, an escape JSON does not have, a list nested deeper.
+- `pythonLiteral(literal)` writes the same value as Python reads it: `None`, `True`, `False`; a number by its text; a string in double quotes, escaped as Python
+  escapes it — `\"`, `\\`, `\n`, `\t`, `\r`, `\b`, `\f`, a control character below a space by the four digits of its code, every other character as it is —; a list
+  as `[a, b]`.
+- Specs in `src/test/unit/text/literal.test.ts` state each form, each escape and each refusal; the values are LeetCode's where a capture under
+  `src/test/unit/responses/` states one, and else as remembered (P2-87).
+- Nothing uses the two yet (P1-11c). README's project structure lists the file; CHANGELOG "Development"; `npm run check`, `npm run test:ext` and
+  `npm run test:ext:floor` exit 0; `npx vsce ls --no-dependencies` lists `out/text/literal.js` and no test file.
+**Notes:** Decisions: a number is kept by its text because the solution is handed a float for `2.00000` and an integer for `2` (`x ** n` gives `1024.0` and
+`1024`), and because JavaScript loses the digits of an integer past 2^53. An integer with a leading zero is refused: Python refuses `01`, and `00`, which it takes, is
+refused as well, as `valueEnd` of `src/text/runnable.ts` refuses both. A string is written by `JSON.stringify`: every escape it writes is one Python reads to the same
+character, and only a line break cannot stand in a Python literal [read from Python's reference; not run]. The whitespace is JSON's four characters: a no-break space
+is none (`&nbsp;` is a space once the description is text, `htmlToText`). A string in single quotes is refused because the quotes are not LeetCode's: the description of
+Two Sum, as captured, states each example in paragraphs, its values in code spans, and `htmlToText` sets a code span in single quotes — `Output: '[0,1]'` —, which
+P1-11c takes off before it parses.
+
+**Done:** this commit — `src/text/literal.ts`, with `Literal`, `parseLiteral(text)` and `pythonLiteral(literal)`, pure, as the Done when says (2026-11-30).
+`parseLiteral` reads one value with a cursor and three sticky patterns — a word, `NUMBER`, `STRING` — and a list by recursion on itself; the whole of the text must be
+the value, the whitespace around it apart. `pythonLiteral` writes `None`, `True` or `False`, the number's text, `JSON.stringify` of the string, and a list as `[a, b]`.
+Decisions: (1) A string in single quotes is no literal: the quotes are `htmlToText`'s mark of a code span, seen in the description of Two Sum as captured, and not a
+syntax of LeetCode's. (2) Of the whitespace, JSON's four characters alone: a no-break space is refused. (3) A list nested more than 16 deep is no literal: the reader
+recurses on every level, and a deeper text would throw where the function promises `undefined`. (4) The reader of `src/text/runnable.ts` (`readInput`, `valueEnd`) is
+left as it is: it reads the pieces `name = value` of an `Input:` line and admits any escape, so the two differ on `\/` (P2-62, its Notes); whether to join them is not
+decided here. (5) The spec reads nine captured descriptions at every run, through a helper of its own: reading an `Output:` line is P1-11c's `exampleOutputs`, to
+which the helper gives way.
+Specs: 96 in `src/test/unit/text/literal.test.ts`. Of `parseLiteral`: 14 forms of one value; a number kept by its text, with the two claims about JavaScript asserted
+beside it; lists, nested and empty; a list nested 16 deep and not 17; whitespace; 7 rows of escapes and 2 of their boundaries — a surrogate pair, an escaped backslash
+before a `u` —, the shape of each fixture asserted; the `Output:` value of each of the 7 captured descriptions that state one (19 values, read from `live-*.json` at
+every run), each one literal once the quotes of a code span are off, and the output the 2 captured design problems state under a line `Output` (2 values, the floats
+`1.5` and `2.0` among them); 38 refusals. Of `pythonLiteral`: 9 values; 5 strings by what they hold; 7 from LeetCode's text to
+Python's; a string escape for escape. [executed] Red first on a missing module (`Cannot find module '../../../text/literal'`). The first run after the module was
+written failed 4: its string pattern lacked the escaped backslash (3 specs), and one expected text of the spec was mistyped; the next failed 1, a fixture of the spec
+with one backslash too many. Red by 20 mutants of the module, each reverted (`git diff --stat` empty for it after each): a number of any digits → 4 (the three integers
+with a leading zero, and `[1, 007]`); any escape in a string → 4 (the four strings with an escape JSON does not have); the end of the text not required → 12 (the 7 rows
+of text after a value or of a second one, and `01`, `00`, `-01`, `1]` and `[1]]`, which this rule alone refuses); no whitespace skipped → 3; every whitespace of
+JavaScript → 1 (the no-break space); the comma check deleted → 1 (`[1, 007]` alone: `[1 2]` was still refused, by the character the mutant skipped); commas optional →
+2 (`[1 2]`, `[1, 007]`); a trailing comma accepted → 1; the whitespace after a value of a list not skipped → 1; the empty list not read → 3; a number read as
+JavaScript's → 4 (the `2.0` of a design problem's output among them); written as JavaScript's → 2; `null` for `None` → 4 (three lists with a null in them, and the value
+alone); both booleans `True` → 1; `false` read as `true` → 1; a string written unescaped → 4 (the delete character, written as it is either way, is not among them);
+a list joined without the space → 6 (the two lists of the values table, and four of the seven rows from LeetCode's text); the escape of the slash not read → 2; an
+escape by a character's code not read → 3; no limit on the depth → 1. Predicted 3 and 7 where 4 and 12 came: two lists held a null uncounted, and five rows are refused by two rules.
+`npm run check` exit 0 (1056/1056; 960 before). `npm run test:ext` on VS Code 1.148.0: 123 passing, exit 0; `npm run test:ext:floor` on 1.74.0: 123 passing, exit 0.
+The module reaches no extension-host code: both runs show the 123 of before the change. `npx vsce ls --no-dependencies`: `out/text/literal.js` is listed, and no test
+file. All of it again after the review's findings were taken.
+**Not verified:** nothing of this ran in a Python [the loop has none]: that every escape `JSON.stringify` writes is read to the same character, and that a line break
+alone cannot stand in a Python literal, is read from Python's reference. That LeetCode writes a string in double quotes with the escapes of JSON is read from the
+`Output:` lines of its captured descriptions (21 values, strings and floats among them) and, for `exampleTestcases`, from its editor as remembered: no capture holds
+that field, and none states a boolean or an escape (P2-87). That LeetCode's literals nest no more than three deep: remembered.
+**Review (loop-reviewer): APPROVE WITH FIXES, no must-fix; its four should-fix findings are taken, and so is one of its four follow-ups.** Should-fix, each a false claim
+in this file or in the comments of the spec, measured by the review: (1) "a table": Two Sum's description states its examples in paragraphs with code spans, the two
+design problems a code block whose line `Output` has no colon, and one capture alone holds a `<table>`; the Notes of P1-11c and the spec say the three shapes now.
+(2) "none states … a float": Find Median from Data Stream states `[null, null, null, 1.5, null, 2.0]`; two rows read it and LRU Cache's output. (3) No size line, and
+an `S` for 380 lines of code and spec: the line is below, and the label is `M` now. (4) "An integer with a leading zero, which Python refuses": Python takes `00`; the
+refusal stands, by the Done when and as `valueEnd` refuses it, and three places say so. Taken, a follow-up: the delete character is written as it is, so the Done when
+says "below a space", with a row; and P2-87 names a line separator, a lone surrogate and that character for Python to read. Not taken: that the mutant of a list's
+joining gave 5 — the run listed six titles, the reviewer traced five. The five mutants whose rows these fixes touched were run again, on the spec as committed: 4, 4, 4, 3 and
+1 — the whitespace is 3 now, by the two design problems' outputs, a space after each of their commas. The reviewer ran `npm run check` (1053/1053, before these fixes) and
+the spec (93/93), and traced nineteen mutants to the counts above.
+Size: raw 612 (602 added + 10 removed) — code 138 (`src/text/literal.ts`), specs 262 (`src/test/unit/text/literal.test.ts`), README.md 1, CHANGELOG.md 3,
+CLAUDE.md 3, and this file 195 + 10: the former P1-11 split into six slices, this record, P2-87, P2-88 and the Notes of P2-62. Past the ~400 of rule 8, by half
+again, and past the ~300 CLAUDE.md gives an `M` once this file is counted with the code and the specs; committed whole, as the records of P1-10b, P1-5b and P1-10g
+were. Not split once built: the six texts of the split are what the next five iterations start from, and a spec that came out would take its claim with it.
+
+### [ ] P1-11b · The crawler asks for a problem's examples: `fetchExamples(slug)` `S`
+**Why:** Second slice. The examples are LeetCode's to give when the command runs: by default the docstring holds none (`leetcode.keepExamples` is off), and a file
+opened after a restart names its problem by its `URL:` line alone.
+**Done when:**
+- `LeetCodeCrawler.fetchExamples(titleSlug)` asks in a request of its own — `question(titleSlug: $titleSlug) { content exampleTestcases metaData }` — and resolves
+  with `{ description, testcases, metaData }`: `description` is `content` as `htmlToText` writes it with its examples kept, `testcases` is `exampleTestcases`, and
+  `metaData` is LeetCode's text, unread here (P1-11c reads it). `question: null` rejects with `not-found`, a null `content` with `paid-only`, anything else of
+  another shape with `blocked`. Nothing is cached, and `lastFetchedProblem()` is left as it was: as `fetchHints` does (P1-10e).
+- Specs with the injected transport: the three fields in the query, and none of them in the problem query; what is resolved with; each refusal. `src/leetcodeApi.ts`
+  has the answer's type. The README rows of the new messages are P1-11f's.
+- `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0. Nothing calls it yet (P1-11e).
+**Notes:** A request of its own, not two fields of `fetchProblem`'s query: every captured answer under `src/test/unit/responses/` and every fixture written by hand
+answers the query as it is, so two fields it required would make each an answer of an unexpected shape — in lane core's specs too —, and a field LeetCode does not
+serve fails this request alone (the reason P1-10a gave for asking for `topicTags` on its own). Not captured (P2-87), and written from memory of LeetCode's schema and
+editor: `exampleTestcases` is a list of strings, one per argument, those of an example following the last's; `metaData` is the text of a JSON object —
+`{"name":"twoSum","params":[{"name":"nums","type":"List<Integer>"},{"name":"target","type":"integer"}],"return":{"type":"List<Integer>"}}` — with `className` and
+`systemDesign` where the class is not `Solution`. `src/leetcodeCrawler.ts` is lane core's file too: add at the end of the class, as `fetchHints` was, and read the
+other lanes' pending hunks in it before the edit and before the commit.
+
+### [ ] P1-11c · Each example as the runner takes it: its arguments and its expected output, by the types of `metaData` `M`
+**Why:** Third slice, pure. `exampleTestcases` says what an argument is, `metaData` what it is to the solution — a list of numbers, or the values of the nodes of a
+linked list or of a tree in level order — and the `Output:` lines say what comes back. By these the runner calls the method.
+**Done when:**
+- A pure module reads what P1-11b resolved with into one record per example, in order: the method's name; for each parameter, in the order of `metaData`, a Python
+  expression — the literal as `pythonLiteral` writes it, or, for a parameter typed a linked list or a tree, that literal in a call of the helper that builds it
+  (`list_node([2, 7, 11, 15])`, `tree_node([1, None, 2, 3])`) —; what the method returns, for the helper that turns it back into LeetCode's list; the expected
+  output as Python text.
+- `exampleOutputs(text)` reads the `Output:` lines of a description as `exampleInputs` reads its `Input:` lines (`src/text/runnable.ts`).
+- Each refused by a reason of its own: a `metaData` that is no JSON object with a `name` and its `params`; a count of test cases that is not a multiple of the
+  parameters; a type the module does not know; an argument or an output that is no literal (P1-11a); a design problem (`className`, `systemDesign`: P2-88); a
+  problem with no example.
+- Specs with a table per rule; a problem of linked lists and one of trees are among them. README's project structure lists the module; CHANGELOG "Development"; the
+  three gates exit 0.
+**Notes:** As captured on 2026-11-30 (`live-*.json`), once the description is text a problem states an output in three shapes: in a code block, indented —
+`    Output: [7,0,8]`, Add Two Numbers' —; in a paragraph, as a code span, which `htmlToText` sets in single quotes — `Output: '[0,1]'`, Two Sum's —; in a paragraph, as
+a span of LeetCode's own (`example-io`), left as it is — `Output: 3`, Number of 1 Bits'. An SQL problem states none that is a literal (`Output:` alone, a picture of a
+table under it), and the two design problems captured have no `Output:` line: a code block holds a line `Output` alone and the value under it, a list with a null for a
+call that returns nothing. The spellings of the types in `metaData` are not
+captured (P2-87). To map, as remembered: `integer`, `int`, `long`, `double`, `boolean`, `string` and `String`, `character`, `List<…>` and `ListNode`, `TreeNode`; a
+graph or a list with a random pointer is `Node` — not known here, so refused. To decide when building: what is done with an example that states no output, or none
+that is a literal, and with a parameter the method does not take — `pos` of Linked List Cycle, if `metaData` lists it.
+
+### [ ] P1-11d · The script of the runner `M`
+**Why:** Fourth slice, pure: the Python that imports the user's file, calls the method on each example and says whether what came back is what was expected.
+**Done when:**
+- A pure module builds the text of the script from what P1-11c resolved with and the path of the user's file: it imports that file by its path under a module name
+  of its own, so that a file with a main block runs nothing of it on import; it makes `Solution`, calls the method of each example with its arguments by name, turns
+  what comes back by the return type, compares it with the expected output, and writes one line per example — `PASS`, or `FAIL` with got and expected — and a last
+  line with the count.
+- The `ListNode`/`TreeNode` conversion helpers are in it: the classes, the builders P1-11c names, and the two that turn a node back into LeetCode's list.
+- The report goes to a stream of its own — a file whose path the script takes, or its error output: what the imported file prints is the user's and is not mixed
+  with the report.
+- Specs pin the text: the helpers, the import, the call of one example, the line of a pass and of a fail, a method that raises, and the path written as Python
+  writes a string, whatever characters it holds (`pythonLiteral`, P1-11a). README's project structure lists the module; CHANGELOG "Development"; the three gates
+  exit 0.
+**Notes:** The helpers are Python: vitest can pin their text and no more, for the loop has no Python to run them with. P1-11e's suite runs the script through a real
+`python3` where the machine has one, and a human's run is owed (P2-87). To decide when building: the recursion limit (LeetCode's Python recurses far deeper than
+Python's default), a method that raises (reported for its example, with the last line of the traceback, and the next example runs), and how long the script may run
+(the limit on the process is P1-11e's).
+
+### [ ] P1-11e · The function behind the command, `runExamples` `M`
+**Why:** Fifth slice: what the command does, without the command — behind a seam, run by the suite.
+**Done when:**
+- `runExamples(crawler, deps)`: with no active editor, or one whose file is not Python, a message says so and nothing else runs. The problem is found as the link
+  commands find it (P1-10c), and its examples are asked for (`fetchExamples`) under a progress indicator; a failed request is reported as `Error: …`. The script is
+  written to a file of `os.tmpdir()` — never into the user's project — and Python is started on it: the interpreter of `python.defaultInterpreterPath`, else
+  `python3`. What it reports goes to an Output channel, which is shown then; a Python that cannot be started, one that ends by a signal or by a limit on its time, is
+  said there. The editor, the progress, the messages, the folder, the writing of the file, the starting of Python, the interpreter and the Output channel are
+  injectable.
+- Specs in `src/test/suite/runExamples.test.ts` through the seam with fakes, and one that starts a real `python3` on a real file where the machine has one.
+- Nothing contributes or registers the command yet (P1-11f). README's project structure lists the file; CHANGELOG "Development"; the three gates exit 0;
+  `npx vsce ls --no-dependencies` lists `out/runExamples.js` and no test file.
+**Notes:** `python.defaultInterpreterPath` is the Python extension's setting, not this extension's: [read from the VS Code API as remembered; measure in the suite]
+it can be read whether or not that extension is installed, and a value that is unset is `python3`. `os.tmpdir()` is short on macOS; the script is removed once Python
+has ended.
+
+### [ ] P1-11f · The command `LeetCode: Run Examples` and the docs `S`
+**Why:** Last slice: the command in the Command Palette, and what the README and the CHANGELOG say of it.
+**Done when:**
+- `package.json` contributes `LeetCode: Run Examples`; `activate` registers it with the one crawler, through a function behind the seam that reports a rejection;
+  `src/test/unit/settings.test.ts` pins both. No default shortcut (P1-13).
+- README: a features row; a Usage section "Run Examples" — Python alone, what is compared and how (an answer in another order than LeetCode's is a FAIL; the examples
+  of a design problem are not run), the interpreter it starts; a Troubleshooting row for each message of P1-11b and P1-11e, and `sources` in
+  `src/test/unit/readme.test.ts` gains every module that raises one. CHANGELOG "Added"; CLAUDE.md.
+- The three gates exit 0; `npx vsce ls` lists no test file.
+**Notes:** Owed here: a human's look at the Output channel in a real VS Code, and a first run on a real problem (P2-87). P1-12 starts `debugpy` on this runner: the
+file it is written to and the stream of its report are that item's to reuse.
 
 ### [ ] P1-12 · Debug examples `S`
 **Why:** Stepping through a failing example is the main debugging need.
@@ -4500,6 +4665,23 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes — needs human `S`
+**Why:** P1-11a to P1-11f. The runner of `LeetCode: Run Examples` is built on two fields that no capture under `src/test/unit/responses/` holds (`git grep` for either name,
+2026-11-30: none), and on Python that the loop cannot run (CLAUDE.md, rule 9). So the arguments the specs of P1-11a read are LeetCode's as remembered, and the texts its specs
+say are Python's are read from Python's reference. Unknown until captured: that LeetCode serves both fields to a query like P1-11b's; the spellings of the types in `metaData`;
+whether the test cases of one example follow the last's; what both are for a Premium-only problem.
+**Done when:** a human (needs human: the network, and a Python): (1) captures the answer to `question(titleSlug:)` with `exampleTestcases` and `metaData` for a plain problem, one
+of linked lists, one of trees and a design problem, copies each byte for byte into `src/test/unit/responses/`, and a spec reads each; (2) runs `LeetCode: Run Examples` in a real
+VS Code on a problem of each kind, with a solution that passes and one that fails; (3) has Python read the texts that the specs of P1-11a to P1-11d say are Python's
+(`ast.literal_eval`, and the script of P1-11d; a line separator U+2028, a lone surrogate and the delete character among the texts); and this item says what the answers showed. What differs from what P1-11b's Notes remember is put right in the code and the specs.
+**Notes:** The spec of P1-11e that starts a real `python3` runs where the machine has one: a CI runner does, a developer's machine may not.
+
+### [ ] P2-88 · The examples of a design problem are not run by `LeetCode: Run Examples` `S`
+**Why:** P1-11. Its Done when names `Solution` and "the method from `metaData`": a problem whose class is another (`MinStack`, `LRUCache`, a serializer) is run by a list of method
+names and their arguments, not by one call. P1-11c is to refuse such a problem by a reason of its own and P1-11f's README is to say so; nothing past that is decided.
+**Done when:** decided, and written here: the runner calls the methods an example names, in order, on one instance (`MinStack`'s `push`, then `getMin`), with specs in the pure module
+of P1-11c and in the suite of P1-11e — or the README's sentence is the last word on it, and this item says why.
+
 ### [ ] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
 **Why:** [executed 2026-11-30, VS Code 1.148.0] With every hint of three revealed in the list of `showHints` and "the" typed, VS Code listed the three rows that contain it
 first and the two that do not after them: every row stayed listed (`alwaysShow`), but "the newest on top" did not hold. With text that no row contains the order is kept,
@@ -4609,6 +4791,9 @@ which `htmlToText` writes as `'nums'`; a raw U+00A0 inside a value (`&nbsp;` bec
 **Done when:** a human captures the `question` answers of three problems with their `content` — an ordinary one with lists and strings, a design one, one
 with a boolean or the bits of a number (190, 191) — under `src/test/unit/responses/`, byte for byte; a spec runs `exampleInputs` and `sampleCalls` on
 them; what they show is added to the rules of P1-5b, or recorded here as not LeetCode's.
+**Notes (P1-11a, 2026-11-30):** one more of the kind, by which `src/text/literal.ts` reads apart from `sampleCalls`: `\/`, JSON's escape for the slash, is no error in
+Python, but Python reads `"a\/b"` with its backslash (a `SyntaxWarning` from 3.12) where JSON reads `a/b` [read from Python's reference; not run]. `pythonLiteral` of the value
+`parseLiteral` reads writes `/`.
 
 ### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-daily.json`: HTTP 200, `{"data":{"activeDailyCodingChallengeQuestion":{"question":{"questionId":"1459","title":"Apply Discount Every n Orders","titleSlug":"apply-discount-every-n-orders"}}}}` — `questionId` is a string. Left: a spec checks `isDailyChallenge` against it.

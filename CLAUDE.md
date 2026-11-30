@@ -107,6 +107,9 @@ src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — 
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
                         tagged with its number; problemSlug(url): the slug in the address of a problem's page (pure; P1-10f;
                         used by `src/showHints.ts`, P1-10g)
+src/text/literal.ts      Literal: a value as LeetCode writes it in an example — nothing, a boolean, a number by its text, a string, a list of values —;
+                        parseLiteral(text): the whole of `text` read as one, else `undefined`; pythonLiteral(literal): the same value as Python
+                        writes it (pure; P1-11a; nothing uses it yet — the script of "LeetCode: Run Examples" is written from it, P1-11c, P1-11d)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
