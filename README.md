@@ -53,20 +53,31 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 
 ### Keyboard Shortcut
 
-| Platform | Shortcut |
-|----------|----------|
-| **Mac** | `Option+Cmd+J Cmd+L` |
-| **Windows/Linux** | `Ctrl+Alt+J Ctrl+L` |
+| Command | Mac | Windows/Linux |
+|---------|-----|---------------|
+| `Fetch LeetCode Problem` (in a focused editor) | `Option+Cmd+J Cmd+L` | `Ctrl+Alt+J Ctrl+L` |
+| `LeetCode: Fetch Daily Problem` | `Option+Cmd+J Cmd+D` | `Ctrl+Alt+J Ctrl+D` |
+| `LeetCode: New Problem File` | `Option+Cmd+J Cmd+N` | `Ctrl+Alt+J Ctrl+N` |
+| `LeetCode: Refresh Problem List` | `Option+Cmd+J Cmd+R` | `Ctrl+Alt+J Ctrl+R` |
+| `LeetCode: Open Problem in Browser` | `Option+Cmd+J Cmd+O` | `Ctrl+Alt+J Ctrl+O` |
+| `LeetCode: Copy Problem Link` | `Option+Cmd+J Cmd+C` | `Ctrl+Alt+J Ctrl+C` |
+| `LeetCode: Show Hints` | `Option+Cmd+J Cmd+I` | `Ctrl+Alt+J Ctrl+I` |
 
 Each is a chord: press the first pair, release it, then press the second while the status bar reads
-"Waiting for second key of chord".
+"Waiting for second key of chord". All of them start with the same first pair. `Fetch LeetCode Problem` inserts into the
+editor that has the focus, so its chord works there alone; the others work wherever the focus is but in a terminal, which
+keeps the first pair for its shell. To change one, open *Preferences: Open Keyboard Shortcuts* and search for `leetcode.`.
+Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and the chords of `Fetch LeetCode Problem`,
+`LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` run their commands; the second keys of the other four were not
+pressed in that run, and the Windows/Linux chords were not measured.
 
 **Changed from `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`**, the default up to version 1.0.4. While this extension was installed,
 `Cmd+D` / `Ctrl+D` no longer added the next occurrence to the selection, in any editor: VS Code gives an extension's
 chord priority over its own command for the same first key. (Confirmed on macOS with VS Code 1.148.0. `Ctrl+D` is the
 same command in VS Code's default Windows/Linux keybindings; there this was not measured.) The new Mac first key,
 `Option+Cmd+J`, is one that VS Code does not use in an editor — not in a plain text file, with the suggest widget or the
-find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is switched off there. `Ctrl+Alt+J` is
+find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is switched off there. Outside an editor
+(the Explorer, a panel, a notebook) the first pair was not measured. `Ctrl+Alt+J` is
 its Windows/Linux counterpart; that key has not been measured yet.
 
 To get the old shortcut back — together with that conflict — open *Preferences: Open Keyboard Shortcuts (JSON)* and
@@ -134,7 +145,8 @@ searched for: at the top of the file that was active when you ran the command, o
 `leetcode.insertPosition` says so (see "Settings"). It is written in the language the setting
 `leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code
 by default. It reports a failure with the same messages (see "Troubleshooting"), and a setting that names no
-language too, before LeetCode is asked for the challenge. The command has no default shortcut.
+language too, before LeetCode is asked for the challenge. Its shortcut is `Option+Cmd+J Cmd+D` (Mac) /
+`Ctrl+Alt+J Ctrl+D` (Windows/Linux).
 
 ### New Problem File
 
@@ -147,7 +159,8 @@ editor. A file that exists already is opened and left as it is, so a solution in
 share an extension share that file (the four SQL dialects; Python3 and Pandas): to have the problem written again in the other
 language, rename the file or move it away first. The file goes into the folder of `leetcode.workspaceFolder` (see
 [Settings](#settings)). With no folder (none open in VS Code and the setting not an absolute path) the command says so and
-does nothing; so does a setting that names no language, before the list opens. It has no default shortcut.
+does nothing; so does a setting that names no language, before the list opens. Its shortcut is `Option+Cmd+J Cmd+N` /
+`Ctrl+Alt+J Ctrl+N`.
 
 ### Refresh Problem List
 
@@ -155,7 +168,7 @@ Every search runs over LeetCode's problem list, which the extension keeps for 24
 since the list was downloaded is not found until the list is a day old; run `LeetCode: Refresh Problem List` from the
 Command Palette to download the list again then and there (about 42 requests) and to be told how many problems it
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
-extension had is left as it was. No file needs to be open, and the command has no default shortcut.
+extension had is left as it was. No file needs to be open. Its shortcut is `Option+Cmd+J Cmd+R` / `Ctrl+Alt+J Ctrl+R`.
 
 ### Problem Link
 
@@ -165,7 +178,8 @@ puts the page's address on the clipboard and says which address it copied. Neith
 Daily Problem` and `LeetCode: New Problem File` write (see the demo below); a docstring that stands under imports is not
 read. When the active file gives none — `leetcode.showHeader` is off, another file is active, no file is open —, the
 address is that of the problem the extension fetched last since VS Code loaded it. With neither, the command says so
-(see "Troubleshooting"). Neither command has a default shortcut.
+(see "Troubleshooting"). Their shortcuts: `Option+Cmd+J Cmd+O` / `Ctrl+Alt+J Ctrl+O` opens, `Option+Cmd+J Cmd+C` /
+`Ctrl+Alt+J Ctrl+C` copies.
 
 ### Show Hints
 
@@ -181,8 +195,8 @@ of a problem's page like `https://leetcode.com/problems/two-sum/`; a docstring t
 When the active file names none — `leetcode.showHeader` is off, another file is active, no file is open —, the problem is the
 one the extension fetched last since VS Code loaded it. With neither, the command says so and asks LeetCode for nothing. A
 problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause (see
-"Troubleshooting"). A hint LeetCode sends blank adds no row: it counts as revealed all the same. The command has no default
-shortcut.
+"Troubleshooting"). A hint LeetCode sends blank adds no row: it counts as revealed all the same. Its shortcut is
+`Option+Cmd+J Cmd+I` / `Ctrl+Alt+J Ctrl+I`.
 
 ### Settings
 
@@ -451,7 +465,7 @@ this README alone, or in the code alone, fails it.
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
 on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check`, the extension tests, the keybinding probe
-(`node scripts/test/keybinding.test.js`: what that VS Code does with the default shortcut) and the extension tests again on
+(`node scripts/test/keybinding.test.js`: what that VS Code does with the default shortcuts) and the extension tests again on
 the oldest VS Code version the extension supports (`npm run test:ext:floor`), the three VS Code runs on a virtual display.
 [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev

@@ -307,9 +307,12 @@ describe('the command LeetCode: Show Hints', () => {
     expect(read('src/extension.ts')).toMatch(/^ {4}context\.subscriptions\.push\(registerShowHints\(crawler\)\);$/m);
   });
 
-  // Its chord is P1-13's to choose and to measure: the first key of a chord must be one VS Code binds to nothing (CLAUDE.md, Gotchas).
-  // A keybinding added here on its own would be pressed wherever the user types that key
-  it('contributes no keybinding', () => {
-    expect(manifest.contributes.keybindings?.filter(binding => binding.command === 'leetcode.showHints')).toEqual([]);
+  // Its chord is P1-13a's, under the prefix every chord of the extension shares, whose first key VS Code binds to nothing (CLAUDE.md,
+  // Gotchas); src/test/unit/keybindings.test.ts holds every chord to that prefix. The command needs no editor: its `when` only leaves
+  // the first key to a focused terminal's shell
+  it('contributes the chord P1-13a chose, and no other', () => {
+    expect(manifest.contributes.keybindings?.filter(binding => binding.command === 'leetcode.showHints')).toEqual([
+      { command: 'leetcode.showHints', key: 'ctrl+alt+j ctrl+i', mac: 'alt+cmd+j cmd+i', when: '!terminalFocus' },
+    ]);
   });
 });

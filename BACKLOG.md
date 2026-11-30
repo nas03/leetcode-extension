@@ -3108,11 +3108,43 @@ configuration (no `.vscode/launch.json` edits) on the P1-11 runner, stopping on 
 if the Python extension is missing, a clear message with an install button. Extension test asserts the generated
 config; manual verification steps written into the commit body.
 
-### [ ] P1-13 · Keyboard shortcuts for every command `S`
+### [x] P1-13a · Keyboard shortcuts for every command: the chords `S`
 **Why:** Shortcuts are the point of the extension; new commands need non-conflicting defaults.
 **Done when:** every command has a default chord under one non-conflicting prefix (chosen in P0-11), listed in a README
 table and in `contributes.keybindings` with sensible `when` clauses; a unit test parses `package.json` and asserts every
-command has a title, category `LeetCode`, a keybinding, and no duplicate keys.
+command has a title and a keybinding, every keybinding a contributed command, and no duplicate keys; what the keybinding probe
+prints for each chord is recorded here.
+**Split (2026-11-30):** P1-13 was cut in place into 13a (the chords) and 13b (category `LeetCode`): the category renames what
+the Command Palette shows of `Fetch LeetCode Problem` — see P1-13b.
+**Done:** this commit — one chord per command under the prefix of P0-11b, `alt+cmd+j` (Mac) / `ctrl+alt+j` (Windows/Linux), the
+second key a letter of the same modifier: `L` fetch (unchanged, `when: editorTextFocus`), `D` daily, `N` new problem file, `R` refresh,
+`O` open in browser, `C` copy link, `I` hints (`H` is macOS's hide) — the six new ones with `when: !terminalFocus`: they need no
+editor, the daily one must not ask for one (INFRA-19), and the clause leaves `ctrl+alt+j` to a focused terminal's shell, which
+may bind it (readline's M-C-j, by the review; not measured). `src/test/unit/keybindings.test.ts`: every command a title and exactly one chord, every chord a contributed
+command, both halves under the prefix with a one-letter second key of the same modifier and the same letter, none twice, no
+`cmd+h/m/q/w`, each `when` pinned per command; a duplicated chord and a chord moved to another command turned 4 of its 9 specs red.
+`settings.test.ts`'s `contributes no keybinding` for Show Hints — "its chord is P1-13's to choose" — flipped on purpose to pin the
+chosen chord. README: the table lists all seven, each Usage section names its chord. CHANGELOG: Added.
+What the probe prints [executed 2026-11-30, macOS, VS Code 1.148.0, `node scripts/test/keybinding.test.js`, the code as committed]:
+without the extension, `alt+cmd+j, the first key of <command>, is bound to nothing` for all seven in the plain editor and with the
+suggest widget open, the find widget open, snippet mode and a Python file; with it, `cmd+d runs editor.action.addSelectionToNextFindMatch`,
+every chord `starts with a chord — alt+cmd+j waits for the rest of the chord, and the status bar says so`, `alt+cmd+j cmd+l runs
+leetcode.fetchProblem — … the probe sees its QuickPick`, `alt+cmd+j cmd+d runs leetcode.fetchDailyProblem — … the probe sees its message,
+shown with no editor` (then `the probe's file is open again`), `alt+cmd+j cmd+n runs leetcode.newProblemFile — … its QuickPick`, and
+`SKIP` for `cmd+r`, `cmd+o`, `cmd+c` and `cmd+i` (first key only); last line `all checks passed; 4 chord(s) not pressed to the end`.
+The same with no `when` on the six, before the review: the same lines. **Not verified:** the second keys of R, O, C and I (they rest
+on VS Code's own `cmd+k cmd+r/o/c/i` using them as second keys — INFRA-50), any chord on Windows/Linux (CI's run is the first), the
+first key outside an editor (INFRA-51), and that a focused terminal keeps `ctrl+alt+j`. `npm run check` 1142/1142, `npm run test:ext` 141
+passing, 1 pending.
+
+### [ ] P1-13b · Keyboard shortcuts for every command: category `LeetCode` `S`
+**Why:** The second half of P1-13's Done-when. VS Code shows a command as `<category>: <title>`, so a command keeps the name it
+has in the Command Palette only when `LeetCode: ` leaves its title for `category`. Six titles start with `LeetCode: ` and do; the
+seventh, `Fetch LeetCode Problem`, would read `LeetCode: Fetch LeetCode Problem`, or be renamed (`LeetCode: Fetch Problem`) — a
+name README, CHANGELOG, three setting descriptions, the code's messages and a dozen specs use. **Needs human:** which name.
+**Done when:** every command of `contributes.commands` has `category: "LeetCode"` and a title without the prefix, and the unit
+test of P1-13a asserts it; the specs that find a command by its title (`daily`, `newFile`, `refreshList`, `settings`, `readme`)
+read `category: title`; README and CHANGELOG name the command as the palette shows it.
 **Notes (INFRA-19, 2026-11-30):** the keybinding probe judges a chord for `leetcode.fetchDailyProblem` in one state only — no editor and no code
 editor focused, after `View: Close All Editors`, where the command shows `No active editor found…` before it asks LeetCode (measured on VS Code
 1.148.0 and 1.74.0). A `when` that is false there, `editorTextFocus` for one, keeps the chord from starting and the probe fails it: no state was
@@ -3966,6 +3998,23 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 ## Inbox — lane infra
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
+
+### [ ] INFRA-50 · Four chords of P1-13a are pressed to their first key only `S`
+**Why:** The review of P1-13a. The probe's `SHOWN` names what three commands show; the chords of `leetcode.refreshProblemList`,
+`leetcode.openProblemInBrowser`, `leetcode.copyProblemLink` and `leetcode.showHints` are printed as `SKIP`: their last key is checked by
+nobody, the same gap INFRA-19 closed for the daily command. Each asks LeetCode, opens a browser or writes the clipboard when it runs.
+**Done when:** for each of the four, either the probe is given something it sees before any of that happens (a message in a state of
+its own, as the daily command's — the link commands and Show Hints say `No problem link found…` / `No problem found to show hints for`
+with no file and nothing fetched; to be measured in a throwaway spec on both VS Code versions first), and the chord is judged, or a
+human presses the chord once on each platform and the result is recorded under P1-13a.
+
+### [ ] INFRA-51 · The first key of the when-less chords is measured in editor states alone `S`
+**Why:** The review of P1-13a. Six chords now hold `when: !terminalFocus`, so `alt+cmd+j` / `ctrl+alt+j` is the extension's in the
+Explorer, a panel, the Command Palette's input and a notebook's command mode too; `CONTEXTS` of the probe are states of a text editor
+(INFRA-27 asked for more states than the plain editor *with* the extension). VS Code's `notebook.cell.joinBelow` is `ctrl+alt+j` on
+macOS and `Win+Alt+J` elsewhere [read, INFRA-3] and the Mac chord starts with `alt+cmd+j`, so no clash is known — none was measured.
+**Done when:** without the extension the probe presses the first key with the focus in the Explorer, in a panel and in a terminal
+(where the extension's chords must then *not* start: `!terminalFocus`), and reports each; seen on macOS, and on Linux in CI.
 
 ### [ ] INFRA-44 · The diagram's "(Python3 by default)" is one more place where the README says Python3 alone: for the decision of P2-76 to weigh `S`
 **Decision (human, 2026-11-30):** with P2-76: the line says what the default does — `(the file's language by default, Python3 otherwise)` — and INFRA-42's spec changes with it.
