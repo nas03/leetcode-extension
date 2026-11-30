@@ -4,6 +4,9 @@
  * (CLAUDE.md, "UI seam"), and the messages the seam asks to show are recorded, not shown.
  */
 import * as assert from 'assert';
+import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { FetchAndInsertDeps, fetchAndInsert, ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeError } from '../../leetcodeApi';
@@ -208,7 +211,8 @@ suite('fetchAndInsert', () => {
     });
 
     // VS Code refuses the edit when the editor a command read is not there when the problem is: closed, or with
-    // another file shown in its group. Measured in VS Code 1.74.0 and 1.148.0
+    // another file shown in its group. Measured in VS Code 1.74.0 and 1.148.0. A closed document is reported; one that is
+    // still open is shown again and takes the problem (BACKLOG P2-41, the next two specs)
     test('an editor closed while LeetCode answered does not take the problem: that is reported, and no success message is shown', async () => {
         const { editor } = await openDocument();
         const shown = nothingShown();
@@ -220,19 +224,95 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.information, []);
     });
 
-    test('an editor switched away from while LeetCode answered takes nothing, nor does the file shown in its place', async () => {
+    // BACKLOG P2-41 (decided by a human, 2026-11-30). Up to it this spec said the opposite: the file switched away from took nothing,
+    // and that was reported. Changed on purpose, under that decision
+    test('an editor switched away from while LeetCode answered is shown again and takes the problem; the file shown in its place does not', async () => {
         const { document, editor } = await openDocument();
+        const column = editor.viewColumn;
         const shown = nothingShown();
         const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
 
         // Shown in the same group: the first file is still open, but no longer in front
-        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, () => vscode.window.showTextDocument(other)));
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+            await vscode.window.showTextDocument(other);
+            // The premise: the editor read is no longer visible, so VS Code would refuse an edit to it
+            assert.ok(!vscode.window.visibleTextEditors.includes(editor), 'the first editor is hidden');
+        }));
 
-        assert.strictEqual(document.getText(), 'x = 1\n');
+        assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
         assert.strictEqual(other.getText(), 'other\n');
+        assert.strictEqual(vscode.window.activeTextEditor?.document, document);
+        assert.strictEqual(vscode.window.activeTextEditor?.viewColumn, column);
         assert.deepStrictEqual(shown.fetched, [selection]);
-        assert.deepStrictEqual(shown.errors, [editRejected]);
-        assert.deepStrictEqual(shown.information, []);
+        assert.deepStrictEqual(shown.errors, []);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+    });
+
+    test('an editor switched away from twice while LeetCode answered is shown again and takes the problem; neither other file does', async () => {
+        const { document, editor } = await openDocument();
+        const shown = nothingShown();
+        const second = await vscode.workspace.openTextDocument({ language: 'python', content: 'second\n' });
+        const third = await vscode.workspace.openTextDocument({ language: 'python', content: 'third\n' });
+
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+            await vscode.window.showTextDocument(second);
+            await vscode.window.showTextDocument(third);
+        }));
+
+        assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+        assert.strictEqual(second.getText(), 'second\n');
+        assert.strictEqual(third.getText(), 'third\n');
+        assert.strictEqual(vscode.window.activeTextEditor?.document, document);
+        assert.deepStrictEqual(shown.errors, []);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+    });
+
+    // The focus is in another group when LeetCode answers: the file goes back to the front of its own group, not into the focused one
+    test('an editor switched away from, with the focus in another group meanwhile, is shown again in its own group', async () => {
+        const { document, editor } = await openDocument();
+        const column = editor.viewColumn;
+        const shown = nothingShown();
+        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+        const beside = await vscode.workspace.openTextDocument({ language: 'python', content: 'beside\n' });
+
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+            await vscode.window.showTextDocument(other, column);
+            const besideEditor = await vscode.window.showTextDocument(beside, vscode.ViewColumn.Beside);
+            // The premise: the focus is in a second group
+            assert.notStrictEqual(besideEditor.viewColumn, column);
+        }));
+
+        assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+        // In front of its own group. Which editor is active right after is not asserted: on 1.74.0 `activeTextEditor` still named
+        // the second group's file when the seam was done, on 1.148.0 this one [executed 2026-11-30]
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+        assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
+        // The second group still shows its file, which takes nothing
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === beside && visible.viewColumn !== column));
+        assert.strictEqual(beside.getText(), 'beside\n');
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // A file on disk, whose document VS Code may keep after its tab is closed: closed is closed, and it is not opened again
+    test('a file on disk closed while LeetCode answered is not opened again: that is reported, and the file is as it was', async () => {
+        const folder = await mkdtemp(path.join(os.tmpdir(), 'leetcode-closed-'));
+        try {
+            const file = path.join(folder, 'solution.py');
+            await writeFile(file, 'x = 1\n');
+            const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+            const editor = await vscode.window.showTextDocument(document);
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, () => vscode.commands.executeCommand('workbench.action.closeAllEditors')));
+
+            assert.deepStrictEqual(shown.errors, [editRejected]);
+            assert.deepStrictEqual(shown.information, []);
+            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document.uri.fsPath === file), 'the file is not shown');
+            assert.strictEqual(document.getText(), 'x = 1\n');
+            assert.strictEqual(await readFile(file, 'utf8'), 'x = 1\n');
+        } finally {
+            await rm(folder, { recursive: true, force: true });
+        }
     });
 });
 
@@ -305,6 +385,24 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
 
         // Below the third line: above the empty line the document ends with
         assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', 'c', ...problemLines, '']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // BACKLOG P2-41: a file switched away from is shown again, and the cursor is the one of the editor that shows it, which VS Code
+    // gives back where it was
+    test('cursor, the file switched away from while LeetCode answered: the problem goes by the cursor it had', async () => {
+        const { document, editor } = await openDocument('a\nb\nc\n');
+        editor.selection = new vscode.Selection(1, 1, 1, 1);
+        const shown = nothingShown();
+        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+
+        await fetchAndInsert(editor, selection, {
+            ...fetchedMeanwhile(shown, () => vscode.window.showTextDocument(other)),
+            insertPositionSetting: () => 'cursor',
+        });
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', ...problemLines, 'c', '']);
+        assert.strictEqual(other.getText(), 'other\n');
         assert.deepStrictEqual(shown.errors, []);
     });
 

@@ -110,7 +110,9 @@ add the line for your platform (only the Mac line was measured):
    - Within one difficulty: start with `e:`, `m:` or `h:` — `h:` alone, `h: 4`, `e: sum`
 5. **Select** from the list
 6. **Done!** The problem is inserted at the top of the file that was active when you ran the command — or, with
-   `leetcode.insertPosition` set to `cursor`, where the cursor is (see [Settings](#settings))
+   `leetcode.insertPosition` set to `cursor`, where the cursor is (see [Settings](#settings)). If you switched to another
+   file while LeetCode answered, the file you ran the command in is shown again and takes the problem; one you closed
+   meanwhile is not opened again, and that is reported
 
 **Run it again for the same problem** and the description is replaced, not put in twice: the code under it stays as it is,
 and the starter code is not written again. The description is known by the header it starts with (`leetcode.showHeader`), which
@@ -123,6 +125,7 @@ the cursor is in it or above it; below it, the problem goes in where the cursor 
 | Input | Results |
 |-------|---------|
 | `841` | Problem 0841 |
+| `0841` | Problem 0841 too: leading zeros, as the list writes a number, are dropped. Zeros alone match nothing |
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
 | `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
 | `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |
@@ -591,13 +594,13 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode did not answer in time` | LeetCode took too long to answer: longer than `leetcode.requestTimeoutSeconds` (15 seconds by default), or the connection timed out first | Try again; on a slow connection, raise `leetcode.requestTimeoutSeconds` |
 | `The problem list could not be downloaded in time` | The list of all problems, about 42 pages that a search fetches once a day and `LeetCode: Refresh Problem List` fetches again, took longer than 2 minutes in all, its retries included. No list was kept: the list kept before stays | Try again |
 | `The download of the problem list was cancelled` | Never shown: Cancel on the progress notification of `LeetCode: Refresh Problem List` stops the download without a message. Nothing of it is kept, and the list kept before stays | Nothing to fix |
-| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
+| `LeetCode refused the request` … `Try again later.`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
-| `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
+| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment. A file that is still open is shown again and takes the problem, even when another file was shown in front of it meanwhile | Nothing was inserted. Open that file and run the command again |
 | `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |

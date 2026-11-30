@@ -24,6 +24,17 @@ describe('parseSearchQuery', () => {
     expect(parseSearchQuery('')).toEqual({ difficulty: null, numberPrefix: null, searchQuery: '' });
   });
 
+  // BACKLOG P2-43. The list pads an id to four digits ("0841. Keys and Rooms"), and a number typed back so is the number
+  it('strips leading zeros from a number prefix; a run of zeros stays one "0"', () => {
+    expect(parseSearchQuery('0841')).toEqual({ difficulty: null, numberPrefix: '841', searchQuery: '' });
+    expect(parseSearchQuery('0001. Two Sum')).toEqual({ difficulty: null, numberPrefix: '1', searchQuery: 'Two Sum' });
+    expect(parseSearchQuery('m: 008')).toEqual({ difficulty: 'medium', numberPrefix: '8', searchQuery: '' });
+    // A zero inside the number is kept
+    expect(parseSearchQuery('0101')).toEqual({ difficulty: null, numberPrefix: '101', searchQuery: '' });
+    expect(parseSearchQuery('0')).toEqual({ difficulty: null, numberPrefix: '0', searchQuery: '' });
+    expect(parseSearchQuery('0000')).toEqual({ difficulty: null, numberPrefix: '0', searchQuery: '' });
+  });
+
   it('ignores whitespace around the query', () => {
     expect(parseSearchQuery('  841. Keys and Rooms  ')).toEqual({ difficulty: null, numberPrefix: '841', searchQuery: 'Keys and Rooms' });
     expect(parseSearchQuery('  8  ')).toEqual({ difficulty: null, numberPrefix: '8', searchQuery: '' });

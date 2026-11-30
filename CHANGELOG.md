@@ -375,6 +375,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   it there, and Dependabot proposes no major version of it.
 
 ### Changed
+- The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
+  difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
+- When you switch to another file while LeetCode answers `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`, the file you
+  ran the command in is shown again and takes the problem, instead of `Could not insert the problem`. Only a file closed meanwhile
+  is reported.
+- Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
+  request … and returned no data` (an HTTP error with a JSON body but no GraphQL errors) and `LeetCode did not return data, but
+  an error page or an empty body` now end with `Try again later.`
 - **An HTTP 429 without `Retry-After` waits longer**: five to ten seconds (jittered) before each of the two retries, instead of
   the half second to two seconds of the other retried failures, which keep that wait. At worst 20 seconds of waiting before the
   message `LeetCode is rate-limiting requests`.
@@ -424,6 +432,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
+  (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
+- A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it
+  matches. Zeros alone (`0`, `0000`) match no problem.
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
   Premium-only (LeetCode's answer to it was reported as "not found"), it has no starter code in the language asked for, Python3
   by default (the message lists the languages LeetCode offers, when there are any, and how to ask for one), LeetCode could not be

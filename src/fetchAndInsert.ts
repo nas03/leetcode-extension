@@ -60,10 +60,36 @@ export function insertPositionSetting(): unknown {
 export const noEditorMessage = 'No active editor found. Please open a file first.';
 
 /**
- * Shown when the editor did not take the problem, although LeetCode gave it. It names the editor as the commands
- * read it: the file that was active when the command ran.
+ * Shown when the editor did not take the problem, although LeetCode gave it — its document was closed meanwhile, or changed as
+ * the edit was made. It names the editor as the commands read it: the file that was active when the command ran.
  */
 const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
+
+/** Whether a tab of some group shows `document` as a text editor: whether the user still has it open. */
+function hasTab(document: vscode.TextDocument): boolean {
+  const uri = document.uri.toString();
+  return vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) =>
+    tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri));
+}
+
+/**
+ * The editor to insert into once LeetCode has answered (BACKLOG P2-41): `editor` while it is visible; when another file was shown in
+ * its group meanwhile — VS Code then calls the editor closed and refuses an edit to it, though its document is still open — the
+ * editor that shows that document again, in front, in the group it was in; undefined when the document was closed, or when VS Code
+ * does not show it again. Still open is both: `vscode.workspace.textDocuments` holds the document — it holds a hidden one and no
+ * longer a closed untitled one [executed 2026-11-29, VS Code 1.74.0 and 1.148.0] — and a tab shows it. The tab is asked too because
+ * VS Code may keep the document of a file on disk after its tab was closed, and such a file is not opened again.
+ */
+async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEditor | undefined> {
+  if (vscode.window.visibleTextEditors.includes(editor)) {
+    return editor;
+  }
+  if (!vscode.workspace.textDocuments.includes(editor.document) || !hasTab(editor.document)) {
+    return undefined;
+  }
+  // `Thenable` has no `catch`
+  return vscode.window.showTextDocument(editor.document, editor.viewColumn).then((shown) => shown, () => undefined);
+}
 
 /**
  * Fetch the problem — the one that was picked, or the one the given fetch looks up — and insert it, as the
@@ -73,8 +99,9 @@ const editRejectedMessage = 'Could not insert the problem: the file that was act
  * extension wrote for this problem already (`problemComments`, src/text/python.ts), the description takes their place
  * instead: the code under it stays, the starter is not written again, and the message says so (BACKLOG P1-4b). Which
  * language that is, is the fetch's: the command chose it before and asks the crawler for it. A missing editor is reported
- * before anything is fetched. A failed fetch is reported as an error message, and so is an edit the editor does not take;
- * nothing is inserted then.
+ * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the editor's
+ * document is shown again and takes the problem (`editorShowing`; BACKLOG P2-41). A failed fetch is reported as an error message,
+ * and so is a document closed meanwhile and an edit the editor does not take; nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -101,15 +128,22 @@ export async function fetchAndInsert<TProblem>(
       progress.report({ increment: 50, message: 'Problem fetched, inserting into editor...' });
 
       // Built before the edit, so that a formatting error is reported as itself. `edit` resolves `false` when the
-      // document changed after the edit was built, and rejects when the editor was closed or switched away from
-      // since — VS Code calls a hidden editor a closed one. Nothing is inserted then, and a success message would
-      // say otherwise. (`Thenable` has no `catch`.)
+      // document changed after the edit was built, and rejects when the editor is closed — VS Code calls a hidden
+      // editor a closed one, which is why one switched away from is shown again first. Nothing is inserted then, and a
+      // success message would say otherwise. (`Thenable` has no `catch`.)
       const text = formatProblemContent(fetched);
+
+      // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41)
+      const target = await editorShowing(editor);
+      if (target === undefined) {
+        showErrorMessage(editRejectedMessage);
+        return;
+      }
 
       // The setting and the place are read here, once LeetCode has answered and not when the command ran: the text goes by the
       // cursor the user sees then, wherever it was moved to meanwhile, and by the document as it is then. The editor itself was read
       // before (P0-9c)
-      const { document, selection } = editor;
+      const { document, selection } = target;
       const lines = documentLines(document.getText());
       const place = insertion(
           insertPosition((deps.insertPositionSetting ?? insertPositionSetting)()),
@@ -124,7 +158,7 @@ export async function fetchAndInsert<TProblem>(
           text: formatProblemComments(fetched),
       };
 
-      const inserted = await editor.edit((editBuilder) => {
+      const inserted = await target.edit((editBuilder) => {
         if (replacement === undefined) {
             editBuilder.insert(new vscode.Position(place.line, place.character), (place.lineBreakBefore ? '\n' : '') + text);
         } else {

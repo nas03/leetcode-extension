@@ -848,16 +848,31 @@ suite('LeetCode: Fetch Problem', () => {
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 
-    // The first file is still open, but another one is in front of its group: VS Code refuses an edit to it then
-    // (measured in VS Code 1.74.0 and 1.148.0), and nothing is inserted into the other file either
-    test('a file shown in its place meanwhile takes nothing: the insert is reported as not done', async () => {
+    // The first file is still open, but another one is in front of its group: VS Code refuses an edit to its editor then
+    // (measured in VS Code 1.74.0 and 1.148.0), so the seam shows the first file again and inserts there; nothing goes into the
+    // other file. BACKLOG P2-41 (decided by a human, 2026-11-30): up to it the insert was reported as not done — this spec said so,
+    // and was changed on purpose, under that decision
+    test('a file shown in its place meanwhile takes nothing: the file the command ran in is shown again and takes the problem', async () => {
         const { first, shown, answer, run } = await pickedAndFetching();
         const second = await openSecond();
         answer(pascalsTriangleProblem);
         await run;
 
-        assert.strictEqual(first.getText(), 'first\n');
+        assert.strictEqual(first.getText(), formatProblemContent(pascalsTriangleProblem) + 'first\n');
         assert.strictEqual(second.getText(), 'second\n');
+        assert.strictEqual(vscode.window.activeTextEditor?.document, first);
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
+
+    // BACKLOG P2-41: a file closed meanwhile is not opened again — the insert is reported as not done
+    test('a file closed meanwhile takes nothing, and the insert is reported as not done', async () => {
+        const { first, shown, answer, run } = await pickedAndFetching();
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        answer(pascalsTriangleProblem);
+        await run;
+
+        assert.ok(!vscode.workspace.textDocuments.includes(first), 'the file is closed');
+        assert.strictEqual(vscode.window.activeTextEditor, undefined);
         assert.deepStrictEqual(shown, [editRejected]);
     });
 
