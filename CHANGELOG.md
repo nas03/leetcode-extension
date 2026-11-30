@@ -72,7 +72,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/text/runnable.ts`: `runnableCode(code, calls)` builds the code of a file that runs as it is — `from typing
   import *`, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block
   with the calls it is given. No setting asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour.
-  No setting asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour.
+- `src/text/runnable.ts` gained `exampleInputs(text)` and `sampleCalls(code, inputs)`: the calls of a file made runnable. The first reads
+  the input of each example from the description, as LeetCode states it (`nums = [2,7,11,15], target = 9`); the second makes each a call of
+  the starter's method — `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none, where the input reads no other way (a design
+  problem's, or an integer with leading zeros). No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.
 - Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
   number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
   number last). Every search uses it (see "Changed").

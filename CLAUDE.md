@@ -69,7 +69,9 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         document's docstring starts with; P1-10c) and uncommentClassDefinitions (pure)
 src/text/runnable.ts    runnableCode(code, calls): the text below the docstring of a file made runnable — `from typing import *`,
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
-                        (pure; P1-5a; run by nothing yet — the setting is P1-5c)
+                        (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
+                        with its examples kept; sampleCalls(code, inputs): each as a call of the starter's method —
+                        `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b); run by nothing yet — the setting is P1-5c
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies

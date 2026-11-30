@@ -1461,7 +1461,7 @@ and P1-5c; `async def` is in no starter and not in the rule. No second pass: aft
 Size: raw 302 (298 added + 4 removed) — module 54, specs 125, CHANGELOG.md 4, CLAUDE.md 3, README.md 1 and this file 115 (111 + 4): the
 split with its three slices, and this record.
 
-### [ ] P1-5b · The sample calls: the input of each example, as a call of the starter's method `M`
+### [x] P1-5b · The sample calls: the input of each example, as a call of the starter's method `L`
 **Why:** Second slice of the former P1-5. A call of P1-5a is the problem's own example: LeetCode states the input of each
 as `Input: nums = [2,7,11,15], target = 9`, names that are the method's parameters. Read from the description as text with
 its examples kept, the calls are found whether or not `leetcode.keepExamples` is on.
@@ -1489,6 +1489,38 @@ output is not written next to a call (P1-11 compares outputs). A design problem'
 its line, its calls and their arguments on the lines below —: the input reads no other way. From the review of P1-5a: the
 leading zeros above, the only input known that is no Python as LeetCode writes it, are a rule of their own because no
 capture under `src/test/` holds one; add to the rule what a capture shows.
+**Done:** this commit. As the Done when names: `exampleInputs(text)` and `sampleCalls(code, inputs)` in `src/text/runnable.ts`, pure and used by
+nothing yet. The first reads the input of each example from a description with its examples kept: every line that starts with the label, read by `INPUT`
+of `src/text/examples.ts`, exported for it so that both read it alike. The second makes each a statement `print(<Class>().<method>(name=value, …))` or
+none. The probe the Notes ask for [executed]: `htmlToText(twoSumQuestion.content, { keepExamples: true })` makes an example's lines a code block's —
+`    Input: nums = [2,7,11,15], target = 9`, four spaces of indentation, the label as LeetCode writes it —, and the two inputs are those of P1-5a's calls;
+the first spec pins it, on the written fixture. Decided here: an input and each value are read as tokens (`TOKEN`: a string in double quotes with its
+escapes, a number with its sign, a word, one sign, spaces and tabs, any other character), so that a comma inside a string or inside brackets belongs to a
+value and `null` inside a string stays; "a number" is Python's decimal family — a sign, digits, a fraction (`5.` and `.5` too), an exponent; `00` is
+refused although Python takes it, as LeetCode does not write it; only the lowercase `null`, `true` and `false` are rewritten, a string is one in double
+quotes, and a list has no comma after its last element; a `def` with a parameter that is not read as a name (`*args`) gives no call, as one outside every
+class; the class of a `def` is the nearest `class` line above it that is less indented, by characters.
+[executed] red first on HEAD: 46 failed, the two exports being absent. `npm run check` exit 0 (663/663), `npm run test:ext` 63/63 on VS Code 1.148.0,
+`npm run test:ext:floor` 63/63 on 1.74.0, `npx vsce ls --no-dependencies`: the 21 project files, no test file. Specs: 51 in
+`src/test/unit/text/runnable.test.ts`, 5 of `exampleInputs` and 46 of `sampleCalls`, 36 of them rows of three tables.
+Mutants: 20, each reverted — gone by the next batch's count or by `npm run check` —, each with the red it was named for. The label read without the line's
+indentation → 3; the spaces at an input's end kept → 2; the leading-zero rule off → 1; `null`, `true` and `false` not rewritten → 6; `__init__` read as a
+method → 1; the last matching method for the first → 1; the arguments in the input's order → 1; the length in "exactly the parameters" off → 3; a name given
+twice accepted → 1; a `def` outside every class given `Solution` → 1; the bracket depth not counted → 1; `self` kept → 22; a bare word read as a literal → 2.
+The seven the review named, with what kills each: the class written as the literal `Solution` → 1 (`Codec`); an unreadable parameter skipped → 1 (`*args`); a
+number's exponent dropped → 1; a number narrowed to digits and a fraction → 3; all-zero integers admitted → 1 (`00`); the spaces in an empty list not
+skipped → 1; the spaces after an element not skipped → 1. Two batches count for nothing: as first typed, the mutant of the empty list moved the loop's start
+with it and 22 went red — retyped, six for six —, and the bare word was masked by `self` kept and run alone. Two more did not run: a revert left five lines
+of `methods` twice, and another was typed into one line with a mutant, so the spec file did not load; both were repaired first. Not run: a mutant of the
+string's escapes or of the space class, which the rows "a string with a comma, brackets and an escaped double quote in it" and "a string with null, true and
+false in it" are there to catch.
+**Review (loop-reviewer): APPROVE, no must-fix; all six should-fix findings are taken:** five rules that no spec pinned, each with its row or its spec — the
+class of a `def` under a name other than `Solution`, a `def` with `*args`, a number's exponent and its two bare forms, `00`, spaces inside a list —, and the
+size, recorded below. Its follow-ups are P2-62. No second pass: after it came specs alone and no line of the module; `npm run check` ran again.
+Size: raw 533 (521 added + 12 removed) — module 256 (254 + 2), specs 218 (214 + 4), `src/text/examples.ts` 4, CHANGELOG.md 5 (4 + 1: the entry of
+P1-5a said its last sentence twice, the copy is gone; P2-61 in lane core's inbox names it), CLAUDE.md 4 (3 + 1), README.md 2 (1 + 1) and this file 44 (43 + 1). `M` was the estimate; `L` by the count
+(the heading is corrected). Code and specs alone are past the ~400 of rule 8. Not split once it was built: a cut between the two functions leaves a slice of
+about 435 raw lines and one of about 70, and renames P1-5c, the setting. The measure of rule 8 is the human's (see P0-1, P0-4a) (2026-11-30).
 
 ### [ ] P1-5c · The setting `leetcode.makeRunnable`, and the docs `M`
 **Why:** Last slice of the former P1-5. What P1-5a and P1-5b build is turned on by a setting, off by default: the text a
@@ -3423,6 +3455,16 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it — needs human `S`
+**Why:** Review of P1-5b. `exampleInputs` and `sampleCalls` (`src/text/runnable.ts`) read what `htmlToText` makes of a description, and the one description
+with examples under `src/test/` is written (`twoSumQuestion` in `src/test/unit/fixtures.ts`; P2-14). By reading the code, not executed: three inputs would
+give no call, or a call whose file does not run, and whether LeetCode writes any of them is not known — a name wrapped in `<code>` outside a code block,
+which `htmlToText` writes as `'nums'`; a raw U+00A0 inside a value (`&nbsp;` becomes a space, `&#160;` does not); a string with an escape Python refuses
+(`"\u"` without four hex digits, `"\x"`, `"\N{"`), which is taken for a literal.
+**Done when:** a human captures the `question` answers of three problems with their `content` — an ordinary one with lists and strings, a design one, one
+with a boolean or the bits of a number (190, 191) — under `src/test/unit/responses/`, byte for byte; a spec runs `exampleInputs` and `sampleCalls` on
+them; what they show is added to the rules of P1-5b, or recorded here as not LeetCode's.
 
 ### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
 **Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under

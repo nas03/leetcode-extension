@@ -269,7 +269,7 @@ leetcode-extension/
 │   ├── text/html.ts            # LeetCode's HTML as plain text
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
 │   ├── text/python.ts          # The docstring, and the starter code with its class definitions uncommented
-│   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block
+│   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block and the calls
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
