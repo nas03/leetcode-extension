@@ -224,8 +224,9 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
     expect(formatProblemContent(written(language))).toBe(formatProblemContent(written('python3')));
   });
 
-  // The captured problem 175 has no Python3 starter, so no command writes it today (P1-1c, P1-1d). Written in MySQL, the language of its
-  // first starter: the header, the description and a starter that is a comment come out as comments alone, and a blank line at the end (P2-66)
+  // The captured problem 175 has no Python3 starter: `Fetch LeetCode Problem` writes it in another language since BACKLOG P1-1d.
+  // Written in MySQL, the language of its first starter: the header, the description and a starter that is a comment come out as
+  // comments alone, and a blank line at the end (P2-66)
   it('writes the captured problem 175 in MySQL as comments alone', () => {
     const question = sqlProblem.data.question;
     const description = htmlToText(question.content, { keepExamples: false });

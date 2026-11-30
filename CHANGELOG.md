@@ -32,6 +32,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
   path or one inside the workspace's first folder; empty means a folder named `leetcode` there. `~` is not expanded and
   `..` is taken as written, so a relative path can leave the first folder; on Windows, give the path its drive letter.
+- **Setting `leetcode.language`** (default `auto`): the language `Fetch LeetCode Problem` writes a problem in. Set it to one of
+  the values the setting offers, as LeetCode names them (`java`, `cpp`, `golang`, `kotlin`, `python3`, …), and the description goes
+  into the file as comments of that language, above the starter code LeetCode gives for it. At `auto` the language is the file's, and
+  Python3 for a file in none of them. A value the setting does not offer is reported when the command runs, and nothing is fetched.
+  `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` always write Python3.
 - **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
   list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem (LeetCode's number and
   its own slug, `1-two-sum.py`) and holds the same docstring and Python3 starter code as an inserted problem. A file that
@@ -94,22 +99,22 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   number last). Every search uses it (see "Changed").
 - Added `src/text/languages.ts`, the first slice of support for more than Python3 (BACKLOG P1-1): the languages a problem can be
   written in — LeetCode's slug of each, its VS Code languages, the extension of its files and the syntax of its comments — and
-  the choice between them from the setting `leetcode.language` and the editor's language. Nothing uses it yet: no command writes
-  in another language, and the setting is not contributed. No change to the extension's behaviour.
+  the choice between them from the setting `leetcode.language` and the editor's language. Nothing used the table at this step, and
+  the setting was not contributed: both came with the command (P1-1d, see "Added"). No change to the extension's behaviour.
 - `formatProblemContent` (`src/text/python.ts`) can now write a problem's header and description in the comments of a language other than
   Python3 — a `/* */` block or a `//`, `#` or `--` line comment — and leaves a blank starter out. Every problem the crawler resolves
   with says which language it is written in (`language`; `python3` until the crawler fetches the starter of another language,
-  BACKLOG P1-1c). No command writes in another language yet (BACKLOG P1-1d), and every file is written as before: LeetCode's
-  Python3 starters are neither blank nor open with a shebang, the two cases in which the text differs. No change to the
-  extension's behaviour.
+  BACKLOG P1-1c). At this step no command wrote in another language, and every file was written as before: LeetCode's
+  Python3 starters are neither blank nor open with a shebang, the two cases in which the text differs for Python3. No change to
+  the extension's behaviour.
 - The crawler's `fetchProblem(number, name, titleSlug, language)` and `fetchDailyProblem(language)` take the language to fetch a problem
   in — LeetCode's `langSlug`, Python3 when none is given — and pick the starter LeetCode names by it (BACKLOG P1-1c, the third slice of
   support for more than Python3). The problem cache is keyed by the language as well, and a starter is found by its `langSlug` alone. A
-  problem LeetCode offers no starter in that language is reported with `no-snippet`: for Python3 as before; for another language the
-  message names how to ask for one LeetCode offers, and says so when there is none. A language the extension does not support is refused
+  problem LeetCode offers no starter in that language is reported with `no-snippet`: the message names how to ask for one LeetCode offers,
+  the same for Python3 since P1-1d, and says so when there is none. A language the extension does not support is refused
   before LeetCode is asked, with the new error kind `unsupported-language`. The class definitions LeetCode ships as comments are
-  uncommented, and `leetcode.makeRunnable` applies, to a Python starter alone (Python3, Pandas). No command passes a language yet (BACKLOG
-  P1-1d), so no file is written in another language: no change to the extension's behaviour.
+  uncommented, and `leetcode.makeRunnable` applies, to a Python starter alone (Python3, Pandas). `Fetch LeetCode Problem` passes a
+  language since P1-1d (see "Added"); the other two commands pass none (BACKLOG P1-1e, P1-1f).
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the
@@ -249,8 +254,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
-  Premium-only (LeetCode's answer to it was reported as "not found"), it has no Python3 starter code (the message lists
-  the languages LeetCode offers, when there are any), LeetCode could not be reached or did not answer, LeetCode
+  Premium-only (LeetCode's answer to it was reported as "not found"), it has no starter code in the language asked for, Python3
+  by default (the message lists the languages LeetCode offers, when there are any, and how to ask for one), LeetCode could not be
+  reached or did not answer, LeetCode
   rate-limited or refused the request, or LeetCode's API answered with an error or in an unknown shape.
   See "Troubleshooting" in the README.
 - A failed search no longer looks like "no matches". When LeetCode cannot be reached, rate-limits the

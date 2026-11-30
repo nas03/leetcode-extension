@@ -284,12 +284,14 @@ describe('fetchProblem', () => {
     });
   });
 
+  // Python3's message is the other languages' since BACKLOG P1-1d, when `Fetch LeetCode Problem` began to ask for the language its
+  // setting and the file choose: it says how to ask for one LeetCode offers, and no longer that this extension inserts Python3 only
   it('rejects with a typed "no snippet" error when there is no python3 snippet', async () => {
     post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, codeSnippets: [] } }));
 
     await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
       kind: 'no-snippet',
-      message: '"Two Sum" (1) has no Python3 starter code on LeetCode. This extension inserts Python3 only.',
+      message: '"Two Sum" (1) has no Python3 starter code on LeetCode. LeetCode offers it in no language this extension supports.',
     });
   });
 
@@ -298,7 +300,7 @@ describe('fetchProblem', () => {
 
     await expect(new LeetCodeCrawler().fetchProblem(175, 'Combine Two Tables', 'combine-two-tables')).rejects.toMatchObject({
       kind: 'no-snippet',
-      message: '"Combine Two Tables" (175) has no Python3 starter code on LeetCode (it offers: MySQL, MS SQL Server, PostgreSQL, Oracle, Pandas). This extension inserts Python3 only.',
+      message: '"Combine Two Tables" (175) has no Python3 starter code on LeetCode (it offers: MySQL, MS SQL Server, PostgreSQL, Oracle, Pandas). Set "leetcode.language" to one of those this extension supports: mysql, mssql, postgresql, oraclesql, pythondata.',
     });
   });
 
@@ -1666,8 +1668,9 @@ describe('the setting leetcode.makeRunnable', () => {
 // LANGUAGES (src/text/languages.ts) — Python3 when none is given, so that no caller changes — and picks the starter LeetCode names by
 // it. The language keys the problem cache, as the three settings above do. What the description and the starter look like in another
 // language is in src/test/unit/text/comments.test.ts (P1-1b); today's challenge in the language given is in daily.test.ts. The
-// message of a problem without a Python3 starter is the one it was (the fetchProblem specs above). No command passes a language
-// yet (P1-1d).
+// message of a problem without the language asked for is the same for every language, Python3 included since BACKLOG P1-1d (the two
+// fetchProblem specs above). The command that passes a language is `Fetch LeetCode Problem`, whose suite is
+// src/test/suite/pickProblem.test.ts; the other two pass none until P1-1e and P1-1f.
 describe('the language of the starter (BACKLOG P1-1c)', () => {
   /** The five starters of the captured answer to problem 175 (`sqlProblemResponse`): LeetCode's slug and the code of each. */
   const captured = sqlProblemResponse.data.question.codeSnippets;

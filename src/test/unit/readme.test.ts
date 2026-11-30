@@ -46,7 +46,7 @@ function notation(chord: string, mac: boolean): string {
 
 // The modules that raise the messages of the Troubleshooting table: LeetCode's errors, and those of a problem that
 // is not inserted (`src/fetchAndInsert.ts`), and those of a problem file that is not made (`src/problemFile.ts`).
-const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts'].map(read);
+const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/text/languages.ts'].map(read);
 
 // The messages the Troubleshooting table names: the backticked spans of its first column, with "…" and "(…)" (the
 // problem's title and number) removed. The other columns are written for the reader, not spelled by the code.

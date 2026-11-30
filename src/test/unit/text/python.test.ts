@@ -56,7 +56,7 @@ describe('formatProblemContent', () => {
     topics: ['Depth-First Search', 'Tree', 'Binary Tree'],
     url: 'https://leetcode.com/problems/binary-tree-inorder-traversal/',
     showHeader: true,
-    // Python3, the language every problem is written in until BACKLOG P1-1c; the other syntaxes are comments.test.ts
+    // Python3: the language a fetch is asked for when none is given (BACKLOG P1-1c); the other syntaxes are comments.test.ts
     language: 'python3',
   };
 

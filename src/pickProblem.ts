@@ -1,11 +1,15 @@
 // The list of "Fetch LeetCode Problem": the user types into it, a search runs once they stop typing, and a pick hands
 // the problem on. This command then fetches it and inserts it (`fetchAndInsert`); "LeetCode: New Problem File" puts it
-// into a file of its own (src/newFile.ts) and shows the same list. The list and the delay are injected, and so is
-// everything a command shows: a test drives it with a list of its own and a crawler that never reaches LeetCode.
+// into a file of its own (src/newFile.ts) and shows the same list. The problem is fetched in the language the setting
+// `leetcode.language` and the language of the active file choose (`problemLanguage`, src/text/languages.ts; BACKLOG P1-1d). The
+// list, the delay, the setting and everything a command shows are injected, so a test drives it with a list of its own and a
+// crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
 import { fetchAndInsert, FetchAndInsertDeps, noEditorMessage, ProblemSelection } from './fetchAndInsert';
+import { languageSetting } from './languageSetting';
 import { pickedProblem } from './pickedProblem';
 import type { LeetCodeCrawler, LeetCodeProblemInfo } from './leetcodeCrawler';
+import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
 /** What the command needs of the crawler: the search, and the fetch of a picked problem. */
 export type PickCrawler = Pick<LeetCodeCrawler, 'searchProblems' | 'fetchProblem'>;
@@ -30,14 +34,16 @@ export interface ProblemList {
 }
 
 /**
- * What a command that shows the list needs beyond the crawler: the list and the delay (`pickProblem`), and what the
- * fetch command shows once a problem is picked. Each has a default of VS Code's own.
+ * What a command that shows the list needs beyond the crawler: the list and the delay (`pickProblem`), the setting that names the
+ * language (`pickAndFetchProblem` alone), and what the fetch command shows once a problem is picked. Each has a default of VS Code's own.
  */
 export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem'> & {
   /** Makes the list the user types into. Default: `vscode.window.createQuickPick()`. */
   createQuickPick?(): ProblemList;
   /** How long, in milliseconds, the command waits after a keystroke before it searches. Default: 300. */
   searchDelay?: number;
+  /** Reads the setting `leetcode.language`, as VS Code holds it. Default: `languageSetting` (src/languageSetting.ts). */
+  languageSetting?(): unknown;
 };
 
 /** What the list itself needs: the list and the delay. `pickProblem` takes no more than this. */
@@ -83,10 +89,14 @@ function toRow(problem: LeetCodeProblemInfo): ProblemRow {
 /**
  * Runs the command with `crawler`: shows the list (`pickProblem`) and, when the user picks a problem, fetches it and
  * inserts it at the top of the editor that was active when the command ran (`fetchAndInsert`) — whichever file is in
- * front by then. With no editor at all, the command reports that and ends before the list opens. Resolves once the
- * list is closed and, when a problem was picked, its fetch and insert are done. `deps` replaces the list, the delay
- * and what the command shows (they default to VS Code's own), so that a test can drive the command and read what it
- * would have shown.
+ * front by then. The problem is fetched in the language the setting `leetcode.language` and the language of that
+ * editor's document choose (`problemLanguage`): the one the setting names, whatever the document's; under `auto`, the
+ * setting's default, the document's language, and Python3 for a document in a language the extension does not write in.
+ *
+ * With no editor at all, the command reports that and ends before the list opens; so it does when the setting names no
+ * language the extension supports. Resolves once the list is closed and, when a problem was picked, its fetch and
+ * insert are done. `deps` replaces the list, the delay, the setting and what the command shows (they default to VS
+ * Code's own), so that a test can drive the command and read what it would have shown.
  */
 export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProblemDeps = {}): Promise<void> {
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
@@ -99,6 +109,15 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
     return;
   }
 
+  // The language is chosen from that same document, here and not after the pick: the problem is written in the language of
+  // the file it goes into, whatever the user does meanwhile. A setting that names no language the extension supports is
+  // reported here, before the list opens: nothing is then searched for
+  const choice = problemLanguage((deps.languageSetting ?? languageSetting)(), editor.document.languageId);
+  if ('unsupported' in choice) {
+    showErrorMessage(unsupportedLanguageMessage(choice.unsupported));
+    return;
+  }
+
   const selected = await pickProblem(crawler, deps);
   if (!selected) {
     return;
@@ -108,7 +127,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
     withProgress: deps.withProgress,
     showErrorMessage,
     showInformationMessage: deps.showInformationMessage,
-    fetchProblem: (problem) => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug),
+    fetchProblem: (problem) => crawler.fetchProblem(problem.problemNumber, problem.problemName, problem.titleSlug, choice.language.slug),
   });
 }
 

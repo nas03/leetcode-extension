@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
+import { AUTO, LANGUAGES } from '../../text/languages';
 
 /**
  * The settings where no other spec looks for them: what `package.json` contributes and where the README documents them.
@@ -11,6 +12,8 @@ import { describe, expect, it } from 'vitest';
  * as `newProblemFile` reads it, in `src/test/suite/newFile.test.ts`.
  * Of `leetcode.showHeader` (BACKLOG P1-10b), that the same crawler reads it too. What it leaves out of a docstring is in
  * `src/test/unit/text/python.test.ts`; read from VS Code's configuration, in `src/test/suite/extension.test.ts`.
+ * Of `leetcode.language` (BACKLOG P1-1d), what package.json contributes and where the README documents it. The crawler does not read
+ * it: `Fetch LeetCode Problem` does, when the command runs (src/test/suite/pickProblem.test.ts).
  * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec below states the one literal that
  * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
  * configuration, in `src/test/suite/extension.test.ts`.
@@ -118,6 +121,46 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
 
   // That the one crawler `activate` makes reads the setting: the spec of `leetcode.keepExamples` above, whose literal
   // names this reader. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
+});
+
+// BACKLOG P1-1d. The setting that names the language a problem is written in. What a command does with it is in the suite
+// (src/test/suite/pickProblem.test.ts), as src/pickProblem.ts imports `vscode`, which no unit spec loads; the choice between the
+// languages is `problemLanguage`'s (src/test/unit/text/languages.test.ts).
+describe('leetcode.language (BACKLOG P1-1d)', () => {
+  // The settings editor offers a drop-down of the enum and starts from the default. A language as the default would write every
+  // problem in it, whatever the file's own; a slug missing from the enum could not be set from the editor; a value LeetCode names
+  // no starter by would report every problem as having none in it. So: `auto`, and the slugs of the table, each once
+  it('is contributed as a string setting, auto by default, that offers auto and the slugs of the table and nothing else', () => {
+    expect(setting('leetcode.language')).toEqual({
+      type: 'string',
+      default: AUTO,
+      enum: [AUTO, ...LANGUAGES.map(language => language.slug)],
+      enumDescriptions: expect.any(Array),
+      description: expect.any(String),
+    });
+  });
+
+  // Shown beside its option in the editor: the name LeetCode gives the language, which `golang` and `cpp` do not spell out, and for
+  // `auto` what it leaves the choice to
+  it('describes auto by what it does, and each language by the name LeetCode gives it, in the order of the enum', () => {
+    const descriptions: unknown = setting('leetcode.language')?.enumDescriptions;
+
+    expect(descriptions).toHaveLength(LANGUAGES.length + 1);
+    expect(String((descriptions as unknown[])[0])).toMatch(/editor|file/);
+    expect((descriptions as unknown[]).slice(1)).toEqual(LANGUAGES.map(language => language.name));
+  });
+
+  it('is documented in the README, with the default package.json declares and how it is read', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.language`'));
+
+    expect(row, 'the row of `leetcode.language` in README.md').toBeDefined();
+    expect(row).toContain(`| \`${setting('leetcode.language')?.default}\` |`);
+    // Read when the command runs, not at every fetch as the three settings above are: the crawler is told the language
+    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `Fetch LeetCode Problem` runs/);
+    // Only that command asks for a language until BACKLOG P1-1e and P1-1f: the row says so, and each of the two changes this text
+    // on purpose
+    expect(row).toContain('always write Python3');
+  });
 });
 
 // BACKLOG P0-10c. The crawler keeps the problem list it fetched in a store given at construction, so that it is

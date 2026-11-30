@@ -73,16 +73,14 @@ function unexpectedShapeError(problemName: string, problemNumber: number): LeetC
 
 /**
  * The error for a problem LeetCode offers no starter in `language`, a row of `LANGUAGES` (BACKLOG P1-1c). The message names the
- * language and, when LeetCode offers others, those. Python3's is the message it always was. Another language's says how to ask for
- * one LeetCode offers: the slugs — what the setting `leetcode.language` takes — of those this extension supports; and when there is
- * none, that there is none.
+ * language and, when LeetCode offers others, those. It says how to ask for one LeetCode offers: the slugs — what the setting
+ * `leetcode.language` takes — of those this extension supports; and when there is none, that there is none. It is the same for every
+ * language, Python3 included: since BACKLOG P1-1d a command asks for Python3 when the setting is `auto` and the file is in no other
+ * language, and setting it is then what gets the user a language LeetCode offers.
  */
 function noSnippetError(title: string, questionId: string, language: ProblemLanguage, snippets: CodeSnippet[]): LeetCodeError {
   const offered = snippets.map(snippet => snippet.lang).join(', ');
   const offers = offered === '' ? '' : ` (it offers: ${offered})`;
-  if (language.slug === PYTHON.slug) {
-    return new LeetCodeError('no-snippet', `"${title}" (${questionId}) has no Python3 starter code on LeetCode${offers}. This extension inserts Python3 only.`);
-  }
   const head = `"${title}" (${questionId}) has no ${language.name} starter code on LeetCode${offers}.`;
   const supported = snippets.filter(snippet => languageBySlug(snippet.langSlug) !== undefined).map(snippet => snippet.langSlug).join(', ');
   return new LeetCodeError('no-snippet', supported === ''
@@ -94,8 +92,8 @@ function noSnippetError(title: string, questionId: string, language: ProblemLang
  * The error for a language this extension does not support, asked of `fetchProblem` or of `fetchDailyProblem` (BACKLOG P1-1c). LeetCode is
  * not asked for it:
  * a starter in a language outside `LANGUAGES` would be written in Python3's comments, the only ones `formatProblemContent` has for
- * a slug the table does not hold. No command asks for one — a command that lets the setting `leetcode.language` choose reports a
- * value that names no language before the crawler is asked (P1-1d) —, so what reaches here is a caller's mistake.
+ * a slug the table does not hold. No command asks for one: `Fetch LeetCode Problem` reports a value of the setting `leetcode.language`
+ * that names no language before the crawler is asked (P1-1d), so what reaches here is a caller's mistake.
  */
 function unsupportedLanguageError(language: string): LeetCodeError {
   return new LeetCodeError('unsupported-language', `"${language}" is not a language this extension supports. Its languages are: ${LANGUAGES.map(row => row.slug).join(', ')}.`);

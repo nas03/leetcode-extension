@@ -105,7 +105,8 @@ const problem: LeetCodeProblem = {
   topics: ['Array', 'Dynamic Programming'],
   url: 'https://leetcode.com/problems/pascals-triangle/',
   showHeader: true,
-  // Python3, the language every problem is written in until BACKLOG P1-1c
+  // Python3: the language a fetch is asked for when none is given (BACKLOG P1-1c). `New Problem File` asks for none until BACKLOG
+  // P1-1f, and names the file as Python's (`name` above)
   language: 'python3',
 };
 
