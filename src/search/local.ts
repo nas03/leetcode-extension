@@ -36,21 +36,34 @@ function byNumber(a: ListedProblem, b: ListedProblem): number {
  * matches every id that starts with it. A title matches every problem whose title contains the text, whatever the case.
  * "number. title" matches the title matches whose id starts with the number and, when there are none, all the title
  * matches: a number that matches nothing then does not hide the problems the title names (README, "Search Examples").
+ * A leading `e:`, `m:` or `h:` narrows every one of these forms to the problems LeetCode gives that difficulty, whatever
+ * the case it sends it in, and names every one of them when nothing follows it (BACKLOG P1-3).
  * A query that is empty matches nothing. `problems` is left as it is.
  */
 export function searchProblemList(problems: readonly ListedProblem[], query: string, limit: number): ListedProblem[] {
-  const { numberPrefix, searchQuery } = parseSearchQuery(query);
+  const { difficulty, numberPrefix, searchQuery } = parseSearchQuery(query);
+  // The problems LeetCode gives the difficulty a prefix names — whatever the case it sends it in —, and none for a query without
+  // the prefix
+  const ofTheDifficulty = difficulty === null
+    ? undefined
+    : problems.filter(problem => problem.difficulty.toLowerCase() === difficulty);
+  // What follows the prefix is matched among the problems of the difficulty, or among all of them. Neither is sorted: `matches`
+  // is, and `problems` must be left as it is
+  const candidates = ofTheDifficulty ?? problems;
   const titles = searchQuery === ''
     ? []
-    : problems.filter(problem => problem.title.toLowerCase().includes(searchQuery.toLowerCase()));
+    : candidates.filter(problem => problem.title.toLowerCase().includes(searchQuery.toLowerCase()));
 
   let matches: ListedProblem[];
-  if (numberPrefix === null) {
-    // A title — or nothing typed
+  if (numberPrefix === null && searchQuery === '') {
+    // A difficulty alone ("m:"): every problem of it, in the array its filter made. Nothing typed at all: nothing
+    matches = ofTheDifficulty ?? [];
+  } else if (numberPrefix === null) {
+    // A title
     matches = titles;
   } else if (searchQuery === '') {
     // A number alone
-    matches = problems.filter(problem => problem.questionId.startsWith(numberPrefix));
+    matches = candidates.filter(problem => problem.questionId.startsWith(numberPrefix));
   } else {
     const numbered = titles.filter(problem => problem.questionId.startsWith(numberPrefix));
     matches = numbered.length > 0 ? numbered : titles;

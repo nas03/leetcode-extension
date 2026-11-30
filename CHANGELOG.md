@@ -52,6 +52,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
   found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
   was. No file needs to be open, and it has no default shortcut.
+- **A difficulty filter in the search**: start what you type in the list of `Fetch LeetCode Problem` and
+  `LeetCode: New Problem File` with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone —
+  alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
+  either case. Every row shows its problem's difficulty, as before. The rows of such a search stay listed whatever you
+  type, as VS Code's own filter would hide them: no line of a problem contains the prefix.
 - **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
   LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
   LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
@@ -285,6 +290,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   for nothing. When the list cannot be downloaded — LeetCode cannot be reached, rate-limits one of its pages, answers with an
   error or in an unknown shape — the search reports the cause as its `Search error` row and keeps nothing; the next search
   downloads the list again.
+- The list's placeholder is `Number, title or "number. title"; e:, m: or h: first for a difficulty`. It was `Type problem
+  number, title, or "number. title" (e.g., "1. Two Sum")`: the difficulty filter (see "Added") is named where the list is
+  used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is

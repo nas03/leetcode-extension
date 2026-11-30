@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { fetchAndInsert, FetchAndInsertDeps, noEditorMessage, ProblemSelection } from './fetchAndInsert';
 import { languageSetting } from './languageSetting';
 import { pickedProblem } from './pickedProblem';
+import { parseSearchQuery } from './search/query';
 import type { LeetCodeCrawler, LeetCodeProblemInfo } from './leetcodeCrawler';
 import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
@@ -75,15 +76,24 @@ function failureRow(cause: string): vscode.QuickPickItem {
 /**
  * A problem as a row of the list. The number is padded with zeros so that an alphabetical sort is a numerical
  * sort too: "0001. Two Sum", "0010. Regular Expression Matching".
+ *
+ * `alwaysShow` is for the rows of a search typed with a difficulty prefix ("e:", "m:", "h:"; BACKLOG P1-3). VS Code's list
+ * hides every row whose line does not match what is typed, and no line of a problem contains the prefix: unmarked, such a
+ * search lists nothing. Marked, its rows stay whatever is typed, as the row of a failed search does, and the search alone
+ * filters. The rows of every other search are left to VS Code's filter.
  */
-function toRow(problem: LeetCodeProblemInfo): ProblemRow {
+function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean): ProblemRow {
   // What a pick hands over is on the row (`pickedProblem`): the list resolves with it when the row is picked
-  return {
+  const row: ProblemRow = {
     ...pickedProblem(problem),
     label: `${problem.questionId.padStart(4, '0')}. ${problem.title}`,
     description: `Difficulty: ${problem.difficulty}`,
     detail: problem.titleSlug,
   };
+  if (alwaysShow) {
+    row.alwaysShow = true;
+  }
+  return row;
 }
 
 /**
@@ -137,12 +147,15 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * Escape, on an empty list or on the row of a failed search, which is no problem. A search that fails leaves that one
  * row, which says the cause (`failureRow`); nothing pops up. Resolves once the list is closed, and an answer still on
  * its way then reaches nothing.
+ *
+ * Typed with a difficulty prefix ("e:", "m:", "h:"), a search runs over the problems of that difficulty alone — read by the
+ * search (`searchProblemList`), as the rest of the query is —, and its rows stay listed whatever is typed (`toRow`).
  */
 export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {}): Promise<ProblemSelection | undefined> {
   const { createQuickPick = quickPickOfVSCode, searchDelay = 300 } = deps;
 
   const quickPick = createQuickPick();
-  quickPick.placeholder = 'Type problem number, title, or "number. title" (e.g., "1. Two Sum")';
+  quickPick.placeholder = 'Number, title or "number. title"; e:, m: or h: first for a difficulty';
   quickPick.matchOnDescription = false;
   quickPick.matchOnDetail = false;
 
@@ -167,7 +180,9 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
       try {
         const problems = await crawler.searchProblems(value, 10);
         if (search === latestSearch) {
-          quickPick.items = problems.map(toRow);
+          // The rows of a search typed with a difficulty prefix are shown whatever is typed: the search has filtered by it,
+          // and VS Code's own filter would hide them all, as no line contains the prefix (`toRow`)
+          quickPick.items = problems.map(problem => toRow(problem, parseSearchQuery(value).difficulty !== null));
         }
       } catch (error) {
         if (search === latestSearch) {

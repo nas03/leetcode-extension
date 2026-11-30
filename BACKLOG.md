@@ -1654,8 +1654,52 @@ a line of their own. Deferred to the lane inbox: P2-32 (nothing pins that the lo
 P2-4 lists the daily command. The reviewer's process note — split "crawler + unit specs" from "command + suite + docs", so that a commit
 of this shape stays under rule 8 — is for the human (the measure is open, P0-1).
 
-### [ ] P1-3 · Difficulty filter in search `S`
+### [x] P1-3 · Difficulty filter in search `S`
 **Done when:** QuickPick shows difficulty; a toggle/prefix (`e:`, `m:`, `h:`) filters locally (needs P0-10).
+**Done:** this commit — the first clause was so already: `toRow` writes `Difficulty: …` in each row's `description` (a suite
+spec since P0-9a). The second: what is typed may start with `e:`, `m:` or `h:`, whatever the case of the letter, and
+`parseSearchQuery` reads it as a `difficulty` before the number and the title (`src/search/query.ts`);
+`searchProblemList` matches the rest of the query among the problems LeetCode gives that difficulty alone, whatever the case
+it sends it in, and lists every one of them when nothing follows the prefix (`src/search/local.ts`). LeetCode is asked for
+nothing new, and `LeetCode: New Problem File` shares the list, so it takes the prefix too. Decision 1: the prefix, not a
+toggle — the typed text is in the seam, a test can write it, and the Done when names the prefixes. Decision 2: the rows of a
+prefixed search are `alwaysShow` and no others — VS Code's own list hides every row whose line does not match what is typed
+(CLAUDE.md, Gotchas), and no line of a problem contains `m:`. Measured in the suite on VS Code's own QuickPick, 1.148.0 and
+1.74.0: marked, the rows are listed although no line contains the prefix, in the search's order, and Enter on one fetches its
+problem; unmarked, VS Code lists none of them. Every other search is left to VS Code's filter: INFRA-34 is not decided here,
+and P2-56's decision relies on that filter. Decision 3: the placeholder names the prefix and gives up its example, to stay
+short: `Number, title or "number. title"; e:, m: or h: first for a difficulty` — 70 characters, against 67 before; the first
+wording had 84, and was shortened at the review. Decision 4: `m:4` needs no space,
+as `1.Two Sum` needs none, and a title is no difficulty without the colon — `hard:` is a title. README: the features row "Prefix
+Search", Quick Start, three rows of a table of their own under "Search Examples" (held by `readme.test.ts`, whose catalogue
+carries LeetCode's difficulties now; the row of `841. Keys` above them is left as it is, so that lane infra's `cb701ab` integrates
+without a conflict), the paragraphs after the tables, "How It Works" and the tree; CHANGELOG under "Added" and "Changed"; CLAUDE.md's
+Layout, Data flow and Gotchas. Specs: `query.test.ts` (3 new; the 5 older ones state `difficulty: null`); `search/local.test.ts`
+(10 new, one of them over the captured page `live-list-page-skip100.json`: each prefix lists LeetCode's problems of that
+difficulty, every one and no other); `leetcodeCrawler.network.test.ts` (1: the list's page is the only request); `readme.test.ts`;
+`src/test/suite/pickProblem.test.ts` (4: on the test's list — asked for as typed and its rows marked, unmarked again once the
+prefix is typed away; the same through `pickAndNewProblemFile` — and two on VS Code's own QuickPick: the focus read on the first
+row, then the listed rows read by walking three of them. With two, a walk round from the first row is the same in the reverse
+order). Red first: 17 unit, against the old parser and search. Mutants, each red as counted and restored against
+HEAD: the difficulty not applied (9), the letter read with its case (2), an empty query listing every problem (1, an older spec),
+the difficulty compared with its case (9), `h:` naming Easy (8); in the suite, no row marked (4), every row marked (8) and the rows
+reversed (4, two of them on the real list: the order is pinned since the review); the
+README's `m:` row with its two numbers swapped (1). A fixture corrected on its first run: Two Sum III is Easy in the captured
+page, Medium as I had written it. Gate, run again on the committed state: `npm run check` exit 0 (970/970), `npm run test:ext`
+124 passing on 1.148.0 and `npm run test:ext:floor` 124 passing on 1.74.0 (one pending on each: the hints spec that skips itself in a
+window without the desktop's focus); `npx vsce ls --no-dependencies` lists no test, dev or loop file. Size: raw 476 added + 71 removed over 13 files before the record and the review,
+565 added + 70 removed over 13 files as committed — the list and the
+two search modules 69 + 15, the specs 384 + 46, the rest README, CHANGELOG, CLAUDE.md and this file. Past rule 8's ~400
+by its specs: an `S` by its code. **Review (loop-reviewer): APPROVE**, no must-fix, five should-fix, four taken: the search's order
+on the real list was claimed and not pinned — the walk read two rows round from the first, which is the same in the reverse
+order —, so three Medium rows are walked now and the focus is read on the first; a comment in `searchProblemList` justified a
+copy by a state its branch cannot reach, which now binds the filter's array alone; the placeholder was counted as 72 characters
+and had 84, so it has 70; and one hunk of CLAUDE.md touched lane features' `e267a80`, so the entry of `src/search/local.ts` names
+the prefix and the line of `src/search/query.ts` is as it was. Not taken: the size under rule 8, which is the human's (P0-7a's
+process note), and a suite spec for a colon query that is no prefix — the parser's own spec reads `hard:` as a title. Its follow-ups,
+filed: P2-86; taken here: the README's pointer to "Troubleshooting", which the row of a failed search alone carries now. **Not
+verified:** no one has seen the list with a prefix typed, nor the new placeholder, in a real VS Code (P2-84). P2-25's spec is here
+for a prefixed search alone (a note under P2-25) (2026-11-30).
 
 ### [ ] P1-4 · Insert position and re-fetch replace `S`
 **Done when:** setting `leetcode.insertPosition` (`top` | `cursor`); re-fetching into a file that already has the
@@ -3000,6 +3044,36 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-84 · No one has seen the list with a difficulty prefix typed, nor the new placeholder, in a real VS Code — needs human `S`
+**Why:** Found while building P1-3. That the rows of a search typed with `m:` are listed on VS Code's own QuickPick was measured through the
+extension host, by walking the list (`listedLabels` in `src/test/suite/pickProblem.test.ts`), not by looking at it. What a row looks like
+then — `Difficulty: Medium` beside it while "m:" stands in the box, and no character of any row highlighted as a match, as no line
+contains what was typed — and how much of the placeholder a narrow window shows, the extension host cannot say (P2-22). The placeholder
+has 70 characters; the one before had 67 and an example.
+**Done when:** a human runs `Fetch LeetCode Problem` in a real VS Code, types `m:`, `h: 4` and `e: sum`, and records here: that the rows are
+the problems of that difficulty and what they look like, and where the placeholder is cut, if it is. If it is cut before "for a
+difficulty", it is shortened in `src/pickProblem.ts` and in the two specs that state it (`pickProblem.test.ts`, `newFile.test.ts`),
+and the CHANGELOG's line on it changes with it.
+
+### [ ] P2-86 · After a difficulty prefix is typed away, its rows stay listed for the pause too, and Enter fetches one of them `S`
+**Why:** From the review of P1-3. The rows of a search typed with a difficulty prefix are `alwaysShow` (P1-3): VS Code's own filter never
+hides them. `pickProblem` replaces the rows only when the next search answers, `searchDelay` after the last keystroke, and clears them at
+once for an empty input alone. So for that pause — 300 ms, about 50 by P2-54's decision — after "m: two" was answered and the user typed
+on to "m: two zzz", or deleted the prefix and left "two", the Medium "two" problems are still listed, and Enter fetches one. [read] Before
+P1-3 the same rows were filtered by VS Code during the pause: none of them contains "zzz", so the list emptied at once. Not measured.
+**Done when:** decided — the rows of a prefixed search are cleared the moment the value changes, and the busy indicator says why the list is
+empty (a line in `onDidChangeValue`, `src/pickProblem.ts`), or they stay for the pause and this is closed as README's business —, and either
+way a suite spec on the test's list types "m: two", answers it, types on, and states what the list holds before the second search answers.
+To decide with P2-49 and P2-54, which are about what the list shows while it waits.
+
+### [ ] P2-85 · A hand-written fixture gives Two Sum III the difficulty Medium; LeetCode's captured page says Easy `S`
+**Why:** Found while building P1-3, whose own list had it so too until a spec read the captured page `live-list-page-skip100.json`: 170 is
+`Easy` there and 167 `Medium`. `sumProblems` in `src/test/unit/leetcodeCrawler.network.test.ts` still says Medium, and so does the expected
+list of its spec 'title query "sum"'. No spec reads a difficulty there — a search read none before P1-3 — so it is a trap and not a
+failure. Left as it is: not this item's to correct beyond its own spec.
+**Done when:** the fixture and the expected list of that spec say Easy for 170, and a line of that spec reads both difficulties from the
+captured page, as `src/test/unit/search/local.test.ts` does.
+
 ### [ ] P2-80 · Languages that share an extension share a problem file: one made in MySQL is opened for PostgreSQL `S`
 **Why:** Found while building P1-1f. A problem's own file is named by the extension of its language (`solutionFileName`), as that item's Done when has it
 (`1-two-sum.sql`) — and Python3 and Pandas share `py`, the four SQL dialects `sql`. So `LeetCode: New Problem File` finds one file for all of them: asked
@@ -3228,6 +3302,9 @@ Enter on a *problem* row hands the seam that row's number, title and slug is sti
 and asserts the arguments of the fetch and the inserted document; `npm run test:ext` and `npm run test:ext:floor` exit 0;
 P0-9a's "Not verified" says what remains.
 **Notes:** From the review of P0-9b. The spec needs an open editor to insert into; the suite's `teardown` closes the editors.
+Since P1-3 one such spec is there, for a search typed with a difficulty prefix: 'Enter on a row of such a search fetches that problem'
+(`src/test/suite/pickProblem.test.ts`), on 1.148.0 and 1.74.0. Left for this item: the same for a search without the prefix, whose rows
+VS Code filters itself, and P0-9a's "Not verified".
 
 ### [ ] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
 **Why:** Found while doing P0-4d. Two messages in `src/leetcodeApi.ts` still say "This is usually temporary" without a capture
