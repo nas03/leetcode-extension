@@ -5857,7 +5857,7 @@ Premium problem on its day as the challenge.
 **Done when:** a human captures the answer to the crawler's query (needs human); a spec in `src/test/unit/daily.test.ts` uses it byte for
 byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
 
-### [ ] P2-32 · Nothing pins that the daily lookup is not cached `S`
+### [x] P2-32 · Nothing pins that the daily lookup is not cached `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
 **Why:** Review of P1-2. `fetchDailyProblem` (`src/leetcodeCrawler.ts`) asks LeetCode which problem today's challenge is on every run; only
 the problem itself comes from `fetchProblem`'s 5-minute cache. That is deliberate — the challenge changes at midnight, and the lookup is
@@ -5865,6 +5865,9 @@ one small request — but no spec says so: a cache added to the lookup later wou
 yesterday's problem.
 **Done when:** a spec in `src/test/unit/daily.test.ts` runs the fetch twice on one crawler and requires three requests (two lookups, one
 problem), or a human decides the lookup is cached after all and a spec states that instead.
+**Done:** this commit — two specs in `src/test/unit/daily.test.ts`: two runs on one crawler send the lookup, the problem, the lookup again
+(the problem from its cache entry), and a run after the challenge changed fetches the new one. A lookup memoized on the crawler fails both
+(mutation run once); no code changed (2026-11-30)
 
 ### [ ] P2-33 · A file that exists but is empty is opened empty, not filled `S`
 **Why:** Found while doing P1-9b. `createProblemFile` (`src/problemFile.ts`) treats whatever is at the problem's path alike: it is
