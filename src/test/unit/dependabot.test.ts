@@ -77,7 +77,9 @@ const pinned: Record<string, readonly (readonly string[])[]> = {
     // The types follow the `engines.vscode` floor (`~1.74.0`), so no newer version passes the gate.
     '@types/vscode': [[]],
     // 12 cannot load in the oldest VS Code, so the test runner stays on 10.x (P2-5).
-    mocha: [['version-update:semver-major']]
+    mocha: [['version-update:semver-major']],
+    // 5.x until typescript-eslint supports 6.1+/7 (P2-170).
+    typescript: [['version-update:semver-major']]
 };
 
 describe('Dependabot configuration (.github/dependabot.yml)', () => {
@@ -172,7 +174,8 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         expect(rules).toEqual({
             axios: [['dependency-name']],
             '@types/vscode': [['dependency-name']],
-            mocha: [['dependency-name', 'update-types']]
+            mocha: [['dependency-name', 'update-types']],
+            typescript: [['dependency-name', 'update-types']]
         });
     });
 });

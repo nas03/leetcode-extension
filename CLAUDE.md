@@ -215,7 +215,8 @@ did not report, in the Output channel; the folder removed (P1-11e, P1-11f).
 - `@types/vscode` stays `~<the `engines.vscode` floor>` (`~1.74.0`), never `^`: a caret range installs the newest types and
   the compiler then accepts APIs that older VS Code lacks. `src/test/unit/manifest.test.ts` checks that, the
   `activationEvents` (exactly `["onStartupFinished"]`, for the status-bar item — P1-8b, a human's decision), the ignore files (P0-12a) and the version of `mocha`, which must keep loading in the oldest
-  VS Code's extension host (P2-5, see Gotchas).
+  VS Code's extension host (P2-5, see Gotchas), and `typescript` on `^5.`, below what typescript-eslint supports (P2-170;
+  Dependabot ignores its majors).
 - Conventional Commits naming the backlog item: `fix(search): … (P0-10)`.
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
 - **UI seam:** extension tests drive each command through a function seam (`fetchAndInsert`, `src/fetchAndInsert.ts`; the
