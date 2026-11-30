@@ -20,6 +20,8 @@ import { AUTO, LANGUAGES } from '../../text/languages';
  * configuration, in `src/test/suite/extension.test.ts`.
  * Of the two commands that act on a problem's link (BACKLOG P1-10d), what the Command Palette runs: the contribution and
  * the registration. Of the command that shows a problem's hints (BACKLOG P1-10h) the same, and that it has no default shortcut.
+ * Of `leetcode.cacheTtlMinutes` (BACKLOG P1-8a), what package.json contributes and where the README documents it; the one crawler
+ * reads it, as the literal of the spec of `leetcode.keepExamples` states.
  */
 
 interface Manifest {
@@ -60,7 +62,7 @@ describe('leetcode.keepExamples', () => {
     const source = read('src/extension.ts');
     const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
 
-    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, listStore })']);
+    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, cacheTtlMinutes, listStore })']);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
@@ -128,6 +130,27 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
 
   // That the one crawler `activate` makes reads the setting: the spec of `leetcode.keepExamples` above, whose literal
   // names this reader. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
+});
+
+// BACKLOG P1-8a. For how many minutes a fetched problem is served from the crawler's cache. What the crawler does with it is in
+// src/test/unit/leetcodeCrawler.network.test.ts; read from VS Code's configuration, in src/test/suite/extension.test.ts. That the one
+// crawler `activate` makes reads it: the spec of `leetcode.keepExamples` above, whose literal names this reader.
+describe('leetcode.cacheTtlMinutes (BACKLOG P1-8a)', () => {
+  // The settings editor offers a number box and starts from the default: 5, the minutes the cache kept a problem before the setting
+  // existed. A negative number is refused there: the crawler would read it as the default (`cacheTtlMinutesOf`)
+  it('is contributed as a number setting of 0 or more, 5 by default', () => {
+    expect(setting('leetcode.cacheTtlMinutes')).toEqual({ type: 'number', default: 5, minimum: 0, description: expect.any(String) });
+    expect(String(setting('leetcode.cacheTtlMinutes')?.description)).toMatch(/\b0 asks LeetCode every time/);
+  });
+
+  it('is documented in the README, with the default package.json declares and how it is read', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.cacheTtlMinutes`'));
+
+    expect(row, 'the row of `leetcode.cacheTtlMinutes` in README.md').toBeDefined();
+    expect(row).toContain(`| \`${setting('leetcode.cacheTtlMinutes')?.default}\` |`);
+    expect(row).toContain('`0`');
+    expect(read('README.md')).toMatch(/`leetcode\.cacheTtlMinutes` is read each time a problem could be served from memory, so a\s+change applies at once/);
+  });
 });
 
 // BACKLOG P1-1d. The setting that names the language a problem is written in. What a command does with it is in the suite

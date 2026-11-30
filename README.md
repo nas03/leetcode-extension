@@ -191,12 +191,15 @@ shortcut.
 | `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for every command |
 | `leetcode.showHeader` | `true` | The docstring starts with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone |
 | `leetcode.makeRunnable` | `false` | The Python3 starter code runs as it is: `from typing import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block with a call of the method for each example of the problem, for every command that fetches a problem. By default the starter code is inserted as LeetCode wrote it |
+| `leetcode.cacheTtlMinutes` | `5` | For how many minutes a problem fetched once is served again from memory, by every command that fetches a problem, before LeetCode is asked for it again. `0` asks LeetCode every time. A value the setting does not take — a negative number, a string — counts as `5` |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 | `leetcode.language` | `auto` | The language `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write a problem in: one of the values the setting offers, as LeetCode names them (`java`, `golang`, `cpp`, `python3`, …), or `auto` for the language of the file — Python3 for the file `LeetCode: New Problem File` makes |
 | `leetcode.insertPosition` | `top` | Where `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
 
 `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` are read each time a problem is fetched, so a
 change to one of them applies to the next problem you fetch.
+`leetcode.cacheTtlMinutes` is read each time a problem could be served from memory, so a change applies at once, to the
+problems fetched before it too. The list of all problems the search runs over is not affected: it is kept for a day.
 
 `leetcode.workspaceFolder` takes an absolute path, used as it is, or a relative one, which lies inside the workspace's
 first folder. `~` is not expanded: `~/leetcode` is a folder named `~` inside that folder. `..` is taken as written, so a

@@ -22,6 +22,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   starter code alone. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `Fetch LeetCode
   Problem`, by `LeetCode: Fetch Daily Problem` and by `LeetCode: New Problem File` — so a change applies to the next
   problem you fetch.
+- **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory
+  before LeetCode is asked for it again — `0` asks every time. A value the setting does not take (a negative number, a string)
+  counts as `5`. It is read each time a problem could be served from memory, so a change applies at once, to the problems
+  fetched before it too. The list of all problems the search runs over is still kept for a day.
 - **Setting `leetcode.makeRunnable`** (default `false`): turn it on to insert a starter code that runs as it is — `from typing
   import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an
   `if __name__ == "__main__":` block with a call of the method for each example of the problem, as

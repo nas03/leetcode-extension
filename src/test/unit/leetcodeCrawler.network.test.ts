@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
-import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
+import { cacheTtlMinutesOf, LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
 import { LANGUAGES } from '../../text/languages';
 import { graphqlResponse, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -1828,5 +1828,82 @@ describe('the language of the starter (BACKLOG P1-1c)', () => {
     // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-72): the typing import above the captured Pandas starter, which names nothing of
     // `typing`'s, and `pass` in its empty body. Its `def` stands in no class, so no example gives a call, and there is no main block
     expect(pandas.codeSnippet).toBe('from typing import *\n\nimport pandas as pd\n\ndef combine_two_tables(person: pd.DataFrame, address: pd.DataFrame) -> pd.DataFrame:\n    pass');
+  });
+});
+
+// BACKLOG P1-8a. For how many minutes a fetched problem is served from the crawler's cache is the setting `leetcode.cacheTtlMinutes`
+// (5 by default, as the cache always kept a problem): a reader given to the crawler, asked each time a cached problem could be
+// served. Read from VS Code's configuration, it is in src/test/suite/extension.test.ts. The problem list keeps its own day (above).
+describe('the setting leetcode.cacheTtlMinutes', () => {
+  const NOW = Date.parse('2026-11-30T12:00:00Z');
+  const MINUTE = 60 * 1000;
+  const answer = graphqlResponse({ question: twoSumQuestion }).data;
+
+  beforeEach(() => {
+    // The clock alone: promises settle as they always do
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** How many requests two fetches of Two Sum make, the second `age` after the first, with the reader `cacheTtlMinutes` (none: undefined). */
+  async function requestsFor(age: number, cacheTtlMinutes?: () => number): Promise<number> {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    const crawler = new LeetCodeCrawler({ transport, cacheTtlMinutes });
+
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    vi.setSystemTime(NOW + age);
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    return transport.mock.calls.length;
+  }
+
+  // What a value in settings.json comes to: one of 0 or more is the minutes, as written; one the setting does not declare is the default
+  it.each([
+    [5, 5],
+    [0, 0],
+    [0.5, 0.5],
+    [120, 120],
+    [-1, 5],
+    [Number.NaN, 5],
+    [Number.POSITIVE_INFINITY, 5],
+    ['10', 5],
+    [true, 5],
+    [null, 5],
+    [undefined, 5],
+  ])('cacheTtlMinutesOf(%s) is %s', (value, minutes) => {
+    expect(cacheTtlMinutesOf(value)).toBe(minutes);
+  });
+
+  it.each([
+    ['with no reader, a problem is served from the cache for 5 minutes', undefined, 5 * MINUTE - 1, 1],
+    ['with no reader, a problem is asked for again after 5 minutes', undefined, 5 * MINUTE, 2],
+    ['with a reader of 10, a problem is served from the cache for 10 minutes', () => 10, 10 * MINUTE - 1, 1],
+    ['with a reader of 10, a problem is asked for again after 10 minutes', () => 10, 10 * MINUTE, 2],
+    ['with a reader of 0.5, a problem is asked for again after 30 seconds', () => 0.5, MINUTE / 2, 2],
+    ['with a reader of 0, a problem is never served from the cache, not even at once', () => 0, 0, 2],
+  ])('%s', async (_title, reader, age, requests) => {
+    expect(await requestsFor(age, reader)).toBe(requests);
+  });
+
+  // Asked at the look into the cache, not when the problem was cached: a shorter setting applies to the problems kept already
+  it('reads the setting each time a cached problem could be served, so a change applies to a problem cached already', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    let minutes = 10;
+    const cacheTtlMinutes = vi.fn(() => minutes);
+    const crawler = new LeetCodeCrawler({ transport, cacheTtlMinutes });
+
+    const first = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    vi.setSystemTime(NOW + 2 * MINUTE);
+    const cached = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    minutes = 1;
+    const fetched = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(cached).toBe(first);
+    expect(fetched).not.toBe(first);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(cacheTtlMinutes).toHaveBeenCalledTimes(2);
   });
 });

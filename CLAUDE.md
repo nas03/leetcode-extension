@@ -30,7 +30,7 @@ active file's language), in the comments of another language plus its starter (P
 ## Layout
 
 ```
-src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`, makeRunnable() `leetcode.makeRunnable` (P1-5c); globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
+src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`, makeRunnable() `leetcode.makeRunnable` (P1-5c); cacheTtlMinutes() `leetcode.cacheTtlMinutes` (P1-8a); globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "Fetch LeetCode Problem", which New Problem File shows too — the rows of a search
                         typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
@@ -88,7 +88,7 @@ src/search/local.ts     searchProblemList(problems, query, limit): the search ov
                         a difficulty prefix — `e:`, `m:`, `h:`, which `parseSearchQuery` reads as `difficulty` before the number
                         and the title (P1-3) — narrows every form to the problems LeetCode gives that difficulty)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchHints, searchProblems and fetchProblemList
-                        (each through the seam), 5-min in-memory caches; `lastFetchedProblem()`: the problem `fetchProblem` last
+                        (each through the seam), in-memory caches (problems: `leetcode.cacheTtlMinutes`, 5 min by default, P1-8a); `lastFetchedProblem()`: the problem `fetchProblem` last
                         resolved with, from its cache too (P1-10c); `keepExamples`, `showHeader` and `makeRunnable`, readers of
                         `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` given at construction, are read at
                         every fetch and key the problem cache, as does the language `fetchProblem(number, name, titleSlug, language)` is

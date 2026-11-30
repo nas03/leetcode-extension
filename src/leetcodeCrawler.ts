@@ -295,6 +295,17 @@ function isDailyChallenge(value: unknown): value is DailyChallenge {
   return [questionId, title, titleSlug].every(field => typeof field === 'string');
 }
 
+/** The minutes a fetched problem is served from the crawler's cache when no other is set: the default of `leetcode.cacheTtlMinutes`. */
+export const DEFAULT_CACHE_TTL_MINUTES = 5;
+
+/**
+ * The minutes of the setting `leetcode.cacheTtlMinutes` (BACKLOG P1-8a) as `value` gives them: a finite number of 0 or more is
+ * used as it is — 0 serves nothing from the cache —, anything else (a negative number, a string, nothing) is the default.
+ */
+export function cacheTtlMinutesOf(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_CACHE_TTL_MINUTES;
+}
+
 /** No reader of `leetcode.keepExamples` given: the examples are removed, as they are by default. */
 const examplesRemoved = (): boolean => false;
 
@@ -321,7 +332,8 @@ export class LeetCodeCrawler {
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
   /** The problem `fetchProblem` last resolved with — from the cache too —, handed out by `lastFetchedProblem()` (BACKLOG P1-10c). */
   private lastFetched?: LeetCodeProblem;
-  private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache TTL
+  /** The minutes a problem is served from the cache (the setting `leetcode.cacheTtlMinutes`), asked at every look at a cached one. */
+  private readonly cacheTtlMinutes: () => number;
   private readonly transport: Transport;
   private readonly keepExamples: () => boolean;
   private readonly showHeader: () => boolean;
@@ -341,24 +353,28 @@ export class LeetCodeCrawler {
    * description (the setting `leetcode.showHeader`). It is asked at every fetch as well, and must not throw.
    * `makeRunnable` says whether the starter code a problem carries is made runnable (the setting `leetcode.makeRunnable`).
    * It is asked at every fetch as well, and must not throw.
+   * `cacheTtlMinutes` says for how many minutes a fetched problem is served from the cache (the setting
+   * `leetcode.cacheTtlMinutes`; 0 serves none from it). It is asked each time a cached problem could be served, so that a
+   * changed setting applies to the problems cached already, and must not throw.
    *
    * `listStore` keeps the problem list from one activation of the extension to the next; with none given, the
    * list lives in the crawler's memory for as long as the crawler does.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; listStore?: ProblemListStore } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, cacheTtlMinutes = () => DEFAULT_CACHE_TTL_MINUTES, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; cacheTtlMinutes?: () => number; listStore?: ProblemListStore } = {}) {
     this.transport = transport;
     this.keepExamples = keepExamples;
     this.showHeader = showHeader;
     this.makeRunnable = makeRunnable;
+    this.cacheTtlMinutes = cacheTtlMinutes;
     this.listStore = listStore;
   }
 
   /**
-   * Check if cache entry is still valid
+   * Check if cache entry is still valid: younger than the minutes `leetcode.cacheTtlMinutes` sets at this call
    */
   private isCacheValid<T>(entry: CacheEntry<T> | undefined): boolean {
     if (!entry) return false;
-    return Date.now() - entry.timestamp < this.CACHE_TTL;
+    return Date.now() - entry.timestamp < this.cacheTtlMinutes() * 60 * 1000;
   }
 
   /**
