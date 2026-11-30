@@ -1,13 +1,28 @@
 /**
- * Drives "LeetCode: Fetch Daily Problem" inside VS Code: what the command runs, with the real crawler and the
- * real `fetchAndInsert`, on a transport that answers like LeetCode and never leaves the machine. The editor is
- * the active one, as for the user. Nothing here reaches LeetCode or waits for user input (CLAUDE.md, "UI seam");
- * the messages are recorded, not shown.
+ * Drives "LeetCode: Fetch Daily Problem" inside VS Code: what the command runs, with the real `fetchAndInsert`. The
+ * first suite has the real crawler too, on a transport that answers like LeetCode and never leaves the machine, and the
+ * editor is the active one, as for the user. The suite after it replaces the crawler by one that records the language it
+ * is asked for, and the last reads the setting `leetcode.language` from VS Code. Nothing here reaches LeetCode or waits
+ * for user input (CLAUDE.md, "UI seam"); the messages are recorded, not shown.
  */
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { DailyCommandDeps, fetchDailyProblem } from '../../daily';
-import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
+import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
+import { formatProblemContent } from '../../text/python';
+
+// BACKLOG P1-1e. The first suite and the last give no reader of `leetcode.language` in their specs, so the command's own reads VS
+// Code, where the setting is at `auto` unless a test wrote it. The last suite writes one and puts it back in its teardown: a run
+// stopped in between would leave it in the profile the runs share, and the next run would fetch in it, or — a value that names
+// none — fetch nothing. So the run starts from the default, whatever an earlier run left: a hook at the root of a file runs before
+// the first test of the run, whichever file holds it (measured in VS Code 1.148.0: one in the last file, writing a language, made
+// four specs of the first and the third file fail). `pickProblem.test.ts` has one too, for the same reason, and in one run they
+// repeat each other; this one keeps the specs of this file right should that one go. (`suiteSetup` is this interface's root hook:
+// `before` is typed, and not defined here)
+suiteSetup(async () => {
+    await vscode.workspace.getConfiguration('leetcode').update('language', undefined, vscode.ConfigurationTarget.Global);
+});
 
 /**
  * `data` of LeetCode's answer to the challenge lookup: today's challenge is "Pascal's Triangle", a problem whose
@@ -30,6 +45,34 @@ const problem = {
     },
 };
 
+/**
+ * `data` of an answer to the problem query with Java's starter alone: the same problem. Asked for Python3, the crawler finds no
+ * starter in it and reports the problem as having none. Not captured either.
+ */
+const javaProblem = {
+    question: {
+        ...problem.question,
+        codeSnippets: [{ lang: 'Java', langSlug: 'java', code: 'class Solution {\n    public List<List<Integer>> generate(int numRows) {\n        ' }],
+    },
+};
+
+/**
+ * "Pascal's Triangle" as a problem the crawler resolved with — what the answer `problem` above builds —, for a crawler of the
+ * test's. Python3 whatever language the command asked for: the answer is the test's, and what the command asked for is the
+ * second suite's.
+ */
+const resolved: LeetCodeProblem = {
+    title: "Pascal's Triangle",
+    description: "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+    difficulty: 'Easy',
+    codeSnippet: 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        ',
+    problemNumber: 118,
+    topics: ['Array', 'Dynamic Programming'],
+    url: 'https://leetcode.com/problems/pascals-triangle/',
+    showHeader: true,
+    language: 'python3',
+};
+
 /** One request as the crawler sent it. */
 interface Request {
     query: string;
@@ -46,17 +89,27 @@ function nothingShown(): Shown {
     return { information: [], errors: [] };
 }
 
-/** A crawler whose transport records every request and answers like LeetCode, or rejects with `rejection` when given one. */
-function crawlerOn(requests: Request[], rejection?: Error): LeetCodeCrawler {
+/** A crawler whose transport records every request and answers like LeetCode — with `answer` to the problem query —, or rejects with `rejection` when given one. */
+function crawlerOn(requests: Request[], rejection?: Error, answer = problem): LeetCodeCrawler {
     return new LeetCodeCrawler({
         transport: async (query, variables) => {
             requests.push({ query, variables });
             if (rejection !== undefined) {
                 throw rejection;
             }
-            return { data: query.includes('activeDailyCodingChallengeQuestion') ? dailyChallenge : problem };
+            return { data: query.includes('activeDailyCodingChallengeQuestion') ? dailyChallenge : answer };
         },
     });
+}
+
+/** A crawler that never reaches LeetCode: it records the language it was asked for in `asked` and resolves with `resolved`. */
+function crawlerAskedIn(asked: (string | undefined)[]): Pick<LeetCodeCrawler, 'fetchDailyProblem'> {
+    return {
+        fetchDailyProblem: async (language) => {
+            asked.push(language);
+            return resolved;
+        },
+    };
 }
 
 /** `deps` that record the messages instead of showing them. The progress is VS Code's own, as the command shows it. */
@@ -67,19 +120,32 @@ function recording(shown: Shown): DailyCommandDeps {
     };
 }
 
+/**
+ * A progress indicator of the test's, in place of VS Code's notification: it runs the task at once and counts how often. A run
+ * under one is what a fetch looks like; the command reports a missing file and a bad setting without any.
+ */
+function progressCounted(runs: { runs: number }): NonNullable<DailyCommandDeps['withProgress']> {
+    return (task) => {
+        runs.runs++;
+        return task({ report: () => undefined });
+    };
+}
+
+// Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads and inserts into.
+async function openDocument(language: string = 'python') {
+    const document = await vscode.workspace.openTextDocument({ language, content: 'x = 1\n' });
+    await vscode.window.showTextDocument(document);
+    return document;
+}
+
 suite('LeetCode: Fetch Daily Problem', () => {
     // No dirty untitled editor is left open for later tests.
     teardown(async () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
 
-    // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
-    async function openDocument() {
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
-        await vscode.window.showTextDocument(document);
-        return document;
-    }
-
+    // The file is Python's and the setting is at `auto` in VS Code, as the root hook at the top of this file sees to: so the language
+    // is the file's, Python3 (BACKLOG P1-1e; the language is the second suite's)
     test('inserts today\'s challenge at the top of the active file, the way a picked problem is inserted', async () => {
         const document = await openDocument();
         const shown = nothingShown();
@@ -112,6 +178,39 @@ suite('LeetCode: Fetch Daily Problem', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
+    // BACKLOG P1-1e. The file is Java's and the setting is at `auto` in VS Code: the language is the file's. LeetCode's answer
+    // offers Java's starter alone, so the problem is in the file only because the command asked for Java: asked for Python3, as
+    // before P1-1e, the crawler would report the problem as having no starter in it
+    test("in a Java file, today's challenge goes in as Java: the description in a block comment, above Java's starter code", async () => {
+        const document = await openDocument('java');
+        assert.strictEqual(document.languageId, 'java', 'VS Code gives the document the language it was opened with');
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await fetchDailyProblem(crawlerOn(requests, undefined, javaProblem), recording(shown));
+
+        assert.deepStrictEqual(requests.map(request => request.variables), [{}, { titleSlug: 'pascals-triangle' }]);
+        // The document afterwards, line by line: the inserted text, then the line the document started with
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [
+            '/*',
+            "Pascal's Triangle",
+            'LeetCode 118 - Difficulty: Easy',
+            'Topics: Array, Dynamic Programming',
+            'URL: https://leetcode.com/problems/pascals-triangle/',
+            '',
+            "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+            '*/',
+            '',
+            'class Solution {',
+            '    public List<List<Integer>> generate(int numRows) {',
+            '        ',
+            'x = 1',
+            '',
+        ]);
+        assert.deepStrictEqual(shown.information, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
     test('when LeetCode cannot say which problem it is, it reports the cause and inserts nothing', async () => {
         const document = await openDocument();
         const shown = nothingShown();
@@ -136,5 +235,104 @@ suite('LeetCode: Fetch Daily Problem', () => {
         assert.deepStrictEqual(requests, []);
         assert.deepStrictEqual(shown.errors, ['No active editor found. Please open a file first.']);
         assert.deepStrictEqual(shown.information, []);
+    });
+});
+
+// BACKLOG P1-1e. The language today's challenge is fetched in: the one the setting `leetcode.language` names, or, at `auto`, the
+// language of the file that is active when the command runs (`problemLanguage`, src/text/languages.ts) — as for `Fetch LeetCode
+// Problem` (src/test/suite/pickProblem.test.ts). The reader of the setting is the test's in the first four specs; what the choice
+// makes of a value is that suite's and src/test/unit/text/languages.test.ts's. What a file looks like in another language is the
+// Java spec of the suite above and src/test/unit/text/comments.test.ts (P1-1b): the answer here is the test's, a Python problem
+// in every row
+suite('the language LeetCode: Fetch Daily Problem fetches in', () => {
+    // No dirty untitled editor is left open for later tests.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    for (const [caseName, setting, languageId, language] of [
+        ['the language the setting names', 'golang', 'python', 'golang'],
+        ['at auto, the language of the file', AUTO, 'java', 'java'],
+        ['at auto, Python3 for a file in a language the extension does not write in', AUTO, 'plaintext', 'python3'],
+        // What a typo in settings.json leaves: a value of another type counts as the default
+        ['at auto for a setting of another type', true, 'java', 'java'],
+    ] as const) {
+        test(`fetches today's challenge in ${caseName}`, async () => {
+            const document = await openDocument(languageId);
+            assert.strictEqual(document.languageId, languageId, 'VS Code gives the document the language it was opened with');
+            const asked: (string | undefined)[] = [];
+            const shown = nothingShown();
+            const progress = { runs: 0 };
+
+            await fetchDailyProblem(crawlerAskedIn(asked), { ...recording(shown), withProgress: progressCounted(progress), languageSetting: () => setting });
+
+            assert.deepStrictEqual(asked, [language]);
+            // The answer is the test's: the Python problem, above the line the document started with
+            assert.strictEqual(document.getText(), formatProblemContent(resolved) + 'x = 1\n');
+            assert.deepStrictEqual(shown.information, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+            assert.deepStrictEqual(shown.errors, []);
+            // The fetch ran under a progress indicator: that is what a run looks like, as the two specs below count on
+            assert.strictEqual(progress.runs, 1);
+        });
+    }
+
+    // The file is in a language the extension writes in, so the setting decides alone — and is reported alone: nothing runs under a
+    // progress indicator, and LeetCode is asked for nothing. A value that names none is `python`, LeetCode's Python 2, which the
+    // extension leaves out; what VS Code calls Python is `python` too
+    test('a setting that names no language the extension supports is reported before LeetCode is asked for the challenge: nothing is fetched or inserted', async () => {
+        const document = await openDocument('java');
+        const shown = nothingShown();
+        const requests: Request[] = [];
+        const progress = { runs: 0 };
+
+        await fetchDailyProblem(crawlerOn(requests), { ...recording(shown), withProgress: progressCounted(progress), languageSetting: () => 'python' });
+
+        assert.deepStrictEqual(shown.errors, [unsupportedLanguageMessage('python')]);
+        assert.deepStrictEqual(shown.information, []);
+        assert.strictEqual(progress.runs, 0, 'no progress notification');
+        assert.deepStrictEqual(requests, []);
+        assert.strictEqual(document.getText(), 'x = 1\n');
+    });
+
+    test('with no file open, the missing file is what is reported: it comes before a setting that names no language', async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        const shown = nothingShown();
+        const requests: Request[] = [];
+        const progress = { runs: 0 };
+
+        await fetchDailyProblem(crawlerOn(requests), { ...recording(shown), withProgress: progressCounted(progress), languageSetting: () => 'python' });
+
+        assert.deepStrictEqual(shown.errors, ['No active editor found. Please open a file first.']);
+        assert.deepStrictEqual(shown.information, []);
+        assert.strictEqual(progress.runs, 0, 'no progress notification');
+        assert.deepStrictEqual(requests, []);
+    });
+});
+
+// BACKLOG P1-1e. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader
+// (`languageSetting`, src/languageSetting.ts), which it falls back to when it is given no other. What the choice makes of the value
+// is the suite above's, and src/test/unit/text/languages.test.ts's.
+suite('the setting leetcode.language, as Fetch Daily Problem reads it', () => {
+    // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever the test came
+    // to, and checked: a language left behind would have every later run of the command fetch in it, or (a value that names none)
+    // fetch nothing. The editors are closed first, so that a failed check leaves none open either.
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await vscode.workspace.getConfiguration('leetcode').update('language', undefined, vscode.ConfigurationTarget.Global);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'auto', 'the setting leetcode.language is back at its default');
+    });
+
+    // At `auto` from VS Code the command asks for the language of the file: the first suite's, whose specs give no reader and open a
+    // Python file and a Java one
+    test('read from VS Code: set to a language, the command fetches in it', async () => {
+        await openDocument();
+        await vscode.workspace.getConfiguration('leetcode').update('language', 'golang', vscode.ConfigurationTarget.Global);
+        // That VS Code stored the value is the premise of what follows, so it is read back, from an object obtained now (CLAUDE.md, Gotchas)
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'golang');
+        const asked: (string | undefined)[] = [];
+
+        await fetchDailyProblem(crawlerAskedIn(asked), recording(nothingShown()));
+
+        assert.deepStrictEqual(asked, ['golang']);
     });
 });

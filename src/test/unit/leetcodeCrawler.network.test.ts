@@ -1669,8 +1669,8 @@ describe('the setting leetcode.makeRunnable', () => {
 // it. The language keys the problem cache, as the three settings above do. What the description and the starter look like in another
 // language is in src/test/unit/text/comments.test.ts (P1-1b); today's challenge in the language given is in daily.test.ts. The
 // message of a problem without the language asked for is the same for every language, Python3 included since BACKLOG P1-1d (the two
-// fetchProblem specs above). The command that passes a language is `Fetch LeetCode Problem`, whose suite is
-// src/test/suite/pickProblem.test.ts; the other two pass none until P1-1e and P1-1f.
+// fetchProblem specs above). The commands that pass a language are `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem`,
+// whose suites are src/test/suite/pickProblem.test.ts and src/test/suite/daily.test.ts; `New Problem File` passes none until P1-1f.
 describe('the language of the starter (BACKLOG P1-1c)', () => {
   /** The five starters of the captured answer to problem 175 (`sqlProblemResponse`): LeetCode's slug and the code of each. */
   const captured = sqlProblemResponse.data.question.codeSnippets;

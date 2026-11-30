@@ -13,7 +13,8 @@ import { AUTO, LANGUAGES } from '../../text/languages';
  * Of `leetcode.showHeader` (BACKLOG P1-10b), that the same crawler reads it too. What it leaves out of a docstring is in
  * `src/test/unit/text/python.test.ts`; read from VS Code's configuration, in `src/test/suite/extension.test.ts`.
  * Of `leetcode.language` (BACKLOG P1-1d), what package.json contributes and where the README documents it. The crawler does not read
- * it: `Fetch LeetCode Problem` does, when the command runs (src/test/suite/pickProblem.test.ts).
+ * it: `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` do, when the command runs (src/test/suite/pickProblem.test.ts,
+ * src/test/suite/daily.test.ts).
  * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec below states the one literal that
  * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
  * configuration, in `src/test/suite/extension.test.ts`.
@@ -157,11 +158,13 @@ describe('leetcode.language (BACKLOG P1-1d)', () => {
 
     expect(row, 'the row of `leetcode.language` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.language')?.default}\` |`);
-    // Read when the command runs, not at every fetch as the three settings above are: the crawler is told the language
-    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `Fetch LeetCode Problem` runs/);
-    // Only that command asks for a language until BACKLOG P1-1e and P1-1f: the row says so, and each of the two changes this text
-    // on purpose
-    expect(row).toContain('always write Python3');
+    // Read when a command runs, not at every fetch as the three settings above are: the crawler is told the language. Both commands
+    // that read it are named, so that the sentence about one alone does not pass
+    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem` runs/);
+    // (BACKLOG P1-1e) Both commands write in the language the setting chooses, and the row says so; `LeetCode: New Problem File` alone
+    // still writes Python3 (until P1-1f), and the row says so of that command alone
+    expect(row).toContain('`Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem`');
+    expect(row).toContain('`LeetCode: New Problem File` always writes Python3');
   });
 });
 

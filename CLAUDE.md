@@ -44,7 +44,8 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
-                        command — today's challenge through the seam, no QuickPick
+                        command — today's challenge through the seam, no QuickPick, in the language the setting
+                        `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e)
 src/problemFile.ts      solutionFileName / solutionFolder / solutionFolderOfSetting: the name and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
                         writes it — every effect injected, none defaulted (P1-9; run by New Problem File, P1-9f) (pure)
@@ -120,18 +121,20 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 QuickPick input → debounce → `searchProblems(query)` (every form — number, title, "number. title" — over the problem
 list that `fetchProblemList` keeps for 24 h, by `searchProblemList`, which reads the query with `parseSearchQuery`; no request per search) → user picks → `fetchAndInsert` →
-`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `Fetch LeetCode Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` and `New Problem File` pass none, which is Python3, until P1-1e and P1-1f — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
+`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `Fetch LeetCode Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` passes the language it chose the same way (P1-1e); `New Problem File` passes none, which is Python3, until P1-1f — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` — under `leetcode.makeRunnable` (P1-5c) the starter is then made runnable:
 `runnableCode` of it, with LF line endings, and of `sampleCalls` over `exampleInputs` of the description converted with its
 examples kept (`src/text/runnable.ts`) →
 `formatProblemContent` (header — under `leetcode.showHeader` — + docstring) → `editor.edit` insert at (0,0).
-The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem()` to `fetchAndInsert`
-as the fetch, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
-the same path from `fetchProblem(id, title, slug)` on.
-The fetch and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
-the file that was active then. With no editor the pick command shows `noEditorMessage` before its list opens and
-the daily command through the seam, before LeetCode is asked.
+The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem(language)` to `fetchAndInsert`
+as the fetch, in the language the setting and the active document choose — read when the command runs, as the pick
+command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
+the same path from `fetchProblem(id, title, slug, language)` on.
+The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
+the file that was active then. With no editor both show `noEditorMessage` before anything else runs — the pick command
+before its list opens, the daily command before its fetch —, and with a setting that names no language both show
+`unsupportedLanguageMessage` there, the missing file first; LeetCode is asked for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
 the problem comes from the same `fetchProblem` path. The command needs no editor: it reads none (P1-9f).
@@ -182,7 +185,9 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
 - Extension: mocha 10 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
   listed in `src/test/suite/index.ts`). `runTests` must
   pass a short `--user-data-dir` under `os.tmpdir()` (macOS 103-char socket limit). First run
-  downloads VS Code (~372 MB) into `.vscode-test/`.
+  downloads VS Code (~372 MB) into `.vscode-test/`. A `suiteSetup` at the root of a spec file runs before the first test of the run,
+  whichever file holds it [executed 2026-11-30, VS Code 1.148.0], and the profile's settings outlive a run: `pickProblem.test.ts`
+  and `daily.test.ts` reset `leetcode.language` in one, as their specs read it from VS Code.
 - Floor: `npm run test:ext:floor` is the same suite on the oldest VS Code `engines.vscode` admits, which
   `src/test/vscodeVersion.ts` reads from `package.json`. Opt-in — a second download — in neither
   `npm run check` nor CI. Run it again when the floor moves (P2-3) and whenever `mocha` is bumped. A named

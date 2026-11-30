@@ -5,11 +5,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Added
-- **Command `LeetCode: Fetch Daily Problem`**: inserts the problem LeetCode features today — its description as a
-  docstring and its Python3 starter code — at the top of the active file, without a search. Run it from the
+- **Command `LeetCode: Fetch Daily Problem`**: inserts the problem LeetCode features today — its description and starter
+  code, in the language the setting `leetcode.language` and the active file choose, as `Fetch LeetCode Problem` does: a
+  docstring and Python3's starter code by default — at the top of the active file, without a search. Run it from the
   Command Palette; it has no default shortcut yet. It asks LeetCode which problem today's challenge is, then
   fetches that problem like a picked one, and reports a failure with the same messages as
-  `Fetch LeetCode Problem`. When LeetCode answers without a daily challenge, the message says so
+  `Fetch LeetCode Problem`; a setting that names no language is reported the same way too, before LeetCode is asked.
+  When LeetCode answers without a daily challenge, the message says so
   (`LeetCode did not return today's daily challenge`).
 - **Setting `leetcode.keepExamples`** (default `false`): turn it on to keep the Examples section of a problem in
   the inserted docstring, as plain text. By default the examples are still removed. The setting is read each time a
@@ -32,11 +34,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **Setting `leetcode.workspaceFolder`** (default empty): the folder a problem's own file goes into, as an absolute
   path or one inside the workspace's first folder; empty means a folder named `leetcode` there. `~` is not expanded and
   `..` is taken as written, so a relative path can leave the first folder; on Windows, give the path its drive letter.
-- **Setting `leetcode.language`** (default `auto`): the language `Fetch LeetCode Problem` writes a problem in. Set it to one of
-  the values the setting offers, as LeetCode names them (`java`, `cpp`, `golang`, `kotlin`, `python3`, …), and the description goes
-  into the file as comments of that language, above the starter code LeetCode gives for it. At `auto` the language is the file's, and
-  Python3 for a file in none of them. A value the setting does not offer is reported when the command runs, and nothing is fetched.
-  `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` always write Python3.
+- **Setting `leetcode.language`** (default `auto`): the language `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` write
+  a problem in. Set it to one of the values the setting offers, as LeetCode names them (`java`, `cpp`, `golang`, `kotlin`,
+  `python3`, …), and the description goes into the file as comments of that language, above the starter code LeetCode gives for it.
+  At `auto` the language is the file's, and Python3 for a file in none of them. A value the setting does not offer is reported when
+  either command runs, and nothing is fetched. `LeetCode: New Problem File` always writes Python3.
 - **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
   list `Fetch LeetCode Problem` shows, with the same search. The file is named after the problem (LeetCode's number and
   its own slug, `1-two-sum.py`) and holds the same docstring and Python3 starter code as an inserted problem. A file that
@@ -129,7 +131,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the same for Python3 since P1-1d, and says so when there is none. A language the extension does not support is refused
   before LeetCode is asked, with the new error kind `unsupported-language`. The class definitions LeetCode ships as comments are
   uncommented, and `leetcode.makeRunnable` applies, to a Python starter alone (Python3, Pandas). `Fetch LeetCode Problem` passes a
-  language since P1-1d (see "Added"); the other two commands pass none (BACKLOG P1-1e, P1-1f).
+  language since P1-1d and `LeetCode: Fetch Daily Problem` since P1-1e (see "Added"); `LeetCode: New Problem File` passes
+  none (BACKLOG P1-1f).
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the

@@ -1518,7 +1518,7 @@ which a run stopped between the last suite's write and its teardown would not le
 gave the setting's advice as if the other two commands read the setting; a comment of `comments.test.ts` said no command writes problem 175; the
 README row's `always write Python3` had no spec. Filed: P2-75, P2-76.
 
-### [ ] P1-1e · `Fetch Daily Problem` writes in the language the setting and the editor choose `S`
+### [x] P1-1e · `Fetch Daily Problem` writes in the language the setting and the editor choose `S`
 **Why:** Second part of what P1-1d was. The daily command still calls `fetchDailyProblem()` with no language, so it writes Python3
 whatever the setting says, the day after `Fetch LeetCode Problem` honours it.
 **Done when:** `fetchDailyProblem` reads the setting when the command runs (`deps.languageSetting`, by default VS Code's configuration, as
@@ -1534,6 +1534,31 @@ value without the progress notification. From P1-1d: README's settings row says 
 `no-snippet` in Troubleshooting, which says of which command the setting's advice holds. A suite that writes the setting into the test
 profile puts it back in a teardown that checks, and its file starts from the default with a root `suiteSetup` (as `pickProblem.test.ts`
 does): the profile is shared by every run, and `before` is typed there and not defined.
+**Done:** this commit — `fetchDailyProblem` reads the editor up front, as the pick command does (none: `noEditorMessage`), then the setting
+when the command runs (`deps.languageSetting`, by default `languageSetting()`), chooses with `problemLanguage(setting, editor.document.languageId)`
+(a value naming none: `unsupportedLanguageMessage`) and calls `crawler.fetchDailyProblem(language)`. Decision: the reader is the daily command's own,
+in `DailyCommandDeps`, not the seam's — `fetchAndInsert` reads none, and the pick command keeps its reader in `PickProblemDeps`. Both reports come
+before the seam runs: no progress notification, and an empty `requests`. Before, the seam reported the missing editor; the message is the same. README:
+the features row "Other Languages", the "Daily Challenge" section, the settings row and its paragraph, and the Troubleshooting rows of `no-snippet`
+and of a value the setting does not offer name both commands, and `New Problem File` alone as still writing Python3; so does the setting's
+`description` in `package.json`. CHANGELOG; CLAUDE.md's Layout, Data flow and Testing. Specs in `src/test/suite/daily.test.ts` (8): a Java file on the
+real crawler and the real seam — the answer offers Java's starter alone, so the problem is in the file only because Java was asked for —; four rows
+through an injected reader and a crawler that records the language (the setting's; the file's at `auto`; Python3 for `plaintext`; the file's for a
+setting of another type); an unsupported value; no file open before an unsupported value (both: `requests` empty, no progress run); the setting read
+from VS Code. `settings.test.ts` pins the README's two new pieces. The specs were written after the module; red first by mutants, each restored
+against the staged files and red as counted — three give back a piece of the old behaviour: the language argument dropped (6), the unsupported check
+removed (1) and the setting never read (3, where 2 were predicted: the unsupported spec needs the reader too); the document's language ignored (3); a
+bad setting reported before the missing file (1); the default reader reading another setting (2: this suite's and the pick suite's "read from VS
+Code"); the unsupported message shown as information (1); the README's row and its sentence as they were (1 unit spec, each). Measured by accident:
+a `suiteSetup` at the root of a spec file runs before the first test of the run, whichever file holds it — a throwaway one in the last file, writing
+`golang`, made four specs of the first and the third file fail — so a root hook added to `extension.test.ts` for its three daily specs was removed
+again as redundant. Gate: `npm run check` exit 0 (903/903), `npm run test:ext` 94/94, `npm run test:ext:floor` 94/94 on 1.74.0, `npx vsce ls
+--no-dependencies` ships no test, dev or loop file. Size: raw 347 added + 68 removed: the module 44 + 11, the suite 213 + 15, the unit specs 11 + 8,
+README, CHANGELOG, CLAUDE.md and `package.json` 38 + 28, a comment in `src/text/languages.ts` 2 + 2, this file 39 + 4. An `S` by its code: past ~100 by
+eight suite specs and the docs of two commands, and past rule 8's ~400 in all by this record. **Not verified:** today's challenge as LeetCode serves it in
+another language (the suite's answers are the test's, none captured), and the command in a real VS Code. **Review (loop-reviewer): APPROVE**, no
+must-fix, two should-fix, both taken: the setting's `description` in `package.json` named the pick command alone; a comment gave the order of `index.ts`
+as a reason for this file's root hook, which it cannot be. Filed: P2-77.
 
 ### [ ] P1-1f · `New Problem File` writes in the setting's language and names the file by its extension `M`
 **Why:** Last part of what P1-1d was. `New Problem File` still writes Python3 into a `.py` file whatever the setting says.
@@ -1546,9 +1571,11 @@ table; suite specs through `pickAndNewProblemFile` and `newProblemFile`.
 **Notes:** a file that exists already is opened without a request, and so without asking for the language: under another setting the same
 slug names another file (`1-two-sum.java` beside `1-two-sum.py`), and nothing of the old one is lost. `FILE_EXTENSION` in
 `src/problemFile.ts` is a constant whose comment says the extension inserts Python3 only. `package.json`'s `description` is P2-76's, a
-human's decision: do not change it here. README's settings row then says it of no command, and the words `settings.test.ts` pins
-(`always write Python3`) go with it, as P1-1e's Notes say. The comment on `language` in `src/test/unit/problemFile.test.ts` says this
-command asks for no language until this item: it is this item's to change.
+human's decision: do not change it here — the `description` of the setting `leetcode.language` in the same file is this item's, and names
+two commands since P1-1e. README's settings row then says it of no command: the two pieces of its text `settings.test.ts` pins since P1-1e
+change with it, as do the paragraph's sentence on when the setting is read, and the Troubleshooting rows of `no-snippet` and of a value the
+setting does not offer, which name this command as the one still writing Python3. The comment on `language` in
+`src/test/unit/problemFile.test.ts` says this command asks for no language until this item: it is this item's to change.
 
 ### [x] P1-2 · Fetch today's daily problem `S`
 **Why:** Verified working unauthenticated: `query { activeDailyCodingChallengeQuestion { date link question { questionId title titleSlug difficulty } } }`
@@ -3272,6 +3299,14 @@ template, as if there were no other language. Each is true by default and silent
 change, and what it is to name is a decision.
 **Done when:** a human says what the description names: the other languages, or Python3 alone. The description follows, and the README's
 opening sentence and the two rows say that another language comes with `leetcode.language`.
+
+### [ ] P2-77 · README's "Problem Link" section: a file written in another language is not among the cases where no address is read `S`
+**Why:** Filed by P1-1e (its review). Since P1-1d `Fetch LeetCode Problem`, and since P1-1e `LeetCode: Fetch Daily Problem`, write a problem in
+the comments of another language, where there is no docstring. `docstringUrl` reads a Python docstring alone (P2-67), so the two link commands fall
+back on the last problem fetched. README's section says the address is the `URL:` line of the docstring the commands write, and lists the cases
+where none is found without this one: the user is not told that such a file gives the link of another problem.
+**Done when:** the section says that a file written in another language gives no address to read — until P2-67 — among the cases of the fallback,
+and what the fallback then gives. Best built with P2-67, whose fix changes the sentence again.
 
 ---
 
