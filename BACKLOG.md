@@ -3853,9 +3853,14 @@ QuickPick. That the button shows at the right of every row, that a click keeps t
 that `star-full`/`star-empty` render, on 1.74.0 and on the newest VS Code, was not seen.
 **Done when:** a human has looked, and README "Favourites" is corrected where it says otherwise.
 
-### [ ] P2-130 · One extension test run failed once after core's P1-7 merge, and nothing says which test `S`
+### [x] P2-130 · One extension test run failed once after core's P1-7 merge, and nothing says which test `S`
 **Why:** [executed 2026-11-30, integration checkout at the merge of `autonomy-core` @ eaca65c] `npm run test:ext` on VS Code 1.148.0 printed `163 passing`, `1 pending`, `1 failing`, exit 1; the three runs right after it, on the same tree, printed `165 passing` and exit 0. The failing title was not kept (the output was filtered). The core agent of P1-7 saw the count of pending tests vary too (164 + 1 pending, then 165 + 0). The pending one is the spec that skips itself without desktop focus; whether the failure is the same focus-dependent spec, or a timing spec newly affected by P1-7's retries (`noWait`) or P1-14's deadline timer, is unknown.
 **Done when:** the flaky spec is named — run `npm run test:ext` repeatedly keeping the whole output (never through `head`) until a run fails, or read the specs that depend on focus or on real timers —, and it is made deterministic (or, if it depends on desktop focus, it skips itself as the focus spec does, said so), with no spec weakened.
+
+**Done:** with INFRA-43, this commit, on an inference — the failing title was not kept and is not recovered, so the spec is not named; the cause is taken to be INFRA-43's: in 55 runs of
+`npm run test:ext` and 25 of `extension.test.ts` this session, every red spec was one on a list of VS Code's own hidden by the window's loss of the
+desktop's focus (Show Hints' walk, the `m:` walk, the status-bar item's command), and the counts match (a pending spec is the one that skips itself
+without the focus). Each is made to hold under that loss (INFRA-43's Done). No timing spec of P1-7's retries or P1-14's deadline failed. (2026-11-30)
 
 ### [x] P2-100 · `Retry-After` and the waits of a 429, after a live observation `S`
 **Decision (human, 2026-11-30):** a 429 without `Retry-After` waits 5–10 s (jittered) before a retry; every other retried failure keeps 0.5–1 s, then 1–2 s. A human still owes the capture of a real 429.
@@ -4480,6 +4485,13 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
+**Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
+asked a few milliseconds after the focus last moved leaves it where it is. INFRA-43 showed that a list hidden by the window's loss of focus
+takes no move at all, and its lists now keep open; whether the earlier measure saw that, or a real limit of VS Code's, is not known.
+**Done when:** on lists with `ignoreFocusOut`, moves asked right after one another are measured on 1.148.0 and 1.74.0 (a throwaway spec, 20
+walks each); the pause is kept with the measure cited, or removed with CLAUDE.md's sentence, and 8 consecutive runs are green.
+
 ### [ ] INFRA-52 · The probe's Windows control key, ctrl+shift+alt+x, may be AltGr on some layouts `S`
 **Why:** Review of INFRA-9b. The control "an unbound key is seen" presses `ctrl+shift+alt+x` on Windows and Linux, chosen from
 VS Code's defaults and measured on neither. On Windows, Ctrl+Alt is AltGr on several keyboard layouts, so the key could type a
@@ -4517,7 +4529,7 @@ and INFRA-42's spec is changed with it; or that it stays as it is, and this clos
 **Blocked:** a human's decision, taken with P2-76's — unblocked when a human has written here whether the line stays or is to say what the default does.
 **Attempts:** 0 — nothing for the loop to try.
 
-### [ ] INFRA-43 · A spec of the difficulty prefix's rows, on VS Code's own QuickPick, failed once in four runs of a tree that stayed clean: "the focus reaches row 2: not within 2 s" `S`
+### [x] INFRA-43 · A spec of the difficulty prefix's rows, on VS Code's own QuickPick, failed once in four runs of a tree that stayed clean: "the focus reaches row 2: not within 2 s" `S`
 **Why:** The baseline of INFRA-42, on a clean tree [executed 2026-11-30, macOS arm64, VS Code 1.148.0, four runs of `npm run test:ext`; between the
 first and the second nothing changed, and from the second on no file of the suite and no source of the extension]. The first was red:
 126 passing, 1 pending, 1 failing — `Fetch LeetCode Problem, on VS Code's own QuickPick`, `the rows of a search typed with a difficulty prefix are
@@ -4531,6 +4543,27 @@ moved leaves it where it is, and `moveFocus` waits 150 ms and asks once.
 **Done when:** the cause is read and named here; then `moveFocus` asks for the move again when the focus has not moved within its wait, or the
 spec skips itself as `showHints.test.ts`'s does when the window has no focus, whichever the cause asks for. A red run to show it by is not needed:
 one in four is above.
+**Done:** this commit — the cause: VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus (another window
+taking it, another VS Code starting — four lanes ran the suite at once), and the ext host's `QuickPick` then takes nothing more: no move, no typed
+value, no Enter, no event [executed 2026-11-30, VS Code 1.148.0, macOS arm64]. Reproduced: on the tree as merged, 1 red in the first run and 4 in
+16 (Show Hints' walk, "row 2/3/5", and the `m:` walk, "row 2"); a probe in `moveFocus` logged, in the red runs, a command that returned in 0–1 ms
+with no `onDidChangeActive` after it nor after a second one, a value typed then, `activeItems` set from the spec, and Enter (`onDidAccept` not fired),
+and, with a log of the whole walk, the list's `onDidHide` 3 ms before `onDidChangeWindowState` `focused: false`, halfway through it. Not the 150 ms
+pause, nor a stale `activeItems`: the list was gone — so the two fixes the Done-when offered do not fit: a move asked again reaches no list, and a
+skip without the focus would not help, as the window had the focus and lost it. Read in VS Code's bundle: the quick input's blur handler hides the list unless `ignoreFocusOut`.
+The fix: the specs' own QuickPicks set `ignoreFocusOut` — `ownQuickPick()` in `pickProblem.test.ts` (the `m:` specs and the failed search's), and
+`onVSCode` in `showHints.test.ts`, whose specs take it by default; the spec of the focus leaving the list asks for a list without it, as
+`showHints` makes one, and a new control spec beside it, which skips itself without the desktop's focus as that one does, holds that the specs'
+lists stay open when the focus leaves them and still take Enter. Neither `pickProblem` nor `showHints` sets `ignoreFocusOut`, so the spec's value
+stays; Escape, Enter and another input UI still hide the list. The same cause failed `a status-bar item naming LeetCode runs LeetCode: Fetch
+Problem` once in 10 runs ("the item's command waits for its list": the command's own list, which a spec cannot give `ignoreFocusOut`), and in a
+probe run of `extension.test.ts` alone 1 in 25 with the loss of focus seen in that attempt: `waitingForItsList` starts such a command again when it
+returned while the window lost the focus, three attempts, and fails at once on an early return without one — both that spec and the New Problem
+File one. Its retry was not seen taken: no run after the fix logged one (the green runs record nothing of it). No assertion, deadline or pause changed; nothing skipped. Evidence: after the fix, 10 consecutive `npm run test:ext` green (196 passing, 2
+pending, the window without the desktop's focus), `npm run test:ext:floor` green on 1.74.0, `npm run check` 0; after merging `autonomy` again
+(`e71232b`), 4 more consecutive green runs with the window focused (219 passing, 0 pending: both focus specs ran and passed, the new control
+included) and the floor green (219 passing, 0 pending). The control's mutation — its list without `ignoreFocusOut` — failed "the list is still
+open" in 2 of 2 runs, and was undone. CLAUDE.md, Gotchas, says it. (2026-11-30)
 
 ### [x] INFRA-42 · The diagram of "How It Works" draws a search that asks LeetCode's API, and Python3 code alone `S`
 **Why:** Found in the review of INFRA-35, which held the diagram's numbers to the search. Its three boxes read "User Input", "LeetCode API

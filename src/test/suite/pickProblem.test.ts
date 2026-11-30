@@ -193,6 +193,19 @@ async function until(ready: () => boolean, what: string): Promise<void> {
     assert.ok(ready(), `${what}: not within 2 s`);
 }
 
+/**
+ * A QuickPick of VS Code's own for the command, kept open when the focus leaves it (`ignoreFocusOut`). VS Code hides a list that loses
+ * the focus, and the window loses it whenever another window takes the desktop's focus: another VS Code starting, a click elsewhere.
+ * Hidden so halfway through a spec, the list took no command and no keystroke and fired no event any more, and the spec failed with
+ * "the focus reaches row 2: not within 2 s" (BACKLOG INFRA-43) [executed 2026-11-30, VS Code 1.148.0]. Escape, Enter and another
+ * input UI shown still hide it. The command sets no `ignoreFocusOut` of its own, so the spec's value stays.
+ */
+function ownQuickPick(): vscode.QuickPick<vscode.QuickPickItem> {
+    const pick = vscode.window.createQuickPick();
+    pick.ignoreFocusOut = true;
+    return pick;
+}
+
 /** The label of the focused row of a real QuickPick; undefined when no row has the focus. */
 function focusedLabel(pick: vscode.QuickPick<vscode.QuickPickItem>): string | undefined {
     return pick.activeItems[0]?.label;
@@ -234,7 +247,7 @@ async function listedLabels(pick: vscode.QuickPick<vscode.QuickPickItem>): Promi
  */
 async function typedOnQuickPick(problems: ListedProblem[], text: string, fetched: Fetched[] = []):
     Promise<{ pick: vscode.QuickPick<vscode.QuickPickItem>; run: Promise<void> }> {
-    const pick = vscode.window.createQuickPick();
+    const pick = ownQuickPick();
     const run = pickAndFetchProblem(crawlerOver(problems, [], fetched), onList(pick, []));
     pick.value = text;
     await until(() => !pick.busy && pick.items.length > 0, 'the search is answered');
@@ -931,7 +944,7 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
     /** Runs the command on a real QuickPick and types a search LeetCode cannot be reached for. Resolves once the list stops waiting. */
     async function failedSearchOnQuickPick(fetched: Fetched[]):
         Promise<{ pick: vscode.QuickPick<vscode.QuickPickItem>; asked: Asked[]; shown: string[]; run: Promise<void> }> {
-        const pick = vscode.window.createQuickPick();
+        const pick = ownQuickPick();
         const asked: Asked[] = [];
         const shown: string[] = [];
         const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(pick, shown));

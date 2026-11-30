@@ -27,6 +27,34 @@ function settled(promise: PromiseLike<unknown>, ms: number): Promise<boolean> {
     return Promise.race([done, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms))]);
 }
 
+/**
+ * Runs a command that opens a list of VS Code's own, and resolves with its run (wrapped, as `await` would wait for it) once that run
+ * has gone 250 ms without returning: it waits for its list. VS Code hides such a list when the window loses the desktop's focus —
+ * another window taking it, another VS Code starting —, and the command then returns at once: once in 25 runs of this suite, with the
+ * window's loss of focus seen (BACKLOG INFRA-43) [executed 2026-11-30, VS Code 1.148.0]. So an attempt that returned while the window
+ * lost the focus is started again, three attempts in all; an attempt that returned without such a loss fails the spec at once.
+ */
+async function waitingForItsList(start: () => Thenable<unknown>, what: string): Promise<{ run: Thenable<unknown> }> {
+    for (let attempt = 1; ; attempt++) {
+        let lostFocus = false;
+        const listener = vscode.window.onDidChangeWindowState((state) => {
+            lostFocus ||= !state.focused;
+        });
+        const run = start();
+        run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
+        const waits = !(await settled(run, 250));
+        // VS Code tells of the window's state on its own time: in the run that showed it, 3 ms after the list was hidden
+        if (!waits) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        listener.dispose();
+        if (waits || !lostFocus || attempt === 3) {
+            assert.strictEqual(waits, true, what);
+            return { run };
+        }
+    }
+}
+
 suite('LeetCode Problem Fetcher', () => {
     // First on purpose: the tests below activate the extension themselves.
     // Changed on purpose (BACKLOG P1-8b), under a human's decision of 2026-11-30: up to then this test held that the
@@ -122,10 +150,8 @@ suite('LeetCode Problem Fetcher', () => {
         assert.strictEqual(item.alignment, vscode.StatusBarAlignment.Left);
 
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
-        const run = vscode.commands.executeCommand(item.command as string);
-        run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
         // A command nobody registered would have returned or rejected by now; this one waits for its list
-        assert.strictEqual(await settled(run, 250), false, 'the item\'s command waits for its list');
+        const { run } = await waitingForItsList(() => vscode.commands.executeCommand(item.command as string), 'the item\'s command waits for its list');
         let returned = false;
         for (let i = 0; i < 20 && !returned; i++) {
             await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
@@ -142,10 +168,8 @@ suite('LeetCode Problem Fetcher', () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         assert.strictEqual(vscode.window.activeTextEditor, undefined);
 
-        const run = vscode.commands.executeCommand(NEW_COMMAND_ID);
-        run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
         // A command nobody registered would have returned or rejected by now
-        assert.strictEqual(await settled(run, 250), false, 'the command waits for its list');
+        const { run } = await waitingForItsList(() => vscode.commands.executeCommand(NEW_COMMAND_ID), 'the command waits for its list');
 
         let returned = false;
         for (let i = 0; i < 20 && !returned; i++) {

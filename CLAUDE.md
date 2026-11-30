@@ -365,6 +365,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   focus from a list only in a window with the desktop's focus (`vscode.window.state.focused`) [on 1.148.0: in the run that probed an unfocused
   one the list stayed, as it did after `workbench.action.focusWindow`]; in every other such run the spec that needs the focus skipped itself
   (`src/test/suite/showHints.test.ts`). On 1.148.0, text typed that some rows contain has VS Code list those rows first.
+- VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus — another window taking it, another VS Code
+  starting — and the hidden list then takes no command and no keystroke and fires no event [executed 2026-11-30, VS Code 1.148.0: the list's
+  `onDidHide` 3 ms before `onDidChangeWindowState` with `focused: false`] (INFRA-43). So the suite's own lists set `ignoreFocusOut`
+  (`ownQuickPick` in `pickProblem.test.ts`, `onVSCode` in `showHints.test.ts`) — except the spec of the focus leaving —, and a spec that runs a
+  command's own list starts it again when it returned while the window lost the focus (`waitingForItsList` in `extension.test.ts`).
 - `WorkspaceConfiguration.update()` writes a contributed setting only [executed 2026-11-29, VS Code 1.148.0]: a key `package.json`
   does not contribute is refused (`CodeExpectedError: … is not a registered configuration.`), so a suite spec that sets a setting
   needs it contributed first; reading an uncontributed key gives `undefined`. Not measured on the floor.

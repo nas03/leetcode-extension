@@ -98,12 +98,19 @@ interface Shown {
  * `deps` that record in place of showing a message and hand the task to `withProgress` as it is — `progress.on` says while it runs
  * —, and make a QuickPick of VS Code's own whenever the function asks for its list: `lists` gets each, so that a spec sees whether
  * one opened.
+ *
+ * The list is kept open when the focus leaves it (`ignoreFocusOut`), unless `ignoreFocusOut` is false. VS Code hides a list that
+ * loses the focus, and the window loses it whenever another window takes the desktop's focus: another VS Code starting, a click
+ * elsewhere. Hidden so halfway through a spec, the list took no command and no keystroke and fired no event any more, and a walk of
+ * its rows failed with "the focus reaches row 3: not within 2 s" (BACKLOG INFRA-43) [executed 2026-11-30, VS Code 1.148.0]. Escape,
+ * Enter and another input UI shown still hide it; `showHints` sets no `ignoreFocusOut` of its own, so the spec's value stays.
  */
-function onVSCode(shown: Shown, progress: { on: boolean }): { deps: ShowHintsDeps; lists: vscode.QuickPick<Row>[] } {
+function onVSCode(shown: Shown, progress: { on: boolean }, ignoreFocusOut = true): { deps: ShowHintsDeps; lists: vscode.QuickPick<Row>[] } {
   const lists: vscode.QuickPick<Row>[] = [];
   const deps: ShowHintsDeps = {
     createQuickPick: () => {
       const pick = vscode.window.createQuickPick<Row>();
+      pick.ignoreFocusOut = ignoreFocusOut;
       lists.push(pick);
       return pick;
     },
@@ -170,14 +177,14 @@ function escape(): Thenable<unknown> {
 /**
  * Runs the function on a crawler that remembers Two Sum and answers `hints`, with whatever file is active and whatever `extra`
  * replaces, and resolves once the first hint is revealed: the list, what was asked and shown, and the state of the run. The spec
- * ends the run.
+ * ends the run. The list is kept open when the focus leaves it unless `ignoreFocusOut` is false (`onVSCode`).
  */
-async function revealing(hints: readonly string[], extra: ShowHintsDeps = {}):
+async function revealing(hints: readonly string[], extra: ShowHintsDeps = {}, ignoreFocusOut = true):
   Promise<{ pick: vscode.QuickPick<Row>; asked: Asked[]; shown: Shown; state: Run }> {
   const shown: Shown = { information: [], errors: [] };
   const asked: Asked[] = [];
   const progress = { on: false };
-  const { deps, lists } = onVSCode(shown, progress);
+  const { deps, lists } = onVSCode(shown, progress, ignoreFocusOut);
   const state = track(showHints(await crawlerRememberingTwoSum(hints, asked, progress), { ...deps, ...extra }));
   await until(() => lists.length === 1 && lists[0].placeholder !== undefined, 'the first hint is revealed');
   return { pick: lists[0], asked, shown, state };
@@ -334,13 +341,43 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     }
     return (async () => {
       await showDocument('x = 1\n');
-      const { pick, state } = await revealing(hints);
+      // A list VS Code hides when the focus leaves it, as `showHints` makes one
+      const { pick, state } = await revealing(hints, {}, false);
       // The list takes the focus on VS Code's own time, once it is shown
       await until(() => focusedLabel(pick) === firstHint[0].label, 'the first row has the focus');
       await pause(150);
 
       await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
       await ended(state, 1);
+    })();
+  });
+
+  // The control of the lists the other specs make (BACKLOG INFRA-43): kept open when the focus leaves them, they stay listed where the
+  // spec above sees a list hidden. Needs the desktop's focus for the same reason, and skips itself without it
+  test("the specs' own lists stay open when the focus leaves them (ignoreFocusOut)", function (this: Mocha.Context) {
+    if (!vscode.window.state.focused) {
+      this.skip();
+    }
+    return (async () => {
+      await showDocument('x = 1\n');
+      const { pick, state } = await revealing(hints);
+      let hides = 0;
+      pick.onDidHide(() => {
+        hides++;
+      });
+      await until(() => focusedLabel(pick) === firstHint[0].label, 'the first row has the focus');
+      await pause(150);
+
+      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+      // VS Code hides a list on its own time; the spec above sees it within this pause's length
+      await pause(300);
+      assert.deepStrictEqual([hides, state.settled], [0, false], 'the list is still open');
+      // And still answers: Enter reveals the next hint
+      await enter();
+      await until(() => pick.placeholder === 'Hint 2 of 3. Enter: next hint.', 'hint 2 is revealed');
+
+      await escape();
+      await ended(state, 2);
     })();
   });
 
