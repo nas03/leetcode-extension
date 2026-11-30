@@ -95,6 +95,21 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   that module and hands `runTests` the executable, so that `runTests` — which downloads with no deadline when it is given none —
   downloads nothing itself; VS Code is launched as before. A unit test, `src/test/unit/vscodeDownload.test.ts`, tries the deadline
   without a download and holds the launcher to those two statements. No change to the extension's behaviour.
+- The keybinding probe judges a chord for `LeetCode: Fetch Daily Problem` instead of skipping it. It closes the editors, takes the focus off
+  whatever has it, and presses the chord there: the command then reports that there is no editor before it asks LeetCode, and the probe passes
+  the chord only when VS Code's log names the command and the page shows that message. The last key is pressed only once the probe sees that
+  state, so no chord can make it ask LeetCode. A chord with a `when` that is false there (`editorTextFocus`) does not start, and the probe says
+  so. The command contributes no chord yet (BACKLOG P1-13), so this changes nothing in a run today. On the way: a wait that ran out no longer
+  ends in "stopped answering" — the last read of a wait gets at least 2 s; the probe reads the oldest supported VS Code's wording of a chord's
+  first key, so that it passes there too; and the line of a chord that runs its command now says "and the probe sees …". No change to the
+  extension's behaviour.
+- The keybinding probe presses each chord's first key in four more states of an editor, without the extension: with the suggest
+  widget and the find widget open, in snippet mode and in a Python file. VS Code binds most keys by the `when` clause of the
+  binding, in some states alone; in each the first key must still be bound to nothing, or the probe fails — as it does when it
+  does not get to a state. For an open widget it knows the state from VS Code's own log (after the key, Escape is bound to
+  the command that leaves it); for the open file, from the tab's label. So a covered window, which renders nothing, cannot
+  make it pass. Measured on macOS with VS Code 1.74.0 and 1.148.0:
+  `Option+Cmd+J` is bound to nothing in all four. No change to the extension's behaviour.
 - `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
   `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the
