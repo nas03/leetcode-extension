@@ -127,6 +127,40 @@ suite('LeetCode: Refresh Problem List', () => {
         assert.deepStrictEqual(store().get(STORE_KEY), before);
     });
 
+    // BACKLOG P2-98: Cancel on the progress. The progress is the test's own, handing the task the token of a
+    // `CancellationTokenSource`, as VS Code hands it the token of its Cancel button
+    test('Cancel on its progress stops the download: nothing is shown, no page more is asked, and the store keeps the list it held', async () => {
+        await new LeetCodeCrawler({ transport: leetCode(150).transport, listStore: store() }).fetchProblemList();
+        const before = store().get<{ problems: unknown[] }>(STORE_KEY);
+        assert.strictEqual(before?.problems.length, 150);
+        let requests = 0;
+        const source = new vscode.CancellationTokenSource();
+        // The first page is answered; the second is asked for and never answered, and the user cancels then
+        const transport: Transport = async (_query, variables) => {
+            requests++;
+            if ((variables as { skip: number }).skip > 0) {
+                source.cancel();
+                return new Promise(() => undefined);
+            }
+            return leetCode(250).transport(_query, variables);
+        };
+        const shown = nothingShown();
+        const reports: unknown[] = [];
+
+        await refreshProblemList(new LeetCodeCrawler({ transport, listStore: store() }), {
+            ...recording(shown),
+            withProgress: (task) => task({ report: (value) => { reports.push(value); } }, source.token),
+        });
+
+        assert.deepStrictEqual(shown.errors, []);
+        assert.deepStrictEqual(shown.information, []);
+        assert.strictEqual(requests, 2);
+        assert.deepStrictEqual(store().get(STORE_KEY), before);
+        // The progress was not told the download was done
+        assert.deepStrictEqual(reports, [{ increment: 0, message: 'Downloading the problem list from LeetCode...' }]);
+        source.dispose();
+    });
+
     test('is registered under its id, which the Command Palette runs', async () => {
         const commands = await vscode.commands.getCommands();
 

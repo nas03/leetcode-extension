@@ -208,6 +208,64 @@ const NO_PROBLEM_LIST = 'LeetCode did not return the problem list. Try again in 
  */
 const PROBLEM_LIST_MAX = 100 * PROBLEM_LIST_PAGE;
 
+/**
+ * The longest the download of the problem list may take, all its pages and their retries together (BACKLOG P2-98, a human's
+ * decision of 2026-11-30): each request has a deadline of its own, and about 42 of them could otherwise keep a search or a
+ * refresh waiting for ten minutes.
+ */
+export const PROBLEM_LIST_DEADLINE_MS = 2 * 60 * 1000;
+
+/** The error message for a download of the problem list that has not ended by `PROBLEM_LIST_DEADLINE_MS`. */
+const LIST_TIMED_OUT = 'The problem list could not be downloaded in time: LeetCode did not deliver all its pages within 2 minutes. Try again.';
+
+/** The message of the `cancelled` error a call rejects with once its caller cancelled it. Nothing shows it. */
+const LIST_CANCELLED = 'The download of the problem list was cancelled.';
+
+/**
+ * What a caller cancels its wait for the problem list with (BACKLOG P2-98): VS Code's `CancellationToken` is one, which
+ * the crawler is handed without importing `vscode`.
+ */
+export interface ListCancellation {
+  readonly isCancellationRequested: boolean;
+  onCancellationRequested(listener: () => unknown): { dispose(): unknown };
+}
+
+/**
+ * The end of a download that is stopped before it is over: `reason` once it is stopped, and `stopped`, which rejects
+ * with it then. A request of the download stops waiting for its answer, or for its retry, at once.
+ */
+interface Stop {
+  reason?: LeetCodeError;
+  readonly stopped: Promise<never>;
+}
+
+/** A `Stop` and the function that stops it, with the error its requests then reject with; only the first stop counts. */
+function stopper(): { stop: Stop; fire: (reason: LeetCodeError) => void } {
+  let reject!: (reason: LeetCodeError) => void;
+  const stopped = new Promise<never>((_, rejectWith) => {
+    reject = rejectWith;
+  });
+  // Raced by the requests alone: one that is not waiting when the stop comes must not leave it unhandled
+  stopped.catch(() => undefined);
+  const stop: Stop = { stopped };
+  return {
+    stop,
+    fire: (reason) => {
+      if (stop.reason === undefined) {
+        stop.reason = reason;
+        reject(reason);
+      }
+    },
+  };
+}
+
+/** The download of the problem list that is on its way: what it resolves with, how many calls wait for it, and its stop. */
+interface ListDownload {
+  readonly promise: Promise<ListedProblem[]>;
+  waiters: number;
+  cancel(): void;
+}
+
 /** How long a fetched problem list is served without a request. */
 const PROBLEM_LIST_TTL = 24 * 60 * 60 * 1000;
 
@@ -386,7 +444,7 @@ export class LeetCodeCrawler {
   /** The problem list as it was last fetched, or read from the store, and when LeetCode answered it (BACKLOG P0-10c). */
   private keptList?: StoredProblemList;
   /** The fetch of the problem list that is on its way, while one is: every call until it arrives shares it. */
-  private listFetch?: Promise<ListedProblem[]>;
+  private listFetch?: ListDownload;
   private readonly listStore?: ProblemListStore;
 
   /**
@@ -442,21 +500,31 @@ export class LeetCodeCrawler {
    * Send a GraphQL query and resolve with its `data` object. Rejects with a LeetCodeError for
    * every failure, so a failed request is never mistaken for a missing problem or an empty search.
    */
-  private async request<T extends object>(query: string, variables: Record<string, unknown>, budget: RetryBudget = { retries: MAX_RETRIES }): Promise<T> {
+  private async request<T extends object>(query: string, variables: Record<string, unknown>, budget: RetryBudget = { retries: MAX_RETRIES }, stop?: Stop): Promise<T> {
+    // With a `stop` (the problem list's, BACKLOG P2-98), neither the answer nor the wait before a retry is waited for once it
+    // is stopped: the request rejects with the stop's reason, and nothing more is sent
+    const until = <V>(promise: Promise<V>): Promise<V> => (stop === undefined ? promise : Promise.race([promise, stop.stopped]));
     // A failure that may pass is sent again (BACKLOG P1-7), while `budget` has retries left: each request has its own,
     // and the pages of the problem list share one, so that a LeetCode that fails does not get about 42 × 3 requests
     for (let retry = 0; ; retry++) {
+      if (stop?.reason !== undefined) {
+        throw stop.reason;
+      }
       try {
         // The deadline is read at each try, so that a changed setting applies to the next one (BACKLOG P1-14)
-        return responseData<T>(await sendWithTimeout(this.transport, query, variables, this.requestTimeoutSeconds() * 1000));
+        return responseData<T>(await until(sendWithTimeout(this.transport, query, variables, this.requestTimeoutSeconds() * 1000)));
       } catch (error) {
+        // Stopped: the stop's reason, whatever the request failed with, and no retry
+        if (stop?.reason !== undefined) {
+          throw stop.reason;
+        }
         const failure = transportError(error);
         const delay = budget.retries > 0 ? retryDelayMs(failure, retry, this.random, Date.now()) : undefined;
         if (delay === undefined) {
           throw failure;
         }
         budget.retries--;
-        await this.wait(delay);
+        await until(this.wait(delay));
       }
     }
   }
@@ -693,12 +761,16 @@ export class LeetCodeCrawler {
    * A fetch that is on its way is shared, not started over: it asks LeetCode for the list again already, whatever
    * the store said — and so are calls made while one is on its way. When the fetch fails nothing is kept: the list
    * kept so far stays where it was, in memory and in the store, as young as it was.
+   *
+   * `cancellation` cancels this call (BACKLOG P2-98): it rejects at once with a `cancelled` LeetCodeError, which is no failure
+   * to report. The download itself stops — no page and no retry is asked for any more, and nothing of it is kept — unless
+   * another call still waits for it; a call made after it starts a download of its own.
    * @throws LeetCodeError For every failure, those of `fetchProblemList` when it fetches: a failed request (network,
    *   timeout, rate-limited, blocked, graphql), an answer without the list, with an empty one or in another shape,
-   *   and one that lists fewer problems than it counts (blocked)
+   *   and one that lists fewer problems than it counts (blocked); `cancelled` once `cancellation` is
    */
-  async refreshProblemList(): Promise<ListedProblem[]> {
-    return (await this.downloadedProblemList()).map(problem => ({ ...problem }));
+  async refreshProblemList(cancellation?: ListCancellation): Promise<ListedProblem[]> {
+    return (await this.downloadedProblemList(cancellation)).map(problem => ({ ...problem }));
   }
 
   /**
@@ -715,15 +787,69 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * The list as a fetch downloads it now: one fetch for every call until it has arrived, and for its failure too.
+   * The list as a fetch downloads it now: one fetch for every call until it has arrived, and for its failure too. The
+   * download is given `PROBLEM_LIST_DEADLINE_MS` in all (BACKLOG P2-98): past it, every call waiting for it rejects with a
+   * `timeout`, and nothing more is asked. A call cancelled through `cancellation` stops waiting at once; the last call to
+   * stop waiting stops the download too, which a later call then does not share.
    */
-  private downloadedProblemList(): Promise<ListedProblem[]> {
-    if (this.listFetch === undefined) {
-      this.listFetch = this.fetchAndKeepProblemList().finally(() => {
-        this.listFetch = undefined;
-      });
+  private downloadedProblemList(cancellation?: ListCancellation): Promise<ListedProblem[]> {
+    if (cancellation?.isCancellationRequested) {
+      return Promise.reject(new LeetCodeError('cancelled', LIST_CANCELLED));
     }
-    return this.listFetch;
+    if (this.listFetch === undefined) {
+      const { stop, fire } = stopper();
+      const deadline = setTimeout(() => fire(new LeetCodeError('timeout', LIST_TIMED_OUT)), PROBLEM_LIST_DEADLINE_MS);
+      const download: ListDownload = {
+        waiters: 0,
+        cancel: () => fire(new LeetCodeError('cancelled', LIST_CANCELLED)),
+        promise: this.fetchAndKeepProblemList(stop).finally(() => {
+          clearTimeout(deadline);
+          // A download stopped by its last caller was let go of already: the one a later call started is not this one
+          if (this.listFetch === download) {
+            this.listFetch = undefined;
+          }
+        }),
+      };
+      this.listFetch = download;
+    }
+    return this.waitForDownload(this.listFetch, cancellation);
+  }
+
+  /** What `download` settles with, for one call — or the `cancelled` error as soon as `cancellation` is (BACKLOG P2-98). */
+  private waitForDownload(download: ListDownload, cancellation?: ListCancellation): Promise<ListedProblem[]> {
+    download.waiters++;
+    return new Promise<ListedProblem[]>((resolve, reject) => {
+      let waiting = true;
+      // Assigned before any listener can run: a token cancelled already was refused before the download was joined
+      // eslint-disable-next-line prefer-const
+      let subscription: { dispose(): unknown } | undefined;
+      const leave = (): boolean => {
+        if (!waiting) {
+          return false;
+        }
+        waiting = false;
+        download.waiters--;
+        subscription?.dispose();
+        return true;
+      };
+      subscription = cancellation?.onCancellationRequested(() => {
+        if (!leave()) {
+          return;
+        }
+        if (download.waiters === 0) {
+          // No call waits for it any more: it is stopped, and let go of at once, so that the next call starts a download of its own
+          download.cancel();
+          if (this.listFetch === download) {
+            this.listFetch = undefined;
+          }
+        }
+        reject(new LeetCodeError('cancelled', LIST_CANCELLED));
+      });
+      download.promise.then(
+        (problems) => { if (leave()) { resolve(problems); } },
+        (error: unknown) => { if (leave()) { reject(error); } },
+      );
+    });
   }
 
   /** `list` when it was fetched less than a day ago, else `undefined`. */
@@ -748,8 +874,13 @@ export class LeetCodeCrawler {
    * Asks LeetCode for the problem list and keeps what came: in memory, and in the store when the crawler has one.
    * Resolves with the list kept; nothing is kept when LeetCode fails to list it.
    */
-  private async fetchAndKeepProblemList(): Promise<ListedProblem[]> {
-    const problems = await this.downloadProblemList();
+  private async fetchAndKeepProblemList(stop: Stop): Promise<ListedProblem[]> {
+    const problems = await this.downloadProblemList(stop);
+    // Stopped once the last page had come: nothing of a stopped download is kept. Defensive: every stop rejects through the
+    // request it falls in, and no timer runs between the last page and here
+    if (stop.reason !== undefined) {
+      throw stop.reason;
+    }
     const fetched: StoredProblemList = { fetchedAt: Date.now(), problems };
     // Kept in memory first: a store that cannot keep the list is no failure of the fetch
     this.keptList = fetched;
@@ -766,14 +897,14 @@ export class LeetCodeCrawler {
   /**
    * The problem list query with no filters, one page of `PROBLEM_LIST_PAGE` after the other, until the answer's
    * `total` is reached. Resolves with the whole list; one that fails after its first page rejects and leaves nothing
-   * behind.
+   * behind. Once `stop` is stopped, no page is asked for any more (BACKLOG P2-98).
    */
-  private async downloadProblemList(): Promise<ListedProblem[]> {
+  private async downloadProblemList(stop: Stop): Promise<ListedProblem[]> {
     const problems: ListedProblem[] = [];
     // One budget of retries for all the pages (BACKLOG P1-7): the list costs at most `MAX_RETRIES` requests more than its pages
     const budget: RetryBudget = { retries: MAX_RETRIES };
     for (let skip = 0; ; skip += PROBLEM_LIST_PAGE) {
-      const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit: PROBLEM_LIST_PAGE, skip, filters: {} }, budget);
+      const data = await this.request<QuestionListData>(PROBLEM_LIST_QUERY, { categorySlug: '', limit: PROBLEM_LIST_PAGE, skip, filters: {} }, budget, stop);
       const { total, questions } = questionList(data);
       // Read here alone, and it is what ends the requests: a count of problems is a whole number, 0 or more
       if (!(typeof total === 'number' && Number.isInteger(total) && total >= 0)) {
