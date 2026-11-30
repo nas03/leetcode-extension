@@ -3455,6 +3455,7 @@ No second pass: code and spec did not change after it. Not measured by anyone: `
 real folders.
 
 ### [ ] P2-3 · Toolchain modernisation (TypeScript 5, engines) `M`
+**Decision (human, 2026-11-30):** TypeScript 5, and the floor stays VS Code 1.74.0 (`engines.vscode` and `@types/vscode ~1.74.0` unchanged); `mocha` stays on 10.x. No floor move.
 **Notes:** last — risky; requires a human decision on the minimum VS Code version. `@types/mocha` 10.0.10 lagged
 `mocha` 12.0.3 (review finding on P0-1) until P2-5 pinned `mocha` to `^10.8.2`: 12 cannot load on the floor's Node. A newer mocha needs a
 floor whose extension host runs it, `manifest.test.ts` changed with it, and a run of `npm run test:ext:floor`.
@@ -3651,13 +3652,15 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-120 · A favourite outside a search's ten rows is never listed first — needs human `S`
+### [ ] P2-120 · A favourite outside a search's ten rows is never listed first `S`
+**Decision (human, 2026-11-30):** a favourite that matches the typed search is listed first even when it is outside the search's 10 rows.
 **Why:** Found in the review of P1-6. `favouritesFirst` reorders the rows `searchProblems` returned, at most 10: a starred problem that
 matches but is the 11th match is not listed at all. README says so. Whether "listed first" should lift starred matches before the
 limit (in `searchProblemList`) is a product decision.
 **Done when:** a human decided; if lifted, a unit spec in `search/local.test.ts` with a favourite past the tenth match.
 
-### [ ] P2-121 · Favourites on every machine (Settings Sync) — needs human `S`
+### [ ] P2-121 · Favourites on every machine (Settings Sync) `S`
+**Decision (human, 2026-11-30):** favourites sync across machines: `context.globalState.setKeysForSync(['leetcode.favourites'])` (VS Code Settings Sync); README says so.
 **Why:** Found in the review of P1-6. The favourites are kept in `globalState`, which Settings Sync leaves out unless
 `globalState.setKeysForSync(['leetcode.favourites'])` is called in `activate`. Whether to sync them is a product decision.
 **Done when:** a human decided; if synced, `activate` calls it and a suite spec reads the key back.
@@ -5512,6 +5515,7 @@ exist only on Python 3.9 and 3.10 or later. **Needs a human:** LeetCode's prelud
 the extension) and, when it is not, a `NameError` for one of its names says so in the report; specs pin both.
 
 ### [ ] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
+**Decision (human, 2026-11-30):** refuse: with no LeetCode docstring in the file, Run Examples says that no LeetCode problem was found in the file, and never falls back on the last fetched problem.
 **Why:** Found by P1-11e's review. The command finds the problem as the link commands do: the `URL:` line of the file's docstring, else the problem the crawler
 last resolved with. For a link that is harmless; for Run Examples, a Python file without the header (`leetcode.showHeader` off, or a file written by hand) is run
 against the examples of whatever problem was fetched last — an unrelated solution then fails every example, or raises (`TypeError` on its parameters). The first
