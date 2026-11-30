@@ -5956,6 +5956,7 @@ row exit 0.
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
 ### [ ] P2-170 · TypeScript 6/7: a major move, and 6.1+ needs typescript-eslint's support first `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** stay on TypeScript 5 for now; `.github/dependabot.yml` ignores TypeScript major updates (its spec follows) until typescript-eslint supports 6.1+/7, when this item is taken up again. Fix the stale "move it with the floor (P2-3)" comments in `manifest.test.ts` with it.
 **Why:** P2-3 moved `typescript` to `^5.9.3`. [executed 2026-11-30, `npm view typescript dist-tags`] `latest` is 7.0.2, while the
 installed typescript-eslint 8.74.0 declares the peer range `typescript >=4.8.4 <6.1.0` [read]: 6.0.x is inside it, 6.1+ and 7 are not.
 Dependabot (P2-6) opens a pull request of its own for each major; one for TypeScript 7 would likely be red (a peer conflict at
