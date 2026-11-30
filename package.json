@@ -135,6 +135,13 @@
 					"minimum": 0,
 					"description": "For how many minutes a fetched problem is served again from memory before LeetCode is asked for it again. 0 asks LeetCode every time."
 				},
+				"leetcode.requestTimeoutSeconds": {
+					"type": "number",
+					"default": 15,
+					"minimum": 1,
+					"maximum": 600,
+					"description": "After how many seconds a request LeetCode has not answered is given up and reported as \"LeetCode did not answer in time\"."
+				},
 				"leetcode.workspaceFolder": {
 					"type": "string",
 					"default": "",

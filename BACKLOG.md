@@ -3208,7 +3208,7 @@ success (P2-58). No `when` was found that both passes the probe and keeps the ch
 P2-58, or on such a `when`. Record under this item what the probe prints for each chord it contributes; INFRA-17 and INFRA-19 were measured with
 throwaway chords.
 
-### [ ] P1-14 · Request timeout `S`
+### [x] P1-14 · Request timeout `S`
 **Why:** [read] No request sets a timeout (the axios call in `src/leetcodeApi.ts`), so a hung connection leaves the
 "Fetching LeetCode problem…" notification — `cancellable: false` in `extension.ts` — spinning until the OS gives up. The
 `timeout` error kind of P0-4a is reachable only through OS-level timeouts.
@@ -3216,6 +3216,16 @@ throwaway chords.
 transport yields the typed `timeout` error; README documents the setting.
 **Notes:** from the review of P0-4a: with `timeout` set, axios 1.13.2 rejects with `ECONNABORTED` ("timeout of Nms
 exceeded"), which `transportError` already reports as `timeout` — use that real message in the test.
+**Done:** this commit — `sendWithTimeout` (`src/leetcodeApi.ts`) races each request against a timer that rejects as axios does at
+its own timeout (`ECONNABORTED` "timeout of Nms exceeded", reported as `timeout` by `transportError`, no new kind or message); the
+transport is told the deadline (`TransportOptions.timeoutMs`), which `axiosTransport` hands axios as `timeout`. The crawler's one
+`request()` takes it from a reader `requestTimeoutSeconds` given at construction and asked at every request; `requestTimeoutSecondsOf`
+takes a finite number of 1 to 600 as written, anything else as 15 (no value turns the deadline off). `src/extension.ts` reads the
+setting; package.json contributes it (default 15, 1…600); README row, sentence and Troubleshooting cause; each page of the problem
+list has its own deadline. Unit specs: a hanging transport for each of the seven methods that ask LeetCode (not before 15 s, at 15 s a
+`timeout` with axios's message as the cause, no timer left), a two-page list of 10 s a page, the reader read per request, the
+`axios.post` options. Review (loop-reviewer): approve; the per-page spec and the CHANGELOG's range were its should-fixes; P2-97 and
+P2-98 its follow-ups. `npm run check` exit 0, `npm run test:ext` exit 0 on VS Code 1.148.0 (2026-11-30).
 
 ---
 
@@ -3507,6 +3517,21 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-98 · The first list download of a day can take ten minutes to fail `S`
+**Why:** Found in the review of P1-14. The problem list is about 42 requests in a row (P0-10b, P2-47), and each now has a deadline of
+`leetcode.requestTimeoutSeconds` (15 s by default) of its own. A LeetCode that answers each page just inside it, or hangs on the last,
+keeps a search's or a refresh's wait going for up to 42 × 15 s, about ten minutes, behind a progress that cannot be cancelled.
+**Done when:** a decision (needs human): a deadline for the whole list download, a cancellable progress, or neither; built with a spec
+on fake timers.
+
+### [ ] P2-97 · A request given up at its deadline is not aborted `S`
+**Why:** Found in the review of P1-14. `sendWithTimeout` (`src/leetcodeApi.ts`) stops waiting at the deadline, but the axios request
+it raced goes on: its socket and any download of its answer carry on in the background until axios's own `timeout` fires — which
+in Node's http adapter counts from the request's start [not measured], and does not cut a slow answer that has started arriving [not
+measured]. Nothing reads that answer.
+**Done when:** the transport is given an `AbortSignal` (through `TransportOptions`), `axiosTransport` hands it to axios, and the
+deadline aborts it; a spec shows the signal aborted at the deadline and not before.
 
 ### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
 **Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip

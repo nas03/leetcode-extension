@@ -1,4 +1,4 @@
-import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, responseData, sendWithTimeout, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
 import { isPython, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './text/languages';
@@ -319,6 +319,21 @@ export function cacheTtlMinutesOf(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_CACHE_TTL_MINUTES;
 }
 
+/** The seconds a request is given before it is given up as a `timeout` when no other is set: the default of `leetcode.requestTimeoutSeconds`. */
+export const DEFAULT_REQUEST_TIMEOUT_SECONDS = 15;
+
+/** The most seconds `leetcode.requestTimeoutSeconds` takes: ten minutes, far inside what a timer can count. */
+export const MAX_REQUEST_TIMEOUT_SECONDS = 600;
+
+/**
+ * The seconds of the setting `leetcode.requestTimeoutSeconds` (BACKLOG P1-14) as `value` gives them: a finite number of 1 to 600
+ * is used as it is, anything else (0, a negative number, more than 600, a string, nothing) is the default. No value turns the
+ * deadline off.
+ */
+export function requestTimeoutSecondsOf(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= MAX_REQUEST_TIMEOUT_SECONDS ? value : DEFAULT_REQUEST_TIMEOUT_SECONDS;
+}
+
 /** No reader of `leetcode.keepExamples` given: the examples are removed, as they are by default. */
 const examplesRemoved = (): boolean => false;
 
@@ -348,6 +363,8 @@ export class LeetCodeCrawler {
   /** The minutes a problem is served from the cache (the setting `leetcode.cacheTtlMinutes`), asked at every look at a cached one. */
   private readonly cacheTtlMinutes: () => number;
   private readonly transport: Transport;
+  /** The seconds a request is given before it is given up (the setting `leetcode.requestTimeoutSeconds`), asked at every request. */
+  private readonly requestTimeoutSeconds: () => number;
   private readonly keepExamples: () => boolean;
   private readonly showHeader: () => boolean;
   private readonly makeRunnable: () => boolean;
@@ -369,12 +386,15 @@ export class LeetCodeCrawler {
    * `cacheTtlMinutes` says for how many minutes a fetched problem is served from the cache (the setting
    * `leetcode.cacheTtlMinutes`; 0 serves none from it). It is asked each time a cached problem could be served, so that a
    * changed setting applies to the problems cached already, and must not throw.
+   * `requestTimeoutSeconds` says after how many seconds a request LeetCode has not answered is given up as a `timeout` (the
+   * setting `leetcode.requestTimeoutSeconds`, BACKLOG P1-14). It is asked at every request, and must not throw.
    *
    * `listStore` keeps the problem list from one activation of the extension to the next; with none given, the
    * list lives in the crawler's memory for as long as the crawler does.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, cacheTtlMinutes = () => DEFAULT_CACHE_TTL_MINUTES, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; cacheTtlMinutes?: () => number; listStore?: ProblemListStore } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, cacheTtlMinutes = () => DEFAULT_CACHE_TTL_MINUTES, requestTimeoutSeconds = () => DEFAULT_REQUEST_TIMEOUT_SECONDS, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; cacheTtlMinutes?: () => number; requestTimeoutSeconds?: () => number; listStore?: ProblemListStore } = {}) {
     this.transport = transport;
+    this.requestTimeoutSeconds = requestTimeoutSeconds;
     this.keepExamples = keepExamples;
     this.showHeader = showHeader;
     this.makeRunnable = makeRunnable;
@@ -405,7 +425,8 @@ export class LeetCodeCrawler {
    */
   private async request<T extends object>(query: string, variables: Record<string, unknown>): Promise<T> {
     try {
-      return responseData<T>(await this.transport(query, variables));
+      // The deadline is read at each request, so that a changed setting applies to the next one (BACKLOG P1-14)
+      return responseData<T>(await sendWithTimeout(this.transport, query, variables, this.requestTimeoutSeconds() * 1000));
     } catch (error) {
       throw transportError(error);
     }

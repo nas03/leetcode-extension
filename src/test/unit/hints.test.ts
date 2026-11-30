@@ -83,7 +83,7 @@ describe('fetchHints', () => {
   // Which message a kind carries is pinned by leetcodeApi.test.ts: here that a failed request of each kind comes out typed, with its cause
   it.each([
     ['a network failure', new Error('Network Error'), 'network'],
-    // No request sets a timeout today (P1-14): the OS's code is the one that can occur
+    // What axios rejects with at a request's deadline (P1-14)
     ['a timeout', Object.assign(new Error('timeout exceeded'), { code: 'ECONNABORTED' }), 'timeout'],
     ['HTTP 429', httpError(429), 'rate-limited'],
     // A server error is an outage

@@ -135,7 +135,7 @@ src/text/literal.ts      Literal: a value as LeetCode writes it in an example �
 src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves with, read into one record per example — the method, each argument as a
                         Python expression by its type in `metaData` (`list_node([…])`, `tree_node([…])` for a node), what it returns, the expected
                         output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by nothing yet)
-src/leetcodeApi.ts      HTTP seam: Transport (default axios), LeetCodeError (one `kind` per failure class),
+src/leetcodeApi.ts      HTTP seam: Transport (default axios), sendWithTimeout (every request's deadline, P1-14), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
 src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints the VS Code and Node versions

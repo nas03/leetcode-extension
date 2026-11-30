@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
-import { cacheTtlMinutesOf, LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
+import { cacheTtlMinutesOf, LeetCodeCrawler, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
 import { LANGUAGES } from '../../text/languages';
 import { graphqlResponse, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -1905,5 +1905,150 @@ describe('the setting leetcode.cacheTtlMinutes', () => {
     expect(fetched).not.toBe(first);
     expect(transport).toHaveBeenCalledTimes(2);
     expect(cacheTtlMinutes).toHaveBeenCalledTimes(2);
+  });
+});
+
+// BACKLOG P1-14. Every request has a deadline: the setting `leetcode.requestTimeoutSeconds` (15 by default), a reader given to the
+// crawler and asked at every request. A transport that has not answered by then is given up with what axios rejects with at its own
+// timeout, `ECONNABORTED` "timeout of Nms exceeded", reported as `timeout`. Read from VS Code's configuration, it is in
+// src/test/suite/extension.test.ts.
+describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
+  const SECOND = 1000;
+  const TIMEOUT = 'LeetCode did not answer in time. Try again.';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A transport that never answers, as over a connection that hangs. */
+  const hanging = () => vi.fn<Transport>(() => new Promise<never>(() => undefined));
+
+  /** Whether `promise` has settled, without waiting for it. */
+  async function settled(promise: Promise<unknown>): Promise<boolean> {
+    let done = false;
+    promise.then(() => { done = true; }, () => { done = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    return done;
+  }
+
+  it.each([
+    [5, 5],
+    [1, 1],
+    [2.5, 2.5],
+    [600, 600],
+    [0, 15],
+    [0.5, 15],
+    [601, 15],
+    [-1, 15],
+    [Number.NaN, 15],
+    [Number.POSITIVE_INFINITY, 15],
+    ['10', 15],
+    [true, 15],
+    [null, 15],
+    [undefined, 15],
+  ])('requestTimeoutSecondsOf(%s) is %s', (value, seconds) => {
+    expect(requestTimeoutSecondsOf(value)).toBe(seconds);
+  });
+
+  // Every method that asks LeetCode goes through the one request: each is given up at the deadline
+  it.each([
+    ['fetchProblem', (crawler: LeetCodeCrawler) => crawler.fetchProblem(1, 'Two Sum', 'two-sum')],
+    ['fetchDailyProblem', (crawler: LeetCodeCrawler) => crawler.fetchDailyProblem()],
+    ['searchProblems', (crawler: LeetCodeCrawler) => crawler.searchProblems('two')],
+    ['fetchProblemList', (crawler: LeetCodeCrawler) => crawler.fetchProblemList()],
+    ['refreshProblemList', (crawler: LeetCodeCrawler) => crawler.refreshProblemList()],
+    ['fetchHints', (crawler: LeetCodeCrawler) => crawler.fetchHints('two-sum')],
+    ['fetchExamples', (crawler: LeetCodeCrawler) => crawler.fetchExamples('two-sum')],
+  ])('%s: a transport that hangs is given up after 15 seconds by default, as a timeout', async (_name, call) => {
+    const transport = hanging();
+    const result = call(new LeetCodeCrawler({ transport }));
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(15 * SECOND - 1);
+    expect(await settled(result), 'not given up before 15 seconds').toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = await result.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(LeetCodeError);
+    expect(error).toMatchObject({ kind: 'timeout', message: TIMEOUT });
+    // What axios rejects with at its own timeout: the cause names the deadline
+    expect((error as LeetCodeError).cause).toMatchObject({ code: 'ECONNABORTED', message: 'timeout of 15000ms exceeded' });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount(), 'no timer is left').toBe(0);
+  });
+
+  // The problem list is asked in pages (P0-10b): each page is one request with a deadline of its own, not one for the whole list
+  it('fetchProblemList: each page has its own deadline — two pages of 10 seconds each take 20 and are kept', async () => {
+    const listing = leetCodeListing(150);
+    const transport = vi.fn<Transport>((query, variables) => new Promise((resolve) => {
+      setTimeout(() => resolve(listing(query, variables)), 10 * SECOND);
+    }));
+    const result = new LeetCodeCrawler({ transport }).fetchProblemList();
+    result.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(20 * SECOND);
+
+    await expect(result).resolves.toHaveLength(150);
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the transport the deadline, in milliseconds', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: twoSumQuestion }).data);
+
+    await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+    await new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 3 }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000 }, { timeoutMs: 3000 }]);
+  });
+
+  it('reads the setting at every request: a change applies to the next one', async () => {
+    let seconds = 2;
+    const requestTimeoutSeconds = vi.fn(() => seconds);
+    const crawler = new LeetCodeCrawler({ transport: hanging(), requestTimeoutSeconds });
+
+    const first = crawler.fetchHints('two-sum');
+    first.catch(() => undefined);
+    seconds = 7;
+    const second = crawler.fetchHints('two-sum');
+    second.catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(2 * SECOND);
+    expect(await settled(first)).toBe(true);
+    expect(await settled(second)).toBe(false);
+    await vi.advanceTimersByTimeAsync(5 * SECOND);
+    expect(await settled(second)).toBe(true);
+    await expect(second).rejects.toMatchObject({ kind: 'timeout', cause: { message: 'timeout of 7000ms exceeded' } });
+    expect(requestTimeoutSeconds).toHaveBeenCalledTimes(2);
+  });
+
+  it('an answer before the deadline is the answer, and its timer is cleared', async () => {
+    let answer: (body: unknown) => void = () => undefined;
+    const transport = vi.fn<Transport>(() => new Promise((resolve) => { answer = resolve; }));
+    const result = new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
+
+    await vi.advanceTimersByTimeAsync(15 * SECOND - 1);
+    answer(graphqlResponse({ question: twoSumQuestion }).data);
+    await expect(result).resolves.toMatchObject({ title: 'Two Sum' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a failure before the deadline is that failure, not a timeout', async () => {
+    const transport = vi.fn<Transport>().mockRejectedValue(httpError(503));
+
+    await expect(new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'blocked' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // The default transport: axios is told the deadline and gives the request up itself — with this very rejection
+  it('through axios: the request carries the timeout, and axios\'s own rejection at it is a timeout', async () => {
+    post.mockRejectedValueOnce(Object.assign(new Error('timeout of 15000ms exceeded'), { code: 'ECONNABORTED' }));
+
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({ kind: 'timeout', message: TIMEOUT });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][2]).toMatchObject({ timeout: 15000 });
   });
 });

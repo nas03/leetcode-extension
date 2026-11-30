@@ -34,6 +34,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   starter code alone. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `Fetch LeetCode
   Problem`, by `LeetCode: Fetch Daily Problem` and by `LeetCode: New Problem File` — so a change applies to the next
   problem you fetch.
+- **Setting `leetcode.requestTimeoutSeconds`** (default `15`): every request to LeetCode now has a deadline. A request LeetCode
+  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time` — before, a connection
+  that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
+  take (`0`, a negative number, more than `600`, a string) counts as `15`. It is read at each request, and each page of the problem list has
+  its own deadline.
 - **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory
   before LeetCode is asked for it again — `0` asks every time. A value the setting does not take (a negative number, a string)
   counts as `5`. It is read each time a problem could be served from memory, so a change applies at once, to the problems
