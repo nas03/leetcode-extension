@@ -50,6 +50,14 @@
 			{
 				"command": "leetcode.refreshProblemList",
 				"title": "LeetCode: Refresh Problem List"
+			},
+			{
+				"command": "leetcode.openProblemInBrowser",
+				"title": "LeetCode: Open Problem in Browser"
+			},
+			{
+				"command": "leetcode.copyProblemLink",
+				"title": "LeetCode: Copy Problem Link"
 			}
 		],
 		"keybindings": [

@@ -3,6 +3,7 @@ import { registerFetchDailyProblem } from './daily';
 import { registerFetchProblem } from './pickProblem';
 import { registerNewProblemFile } from './newFile';
 import { registerRefreshProblemList } from './refreshList';
+import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
 import { LeetCodeCrawler } from './leetcodeCrawler';
 
 /**
@@ -59,6 +60,8 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));
     context.subscriptions.push(registerRefreshProblemList(crawler));
+    context.subscriptions.push(registerOpenProblemInBrowser(crawler));
+    context.subscriptions.push(registerCopyProblemLink(crawler));
 }
 
 export function deactivate() {}

@@ -2255,7 +2255,7 @@ crawler's hunks are its field block and `fetchProblem`, far from `searchProblems
 Size: raw 419 (399 added + 20 removed) — code 56 + 3, specs 239 + 1, CHANGELOG.md 3, CLAUDE.md 4 + 2, and this file 97 + 14: the split, this
 record, P2-51 and P2-52. Code and specs alone are 299; the whole is past the ~400 of rule 8 by this file's text.
 
-### [ ] P1-10d · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
+### [x] P1-10d · `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` `M`
 **Why:** Fourth slice. From P1-10c a problem's link is found in the header of the active editor's docstring, else in the last
 problem the crawler resolved with: the browser and the clipboard are a command away.
 **Done when:**
@@ -2278,6 +2278,31 @@ included, and the commands then link the problem fetched last. Three more things
 the crawler remembers the last fetch to resolve, which need not be the last the user asked for when two are in flight;
 `lastFetchedProblem()` hands out the object its cache holds, as `fetchProblem` does, so the commands change nothing on it; and
 a docstring under `from __future__ import …` is one whose first line is not `r"""`.
+
+**Done:** this commit. As the Done when names: `package.json` contributes `leetcode.openProblemInBrowser` and `leetcode.copyProblemLink`, and `activate` registers both with the one
+crawler. Both are in `src/problemLink.ts` — `openProblemInBrowser(crawler, deps)` and `copyProblemLink(crawler, deps)` —, each over one lookup, `docstringUrl` of the active
+editor's document and else the URL of `lastFetchedProblem()`; with neither, the message `No problem link found. …` and nothing asked of LeetCode (the commands take a
+`Pick<LeetCodeCrawler, 'lastFetchedProblem'>`). The URL goes to `vscode.env.openExternal`, or to `vscode.env.clipboard.writeText` and then `Problem link copied to the
+clipboard: <address>`. The editor, the open, the write and the two messages are injectable (`ProblemLinkDeps`). No default shortcut.
+Decisions: (1) Beyond the Done when: an open that resolves `false` is reported (`Could not open the link in a browser: <address>`), and a rejection of the open or of the
+write as `Error: <cause>` — a command that did nothing in silence was not accepted. (2) The "nothing found" message names its two conditions and remedies: with
+`leetcode.showHeader` off the file in front of the user is the problem's own and gives no link. (3) The copy's message shows the address, so that the user sees which
+problem's link was taken. (4) One module and one deps type for both commands; the suite states each spec for both, from one table.
+Specs: 2 in `settings.test.ts` (the contribution, the registration in the module and in `activate`); 1 line in `readme.test.ts`; 14 in
+`src/test/suite/problemLink.test.ts`, 7 per command: the file's link before the remembered problem; a docstring under imports; no file open; the editor given is read; no link
+at all; a `false` and rejections reported; registered. [executed 2026-11-30] `npm run check` exit 0 (854/854), `npm run test:ext` 79/79 on VS Code 1.148.0,
+`npm run test:ext:floor` 79/79 on 1.74.0 — the last two again after the review —, `npx vsce ls --no-dependencies`: 22 project files, no test file. Red first: the 2 unit specs
+on the old manifest; the suite's spec on the missing module. Mutants of `src/problemLink.ts`, each reverted, and run before the suite's recorders were folded into one function:
+the remembered problem first → 2; no fallback → 6; the editor given ignored → 2; nothing said with no link → 2; `openExternal`'s answer read the other way round → 3; the
+copy's message dropped → 2; its rejection uncaught → 1; `vscode.Uri.file` for `vscode.Uri.parse` → 2; an `undefined` link handed on does not compile (TS2345).
+Not run: VS Code's own `openExternal` and `clipboard.writeText`, which would open a page in the browser of the machine that runs the suite and write its clipboard — read from
+the typings of 1.74.0 (P2-69).
+**Review (loop-reviewer): APPROVE, no must-fix; its two should-fix findings are taken:** the size, stated below, and the spec of no link asserting both records, as its title
+says. It re-ran `npm run check`, `npm run test:ext` and `npx vsce ls --no-dependencies`. Follow-ups: P2-69, P2-70.
+Size: raw 438 (425 added + 13 removed) — code 121 (`src/problemLink.ts` 110, `package.json` 8, `src/extension.ts` 3), specs 237 (`problemLink.test.ts` 211,
+`settings.test.ts` 21, `readme.test.ts` 5), README.md 20, CHANGELOG.md 4, CLAUDE.md 12, and this file 44 (the record, P2-69, P2-70 and the checkbox). Sized on paper at about 330:
+past the ~300 its Notes set, and past the ~400 of rule 8 by this file's record and inbox items alone (395 without them). Not split once built: one lookup, one seam and one
+table of specs serve both commands, and the review found nothing that could come out without weakening the Done when.
 
 ### [ ] P1-10e · `LeetCode: Show Hints` `M`
 **Why:** Last slice. LeetCode keeps a problem's hints behind a field no capture under `src/test/` holds, and a hint is a
@@ -3736,6 +3761,23 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands — needs human `S`
+**Why:** Review of P1-10d. The suite of `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/test/suite/problemLink.test.ts`) replaces
+`vscode.env.openExternal` and `vscode.env.clipboard.writeText` with recorders: the real ones would open a page in the browser of the machine that runs the suite and
+write its clipboard. So the two defaults of `src/problemLink.ts` are read from the typings of 1.74.0 alone, and no run shows when `openExternal` resolves `false` for
+an `https:` address — an external opener that declined, for one — or what it rejects with.
+**Done when:** a human runs each command once in a real VS Code, the newest and 1.74.0 — a problem's file active, then no file open after a fetch, then neither —, and
+records here what the browser, the clipboard and the messages showed; for what `openExternal` resolves `false` is recorded here too, and the README's row of `Could not
+open the link in a browser` says it.
+
+### [ ] P2-70 · The two link commands join the commands P2-23 and P2-58 name `S`
+**Why:** Review of P1-10d. `openProblemInBrowser` and `copyProblemLink` (`src/problemLink.ts`) read `vscode.window.activeTextEditor` as the daily command does (P2-58:
+the terminal's accessible buffer is taken for an editor), and two of their messages show an address as it came — `Problem link copied to the clipboard: <address>`
+and `Could not open the link in a browser: <address>` —, where the address is the `URL:` line of a document of the user's own (P2-23: VS Code may read `$(name)` in a
+message as an icon). Neither was measured.
+**Done when:** P2-23 and P2-58 name the two commands when they are taken, and a spec of the suite of P1-10d covers what is found for each: a buffer of the terminal's
+gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be.
 
 ### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies — needs human `S`
 **Why:** Review of P1-5c. With `leetcode.makeRunnable` on, `pass` goes only where a blank line follows a one-line `def` or `class`

@@ -42,6 +42,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
   found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
   was. No file needs to be open, and it has no default shortcut.
+- **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
+  LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
+  LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
+  fetched last since the extension was loaded; with neither, the command says so. Neither has a default shortcut.
 
 ### Security
 - The bundled HTTP client `axios` is updated from 1.13.2 (the locked version) to 1.21.1, with `follow-redirects`

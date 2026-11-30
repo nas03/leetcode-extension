@@ -50,6 +50,10 @@ src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem F
                         folder, the disk, the editor, VS Code's progress and messages; list, folder, progress, messages injectable
 src/refreshList.ts       refreshProblemList(crawler, deps) and its registration: the "Refresh Problem List"
                         command — the list fetched again, whatever memory and the store hold; the count or the cause shown (P0-10f)
+src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(crawler, deps), and their registrations: the
+                        "Open Problem in Browser" and "Copy Problem Link" commands — the link read from the header of the active
+                        editor's docstring (`docstringUrl`), else from `lastFetchedProblem()`; nothing asked of LeetCode;
+                        the editor, the browser, the clipboard and the messages injectable (P1-10d)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
                         (pure; P0-10a; `searchProblems` answers every form of a query with it, over the kept list (P0-10d, P0-10e))
@@ -123,6 +127,9 @@ the problem comes from the same `fetchProblem` path. The command needs no editor
 `LeetCode: Refresh Problem List` (`src/refreshList.ts`): `refreshProblemList(crawler, deps)` → the crawler's `refreshProblemList()`,
 which asks LeetCode for the whole list again, whatever memory and the store hold (a fetch on its way is shared), keeps it and
 resolves with its length → a message with the count, or `Error: …` with the cause. The command reads no editor (P0-10f).
+`LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/problemLink.ts`): the URL of the header of the
+active editor's docstring (`docstringUrl`), else that of the problem `lastFetchedProblem()` hands out — with neither, a message and
+nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`, the second writes it to `vscode.env.clipboard` and says so.
 
 ## Conventions
 
@@ -136,7 +143,8 @@ resolves with its length → a message with the count, or `Error: …` with the 
 - Keep pure logic (parsing, HTML→text, formatting) out of `vscode` imports so vitest can test it.
 - **UI seam:** extension tests drive each command through a function seam (`fetchAndInsert`, `src/fetchAndInsert.ts`; the
   daily command through `fetchDailyProblem`, `src/daily.ts`; the list through `pickAndFetchProblem` / `pickAndNewProblemFile` (`pickProblem`), on
-  a list of the test's own; the refresh of the list through `refreshProblemList`, `src/refreshList.ts`) with fake `deps` instead
+  a list of the test's own; the refresh of the list through `refreshProblemList`, `src/refreshList.ts`; the two link commands
+  through `openProblemInBrowser` / `copyProblemLink`, `src/problemLink.ts`) with fake `deps` instead
   of simulating QuickPick input; never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
@@ -249,7 +257,7 @@ resolves with its length → a message with the count, or `Error: …` with the 
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
   two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
   Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
-  `src/fetchAndInsert.ts`, `src/problemFile.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
   file the tree lists turns `npm run check` red until README shows the new text — budget a few README lines for it. The
