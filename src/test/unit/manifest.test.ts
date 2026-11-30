@@ -69,12 +69,23 @@ describe('package.json', () => {
         // extension host of VS Code 1.74.0 cannot require() one: `npm run test:ext:floor` then failed in
         // out/test/suite/index.js before a test ran, while `npm run test:ext` on the newest VS Code stayed
         // green (P2-5). 10.8.2 passed on both; 11 was not tried. To allow another major, run `npm run
-        // test:ext:floor` with it and change this line; move it with the floor (P2-3).
+        // test:ext:floor` with it and change this line; move it with the floor (`engines.vscode`; P2-3 kept 1.74.0).
         expect(manifest.devDependencies.mocha).toMatch(/^\^10\./);
         // The cause that was measured, whatever the major: the installed runner is not an ES module, which
         // the floor's extension host cannot require().
         const installedRunner = JSON.parse(read('node_modules/mocha/package.json')) as { type?: string };
         expect(installedRunner.type, 'an ES module cannot be require()d on the floor').not.toBe('module');
+    });
+
+    it('keeps the compiler on TypeScript 5, inside the range typescript-eslint supports (P2-170)', () => {
+        // Under a human's decision of 2026-11-30 (BACKLOG P2-170) the compiler stays on 5.x until typescript-eslint supports
+        // 6.1+/7; .github/dependabot.yml ignores its major updates as long as this line stands. To move, change both.
+        expect(manifest.devDependencies.typescript).toMatch(/^\^5\./);        // What the linter declares it supports, read from the installed typescript-eslint: `typescript >=a.b.c <x.y.z`.
+        const linter = JSON.parse(read('node_modules/typescript-eslint/package.json')) as { peerDependencies: Record<string, string> };
+        const below = /<(\d+\.\d+\.\d+)/.exec(linter.peerDependencies.typescript)?.[1];
+        expect(below, linter.peerDependencies.typescript).toBeDefined();
+        const installedCompiler = (JSON.parse(read('node_modules/typescript/package.json')) as { version: string }).version;
+        expect(atLeast(installedCompiler, below ?? '0.0.0'), `typescript ${installedCompiler}, typescript-eslint wants <${below}`).toBe(false);
     });
 
     it('declares onStartupFinished as its one activation event, and no onCommand: entry', () => {
@@ -121,7 +132,7 @@ describe('the bundle (P2-1)', () => {
         expect(bundle).toContain('--format=cjs');
         expect(bundle).toContain('--platform=node');
         // The floor's extension host runs Node v16.14.2 (VS Code 1.74.0, CLAUDE.md Gotchas); a later target can emit syntax it
-        // cannot parse. Move it with the floor (P2-3).
+        // cannot parse. Move it with the floor (`engines.vscode`; P2-3 kept 1.74.0).
         expect(bundle).toContain('--target=node16');
         expect(manifest.devDependencies.esbuild).toBeDefined();
     });

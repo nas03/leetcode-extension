@@ -33,3 +33,8 @@ updates:
       - dependency-name: mocha
         update-types:
           - version-update:semver-major
+      # The compiler stays on TypeScript 5 until typescript-eslint supports 6.1+/7 (BACKLOG.md, P2-170), as
+      # manifest.test.ts pins it: its minor and patch updates still come.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
