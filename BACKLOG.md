@@ -2679,7 +2679,8 @@ The title, a topic and the URL are not split at all: a line break in one would b
 **Done when:** a decision per language — the line-comment path splits on every character the language counts a line break, or makes such a
 character harmless — read from each language's reference and not from memory; the header's fields take the path of the description's; a spec a case.
 
-### [ ] P2-57 · A refreshed list reaches the window that ran the refresh alone — needs human `S`
+### [ ] P2-57 · A refreshed list reaches the window that ran the refresh alone `S`
+**Decision (human, 2026-11-30):** every window takes the refreshed list: `currentProblemList` uses the store's list when it was fetched later than the one in memory. Build it; the two-window run stays a human check, noted in README.
 **Why:** Found while building P0-10f. `refreshProblemList()` keeps the new list in memory and in the store, but a crawler that already holds a list
 younger than a day never reads the store again (`currentProblemList`, `src/leetcodeCrawler.ts`): in a second VS Code window — its own extension
 host and crawler — a search goes on over the old list until it is a day old. So does a later activation when the store could not keep the
@@ -2689,7 +2690,8 @@ two windows were never run), and the loop cannot run two.
 takes from the store a list fetched later than the one in memory (a `get` hands the list out in under 0.01 ms, P0-10c), with a unit spec for a
 crawler whose memory is older than the store, or a human decides that the window that ran the refresh is enough, and README says so.
 
-### [ ] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found — needs human `S`
+### [ ] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found `S`
+**Decision (human, 2026-11-30):** match by words — every typed word somewhere in the title, in the typed order, any case, whitespace collapsed (as LeetCode's search did). Build it.
 **Why:** Found in the review of P0-10e. Since P0-10e a title is matched as the text was typed (P0-10a's rule: a contiguous, case-insensitive
 substring), where LeetCode's `searchKeywords` matched the words of a title one at a time. So "tree sum" no longer lists 124, Binary Tree
 Maximum Path Sum, nor "two sum" 1477 (Find Two Non-overlapping Sub-arrays Each With Target Sum), although VS Code's own filter would show those
@@ -2700,7 +2702,8 @@ the whitespace within it collapsed —, as LeetCode's search did for words in or
 `searchProblemList` (`src/search/local.ts`) matches so, P0-10a's specs change with it (a spec states that words apart are found), the "sum two"
 row of P0-10e's spec is decided on purpose, and README's "Search Examples" says so.
 
-### [ ] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which — needs human `S`
+### [ ] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
+**Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
 **Why:** Found while finishing P0-10e. Since P0-10d and P0-10e every search resolves with the list's entries, `paidOnly` included
 (`ListedProblem`, `src/search/local.ts`), and the list shows nothing of it: the row of a Premium-only problem says "Difficulty: Easy" as a
 free problem's does, and the user learns it from the fetch, after the pick (`"…" (…) is a LeetCode Premium problem`).
@@ -2708,7 +2711,8 @@ free problem's does, and the user learns it from the fetch, after the pick (`"�
 (P2-23: VS Code may read `$(…)` in a row as an icon) —; if it does, `toRow` (`src/pickProblem.ts`) shows it, a suite spec states the row through
 `pickProblem`, and README's "Search Examples" says so.
 
-### [ ] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request — needs human `S`
+### [ ] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request `S`
+**Decision (human, 2026-11-30):** shorten the pause to about 50 ms (not 0). Build it with its specs and README.
 **Why:** Found while measuring P0-10e. `pickProblem` (`src/pickProblem.ts`) waits `searchDelay`, 300 ms, after a keystroke before it searches —
 from when every search asked LeetCode. Since P0-10e a search over a kept list of 4,124 problems takes about 0.2 ms in memory (measured under
 vitest, not in VS Code), and one typed while the list is still downloading shares that download: the wait spares no request, and is now most of
@@ -2755,7 +2759,8 @@ that holds more is taken —, what a `total` that changes between pages should d
 604 KB of the list were written on 1.148.0 and on 1.74.0). P0-10d was built on 2026-11-30 while this was open, on P0-10c's decisions: a search by number
 now takes every page, whole, and sends about 42 requests in a row — worth a live run before a release.
 
-### [ ] P2-48 · A list older than a day is not served while LeetCode cannot refresh it — needs human `S`
+### [ ] P2-48 · A list older than a day is not served while LeetCode cannot refresh it `S`
+**Decision (human, 2026-11-30):** serve the saved list, however old, when a refresh fails; try the refresh again at the next search. Build it with a spec.
 **Why:** Found in the review of P0-10c. A list is served for 24 hours; an older one is fetched again, and when that fails the call rejects
 (`Could not reach LeetCode …`) although the day-old list is still in the store. Once P0-10d and P0-10e make the search run over the list,
 a user who is offline the next morning finds no problem, by number or by title, until LeetCode answers again.
@@ -3047,7 +3052,8 @@ it is safe — and a spec states the decision.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows — needs human `S`
+### [ ] INFRA-32 · `npm ci` reports two install scripts that nothing allows `S`
+**Decision (human, 2026-11-30):** leave both scripts off — neither is needed by `npm run package`; the `npm ci` row of CLAUDE.md says the warning is expected. No `allowScripts` entry.
 **Why:** [executed 2026-11-30, macOS, Node 24.22.1, while doing INFRA-6] `npm ci` ended with `npm warn allow-scripts 2 packages have install scripts
 not yet covered by allowScripts: @vscode/vsce-sign@2.1.1 (postinstall: node ./src/postinstall.js)`, `fsevents@2.3.3 (install: (install scripts
 present))` and `Run npm approve-scripts --allow-scripts-pending to review`. Neither `package.json` nor `package-lock.json` names `allowScripts`;
@@ -3625,7 +3631,8 @@ a download.
 does the same on SIGINT, SIGTERM and SIGHUP and then ends as it would have; CLAUDE.md says so for both; a way to see it — a download
 interrupted by hand — is described here. Needs its line in `scripts/lanes.conf`.
 
-### [ ] INFRA-22 · A way to see a download's deadline without editing the scripts — needs human `S`
+### [x] INFRA-22 · A way to see a download's deadline without editing the scripts `S`
+**Decision (human, 2026-11-30):** no environment variable; closed with this decision.
 **Why:** Review of INFRA-18. The deadline is seen in the specs, against a download of the spec's own, or by throwaway edits: the
 cache folder pointed at an empty one and the deadline set by hand (INFRA-18a, INFRA-18b). So nothing of it has run on Linux or on
 Windows, and a human who wants to see it there edits two files first.
@@ -3832,7 +3839,8 @@ are run: the daily and the new-file specs leave the progress to VS Code.
 shown (the extension API reports nothing about a notification, and `vscode.window` may not be writable: measure first), or a human
 decides that a one-line default needs no spec and this item records that; `npm run test:ext` exits 0.
 
-### [ ] P2-38 · CLAUDE.md is past its own 200-line note — needs human `S`
+### [ ] P2-38 · CLAUDE.md is past its own 200-line note `S`
+**Decision (human, 2026-11-30):** move the Gotchas section into a file of its own that CLAUDE.md points to; the 200-line note stays. Do not touch "Autonomy rules".
 **Why:** Review of P1-9d. Line 3 of `CLAUDE.md` says "keep this file under 200 lines. Detail belongs in BACKLOG.md."; at `fc3cc24`
 the file has 228 lines, and each slice's "Done when" adds to its Layout, Data flow or Gotchas (P1-9d adds nine).
 **Done when:** a human decides — raise or drop the note, or move the Gotchas into a file of their own that `CLAUDE.md` points to —
