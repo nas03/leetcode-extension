@@ -2,38 +2,75 @@ import { describe, expect, it } from 'vitest';
 import { LeetCodeError } from '../../leetcodeApi';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
 import { createProblemFile, ProblemFileDeps, solutionFileName, solutionFolder, solutionFolderOfSetting } from '../../problemFile';
+import { LANGUAGES, languageBySlug } from '../../text/languages';
 
 // BACKLOG P1-9, "LeetCode: New Problem File". P1-9a: how such a file is named and where it goes (`solutionFileName`,
 // `solutionFolder`); P1-9d: the value VS Code holds for the setting, turned into that folder
 // (`solutionFolderOfSetting`). P1-9b: the seam that puts a picked problem into the file, `createProblemFile`, on fakes that record
 // every call — nothing here touches a disk or reaches LeetCode. The command's function (P1-9d) binds the folder, the file
 // system (`src/problemFileDisk.ts`, P1-9c), the editor and the messages to it.
+// BACKLOG P1-1f: the file is named by the extension of the language the problem is written in too, and the seam is told it.
 
 describe('solutionFileName', () => {
   it("names a file after LeetCode's number of the problem and its own slug", () => {
     // LeetCode's slug of "Pascal's Triangle" is `pascals-triangle`, not the "pascal-s-triangle" its title would give
     // (CLAUDE.md, Gotchas). The slug is taken as given: that the pick's own slug reaches the name is `createProblemFile`'s
     // to prove
-    expect(solutionFileName(1, 'two-sum')).toBe('1-two-sum.py');
-    expect(solutionFileName(118, 'pascals-triangle')).toBe('118-pascals-triangle.py');
+    expect(solutionFileName(1, 'two-sum', 'py')).toBe('1-two-sum.py');
+    expect(solutionFileName(118, 'pascals-triangle', 'py')).toBe('118-pascals-triangle.py');
+  });
+
+  // BACKLOG P1-1f. [the language, the file it names for Two Sum], one row per language of the table (src/text/languages.ts), the
+  // names written out. Languages that share an extension share a file — Python3 and Pandas, the four SQL dialects —: what
+  // `createProblemFile` does with that is the suite's (src/test/suite/newFile.test.ts)
+  const ofLanguages: [string, string][] = [
+    ['python3', '1-two-sum.py'],
+    ['pythondata', '1-two-sum.py'],
+    ['java', '1-two-sum.java'],
+    ['cpp', '1-two-sum.cpp'],
+    ['c', '1-two-sum.c'],
+    ['csharp', '1-two-sum.cs'],
+    ['javascript', '1-two-sum.js'],
+    ['typescript', '1-two-sum.ts'],
+    ['golang', '1-two-sum.go'],
+    ['kotlin', '1-two-sum.kt'],
+    ['swift', '1-two-sum.swift'],
+    ['rust', '1-two-sum.rs'],
+    ['dart', '1-two-sum.dart'],
+    ['ruby', '1-two-sum.rb'],
+    ['bash', '1-two-sum.sh'],
+    ['mysql', '1-two-sum.sql'],
+    ['mssql', '1-two-sum.sql'],
+    ['postgresql', '1-two-sum.sql'],
+    ['oraclesql', '1-two-sum.sql'],
+  ];
+
+  it.each(ofLanguages)('names the file of a problem written in %s with the extension of that language', (slug, file) => {
+    const extension = languageBySlug(slug)?.fileExtension;
+    expect(extension, `the row of ${slug}`).toBeDefined();
+    expect(solutionFileName(1, 'two-sum', extension ?? '')).toBe(file);
+  });
+
+  it('names the file of every language of the table: one added there without a row above has none here', () => {
+    expect(ofLanguages.map(([slug]) => slug)).toEqual(LANGUAGES.map(language => language.slug));
   });
 
   it('refuses a slug that is blank or not a string: `1-.py` would be the file of every such problem', () => {
     const message = 'This problem has no slug, so there is no name for its file.';
-    expect(() => solutionFileName(1, '')).toThrow(message);
-    expect(() => solutionFileName(1, '  ')).toThrow(message);
+    expect(() => solutionFileName(1, '', 'py')).toThrow(message);
+    expect(() => solutionFileName(1, '  ', 'py')).toThrow(message);
     // The type says string; what a pick carries at run time is not checked by it
-    expect(() => solutionFileName(1, undefined as unknown as string)).toThrow(message);
+    expect(() => solutionFileName(1, undefined as unknown as string, 'py')).toThrow(message);
   });
 
   it('writes a hyphen for whatever is not a letter, a digit or a hyphen, so that the slug cannot name a path outside the folder', () => {
-    expect(solutionFileName(1, '../../two/sum')).toBe('1-------two-sum.py');
-    expect(solutionFileName(1, 'a b:c?')).toBe('1-a-b-c-.py');
+    expect(solutionFileName(1, '../../two/sum', 'py')).toBe('1-------two-sum.py');
+    expect(solutionFileName(1, 'a b:c?', 'py')).toBe('1-a-b-c-.py');
   });
 
   // `parseInt` gives NaN for an id that does not begin with a number
   it('names a problem whose number is not a whole number by its slug alone', () => {
-    expect(solutionFileName(NaN, 'two-sum')).toBe('two-sum.py');
+    expect(solutionFileName(NaN, 'two-sum', 'py')).toBe('two-sum.py');
   });
 });
 
@@ -105,8 +142,8 @@ const problem: LeetCodeProblem = {
   topics: ['Array', 'Dynamic Programming'],
   url: 'https://leetcode.com/problems/pascals-triangle/',
   showHeader: true,
-  // Python3: the language a fetch is asked for when none is given (BACKLOG P1-1c). `New Problem File` asks for none until BACKLOG
-  // P1-1f, and names the file as Python's (`name` above)
+  // Python3: the language a fetch is asked for when none is given (BACKLOG P1-1c), and the one `New Problem File` asks for at `auto`
+  // (BACKLOG P1-1f: what a command asks for is its suite's). The fake fetch below answers it whatever extension the deps name
   language: 'python3',
 };
 
@@ -183,6 +220,8 @@ function fakeDeps(calls: Call[], shown: Shown, fake: Fake = {}): { deps: Problem
     files,
     deps: {
       folder: () => fake.noFolder ? undefined : folder,
+      // Python's (`name` above): the specs of another extension say so
+      fileExtension: 'py',
       fileExists: async (path) => {
         calls.push(`exists ${path}`);
         if (fake.exists !== undefined) {
@@ -243,6 +282,25 @@ describe('createProblemFile', () => {
       { increment: 100, message: 'Done!' },
     ]);
     expect(shown.information).toEqual([`Created ${name} with Pascal's Triangle (Easy).`]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  // BACKLOG P1-1f. The file's extension is `deps.fileExtension`: that of the language the command chose, which the seam does not
+  // know. So a problem made in another language gets a file of its own beside the Python one, and that one is left as it is. The
+  // answer is the fake's — a Python problem whatever extension the deps name —: what a file looks like in another language is the
+  // suite's (src/test/suite/newFile.test.ts)
+  it('names the file by the extension the deps give, and leaves a file of the same problem in another language as it is', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const javaFile = `${folder}/118-pascals-triangle.java`;
+    const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, solution]]) });
+
+    await createProblemFile(pick, { ...deps, fileExtension: 'java' });
+
+    expect(calls).toEqual([`exists ${javaFile}`, 'fetch', `write ${javaFile}`, `open ${javaFile}`]);
+    expect(files.get(javaFile)).toBe(content);
+    expect(files.get(file)).toBe(solution);
+    expect(shown.information).toEqual(["Created 118-pascals-triangle.java with Pascal's Triangle (Easy)."]);
     expect(shown.errors).toEqual([]);
   });
 

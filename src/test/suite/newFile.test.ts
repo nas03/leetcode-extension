@@ -3,7 +3,8 @@
  * real crawler on a transport that answers like LeetCode and never leaves the machine, the real disk in a folder of the
  * test's own under the system's temporary directory, the real editor and VS Code's own progress. Nothing here reaches
  * LeetCode or waits for user input (CLAUDE.md, "UI seam"); the messages are recorded, not shown. The last two suites drive the setting (BACKLOG P1-9e) and the command itself, with
- * the list it shows (P1-9f).
+ * the list it shows (P1-9f). The language the problem is written in (BACKLOG P1-1f) is driven at the end of the first suite, through
+ * `newProblemFile`, and in the last three specs of the last suite, through the command — the last of them with the setting as VS Code holds it.
  */
 import * as assert from 'assert';
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'fs/promises';
@@ -12,8 +13,20 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import type { LeetCodeProblem } from '../../leetcodeCrawler';
 import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../../newFile';
-import { ProblemList } from '../../pickProblem';
+import { PickCrawler, ProblemList } from '../../pickProblem';
+import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
+import { formatProblemContent } from '../../text/python';
+
+// BACKLOG P1-1f. The first suites and the first specs of the last give no reader of `leetcode.language`, so the command's own reads VS
+// Code, where the setting is at `auto` unless a test wrote it. The last spec writes one, and the teardown of its suite puts it back: a
+// run stopped in between would leave it in the profile the runs share, and the next run would name every file by it. So the run starts
+// from the default, whatever an earlier run left. `pickProblem.test.ts` and `daily.test.ts` have one too, and in one run they repeat
+// each other. (`suiteSetup` is this interface's root hook: `before` is typed, and not defined here)
+suiteSetup(async () => {
+    await vscode.workspace.getConfiguration('leetcode').update('language', undefined, vscode.ConfigurationTarget.Global);
+});
 
 /**
  * The problem the QuickPick hands over: LeetCode's number, the title and LeetCode's own slug — which is not the one
@@ -60,6 +73,54 @@ const content = [
 /** What the user may have written into the file by the time the command finds it again. */
 const solution = 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        return []\n';
 
+/**
+ * `data` of an answer to the problem query with Java's starter alone (BACKLOG P1-1f): the same problem. Asked for Python3, the
+ * crawler finds no starter in it and reports the problem as having none. Not captured either.
+ */
+const javaProblem = {
+    question: {
+        ...problem.question,
+        codeSnippets: [{ lang: 'Java', langSlug: 'java', code: 'class Solution {\n    public List<List<Integer>> generate(int numRows) {\n        ' }],
+    },
+};
+
+/** The file the pick names when it is written in Java (P1-1f), written out. */
+const javaName = '118-pascals-triangle.java';
+
+/** What that file holds: the description in a block comment, a blank line, the starter code (src/test/unit/text/comments.test.ts). */
+const javaContent = [
+    '/*',
+    "Pascal's Triangle",
+    'LeetCode 118 - Difficulty: Easy',
+    'Topics: Array, Dynamic Programming',
+    'URL: https://leetcode.com/problems/pascals-triangle/',
+    '',
+    "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+    '*/',
+    '',
+    'class Solution {',
+    '    public List<List<Integer>> generate(int numRows) {',
+    '        ',
+    '',
+].join('\n');
+
+/**
+ * "Pascal's Triangle" as a problem the crawler resolved with — what the answer `problem` above builds —, for a crawler of the
+ * test's. Python3 whatever language the command asked for: the answer is the test's, and what the command asked for is read off
+ * the file's name.
+ */
+const resolved: LeetCodeProblem = {
+    title: "Pascal's Triangle",
+    description: "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+    difficulty: 'Easy',
+    codeSnippet: 'class Solution:\n    def generate(self, numRows: int) -> List[List[int]]:\n        ',
+    problemNumber: 118,
+    topics: ['Array', 'Dynamic Programming'],
+    url: 'https://leetcode.com/problems/pascals-triangle/',
+    showHeader: true,
+    language: 'python3',
+};
+
 /** One request as the crawler sent it. */
 interface Request {
     query: string;
@@ -78,15 +139,25 @@ function nothingShown(): Shown {
     return { information: [], errors: [], progress: [] };
 }
 
-/** A crawler whose transport records every request, runs `meanwhile` and then answers like LeetCode. */
-function crawlerOn(requests: Request[], meanwhile: () => Promise<void> = async () => undefined): LeetCodeCrawler {
+/** A crawler whose transport records every request, runs `meanwhile` and then answers like LeetCode — with `answer` to the problem query. */
+function crawlerOn(requests: Request[], meanwhile: () => Promise<void> = async () => undefined, answer = problem): LeetCodeCrawler {
     return new LeetCodeCrawler({
         transport: async (query, variables) => {
             requests.push({ query, variables });
             await meanwhile();
-            return { data: problem };
+            return { data: answer };
         },
     });
+}
+
+/** A crawler that never reaches LeetCode: it records the language it was asked for in `asked` and resolves with `resolved`. */
+function crawlerAskedIn(asked: (string | undefined)[]): Pick<LeetCodeCrawler, 'fetchProblem'> {
+    return {
+        fetchProblem: async (_number, _name, _slug, language) => {
+            asked.push(language);
+            return resolved;
+        },
+    };
 }
 
 /** `deps` that record the messages instead of showing them. The progress is VS Code's own, as the command shows it. */
@@ -239,6 +310,118 @@ suite('newProblemFile', () => {
         assert.deepStrictEqual(shown.information, []);
         assert.deepStrictEqual(await readdir(folder), []);
     });
+
+    // BACKLOG P1-1f. The language the problem is written in: the one the setting `leetcode.language` names, or, at `auto`, Python3 — no
+    // editor is read, as nothing is inserted into one (`problemLanguage` with none, src/text/languages.ts). The file's name ends in the
+    // extension of that language, so it is looked for by it before anything is fetched. What the choice makes of a value is
+    // src/test/unit/text/languages.test.ts's; that of the command itself, which reads the setting before its list opens, is the last suite's
+    test('in the language the setting names: the file has the extension of that language and holds what LeetCode gives for it', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, javaName);
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await newProblemFile(crawlerOn(requests, undefined, javaProblem), pick, { ...inFolder(folder, shown), languageSetting: () => 'java' });
+
+        // LeetCode's answer offers Java's starter alone, so the file holds Java only because the command asked for Java: asked for
+        // Python3, as before P1-1f, the crawler would report the problem as having no starter in it
+        assert.deepStrictEqual(requests.map((request) => request.variables), [{ titleSlug: 'pascals-triangle' }]);
+        assert.strictEqual(await readFile(file, 'utf8'), javaContent);
+        assert.deepStrictEqual(showing(file), [javaContent]);
+        // No file of the problem in another language was made
+        assert.deepStrictEqual(await readdir(folder), [javaName]);
+        assert.deepStrictEqual(shown.information, [`Created ${javaName} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    for (const [caseName, setting, language, extension] of [
+        ['the language the setting names', 'golang', 'golang', 'go'],
+        ["at auto, with a Java file open: no editor is read, so the file is not Java's", AUTO, 'python3', 'py'],
+        // What a typo in settings.json leaves: a value of another type counts as the default
+        ['at auto for a setting of another type', true, 'python3', 'py'],
+    ] as const) {
+        test(`asks LeetCode for the problem in ${caseName}, and names the file by that language`, async () => {
+            // A Java file is the active editor when the command runs: the command needs no file and reads none (P1-9f)
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'java', content: 'x = 1\n' }));
+            assert.strictEqual(vscode.window.activeTextEditor?.document.languageId, 'java');
+            const folder = await emptyFolder();
+            const asked: (string | undefined)[] = [];
+            const shown = nothingShown();
+
+            await newProblemFile(crawlerAskedIn(asked), pick, { ...inFolder(folder, shown), languageSetting: () => setting });
+
+            assert.deepStrictEqual(asked, [language]);
+            const file = `118-pascals-triangle.${extension}`;
+            assert.deepStrictEqual(await readdir(folder), [file]);
+            // The answer is the test's: the Python problem, in a file of the language asked for
+            assert.strictEqual(await readFile(path.join(folder, file), 'utf8'), formatProblemContent(resolved));
+            assert.deepStrictEqual(shown.information, [`Created ${file} with Pascal's Triangle (Easy).`]);
+            assert.deepStrictEqual(shown.errors, []);
+        });
+    }
+
+    // `python` is what VS Code calls Python. LeetCode's Python 2 is `python` too, which the extension leaves out
+    test('a setting that names no language the extension supports is reported: no file is looked for, nothing is fetched or written', async () => {
+        const shown = nothingShown();
+        const requests: Request[] = [];
+        const runs = { folder: 0, progress: 0 };
+
+        await newProblemFile(crawlerOn(requests), pick, {
+            showErrorMessage: (message) => { shown.errors.push(message); },
+            showInformationMessage: (message) => { shown.information.push(message); },
+            // Both counted: the seam asks for the folder before anything else, and it reports before that
+            folder: () => { runs.folder++; return path.join(root, 'leetcode'); },
+            withProgress: (task) => { runs.progress++; return task({ report: () => undefined }); },
+            languageSetting: () => 'python',
+        });
+
+        assert.deepStrictEqual(shown.errors, [unsupportedLanguageMessage('python')]);
+        assert.deepStrictEqual(shown.information, []);
+        assert.strictEqual(runs.folder, 0, 'the seam did not run');
+        assert.strictEqual(runs.progress, 0, 'no progress notification');
+        assert.deepStrictEqual(requests, []);
+        assert.deepStrictEqual(await readdir(root), []);
+    });
+
+    test('a file of the same problem in another language is left as it is: under another setting, the problem gets a file of its own', async () => {
+        // Made while the setting was at auto, and solved in since. The setting names Java now
+        const folder = await emptyFolder();
+        const pythonFile = path.join(folder, name);
+        const javaFile = path.join(folder, javaName);
+        await writeFile(pythonFile, solution);
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await newProblemFile(crawlerOn(requests, undefined, javaProblem), pick, { ...inFolder(folder, shown), languageSetting: () => 'java' });
+
+        assert.strictEqual(requests.length, 1);
+        assert.deepStrictEqual((await readdir(folder)).sort(), [javaName, name].sort());
+        assert.strictEqual(await readFile(javaFile, 'utf8'), javaContent);
+        assert.strictEqual(await readFile(pythonFile, 'utf8'), solution);
+        assert.deepStrictEqual(showing(javaFile), [javaContent]);
+        assert.deepStrictEqual(shown.information, [`Created ${javaName} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-80). Languages that share an extension share a file — the four SQL dialects, Python3
+    // and Pandas —, and the command knows the extension alone. So a file made in one dialect is the problem's file for each of them:
+    // asked for in another, it is opened as it is, and the other dialect's starter is not to be had while it is there
+    test('a file made in one SQL dialect is opened for the problem asked for in another, and LeetCode is asked for nothing', async () => {
+        const folder = await emptyFolder();
+        const sqlFile = path.join(folder, '118-pascals-triangle.sql');
+        const mysqlSolution = '# Write your MySQL query statement below\nselect 1;\n';
+        await writeFile(sqlFile, mysqlSolution);
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await newProblemFile(crawlerOn(requests, undefined, javaProblem), pick, { ...inFolder(folder, shown), languageSetting: () => 'postgresql' });
+
+        assert.deepStrictEqual(requests, []);
+        assert.strictEqual(await readFile(sqlFile, 'utf8'), mysqlSolution);
+        assert.deepStrictEqual(showing(sqlFile), [mysqlSolution]);
+        assert.deepStrictEqual(shown.information, ['118-pascals-triangle.sql already exists: it was opened, not changed.']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
 });
 
 // BACKLOG P1-9e. The setting `leetcode.workspaceFolder`, from VS Code's own configuration to the file on disk: the folder
@@ -302,7 +485,8 @@ suite('the setting leetcode.workspaceFolder', () => {
 // BACKLOG P1-9f. The command itself, through its seam `pickAndNewProblemFile`: the list of "Fetch LeetCode Problem" on a
 // list of the test's own — typed into, picked from and closed by the test, as pickProblem.test.ts drives it — and then
 // `newProblemFile` with the folder as the command itself reads it from the setting; the specs above inject it. The crawler
-// is the real one, on a transport that answers the search and the problem query like LeetCode.
+// is the real one, on a transport that answers the search and the problem query like LeetCode. The last three specs are BACKLOG
+// P1-1f's: the language the setting names, read before the list opens — from a reader of the test's in the first two, from VS Code in the last.
 suite('LeetCode: New Problem File', () => {
     let root: string;
     /** The folder the setting names: absolute, and not made by the test — the command makes it when it writes the file. */
@@ -312,11 +496,16 @@ suite('LeetCode: New Problem File', () => {
         folder = path.join(root, 'problems');
         await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', folder, vscode.ConfigurationTarget.Global);
     });
-    // The setting is put back and checked, as the suite above does; the editors first, then the folder whose files they show
+    // Both settings are put back before either is checked, as the suite above checks its one; the editors first, then the folder whose
+    // files they show. The language (BACKLOG P1-1f) is written by the last spec alone
     teardown(async () => {
-        await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', undefined, vscode.ConfigurationTarget.Global);
-        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', undefined, vscode.ConfigurationTarget.Global);
+        await vscode.workspace.getConfiguration('leetcode').update('language', undefined, vscode.ConfigurationTarget.Global);
+        // "Both put the setting back" is a claim of the item (BACKLOG P1-9e), so it is checked: the default again, read from an
+        // object obtained now (CLAUDE.md, Gotchas)
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'auto', 'the setting leetcode.language is back at its default');
         await rm(root, { recursive: true, force: true });
     });
 
@@ -401,8 +590,12 @@ suite('LeetCode: New Problem File', () => {
         });
     }
 
-    /** Runs the command on a list of the test's own, with the messages recorded, and types 'pasc'. Resolves once LeetCode's answer is in the list. */
-    async function typedPascal(crawler: LeetCodeCrawler): Promise<{ list: TestList; shown: Shown; run: Promise<void> }> {
+    /**
+     * Runs the command on a list of the test's own, with the messages recorded, and types 'pasc'. Resolves once LeetCode's answer is in
+     * the list. `languageSetting`, when given, is the command's reader of `leetcode.language`; without one its own reads VS Code, where
+     * the setting is at `auto` unless the spec wrote it (BACKLOG P1-1f).
+     */
+    async function typedPascal(crawler: PickCrawler, languageSetting?: () => unknown): Promise<{ list: TestList; shown: Shown; run: Promise<void> }> {
         const list = new TestList();
         const shown = nothingShown();
         const run = pickAndNewProblemFile(crawler, {
@@ -411,6 +604,7 @@ suite('LeetCode: New Problem File', () => {
             searchDelay: 0,
             // A progress of the test's own, not VS Code's: what the seam reports reaches `shown.progress`
             withProgress: (task) => task({ report: (value) => { shown.progress.push(value); } }),
+            languageSetting,
         });
         list.type('pasc');
         for (let i = 0; i < 400 && list.busy; i++) {
@@ -485,5 +679,81 @@ suite('LeetCode: New Problem File', () => {
         assert.deepStrictEqual(shown.errors, ['Error: LeetCode has no problem "Pascal\'s Triangle" (118). It may have been removed or renamed.']);
         assert.deepStrictEqual(shown.information, []);
         assert.deepStrictEqual(await readdir(root), []);
+    });
+
+    // The setting is read before the list opens, as `Fetch LeetCode Problem` reads it (src/test/suite/pickProblem.test.ts). `python` is what
+    // VS Code calls Python; LeetCode's Python 2 is `python` too, which the extension leaves out
+    test('a setting that names no language the extension supports is reported before the list opens: nothing is searched, fetched or made', async () => {
+        const list = new TestList();
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        const run = pickAndNewProblemFile(asked(requests), { ...recording(shown), createQuickPick: () => list, searchDelay: 0, languageSetting: () => 'python' });
+        // Escape, should a list have opened after all: no test waits for input
+        list.escape();
+        await run;
+
+        assert.deepStrictEqual(shown.errors, [unsupportedLanguageMessage('python')]);
+        assert.deepStrictEqual(shown.information, []);
+        assert.strictEqual(list.shown, 0);
+        assert.deepStrictEqual(requests, []);
+        assert.deepStrictEqual(await readdir(root), []);
+    });
+
+    // The reader of the setting reaches `newProblemFile`, which asks LeetCode for the language: what it makes of one is the first suite's
+    test('a picked problem goes into a file of the language the setting names, fetched in that language', async () => {
+        // LeetCode's answer offers Java's starter alone: the problem is in the file only because the command asked for Java
+        const requests: Request[] = [];
+        const { list, shown, run } = await typedPascal(asked(requests, javaProblem), () => 'java');
+
+        list.pick();
+        await run;
+
+        // Two requests: the problem list the search takes, then the problem, asked for by LeetCode's own slug
+        assert.strictEqual(requests.length, 2);
+        assert.deepStrictEqual(requests[1].variables, { titleSlug: 'pascals-triangle' });
+        // No folder of the test's own: the command read the setting itself. An editor shows the file, as it is on disk
+        const file = path.join(folder, javaName);
+        assert.strictEqual(await readFile(file, 'utf8'), javaContent);
+        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === file).map((editor) => editor.document.getText()), [javaContent]);
+        assert.deepStrictEqual(shown.information, [`Created ${javaName} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // The setting is read again when the pick is handled: a value set while the list was open is what the pick meets. The reader answers
+    // `auto` before the list and `python` — what VS Code calls Python; LeetCode's Python 2, which the extension leaves out — at the pick.
+    // Were the language frozen when the list opened, as `Fetch LeetCode Problem` freezes it, the file would be made here
+    test('a setting that names no language only by the time a problem is picked is reported then: the list opened, and nothing is made', async () => {
+        const settings: unknown[] = [AUTO, 'python'];
+        const { list, shown, run } = await typedPascal(asked([]), () => settings.shift());
+
+        list.pick();
+        await run;
+
+        assert.strictEqual(list.shown, 1, 'the list opened: the setting named a language then');
+        assert.deepStrictEqual(shown.errors, [unsupportedLanguageMessage('python')]);
+        assert.deepStrictEqual(shown.information, []);
+        assert.deepStrictEqual(await readdir(root), []);
+    });
+
+    // No reader of the setting is given: the command's own read VS Code's. What the choice makes of a value is the first suite's
+    test('read from VS Code: set to a language, the command asks LeetCode for it and names the file by it', async () => {
+        await vscode.workspace.getConfiguration('leetcode').update('language', 'golang', vscode.ConfigurationTarget.Global);
+        // That VS Code stored the value is the premise of what follows, so it is read back, from an object obtained now (CLAUDE.md, Gotchas)
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'golang');
+        // The search is the real one, over the answer `found`. The fetch is a crawler of the test's, which records the language: the
+        // answer `problem` offers Python3's starter alone, so the real crawler, asked for Go, would report the problem as having none
+        const askedIn: (string | undefined)[] = [];
+        const search = asked([]);
+        const { list, shown, run } = await typedPascal({ ...crawlerAskedIn(askedIn), searchProblems: (query, limit) => search.searchProblems(query, limit) });
+
+        list.pick();
+        await run;
+
+        assert.deepStrictEqual(askedIn, ['golang']);
+        // The answer is the test's: the Python problem, in a file of the language asked for
+        assert.strictEqual(await readFile(path.join(folder, '118-pascals-triangle.go'), 'utf8'), formatProblemContent(resolved));
+        assert.deepStrictEqual(shown.information, ["Created 118-pascals-triangle.go with Pascal's Triangle (Easy)."]);
+        assert.deepStrictEqual(shown.errors, []);
     });
 });
