@@ -57,7 +57,8 @@ Each is a chord: press the first pair, release it, then press the second while t
 `Cmd+D` / `Ctrl+D` no longer added the next occurrence to the selection, in any editor: VS Code gives an extension's
 chord priority over its own command for the same first key. (Confirmed on macOS with VS Code 1.148.0. `Ctrl+D` is the
 same command in VS Code's default Windows/Linux keybindings; there this was not measured.) The new Mac first key,
-`Option+Cmd+J`, is one that VS Code does not use in an editor, so nothing of VS Code's is switched off. `Ctrl+Alt+J` is
+`Option+Cmd+J`, is one that VS Code does not use in an editor — not in a plain text file, with the suggest widget or the
+find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is switched off there. `Ctrl+Alt+J` is
 its Windows/Linux counterpart; that key has not been measured yet.
 
 To get the old shortcut back — together with that conflict — open *Preferences: Open Keyboard Shortcuts (JSON)* and

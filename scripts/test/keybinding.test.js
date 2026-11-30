@@ -14,11 +14,19 @@
 // from that log: the command VS Code matched for it, that it waits for the rest of a chord, or that
 // it binds the key to nothing.
 //
-// It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing, and, with
+// It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
+// editor and in each state of CONTEXTS below — and, with
 // the extension, each chord starts, each chord whose command the probe can see the effect of runs its command, and Cmd+D /
 // Ctrl+D is still VS Code's own Add Selection To Next Find Match. VS Code gives an extension's chord priority over its own
 // binding for the same first key, so a first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in
 // every editor while the extension is installed.
+//
+// VS Code binds most keys by the `when` clause of the binding, in some states of an editor alone. CONTEXTS names the states
+// asked for — the suggest widget and the find widget open, snippet mode, a file of another language —, and without the
+// extension each chord's first key is pressed in each. A state is brought about through keys and commands of VS Code's own.
+// That a widget was open the probe knows from VS Code's log rather than from the page: right after the key, Escape is bound
+// to the command that leaves it, whose `when` clause the log prints — a window that is covered renders no edit (INFRA-25).
+// Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
 //
 // A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
 // key runs the command, which may ask LeetCode, open a browser or write the clipboard, and the log would not say whether
@@ -48,8 +56,8 @@ const { downloadAndUnzipVSCode } = require('@vscode/test-electron');
 const REPO = path.join(__dirname, '..', '..');
 const MAC = process.platform === 'darwin';
 const MODIFIERS = { alt: 1, ctrl: 2, cmd: 4, shift: 8 }; // DevTools protocol modifier bits
-// key name → [key, code, virtual key code]
-const KEYS = { escape: ['Escape', 'Escape', 27], f1: ['F1', 'F1', 112], enter: ['Enter', 'Enter', 13] };
+// key name → [key, code, virtual key code]. `space` is pressed with ctrl only: VS Code's own Trigger Suggest.
+const KEYS = { escape: ['Escape', 'Escape', 27], f1: ['F1', 'F1', 112], enter: ['Enter', 'Enter', 13], space: [' ', 'Space', 32] };
 for (let code = 65; code < 91; code++) {
   KEYS[String.fromCharCode(code + 32)] = [String.fromCharCode(code + 32), `Key${String.fromCharCode(code)}`, code];
 }
@@ -191,6 +199,12 @@ const NO_EDITOR = `!(${EDITOR_OPEN}) && !document.activeElement?.closest('.monac
 // Takes the focus off whatever has it. After "View: Close All Editors" VS Code leaves it on the page's body, where a key
 // reaches its keybinding service [executed 2026-11-30, 1.74.0 and 1.148.0].
 const NO_EDITOR_FOCUS = `document.activeElement?.blur()`;
+// The find widget's own input: opened by cmd+f / ctrl+f, it has the focus, and the key is pressed there with the widget open.
+const FOCUS_FIND = `[...document.querySelectorAll('.find-widget input, .find-widget textarea, .find-widget .native-edit-context')][0]?.focus()`;
+// True while the active tab is the file `name`: both versions label a tab with its file name [executed 2026-11-30, 1.74.0 and 1.148.0].
+const ACTIVE_TAB = (name) => `document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') === ${JSON.stringify(name)}`;
+// True while what has the focus lies inside what `selector` matches.
+const FOCUS_IS_INSIDE = (selector) => `!!document.activeElement?.closest(${JSON.stringify(selector)})`;
 // True while VS Code shows `text` as a message: in a toast, or in what it announces to assistive technology, which is in the
 // page with the window hidden too, when no toast is drawn [executed 2026-11-30, 1.74.0 and 1.148.0].
 const MESSAGE_SHOWN = (text) => [
@@ -228,6 +242,93 @@ const SHOWN = {
   },
 };
 
+// The snippet the probe writes into the profile of the run that presses in CONTEXTS: "Snippets: Insert Snippet" lists it,
+// its prefix is typed before the suggest widget is opened, and its two tab stops keep the editor in snippet mode once inserted.
+const SNIPPET = { prefix: 'probesnip', body: ['alpha ${1:second} beta $2 gamma'] };
+
+/**
+ * States of an editor in which VS Code binds keys it binds nowhere else: a default binding's `when` clause is at its
+ * narrowest there. Without the extension each chord's first key is pressed in each and must be bound to nothing.
+ * `reach(app)` brings the state about and `undo(app)` leaves it for the states after; `focus` is the expression run before
+ * the key, as in `resolve`. The state is seen by `leftThrough`, the context key in the `when` clause of the binding Escape
+ * resolves to right after the key — one that leaves the state —, by `at`, an expression of the page that is true there, read
+ * right after the key, with `atIs`, that in words, or by both.
+ *
+ * [executed 2026-11-30, macOS, VS Code 1.74.0 and 1.148.0, without the extension] Escape after a key pressed in each state:
+ * `closeFindWidget, when: editorFocus && findWidgetVisible` (1.74.0 adds `&& !isComposing`), `hideSuggestWidget, when:
+ * suggestWidgetVisible && textInputFocus` and `leaveSnippet, when: inSnippetMode && textInputFocus` (1.74.0: `editorTextFocus
+ * && inSnippetMode`). The suggest widget opens on ctrl+space with SNIPPET's prefix typed: typing the prefix — key by key or
+ * inserted at once — opened no widget on its own, and "Trigger Suggest" from the palette ran "Trigger Inline Suggestion",
+ * which the palette lists first (INFRA-4).
+ */
+const CONTEXTS = [
+  {
+    is: 'the suggest widget open',
+    reach: async (app) => {
+      await app.focus(FOCUS_EDITOR);
+      await app.text(SNIPPET.prefix);
+      await app.press(['ctrl', 'space']);
+    },
+    focus: FOCUS_EDITOR,
+    leftThrough: 'suggestWidgetVisible',
+  },
+  {
+    is: 'the find widget open',
+    reach: async (app) => {
+      await app.focus(FOCUS_EDITOR);
+      await app.press(MAC ? ['cmd', 'f'] : ['ctrl', 'f']);
+    },
+    focus: FOCUS_FIND,
+    leftThrough: 'findWidgetVisible',
+    // The log says the widget is open; that its input has the focus — where VS Code binds the widget's own keys — the page says.
+    at: FOCUS_IS_INSIDE('.find-widget'),
+    atIs: 'the find input has the focus',
+  },
+  {
+    is: 'snippet mode',
+    reach: (app) => app.pick('Snippets: Insert Snippet'),
+    focus: FOCUS_EDITOR,
+    leftThrough: 'inSnippetMode',
+  },
+  {
+    is: 'a Python file open',
+    reach: (app) => app.runCommand('View: Open Next Editor'),
+    undo: (app) => app.runCommand('View: Open Previous Editor'),
+    focus: FOCUS_EDITOR,
+    // The log names no file: the active tab, and that the editor of it has the focus of the key, are read from the page.
+    at: `(${ACTIVE_TAB('probe.py')}) && (${FOCUS_IS_INSIDE('.editor-group-container.active .editor-instance')})`,
+    atIs: 'probe.py is the active tab and its editor has the focus',
+  },
+];
+
+/** Whether a `when` clause has the context key `key` as itself: not negated with `!`, nor as part of a longer name. */
+const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when ?? '');
+
+/**
+ * Whether `first` — what `resolve` reports of a key — was pressed while `context` was there, and what says so (`said` goes
+ * into the check's detail). A state the probe did not get to is no pass for the key: the check needs both.
+ */
+function seenIn(context, first) {
+  const said = [];
+  if (context.leftThrough) {
+    if (!first.leftBy) {
+      return { there: false, said: ' — the probe did not get there: VS Code logged no resolution of Escape within 2 s' };
+    }
+    const { command, when } = first.leftBy;
+    if (!namesKey(when, context.leftThrough)) {
+      return { there: false, said: ` — the probe did not get there: Escape ${outcome(first.leftBy)}` };
+    }
+    said.push(`; Escape then left through "${command}, when: ${when}"`);
+  }
+  if (context.at) {
+    if (!first.at) {
+      return { there: false, said: ' — the probe did not get there' };
+    }
+    said.push(`; ${context.atIs}`);
+  }
+  return { there: true, said: said.join('') };
+}
+
 /**
  * The keys of a chord the probe presses with the extension. All of them for a command of SHOWN, whose effect it waits for
  * on the last. The first key alone for any other command: the last runs the command, which may ask LeetCode, open a
@@ -248,7 +349,7 @@ function contributedChords() {
 }
 
 /**
- * What VS Code logged for the last key it received — { chord, command, invoked } — or undefined while the log has not
+ * What VS Code logged for the last key it received — { chord, command, when, invoked } — or undefined while the log has not
  * caught up. VS Code resolves every key twice, once for the editor and once for the workbench; the second pass acts.
  * [executed 2026-11-30] The summary of a chord's first key: 1.148.0 writes "awaiting 1 more chord(s)", 1.74.0 "matched chord,".
  */
@@ -264,9 +365,14 @@ function resolution(lines) {
   return {
     chord,
     command: chord ? null : /, matched ([^\s,]+)/.exec(summary)?.[1] ?? null,
+    // The `when` clause of the binding that matched, as VS Code prints it: null for the first key of a chord and for a key bound to nothing.
+    when: chord ? null : /, when: (.+), source: /.exec(summary)?.[1] ?? null,
     invoked: log.reduce((found, line) => /^\+ Invoking command (\S+)\.$/.exec(line)?.[1] ?? found, null),
   };
 }
+
+/** What VS Code did with a key, in words: `resolution` of a key the probe pressed, or what Escape resolved to after one. */
+const outcome = ({ chord, command }) => (chord ? 'waits for the rest of the chord' : command ? `runs ${command}` : 'is bound to nothing');
 
 /**
  * The entry file of the extension when `repo` has none compiled, undefined when it is there. VS Code takes the
@@ -338,7 +444,7 @@ async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD
 const live = new Set();
 let interrupted = ''; // the signal that ended the probe early, '' while none did
 
-async function launch(executable, version, extension) {
+async function launch(executable, version, extension, { contexts = false } = {}) {
   if (interrupted) {
     throw new Error(`interrupted by ${interrupted} before this instance started`);
   }
@@ -347,6 +453,15 @@ async function launch(executable, version, extension) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsc-kb-')); // short: macOS limits socket paths to 103 characters
   const file = path.join(tmp, 'probe.txt');
   fs.writeFileSync(file, 'alpha alpha alpha\nbeta beta\n');
+  // What CONTEXTS need in the instance that presses in them: a file of another language and a snippet of the profile's
+  // (SNIPPET).
+  const python = path.join(tmp, 'probe.py');
+  if (contexts) {
+    fs.writeFileSync(python, 'alpha alpha alpha\nbeta beta\n');
+    const snippets = path.join(tmp, 'user', 'User', 'snippets');
+    fs.mkdirSync(snippets, { recursive: true });
+    fs.writeFileSync(path.join(snippets, 'plaintext.json'), JSON.stringify({ 'Probe snippet': SNIPPET }));
+  }
   const args = [
     '--no-sandbox',
     '--disable-gpu-sandbox',
@@ -360,6 +475,7 @@ async function launch(executable, version, extension) {
     `--extensions-dir=${path.join(tmp, 'extensions')}`,
     `--remote-debugging-port=${port}`,
     file,
+    ...(contexts ? [python] : []), // beside the first file, which stays the active one
   ];
   if (extension) {
     args.push(`--extensionDevelopmentPath=${extension}`);
@@ -452,16 +568,37 @@ async function launch(executable, version, extension) {
       await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     },
-    /** Runs a command through the Command Palette, by its title. */
-    async runCommand(title) {
+    /** Gives the focus to what `expression` of the page asks for; `text` goes to what has it, as typed. */
+    focus: (expression) => evaluate(expression),
+    text: (text) => cdp.send('Input.insertText', { text }),
+    /** Opens the Command Palette, types `title` and presses Enter: the first command it lists runs. */
+    async runFromPalette(title) {
       await app.press(['f1']);
       if (!(await waitFor(() => evaluate(QUICK_INPUT_OPEN)))) throw new Error('VS Code did not open the Command Palette (F1)');
       await cdp.send('Input.insertText', { text: title });
       await sleep(800); // the list filters while the text arrives
       await app.press(['enter']);
+    },
+    /** Runs a command through the Command Palette, by its title. */
+    async runCommand(title) {
+      await app.runFromPalette(title);
       const closed = await waitFor(async () => !(await evaluate(QUICK_INPUT_OPEN)));
       await sleep(500); // the focus returns to the editor
       if (!closed) throw new Error(`the Command Palette did not run "${title}"`);
+    },
+    /**
+     * Runs the command `title` through the palette and accepts the first item of the quick input it opens: for "Snippets:
+     * Insert Snippet", whose picker lists the profile's snippets, Enter inserts SNIPPET, which leaves the editor in snippet
+     * mode. `runCommand` cannot run it — the picker is open by the time the palette has closed — and that the picker lists
+     * SNIPPET's prefix is what says the palette ran this command and no other.
+     */
+    async pick(title) {
+      await evaluate(FOCUS_EDITOR);
+      await app.runFromPalette(title);
+      const listed = `document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(SNIPPET.prefix)})`;
+      if (!(await waitFor(() => evaluate(listed)))) throw new Error(`"${title}" opened no picker that lists the probe's snippet`);
+      await app.press(['enter']);
+      await waitFor(async () => !(await evaluate(QUICK_INPUT_OPEN)));
     },
     /**
      * Presses one key (["cmd", "d"]) in the editor and reports what VS Code did with it. Escape then leaves chord mode
@@ -470,9 +607,11 @@ async function launch(executable, version, extension) {
      * `shown`: the command's first run is an extension's first activation, which a slow machine takes longer than the pause below.
      * With `onlyIf` set, the key is not pressed until that expression is true, and is reported as `notReady` when it never
      * is — for the key that runs the command: outside a state the probe can see, that command may ask LeetCode. `focus` is
-     * the expression run first to give the key its focus: the editor's, unless the chord has a state of its own.
+     * the expression run first to give the key its focus: the editor's, unless the chord has a state of its own. With `at`
+     * set, an expression of the page, `at` says whether it is true right after the key. `leftBy` is what Escape then
+     * resolved to — null when `stay` is set: a binding whose `when` clause names the state the key was pressed in (CONTEXTS).
      */
-    async resolve(parts, { stay = false, until, onlyIf, focus = FOCUS_EDITOR } = {}) {
+    async resolve(parts, { stay = false, until, onlyIf, focus = FOCUS_EDITOR, at } = {}) {
       const label = parts.join('+');
       await evaluate(focus);
       if (onlyIf && !(await waitFor(() => evaluate(onlyIf)))) {
@@ -491,16 +630,20 @@ async function launch(executable, version, extension) {
       if (until) {
         await waitFor(() => evaluate(until), 5000);
       }
-      // `shown`: whether `until` is true now; null when nothing was waited for.
-      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'} })`);
+      // `shown`: whether `until` is true now; null when nothing was waited for. `at`: whether that expression is true now,
+      // with the state the key was pressed in still there — the Escape below leaves it.
+      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'} })`);
+      let leftBy = null; // what Escape resolved to: a binding whose `when` clause names the state the key was pressed in
       if (!stay) {
+        const soFar = cdp.consoleLines().length;
         await app.press(['escape']);
+        leftBy = (await waitFor(() => resolution(cdp.consoleLines().slice(soFar)), 2000)) ?? null;
         await sleep(400);
       }
       if (!logged) {
         throw new Error(`VS Code ${version} logged no keybinding resolution for "${label}": its troubleshooting log has changed.\n${cdp.consoleLines().slice(before).join('\n')}`);
       }
-      return { label, ...logged, ...seen };
+      return { label, ...logged, ...seen, leftBy };
     },
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
@@ -538,9 +681,8 @@ async function main() {
     failures += ok ? 0 : 1;
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} — ${detail}`);
   };
-  const outcome = ({ chord, command }) => (chord ? 'waits for the rest of the chord' : command ? `runs ${command}` : 'is bound to nothing');
 
-  let app = await launch(executable, version, null);
+  let app = await launch(executable, version, null, { contexts: true });
   try {
     // Controls: without them the checks below could pass because the probe sees nothing at all. Each is a key whose
     // outcome does not depend on this extension: it runs a command, it starts a chord, or VS Code binds it to nothing.
@@ -555,6 +697,27 @@ async function main() {
       // A first key that VS Code binds itself no longer runs VS Code's command while the extension is installed.
       const free = first.command === null && !first.chord;
       check(free, `${first.label}, the first key of ${command}, is bound to nothing in VS Code`, `${first.label} ${outcome(first)}${free ? '' : ': with the extension installed, that no longer works'}`);
+    }
+    // The same keys where VS Code's default bindings are at their narrowest (CONTEXTS): once per distinct first key in each
+    // state, which Escape leaves, so the state is reached again for the next key. A state the probe did not get to fails
+    // its check like a key VS Code binds: read in an editor that was not in that state, a key is free for the wrong reason.
+    console.log(`without the extension, in ${CONTEXTS.length} more states of the editor:`);
+    for (const context of CONTEXTS) {
+      const firsts = new Map(); // each distinct first key → what VS Code did with it in this state
+      for (const { command, keys } of chords) {
+        const label = keys[0].join('+');
+        if (!firsts.has(label)) {
+          await context.reach(app);
+          firsts.set(label, await app.resolve(keys[0], { focus: context.focus, at: context.at }));
+        }
+        const first = firsts.get(label);
+        const { there, said } = seenIn(context, first);
+        const free = first.command === null && !first.chord;
+        check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`);
+      }
+      if (context.undo) {
+        await context.undo(app);
+      }
     }
   } finally {
     await app.close();
@@ -661,5 +824,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, resolution, removeProfile, SHOWN, pressedKeys, downloadVSCode };
+  module.exports = { waitFor, connect, resolution, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn };
 }

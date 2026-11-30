@@ -2746,7 +2746,7 @@ Windows, where the probe has not run. The review's should-fix findings went in a
 after a fixed pause; the port is chosen before the profile exists; the spec that needs permissions is skipped on Windows too.
 435 raw lines, an `M` by rule 8's count (176 of them the spec). Follow-ups: INFRA-17, INFRA-18.
 
-### [ ] INFRA-3 · Keybinding probe: the first key in more editor contexts `S`
+### [x] INFRA-3 · Keybinding probe: the first key in more editor contexts `S`
 **Why:** Review finding on P0-11b. The README says the new first key is one that "VS Code does not use in an editor, so nothing
 of VS Code's is switched off", but the probe measures that in one focused plaintext editor. Whether a default binding with a
 narrower `when` clause (suggest or find widget open, snippet mode, another language) uses that key was not looked for.
@@ -2758,6 +2758,31 @@ so VS Code itself binds that key somewhere, as a single key or as the first key 
 and its `when` (Preferences: Open Default Keyboard Shortcuts, search `"ctrl+alt+j` with its quote; a probe must focus that
 editor first — one that searched the file it was started with found nothing), and whether the same
 entry exists on Linux. There the extension's chord would take that key from VS Code's command, in the context its `when` names.
+**Done:** this commit — `CONTEXTS` in `scripts/test/keybinding.test.js`: without the extension, each chord's first key is pressed with the
+suggest widget and the find widget open, in snippet mode and in a Python file (`probe.py`, opened beside the probe's file), once per
+distinct key, and must be bound to nothing. A state is brought about by VS Code's own keys and commands — `ctrl+space`, `cmd+f` /
+`ctrl+f`, `Snippets: Insert Snippet` and Enter on a snippet the probe writes into the profile, `View: Open Next Editor`. That a widget
+was open the probe knows from VS Code's log: `resolution` reads the `when` clause of the binding that matched, `resolve` reports what
+Escape resolved to right after the key (`leftBy`), and `closeFindWidget` (`findWidgetVisible`), `hideSuggestWidget` (`suggestWidgetVisible`)
+and `leaveSnippet` (`inSnippetMode`) name their state. What the log cannot say the page does: that the find input has the focus, and that
+`probe.py` is the active tab with its editor focused. A state not got to fails the check like a bound key (`seenIn`). [executed
+2026-11-30, macOS] 1.148.0: its 12 checks pass — on the second run: the first died at its first control key, INFRA-4's start that is not
+ready; 1.74.0, by a throwaway `version` in the download since removed: its 12 pass in 25 s. In all four `alt+cmd+j` is bound to nothing.
+`src/test/unit/keybindingProbe.test.ts`: `resolution` on both versions' lines, the four contexts and their keys, `seenIn` on the log's
+clauses, on a negated or a longer key, and on a state not reached — red with a proof that always holds. README: the sentence on the first
+key. CHANGELOG: Development. CLAUDE.md: the probe's row.
+The lead, closed: VS Code's one entry for `ctrl+alt+j` on macOS is `notebook.cell.joinBelow` ("Notebook: Join With Next Cell"), `when:
+notebookEditorFocused`, on 1.74.0 and on 1.148.0 (the Keyboard Shortcuts UI, `cmd+k cmd+s`, searched for `"ctrl+alt+j`; `"alt+cmd+j` lists
+nothing). The shipped bundles register it `primary: 808` — `WinCtrl | Alt | KeyJ` — with no platform override [read], so it is ⌃⌥J on macOS and
+`Win+Alt+J` on Windows and Linux: the `key` half's `ctrl+alt+j` takes nothing from it there, and on macOS the extension reads `mac`.
+**Not verified:** nothing ran on Linux or Windows — CI's run is the first to press `ctrl+alt+j` in the four states —; the notebook editor
+(INFRA-26); with the extension the chord is still started in a plain editor alone (INFRA-27); the suggest widget is proven by
+`suggestWidgetVisible` alone, with no suggestion listed (INFRA-28); with extensions that bring their own bindings, the Python extension
+first of all. 355 raw lines: an `M` by rule 8's count, for an item sized `S`.
+**Review:** one review. Its must-fix was a miscount in this record (a run holds 12 checks, not 11). Taken in from its should-fix: a state
+not logged is no longer reported as "Escape is bound to nothing"; a context key must be a word of the clause, not negated; the find
+context proves its input's focus and the Python context its editor's from the page; the spec pins each context's key and focus; the docs
+said the page proves nothing, which is true of three states, not four. Left for INFRA-4: a key from the desktop that lands after Escape.
 
 ### [ ] INFRA-4 · Keybinding probe: a run that is not ready fails its first check `S`
 **Why:** Observed on 2026-11-29 while verifying P0-12a (VS Code 1.148.0, macOS): the run without the extension passed its 4 checks,
@@ -2785,6 +2810,12 @@ Seen on the floor too [executed 2026-11-30, macOS, VS Code 1.74.0, while doing I
 `Error: VS Code 1.74.0 logged no keybinding resolution for "cmd+d": its troubleshooting log has changed.`, and the run after it passed its 12
 checks on the same tree. Since INFRA-19 `waitFor` gives `undefined` when its wait runs out, so this is the message a start that is not ready gets;
 before, the same run ended in `VS Code's window stopped answering: a read did not settle within 5000 ms`.
+From INFRA-3 [executed 2026-11-30, macOS, 1.74.0 and 1.148.0]: `runCommand('Trigger Suggest')` ran "Trigger Inline Suggestion", which the
+palette lists first, and reported nothing — in all four runs that printed the palette's rows, two on each version. And in one
+exploration run an ArrowRight that the probe never pressed followed its `ctrl+alt+j`, and `resolution` read `cursorRight` for
+it: the third cause, on the first run of a session. Since INFRA-3 the read after Escape feeds the context checks (`leftBy`), so a stray
+key there fails one of them with the stray key's command in its line; and the final script's first run on 1.148.0 died at its first
+control key the same way.
 
 ### [ ] INFRA-6 · `package-lock.json`: 134 of 407 entries record neither `resolved` nor `integrity` `S`
 **Why:** Review of P0-12a. [executed] `git grep -c -F '"resolved"' -- package-lock.json` → 273 and `"node_modules/` → 407
@@ -2986,6 +3017,37 @@ was not measured. INFRA-19 reads the editor groups for its own state
 (`.editor-group-container:not(.empty)`) and left the launch check as it was.
 **Done when:** the launch check reads the editor groups and the file's own focus target, on both VS Code versions, with a window visible and one
 covered; a spec holds the two expressions of the state and of the launch to what INFRA-19 measured.
+From INFRA-3 [executed 2026-11-30, macOS, 1.74.0 and 1.148.0]: in four of seven instance starts the window was covered, `Page.bringToFront`
+at launch notwithstanding — `document.visibilityState` is `hidden` and no animation frame comes in 1.5 s. Covered, the page goes stale
+wherever only a frame updates it: the status bar kept `Ln 1, Col 1`, a typed line showed old and new text
+side by side, the Default Keybindings editor showed its find match nowhere and an inserted snippet no tab stop. What a key or a command
+toggles stayed right — the tabs, the find widget's `visible` — and so did the log. At launch the focus is on the Output panel's code
+editor, on both versions.
+
+### [ ] INFRA-26 · The notebook editor: a state the probe never reached, where VS Code binds a key next to the chord's `S`
+**Why:** INFRA-3's lead. VS Code binds `ctrl+alt+j` to `notebook.cell.joinBelow` when `notebookEditorFocused` — on macOS ⌃⌥J, on Windows
+and Linux `Win+Alt+J` — so a notebook editor is a state with a binding of its own. [executed 2026-11-30, macOS, 1.74.0 and 1.148.0, a
+throwaway run] With `probe.ipynb` opened beside the probe's file and `View: Open Next Editor`, its tab was active, but the focus
+`FOCUS_EDITOR` gives went to a code editor directly under `.editor-instance`, and `ctrl+alt+j` matched nothing: `notebookEditorFocused`
+was false. How a probe gives a notebook cell the focus was not looked for.
+**Done when:** a context of `CONTEXTS` opens a notebook, proves the state from the log — on macOS `ctrl+alt+j` then resolves to
+`notebook.cell.joinBelow` — presses each chord's first key there and sees it bound to nothing; a spec holds the context without a VS Code.
+
+### [ ] INFRA-27 · With the extension, each chord is started in a plain editor alone `S`
+**Why:** INFRA-3 presses in four more states without the extension only, as its Done-when asked. With the extension a chord has no `when`,
+so it should start wherever its first key is pressed — but whether it does with the find widget's input focused, where VS Code binds keys
+of its own (`findInputFocussed`), in snippet mode or in a Python file was not measured.
+**Done when:** with the extension each chord's first key is pressed in each context of `CONTEXTS` too and starts the chord, the state seen
+as it is without the extension; what 1.74.0 and 1.148.0 do is recorded here.
+
+### [ ] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
+**Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —
+opened none in 15 s, in a text file and in a Python one, although "Snippets: Insert Snippet" lists that snippet; and on 1.148.0 the
+widget's class is `message`, so it lists no suggestion. The four checks say `suggestWidgetVisible && textInputFocus`; what VS Code binds
+under `suggestWidgetHasFocusedSuggestion`, with the list focused, is still unmeasured.
+**Done when:** the context brings a suggestion up — in a file of a language VS Code completes by itself, or by finding why the snippet's
+is not offered —, proves from the log that the list is there and focused, and presses the first key there too; why typing opened no
+widget is recorded here.
 
 ### [ ] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
 **Why:** INFRA-19's throwaway spec [executed 2026-11-30, VS Code 1.148.0]. No file open; `workbench.action.terminal.new`, then
