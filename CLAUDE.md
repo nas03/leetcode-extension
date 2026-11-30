@@ -64,6 +64,9 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, search
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
+src/text/languages.ts    LANGUAGES: the languages a problem can be written in — LeetCode's slug, the languages VS Code gives its
+                        files, the extension of its files, its comment syntax —; problemLanguage(setting, editorLanguage): which
+                        one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; used by nothing yet)
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — docstring, starter code), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c) and uncommentClassDefinitions (pure)

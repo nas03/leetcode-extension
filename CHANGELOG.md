@@ -76,6 +76,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
   number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
   number last). Every search uses it (see "Changed").
+- Added `src/text/languages.ts`, the first slice of support for more than Python3 (BACKLOG P1-1): the languages a problem can be
+  written in — LeetCode's slug of each, its VS Code languages, the extension of its files and the syntax of its comments — and
+  the choice between them from the setting `leetcode.language` and the editor's language. Nothing uses it yet: no command writes
+  in another language, and the setting is not contributed. No change to the extension's behaviour.
 - The list of `Fetch LeetCode Problem` — the QuickPick, the pause after a keystroke and the hand-over of the pick — moved
   out of the command into `src/pickProblem.ts`, which takes the crawler and the list as arguments. Extension tests drive it
   with a list of their own and a search they answer by hand, so the rows, the fetch of the picked problem and the

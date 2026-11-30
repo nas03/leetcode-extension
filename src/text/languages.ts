@@ -1,0 +1,130 @@
+// The languages a problem can be written in (BACKLOG P1-1), so that the extension need not write Python3 alone: the table of
+// them — LeetCode's slug, the languages VS Code gives documents written in it, the extension of its files and the syntax of
+// its comments — and the choice between them: what the setting `leetcode.language` says, with the language of the editor the
+// problem goes into. Pure: no I/O, no `vscode` import.
+// Nothing uses this yet: P1-1b writes the description in a language's comments, P1-1c fetches its starter code, and P1-1d
+// hands the commands the setting.
+
+/**
+ * The syntax of the comments a language writes a problem's description in (P1-1b builds the block from it): a raw string
+ * literal on a line of its own, as Python's docstring is; a block comment from `open` to `close`; or a line comment whose
+ * `prefix` starts every line.
+ */
+export type CommentStyle =
+  | { readonly kind: 'docstring' }
+  | { readonly kind: 'block'; readonly open: string; readonly close: string }
+  | { readonly kind: 'line'; readonly prefix: string };
+
+/** A language LeetCode offers starter code in and the extension writes a problem in. */
+export interface ProblemLanguage {
+  /** LeetCode's `langSlug`: what `codeSnippets` names a starter by, and the value of the setting `leetcode.language` that asks for it. */
+  readonly slug: string;
+  /** As LeetCode names it (`lang`, beside the slug), for a message that names the language. */
+  readonly name: string;
+  /**
+   * The languages VS Code gives documents written in it (`TextDocument.languageId`). None for a language VS Code does not
+   * tell from another: the four SQL dialects are `sql` to it, which is MySQL's here, and Pandas is `python`, Python3's.
+   */
+  readonly editorLanguages: readonly string[];
+  /** The extension of a problem file written in it, without the dot. */
+  readonly fileExtension: string;
+  /** The comments its description is written in. */
+  readonly comments: CommentStyle;
+}
+
+const DOCSTRING: CommentStyle = { kind: 'docstring' };
+const BLOCK: CommentStyle = { kind: 'block', open: '/*', close: '*/' };
+const SLASHES: CommentStyle = { kind: 'line', prefix: '//' };
+const HASH: CommentStyle = { kind: 'line', prefix: '#' };
+const DASHES: CommentStyle = { kind: 'line', prefix: '--' };
+
+/** The value of the setting `leetcode.language` that leaves the choice to the editor: the setting's default. */
+export const AUTO = 'auto';
+
+/**
+ * Python3: the language every problem was written in until P1-1, and the one a problem is written in when neither the setting
+ * nor the editor names one.
+ */
+export const PYTHON: ProblemLanguage = { slug: 'python3', name: 'Python3', editorLanguages: ['python'], fileExtension: 'py', comments: DOCSTRING };
+
+/**
+ * The languages the extension supports, in the order the setting `leetcode.language` and the messages list them.
+ *
+ * The slugs and the names of the five in the captured answer to problem 175 (`src/test/unit/responses/combine-two-tables.json`)
+ * are LeetCode's. The other fourteen are written from what LeetCode is known to send, with no capture to hold them to (BACKLOG
+ * P2-59): were one wrong, a problem LeetCode does offer in that language would be reported as having none.
+ *
+ * Not among them: PHP — its starter is known to open with `<?php`, above which a comment is output, not a comment — and
+ * Racket, Erlang and Elixir.
+ */
+export const LANGUAGES: readonly ProblemLanguage[] = [
+  PYTHON,
+  { slug: 'pythondata', name: 'Pandas', editorLanguages: [], fileExtension: 'py', comments: DOCSTRING },
+  { slug: 'java', name: 'Java', editorLanguages: ['java'], fileExtension: 'java', comments: BLOCK },
+  { slug: 'cpp', name: 'C++', editorLanguages: ['cpp'], fileExtension: 'cpp', comments: BLOCK },
+  { slug: 'c', name: 'C', editorLanguages: ['c'], fileExtension: 'c', comments: BLOCK },
+  { slug: 'csharp', name: 'C#', editorLanguages: ['csharp'], fileExtension: 'cs', comments: BLOCK },
+  { slug: 'javascript', name: 'JavaScript', editorLanguages: ['javascript', 'javascriptreact'], fileExtension: 'js', comments: BLOCK },
+  { slug: 'typescript', name: 'TypeScript', editorLanguages: ['typescript', 'typescriptreact'], fileExtension: 'ts', comments: BLOCK },
+  { slug: 'golang', name: 'Go', editorLanguages: ['go'], fileExtension: 'go', comments: SLASHES },
+  { slug: 'kotlin', name: 'Kotlin', editorLanguages: ['kotlin'], fileExtension: 'kt', comments: SLASHES },
+  { slug: 'swift', name: 'Swift', editorLanguages: ['swift'], fileExtension: 'swift', comments: SLASHES },
+  { slug: 'rust', name: 'Rust', editorLanguages: ['rust'], fileExtension: 'rs', comments: SLASHES },
+  { slug: 'dart', name: 'Dart', editorLanguages: ['dart'], fileExtension: 'dart', comments: SLASHES },
+  { slug: 'ruby', name: 'Ruby', editorLanguages: ['ruby'], fileExtension: 'rb', comments: HASH },
+  { slug: 'bash', name: 'Bash', editorLanguages: ['shellscript'], fileExtension: 'sh', comments: HASH },
+  // With `#`, as LeetCode's own MySQL starter comments (in the capture): `--` opens a comment in MySQL only when a space follows
+  { slug: 'mysql', name: 'MySQL', editorLanguages: ['sql'], fileExtension: 'sql', comments: HASH },
+  { slug: 'mssql', name: 'MS SQL Server', editorLanguages: [], fileExtension: 'sql', comments: DASHES },
+  { slug: 'postgresql', name: 'PostgreSQL', editorLanguages: [], fileExtension: 'sql', comments: DASHES },
+  { slug: 'oraclesql', name: 'Oracle', editorLanguages: [], fileExtension: 'sql', comments: DASHES },
+];
+
+/** The language LeetCode names `slug` — the value of the setting that asks for it —, or undefined for any other text. Exact: the case counts. */
+export function languageBySlug(slug: string): ProblemLanguage | undefined {
+  return LANGUAGES.find(language => language.slug === slug);
+}
+
+/**
+ * The language of the table that `editorLanguage` names — the `languageId` of the document the problem goes into —, or
+ * undefined when none does: `plaintext` for one, or a language the table does not hold.
+ */
+export function languageByEditor(editorLanguage: string): ProblemLanguage | undefined {
+  return LANGUAGES.find(language => language.editorLanguages.includes(editorLanguage));
+}
+
+/**
+ * What the setting `leetcode.language` and the language of an editor decide between: a language to write the problem in, or
+ * a value of the setting that names none the extension supports.
+ */
+export type LanguageChoice =
+  | { readonly language: ProblemLanguage }
+  | { readonly unsupported: string };
+
+/**
+ * The language a problem is written in, from what the setting `leetcode.language` holds (`setting`, as VS Code holds it) and
+ * the language VS Code gives the document of the editor the problem goes into (`editorLanguage`; `undefined` without an editor).
+ *
+ * A setting that names a language of the table — by LeetCode's slug, exactly — decides alone, whatever the editor's. `auto`
+ * (the setting's default) leaves it to the editor: the language of the table that VS Code's language belongs to, and Python3
+ * when none does — without an editor (when a problem's own file is made), and for a document in a language that names no row
+ * (`plaintext` for one). A setting that is not a string — unset, or of another type in settings.json — is the default. Any other
+ * string names no language the extension supports and is handed back as it was set: nothing is then written in a language
+ * nobody asked for.
+ */
+export function problemLanguage(setting: unknown, editorLanguage: string | undefined): LanguageChoice {
+  if (typeof setting === 'string' && setting !== AUTO) {
+    const named = languageBySlug(setting);
+    return named === undefined ? { unsupported: setting } : { language: named };
+  }
+  const ofEditor = editorLanguage === undefined ? undefined : languageByEditor(editorLanguage);
+  return { language: ofEditor ?? PYTHON };
+}
+
+/**
+ * Shown when the setting `leetcode.language` names no language the extension supports: it names the value as it was set, and
+ * the values that are supported.
+ */
+export function unsupportedLanguageMessage(value: string): string {
+  return `"leetcode.language" is set to "${value}", which this extension does not support. Set it to "${AUTO}" or to one of: ${LANGUAGES.map(language => language.slug).join(', ')}.`;
+}
