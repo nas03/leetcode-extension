@@ -3714,7 +3714,8 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-161 · Closing the search's list does not stop the first list download of a day `S`
+### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
 **Why:** Found building P2-98. A search waits for the problem list behind the QuickPick's busy bar, not a progress notification, so
 it has no Cancel: Escape closes the list and the download goes on — up to its 2-minute cap — and is kept. Whether closing the list
 should cancel it (the crawler takes a `ListCancellation` on `refreshProblemList` alone) is a product question; keeping the list is
@@ -5947,7 +5948,8 @@ row exit 0.
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-150 · esbuild's install script runs at `npm ci`, and INFRA-32's decision named two packages `S` — needs human
+### [x] P2-150 · esbuild's install script runs at `npm ci`, and INFRA-32's decision named two packages `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** esbuild's postinstall runs (it puts the platform binary in place; dev-only, not in the VSIX): INFRA-32/INFRA-37's "no `allowScripts` entry; the script runs" covers it. The pins already name it; closed.
 **Why:** P2-1 made esbuild a devDependency. Its lockfile entry carries `hasInstallScript` (`postinstall: node install.js`), npm's
 allow-scripts warning now names three packages, and [executed 2026-11-30, npm 11.16.0, macOS arm64] npm ran it: it put the native
 binary at `node_modules/esbuild/bin/esbuild`. [read] the script validates the platform package (`@esbuild/<platform>`, an optional
@@ -5957,7 +5959,8 @@ of CLAUDE.md now list esbuild as the third, as they say to.
 **Done when:** a human decides whether esbuild's script is covered by that decision (or wants another bundler without one), and the
 `npm ci` row says so.
 
-### [ ] P2-151 · Minify the bundle? `S` — needs human
+### [x] P2-151 · Minify the bundle? `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** no minifying: 189 KB is small and readable stack traces in user reports matter more. Closed.
 **Why:** the bundle is 642 KB unminified (32 % of it `mime-db`'s table, through axios's `form-data`); `--minify` gave 331 KB
 [executed 2026-11-30, esbuild 0.28.2]. The VSIX with the unminified bundle is 187 KB; with a minified one it was not measured. Minified, a user's stack trace names
 no function of ours; the source map is not shipped (`**/*.map`).
