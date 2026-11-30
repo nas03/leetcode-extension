@@ -122,6 +122,15 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the command that leaves it); for the open file, from the tab's label. So a covered window, which renders nothing, cannot
   make it pass. Measured on macOS with VS Code 1.74.0 and 1.148.0:
   `Option+Cmd+J` is bound to nothing in all four. No change to the extension's behaviour.
+- The keybinding probe proves that a VS Code it started is ready before its first check reads it. It switches on VS Code's
+  keybinding log from the Command Palette, where it now presses Enter only once the row the palette lists first is that
+  command's — it waited a fixed 800 ms —, and then presses a key, which must leave a line in the log. A start in which the
+  command did not run, or the key was not logged, is reported as `AGAIN` and tried again, three attempts in all; one that never
+  gets there ends the run with an error that says so, where the first check used to fail with "its troubleshooting log has
+  changed". For each key the probe reads that key's own lines of the log, so a keystroke from the desktop that lands in the
+  window after it is not taken for it. On macOS the probe passed its 12 checks on VS Code 1.148.0 in 3 runs in a row and once
+  on 1.74.0. A unit test tries the start, the palette's row and the reading of the log without starting a VS Code. No change to
+  the extension's behaviour.
 - `bun.lock` is no longer tracked; `package-lock.json` is the only lockfile, and `.vscodeignore` now lists it explicitly.
   `package.json` declares no `activationEvents` any more: since VS Code 1.74.0, the oldest version this extension
   supports, a contributed command activates its extension by itself. `@types/vscode` is pinned to `~1.74.0`, so the
