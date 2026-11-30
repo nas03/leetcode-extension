@@ -153,9 +153,9 @@ VS Code session to the next, for every workspace.
 - **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
   without asking LeetCode. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
   you type.
-- **In a search**, the favourites among the problems found come first, each part lowest number first. The search still lists
-  at most 10 problems: a favourite that is not among them is not added. The row you starred stays where it is until the next
-  search.
+- **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
+  most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
+  other problems with lower numbers match. The row you starred stays where it is until the next search.
 
 ### Daily Challenge
 

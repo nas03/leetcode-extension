@@ -429,6 +429,15 @@ describe('searchProblems', () => {
     expect(results.map(r => r.questionId)).toEqual(['8', '80']);
   });
 
+  // BACKLOG P2-120. The favourites' slugs the list hands over come first, before the limit: Similar RGB Color is the fifth match of "8"
+  it('lists the matches among the slugs it is given first, before the limit', async () => {
+    post.mockResolvedValue(questionListResponse(questionListFixture));
+
+    const results = await new LeetCodeCrawler().searchProblems('8', 2, new Set(['similar-rgb-color']));
+
+    expect(results.map(r => r.questionId)).toEqual(['800', '8']);
+  });
+
   // BACKLOG P1-3. A difficulty prefix is one more form of the query, read by the search over the list as every form is: the list's page
   // is still the only request, and the prefix is sent as no keyword and no filter
   it('a difficulty prefix ("h:") is answered from the list: its problems of that difficulty alone, and the list\'s page is the only request', async () => {

@@ -163,9 +163,9 @@ function crawlerAskedBy(asked: Asked[], fetched: Fetched[] = []): PickCrawler {
 function crawlerOver(problems: ListedProblem[], asked: string[], fetched: Fetched[] = []): PickCrawler {
     return {
         ...crawlerAskedBy([], fetched),
-        searchProblems: async (query, limit) => {
+        searchProblems: async (query, limit, first) => {
             asked.push(query);
-            return searchProblemList(problems, query, limit ?? 10);
+            return searchProblemList(problems, query, limit ?? 10, first);
         },
     };
 }
@@ -1170,6 +1170,24 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
 
         assert.deepStrictEqual(list.items.map((row) => row.label), ["0118. Pascal's Triangle", '0841. Keys and Rooms', '0001. Two Sum', '0015. 3Sum']);
         assert.deepStrictEqual(store.writes, []);
+
+        list.escape();
+        await run;
+    });
+
+    // BACKLOG P2-120: the favourites the search is given come before its limit, not only among its 10 rows
+    test('a favourite that matches is listed first even when ten problems with lower numbers match too', async () => {
+        const list = new StarList();
+        const asked: string[] = [];
+        const sums: ListedProblem[] = Array.from({ length: 12 }, (_, index) => ({
+            questionId: String(index + 1), title: `Sum ${index + 1}`, titleSlug: `sum-${index + 1}`, difficulty: 'Easy', paidOnly: false,
+        }));
+        const store = storeOf([kept(sums[11])]);
+        const run = pickAndFetchProblem(crawlerOver(sums, asked), { ...onList(list, []), favourites: store });
+
+        list.type('sum');
+        await until(() => asked.length === 1 && !list.busy && list.items.length > 0, 'the search is listed');
+        assert.deepStrictEqual(list.items.map((row) => row.label), ['0012. Sum 12', ...sums.slice(0, 9).map((problem) => `${problem.questionId.padStart(4, '0')}. ${problem.title}`)]);
 
         list.escape();
         await run;
