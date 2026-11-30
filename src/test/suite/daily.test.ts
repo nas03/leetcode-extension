@@ -178,6 +178,25 @@ suite('LeetCode: Fetch Daily Problem', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
+    // BACKLOG P1-4b. Run twice in one file, the command writes today's challenge once: the second run finds the docstring at the top of the file and
+    // replaces it. The line under it is the user's by then and stays; the starter is not written again. What is replaced and where is the seam's
+    // suite's (src/test/suite/fetchAndInsert.test.ts)
+    test('run again in the file that holds today\'s challenge, it replaces the description: the starter is not written in twice', async () => {
+        const document = await openDocument();
+        const shown = nothingShown();
+
+        await fetchDailyProblem(crawlerOn([]), recording(shown));
+        await fetchDailyProblem(crawlerOn([]), recording(shown));
+
+        // The document afterwards: what the first run wrote — unchanged
+        assert.strictEqual(document.getText(), formatProblemContent(resolved) + 'x = 1\n');
+        assert.deepStrictEqual(shown.information, [
+            "Successfully fetched problem: Pascal's Triangle (Easy)",
+            "Replaced the description of Pascal's Triangle (Easy). The code below it is unchanged, and the starter code was not written again.",
+        ]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
     // BACKLOG P1-1e. The file is Java's and the setting is at `auto` in VS Code: the language is the file's. LeetCode's answer
     // offers Java's starter alone, so the problem is in the file only because the command asked for Java: asked for Python3, as
     // before P1-1e, the crawler would report the problem as having no starter in it

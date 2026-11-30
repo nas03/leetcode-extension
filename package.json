@@ -90,6 +90,12 @@
 					"default": false,
 					"description": "Make the Python3 starter code runnable: a typing import above it, pass in every body LeetCode left empty under a one-line def or class, and a main block with a call of the method for each example of the problem. By default the starter code is inserted as LeetCode wrote it."
 				},
+				"leetcode.cacheTtlMinutes": {
+					"type": "number",
+					"default": 5,
+					"minimum": 0,
+					"description": "For how many minutes a fetched problem is served again from memory before LeetCode is asked for it again. 0 asks LeetCode every time."
+				},
 				"leetcode.workspaceFolder": {
 					"type": "string",
 					"default": "",

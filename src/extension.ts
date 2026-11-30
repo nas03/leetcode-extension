@@ -5,7 +5,7 @@ import { registerNewProblemFile } from './newFile';
 import { registerRefreshProblemList } from './refreshList';
 import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
 import { registerShowHints } from './showHints';
-import { LeetCodeCrawler } from './leetcodeCrawler';
+import { cacheTtlMinutesOf, LeetCodeCrawler } from './leetcodeCrawler';
 
 /**
  * The setting `leetcode.keepExamples`: on, the examples of a problem stay in its description. The crawler every
@@ -38,6 +38,16 @@ export function makeRunnable(): boolean {
     return vscode.workspace.getConfiguration('leetcode').get<unknown>('makeRunnable', false) === true;
 }
 
+/**
+ * The setting `leetcode.cacheTtlMinutes` (BACKLOG P1-8a): for how many minutes a fetched problem is served from the crawler's
+ * cache before LeetCode is asked again; 0 asks LeetCode every time. The crawler every command shares reads it here, each time a
+ * cached problem could be served, so that a changed setting applies at once — to the problems cached already too.
+ */
+export function cacheTtlMinutes(): number {
+    // A value the setting does not declare — a negative number, a string — leaves the default (`cacheTtlMinutesOf`)
+    return cacheTtlMinutesOf(vscode.workspace.getConfiguration('leetcode').get<unknown>('cacheTtlMinutes'));
+}
+
 // This extension's `globalState` as VS Code gave it to `activate`: where the one crawler keeps the problem list from
 // one activation to the next (BACKLOG P0-10c). Kept here because a test cannot be given a context — VS Code calls
 // `activate` for the extension and `run` for the suite (src/test/suite/problemList.test.ts) —, so the suite reads
@@ -56,7 +66,7 @@ export function activate(context: vscode.ExtensionContext) {
     // from its cache, and every search runs over the one problem list
     const listStore = context.globalState;
     globalStateOf = listStore;
-    const crawler = new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, listStore });
+    const crawler = new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, cacheTtlMinutes, listStore });
     context.subscriptions.push(registerFetchProblem(crawler));
     context.subscriptions.push(registerFetchDailyProblem(crawler));
     context.subscriptions.push(registerNewProblemFile(crawler));

@@ -1779,13 +1779,16 @@ P2-52, noted there. Resumed: the session that built this was cut before its reco
 `src/fetchAndInsert.ts` — the setting read before the fetch, and no line break before the text —; both were restored to the index first, and their red specs
 counted in one run before that: 1 and 3.
 
-### [ ] P1-4b · A re-fetch into a file that already has the problem's docstring replaces it `S`
+### [x] P1-4b · A re-fetch into a file that already has the problem's docstring replaces it `S`
 **Why:** Second slice of the former P1-4. Run a command twice on one file and the description and the starter code are in it twice:
 nothing looks for what the file has already.
 **Done when:** re-fetching into a file that already has the generated header replaces it instead of duplicating.
 **Notes:** to decide when built: what is replaced — the docstring alone, the starter being the user's code by then —, which docstring
 counts as the generated one, and where the new text stands then. P1-4a left the place to find it: the seam gives the document's
 lines to `insertion` (`src/insertPosition.ts`) after the fetch. P2-15 is to follow: its shebang is a case of `top` there.
+**Done:** this commit — the comments of the same problem at the start of the file (`problemComments`, known by the header's number line) are
+replaced by the new ones (`formatProblemComments`); the code under them stays and the starter is not written again; at `cursor` only when the cursor
+is in them or above them. Header off, another problem or a docstring of the user's: inserted as before. Follow-up P2-91 (2026-11-30)
 
 <!-- P1-5 was split in place on 2026-11-30 into ordered slices: 5a (the code of a runnable file, pure), 5b (the sample -->
 <!-- calls, pure), then 5c (the setting that turns it on, and the docs). On paper as one item: about 600 changed lines in -->
@@ -1965,8 +1968,40 @@ need the setting, and the setting may not land without them. P1-5 is done in 5a,
 ### [ ] P1-7 · Retry/backoff and 429 handling `S`
 **Done when:** transient errors retry with jittered backoff (max 2); 429 honours `Retry-After`; tests with fake timers.
 
-### [ ] P1-8 · Status-bar item and cache TTL setting `S`
-**Done when:** status-bar button runs the command; `leetcode.cacheTtlMinutes` controls the detail cache.
+<!-- P1-8 was split in place on 2026-11-30 into two slices of their own: 8a (the setting of the cache's minutes), then 8b (the -->
+<!-- status-bar item). The two share no code; together, with their specs and docs, past one iteration's ~400 lines. -->
+<!-- The former item read: status-bar button runs the command; `leetcode.cacheTtlMinutes` controls the detail cache. -->
+
+### [x] P1-8a · The setting `leetcode.cacheTtlMinutes` `S`
+**Why:** First slice of the former P1-8. A fetched problem is served from the crawler's memory for 5 minutes, a constant: a user
+who wants LeetCode asked every time (an edited problem) or less often has no say.
+**Done when:**
+- `package.json` contributes `leetcode.cacheTtlMinutes`, a number of 0 or more, default `5`; README's settings table documents it
+  with its default, and says when it is read (`src/test/unit/settings.test.ts`).
+- The crawler takes a reader `cacheTtlMinutes` at construction (default: 5) and asks it each time a cached problem could be served:
+  a problem younger than that many minutes is served from memory, an older one is asked for again; `0` serves none; a change
+  applies to the problems cached already. `cacheTtlMinutesOf(value)` (pure) reads a value of 0 or more as written, anything else as
+  5 (`src/test/unit/leetcodeCrawler.network.test.ts`, on a fake clock).
+- `src/extension.ts` reads the setting through `cacheTtlMinutes()` and gives it to the one crawler; a suite spec reads it from VS
+  Code's configuration (`src/test/suite/extension.test.ts`). The problem list keeps its own day.
+- `npm run check` and `npm run test:ext` exit 0; CHANGELOG `[Unreleased]`.
+**Done:** this commit — the constant `CACHE_TTL` of `src/leetcodeCrawler.ts` became the reader; `DEFAULT_CACHE_TTL_MINUTES = 5` and
+`cacheTtlMinutesOf` exported; the setting contributed with `minimum: 0`; 18 unit specs (a table of 11 values, six ages and readers,
+a setting changed under a cached problem), two settings specs, two suite specs. Mutations, each red: the reader ignored for the
+constant (4 unit specs), negatives accepted (1), seconds instead of minutes (4), the reader not given to the one crawler (1), the
+default 6 (2), the reader reading another key (2 suite specs). `npm run check` exit 0 (1350 unit tests), `npm run test:ext` 161
+passing on VS Code 1.148.0 (2026-11-30).
+
+### [ ] P1-8b · A status-bar item that runs Fetch LeetCode Problem `S`
+**Why:** Second slice of the former P1-8: one click, without the Command Palette or the chord.
+**Done when:** the extension shows a status-bar item (text and tooltip naming LeetCode) whose command is `leetcode.fetchProblem`,
+created in `activate` and disposed with it; a suite spec runs the item's command through the seam with no network (or reads the
+item's `command` where the API gives no other way); README and CHANGELOG say so.
+**Notes:** `contributes` has no place for a status-bar item: it is made with `vscode.window.createStatusBarItem`, so its text is a
+literal in the module that makes it. The package declares no activation event (VS Code 1.74 activates on a contributed command),
+so the item appears only once the extension is active — after a first command. Showing it from the start needs an activation event
+(`onStartupFinished`), which `src/test/unit/manifest.test.ts` pins as absent: a human's call — whether the item is worth activating
+the extension at every start-up.
 
 <!-- P1-9 was split in place on 2026-11-29 into ordered slices: 9a (the file's name and folder), 9b (the seam that creates -->
 <!-- or opens the file), 9c (the disk behind the seam), 9d (the command's function), 9e (the setting and the pick's shape), then 9f (the command and its -->
@@ -3386,6 +3421,20 @@ picks the item up.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-92 · A cached problem is served for as long as the clock stays put back `S`
+**Why:** Found in the review of P1-8a. `isCacheValid` (`src/leetcodeCrawler.ts`) serves an entry whose age is below the setting's
+minutes, and an age below 0 — the clock was put back after the problem was cached — is below any. The problem list refuses a list
+dated in the future (`isFresh`, P0-10c); the problem cache does not. Seldom met, and an hour put back serves a problem for an hour
+more at most.
+**Done when:** an entry dated in the future is not served (a spec on a fake clock), as the problem list's is not.
+
+### [ ] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
+**Why:** Found in the review of P1-4b. For a language whose description is a line comment (`#`, `//`), `problemComments` (`src/text/python.ts`)
+ends the block at the last line that starts with the prefix. The extension writes a blank line under it, but once the user removes that line and
+writes a comment of their own right under the description, a re-fetch counts that comment as the description's and replaces it.
+**Done when:** the block of a line comment ends where the description the extension wrote ends (e.g. at its own last line as `formatProblemComments`
+would write it, or at the blank line), and a spec shows a comment line of the user's right under it kept through a re-fetch.
 
 ### [ ] P2-89 · No one has seen a problem go in at the cursor in a real VS Code — needs human `S`
 **Why:** Found while building P1-4a. With `leetcode.insertPosition` set to `cursor`, where the problem goes was measured through the extension host on

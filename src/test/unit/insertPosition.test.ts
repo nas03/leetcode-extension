@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { documentLines, Insertion, insertion, InsertPosition, insertPosition } from '../../insertPosition';
 
@@ -74,5 +76,56 @@ describe('the lines of a document', () => {
     expect(documentLines('')).toEqual(['']);
     // A line separator that is no line break to VS Code stays in its line
     expect(documentLines(`a${String.fromCharCode(0x2028)}b`)).toEqual([`a${String.fromCharCode(0x2028)}b`]);
+  });
+});
+
+// BACKLOG P1-4b. The comments of a problem that the document holds where the text would go — which lines they are is `problemComments`'s
+// (src/text/python.ts, src/test/unit/text/comments.test.ts) — are replaced: the text takes their place instead of going in above them, into
+// them or under them. What the seam makes of it on a real document is the suite's.
+describe('where the problem goes when the document holds its comments', () => {
+  // The comments are lines 2 to 5: under them a blank line and the code
+  const document = ['#!/usr/bin/env python3', '', 'r"""', 'Two Sum', 'LeetCode 1 - Difficulty: Easy', '"""', '', 'class Solution:', '    pass'];
+  const comments = { start: 2, end: 5 };
+  const replaced: Insertion = { line: 2, character: 0, lineBreakBefore: false, replacesThrough: 5 };
+
+  // At `top` the text goes above the first line, and the comments are what the document starts with, wherever the cursor is
+  it.each([[0, 0], [0, 19], [1, 0], [2, 6], [4, 12], [5, 3], [8, 8]] as const)('at top, the cursor at %i:%i: they are replaced', (line, character) => {
+    expect(insertion('top', document, cursor(line, character), comments)).toEqual(replaced);
+  });
+
+  // At `cursor` the text goes by the cursor's line. With the cursor in the comments it would go into them, and above them right above them:
+  // the comments are replaced there
+  it.each([[0, 0], [0, 19], [1, 0], [2, 0], [2, 6], [3, 2], [5, 0], [5, 3]] as const)('at cursor, the cursor at %i:%i, in the comments or above them: they are replaced', (line, character) => {
+    expect(insertion('cursor', document, cursor(line, character), comments)).toEqual(replaced);
+  });
+
+  // Below the comments the text goes where it would without them: a second copy, as the setting says
+  it.each([
+    ['on the blank line under them, at its start', 6, 0, place(6, 0)],
+    ['on the blank line under them, further in it', 6, 1, place(7, 0)],
+    ['in the code under them, at the start of its first line', 7, 0, place(7, 0)],
+    ['in the code under them, further in it', 7, 8, place(8, 0)],
+  ] as const)('at cursor, the cursor %s: where it would go without the comments', (_, line, character, expected) => {
+    expect(insertion('cursor', document, cursor(line, character), comments)).toEqual(expected);
+  });
+
+  // With no comments to replace — `undefined`, as the seam passes it for another problem's, or nothing —, the place is as it was
+  it('with no comments to replace, the place is as it was without them', () => {
+    for (const [position, at] of [['top', cursor(8, 8)], ['cursor', cursor(3, 2)], ['cursor', cursor(8, 8)]] as const) {
+      expect(insertion(position, document, at, undefined)).toEqual(insertion(position, document, at));
+    }
+    // What that is for a cursor at the start of a line of the comments: above that line — had they been given, they would have been replaced
+    expect(insertion('cursor', document, cursor(3, 0))).toEqual(place(3, 0));
+  });
+
+  // README, Quick Start, tells the user the same: what is replaced and what stays, and where the cursor has to be at `cursor`
+  it('is what the README tells the user of a problem fetched again', () => {
+    const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+
+    // Either line break: the README is read as a reader sees it, wrapped as its editor left it
+    const said = (sentence: string): RegExp => new RegExp(sentence.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'));
+
+    expect(readme).toMatch(said(`the description is replaced, not put in twice: the code under it stays as it is, and the starter code is not written again.`));
+    expect(readme).toMatch(said(`With \`leetcode.insertPosition\` set to \`cursor\`, the description is replaced when the cursor is in it or above it; below it, the problem goes in where the cursor is, as a second copy.`));
   });
 });

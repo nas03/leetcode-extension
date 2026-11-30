@@ -22,6 +22,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   starter code alone. Like `leetcode.keepExamples`, it is read each time a problem is fetched — by `Fetch LeetCode
   Problem`, by `LeetCode: Fetch Daily Problem` and by `LeetCode: New Problem File` — so a change applies to the next
   problem you fetch.
+- **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory
+  before LeetCode is asked for it again — `0` asks every time. A value the setting does not take (a negative number, a string)
+  counts as `5`. It is read each time a problem could be served from memory, so a change applies at once, to the problems
+  fetched before it too. The list of all problems the search runs over is still kept for a day.
 - **Setting `leetcode.makeRunnable`** (default `false`): turn it on to insert a starter code that runs as it is — `from typing
   import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an
   `if __name__ == "__main__":` block with a call of the method for each example of the problem, as
@@ -302,6 +306,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   an answer as an error when an entry does not say whether the problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 
 ### Changed
+- **A problem fetched again into a file that holds its description replaces it.** `Fetch LeetCode Problem` and
+  `LeetCode: Fetch Daily Problem` find the description they wrote for that problem at the start of the file — known by its
+  header, the problem's number in it — and put the new description in its place instead of above it. Before, the description
+  and the starter code were in the file twice. The code under the description stays as it is and the starter code is not written
+  again; the message says so (`Replaced the description of …`). With the setting `leetcode.insertPosition` at `cursor`, the
+  description is replaced when the cursor is in it or above it; below it, the problem goes in where the cursor is, as before.
+  Another problem's description, one written with `leetcode.showHeader` off and a docstring of your own are left alone: the
+  problem goes in where the setting says, as before.
 - **The default shortcut is now `Option+Cmd+J Cmd+L` (Mac) and `Ctrl+Alt+J Ctrl+L` (Windows/Linux)**. Up to 1.0.4 it was
   `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`. VS Code gives an extension's chord priority over its own command for the same first
   key, so while this extension was installed, `Cmd+D` / `Ctrl+D` was no longer Add Selection To Next Find Match. With the

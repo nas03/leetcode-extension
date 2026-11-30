@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
-import { keepExamples, makeRunnable, showHeader } from '../../extension';
+import { cacheTtlMinutes, keepExamples, makeRunnable, showHeader } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -397,5 +397,59 @@ suite('the setting leetcode.showHeader', () => {
             'x = 1',
             '',
         ]);
+    });
+});
+
+// BACKLOG P1-8a. The setting `leetcode.cacheTtlMinutes`, from VS Code's own configuration to the crawler: the reader that `activate`
+// gives the one crawler (`cacheTtlMinutes` in src/extension.ts), here given to a crawler of the test's own, whose transport never
+// leaves the machine. What the minutes do to the cache, on a clock of the spec's own, is the crawler's (leetcodeCrawler.network.test.ts).
+suite('the setting leetcode.cacheTtlMinutes', () => {
+    // A test writes the setting into the user settings of this test's profile; it is put back afterwards, whatever the test came to
+    teardown(async () => {
+        await vscode.workspace.getConfiguration('leetcode').update('cacheTtlMinutes', undefined, vscode.ConfigurationTarget.Global);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('cacheTtlMinutes'), 5, 'the setting leetcode.cacheTtlMinutes is back at its default');
+    });
+
+    /** Each reads a configuration object obtained then (CLAUDE.md, Gotchas). */
+    const set = (value: unknown) => vscode.workspace.getConfiguration('leetcode').update('cacheTtlMinutes', value, vscode.ConfigurationTarget.Global);
+
+    test('read from VS Code: 5 by default, a number of 0 or more as written, and 5 for a value the setting does not take', async () => {
+        // Contributed by package.json, so VS Code knows the default without a user setting
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').inspect<number>('cacheTtlMinutes')?.defaultValue, 5);
+
+        // Unset first, whatever an earlier run left in the profile the runs share
+        await set(undefined);
+        assert.strictEqual(cacheTtlMinutes(), 5, 'by default a problem is served from memory for 5 minutes');
+        await set(30);
+        assert.strictEqual(cacheTtlMinutes(), 30);
+        await set(0);
+        assert.strictEqual(cacheTtlMinutes(), 0, '0 is a value of its own, not the default');
+        // What a typo in settings.json leaves. VS Code stores each as written, so the lines after each prove something
+        await set(-1);
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('cacheTtlMinutes'), -1);
+        assert.strictEqual(cacheTtlMinutes(), 5, 'a negative number is the default');
+        await set('10');
+        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('cacheTtlMinutes'), '10');
+        assert.strictEqual(cacheTtlMinutes(), 5, 'a string is the default');
+    });
+
+    test('set to 0, a crawler given the reader asks LeetCode at every fetch; by default it serves the second fetch from memory', async () => {
+        const requests: string[] = [];
+        const transport: Transport = async (query) => {
+            requests.push(query);
+            return { data: { question: twoSumQuestion } };
+        };
+        const twice = async () => {
+            const crawler = new LeetCodeCrawler({ transport, cacheTtlMinutes });
+            await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+            await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+        };
+
+        await set(undefined);
+        await twice();
+        assert.strictEqual(requests.length, 1, 'by default the second fetch is served from memory');
+        await set(0);
+        await twice();
+        assert.strictEqual(requests.length, 3, 'set to 0, both fetches ask LeetCode');
     });
 });
