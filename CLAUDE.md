@@ -289,7 +289,7 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
   active row. The filter tells no case apart — "TWO SUM" typed lists `0001. Two Sum` as "Two Sum" does — and a row the
   search lists in the fallback of "number. title" is hidden unless its line matches what was typed: "41. Keys" listed
-  `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34) [executed 2026-11-30, macOS; 1.148.0 for all of it,
+  `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34a) [executed 2026-11-30, macOS; 1.148.0 for all of it,
   1.74.0 for the fallback]. To ask of one row among several: give the QuickPick that row alone as its `items`, then read
   `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
 - A QuickPick of the suite's own, driven by the workbench's commands [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both]:
@@ -319,6 +319,13 @@ nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`,
   TypeScript compiler, the specs left out — must carry a piece of the table's first column, as its source types it, so a new
   `LeetCodeError` message, in any module, is red until the README has its row. A message that contains a piece of another row
   passes by that row. The messages `fetchAndInsert`, `problemFile` and the commands show themselves are checked one way alone.
+  The numbers of the search are held to the code each way (INFRA-35): the digits of the pause after a keystroke, of the most
+  problems listed, of how long a fetched problem is kept and of how long the problem list is are read from every place the
+  README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`
+  must do what they say, so a change to one of them in the code alone, or in the README alone, is red (P2-54 changes the
+  pause: README with it). In words the README is read for "a day" alone: while it says it of the list, the hours are 24. A
+  number in a phrasing the readers do not know — "0.3 s", "10 results" — is read by nothing (INFRA-41). A unit spec imports
+  `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own.
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

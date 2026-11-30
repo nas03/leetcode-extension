@@ -1,18 +1,25 @@
 import { readdirSync, readFileSync } from 'fs';
 import { resolve, sep } from 'path';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem, searchProblemList } from '../../search/local';
+import { parseSearchQuery } from '../../search/query';
 import { formatProblemContent, uncommentClassDefinitions } from '../../text/python';
 import { treeSnippet, twoSumQuestion } from './fixtures';
+
+// `pickProblem` takes `vscode` for the list it opens when a command is given none, and to register the command. Neither runs
+// here: the specs below give it a list of their own.
+vi.mock('vscode', () => ({ window: {}, commands: {} }));
 
 // `README.md` (P0-12b). The README ships in the VSIX, and nothing else notices when it falls behind the code:
 // up to 1.0.4 it showed the 1.0.1 shortcut, an insert "at cursor position" where the code inserts at the top
 // of the file, and a hand-written demo with `-` bullets where the code emits `•`. So the README is read here
 // like the other specs read their config file, and held to what `package.json` declares, to the messages the
-// code raises (each way: INFRA-8), to the files under `src/`, to the text it builds and to what the search
-// lists (INFRA-7).
+// code raises (each way: INFRA-8), to the files under `src/`, to the text it builds, to what the search
+// lists (INFRA-7) and to the numbers it states for the search (INFRA-35).
 
 interface Manifest {
   engines: { vscode: string };
@@ -272,6 +279,73 @@ const FIRST_LISTED: [input: string, first: string[]][] = [
   ['m:', ['0002', '0008']],
 ];
 
+// The numbers the README states for the search (BACKLOG INFRA-35): how long the list waits after a keystroke, the most problems it shows,
+// how long a fetched problem is kept and how long the problem list is. The code's were a spec's, the README's nobody's: it could state
+// another number with the gate green. Each is read from the README here, and the code is held to what was read.
+
+/**
+ * The one number the README states everywhere `pattern` reads it — "300 ms", "10 problems" —, the digits being the pattern's first group.
+ * A spec that reads one fails when no place states it, or when two places disagree: the README is then not one voice on what the code does.
+ */
+function numberStated(pattern: RegExp): number {
+  const stated = [...readme.matchAll(pattern)].map((match) => Number(match[1]));
+  expect(stated.length, `a number stated where ${pattern} reads one`).toBeGreaterThan(0);
+  expect(new Set(stated).size, `one number where the README states ${stated.join(', ')}`).toBe(1);
+  return stated[0];
+}
+
+/** A list of the spec's own, as the extension suite gives the command one (`src/test/suite/pickProblem.test.ts`): the user types into it, and closes it. */
+function specList(): ProblemList & { type(value: string): void; escape(): void } {
+  const typed: ((value: string) => unknown)[] = [];
+  const hidden: (() => unknown)[] = [];
+  const nothing = { dispose: () => undefined };
+  return {
+    placeholder: undefined, matchOnDescription: true, matchOnDetail: true, busy: false, items: [], selectedItems: [],
+    show: () => undefined,
+    dispose: () => undefined,
+    onDidChangeValue: (listener) => { typed.push(listener); return nothing; },
+    onDidAccept: () => nothing,
+    onDidHide: (listener) => { hidden.push(listener); return nothing; },
+    type: (value) => { typed.forEach((listener) => listener(value)); },
+    escape: () => { hidden.forEach((listener) => listener()); },
+  };
+}
+
+/** A search as the command asked the crawler for it: the text typed, and the most problems to list. */
+interface Search { text: string; limit: number | undefined }
+
+/**
+ * `pickProblem` on a list of the spec's own, with the clock of the fake timers — which stay faked: a spec restores them. The user types
+ * `text`, the clock moves on by `elapsed` milliseconds, and the list is closed. Resolves with what the command asked by then and with
+ * the labels of the rows the list shows then. The search is the real one over the catalogue, so the rows are what the command makes of
+ * as many problems as it asked for.
+ */
+async function typedFor(text: string, elapsed: number): Promise<{ asked: Search[]; rows: string[] }> {
+  const list = specList();
+  const asked: Search[] = [];
+  const crawler: PickCrawler = {
+    searchProblems: (query, limit) => {
+      asked.push({ text: query, limit });
+      return Promise.resolve(searchProblemList(catalogue, query, limit ?? 0));
+    },
+    fetchProblem: async () => { throw new Error('a problem was picked: none is picked here'); },
+  };
+  vi.useFakeTimers();
+  const run = pickProblem(crawler, { createQuickPick: () => list });
+  list.type(text);
+  await vi.advanceTimersByTimeAsync(elapsed);
+  const askedByThen = [...asked];
+  const rows = list.items.map((row) => row.label);
+  list.escape();
+  await run;
+  return { asked: askedByThen, rows };
+}
+
+/** LeetCode's answer to the problem list query: the catalogue on one page, which its 16 problems fit. */
+const catalogueList: Transport = async () => ({
+  data: { problemsetQuestionList: { total: catalogue.length, questions: catalogue.map(({ questionId, ...problem }) => ({ frontendQuestionId: questionId, ...problem })) } },
+});
+
 describe('README.md', () => {
   it('only calls npm scripts that exist in package.json', () => {
     // `npm test` runs the script `test`; `npm ci` is a command of npm's own, not a script.
@@ -408,6 +482,124 @@ describe('README.md', () => {
       const shownNumbers = numbers.split(', ');
       expect(shownNumbers, `${shownNumbers.length} numbers shown`).toEqual(first.slice(0, shownNumbers.length));
     }
+  });
+
+  it('says of the fallback of "841. Keys" what VS Code shows of it, with inputs the search answers by that fallback (BACKLOG INFRA-34a)', () => {
+    // The search lists the fallback for "7. Keys" — 0841 — and VS Code's own list then hides that line, which does not match
+    // what was typed [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0; CLAUDE.md, Gotchas]. A row that stops at
+    // "whatever their number" promises a list that is not shown. Which lines VS Code hides cannot be asked here: the row is
+    // held to saying so, and its examples to being the fallback's — for each, the search lists the row's problem although
+    // its number does not start with the typed one.
+    const row = searchExamples().get('841. Keys') ?? '';
+    expect(row).toContain('VS Code hides such a line unless it matches what was typed');
+
+    // The inputs the row says show nothing: "4. Keys" and "7. Keys", the two that were measured. The loop below asks the search alone,
+    // and the search answers "41. Keys" by the fallback too — VS Code shows that line —, so which inputs VS Code hides is pinned by hand:
+    // a third example is measured before it is written here.
+    const showingNothing = /([^:]+) show nothing/.exec(row)?.[1] ?? '';
+    const hidden = [...showingNothing.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+    expect(hidden, 'the inputs the row says show nothing: the ones measured').toEqual(['4. Keys', '7. Keys']);
+    const { searchQuery: title } = parseSearchQuery('841. Keys');
+    for (const input of hidden) {
+      const { numberPrefix, searchQuery } = parseSearchQuery(input);
+      expect(searchQuery, `${input}: its title`).toBe(title);
+      // The id as the catalogue holds it, "841" — `listedAs` pads it to "0841"
+      expect('841'.startsWith(numberPrefix ?? ''), `${input}: 841 starts with its number, so the search needs no fallback`).toBe(false);
+      expect(listedAs(input), `${input}: what the search lists`).toEqual(['0841']);
+    }
+
+    // What the row says to type instead: the title alone, which lists the row's problem
+    const alone = /type the title alone \(`([^`]+)`\)/.exec(row)?.[1];
+    expect(alone, 'the title the row says to type alone').toBe(title);
+    expect(listedAs(alone ?? '')).toEqual(['0841']);
+  });
+
+  // BACKLOG INFRA-35. A number is read from the README, and the code is held to it: another number in the README alone is red, and so is
+  // another in the code alone. "About 42 requests" is not read: it follows LeetCode's count, which the README does not state.
+  describe('states numbers of the search that are the code\'s (BACKLOG INFRA-35)', () => {
+    const NOW = Date.parse('2026-11-30T12:00:00Z');
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('the delay after the last keystroke: the search starts no earlier', async () => {
+      const delay = numberStated(/A search starts (\d+) ms after you stop typing/g);
+      // That each keystroke starts the wait again is the extension suite's (src/test/suite/pickProblem.test.ts)
+
+      // One millisecond short of it: nothing is asked
+      expect((await typedFor('8', delay - 1)).asked, 'asked before the README\'s delay').toEqual([]);
+      // At it: what was typed is
+      expect((await typedFor('8', delay)).asked.map((search) => search.text)).toEqual(['8']);
+    });
+
+    it('the most problems the list shows: the command asks for that many, and lists no more', async () => {
+      const limit = numberStated(/at most (\d+) problems/gi);
+      // A text every problem of the catalogue contains, so that more problems match than may be listed
+      const text = 's';
+      expect(searchProblemList(catalogue, text, catalogue.length)).toHaveLength(catalogue.length);
+
+      // A minute of the fake clock, past any delay: another delay is not this spec's red
+      const { asked, rows } = await typedFor(text, 60_000);
+
+      expect(asked, 'what the command asked the crawler').toEqual([{ text, limit }]);
+      expect(rows, 'the rows the list shows').toHaveLength(limit);
+    });
+
+    it('how long the problem list is kept: a younger list is served without a request, and one that old is asked for again', async () => {
+      const hours = numberStated(/ke(?:eps|pt) for (\d+) hours/g);
+      const kept = hours * 60 * 60 * 1000;
+      // The clock alone: promises settle as they always do
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      const transport = vi.fn<Transport>(catalogueList);
+      const crawler = new LeetCodeCrawler({ transport });
+
+      await crawler.fetchProblemList();
+      vi.setSystemTime(NOW + kept - 1);
+      expect(await crawler.fetchProblemList()).toHaveLength(catalogue.length);
+      expect(transport, 'requests for a list younger than the README says').toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(NOW + kept);
+      await crawler.fetchProblemList();
+      expect(transport, 'requests for a list as old as the README says').toHaveBeenCalledTimes(2);
+
+      // The README says the same in words — "a day old", "once a day", "the first search each day" —. While it does, the hours are a day's.
+      // Read after the requests, so that a number the code does not go by is reported as that first
+      if (/each day|\ba day\b/.test(readme)) {
+        expect(hours, 'hours, where the README also says "a day"').toBe(24);
+      }
+    });
+
+    it('how long a fetched problem is kept: a younger one is served without a request, and one that old is asked for again', async () => {
+      const kept = numberStated(/fetched is kept for\s+(\d+) minutes/g) * 60 * 1000;
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      const transport = vi.fn<Transport>(async () => ({ data: { question: twoSumQuestion } }));
+      const crawler = new LeetCodeCrawler({ transport });
+      const fetched = () => crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+      await fetched();
+      vi.setSystemTime(NOW + kept - 1);
+      await fetched();
+      expect(transport, 'requests for a problem younger than the README says').toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(NOW + kept);
+      await fetched();
+      expect(transport, 'requests for a problem as old as the README says').toHaveBeenCalledTimes(2);
+    });
+
+    it('shows in its diagram the problems the search lists first for what it says was typed', () => {
+      // The first box of "How It Works" — `"8"` on the line under "User Input" —, and under its search: `8, 80, 81...`
+      const typed = /User Input[^\n]*\n│\s+"(\d+)"/.exec(readme)?.[1] ?? '';
+      const shown = /problem list:[^\n]*\n\s+(\d+(?:, \d+)*)\.\.\./.exec(readme)?.[1] ?? '';
+      expect(typed, 'what the diagram says was typed').not.toBe('');
+      expect(shown, 'what the diagram says the search lists').not.toBe('');
+
+      const first = searchProblemList(catalogue, typed, SEARCH_LIMIT).map((problem) => problem.questionId);
+      // However many numbers the diagram shows, they are the search's first ones
+      expect(shown.split(', ')).toEqual(first.slice(0, shown.split(', ').length));
+    });
   });
 
   it('shows as its demo the text the extension inserts for Two Sum', async () => {

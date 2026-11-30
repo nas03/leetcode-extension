@@ -98,7 +98,7 @@ add the line for your platform (only the Mac line was measured):
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
 | `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
 | `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |
-| `841. Keys` | The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms; when there are none, the problems whose title contains "Keys", whatever their number |
+| `841. Keys` | The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms; when there are none, the problems whose title contains "Keys", whatever their number. VS Code hides such a line unless it matches what was typed: "4. Keys" and "7. Keys" show nothing. To find those problems, type the title alone (`Keys`) |
 
 A title is searched for as the text you typed it, so its words are found in the title's order and next to each other.
 
@@ -397,8 +397,10 @@ keybinding probe alike — instead of waiting for ever, and the archive it stage
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
 reads this README: it checks it against `package.json`, its error messages against the code (each way: every piece of a
 message the Troubleshooting table names occurs in the code, and every error of LeetCode's the code can raise has its row),
-the project structure above against the files under `src/`, the demo against the text the extension builds, and its search
-examples against what the search finds.
+the project structure above against the files under `src/`, the demo against the text the extension builds, its search
+examples against what the search finds, and the numbers it states for the search — the pause after a keystroke, how many
+problems are listed, how long a problem and the list are kept — against what the code does, each way: a number changed in
+this README alone, or in the code alone, fails it.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
