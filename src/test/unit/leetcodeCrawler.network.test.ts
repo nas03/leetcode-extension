@@ -429,6 +429,15 @@ describe('searchProblems', () => {
     expect(results.map(r => r.questionId)).toEqual(['8', '80']);
   });
 
+  // BACKLOG P2-120. The favourites' slugs the list hands over come first, before the limit: Similar RGB Color is the fifth match of "8"
+  it('lists the matches among the slugs it is given first, before the limit', async () => {
+    post.mockResolvedValue(questionListResponse(questionListFixture));
+
+    const results = await new LeetCodeCrawler().searchProblems('8', 2, new Set(['similar-rgb-color']));
+
+    expect(results.map(r => r.questionId)).toEqual(['800', '8']);
+  });
+
   // BACKLOG P1-3. A difficulty prefix is one more form of the query, read by the search over the list as every form is: the list's page
   // is still the only request, and the prefix is sent as no keyword and no filter
   it('a difficulty prefix ("h:") is answered from the list: its problems of that difficulty alone, and the list\'s page is the only request', async () => {
@@ -840,6 +849,28 @@ describe('fetchProblemList', () => {
     const page = graphqlResponse({ problemsetQuestionList: list }).data;
     return vi.fn<Transport>().mockResolvedValueOnce(page).mockResolvedValue(graphqlResponse({ problemsetQuestionList: { total: 0, questions: [] } }).data);
   }
+
+  // BACKLOG P2-45 (decided by a human, 2026-11-30): the query asks for what the crawler reads alone — `total`, and of an entry the five
+  // fields `isListEntry` reads —, each under the alias the captured query gave it, so the query is a subset of one LeetCode answered
+  it('asks for `total` and the five fields of an entry the crawler reads, and for nothing else', async () => {
+    const transport = vi.fn<Transport>(leetCodeListing(1));
+
+    await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    // The selection of the query, its words and punctuation alone: what it asks for, whatever the layout
+    const selection = transport.mock.calls[0][0].replace(/^[^{]*\{/, '{').match(/[\w$]+|[:{}()]/g)?.join(' ');
+    expect(selection).toBe([
+      '{ problemsetQuestionList : questionList (',
+      'categorySlug : $categorySlug limit : $limit skip : $skip filters : $filters ) {',
+      'total : totalNum',
+      'questions : data { difficulty frontendQuestionId : questionFrontendId paidOnly : isPaidOnly title titleSlug }',
+      '} }',
+    ].join(' '));
+    // The fields of the captured answer's entry the query no longer asks for: each of them is one more the extension never read
+    for (const field of Object.keys(capturedListEntry).filter(key => !['difficulty', 'frontendQuestionId', 'paidOnly', 'title', 'titleSlug'].includes(key))) {
+      expect(transport.mock.calls[0][0], field).not.toMatch(new RegExp(`\\b${field}\\b`));
+    }
+  });
 
   it('asks for pages of 100 with no filters, until `total` is reached: 42 requests for 4124 problems', async () => {
     const transport = vi.fn<Transport>(leetCodeListing(4124));

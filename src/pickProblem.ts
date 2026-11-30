@@ -230,12 +230,15 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
 
     searchTimeout = setTimeout(async () => {
       try {
-        const problems = await crawler.searchProblems(value, 10);
+        // The favourites that match come first before the search's limit of 10, not only among its 10 rows (BACKLOG P2-120). Read once,
+        // so that the search and the order of its rows go by the same favourites
+        const starred = favourites() ?? [];
+        const problems = await crawler.searchProblems(value, 10, new Set(starred.map((favourite) => favourite.titleSlug)));
         if (search === latestSearch) {
           // The rows of a search typed with a difficulty prefix are shown whatever is typed: the search has filtered by it,
           // and VS Code's own filter would hide them all, as no line contains the prefix (`toRow`)
           // The favourites among them first, each part in the search's order (BACKLOG P1-6)
-          showProblems(favouritesFirst(problems, favourites() ?? []), parseSearchQuery(value).difficulty !== null);
+          showProblems(favouritesFirst(problems, starred), parseSearchQuery(value).difficulty !== null);
         }
       } catch (error) {
         if (search === latestSearch) {

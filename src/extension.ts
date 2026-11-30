@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { registerFetchDailyProblem } from './daily';
 import { registerFetchProblem, useFavourites } from './pickProblem';
+import { syncFavourites } from './favourites';
 import { registerNewProblemFile } from './newFile';
 import { registerRefreshProblemList } from './refreshList';
 import { registerCopyProblemLink, registerOpenProblemInBrowser } from './problemLink';
@@ -103,6 +104,8 @@ export function activate(context: vscode.ExtensionContext) {
     // The favourites the list of "LeetCode: Fetch Problem" and "LeetCode: New Problem File" stars, kept from one activation to the
     // next (BACKLOG P1-6)
     useFavourites(context.globalState);
+    // On the user's other machines too, through Settings Sync (BACKLOG P2-121)
+    syncFavourites(context.globalState);
     context.subscriptions.push(registerRunExamples(crawler));
     context.subscriptions.push(registerDebugExamples(crawler));
 

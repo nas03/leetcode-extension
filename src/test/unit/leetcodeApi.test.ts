@@ -121,7 +121,7 @@ describe('transportError', () => {
     // 499 page came for a malformed query). Waiting does not help, so the message does not suggest it might.
     ['HTTP 404', httpError(404), 'blocked', 'LeetCode refused the request (HTTP 404) and returned no data. Try again later; if it keeps happening, the extension may need an update.'],
     ['an HTML page with HTTP 499', httpError(499, csrfPage), 'blocked', 'LeetCode refused the request (HTTP 499) and returned no data. Try again later; if it keeps happening, the extension may need an update.'],
-    ['HTTP 403 with a JSON body that has no GraphQL `errors`', httpError(403, { detail: 'Nope.' }), 'blocked', 'LeetCode refused the request (HTTP 403) and returned no data. This is usually temporary — wait a minute, then try again.'],
+    ['HTTP 403 with a JSON body that has no GraphQL `errors`', httpError(403, { detail: 'Nope.' }), 'blocked', 'LeetCode refused the request (HTTP 403) and returned no data. Try again later.'],
     ['HTTP 400 with GraphQL `errors` (captured body)', httpError(400, graphqlErrorsResponse), 'graphql', 'LeetCode rejected the query (HTTP 400) — the extension may need an update. LeetCode said: Cannot query field "frontendQuestionId" on type "QuestionNode". Did you mean "frontendPreviews", "canSeeQuestion", "questionId", "randomQuestionUrl" or "challengeQuestion"?'],
     ['HTTP 503', httpError(503), 'blocked', 'LeetCode had a server error (HTTP 503). Try again in a few minutes.'],
     // An outage is not an answer about the query, whatever its body says.
@@ -146,7 +146,7 @@ describe('transportError', () => {
 
     expect(error).toMatchObject({
       kind: 'blocked',
-      message: 'LeetCode refused the request and returned no data. This is usually temporary — wait a minute, then try again.',
+      message: 'LeetCode refused the request and returned no data. Try again later.',
     });
     expect(error.cause).toMatchObject({ response: { status } });
   });
@@ -215,6 +215,6 @@ describe('responseData', () => {
     ['null data without errors', { data: null }],
   ])('throws a blocked error for %s', (_, body) => {
     expect(() => responseData(body)).toThrow(LeetCodeError);
-    expect(() => responseData(body)).toThrow('LeetCode did not return data, but an error page or an empty body. This is usually temporary — wait a minute, then try again.');
+    expect(() => responseData(body)).toThrow('LeetCode did not return data, but an error page or an empty body. Try again later.');
   });
 });

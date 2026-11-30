@@ -8,7 +8,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { favouritesStore, globalState } from '../../extension';
-import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
+import { FAVOURITES_STORE_KEY, FavouritesStore, SyncedStore, syncFavourites } from '../../favourites';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
@@ -163,9 +163,9 @@ function crawlerAskedBy(asked: Asked[], fetched: Fetched[] = []): PickCrawler {
 function crawlerOver(problems: ListedProblem[], asked: string[], fetched: Fetched[] = []): PickCrawler {
     return {
         ...crawlerAskedBy([], fetched),
-        searchProblems: async (query, limit) => {
+        searchProblems: async (query, limit, first) => {
             asked.push(query);
-            return searchProblemList(problems, query, limit ?? 10);
+            return searchProblemList(problems, query, limit ?? 10, first);
         },
     };
 }
@@ -848,16 +848,31 @@ suite('LeetCode: Fetch Problem', () => {
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 
-    // The first file is still open, but another one is in front of its group: VS Code refuses an edit to it then
-    // (measured in VS Code 1.74.0 and 1.148.0), and nothing is inserted into the other file either
-    test('a file shown in its place meanwhile takes nothing: the insert is reported as not done', async () => {
+    // The first file is still open, but another one is in front of its group: VS Code refuses an edit to its editor then
+    // (measured in VS Code 1.74.0 and 1.148.0), so the seam shows the first file again and inserts there; nothing goes into the
+    // other file. BACKLOG P2-41 (decided by a human, 2026-11-30): up to it the insert was reported as not done — this spec said so,
+    // and was changed on purpose, under that decision
+    test('a file shown in its place meanwhile takes nothing: the file the command ran in is shown again and takes the problem', async () => {
         const { first, shown, answer, run } = await pickedAndFetching();
         const second = await openSecond();
         answer(pascalsTriangleProblem);
         await run;
 
-        assert.strictEqual(first.getText(), 'first\n');
+        assert.strictEqual(first.getText(), formatProblemContent(pascalsTriangleProblem) + 'first\n');
         assert.strictEqual(second.getText(), 'second\n');
+        assert.strictEqual(vscode.window.activeTextEditor?.document, first);
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
+
+    // BACKLOG P2-41: a file closed meanwhile is not opened again — the insert is reported as not done
+    test('a file closed meanwhile takes nothing, and the insert is reported as not done', async () => {
+        const { first, shown, answer, run } = await pickedAndFetching();
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        answer(pascalsTriangleProblem);
+        await run;
+
+        assert.ok(!vscode.workspace.textDocuments.includes(first), 'the file is closed');
+        assert.strictEqual(vscode.window.activeTextEditor, undefined);
         assert.deepStrictEqual(shown, [editRejected]);
     });
 
@@ -1175,6 +1190,24 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         await run;
     });
 
+    // BACKLOG P2-120: the favourites the search is given come before its limit, not only among its 10 rows
+    test('a favourite that matches is listed first even when ten problems with lower numbers match too', async () => {
+        const list = new StarList();
+        const asked: string[] = [];
+        const sums: ListedProblem[] = Array.from({ length: 12 }, (_, index) => ({
+            questionId: String(index + 1), title: `Sum ${index + 1}`, titleSlug: `sum-${index + 1}`, difficulty: 'Easy', paidOnly: false,
+        }));
+        const store = storeOf([kept(sums[11])]);
+        const run = pickAndFetchProblem(crawlerOver(sums, asked), { ...onList(list, []), favourites: store });
+
+        list.type('sum');
+        await until(() => asked.length === 1 && !list.busy && list.items.length > 0, 'the search is listed');
+        assert.deepStrictEqual(list.items.map((row) => row.label), ['0012. Sum 12', ...sums.slice(0, 9).map((problem) => `${problem.questionId.padStart(4, '0')}. ${problem.title}`)]);
+
+        list.escape();
+        await run;
+    });
+
     test('before anything is typed, and once the text is cleared, the favourites are listed, and Enter on one fetches it', async () => {
         const list = new StarList();
         const asked: Asked[] = [];
@@ -1238,5 +1271,15 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         const found = globalState();
         assert.ok(found, 'the extension is active');
         assert.strictEqual(favouritesStore(), found);
+    });
+
+    // BACKLOG P2-121. Settings Sync carries the key of the favourites: VS Code's `globalState` of this version offers what
+    // `syncFavourites` calls — the floor's (1.74.0) too, where `npm run test:ext:floor` runs this —, and takes the key without
+    // complaint. VS Code gives no way to read the synced keys back.
+    test('the extension\'s own globalState takes the key of the favourites for Settings Sync', () => {
+        const found = globalState();
+        assert.ok(found, 'the extension is active');
+        assert.strictEqual(typeof (found as Partial<SyncedStore>).setKeysForSync, 'function');
+        syncFavourites(found as unknown as SyncedStore);
     });
 });

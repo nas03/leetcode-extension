@@ -3774,6 +3774,25 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
+**Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** never take the focus: when the file is visible in any group, insert into that visible editor; when it is open but not visible, show it with `preserveFocus: true` in its own column and insert there. Specs and README follow.
+**Why:** Review of P2-41. When the file a command ran in was switched away from, `editorShowing` (`src/fetchAndInsert.ts`) calls
+`showTextDocument(document, viewColumn)` without `preserveFocus`: the focus moves into that file, so keys typed meanwhile in another
+file, the terminal or a QuickPick go into it; and when its document is still visible in another group (a split), the seam brings it to
+the front of its old group instead of inserting into the editor already in view. On 1.74.0 `activeTextEditor` named the second group's
+file right after the seam was done; on 1.148.0 the file shown again [executed 2026-11-30, `fetchAndInsert.test.ts`].
+**Done when:** a human decides — keep it (focus follows the problem, as the decision of P2-41 reads), `preserveFocus: true`, and/or
+insert into an editor of the document already visible in another group — and a suite spec states it.
+**Notes:** needs human.
+
+### [ ] P2-181 · Two "edit not applied" suite specs rest on a timing margin `S`
+**Why:** Review of P2-41. `fetchAndInsert.test.ts`'s "an edit the editor does not apply is reported…" and the replace variant start a
+competing `editor.edit` from the progress report and rely on its reply not having reached the extension host when the seam reads the
+text. P2-41 added an `await` (`editorShowing`) before that read: a microtask, while the reply comes over IPC, so both still pass on
+1.74.0 and 1.148.0; the margin is not measured.
+**Done when:** the two specs make the competing edit land between the seam's read and its edit by construction (e.g. a hook the seam
+offers for tests, or a `deps` step after the read), or a measurement shows the margin is not a flake source; `npm run test:ext` exits 0.
+
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
 **Why:** Found building P2-98. A search waits for the problem list behind the QuickPick's busy bar, not a progress notification, so
@@ -3791,18 +3810,37 @@ gone by) is still retried at once, twice: the 5–10 s floor holds only when no 
 **Done when:** a human has captured a real 429 (headers, how long it lasts); the waits follow it — the other date forms and a
 503's header, if they occur — each with a spec on fake timers.
 
-### [ ] P2-120 · A favourite outside a search's ten rows is never listed first `S`
+### [x] P2-120 · A favourite outside a search's ten rows is never listed first `S`
 **Decision (human, 2026-11-30):** a favourite that matches the typed search is listed first even when it is outside the search's 10 rows.
 **Why:** Found in the review of P1-6. `favouritesFirst` reorders the rows `searchProblems` returned, at most 10: a starred problem that
 matches but is the 11th match is not listed at all. README says so. Whether "listed first" should lift starred matches before the
 limit (in `searchProblemList`) is a product decision.
 **Done when:** a human decided; if lifted, a unit spec in `search/local.test.ts` with a favourite past the tenth match.
+**Done:** this commit — as the human decided: `searchProblemList(problems, query, limit, first)` (`src/search/local.ts`) lists the matches whose slug is in
+`first` before the others, each part lowest number first, and only then cuts at the limit; `searchProblems(query, limit, first?)` forwards it; the list
+(`src/pickProblem.ts`) reads the favourites once per search and hands both the search and `favouritesFirst` the same ones (by the review: a star clicked
+during the search no longer makes the two disagree). A favourite that does not match is never added; with more than 10 favourites matching, the 10 lowest
+numbers. Specs: 4 in `search/local.test.ts` (a favourite past the tenth match of a shuffled list, several favourites, none that match or none at all, the
+limit and a number alone), 1 in `leetcodeCrawler.network.test.ts`, 1 suite spec in `pickProblem.test.ts` (`crawlerOver` forwards `first`; the focus
+helpers of INFRA-43 untouched). [executed] Red by 3 mutants, each restored: the favourites ordered after the cut → 3 red; the crawler dropping `first` → 1;
+the list passing no favourites → the suite spec. README's Favourites bullet and CHANGELOG's unreleased entry follow. `npm run check` exit 0 (1637/1637);
+`npm run test:ext` on 1.148.0: 201 passing, 1 pending (the skipped Show Hints spec), exit 0.
+**Review (loop-reviewer): APPROVE.** Should-fix, taken: the README's wording past 10 matching favourites; the new describe moved off the P1-3 comment;
+this record. Follow-up taken: one read of the favourites. Left: README's search sections say "lowest number first" without naming the favourites (as
+since P1-6). (2026-11-30)
 
-### [ ] P2-121 · Favourites on every machine (Settings Sync) `S`
+### [x] P2-121 · Favourites on every machine (Settings Sync) `S`
 **Decision (human, 2026-11-30):** favourites sync across machines: `context.globalState.setKeysForSync(['leetcode.favourites'])` (VS Code Settings Sync); README says so.
 **Why:** Found in the review of P1-6. The favourites are kept in `globalState`, which Settings Sync leaves out unless
 `globalState.setKeysForSync(['leetcode.favourites'])` is called in `activate`. Whether to sync them is a product decision.
 **Done when:** a human decided; if synced, `activate` calls it and a suite spec reads the key back.
+**Done:** this commit — as the human decided: `syncFavourites(store)` in `src/favourites.ts` (pure: a `SyncedStore` is what `globalState` offers) calls
+`setKeysForSync(['leetcode.favourites'])` — that key alone: the problem list kept in `globalState` stays on each machine —, and `activate` calls
+`syncFavourites(context.globalState)` after `useFavourites`. VS Code gives no way to read the synced keys back, so: a unit spec with a fake store holds the
+key, one pins the statement in `activate`, and a suite spec finds `setKeysForSync` on the activation's own `globalState` and calls it — on 1.148.0 and on the
+1.74.0 floor. [executed] Red by 2 mutants (no key; no call in `activate`), restored. README's Favourites section and CHANGELOG's unreleased entry say so.
+`npm run check` exit 0 (1639/1639); `npm run test:ext` on 1.148.0: 202 passing, 1 pending, exit 0; `npm run test:ext:floor` on 1.74.0: the same, exit 0.
+**Not verified:** a sync between two machines (needs a human signed in to Settings Sync). (2026-11-30)
 
 ### [ ] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
 **Why:** Found in the review of P1-6. The empty-input view lists the favourites as they were kept; a title LeetCode renamed or a
@@ -4084,7 +4122,7 @@ a user who is offline the next morning finds no problem, by number or by title, 
 as it does now; either way the decision is a line in the Done-when of the slice that makes a search run over the list (P0-10d,
 P0-10e), and a spec states it.
 
-### [ ] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
+### [x] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the query asks for the fields the crawler reads alone (and `total`); a subset of the captured query's fields, so LeetCode accepts it — a live capture of the shorter query is welcome but does not block the change.
 **Why:** Found while building P0-10b. `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) is the query the search has always sent: beside the
 five fields the crawler reads (`frontendQuestionId`, `paidOnly`, `title`, `titleSlug`, `difficulty`) it asks for `acRate`, `freqBar`, `isFavor`,
@@ -4097,8 +4135,13 @@ and records the answer here (the loop is offline, and no capture holds that quer
 **Notes:** How much smaller a page gets was not measured: the capture (`r03-list-200.json`) was too large to copy into the repo, and
 `handoff/` is not readable by the loop (P2-14). Each of the five fields is asked for by the captured query, under the same alias, so the
 shorter query would be a subset of one LeetCode answered.
+**Done:** this commit — `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) asks for `total: totalNum` and, of an entry, `difficulty`,
+`frontendQuestionId: questionFrontendId`, `paidOnly: isPaidOnly`, `title` and `titleSlug` alone, each under the captured query's alias;
+the excerpt of the captured answer (`capturedListEntry`) still stands for how an entry is read. A spec in `leetcodeCrawler.network.test.ts`
+states the query's selection token by token and that none of the seven dropped fields is asked; adding `acRate` or `topicTags` back fails
+it. Not done (needs human, does not block per the decision): a live run of the shorter query, its answer recorded here (2026-11-30)
 
-### [ ] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
+### [x] P2-43 · A number typed the way the list shows it, with leading zeros, matches nothing `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the search strips leading zeros from a number prefix (a run of zeros stays one `0`, which matches no id by itself); the rows keep their padding.
 **Why:** Review of P0-10a. The rows of the list pad an id to four digits ("0841. Keys and Rooms") and README's Search
 Examples writes them so ("Problem 0841", "0084, 0840, 0841"); typed back, `0841` matches nothing. [read] Both searches
@@ -4107,8 +4150,11 @@ compare the typed digits with `startsWith`: the remote one on `frontendQuestionI
 **Done when:** a number typed with leading zeros finds its problem — the search strips them from a number prefix before
 it matches, and a run of zeros stays one `0`, which must not match every id — or a human decides that the rows and the
 README stop padding ids instead; a spec in `src/test/unit/search/` states it.
+**Done:** this commit — `parseSearchQuery` (`src/search/query.ts`) strips leading zeros from a number prefix (`/^0+(?=\d)/`), so
+`0841` is 841 and `0000` is one `0`, which no id starts with; the rows keep their padding. Specs in `query.test.ts` and `local.test.ts`
+(both kill the mutations "no strip" and "strip every zero"); README's Search Examples has a `0841` row, held by `readme.test.ts` (2026-11-30)
 
-### [ ] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
+### [x] P2-41 · A file switched away from while LeetCode answers gets nothing: reported, or brought back? `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** (b): when the document is still open but not in front, the seam shows it again and inserts; only a closed document is reported. README says so.
 **Why:** Since P0-9c the problem goes into the editor a command read when it ran. VS Code refuses an edit to a `TextEditor` that is no
 longer among `visibleTextEditors` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: when another file is shown in its group the first
@@ -4121,6 +4167,14 @@ shown in its group again, and for one switched away from twice.
 **Notes:** needs human — (b) changes what is in front, which is why it is not P0-9c's. Measured beside it: an editor in a group that is
 not focused takes the edit; `vscode.workspace.textDocuments` still holds a hidden document and no longer a closed one, which is how (b)
 could tell the two apart on the floor's API.
+**Done:** this commit — (b): `editorShowing` (`src/fetchAndInsert.ts`) takes the editor while it is among `visibleTextEditors`; when it is
+not but `workspace.textDocuments` still holds its document, `showTextDocument(document, viewColumn)` shows it again and the editor it
+returns takes the problem; a closed document is reported (`Could not insert the problem …`, as before). Suite specs: switched away from
+once and twice (`fetchAndInsert.test.ts`), through the pick command (`pickProblem.test.ts`, whose spec of the old behaviour was changed
+on purpose, under the decision) and a file closed meanwhile; dropping the `textDocuments` check fails the three closed-file specs.
+README (Quick Start step 6, Troubleshooting) says so. From the review: a closed file on disk can stay in `textDocuments`, so a tab must
+show the document too (`hasTab`) — without it the file was opened again (spec "a file on disk closed …"); specs for the focus in another
+group (shown again in its own group) and for `cursor` on a file shown again; `npm run test:ext:floor` passes (2026-11-30)
 
 ### [ ] P2-42 · An editor that cannot hold the problem: a read-only file takes the insert, an output panel drops it `S`
 **Why:** [executed 2026-11-29] A file whose mode is 0o444, opened in VS Code 1.74.0 and 1.148.0: `TextEditor.edit` resolves `true` and
@@ -4168,7 +4222,7 @@ Since P1-3 one such spec is there, for a search typed with a difficulty prefix: 
 (`src/test/suite/pickProblem.test.ts`), on 1.148.0 and 1.74.0. Left for this item: the same for a search without the prefix, whose rows
 VS Code filters itself, and P0-9a's "Not verified".
 
-### [ ] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
+### [x] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** a wording that claims nothing: "Try again later." for both messages; specs and README Troubleshooting follow.
 **Why:** Found while doing P0-4d. Two messages in `src/leetcodeApi.ts` still say "This is usually temporary" without a capture
 to back it: "LeetCode refused the request … and returned no data" when the 4xx carries a JSON body without GraphQL `errors`
@@ -4179,6 +4233,10 @@ with an error page rests on that single capture, and a block page from LeetCode'
 advice starts with "Try again later", so it is safe either way.
 **Done when:** a human decides for each message — a capture that shows the answer goes away by waiting (the loop is offline:
 needs human), or a wording that claims nothing (e.g. "Try again later."); specs and README Troubleshooting follow.
+**Done:** this commit — `src/leetcodeApi.ts`'s two messages end with `Try again later.` (`TRY_LATER`, was "This is usually temporary —
+wait a minute, then try again."): the 4xx with a JSON body and no GraphQL `errors`, and `responseData`'s 2xx without data. The three specs
+that stated the old wording in `leetcodeApi.test.ts` were changed on purpose, under the decision; README's Troubleshooting row names
+`Try again later.` (2026-11-30)
 
 ### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave it: the rejection stays `network`, kept as `cause`; the spec says so. Closes with that sentence.
@@ -5671,13 +5729,20 @@ exist only on Python 3.9 and 3.10 or later. **Needs a human:** LeetCode's prelud
 **Done when:** the prelude follows the source, cited in a comment; `sortedcontainers` put in when it is installed (a guarded import, no runtime dependency of
 the extension) and, when it is not, a `NameError` for one of its names says so in the report; specs pin both.
 
-### [ ] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
+### [x] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
 **Decision (human, 2026-11-30):** refuse: with no LeetCode docstring in the file, Run Examples says that no LeetCode problem was found in the file, and never falls back on the last fetched problem.
 **Why:** Found by P1-11e's review. The command finds the problem as the link commands do: the `URL:` line of the file's docstring, else the problem the crawler
 last resolved with. For a link that is harmless; for Run Examples, a Python file without the header (`leetcode.showHeader` off, or a file written by hand) is run
 against the examples of whatever problem was fetched last — an unrelated solution then fails every example, or raises (`TypeError` on its parameters). The first
 line of the Output channel names the slug, so it can be told, but nothing stops it. **Needs a human:** keep the fallback, drop it (a message instead), or ask.
 **Done when:** decided; the behaviour and a suite spec follow the decision (`src/test/suite/runExamples.test.ts`, "the problem: …").
+**Done:** this commit — as the human decided: `runExamples` takes the slug of the file's `URL:` line alone; `ExamplesCrawler` is `fetchExamples` alone.
+A file without it: `No LeetCode problem found in the active file: it does not start with a problem's docstring whose URL line names a LeetCode problem.
+Fetch the problem into the file first.` — the text of Debug Examples (P1-12a), which took the decision first. Specs changed on purpose: "no problem named by the
+file" now runs with and without a problem fetched before (both refused, LeetCode not asked); "the problem: the file's URL line alone, whatever was fetched
+last" asks `two-sum` alone. [executed] The fallback put back → that spec red, restored (`git diff --no-index`, empty). README (the bullet, the Troubleshooting
+row), `readme.test.ts`'s piece, CHANGELOG's unreleased "Added" entry and CLAUDE.md follow. `npm run check` exit 0 (1631/1631); `npm run test:ext` on
+1.148.0: 201 passing, exit 0. Show Hints and the link commands keep their fallback (not part of the decision). (2026-11-30)
 
 ### [x] P2-99 · Run Examples does not give a solution LeetCode's prelude of imports (`deque`, `defaultdict`, `heapq`…) `S`
 **Decision (human, 2026-11-30):** pre-import like LeetCode: the runner puts LeetCode's usual names (collections' `deque`, `defaultdict`, `Counter`, `OrderedDict`; `heapq`, `bisect`, `math`, `itertools`, `functools`, `string`, `re`, and the like) in the solution's namespace before it runs, so a solution that passes on LeetCode runs here. Build it with P1-11e or right after.
@@ -5880,7 +5945,7 @@ Premium problem on its day as the challenge.
 **Done when:** a human captures the answer to the crawler's query (needs human); a spec in `src/test/unit/daily.test.ts` uses it byte for
 byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
 
-### [ ] P2-32 · Nothing pins that the daily lookup is not cached `S`
+### [x] P2-32 · Nothing pins that the daily lookup is not cached `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
 **Why:** Review of P1-2. `fetchDailyProblem` (`src/leetcodeCrawler.ts`) asks LeetCode which problem today's challenge is on every run; only
 the problem itself comes from `fetchProblem`'s 5-minute cache. That is deliberate — the challenge changes at midnight, and the lookup is
@@ -5888,6 +5953,9 @@ one small request — but no spec says so: a cache added to the lookup later wou
 yesterday's problem.
 **Done when:** a spec in `src/test/unit/daily.test.ts` runs the fetch twice on one crawler and requires three requests (two lookups, one
 problem), or a human decides the lookup is cached after all and a spec states that instead.
+**Done:** this commit — two specs in `src/test/unit/daily.test.ts`: two runs on one crawler send the lookup, the problem, the lookup again
+(the problem from its cache entry), and a run after the challenge changed fetches the new one. A lookup memoized on the crawler fails both
+(mutation run once); no code changed (2026-11-30)
 
 ### [ ] P2-33 · A file that exists but is empty is opened empty, not filled `S`
 **Why:** Found while doing P1-9b. `createProblemFile` (`src/problemFile.ts`) treats whatever is at the problem's path alike: it is
@@ -5976,7 +6044,7 @@ function that returns a boolean — is missing by name from the `new LeetCodeCra
 **Notes:** `listStore` is a store, not a reader: it is not one the spec asks for. After the integration of P1-10b's round the literal
 names three.
 
-### [ ] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
+### [x] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).
 **Why:** Review of P1-10c. `hasLeetCodeShape` (`src/leetcodeCrawler.ts`) asks of `title` that it be a string, and `formatProblemContent`
 writes it as the header's first line: an empty one makes that line blank, in every docstring and every problem file. `docstringUrl`
@@ -5984,6 +6052,10 @@ ends the header at its first blank line, so such a document gives no URL, and th
 last instead. No problem of LeetCode's is known to have no title, and nothing was run against LeetCode.
 **Done when:** a human decides — refuse such an answer as `blocked`, or write the header without a title line — and a spec in
 `src/test/unit/text/python.test.ts` states it; `npm run check` exits 0.
+**Done:** this commit — `textLines` (`src/text/python.ts`) writes no title line when the title is empty or blank (`hasTitleLine`), and
+`problemComments` looks for the number line one line higher for such a problem, so a fetch again still finds the comments it wrote;
+`docstringUrl` reads the URL of that header. Two specs in `python.test.ts`; the mutations "always a title line" and "number line where
+the title is" each fail the first (2026-11-30)
 
 ### [ ] P2-52 · On the floor, the registered `leetcode.newProblemFile` once returned at once, where its list should have waited `S`
 **Why:** The gate of P1-10c (2026-11-30): three runs of `npm run test:ext:floor` while it was built gave 59 passing; then, after edits to a

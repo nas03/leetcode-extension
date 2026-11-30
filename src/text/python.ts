@@ -84,6 +84,11 @@ function docstringText(text: string): string {
   return text.replace(/"+/g, quotes => `${quotes.slice(0, 2)}${quotes.slice(2).replace(/"/g, '\\"')}`);
 }
 
+/** Whether the header of `problem` opens with its title: not when LeetCode's title is empty or blank (BACKLOG P2-51). */
+function hasTitleLine(problem: LeetCodeProblem): boolean {
+  return problem.title.trim() !== '';
+}
+
 /**
  * The lines of the header and of the description, as LeetCode wrote them: what every comment syntax writes between its
  * comments (`commentLines`).
@@ -91,7 +96,11 @@ function docstringText(text: string): string {
 function textLines(problem: LeetCodeProblem): string[] {
   const lines: string[] = [];
   if (problem.showHeader) {
-    lines.push(problem.title, `LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`);
+    // A title LeetCode sends empty (or blank) gets no line: a blank one would end the header there (BACKLOG P2-51)
+    if (hasTitleLine(problem)) {
+      lines.push(problem.title);
+    }
+    lines.push(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`);
     if (problem.topics.length > 0) {
       lines.push(`Topics: ${problem.topics.join(', ')}`);
     }
@@ -152,7 +161,7 @@ function commentLines(problem: LeetCodeProblem, language: ProblemLanguage): stri
 /**
  * Format a problem as the extension inserts it: its header and description in the comment syntax of the problem's language
  * (`commentLines`; BACKLOG P1-1b) — for Python3 a raw docstring (`r"""…"""`), as every problem was written until P1-1 —,
- * a blank line, and the starter code as LeetCode sent it. The header is the title; the number and difficulty; the topics, as
+ * a blank line, and the starter code as LeetCode sent it. The header is the title — no line for an empty or blank one —; the number and difficulty; the topics, as
  * LeetCode files them, on one line, left out for a problem LeetCode files under none; and the URL on LeetCode — unless the
  * problem was fetched with the setting `leetcode.showHeader` off (`showHeader`): then the comments hold the description alone.
  *
@@ -230,7 +239,8 @@ export function problemComments(problem: LeetCodeProblem, lines: readonly string
   const opens = kind === 'docstring' ? lines[start] === 'r"""' : kind === 'block' ? lines[start] === comments.open : lines[start].startsWith(comments.prefix);
   // The number line: under the title, which is the line the comments open with for a line comment and the one after for the others
   const lead = kind === 'line' ? `${comments.prefix} ` : '';
-  const numberLine = lines[start + (kind === 'line' ? 1 : 2)];
+  // A problem whose title is empty has no title line (`hasTitleLine`): its number line opens the header
+  const numberLine = lines[start + (kind === 'line' ? 1 : 2) - (hasTitleLine(problem) ? 0 : 1)];
   const number = opens && numberLine?.startsWith(lead) ? NUMBER_LINE.exec(numberLine.slice(lead.length)) : null;
   if (number === null || Number(number[1]) !== problem.problemNumber) {
     return undefined;

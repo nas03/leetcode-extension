@@ -101,6 +101,45 @@ describe('fetchDailyProblem', () => {
     expect(picked).toBe(daily);
   });
 
+  // BACKLOG P2-32 (decided by a human, 2026-11-30): the lookup is not cached. The challenge changes at midnight, and a lookup kept
+  // past it would insert yesterday's problem; only the problem itself comes from `fetchProblem`'s cache
+  it('asks which problem today\'s challenge is on every run: two runs on one crawler are two lookups and one fetch of the problem', async () => {
+    const requests: Request[] = [];
+    const crawler = new LeetCodeCrawler({ transport: leetCode(requests) });
+
+    const first = await crawler.fetchDailyProblem();
+    const second = await crawler.fetchDailyProblem();
+
+    // The lookup, the problem, the lookup again — and the problem from its cache entry
+    expect(requests.map(request => request.variables)).toEqual([{}, { titleSlug: 'pascals-triangle' }, {}]);
+    expect(requests[2].query).toContain('activeDailyCodingChallengeQuestion');
+    expect(second).toBe(first);
+  });
+
+  it('a run after the challenge changed fetches the new challenge, not the one looked up before', async () => {
+    const requests: Request[] = [];
+    // The first lookup answers Pascal's Triangle, every later one Two Sum: the challenge of the next day
+    let lookups = 0;
+    const crawler = new LeetCodeCrawler({
+      transport: async (query, variables) => {
+        requests.push({ query, variables });
+        if (query.includes('activeDailyCodingChallengeQuestion')) {
+          lookups += 1;
+          return graphqlResponse(lookups === 1 ? dailyChallenge() : dailyChallenge('1', 'Two Sum', 'two-sum')).data;
+        }
+        return graphqlResponse({ question: { ...twoSumQuestion, ...(variables.titleSlug === 'two-sum'
+          ? { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' }
+          : dailyChallenge().activeDailyCodingChallengeQuestion.question) } }).data;
+      },
+    });
+
+    const yesterday = await crawler.fetchDailyProblem();
+    const today = await crawler.fetchDailyProblem();
+
+    expect([yesterday.problemNumber, today.problemNumber]).toEqual([118, 1]);
+    expect(requests.map(request => request.variables)).toEqual([{}, { titleSlug: 'pascals-triangle' }, {}, { titleSlug: 'two-sum' }]);
+  });
+
   // BACKLOG P1-1c. The language today's challenge is fetched in is handed on to the fetch of the problem
   it('fetches today\'s challenge in the language given (captured SQL problem 175, asked for in MySQL)', async () => {
     const requests: Request[] = [];

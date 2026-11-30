@@ -110,7 +110,9 @@ add the line for your platform (only the Mac line was measured):
    - Within one difficulty: start with `e:`, `m:` or `h:` — `h:` alone, `h: 4`, `e: sum`
 5. **Select** from the list
 6. **Done!** The problem is inserted at the top of the file that was active when you ran the command — or, with
-   `leetcode.insertPosition` set to `cursor`, where the cursor is (see [Settings](#settings))
+   `leetcode.insertPosition` set to `cursor`, where the cursor is (see [Settings](#settings)). If you switched to another
+   file while LeetCode answered, the file you ran the command in is shown again and takes the problem; one you closed
+   meanwhile is not opened again, and that is reported
 
 **Run it again for the same problem** and the description is replaced, not put in twice: the code under it stays as it is,
 and the starter code is not written again. The description is known by the header it starts with (`leetcode.showHeader`), which
@@ -123,6 +125,7 @@ the cursor is in it or above it; below it, the problem goes in where the cursor 
 | Input | Results |
 |-------|---------|
 | `841` | Problem 0841 |
+| `0841` | Problem 0841 too: leading zeros, as the list writes a number, are dropped. Zeros alone match nothing |
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
 | `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
 | `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |
@@ -148,14 +151,14 @@ line of a problem contains the prefix. The row of a failed search is one too (se
 
 Every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star at the right of its row.
 Click it to keep the problem as a favourite — the star fills — and click it again to drop it. The favourites are kept from one
-VS Code session to the next, for every workspace.
+VS Code session to the next, for every workspace, and with Settings Sync on they follow you to your other machines.
 
 - **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
   without asking LeetCode. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
   you type.
-- **In a search**, the favourites among the problems found come first, each part lowest number first. The search still lists
-  at most 10 problems: a favourite that is not among them is not added. The row you starred stays where it is until the next
-  search.
+- **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
+  most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
+  other problems with lower numbers match. The row you starred stays where it is until the next search.
 
 ### Daily Challenge
 
@@ -239,8 +242,8 @@ of the traceback, and the next example runs. A file with unsaved changes is save
 - **Not run:** the examples of a design problem (a class LeetCode's calls make, such as `LRUCache`), of a problem whose
   types the extension cannot build, and of a problem whose description does not state one output per example: a message
   says which.
-- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, as for the link commands;
-  when the file names none, the problem fetched last since VS Code loaded the extension.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without
+  it is refused, even when a problem was fetched before.
 - **The names LeetCode gives a solution** are given here too, without an import: `List`, `Optional` and the rest of
   `typing`; `deque`, `defaultdict`, `Counter`, `OrderedDict` and the rest of `collections`; the functions of `heapq`,
   `bisect`, `math` (`inf`, `gcd`, `sqrt`…), `itertools` and `functools` (`lru_cache`, `reduce`…), but never in the place of a
@@ -591,13 +594,13 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode did not answer in time` | LeetCode took too long to answer: longer than `leetcode.requestTimeoutSeconds` (15 seconds by default), or the connection timed out first | Try again; on a slow connection, raise `leetcode.requestTimeoutSeconds` |
 | `The problem list could not be downloaded in time` | The list of all problems, about 42 pages that a search fetches once a day and `LeetCode: Refresh Problem List` fetches again, took longer than 2 minutes in all, its retries included. No list was kept: the list kept before stays | Try again |
 | `The download of the problem list was cancelled` | Never shown: Cancel on the progress notification of `LeetCode: Refresh Problem List` stops the download without a message. Nothing of it is kept, and the list kept before stays | Nothing to fix |
-| `LeetCode refused the request` … `This is usually temporary`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
+| `LeetCode refused the request` … `Try again later.`, `LeetCode did not return data`, `LeetCode did not return the problem list`, `LeetCode did not return today's daily challenge` or `LeetCode had a server error` | LeetCode blocked the request, is unavailable, or answered without the problem list (none, or none counted) | Try again in a few minutes |
 | `LeetCode refused the request` … `the extension may need an update` | LeetCode's website answered with an error page, or nothing, instead of its API | Try again later; if it keeps happening, update the extension |
 | `LeetCode answered the request` | LeetCode's answer could not be read | Try again |
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
-| `Could not insert the problem` | The file that was active when you ran the command did not take it: another file was shown in its group or it was closed while LeetCode answered, or the file changed at that moment | Nothing was inserted. Open that file and run the command again |
+| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment. A file that is still open is shown again and takes the problem, even when another file was shown in front of it meanwhile | Nothing was inserted. Open that file and run the command again |
 | `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
@@ -608,7 +611,7 @@ failed search left the list empty, as if nothing matched:
 | `Run Examples needs a Python file open in the editor` | `LeetCode: Run Examples` found no active editor | Open the Python file of your solution and run the command again |
 | `Run Examples runs Python alone` | `LeetCode: Run Examples` was run on a file that is not Python | Open the Python file of your solution |
 | `Run Examples runs a file on disk` | `LeetCode: Run Examples` was run on a file never saved, one of a remote or virtual workspace, or one whose save failed | Save the file to a folder on this machine |
-| `No problem found to run the examples of` | `LeetCode: Run Examples` found no problem: the file does not start with the docstring of a problem with its `URL:` line, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch the problem into the file first |
+| `No LeetCode problem found in the active file`, from `LeetCode: Run Examples` | `LeetCode: Run Examples` was run on a file that does not start with the docstring of a problem with its `URL:` line; the problem fetched last is not used in its place. Nothing was asked of LeetCode | Fetch the problem into the file first |
 | `The examples of` `"…"` `cannot be run` | `LeetCode: Run Examples` cannot run this problem's examples; the message says why: a design problem, a description of its method the extension does not read, a type it cannot build, no example, examples that do not give every parameter a value, a value it cannot read or not of its type, or not one output per example | Run the examples on LeetCode |
 | `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the examples of` `"…"` `has an unexpected shape`, `is a LeetCode Premium problem` or another of LeetCode's messages above, from `LeetCode: Run Examples` | The examples could not be fetched: LeetCode has no problem by the name of the file's `URL:` line (written by hand, or the problem was renamed), LeetCode's API changed, the problem is for subscribers alone, or the request failed. `Error: ` and another message: the script could not be written or Python not started | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch it again by its title into the file. Otherwise update the extension, or report the message |
 | `Python could not be started`, in the Output channel | `LeetCode: Run Examples` could not start the interpreter the message names | Install Python 3, or set `python.defaultInterpreterPath` to one |

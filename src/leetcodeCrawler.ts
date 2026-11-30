@@ -157,9 +157,11 @@ function hasLeetCodeShape(question: unknown): boolean {
 }
 
 /**
- * The problem list query, as `fetchProblemList` sends it — with no filters, for a page of the whole list. It asks for the fields the
- * extension reads — `questionFrontendId` and `isPaidOnly` under the names the extension gives them — and for more that it has always
- * asked for; an excerpt of a captured answer is in `src/test/unit/leetcodeCrawler.network.test.ts`.
+ * The problem list query, as `fetchProblemList` sends it — with no filters, for a page of the whole list. It asks for what the extension
+ * reads alone (BACKLOG P2-45): `total`, and of each entry the five fields `isListEntry` reads — `questionFrontendId` and `isPaidOnly`
+ * under the names the extension gives them. Every one of them, under the same alias, is asked by the query LeetCode answered in the
+ * capture, which asked for more (`acRate`, `freqBar`, `isFavor`, `status`, `topicTags`, `hasSolution`, `hasVideoSolution`); an excerpt
+ * of that answer is in `src/test/unit/leetcodeCrawler.network.test.ts`.
  */
 const PROBLEM_LIST_QUERY = `
   query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
@@ -171,22 +173,11 @@ const PROBLEM_LIST_QUERY = `
     ) {
       total: totalNum
       questions: data {
-        acRate
         difficulty
-        freqBar
         frontendQuestionId: questionFrontendId
-        isFavor
         paidOnly: isPaidOnly
-        status
         title
         titleSlug
-        topicTags {
-          name
-          id
-          slug
-        }
-        hasSolution
-        hasVideoSolution
       }
     }
   }
@@ -720,16 +711,17 @@ export class LeetCodeCrawler {
    * Every form is answered from the problem list that `fetchProblemList` keeps for a day (BACKLOG P0-10c), searched in memory
    * by `searchProblemList` (`src/search/local.ts`; P0-10d, P0-10e): at most `limit` problems, lowest number first, each with its
    * `paidOnly` — for a number, those whose id starts with it; for a title, those whose title contains the text, whatever the case.
-   * So a search makes no request of its own and keeps no results: another one runs over the same list. When the list cannot be
-   * fetched, the search rejects with that LeetCodeError.
+   * So a search makes no request of its own and keeps no results: another one runs over the same list. The matches whose slug is
+   * among `first` (the favourites, BACKLOG P2-120) come first, before the limit. When the list cannot be fetched, the search
+   * rejects with that LeetCodeError.
    * @throws LeetCodeError For every failure (network, timeout, rate-limited, blocked, graphql): a failed
    *   search rejects instead of resolving without matches, and nothing is kept — with the error of the list that
    *   could not be fetched
    */
-  async searchProblems(query: string, limit: number = 10): Promise<ListedProblem[]> {
+  async searchProblems(query: string, limit: number = 10, first?: ReadonlySet<string>): Promise<ListedProblem[]> {
     // The list through `fetchProblemList()`, whose entries are copies: `searchProblemList` hands out the entries it is given,
     // and what a caller changes must not reach a list kept for a day
-    return searchProblemList(await this.fetchProblemList(), query, limit);
+    return searchProblemList(await this.fetchProblemList(), query, limit, first);
   }
 
   /**

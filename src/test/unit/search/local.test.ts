@@ -105,6 +105,18 @@ describe('searchProblemList', () => {
     expect(ids('Sum')).toEqual(['1', '15', '16', '18', '303', '304', 'LCP 07', 'LCP 42']);
   });
 
+  // BACKLOG P2-43. The rows pad an id to four digits ("0841. Keys and Rooms"); typed back so, it finds its problem
+  it('a number typed with leading zeros finds what the number does; zeros alone match nothing', () => {
+    expect(ids('0841')).toEqual(['841']);
+    expect(ids('0008')).toEqual(['8', '80', '85', '86', '800', '841']);
+    expect(ids('0015. 3Sum')).toEqual(['15']);
+    // A run of zeros is one "0", which no id starts with: not every id
+    expect(ids('0')).toEqual([]);
+    expect(ids('0000')).toEqual([]);
+    // ... and "0. title" falls back to the title matches, as any number that matches nothing does
+    expect(ids('0000. Keys')).toEqual(['841']);
+  });
+
   it('a query that is empty or whitespace matches nothing', () => {
     expect(ids('')).toEqual([]);
     expect(ids('   ')).toEqual([]);
@@ -126,6 +138,33 @@ describe('searchProblemList', () => {
     expect(list.map(problem => problem.questionId)).toEqual([
       '80', '1', 'LCP 42', '841', '86', '800', '15', '85', '28', '18', '8', 'LCP 07', '16', '304', '303',
     ]);
+  });
+});
+
+// BACKLOG P2-120 (the human's decision): a favourite that matches is listed first even when it is outside the search's 10 rows
+describe('searchProblemList, with the favourites first', () => {
+  /** Twelve problems whose title holds "Sum", numbered 1 to 12, in no order of their own. */
+  const sums: ListedProblem[] = [7, 12, 3, 1, 11, 5, 9, 2, 10, 4, 8, 6].map(n => problem(String(n), `Sum ${n}`));
+  const slugs = (...numbers: number[]): Set<string> => new Set(numbers.map(n => sums.find(p => p.questionId === String(n))?.titleSlug ?? ''));
+  const listed = (query: string, first: ReadonlySet<string>, limit = 10): string[] => searchProblemList(sums, query, limit, first).map(p => p.questionId);
+
+  it('lists a favourite past the tenth match first, before the limit, and the others lowest number first', () => {
+    expect(listed('sum', slugs(12))).toEqual(['12', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+  });
+
+  it('lists the favourites among themselves lowest number first, whatever order they come in', () => {
+    expect(listed('sum', slugs(12, 11, 5))).toEqual(['5', '11', '12', '1', '2', '3', '4', '6', '7', '8']);
+  });
+
+  it('adds no favourite that does not match, and changes nothing without favourites', () => {
+    expect(listed('sum 1', slugs(5))).toEqual(['1', '10', '11', '12']);
+    expect(listed('sum', new Set())).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    expect(searchProblemList(sums, 'sum', 10).map(p => p.questionId)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+  });
+
+  it('keeps to the limit with the favourites, and to a number alone', () => {
+    expect(listed('sum', slugs(12, 11), 1)).toEqual(['11']);
+    expect(listed('1', slugs(12))).toEqual(['12', '1', '10', '11']);
   });
 });
 

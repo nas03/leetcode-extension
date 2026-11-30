@@ -283,7 +283,9 @@ function searchExamples(): Map<string, string> {
 /** For each input of "Search Examples", the problems the search lists first — the numbers its row names. */
 const FIRST_LISTED: [input: string, first: string[]][] = [
   ['841', ['0841']],
-  ['84', ['0084', '0840', '0841', '0842']],
+  // Typed with the zeros the list pads it with (BACKLOG P2-43)
+  ['0841', ['0841']],
+  ['84',['0084', '0840', '0841', '0842']],
   ['Two Sum', ['0001', '0167']],
   ['sum', ['0001', '0015', '0016', '0018']],
   ['841. Keys', ['0841']],
@@ -507,7 +509,7 @@ describe('README.md', () => {
     expect(summary).toMatch(/examples are not run/);
     const rows = table('| The message contains').filter((row) => row.includes(title));
     for (const piece of ['Run Examples needs a Python file open in the editor', 'Run Examples runs Python alone', 'Run Examples runs a file on disk',
-      'No problem found to run the examples of', 'The examples of', 'Error: ']) {
+      'No LeetCode problem found in the active file', 'The examples of', 'Error: ']) {
       expect(rows.some((row) => row.includes(`\`${piece}\``)), `a row for a message containing "${piece}"`).toBe(true);
     }
     const errorRow = rows.find((row) => row.includes('`Error: `')) ?? '';

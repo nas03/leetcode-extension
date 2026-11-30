@@ -162,7 +162,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
-const TEMPORARY = 'This is usually temporary — wait a minute, then try again.';
+// Advice that claims nothing about the cause: no capture shows that these answers go away by waiting (BACKLOG P2-8)
+const TRY_LATER = 'Try again later.';
 const UPDATE_HINT = 'Try again later; if it keeps happening, the extension may need an update.';
 
 /**
@@ -191,7 +192,7 @@ export function responseData<T extends object>(body: unknown): T {
 		throw error;
 	}
 	if (!isRecord(body) || !isRecord(body.data)) {
-		throw new LeetCodeError('blocked', `LeetCode did not return data, but an error page or an empty body. ${TEMPORARY}`);
+		throw new LeetCodeError('blocked', `LeetCode did not return data, but an error page or an empty body. ${TRY_LATER}`);
 	}
 	return body.data as T;
 }
@@ -229,8 +230,8 @@ function classifyRejection(error: unknown): LeetCodeError {
 		// A server error is an outage, not an answer about the query — whatever its body says
 		const outage = status !== undefined && status >= 500;
 		// A page or an empty body is not an answer from LeetCode's API: the captured 499 page is what its
-		// website sends for a request it does not accept (a malformed query), so it is not called temporary
-		const advice = isRecord(response.data) ? TEMPORARY : UPDATE_HINT;
+		// website sends for a request it does not accept (a malformed query), so it gets the hint of an update
+		const advice = isRecord(response.data) ? TRY_LATER : UPDATE_HINT;
 		return (outage ? undefined : graphqlError(response.data, status, error))
 			?? new LeetCodeError('blocked', outage
 				? `LeetCode had a server error${http}. Try again in a few minutes.`
