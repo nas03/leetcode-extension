@@ -3552,7 +3552,7 @@ names `typescript`, so none changed. Gate [executed 2026-11-30, macOS]: `npm run
 passing on VS Code 1.148.0, `npm run test:ext:floor` 199 passing on VS Code 1.74.0 (Node v16.14.2), `npm run package` 8 files.
 `npm ci`'s audit count 4 (3 moderate, 1 high) before and after. Follow-up: P2-170 (TypeScript 6/7). (2026-11-30)
 
-### [ ] P2-4 · End-to-end acceptance pass `S`
+### [x] P2-4 · End-to-end acceptance pass `S`
 **Why:** Final confirmation that the whole extension works together.
 **Done when:** an extension test exercises every contributed command through its seam with a fake transport (fetch,
 new file, daily, hints, open-in-browser, run examples on a known-good and a known-bad solution); `npm run check`,
@@ -3562,6 +3562,36 @@ new file, daily, hints, open-in-browser, run examples on a known-good and a know
 `handoff/repro/api-probe/responses/r01-details-two-sum.json` and `r02-details-btit.json` too.
 Review of P0-4c: none of the 14 captures has a list entry with a non-numeric id (`LCP …`), although `isListEntry` now checks four
 string fields on every entry of every search. Capture one and make it a fixture here — needs human (the loop is offline).
+**Done:** this commit — `src/test/suite/acceptance.test.ts` (listed in `src/test/suite/index.ts`) runs all nine contributed commands through their
+seams on ONE real `LeetCodeCrawler` whose transport answers from the captures `live-two-sum.json`, `live-hints-two-sum.json` and
+`live-examples-two-sum.json` (the later captures of the same query as `handoff/`'s r01, which the crawler now asks with `topicTags`), plus a
+one-entry problem list and a daily challenge written in the captured shapes: Fetch Problem (typed into a list, picked, inserted into a real file),
+Fetch Daily Problem, New Problem File (the file under `leetcode.workspaceFolder`, opened), Refresh Problem List, Open Problem in Browser and Copy
+Problem Link (recorders for the browser and the clipboard), Show Hints (Enter until the last hint), Run Examples with a real `python3` on a
+known-good (`passed`, 3/3) and a known-bad solution (`failed`), Debug Examples (the test VS Code has neither `ms-python.python` nor
+`ms-python.debugpy`: `no-debugger` and the message that names the extension; then with a debugger of the test's own, the runner of the file is
+handed to it). A first spec compares the commands covered with `package.json`'s. Without python3 the two Run Examples specs are skipped, but fail
+when `CI` is set. `readme.test.ts`: the features table names every command; the shortcut table has one row per keybinding, the row of its
+command, with both chords; the settings table lists exactly the contributed settings with their defaults; CHANGELOG names every command and
+setting (the whole file, so a release does not turn it red). Mutations [executed]: a changed default, a command dropped from the features table,
+two rows' chords swapped (Mac cells too), a command and a setting dropped from CHANGELOG — each failed its spec. Gate: see the commit body.
+Not done here: `r02-details-btit.json` and an `LCP` list entry (P2-171, needs human); the registered commands' wiring (P2-172). (2026-11-30)
+**Manual checklist (needs human, in a real VS Code — 1.74.0 and the newest — with the VSIX of `npm run package` installed):**
+- [ ] P2-123 · the star: in `LeetCode: Fetch Problem`'s list, every row shows a star at its right; a click stars the problem (`star-full`), keeps the
+  list open with the focus where it was, and a second click unstars it (`star-empty`); a starred problem is listed before anything is typed.
+- [ ] P2-93 · the status bar: a `LeetCode` item at the left once VS Code has started; a click runs `LeetCode: Fetch Problem`; its tooltip says so;
+  right-click on the status bar lists `LeetCode` and unticking it hides the item.
+- [ ] P2-89 · insert at the cursor: with `leetcode.insertPosition` = `cursor`, fetch with the cursor at a line's start (the problem goes above that
+  line), mid-line (below it), on a last line without a newline, with a selection and with two cursors; note where the cursor and the view end.
+- [ ] P2-84 · difficulty prefix: type `m: sum` — the rows show `Difficulty: Medium`, none is highlighted as a match, and the placeholder reads whole
+  in a narrow window.
+- [ ] P2-69 · the link commands: `LeetCode: Open Problem in Browser` opens the problem's page in the default browser; `LeetCode: Copy Problem Link`
+  puts the URL on the clipboard (paste it) and says so.
+- [ ] P2-87 · a real Run Examples: fetch Two Sum into a saved `.py` file, write a solution, run `LeetCode: Run Examples` — the Output channel
+  "LeetCode: Run Examples" lists `PASS`/`FAIL` per example and the count; break the solution and run again for a `FAIL` with what came back.
+- [ ] P1-12b · the real debugger: with the Python extension installed, a breakpoint in the solution, run `LeetCode: Debug Examples` — the session
+  starts, stops at the breakpoint, the Debug Console shows the `PASS`/`FAIL` lines; without the extension, the message offers
+  "Install Python Extension" and its button installs it.
 
 ### [x] P2-5 · Extension tests on the `engines.vscode` floor (opt-in) `M`
 **Why:** [read] `npm run test:ext` always runs the newest stable VS Code (`.vscode-test/` holds 1.148.0 on 2026-11-28), so
@@ -5977,6 +6007,20 @@ row exit 0.
 ## Inbox — lane final
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id — needs human `S`
+**Why:** Carried from P2-4's Notes. The acceptance pass (`src/test/suite/acceptance.test.ts`) runs on Two Sum alone. `handoff/`'s
+`r02-details-btit.json` (Binary Tree Inorder Traversal: a commented `TreeNode`) was not driven through it, and no capture holds a list entry
+with a non-numeric id (`LCP …`) — the loop is offline.
+**Done when:** a human captures such an entry; the acceptance pass fetches a tree problem (its `TreeNode` uncommented) and lists the `LCP`
+entry, or says what it does with it.
+
+### [ ] P2-172 · Nothing checks that each registered command runs the seam the acceptance pass covers `S`
+**Why:** Review of P2-4. The acceptance pass calls the seams (`pickAndFetchProblem`, `runExamples`, `debugExamples`, …), not the commands VS Code
+runs; whether each `register*` wires its command to that seam with the activation's crawler is checked command by command in the suites, not
+for all of them together.
+**Done when:** one suite spec runs every contributed command with `vscode.commands.executeCommand` on a path that needs no user input (no
+editor, say) and reads that each reaches its seam (the seam's own message), compared with `package.json`'s list.
 
 ### [x] P2-170 · TypeScript 6/7: a major move, and 6.1+ needs typescript-eslint's support first `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** stay on TypeScript 5 for now; `.github/dependabot.yml` ignores TypeScript major updates (its spec follows) until typescript-eslint supports 6.1+/7, when this item is taken up again. Fix the stale "move it with the floor (P2-3)" comments in `manifest.test.ts` with it.

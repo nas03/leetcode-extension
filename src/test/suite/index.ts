@@ -43,6 +43,7 @@ export function run(): Promise<void> {
     mocha.addFile(path.resolve(__dirname, 'showHints.test.js'));
     mocha.addFile(path.resolve(__dirname, 'runExamples.test.js'));
     mocha.addFile(path.resolve(__dirname, 'debugExamples.test.js'));
+    mocha.addFile(path.resolve(__dirname, 'acceptance.test.js'));
 
     return new Promise<void>((resolve, reject) => {
         mocha.run((failures) => {

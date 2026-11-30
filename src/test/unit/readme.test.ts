@@ -443,6 +443,56 @@ describe('README.md', () => {
     }
   });
 
+  // BACKLOG P2-4: the three tables a reader checks the extension against — features, shortcuts, settings — hold what package.json
+  // contributes, and the shortcut and settings tables nothing else
+  it('names every contributed command in its features table', () => {
+    const table = readme.slice(readme.indexOf('## ✨ Features'), readme.indexOf('## 🚀 Usage'));
+    expect(table.length).toBeGreaterThan(0);
+    for (const command of manifest.contributes.commands) {
+      expect(table, command.command).toContain(`${command.category}: ${command.title}`);
+    }
+  });
+
+  // The spec above finds each chord anywhere in the table; this one finds it in the row of its own command, whatever the rows' order
+  it('gives its shortcut table one row per keybinding package.json contributes: the row of its command, with its chords', () => {
+    const table = readme.slice(readme.indexOf('### Keyboard Shortcut'), readme.indexOf('### Quick Start'));
+    const rows = table.split('\n').filter((line) => line.startsWith('| `'));
+    const bindings = manifest.contributes.keybindings as { command: string; key: string; mac?: string }[];
+    expect(rows).toHaveLength(bindings.length);
+    for (const binding of bindings) {
+      const command = manifest.contributes.commands.find((contributed) => contributed.command === binding.command);
+      expect(command, binding.command).toBeDefined();
+      const row = rows.filter((line) => line.startsWith(`| \`${command?.category}: ${command?.title}\``));
+      expect(row, `the row of ${binding.command}`).toHaveLength(1);
+      expect(row[0]).toContain(`\`${notation(binding.key, false)}\``);
+      if (binding.mac) {
+        expect(row[0]).toContain(`\`${notation(binding.mac, true)}\``);
+      }
+    }
+  });
+
+  it('lists in its settings table every setting package.json contributes, with its default, and no other', () => {
+    const table = readme.slice(readme.indexOf('### Settings'), readme.indexOf('## 📸 Demo'));
+    const rows = table.split('\n').filter((line) => line.startsWith('| `leetcode.'));
+    const properties = Object.entries(manifest.contributes.configuration?.properties ?? {}) as [string, { default: unknown }][];
+    expect(properties.length).toBeGreaterThan(0);
+    // A string's default as the table shows it: in backticks, and the empty string as "(empty)"
+    const shownDefault = (value: unknown): string => (value === '' ? '*(empty)*' : `\`${String(value)}\``);
+    expect(rows.map((row) => row.split('|').slice(1, 3).map((cell) => cell.trim()))).toEqual(
+      properties.map(([name, property]) => [`\`${name}\``, shownDefault(property.default)]));
+  });
+
+  // The whole file, not [Unreleased] alone: a release moves its entries under a version of their own, and an empty [Unreleased] is right then
+  it('is matched by CHANGELOG.md: it names every contributed command and setting (BACKLOG P2-4)', () => {
+    const changelog = lines(read('CHANGELOG.md'));
+    for (const command of manifest.contributes.commands) {
+      expect(changelog, command.command).toContain(`${command.category}: ${command.title}`);
+    }
+    for (const setting of Object.keys(manifest.contributes.configuration?.properties ?? {})) {
+      expect(changelog, setting).toContain(`\`${setting}\``);
+    }
+  });
+
   // The spec above asks for the title once, anywhere in the README. Where a reader looks for a command: a row of the features table,
   // a Usage section of its own, and — for what can go wrong — the Troubleshooting table, whose summary names it and which has a row
   // for each message the command shows itself, the command named in the row. Held for this command alone: no spec asks the README
