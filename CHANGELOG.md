@@ -14,7 +14,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **Favourites**: every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star. Click it
   to keep the problem as a favourite, again to drop it. The favourites are listed before anything is typed, in the order they
   were starred, and come first among the problems a search finds, even past its first 10 matches. They are kept in VS Code's storage for the extension, from
-  one session to the next.
+  one session to the next, and Settings Sync carries them to your other machines.
 - **Command `LeetCode: Run Examples`** (`Option+Cmd+J Cmd+E` / `Ctrl+Alt+J Ctrl+E` in the editor): runs the solution in the
   active Python file on the problem's examples and writes `PASS` or `FAIL` for each — with what came back and what was
   expected —, the count, and what the solution printed, to the Output channel `LeetCode: Run Examples`. The problem is the one

@@ -8,7 +8,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { favouritesStore, globalState } from '../../extension';
-import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
+import { FAVOURITES_STORE_KEY, FavouritesStore, SyncedStore, syncFavourites } from '../../favourites';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
@@ -1256,5 +1256,15 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         const found = globalState();
         assert.ok(found, 'the extension is active');
         assert.strictEqual(favouritesStore(), found);
+    });
+
+    // BACKLOG P2-121. Settings Sync carries the key of the favourites: VS Code's `globalState` of this version offers what
+    // `syncFavourites` calls — the floor's (1.74.0) too, where `npm run test:ext:floor` runs this —, and takes the key without
+    // complaint. VS Code gives no way to read the synced keys back.
+    test('the extension\'s own globalState takes the key of the favourites for Settings Sync', () => {
+        const found = globalState();
+        assert.ok(found, 'the extension is active');
+        assert.strictEqual(typeof (found as Partial<SyncedStore>).setKeysForSync, 'function');
+        syncFavourites(found as unknown as SyncedStore);
     });
 });

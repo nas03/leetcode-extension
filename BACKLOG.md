@@ -3780,11 +3780,18 @@ the list passing no favourites → the suite spec. README's Favourites bullet an
 this record. Follow-up taken: one read of the favourites. Left: README's search sections say "lowest number first" without naming the favourites (as
 since P1-6). (2026-11-30)
 
-### [ ] P2-121 · Favourites on every machine (Settings Sync) `S`
+### [x] P2-121 · Favourites on every machine (Settings Sync) `S`
 **Decision (human, 2026-11-30):** favourites sync across machines: `context.globalState.setKeysForSync(['leetcode.favourites'])` (VS Code Settings Sync); README says so.
 **Why:** Found in the review of P1-6. The favourites are kept in `globalState`, which Settings Sync leaves out unless
 `globalState.setKeysForSync(['leetcode.favourites'])` is called in `activate`. Whether to sync them is a product decision.
 **Done when:** a human decided; if synced, `activate` calls it and a suite spec reads the key back.
+**Done:** this commit — as the human decided: `syncFavourites(store)` in `src/favourites.ts` (pure: a `SyncedStore` is what `globalState` offers) calls
+`setKeysForSync(['leetcode.favourites'])` — that key alone: the problem list kept in `globalState` stays on each machine —, and `activate` calls
+`syncFavourites(context.globalState)` after `useFavourites`. VS Code gives no way to read the synced keys back, so: a unit spec with a fake store holds the
+key, one pins the statement in `activate`, and a suite spec finds `setKeysForSync` on the activation's own `globalState` and calls it — on 1.148.0 and on the
+1.74.0 floor. [executed] Red by 2 mutants (no key; no call in `activate`), restored. README's Favourites section and CHANGELOG's unreleased entry say so.
+`npm run check` exit 0 (1639/1639); `npm run test:ext` on 1.148.0: 202 passing, 1 pending, exit 0; `npm run test:ext:floor` on 1.74.0: the same, exit 0.
+**Not verified:** a sync between two machines (needs a human signed in to Settings Sync). (2026-11-30)
 
 ### [ ] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
 **Why:** Found in the review of P1-6. The empty-input view lists the favourites as they were kept; a title LeetCode renamed or a

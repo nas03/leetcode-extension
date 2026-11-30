@@ -148,7 +148,7 @@ line of a problem contains the prefix. The row of a failed search is one too (se
 
 Every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star at the right of its row.
 Click it to keep the problem as a favourite — the star fills — and click it again to drop it. The favourites are kept from one
-VS Code session to the next, for every workspace.
+VS Code session to the next, for every workspace, and with Settings Sync on they follow you to your other machines.
 
 - **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
   without asking LeetCode. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
