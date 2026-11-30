@@ -141,6 +141,10 @@ src/runExamples.ts      runExamples(crawler, deps): the "Run Examples" command �
                         find it, `fetchExamples` → `exampleCases` → `runnerScript` in a `mkdtemp` folder of `os.tmpdir()` (removed after),
                         Python (`interpreterOf` python.defaultInterpreterPath, else python3) on it with a report file, killed at 10 s; the report
                         in the Output channel "LeetCode: Run Examples"; every effect injectable (P1-11e); runExamplesCommand + registration (P1-11f)
+src/debugExamples.ts    debugExamples(crawler, deps): the "Debug Examples" command — the same file checks, the Python extension or a message with an
+                        install button, the slug of the file's `URL:` line alone (P2-110), the runner in `<tmp>/leetcode-debug-*` (kept for a restart
+                        until the next run or deactivation: `removeDebugFolder`) → `vscode.debug.startDebugging` (P1-12a); command + registration (P1-12b)
+src/text/debugConfiguration.ts  pythonDebugger (debugpy, else python of an older Python extension) and debugConfiguration: the inline launch config (pure)
 src/leetcodeApi.ts      HTTP seam: Transport (default axios), sendWithTimeout (every request's deadline, P1-14), retryDelayMs (which failure
                         is sent again and after how long, P1-7), LeetCodeError (one `kind` per failure class),
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
@@ -207,6 +211,9 @@ Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P
 slug as Show Hints finds it → `fetchExamples(slug)` under progress → `exampleCases` (a refusal: a message) → `runnerScript(cases, fileName)` written to
 `<tmp>/leetcode-run-*/runner.py` → `<interpreter> runner.py report.txt` (cwd: the file's folder; killed at 10 s) → the report, the prints, or why Python
 did not report, in the Output channel; the folder removed (P1-11e, P1-11f).
+`LeetCode: Debug Examples` (`src/debugExamples.ts`): `debugExamplesCommand(crawler)` → `debugExamples` → the same file checks → `pythonDebugger`
+(none: the install message) → the slug of the file's `URL:` line → `fetchExamples` → `exampleCases` → `runnerScript` → `vscode.debug.startDebugging(undefined,
+debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The extension neither depends on the Python extension nor needs it to activate.
 
 ## Conventions
 

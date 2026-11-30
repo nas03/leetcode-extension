@@ -77,6 +77,11 @@
 				"command": "leetcode.runExamples",
 				"title": "Run Examples",
 				"category": "LeetCode"
+			},
+			{
+				"command": "leetcode.debugExamples",
+				"title": "Debug Examples",
+				"category": "LeetCode"
 			}
 		],
 		"keybindings": [
@@ -126,6 +131,12 @@
 				"command": "leetcode.runExamples",
 				"key": "ctrl+alt+j ctrl+e",
 				"mac": "alt+cmd+j cmd+e",
+				"when": "editorTextFocus"
+			},
+			{
+				"command": "leetcode.debugExamples",
+				"key": "ctrl+alt+j ctrl+g",
+				"mac": "alt+cmd+j cmd+g",
 				"when": "editorTextFocus"
 			}
 		],

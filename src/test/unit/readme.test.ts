@@ -60,9 +60,9 @@ function notation(chord: string, mac: boolean): string {
 // is not inserted (`src/fetchAndInsert.ts`), of a problem file that is not made (`src/problemFile.ts`), of a link
 // that is not found, opened or copied (`src/problemLink.ts`), of hints that are not shown (`src/showHints.ts`) — and of a
 // language the table names (`src/text/languages.ts`) — and of examples that are not run (`src/runExamples.ts`), with the lines of the
-// runner's report (`src/text/runnerScript.ts`).
+// runner's report (`src/text/runnerScript.ts`) — and of examples that are not debugged (`src/debugExamples.ts`).
 const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/showHints.ts', 'src/text/languages.ts',
-  'src/runExamples.ts', 'src/text/runnerScript.ts'].map(read);
+  'src/runExamples.ts', 'src/text/runnerScript.ts', 'src/debugExamples.ts'].map(read);
 
 /** The lines of the table whose first line is `header`: from it to the first line after it that is no row of a table. */
 function table(header: string): string[] {
@@ -466,6 +466,25 @@ describe('README.md', () => {
     }
     for (const piece of ['Python could not be started', 'Python was stopped after', 'Python ended by the signal', 'Python ended with exit code', 'ERROR the file']) {
       expect(table('| The message contains').some((row) => row.split('|')[1].includes(`\`${piece}\``)), `a row for "${piece}"`).toBe(true);
+    }
+  });
+
+  it('gives LeetCode: Debug Examples a features row, a Usage section and a Troubleshooting row for each message it shows itself (BACKLOG P1-12b)', () => {
+    const title = '`LeetCode: Debug Examples`';
+    expect(table('| Feature | Description |').filter((row) => row.includes(title))).toHaveLength(1);
+    const section = readme.indexOf('### Debug Examples');
+    expect(section, '"### Debug Examples" in README.md').toBeGreaterThan(-1);
+    const text = readme.slice(section, readme.indexOf('\n## ', section + 1));
+    // The two things a debugger's user would expect otherwise (P1-12a's review)
+    for (const piece of [title, 'Uncaught Exceptions', 'input()']) {
+      expect(text).toContain(piece);
+    }
+    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('Search error'));
+    expect(summary).toMatch(/examples are not run or debugged/);
+    const rows = table('| The message contains').filter((row) => row.includes(title));
+    for (const piece of ['Debug Examples needs a Python file open in the editor', 'Debug Examples debugs Python alone', 'Debug Examples debugs a file on disk',
+      'Debug Examples needs the Python extension', 'No LeetCode problem found in the active file', 'cannot be debugged', 'The debugger did not start', 'Error: ']) {
+      expect(rows.some((row) => row.includes(`\`${piece}\``)), `a row for a message containing "${piece}"`).toBe(true);
     }
   });
 
