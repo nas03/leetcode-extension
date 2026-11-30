@@ -1,9 +1,9 @@
-// What "LeetCode: Show Hints" does, without the command (BACKLOG P1-10g). The problem is found as the two commands of a link
-// find it (src/problemLink.ts): the slug in the `URL:` line of the active editor's docstring — the problem the file holds —, and
-// when the file names none, the slug of the problem the crawler last resolved with (`lastFetchedProblem()`). Its hints are asked
-// for in a request of their own (`fetchHints`), under a progress indicator, and a QuickPick reveals them one at a time. The editor,
-// the list, the progress and the messages can be replaced through `deps`, as the other commands' can, so that a test reads what
-// would have been shown.
+// The command "LeetCode: Show Hints": what it does (`showHints`, BACKLOG P1-10g) and its registration (BACKLOG P1-10h). The problem is
+// found as the two commands of a link find it (src/problemLink.ts): the slug in the `URL:` line of the active editor's docstring — the
+// problem the file holds —, and when the file names none, the slug of the problem the crawler last resolved with
+// (`lastFetchedProblem()`). Its hints are asked for in a request of their own (`fetchHints`), under a progress indicator, and a
+// QuickPick reveals them one at a time. The editor, the list, the progress and the messages can be replaced through `deps`, as the
+// other commands' can, so that a test reads what would have been shown.
 import * as vscode from 'vscode';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { HintRow, hintList, problemSlug } from './text/hints';
@@ -76,12 +76,18 @@ function toRow(row: HintRow): vscode.QuickPickItem {
   return { label: row.label, ...(row.hint === undefined ? {} : { description: `Hint ${row.hint}` }), alwaysShow: true };
 }
 
+/** A thrown value as the text of a message: an `Error` by its message, anything else as `String` prints it. */
+function causeOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * What "LeetCode: Show Hints" does with `crawler`. The problem is the one at hand (`hintsSlug`); with none, that is reported and
  * LeetCode is asked for nothing. Its hints are asked for under a progress indicator; a failed request is reported as `Error: …`,
  * and a problem LeetCode lists no hints for by a message. Else a QuickPick reveals the hints one at a time: the first when the
  * hints arrive and the next on Enter, the newest on top; Enter on the last hint, Escape and the focus leaving close the list.
- * Resolves with how many hints were revealed — none when no list opened.
+ * Resolves with how many hints were revealed — none when no list opened. It rejects when the progress indicator does
+ * (`withProgress`); a failed request it reports itself.
  */
 export async function showHints(crawler: HintsCrawler, deps: ShowHintsDeps = {}): Promise<number> {
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
@@ -99,7 +105,7 @@ export async function showHints(crawler: HintsCrawler, deps: ShowHintsDeps = {})
     try {
       return await crawler.fetchHints(slug);
     } catch (error) {
-      showErrorMessage(`Error: ${error instanceof Error ? error.message : String(error)}`);
+      showErrorMessage(`Error: ${causeOf(error)}`);
       return undefined;
     }
   });
@@ -139,4 +145,26 @@ export async function showHints(crawler: HintsCrawler, deps: ShowHintsDeps = {})
   });
   quickPick.dispose();
   return revealed;
+}
+
+/**
+ * Runs the command with `crawler`: `showHints`, with what `deps` replaces. Resolves with what the function resolves with — how
+ * many hints were revealed —, and with none when the function rejects, which it does when the progress indicator does
+ * (`withProgress`): the cause is shown as `Error: …`, for a command that rejected would tell the user nothing.
+ */
+export async function showHintsCommand(crawler: HintsCrawler, deps: ShowHintsDeps = {}): Promise<number> {
+  try {
+    return await showHints(crawler, deps);
+  } catch (error) {
+    const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
+    showErrorMessage(`Error: ${causeOf(error)}`);
+    return 0;
+  }
+}
+
+/**
+ * Registers the command. `crawler` is given so that a test can pass one that never reaches LeetCode.
+ */
+export function registerShowHints(crawler: HintsCrawler): vscode.Disposable {
+  return vscode.commands.registerCommand('leetcode.showHints', () => showHintsCommand(crawler));
 }

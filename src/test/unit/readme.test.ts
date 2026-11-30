@@ -55,9 +55,19 @@ function notation(chord: string, mac: boolean): string {
 }
 
 // The modules that raise the messages of the Troubleshooting table: LeetCode's errors, and those of a problem that
-// is not inserted (`src/fetchAndInsert.ts`), of a problem file that is not made (`src/problemFile.ts`) and of a link
-// that is not found, opened or copied (`src/problemLink.ts`) — and of a language the table names (`src/text/languages.ts`).
-const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/text/languages.ts'].map(read);
+// is not inserted (`src/fetchAndInsert.ts`), of a problem file that is not made (`src/problemFile.ts`), of a link
+// that is not found, opened or copied (`src/problemLink.ts`), of hints that are not shown (`src/showHints.ts`) — and of a
+// language the table names (`src/text/languages.ts`).
+const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/showHints.ts', 'src/text/languages.ts'].map(read);
+
+/** The lines of the table whose first line is `header`: from it to the first line after it that is no row of a table. */
+function table(header: string): string[] {
+  const start = readme.indexOf(header);
+  expect(start, `"${header}" in README.md`).toBeGreaterThan(-1);
+  const lines = readme.slice(start).split('\n');
+  const end = lines.findIndex((line, index) => index > 0 && !line.startsWith('|'));
+  return end < 0 ? lines : lines.slice(0, end);
+}
 
 // The messages the Troubleshooting table names: the backticked spans of its first column, with "…" and "(…)" (the
 // problem's title and number) removed. The other columns are written for the reader, not spelled by the code.
@@ -375,6 +385,34 @@ describe('README.md', () => {
     for (const command of manifest.contributes.commands) {
       expect(readme).toContain(`\`${command.title}\``);
     }
+  });
+
+  // The spec above asks for the title once, anywhere in the README. Where a reader looks for a command: a row of the features table,
+  // a Usage section of its own, and — for what can go wrong — the Troubleshooting table, whose summary names it and which has a row
+  // for each message the command shows itself, the command named in the row. Held for this command alone: no spec asks the README
+  // for the other commands' own messages (BACKLOG INFRA-36)
+  it('gives LeetCode: Show Hints a features row, a Usage section and a Troubleshooting row for each message it shows itself (BACKLOG P1-10h)', () => {
+    const title = '`LeetCode: Show Hints`';
+
+    expect(table('| Feature | Description |').filter((row) => row.includes(title))).toHaveLength(1);
+    const section = readme.indexOf('### Show Hints');
+    expect(section, '"### Show Hints" in README.md').toBeGreaterThan(-1);
+    expect(readme.slice(section, readme.indexOf('\n### ', section + 1))).toContain(title);
+
+    // The summary of the first block of Troubleshooting, the one with the table: what went wrong, as a reader scans for it
+    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('Search error'));
+    expect(summary).toBeDefined();
+    expect(summary).toMatch(/hints/i);
+
+    // The two messages of its own, and `Error: ` with the cause. That row names the two messages a request for hints fails with
+    // that are its own (P1-10e): of `LeetCode has no problem "…"`, the row above advises a search, and this command searches nothing
+    const rows = table('| The message contains').filter((row) => row.includes(title));
+    for (const piece of ['No problem found to show hints for', 'No hints to show', 'Error: ']) {
+      expect(rows.some((row) => row.includes(`\`${piece}\``)), `a row for a message containing "${piece}"`).toBe(true);
+    }
+    const errorRow = rows.find((row) => row.includes('`Error: `')) ?? '';
+    expect(errorRow).toContain('`LeetCode has no problem "…"`');
+    expect(errorRow).toContain("`LeetCode's answer about the hints of`");
   });
 
   it('names the oldest VS Code package.json declares support for', () => {

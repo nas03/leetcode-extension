@@ -2,15 +2,17 @@
  * BACKLOG P1-10g. What "LeetCode: Show Hints" does behind its seam, `showHints`: the problem it asks for, its messages, and the list
  * that reveals a hint at a time — on VS Code's own QuickPick, handed to the function through the seam and driven by the workbench's
  * own commands in place of the keys. Nothing here reaches LeetCode or waits for user input (CLAUDE.md, "UI seam"); the messages are
- * recorded, not shown.
+ * recorded, not shown. Of the command itself (BACKLOG P1-10h), what the Command Palette runs: its registration and `showHintsCommand`.
  */
 import * as assert from 'assert';
 import type Mocha from 'mocha';
 import * as vscode from 'vscode';
-import { HintsCrawler, showHints, ShowHintsDeps } from '../../showHints';
+import { HintsCrawler, showHints, ShowHintsDeps, showHintsCommand } from '../../showHints';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
 import { twoSumQuestion } from '../unit/fixtures';
+
+const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 
 /** Three hints as LeetCode lists them: of two rows, one and two. */
 const hints = [
@@ -420,4 +422,42 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
       assert.deepStrictEqual(lists, []);
     });
   }
+
+  // The command, as the Command Palette runs it (P1-10h). That package.json contributes it is src/test/unit/settings.test.ts's
+  test('is registered under its id, which the Command Palette runs', async () => {
+    await vscode.extensions.getExtension(EXTENSION_ID)?.activate();
+    const registered = await vscode.commands.getCommands();
+
+    assert.ok(registered.includes('leetcode.showHints'), `Command leetcode.showHints missing from ${registered.length} registered commands`);
+  });
+
+  test('it is showHints the command runs, with the deps it is given: the first hint is revealed under the progress indicator, and it resolves with how many were revealed', async () => {
+    const shown: Shown = { information: [], errors: [] };
+    const asked: Asked[] = [];
+    const progress = { on: false };
+    const { deps, lists } = onVSCode(shown, progress);
+    const state = track(showHintsCommand(await crawlerRememberingTwoSum(hints, asked, progress), deps));
+    await until(() => lists.length === 1 && lists[0].placeholder !== undefined, 'the first hint is revealed');
+
+    assert.deepStrictEqual(asked, [{ slug: 'two-sum', underProgress: true }]);
+    assert.deepStrictEqual(lists[0].items, firstHint);
+    await escape();
+    await ended(state, 1);
+    assert.deepStrictEqual(shown, { information: [], errors: [] });
+  });
+
+  // The progress indicator is the one thing that makes `showHints` reject: a failed request it reports itself. A command that
+  // rejects tells the user nothing, so the command reports the cause and resolves
+  test('when the progress indicator rejects, the command reports the cause, opens no list and resolves with no hint revealed', async () => {
+    const shown: Shown = { information: [], errors: [] };
+    const asked: Asked[] = [];
+    const { deps, lists } = onVSCode(shown, { on: false });
+    const crawler = await crawlerRememberingTwoSum(hints, asked, { on: false });
+
+    assert.strictEqual(await showHintsCommand(crawler, { ...deps, withProgress: async () => { throw new Error('The progress indicator is not available'); } }), 0);
+    assert.deepStrictEqual(shown, { information: [], errors: ['Error: The progress indicator is not available'] });
+    // The task never ran under it: LeetCode was asked for nothing, and no list was made
+    assert.deepStrictEqual(asked, []);
+    assert.deepStrictEqual(lists, []);
+  });
 });
