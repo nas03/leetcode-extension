@@ -32,6 +32,9 @@
 		"algorithm",
 		"competitive programming"
 	],
+	"activationEvents": [
+		"onStartupFinished"
+	],
 	"main": "./out/extension.js",
 	"contributes": {
 		"commands": [

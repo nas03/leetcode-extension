@@ -47,6 +47,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 📌 **Top of the File or at the Cursor** | A problem goes above the first line of the file by default. A setting, `leetcode.insertPosition`, has `Fetch LeetCode Problem` and `LeetCode: Fetch Daily Problem` put it where the cursor is instead (see [Settings](#settings)) |
 | 🔁 **Fetched Again, Replaced** | Run `Fetch LeetCode Problem` or `LeetCode: Fetch Daily Problem` again for a problem whose description is at the top of the file, and the description is replaced instead of put in twice. The code under it stays, and the starter code is not written again (see [Quick Start](#quick-start)) |
 | 🌐 **Other Languages** | A setting, `leetcode.language`, has `Fetch LeetCode Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write the description in the comments of another language (Java, C++, Go, Kotlin, Swift, …) above the starter code LeetCode gives for it. By default the language of the file decides (see [Settings](#settings)) |
+| 🖱️ **One Click in the Status Bar** | A `LeetCode` item at the left of the status bar runs `Fetch LeetCode Problem`. It is there once VS Code has started: the extension activates at start-up for it. Right-click the status bar to hide it |
 | 💡 **Hints, One at a Time** | `LeetCode: Show Hints` asks LeetCode for the hints of the problem in the active file — or of the one fetched last — and lists them one at a time, the newest on top: Enter reveals the next, and nothing reveals it before that |
 
 ## 🚀 Usage
@@ -93,7 +94,8 @@ add the line for your platform (only the Mac line was measured):
 ### Quick Start
 
 1. **Open any file** in Cursor/VS Code (preferably a `.py` file)
-2. **Press the shortcut** or open Command Palette (`Cmd+Shift+P` on Mac, `Ctrl+Shift+P` on Windows/Linux)
+2. **Click LeetCode in the status bar** (bottom left), **press the shortcut** or open Command Palette (`Cmd+Shift+P` on Mac,
+   `Ctrl+Shift+P` on Windows/Linux)
 3. **Run**: `Fetch LeetCode Problem`
 4. **Search** for a problem using any of these formats:
    - By number: `841`
@@ -392,6 +394,7 @@ leetcode-extension/
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
 │   ├── showHints.ts            # The command "LeetCode: Show Hints": a problem's hints asked for, then revealed one at a time in a list
+│   ├── statusBar.ts            # The status-bar item "LeetCode", which runs "Fetch LeetCode Problem"
 │   ├── problemLink.ts          # The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link": a problem's link read from the active file, else from the last fetch
 │   ├── problemFile.ts          # The name of a problem's own file — its number, its slug and the extension of its language — and its folder; opens the file or creates it
 │   ├── problemFileDisk.ts      # The file system behind problemFile.ts

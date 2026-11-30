@@ -316,3 +316,25 @@ describe('the command LeetCode: Show Hints', () => {
     ]);
   });
 });
+
+// BACKLOG P1-8b. The status-bar item that runs Fetch LeetCode Problem. Its text, tooltip and command are read from the item
+// itself inside VS Code (src/test/suite/extension.test.ts), as src/statusBar.ts imports `vscode`. What a unit spec can hold is
+// that `activate` makes it and hands it to the extension's subscriptions, so that it is disposed with the extension — a
+// deactivation no suite spec can bring about. Matched as statements, so that a commented-out line cannot stand in for them
+describe('the status-bar item', () => {
+  it('is made in activate, kept for the suite and disposed with the extension', () => {
+    const source = read('src/extension.ts');
+
+    expect(source).toMatch(/^ {4}const fetchItem = createFetchStatusBarItem\(\);$/m);
+    expect(source).toMatch(/^ {4}statusBarItemOf = fetchItem;$/m);
+    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(fetchItem\);$/m);
+  });
+
+  it('runs the command package.json contributes as Fetch LeetCode Problem', () => {
+    const command = manifest.contributes.commands.find(entry => entry.title === 'Fetch LeetCode Problem')?.command;
+
+    expect(command).toBe('leetcode.fetchProblem');
+    expect(read('src/statusBar.ts')).toMatch(new RegExp(`^export const STATUS_BAR_COMMAND = '${command}';$`, 'm'));
+    expect(read('src/statusBar.ts')).toMatch(/^ {2}item\.command = STATUS_BAR_COMMAND;$/m);
+  });
+});

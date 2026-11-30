@@ -73,10 +73,13 @@ describe('package.json', () => {
         expect(installedRunner.type, 'an ES module cannot be require()d on the floor').not.toBe('module');
     });
 
-    it('declares no activation event of its own', () => {
-        // Since VS Code 1.74.0 a command under contributes.commands activates the extension that contributes it,
-        // so an onCommand: entry for it only repeats that. An empty list says the same as none.
-        expect(manifest.activationEvents ?? []).toEqual([]);
+    it('declares onStartupFinished as its one activation event, and no onCommand: entry', () => {
+        // Changed on purpose (BACKLOG P1-8b), under a human's decision of 2026-11-30: the extension activates once VS Code has
+        // started, so that its status-bar item is there before any command ran. Up to then this spec pinned the list as
+        // absent. `onStartupFinished` exists since VS Code 1.46, below the floor. Any other entry stays out: since VS Code
+        // 1.74.0 a command under contributes.commands activates the extension that contributes it, so an onCommand: entry
+        // for it only repeats that, and `*` would activate it before start-up finished.
+        expect(manifest.activationEvents).toEqual(['onStartupFinished']);
         expect(manifest.contributes.commands.map((command) => command.command)).toContain('leetcode.fetchProblem');
         // On an older VS Code than 1.74.0 the command would need the entry back.
         expect(atLeast(engineFloor(), '1.74.0'), 'engines.vscode floor').toBe(true);
