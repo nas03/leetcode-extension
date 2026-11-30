@@ -5992,7 +5992,7 @@ row exit 0.
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-170 · TypeScript 6/7: a major move, and 6.1+ needs typescript-eslint's support first `S`
+### [x] P2-170 · TypeScript 6/7: a major move, and 6.1+ needs typescript-eslint's support first `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** stay on TypeScript 5 for now; `.github/dependabot.yml` ignores TypeScript major updates (its spec follows) until typescript-eslint supports 6.1+/7, when this item is taken up again. Fix the stale "move it with the floor (P2-3)" comments in `manifest.test.ts` with it.
 **Why:** P2-3 moved `typescript` to `^5.9.3`. [executed 2026-11-30, `npm view typescript dist-tags`] `latest` is 7.0.2, while the
 installed typescript-eslint 8.74.0 declares the peer range `typescript >=4.8.4 <6.1.0` [read]: 6.0.x is inside it, 6.1+ and 7 are not.
@@ -6002,6 +6002,12 @@ Dependabot (P2-6) opens a pull request of its own for each major; one for TypeSc
 `.github/dependabot.yml` ignores `typescript`'s major updates until then; a move gets its own gate (compile, lint, both extension runs,
 the floor's `--target=node16` bundle). Until then the `^5` range stays. Also: `manifest.test.ts` comments still say "move it with the
 floor (P2-3)" — P2-3 closed with no floor move; repoint them when a floor item exists.
+**Done:** this commit — `.github/dependabot.yml` ignores `typescript`'s `version-update:semver-major` (minor and patch still come);
+`dependabot.test.ts` lists it among the pinned rules and the rule keys. `manifest.test.ts` pins `typescript` to `^5.` and the installed
+compiler below the upper bound of the installed typescript-eslint's peer range (`<6.1.0` today), so a move past 5.x changes the pin
+and the Dependabot rule together. Its two "move it with the floor (P2-3)" comments now name `engines.vscode` (P2-3 kept 1.74.0).
+Mutations [executed]: the rule without `update-types` failed two dependabot specs; the bound check fed `6.1.0` failed the new
+manifest spec. `npm run check` 1629 tests. Take this up again when typescript-eslint supports TypeScript 6.1+/7. (2026-11-30)
 
 ### [x] P2-150 · esbuild's install script runs at `npm ci`, and INFRA-32's decision named two packages `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** esbuild's postinstall runs (it puts the platform binary in place; dev-only, not in the VSIX): INFRA-32/INFRA-37's "no `allowScripts` entry; the script runs" covers it. The pins already name it; closed.

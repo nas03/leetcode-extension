@@ -371,7 +371,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   an answer as an error when an entry does not say whether the problem is Premium-only, as it already did for an entry without a title. No other change to the extension's behaviour.
 - The extension is compiled with TypeScript 5 (5.9.3, from 4.9.5), still `strict` and to CommonJS; the compiler reported nothing
   new. ESLint 10.16.0 and typescript-eslint 8.74.0 accept it unchanged. VS Code 1.74.0 stays the oldest supported version. No
-  change to the extension's behaviour.
+  change to the extension's behaviour. The compiler stays on 5.x until typescript-eslint supports 6.1 and later: a unit spec holds
+  it there, and Dependabot proposes no major version of it.
 
 ### Changed
 - Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
