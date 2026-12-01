@@ -4838,11 +4838,19 @@ P2-251 does not, so `<li><div/>one</li>` keeps its marker on a line of its own. 
 **Done when:** the inline steps take any case and the list-item step a self-closing tag, and a row in
 `src/test/unit/text/html.test.ts` states each.
 
-### [ ] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
+### [!] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
 **Why:** The review of P2-16. `NAMED_ENTITIES` in `src/text/html.ts` holds HTML 4.01's names (with `apos` and, since P2-16, six
 uppercase legacy ones); WHATWG's table has about 2,200. `&parallel;`, `&lE;` or `&NotEqual;` stay as written where a browser shows a
 character. No captured answer under `src/test/unit/responses/` has one; which names LeetCode writes is not known.
 **Done when:** the HTML5 names LeetCode is seen to use — or the whole table, as a human decides — are decoded, and a row states it.
+**Blocked:** no HTML5 name is seen in what LeetCode sent, so the first branch has nothing to add, and the second is a human's
+decision. [executed 2026-12-01] Every named reference with its semicolon in the 168 files under `handoff/` and
+`src/test/unit/responses/` (14 distinct names) is one `htmlToText` already decodes; no `\u0026`-escaped one is there. WHATWG's whole
+table is about 2,230 names — a generated table of that size is beyond an item's ~400 lines, so it would come as a data file of its
+own with its source named. Unblocked when a human writes here one of: (a) close it — nothing LeetCode sends needs it, and the loop
+adds a row that pins an HTML5 name (`&parallel;`) as written; (b) the whole WHATWG table, from `entities.json` of the HTML standard,
+as a data file; (c) a list of names to add.
+**Attempts:** 1 — the captures scanned (`out/text/html.js` over every named reference in them); nothing built.
 
 ### [x] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
 **Why:** The review of P2-19 [read]. (1) P2-19 keeps a paragraph that is the whole content of a list item on its marker's line,
