@@ -461,8 +461,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   taken: what you type there keeps going there. (A focus moved on from that file to the terminal or a QuickPick meanwhile is not
   told apart: the file shown again takes it there too.) And when the file is shown in another group meanwhile, the problem
   goes in there, and no group changes what it shows.
-- The modified side of a diff editor counts as the file being shown: shown there meanwhile — in another group, or over the file's
-  own group —, the file takes the problem there, and the diff's other side is left alone.
+- A side of a diff editor — the modified side or the original side — counts as the file being shown: shown there meanwhile — in
+  another group, or over the file's own group —, the file takes the problem there, and the diff's other side is left alone.
 - Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
   request … and returned no data` (an HTTP error with a JSON body but no GraphQL errors) and `LeetCode did not return data, but
   an error page or an empty body` now end with `Try again later.`

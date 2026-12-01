@@ -114,7 +114,7 @@ add the line for your platform (only the Mac line was measured):
 6. **Done!** The problem is inserted at the top of the file that was active when you ran the command — or, with
    `leetcode.insertPosition` set to `cursor`, where the cursor is (see [Settings](#settings)). If you switched to another
    file while LeetCode answered, the file you ran the command in takes the problem all the same. Shown in another group
-   meanwhile, it takes it there, and the focus stays where it is. Shown as the modified side of a diff editor meanwhile —
+   meanwhile, it takes it there, and the focus stays where it is. Shown as either side of a diff editor meanwhile —
    in another group or over the file's own —, it takes it there too: the problem goes into that file, and the diff's other
    side is left alone. Shown nowhere, it is shown again in front of its own group,
    over the file you switched to when that is the one in front there — and it takes the focus when that file had it, so what

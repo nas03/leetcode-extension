@@ -4314,7 +4314,7 @@ active, the file in front of the diff's own group included, where P2-185's rule 
 be made for a command run in a diff editor.
 **Notes:** needs human.
 
-### [ ] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
+### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
 original side of a diff in another group and the file's own editor hidden, the problem goes into that side [executed 2026-12-01, VS Code 1.74.0 and
 1.148.0]. The decision counts "the modified side of a diff editor"; the original side it names is the diff's — another document, never chosen —,
@@ -4330,6 +4330,18 @@ side of a diff editor; or not: the seam takes the modified side alone, with a sp
 sentence and the CHANGELOG.
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** (1) as built: the file as either side of a diff counts, since the edit lands in the file's own document. A suite spec is added beside the two of P2-186, and the README's sentence names a side of a diff editor. (2) as built: nothing changes.
+**Done:** this commit — built as decided; the seam's code is unchanged (`editorShowing` finds the editor by document, whichever side
+holds it), its comments now name the decision. (1) A suite spec beside the two of P2-186 (`src/test/suite/fetchAndInsert.test.ts`): the file
+as the original side of a diff (`vscode.diff(file, modified)`) in a second group, another file in front of the file's own group — the file takes
+the problem, the modified side and the other file get nothing, the first group still shows the other file, the diff is still in front of the
+second group and the file is shown as its side alone. [executed 2026-12-02, VS Code 1.148.0] Mutant: `editorShowing` taking no side that is a
+diff's original (a `TabInputTextDiff` whose `original` is the file) — the spec alone red, at "the first group shows the other file": the file's
+own tab was shown again over the other file. README (Quick Start 6) and CHANGELOG `[Unreleased]` name either side; CLAUDE.md (Data flow,
+Gotchas). (2) Nothing changes. Gate: `npm run check` exit 0 (2109); `npm run test:ext` exit 0, 280 passing; `npm run test:ext:floor` exit 0,
+280 passing on 1.74.0 (2026-12-02; re-run after the review's should-fixes). Review: APPROVE, no must-fix; should-fix taken — the
+stale comment of P2-186's second spec, an assert that the active editor stays the diff's modified side, a line on `diffGroupColumn`,
+CLAUDE.md's wrap. Not filed: the original side over the file's own group has no spec (decision (2): as built), and a read-only original
+side cannot be the file's document in a git diff (its original is a `git:` document).
 
 ### [ ] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
 **Why:** Found building P2-186, with a throwaway spec of the suite. With untitled documents about that `openTextDocument` made and no editor ever
