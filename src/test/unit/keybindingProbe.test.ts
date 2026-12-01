@@ -7,10 +7,15 @@ import { AddressInfo } from 'net';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { Duplex } from 'stream';
+import axios from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { noEditorMessage } from '../../fetchAndInsert';
+import { transportError } from '../../leetcodeApi';
+import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
+import { showHintsCommand } from '../../showHints';
 
-// `fetchAndInsert` takes `vscode` for what it shows. Nothing is shown here: only the text of its message is read.
+// `fetchAndInsert`, the two link commands and Show Hints take `vscode` for what they show. Nothing is shown here: only the text of
+// each message is read.
 vi.mock('vscode', () => ({ window: {}, ProgressLocation: {}, Position: class {} }));
 
 /**
@@ -23,6 +28,19 @@ vi.mock('vscode', () => ({ window: {}, ProgressLocation: {}, Position: class {} 
 interface DevTools {
   send(method: string, params?: object): Promise<unknown>;
   close(): void;
+}
+
+/** A state the first keys are pressed in without the extension: how it is reached and left, where the key is pressed, and how the
+ * probe sees that it was there. */
+interface ProbeState {
+  is: string;
+  /** Brings the state about; the terminal's waits for its element of keys, `timeout` ms at most (the probe's deadline unless given). */
+  reach(app: unknown, timeout?: number): Promise<unknown>;
+  undo?(app: unknown): Promise<unknown>;
+  focus: string;
+  leftThrough?: string;
+  at?: string;
+  atIs?: string;
 }
 
 interface Probe {
@@ -41,14 +59,20 @@ interface Probe {
   paletteLists(title: string): string;
   removeProfile(dir: string, delays?: number[]): Promise<boolean>;
   /** What the probe can see of a command, to tell that a chord ran it: an expression of the workbench page that is true while
-   * the command shows it, and what it is. With `state`: the state the command shows it in, how the probe brings it about and
-   * undoes it, and the expression that is true once it is there. */
+   * the command shows it — a function of the port of `refusingProxy` where the message names that port —, and what it is. With
+   * `state`: the state the command shows it in, how the probe brings it about and undoes it, and the expression that is true once
+   * it is there. */
   SHOWN: Record<string, {
-    seen: string;
+    seen: string | ((port: number) => string);
     what: string;
     /** For a command that shows what it does in a state the instance does not start in. */
     state?: { reach: string; ready: string; readyIs: string; undo: string };
   }>;
+  /** An expression of the workbench page that empties what VS Code announced to assistive technology: the probe runs it before it
+   * reaches a state, as a message of an earlier chord would keep `ready` false. */
+  CLEAR_ALERTS: string;
+  /** What the probe adds to the environment of the instance with the extension: the proxy that refuses every request, by the port. */
+  refusingProxy(port: number): Record<string, string>;
   /** The keys of a chord the probe presses with the extension: all of them for a command of SHOWN, the first key alone for any other. */
   pressedKeys(command: string, keys: string[][]): string[][];
   /** The key of the control "an unbound key is seen" on `platform` (`process.platform`): one VS Code binds to nothing by default. */
@@ -60,15 +84,15 @@ interface Probe {
   downloadVSCode(download: () => Promise<string>, folders?: { tmp?: string; deadline?: number }): Promise<string>;
   /** The states of an editor the first keys are pressed in without the extension: how each is reached, where the key is
    * pressed, and how the probe sees that it was there. */
-  CONTEXTS: {
-    is: string;
-    reach(app: unknown): unknown;
-    undo?(app: unknown): unknown;
-    focus: string;
-    leftThrough?: string;
-    at?: string;
-    atIs?: string;
-  }[];
+  CONTEXTS: ProbeState[];
+  /** The places of the window with the focus outside every editor, where the chords apply too: the first keys are pressed there
+   * without the extension and must be bound to nothing, as in CONTEXTS. */
+  VIEWS: ProbeState[];
+  /** The terminal, where no chord starts: the first key is pressed there without the extension to report what VS Code resolved it
+   * to, and with it to see that no chord starts. Seen by the page alone. */
+  TERMINAL: ProbeState;
+  /** The chords' first keys, each distinct key once, as the probe presses them. */
+  firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
     context: { leftThrough?: string; atIs?: string },
@@ -383,6 +407,85 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.seenIn(python, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
   });
 
+  it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
+    expect(probe.VIEWS.map(({ is }) => is)).toEqual(['the file tree of the Explorer focused', 'the Output panel focused']);
+    expect(probe.TERMINAL.is).toBe('a terminal focused');
+    const [explorer, output] = probe.VIEWS;
+    if (!explorer.at || !output.at || !probe.TERMINAL.at) {
+      throw new Error('each place is seen by the page: without that, the key is pressed anywhere');
+    }
+    for (const [place, element, seen] of [
+      [explorer, '.explorer-folders-view .monaco-list', '.explorer-folders-view'],
+      [output, '.output-view .monaco-editor', '.output-view .monaco-editor'],
+      [probe.TERMINAL, '.terminal-wrapper .xterm textarea.xterm-helper-textarea', '.terminal-wrapper .xterm'],
+    ] as const) {
+      // The key is pressed where that place keeps it — by an expression of the place's own: FOCUS_EDITOR would hand the key to a
+      // code editor, where it is free for the wrong reason —, and right after the key the page says the focus is there.
+      expect(place.focus).toContain(element);
+      expect(place.focus).toContain('focus()');
+      expect(place.at).toContain(seen);
+      expect(place.at).toContain('activeElement');
+      // Escape logged nothing and the page said no: not there, whatever the key did.
+      expect(probe.seenIn(place, { leftBy: null, at: null }).there).toBe(false);
+    }
+    // Each place is reached by the command that gives it the focus: the titles VS Code's palette lists first for them
+    // [executed 2026-12-01, macOS, VS Code 1.74.0 and 1.148.0].
+    const app = { runCommand: vi.fn(async (_title: string) => {}), inPage: vi.fn() };
+    await explorer.reach(app);
+    await output.reach(app);
+    expect(app.runCommand.mock.calls.map(([title]) => title)).toEqual(['File: Focus on Files Explorer', 'Output: Focus on Output View']);
+    // The terminal opens in a moment of its own. Its reach runs the command first, then asks the page for xterm's element of keys
+    // until it is there, and answers only then.
+    let there = false;
+    const page = { runCommand: app.runCommand, inPage: vi.fn(async () => there) };
+    let settled = false;
+    const reaching = probe.TERMINAL.reach(page).then(() => { settled = true; });
+    await new Promise<void>((done) => setTimeout(done, 350));
+    expect(app.runCommand).toHaveBeenLastCalledWith('Terminal: Focus on Terminal View');
+    expect(page.inPage).toHaveBeenCalledWith(expect.stringContaining('.terminal-wrapper .xterm textarea.xterm-helper-textarea'));
+    expect(app.runCommand.mock.invocationCallOrder[0]).toBeLessThan(page.inPage.mock.invocationCallOrder[0]);
+    expect(page.inPage.mock.calls.length).toBeGreaterThan(1);
+    expect(settled).toBe(false);
+    there = true;
+    await reaching;
+    expect(settled).toBe(true);
+    // A terminal that does not open is an error that says how long was waited — a check failed for a state "not got to" would hide
+    // the cause. The wait is the probe's deadline, 30 s, unless `reach` is given another.
+    const never = { runCommand: vi.fn(async () => {}), inPage: vi.fn(async () => false) };
+    await expect(probe.TERMINAL.reach(never, 300)).rejects.toThrow('the terminal did not open within 300 ms after "Terminal: Focus on Terminal View"');
+    expect(never.inPage.mock.calls.length).toBeGreaterThan(1);
+    vi.useFakeTimers();
+    try {
+      const outcome = probe.TERMINAL.reach(never).then(() => 'opened', (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(await outcome).toBe('the terminal did not open within 30000 ms after "Terminal: Focus on Terminal View"');
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // In the Explorer a focused list is cleared by Escape — both versions' clauses: that and the page say the key was pressed there.
+    expect(explorer.leftThrough).toBe('listFocus');
+    const left = (command: string | null, when: string | null, at = true) => ({ leftBy: { command, when, chord: false, invoked: command }, at });
+    for (const when of ['listFocus && listHasSelectionOrFocus && !inputFocus', 'listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused']) {
+      expect(probe.seenIn(explorer, left('list.clear', when))).toEqual({ there: true, said: `; Escape then left through "list.clear, when: ${when}"; the Explorer has the focus` });
+    }
+    // Escape ran another command: no list was focused. A list was, but the page says the focus is not in the Explorer: no pass.
+    expect(probe.seenIn(explorer, left('notifications.hideToasts', 'notificationToastsVisible')).there).toBe(false);
+    expect(probe.seenIn(explorer, left('list.clear', 'listFocus && listHasSelectionOrFocus && !inputFocus', false)).there).toBe(false);
+    // Escape is read from neither the Output panel nor a terminal — from a terminal it leaves no line the probe reads —: the page
+    // alone says the focus was there, and says no: no pass.
+    expect(output.leftThrough).toBeUndefined();
+    expect(probe.TERMINAL.leftThrough).toBeUndefined();
+    expect(probe.seenIn(output, { leftBy: null, at: true })).toEqual({ there: true, said: '; the editor of the Output panel has the focus' });
+    expect(probe.seenIn(output, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+    expect(probe.seenIn(probe.TERMINAL, { leftBy: null, at: true })).toEqual({ there: true, said: '; the terminal has the focus' });
+    expect(probe.seenIn(probe.TERMINAL, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+
+    // Once per distinct first key: the nine chords share one today.
+    const chord = (command: string, ...keys: string[]) => ({ command, keys: keys.map((key) => key.split('+')) });
+    expect(probe.firstKeys([chord('a', 'alt+cmd+j', 'cmd+l'), chord('b', 'alt+cmd+j', 'cmd+d'), chord('c', 'ctrl+k', 'ctrl+z')])).toEqual([['alt', 'cmd', 'j'], ['ctrl', 'k']]);
+  });
+
   it('pressedKeys: presses a chord to the end for a command the probe can see, and no further than its first key for any other', () => {
     const keys = [['alt', 'cmd', 'j'], ['cmd', 'l']];
     const three = [...keys, ['ctrl', 'y']];
@@ -391,24 +494,40 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // The daily command asks LeetCode with an editor open. Its chord is pressed to the end all the same: with none it shows
     // its message before it asks, and the probe presses the last key only once it sees that state.
     expect(probe.pressedKeys('leetcode.fetchDailyProblem', keys)).toEqual(keys);
-    // VS Code logs "Invoking command" before the command runs, and a command may ask LeetCode, open a browser or write the
-    // clipboard: pressing its chord to the end proves nothing the probe could read. Such a chord is reported as skipped.
+    // So the chords of the four commands that ask LeetCode, open a browser or write the clipboard when they have something to
+    // work on: the link commands and Show Hints report with no editor, and the refresh command in the instance that cannot
+    // reach LeetCode (BACKLOG INFRA-50).
+    for (const command of ['leetcode.openProblemInBrowser', 'leetcode.copyProblemLink', 'leetcode.showHints', 'leetcode.refreshProblemList']) {
+      expect(probe.pressedKeys(command, keys)).toEqual(keys);
+    }
+    // VS Code logs "Invoking command" before the command runs, and a command may open a browser or write the clipboard: pressing
+    // its chord to the end proves nothing the probe could read. Such a chord is reported as skipped.
     expect(probe.pressedKeys('probe.nothing', keys)).toEqual([['alt', 'cmd', 'j']]);
     // A key before the last would run nothing itself, but it completes a shorter chord that starts the same way.
     expect(probe.pressedKeys('probe.nothing', three)).toEqual([['alt', 'cmd', 'j']]);
   });
 
-  it('SHOWN: names the commands the probe can see the effect of — commands package.json contributes — and says what it sees of each', () => {
+  it('SHOWN: names the commands the probe can see the effect of — commands package.json contributes — and says what it sees of each; every chord is pressed to the end but those of two commands', () => {
     // A chord whose command is not here is never pressed to the end, and one that is no longer contributed would be waited for.
-    expect(Object.keys(probe.SHOWN)).toEqual(['leetcode.fetchProblem', 'leetcode.newProblemFile', 'leetcode.fetchDailyProblem']);
-    const { contributes } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-    for (const [command, { what }] of Object.entries(probe.SHOWN)) {
-      expect(contributes.commands.map((entry: { command: string }) => entry.command)).toContain(command);
+    expect(Object.keys(probe.SHOWN)).toEqual([
+      'leetcode.fetchProblem', 'leetcode.newProblemFile', 'leetcode.fetchDailyProblem', 'leetcode.refreshProblemList',
+      'leetcode.openProblemInBrowser', 'leetcode.copyProblemLink', 'leetcode.showHints',
+    ]);
+    const { contributes } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+      contributes: { commands: { command: string }[]; keybindings: { command: string; key: string }[] };
+    };
+    for (const [command, { what, seen }] of Object.entries(probe.SHOWN)) {
+      expect(contributes.commands.map((entry) => entry.command)).toContain(command);
       expect(what).toMatch(/\S/);
+      // An expression that is always true would let the chord pass on the log alone.
+      expect(typeof seen === 'function' ? seen(54015) : seen).toMatch(/quick-input-widget|monaco-alert/);
     }
-    // An expression that is always true would let the chord pass on the log alone.
     expect(probe.SHOWN['leetcode.fetchProblem'].seen).toContain('quick-input-widget');
     expect(probe.SHOWN['leetcode.newProblemFile'].seen).toContain('quick-input-widget');
+    // The chords still not pressed to the end (BACKLOG INFRA-50): those of the two commands that need a saved file of a problem. A chord
+    // added for another command is red here until the probe sees what that command shows, or is named with them on purpose.
+    const notJudged = contributes.keybindings.filter(({ key }) => key.includes(' ')).map(({ command }) => command).filter((command) => !(command in probe.SHOWN));
+    expect(notJudged).toEqual(['leetcode.runExamples', 'leetcode.debugExamples']);
   });
 
   /** The workbench page as the probe's expressions read it: what `querySelector` and `querySelectorAll` give, and what has the focus. */
@@ -425,12 +544,15 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   function workbench(
     { editor, focus, toasts = [], alerts = [] }: { editor: boolean; focus: 'body' | 'code editor'; toasts?: string[]; alerts?: string[] },
   ): Page {
-    const up: Record<string, string[]> = { '.notification-list-item': toasts, '.monaco-alert': alerts };
+    // Each message one element, as in the page: what the probe empties (CLEAR_ALERTS) stays empty.
+    const up: Record<string, { textContent: string }[]> = {
+      '.notification-list-item': toasts.map((textContent) => ({ textContent })),
+      '.monaco-alert': alerts.map((textContent) => ({ textContent })),
+    };
     const element = (insideCodeEditor: boolean) => ({ closest: (selector: string) => (insideCodeEditor && selector === '.monaco-editor' ? {} : null) });
     return {
       querySelector: (selector) => (editor && selector === '.editor-group-container:not(.empty)' ? {} : null),
-      querySelectorAll: (selector) =>
-        selector.split(', ').flatMap((name) => up[name] ?? []).map((text) => ({ textContent: text })),
+      querySelectorAll: (selector) => selector.split(', ').flatMap((name) => up[name] ?? []),
       activeElement: element(focus === 'code editor'),
     };
   }
@@ -439,10 +561,12 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   const read = (expression: string, page: Pick<Page, 'querySelector'>): boolean => new Function('document', `return (${expression});`)(page);
 
   it('the daily command: its chord is pressed only with no editor, no code editor focused and its message not up — and what passes the chord is that message', () => {
-    const { seen, state } = probe.SHOWN['leetcode.fetchDailyProblem'];
-    if (!state) {
+    const daily = probe.SHOWN['leetcode.fetchDailyProblem'];
+    const { state } = daily;
+    if (!state || typeof daily.seen !== 'string') {
       throw new Error('the daily command has no state in SHOWN: its chord would be pressed with the file the instance started with');
     }
+    const seen = daily.seen;
     // With the focus in a code editor of a panel, VS Code 1.148.0 gave that one to the command as the active editor, and it
     // asked LeetCode: no file open alone is not the state in which the command reports.
     expect(read(state.ready, workbench({ editor: true, focus: 'body' }))).toBe(false);
@@ -460,6 +584,105 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(read(seen, workbench({ ...noEditor, alerts: [`Error: ${noEditorMessage}`] }))).toBe(true);
     expect(read(seen, workbench(noEditor))).toBe(false);
     expect(read(seen, workbench({ ...noEditor, toasts: ['Info: Successfully fetched problem: Two Sum (Easy)'] }))).toBe(false);
+  });
+
+  /** What the link commands and Show Hints show with no editor and nothing fetched: read from the commands, with whatever else they could do made to fail. */
+  async function messagesWithNoEditor(): Promise<string[]> {
+    const shown: string[] = [];
+    const deps = { activeEditor: () => undefined, showErrorMessage: (message: string) => { shown.push(message); } };
+    const fetchedNothing = { lastFetchedProblem: () => undefined };
+    const notDone = (what: string) => (): never => { throw new Error(what); };
+    await openProblemInBrowser(fetchedNothing, { ...deps, openExternal: notDone('a browser was opened') });
+    await copyProblemLink(fetchedNothing, { ...deps, writeText: notDone('the clipboard was written') });
+    await showHintsCommand({ ...fetchedNothing, fetchHints: notDone('LeetCode was asked') }, deps);
+    return shown;
+  }
+
+  it('the link commands and Show Hints: with no editor and nothing fetched each shows its message and does nothing else — and that message, in a window with no editor, is what the probe sees of its chord', async () => {
+    const messages = await messagesWithNoEditor();
+    const commands = ['leetcode.openProblemInBrowser', 'leetcode.copyProblemLink', 'leetcode.showHints'];
+    expect(messages).toHaveLength(3);
+    // The two link commands show the same text: the chord of the second would pass on what the first left up.
+    expect(messages[1]).toBe(messages[0]);
+    expect(messages[2]).not.toBe(messages[0]);
+    for (const [index, command] of commands.entries()) {
+      const { seen, state, what } = probe.SHOWN[command];
+      if (!state || typeof seen !== 'string') {
+        throw new Error(`${command} has no state in SHOWN: its chord would be pressed with the file the instance started with`);
+      }
+      expect(seen).toContain(JSON.stringify(messages[index]));
+      expect(what).toBe('its message, shown with no editor');
+      // [executed 2026-12-01, macOS, 1.74.0 and 1.148.0] VS Code shows each message in a toast and announces it to assistive technology as "Error: " and the message.
+      const page = workbench({ editor: false, focus: 'body', alerts: [`Error: ${messages[index]}`] });
+      expect(read(seen, page)).toBe(true);
+      // The last key is pressed only with no editor, no code editor focused and no such message up.
+      expect([state.reach, state.undo]).toEqual(['View: Close All Editors', 'View: Reopen Closed Editor']);
+      expect(state.readyIs).toBe('a window with no editor and no code editor focused, and no message of an earlier chord');
+      expect(read(state.ready, workbench({ editor: true, focus: 'body' }))).toBe(false);
+      expect(read(state.ready, workbench({ editor: false, focus: 'code editor' }))).toBe(false);
+      expect(read(state.ready, page)).toBe(false);
+      expect(read(state.ready, workbench({ editor: false, focus: 'body', toasts: [`Error: ${messages[index]}`] }))).toBe(false);
+      // Before the state is reached the probe empties what VS Code announced: the message is gone then, and the state can be seen.
+      read(probe.CLEAR_ALERTS, page);
+      expect(read(seen, page)).toBe(false);
+      expect(read(state.ready, page)).toBe(true);
+    }
+  });
+
+  it('the refresh command: its chord is judged on the message that LeetCode cannot be reached, read for the port of the proxy that refuses every request of the instance', () => {
+    const { seen, what, state } = probe.SHOWN['leetcode.refreshProblemList'];
+    // The message names the port the probe chose for the proxy, so `seen` takes it.
+    if (typeof seen !== 'function') {
+      throw new Error("the refresh command's `seen` is a function of the port of the refusing proxy");
+    }
+    // The proxy for HTTP and for HTTPS, by both spellings — the bundled axios reads the lower-case one first —, and no host exempt from it.
+    // The command needs no editor and reports wherever it runs: with no state its chord is pressed with the file the instance started with.
+    expect(probe.refusingProxy(54015)).toEqual({
+      HTTP_PROXY: 'http://127.0.0.1:54015', http_proxy: 'http://127.0.0.1:54015', HTTPS_PROXY: 'http://127.0.0.1:54015', https_proxy: 'http://127.0.0.1:54015',
+      NO_PROXY: '', no_proxy: '',
+    });
+    expect(state).toBeUndefined();
+    expect(what).toBe('its message that LeetCode cannot be reached, shown in an instance whose proxy refuses every request');
+    // What the command shows when its request is refused: `Error: ` and the error the API module makes of a request that reached
+    // nothing [executed 2026-12-01, macOS: 1.148.0 "Failed to establish a socket connection to proxies: PROXY 127.0.0.1:54015",
+    // 1.74.0 "connect ECONNREFUSED 127.0.0.1:54015"]. In the toast as the command shows it; announced with "Error: " before it.
+    const refused = (detail: string) => transportError(new Error(detail)).message;
+    const page = (alert: string) => workbench({ editor: true, focus: 'code editor', alerts: [alert] });
+    for (const detail of ['Failed to establish a socket connection to proxies: PROXY 127.0.0.1:54015', 'connect ECONNREFUSED 127.0.0.1:54015']) {
+      expect(read(seen(54015), page(`Error: Error: ${refused(detail)}`))).toBe(true);
+      expect(read(seen(54015), workbench({ editor: true, focus: 'code editor', toasts: [`Error: ${refused(detail)}`] }))).toBe(true);
+    }
+    // Another port: the request did not go to the proxy the probe chose.
+    expect(read(seen(54016), page(`Error: Error: ${refused('connect ECONNREFUSED 127.0.0.1:54015')}`))).toBe(false);
+    // Nor does a request that left the machine and failed there.
+    expect(read(seen(54015), page(`Error: Error: ${refused('getaddrinfo ENOTFOUND leetcode.com')}`))).toBe(false);
+  });
+
+  it("axios, which carries the extension's requests, sends them to the proxy its environment names — for either scheme, by either spelling of the variable: what the refresh command's chord rests on", async () => {
+    // Nothing leaves the machine here, whichever way axios behaves: the request is to a server on 127.0.0.1, and the proxy a port of it that nothing listens on.
+    const direct = createServer((_request, response) => { response.end(); });
+    await new Promise<void>((done) => direct.listen(0, '127.0.0.1', done));
+    const unused = createServer();
+    await new Promise<void>((done) => unused.listen(0, '127.0.0.1', done));
+    const refusedPort = (unused.address() as AddressInfo).port;
+    await new Promise<void>((done) => unused.close(() => done()));
+    const target = (scheme: string) => `${scheme}://127.0.0.1:${(direct.address() as AddressInfo).port}/`;
+    const variables = ['http_proxy', 'HTTP_PROXY', 'https_proxy', 'HTTPS_PROXY'];
+    for (const name of ['NO_PROXY', 'no_proxy', 'ALL_PROXY', 'all_proxy', ...variables]) {
+      vi.stubEnv(name, '');
+    }
+    try {
+      const spellings: readonly (readonly [string, string])[] = [['https', 'https_proxy'], ['https', 'HTTPS_PROXY'], ['http', 'http_proxy'], ['http', 'HTTP_PROXY']];
+      for (const [scheme, spelling] of spellings) {
+        vi.stubEnv(spelling, `http://127.0.0.1:${refusedPort}`);
+        // Were no proxy used, the request would reach the server: over HTTPS it speaks no TLS, and the failure names another port
+        // or none; over HTTP it answers.
+        await expect(axios.post(target(scheme), {}, { timeout: 5000 })).rejects.toThrow(`127.0.0.1:${refusedPort}`);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      direct.close();
+    }
   });
 
   it('the Command Palette: Enter is pressed only once the row it would run is titled with the command', () => {

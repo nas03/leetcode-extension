@@ -39,8 +39,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   so on. `LeetCode: Fetch Problem`'s stays `Option+Cmd+J Cmd+L` / `Ctrl+Alt+J Ctrl+L`, in a focused editor; the new ones work
   wherever the focus is but in a terminal, which keeps the first pair for its shell. README's "Keyboard Shortcut" lists them
   all. Measured on macOS with VS Code 1.148.0: the first pair starts every chord, and the chords of the daily command and of
-  `LeetCode: New Problem File` run them; the second keys of the other four were not pressed, and the Windows/Linux chords
-  were not measured.
+  `LeetCode: New Problem File` run them; those of the other four run them too, as the keybinding probe presses them since (see
+  "Development"); the Windows/Linux chords were not measured.
 - **A status-bar item, `LeetCode`**, at the left of the status bar: a click runs `LeetCode: Fetch Problem` (its tooltip says so).
   To have it there from the start, the extension now activates once VS Code has started (`onStartupFinished`), not at its
   first command; it asks LeetCode for nothing until a command does. Right-click the status bar to hide the item.
@@ -381,6 +381,23 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   its seam on one crawler that answers from captured LeetCode answers, Run Examples with a real `python3` on a good and a bad
   solution. Unit specs hold README's features, shortcut and settings tables and this section to the commands and settings
   `package.json` contributes. No change to the extension's behaviour.
+- The keybinding probe (`node scripts/test/keybinding.test.js`) presses four more chords to the end: those of `LeetCode: Refresh
+  Problem List`, `LeetCode: Open Problem in Browser`, `LeetCode: Copy Problem Link` and `LeetCode: Show Hints`, whose last keys
+  no run had pressed. The three that report with no file are pressed with no editor, where each reports its message before it asks
+  LeetCode, opens a browser or writes the clipboard, as the daily command's chord is. The probe starts the VS Code that carries
+  the extension with a proxy for HTTP and HTTPS on a port of 127.0.0.1 that nothing listens on, so that no command in it can ask LeetCode:
+  the chord of `LeetCode: Refresh Problem List` is judged on the message that LeetCode cannot be reached. Still pressed to their
+  first key alone: the chords of `LeetCode: Run Examples` and `LeetCode: Debug Examples`. Measured on macOS with VS Code 1.148.0
+  and 1.74.0. No change to the extension's behaviour.
+- The keybinding probe (`node scripts/test/keybinding.test.js`) presses each chord's first key in three more places of the window,
+  without the extension: with the file tree of the Explorer and with the Output panel focused — where six of the chords apply too, by
+  `when: !terminalFocus` —, and in a terminal. In the Explorer and in the panel the key must be bound to nothing, as in the editor
+  states; for the Explorer's tree the instance without the extension opens the folder of the probe's files. In a terminal no chord
+  starts, so the key is pressed there once and what VS Code resolved it to is reported, not held to nothing — and with the extension
+  the first key is pressed in a terminal again and must start no chord. A terminal that does not open is an error that says so.
+  `src/test/unit/keybindingProbe.test.ts` holds the three commands the probe runs there, where it gives the key in each, that error,
+  and a state not reached to no pass. Measured on macOS with VS Code 1.148.0 and 1.74.0: `Option+Cmd+J` is bound to nothing in all
+  three, and starts no chord in a terminal. A run takes about ten seconds more than before. No change to the extension's behaviour.
 
 ### Changed
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
