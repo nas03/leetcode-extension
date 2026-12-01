@@ -6545,6 +6545,13 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
+### [ ] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
+**Why:** Review of INFRA-29. The instance without the extension still sleeps 3 s after its log is proven, as both did before INFRA-29: a
+binding of a built-in extension registered after that would leave a first key free for the wrong reason — the mirror of the FAIL INFRA-29
+removed. Not seen; the extension's own bindings were there at the first press on 1.148.0 and 1.74.0.
+**Done when:** that instance waits, within a deadline, until a key a built-in extension binds resolves to its command in the log — or the
+record shows why the workbench's contributions are complete once the log is on —, the 3 s go, and both versions pass.
+
 ### [ ] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
 **Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
 was never proved focused in ten `ctrl+space` presses — once in the instance without the extension (all nine checks there failed "VS Code's log
@@ -6585,13 +6592,25 @@ run). **Measured** [executed 2026-12-01, macOS arm64]: in every run that passed,
 starting a chord with it. 1.148.0: five runs of this logic, all passed. 1.74.0: sixteen runs (`--floor`), eleven passed — the last three, on the final
 tree, among them — and five failed as INFRA-111 records.
 
-### [ ] INFRA-29 · With the extension, 3 s are waited for its keybindings to register; on a slow machine that reads as a bound key `S`
+### [x] INFRA-29 · With the extension, 3 s are waited for its keybindings to register; on a slow machine that reads as a bound key `S`
 **Why:** From the review of INFRA-1, kept in INFRA-4's Notes. `launch` sleeps 3000 ms — "the keybindings of the extension under development are
 registered while the window starts" — and INFRA-4 left that as it was. On a machine slower than the one it ran on, a chord's first key can be
 pressed before the extension's keybinding is there, and the check reads "does not start with a chord": a `FAIL` for a start that is not ready.
 **Done when:** with the extension the probe waits, within a deadline, until the first key of a chord starts a chord in VS Code's log — Escape
 leaves it each time — and reports a start where it never does as not ready, as INFRA-4 does for the log; a throwaway that registers the binding
 late passes; what a slow machine does is recorded here when CI first runs (INFRA-1). Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — the 3 s sleep in `launch` is gone for the instance with the extension (the one without keeps it: INFRA-112). That
+instance, once its log is proven (`ready`), presses the first key of the chords (`chordKey`) in the file's own editor (`FILE_FOCUS_TARGET`) through
+`resolve` — which presses Escape after it, one more after a chord — every 500 ms until VS Code's log says it
+started a chord (`registered`), 30 s at most (`REGISTER_DEADLINE`); never is an error "did not start a chord on … within … ms (… presses): the
+extension's keybindings were not registered. No check was read: run the probe again", not a failed check. The probe prints at which press the
+chord started. A spec holds `registered` (late at the third press, at once, never after the deadline); three mutants each turn it red.
+**Measured** [executed 2026-12-01, macOS arm64]: 1.148.0 and 1.74.0 (`--floor`), the committed tree: "alt+cmd+j started a chord at press 1",
+all checks passed — with no sleep, the keybindings were there by the time the log was proven. A throwaway that reported the first three presses
+as no chord (the real keys pressed, and Escape after each): "started a chord at press 4", all checks passed, on 1.148.0 and 1.74.0 —
+the retry, its pauses and the Escapes after real chords; the path of a key truly unbound, one Escape after it, is not run by it (a binding
+contributed by package.json cannot be made to register late from the probe). The Escapes come from `resolve`, which the spec fakes.
+What a slow machine does is still to be read when CI first runs (INFRA-1): the line says at which press.
 
 ### [ ] INFRA-30 · The probe's window has the focus of the desktop: a keystroke meant for another app lands in it, and between the keys of a chord it ends the chord `S`
 **Why:** INFRA-19 and INFRA-3 saw it; INFRA-4 measured it [executed 2026-11-30, macOS, 1.148.0, a throwaway ArrowRight after each key, since

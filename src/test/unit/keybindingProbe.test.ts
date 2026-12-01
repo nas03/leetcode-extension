@@ -93,6 +93,8 @@ interface Probe {
   focusedSuggestion(key: { command: string | null; when: string | null } | undefined): boolean;
   /** Brings the suggest widget up with the probe's snippet focused: what proved it, or null. */
   reachFocusedSuggestion(app: unknown, attempts?: number): Promise<{ proof: string | null; tried: string[] }>;
+  /** Presses a chord's first key until it starts a chord — the extension's keybindings registered —: how many presses; rejects after `deadline` ms. */
+  registered(press: () => Promise<{ chord: boolean }>, options: { label: string; version: string; deadline?: number; interval?: number }): Promise<number>;
   /** What the status bar showed of a key, beside what the log said, in words for a check's detail. */
   statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
   /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
@@ -494,6 +496,26 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       'alt+cmd+j waits for the rest of the chord, and the status bar says so — the probe did not get there: Escape is bound to nothing; the Escape before, which was to end the chord, runs hideSuggestWidget',
     );
     expect(probe.startedIn(suggest, { ...key, leftBy: hidden, chordEnd: { chord: false, command: null } }).detail).not.toContain('the Escape before');
+  });
+
+  it('registered: with the extension the first check waits, within a deadline, until a chord\'s first key starts a chord — a late registration passes, one that never comes is a start not ready (INFRA-29)', async () => {
+    // The extension's keybindings come in at the third press: three presses, two pauses between them.
+    const outcomes = [false, false, true, true];
+    let presses = 0;
+    const started = Date.now();
+    expect(await probe.registered(async () => ({ chord: outcomes[presses++] }), { label: 'alt+cmd+j', version: '1.74.0', deadline: 5000, interval: 50 })).toBe(3);
+    expect(presses).toBe(3);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(100);
+    // At once: one press, no pause.
+    expect(await probe.registered(async () => ({ chord: true }), { label: 'alt+cmd+j', version: '1.148.0' })).toBe(1);
+    // Never: after the deadline, an error that says the start was not ready — and no sooner.
+    let tried = 0;
+    const before = Date.now();
+    await expect(probe.registered(async () => { tried += 1; return { chord: false }; }, { label: 'alt+cmd+j', version: '1.148.0', deadline: 200, interval: 50 })).rejects.toThrow(
+      /^VS Code 1\.148\.0 did not start a chord on alt\+cmd\+j within 200 ms \(\d+ presses\): the extension's keybindings were not registered\. No check was read: run the probe again$/,
+    );
+    expect(Date.now() - before).toBeGreaterThanOrEqual(200);
+    expect(tried).toBeGreaterThan(2);
   });
 
   it('startedIn: with the extension a first key pressed in a state of CONTEXTS passes only when the log and the status bar saw the chord and the probe got to the state (INFRA-27)', () => {

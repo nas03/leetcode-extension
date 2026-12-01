@@ -832,13 +832,37 @@ async function ready({ toggle, press }, { version, attempts = START_ATTEMPTS, sa
   throw new Error(`VS Code ${version} did not get ready for the probe in ${attempts} attempt${attempts === 1 ? '' : 's'}: ${whys.join('; ')}. No check was read: run the probe again`);
 }
 
+// ms the probe waits, at most, for the extension's keybindings to be registered (registered), and between two presses of the key.
+const REGISTER_DEADLINE = DEADLINE;
+const REGISTER_INTERVAL = 500;
+
+/**
+ * Waits until the instance with the extension has registered its keybindings: `press` presses the first key of a chord — `resolve`,
+ * which presses Escape after it, one more after a chord — and gives what VS Code did with it; it is pressed again, every `interval` ms,
+ * until VS Code's log says it started a chord. Gives how many presses that took. A key that never starts one within `deadline` ms is a
+ * start not ready, an error that says so — not a check that fails "does not start with a chord" (INFRA-29). Until INFRA-29 the probe
+ * slept 3 s instead, measured on one machine.
+ */
+async function registered(press, { label, version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL }) {
+  const started = Date.now();
+  for (let presses = 1; ; presses++) {
+    if ((await press()).chord) {
+      return presses;
+    }
+    if (Date.now() - started >= deadline) {
+      throw new Error(`VS Code ${version} did not start a chord on ${label} within ${deadline} ms (${presses} presses): the extension's keybindings were not registered. No check was read: run the probe again`);
+    }
+    await sleep(interval);
+  }
+}
+
 // Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
 const live = new Set();
 let interrupted = ''; // the signal that ended the probe early, '' while none did
 
 // `env` is added to the environment the instance inherits (refusingProxy, for the one with the extension); `notPort` is the port
 // `freePort` must not give the instance (the proxy's).
-async function launch(executable, version, extension, { contexts = false, env = {}, notPort } = {}) {
+async function launch(executable, version, extension, { contexts = false, env = {}, notPort, chordKey } = {}) {
   if (interrupted) {
     throw new Error(`interrupted by ${interrupted} before this instance started`);
   }
@@ -948,7 +972,6 @@ async function launch(executable, version, extension, { contexts = false, env = 
     await instance.close();
     throw new Error(`VS Code ${version} did not show the file it was started with.\n${output.slice(-2000)}`);
   }
-  await sleep(3000); // the keybindings of the extension under development are registered while the window starts
 
   const app = {
     async press(parts) {
@@ -1073,6 +1096,17 @@ async function launch(executable, version, extension, { contexts = false, env = 
       return (await waitFor(() => cdp.consoleLines().slice(before).filter((line) => RECEIVED.test(line)))) ?? [];
     },
   }, { version }));
+  // With the extension: its keybindings are registered while the window starts, some time after the log is on (INFRA-29).
+  // Pressed in the file's own editor (FILE_FOCUS_TARGET), where every chord applies: a key that starts none there is no focus elsewhere.
+  if (chordKey) {
+    const inFile = `document.querySelector(${JSON.stringify(FILE_FOCUS_TARGET)})?.focus()`;
+    const presses = await guarded(() => registered(() => app.resolve(chordKey, { focus: inFile }), { label: chordKey.join('+'), version }));
+    console.log(`with the extension: ${chordKey.join('+')} started a chord at press ${presses} — the extension's keybindings are registered`);
+  } else {
+    // Without the extension nothing proves VS Code's own keybindings registered, its built-in extensions' among them: the pause of
+    // before INFRA-29 is kept for that instance (INFRA-112).
+    await sleep(3000);
+  }
   return app;
 }
 
@@ -1161,7 +1195,7 @@ async function main() {
   // listens on it. The message of the refresh command names it.
   const refusedPort = await freePort();
   // With the files, the snippet and the folder of CONTEXTS too: the first keys are pressed in those states with the extension.
-  app = await launch(executable, version, REPO, { contexts: true, env: refusingProxy(refusedPort), notPort: refusedPort });
+  app = await launch(executable, version, REPO, { chordKey: firstKeys(chords)[0], contexts: true, env: refusingProxy(refusedPort), notPort: refusedPort });
   let skipped = 0; // chords not pressed to the end: the probe cannot see what their commands show
   try {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
@@ -1309,5 +1343,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered };
 }
