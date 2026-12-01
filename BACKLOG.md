@@ -6850,6 +6850,14 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-274 · A rejection of VS Code's own in `LeetCode: Show Hints` is shown as `Error: ` with a message of VS Code's, which no row of README's Troubleshooting names — the two link commands have one `S`
+**Why:** The Notes of P2-82, an item of their own now that P2-82 is done. `showHintsCommand` (`src/showHints.ts`) reports every rejection of `showHints` as `Error: <message>`. A failed request
+the function reports itself, with a message of LeetCode's that README names; should VS Code's own progress notification reject, or the making of the list throw, what is shown is VS Code's message.
+README's Troubleshooting has a row for such a message under the two link commands alone ("`Error: ` and then VS Code's message, from one of the two link commands") and none under Show Hints.
+Not reached in any run, and not measured: whether the progress notification of VS Code's own can reject at all.
+**Done when:** Decided, and written here: README's row names `LeetCode: Show Hints` too, and a spec of the suite runs the command with a `withProgress` and a `createQuickPick` that reject, reading
+the message shown —; or this item records, measured on both versions, that the defaults of VS Code reject nowhere, and P1-10h's record says so instead of pointing at the Notes of P2-82.
+
 ### [!] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
 **Why:** Found while P2-111 was built [2026-12-01]. This machine's `python3` (3.10.20) cannot import `sortedcontainers`, so the branch of the runner that gives `SortedList`, `SortedDict` and
 `SortedSet` ran from a `sortedcontainers.py` written for the spec and put first on `PYTHONPATH` (`src/test/unit/text/runnerPrelude.test.ts`), and the suite's spec (`src/test/suite/runExamples.test.ts`)
@@ -7185,7 +7193,7 @@ test:ext` 232 passing, 4 pending; `npm run test:ext:floor` 233 passing, 3 pendin
 three should-fix (all taken: the pin of VS Code's order marked as one and `slow` pinned beside `the`; the mutant run on the floor; CLAUDE.md's bullet cut to what the specs hold), its
 follow-ups on wording taken (README's "may list", a short line, a parenthesis for "— … —;"). Nothing new filed. (2026-12-01)
 
-### [ ] P2-82 · Two lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
+### [x] P2-82 · Two lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
 **Why:** Review of P1-10g. Mutants that drop the lines survive: `matchOnDescription` and `matchOnDetail` set to false — the number of a hint is not text to match —;
 `dispose()` once the list is hidden. The helper `revealing()` of the suite reports "the first hint is revealed: not within 2 s" without the message the function showed
 when it took a message's path instead. The third part is settled by P1-10h, its second alternative: `showHints` rejects when the progress indicator does — its JSDoc says
@@ -7195,6 +7203,47 @@ own QuickPick is measured first, then held. `revealing()` fails with what was sh
 **Notes:** Each line is beyond the Done when of P1-10g, which is why they were left; the count of the mutants is in its record. From the review of P1-10h, not reached in
 any run: should `showHints` reject by any other way — the progress indicator of VS Code's own, or the list that cannot be made —, the command shows `Error: ` with a message
 of VS Code's, which no row of the README's Troubleshooting names; the two link commands have a row for VS Code's message. The task reports a failed request itself.
+**Done:** this commit — four specs of the suite and the helper; `src/showHints.ts` is not touched, and nothing a user sees changes (2026-12-01).
+**Measured first** [executed 2026-12-01, VS Code 1.148.0 and 1.74.0, in throwaway specs since removed; the same on both]: (1) A QuickPick VS Code makes with
+nothing set has `matchOnDescription` and `matchOnDetail` on; the function's list reads off for both. (2) `matchOnDescription` is a filter, not an order: on the rows of
+the list of hints without `alwaysShow`, `Hint 2` typed lists none with it off and the row described `Hint 2` alone with it on, and `Hint` the three rows that have a
+description. (3) On the function's list, whose every row always shows, `Hint 2`, `Hint 1`, `Hint 3`, `2` and `1` typed list the rows as set, the first row focused, with the
+two switched off and on alike. So the mutant that drops the two lines changes nothing a user sees, and the spec the Done when asks for passes with it — said in that spec's
+comment. (4) After `dispose()`: adding a listener and `show()` throw nothing; a listener added after it is never called, not when the spec shows the list again, types into it,
+presses Enter and hides it; and one added before it is not either — a list never shown: listener, `dispose()`, `show()`, Escape: nothing. A list only hidden takes the
+listener: shown again, what is typed, Enter and Escape each reach it. (5) For one Escape a listener added before is called twice on the function's list — in the two runs
+that read it, one on each version —, and on a list of the spec's own shown again twice in thirteen sequences of one run on 1.148.0, three times in one and once in another.
+With the line `dispose()` dropped: once. Why, was not read; the function's listener resolves a promise that is resolved.
+**Specs** (`src/test/suite/showHints.test.ts`, four): typed text that is a hint's number — `Hint 2`, `Hint 1` and `2`, with every hint revealed — lists every row in its
+order; the two properties read `false` on the function's list, where a list VS Code makes reads `true` for both — the premise pins VS Code's default on purpose, and no row
+has a `detail`, so the second line is read here alone —; the disposed list calls no listener added after it when the spec shows it again and hides it (a fixed wait of
+500 ms, for nothing can be waited for), with a list of the spec's own as the control — hidden by Escape as the function's was and not disposed, asked for at least one call, and the
+disposed list read once more after it has told —;
+and the helper: `revealing()` fails with what was shown, what LeetCode was asked, how many lists were made and whether the run ended (`cameToNoList`), held by a spec that
+runs it on a problem without hints — which costs the suite its wait of 2 s. An earlier body made `revealing()` fail at once when the run had ended without a list; it was taken
+out, for no spec could tell it from the wait but a clock.
+**Mutants**, each reverted (`git diff --stat` empty for the module after each): the three lines dropped together — `matchOnDescription`, `matchOnDetail`, `dispose()` —,
+in one run on each version: 2 failing on each, the read-back (`[true, true]` where `[false, false]` is expected) and the disposed list (`1 !== 0`: the listener called once,
+inside the wait), the spec of the number green on each. The helper's failure without what was shown, in one run on 1.148.0: 1 failing, the helper's spec.
+Runs, in the iteration that built this: `npm run check` green (1752); `npm run test:ext` 243 passing — none pending in one run, 4 in another —; `npm run test:ext:floor` 243 passing,
+none pending; each exit 0. README and the CHANGELOG are not touched. CLAUDE.md: one Gotchas bullet. Filed, in the inbox: P2-274, the message of VS Code's the Notes above name.
+**Resumed** (2026-12-01, a session of its own): the iteration above was cut off after this record and before its commit, the tree left dirty with the three files, and whether its
+review ran cannot be told — the loop's logs in this worktree end with P2-81's. So the gate, the mutants and the review ran again. `npm run check` green (1752), before the mutants and
+after; `npx vsce ls` the six files. `npm run test:ext` **exit 1 — 241 passing, 2 failing, none pending — and `npm run test:ext:floor` the same on 1.74.0**: both are of `runExamples`
+(`a real python3 on a real file: the examples run, a pass and a fail, and the solution's prints apart`; `a real python3 stopped at the time limit`), the folder of the solution reading
+`['__pycache__', 'two_sum.py']` after the run — INFRA-72, which is on `autonomy-infra` and in no lane's list —, not this item's: it changes no file they read, and every spec of
+`showHints.test.ts` passed. With `PYTHONDONTWRITEBYTECODE=1` before the command, one run on 1.148.0: 243 passing, exit 0 — a reading for INFRA-72's cause, not the gate. This commit is
+made on that red leg, as INFRA-41's was: the loop's decision, for a human to overturn. The mutants, again, each reverted: the three lines dropped — before the review 239 passing, 4 failing on
+each version, and after it 235 passing, 4 pending, 4 failing on 1.148.0 and 236 passing, 3 pending, 4 failing on 1.74.0 —, the four INFRA-72's two and the two specs above, by their titles and,
+before the review, their messages, the spec of the number green; the helper's failure cut to the wait alone — 240 passing, 3 failing on 1.148.0: INFRA-72's two and the helper's spec. Read
+again in a throwaway spec since removed: a list only hidden calls a listener added after the hide once, 13 of 13 on each version — not twice in thirteen here —; the function's list calls one
+added before the hide twice for one Escape, 13 of 13 on each. The item filed above was written as P2-273 and is P2-274 here: the integrator's `subC-problem-file` had taken 273 meanwhile.
+After the review: `npm run check` green (1752); `npm run test:ext` 237 passing, 4 pending, 2 failing — INFRA-72's two —; `npm run test:ext:floor` 238 passing, 3 pending, 2 failing, the same
+two. Review, foreground (72 s, 25 tool uses): APPROVE, no must-fix, five should-fix. Three taken: the parenthetical of CLAUDE.md's bullet, which the record did not support as worded and
+which says now what the two probes read; the disposed list read once more after the control has told, so that the negative is read after the positive was seen to be reachable; and the
+past tense of a sentence, reworded. Two not taken, with the reason: a `try/finally` for the control of that spec — the suite's teardown hides a list a failed spec leaves open, and the
+spec beside it has the same shape —; and a note on the spec of the number — a pin of VS Code's behaviour that stays green with the two lines dropped: the Done when's letter, said in its
+comment, the lines held by the read-back. Follow-ups: none filed. Not read: why the function's list calls a listener twice for one hiding ((5) above); nothing a user sees depends on it.
 
 ### [ ] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
 **Why:** Review of P1-10g. `problemSlug` reads the slug after `problems/` only when it follows the host, `https://leetcode.com/problems/<slug>/`. An address written by

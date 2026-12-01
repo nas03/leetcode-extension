@@ -468,6 +468,16 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   so a VS Code that lists these rows in another order turns them red. Which rule of VS Code's gives these orders was not
   read. With the value empty the rows are listed as set — and again so once `value` was set to `''` on a list that stood
   reordered —, so `showHints` clears the value whenever it reveals a hint (P2-81).
+- A QuickPick VS Code makes has `matchOnDescription` and `matchOnDetail` on, and `showHints` turns both off, for the number of a hint is
+  not text to match [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; the same on both]: `matchOnDescription` decides which rows are
+  listed — on rows without `alwaysShow`, `Hint 2` typed lists none with it off and the row described so alone with it on —, never their
+  order, so in the list of hints, whose every row always shows, text that is a hint's number moves no row with it off and on alike. The
+  two lines are held by reading them on VS Code's own list, where a fresh one reads `true` for both. A disposed QuickPick takes no
+  listener any more: one added after it is never called, not when the spec shows the list again and hides it — adding one and `show()`
+  throw nothing —, where a list only hidden calls it. So much is held by two specs of `src/test/suite/showHints.test.ts` (BACKLOG P2-82),
+  the second with a list only hidden as its control, asked for at least one call: in throwaway probes of 2026-12-01 a list only hidden
+  called a listener added after the hide once in each of thirteen sequences on each version, and more than once at times on 1.148.0;
+  the function's own list calls one added before the hide twice for one Escape, thirteen of thirteen on each version.
 - A QuickPick of the suite's own, driven by the workbench's commands [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both]:
   `workbench.action.closeQuickOpen` hides a shown list; `workbench.action.acceptSelectedQuickOpenItem` fires `onDidAccept` on a list
   with no rows too, and another input UI shown hides the list. A move of the focus by `workbench.action.quickOpenSelectNext` is done
