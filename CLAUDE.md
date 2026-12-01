@@ -63,7 +63,7 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
-                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188);
+                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188), and so is a second attempt that would no longer replace the comments the first would have replaced (P2-203);
                         the file looked for again on the second attempt is held by a unit spec with `vscode` mocked alone (P2-204)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting
@@ -225,7 +225,7 @@ command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` 
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
 the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
-the document is shown there — the modified side of a diff editor among them, in that group or in front of the file's own (P2-186) —, else in
+the document is shown there — either side of a diff editor among them, in that group or in front of the file's own (P2-186, P2-198) —, else in
 front of its own group: with the focus when VS Code's `activeTextEditor` is a file of that group — so from the terminal and from a QuickPick
 too, then (P2-190) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
@@ -426,8 +426,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   either). Since P2-205 the reading counts a `for await` statement there too, by its `await` modifier: put between the two calls, with the edit
   in its body too; with the step in its iterable, or in its body and the edit after the loop. It counts nothing when the edit is in its
   iterable — called as the iterable is made, before the loop's first wait —, nor when it is the loop around the two, as the seam's own `for`
-  is. Not seen: an `await using` in a block that ends between the two calls, which waits there [executed 2026-12-02, TypeScript 5.9.3's emit
-  run on Node v24.18.0] — BACKLOG P2-297.
+  is. Since P2-297 it counts an `await using` declaration by the end of the block that holds it, which waits there [executed 2026-12-02,
+  TypeScript 5.9.3's emit run on Node v24.18.0] — of the whole `switch` for one in a `case` clause —: when that end lies between the two
+  calls; not a block around the edit, nor the seam's loop body. Not read yet: `for (await using … of …)`, a wait per iteration (BACKLOG P2-311).
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
@@ -475,8 +476,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
   `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a
   human, and two suite specs put a problem into that side, in another group and over the file's own (`diffInFront`, `src/test/suite/fetchAndInsert.test.ts`;
-  BACKLOG P2-186). It takes the original side as well when that holds the file, which no decision names (BACKLOG P2-198). A file whose only tab is
-  a diff's still reads as closed, and is reported; no spec holds that (BACKLOG P2-197). For a spec: whether a diff is in front is read from
+  BACKLOG P2-186). It takes the original side as well when that holds the file, by a human's decision too, and a third spec puts a
+  problem into that side, in another group (BACKLOG P2-198, 2026-12-02). A file whose only tab is a diff's still reads as closed, and is reported; no spec holds that (BACKLOG P2-197). For a spec: whether a diff is in front is read from
   `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the
   diff, where the visible editors were that tab's editor alone —; a diff is opened by `vscode.diff` (`executeCommand('vscode.diff', original,
   modified, title)`) in the group that is active, and a spec waits for `diffInFront` after it, not on the command's answer alone; and untitled

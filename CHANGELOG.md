@@ -476,8 +476,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   taken: what you type there keeps going there. (A focus moved on from that file to the terminal or a QuickPick meanwhile is not
   told apart: the file shown again takes it there too.) And when the file is shown in another group meanwhile, the problem
   goes in there, and no group changes what it shows.
-- The modified side of a diff editor counts as the file being shown: shown there meanwhile — in another group, or over the file's
-  own group —, the file takes the problem there, and the diff's other side is left alone.
+- A side of a diff editor — the modified side or the original side — counts as the file being shown: shown there meanwhile — in
+  another group, or over the file's own group —, the file takes the problem there, and the diff's other side is left alone.
 - Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
   request … and returned no data` (an HTTP error with a JSON body but no GraphQL errors) and `LeetCode did not return data, but
   an error page or an empty body` now end with `Try again later.`
@@ -539,7 +539,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - When something is typed into the file as `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` puts the problem in, the
   insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
   was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
-  fetch —, and the message is shown only when that is refused too.
+  fetch —, and the message is shown only when that is refused too. Where the problem would have replaced its description and
+  would not by the file as it is by then — a line typed above the description, or, with `leetcode.insertPosition` set to `cursor`,
+  Enter at the end of its last line —, nothing is written and the message is shown: the file is not given a second description and a
+  second starter above your solution.
 - In a language whose description is line comments (`//`, `--`, `#`), a comment written right under the description — the blank line
   between them deleted or kept — is no longer replaced when the problem is fetched again into the same file: where the file holds
   the description as the extension writes it, it ends at its last line. That comment is below the description now, so with

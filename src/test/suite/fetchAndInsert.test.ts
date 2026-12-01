@@ -171,7 +171,8 @@ function type(text: string): Thenable<unknown> {
 /**
  * The column of the group that shows `document` as the modified side of a diff editor — the side with the changes —; `undefined` when
  * no diff editor has the document as that side. A diff's tab is a `TabInputTextDiff`, not the `TabInputText` of a text editor's tab
- * (BACKLOG P2-186). Which tab is in front is not read here: `diffInFront`.
+ * (BACKLOG P2-186). Which tab is in front is not read here: `diffInFront`. With the file as a diff's original side (BACKLOG P2-198), a spec
+ * asks it of the diff's other document, the modified side, to find the diff's group.
  */
 function diffGroupColumn(document: vscode.TextDocument): vscode.ViewColumn | undefined {
     const uri = document.uri.toString();
@@ -544,7 +545,7 @@ suite('fetchAndInsert', () => {
 
     // The same with the diff over the file's own group, where `vscode.diff` opens one when that group is the active one: the branch is
     // the same, the group not being asked [executed 2026-12-01, both versions]. The decision names another group; its reason — the edit
-    // lands in the file's document, which is what the command was run for — holds here too (BACKLOG P2-198 lays it before a human). With
+    // lands in the file's document, which is what the command was run for — holds here too (BACKLOG P2-198, decided by a human 2026-12-02: as built). With
     // a side made not to count, the file's own tab is shown over the diff [executed 2026-12-01, both versions, the seam changed by
     // hand] — by the seam's rule without taking the focus, as a side's `viewColumn` is `undefined` and the active editor does not read as
     // a file of that group (read, not run)
@@ -576,6 +577,56 @@ suite('fetchAndInsert', () => {
             vscode.window.visibleTextEditors.filter((visible) => visible.document === document).map((side) => side.viewColumn),
             [undefined],
             'the file is shown as the diff\'s side alone');
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+    });
+
+    // BACKLOG P2-198 (decided by a human, 2026-12-02): the file as either side of a diff editor counts, since the edit lands in the
+    // file's own document. Here the file is the original side, in a second group, the diff's modified side another document: the seam finds
+    // the editor by document, whichever side holds it [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. Were the original side not to
+    // count, the file's own tab would be shown again in front of the first group, over the other file — what the asserts on the groups read
+    test('shown as the original side of a diff editor in another group meanwhile: the file takes the problem there, the diff\'s other side does not, and neither group changes what it shows', async () => {
+        const { document, editor } = await openDocument();
+        const column = editor.viewColumn;
+        const shown = nothingShown();
+        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+        const spare = await vscode.workspace.openTextDocument({ language: 'python', content: 'spare\n' });
+        const modified = await vscode.workspace.openTextDocument({ language: 'python', content: 'modified\n' });
+        let secondColumn: vscode.ViewColumn | undefined;
+
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+            // Another file in front of the file's group, and a second group, where the diff opens: the file as the side without the changes
+            await vscode.window.showTextDocument(other);
+            secondColumn = (await vscode.window.showTextDocument(spare, vscode.ViewColumn.Beside)).viewColumn;
+            await vscode.commands.executeCommand('vscode.diff', document.uri, modified.uri, 'the file');
+            await until(() => diffInFront(document, modified), 'the diff is in front');
+            // The premises: the editor read is hidden; the file is shown once, as the diff's original side in a second group, and as no
+            // text editor of its own; the active editor is the diff's other side
+            assert.ok(!vscode.window.visibleTextEditors.includes(editor), 'the editor read is hidden');
+            assert.notStrictEqual(secondColumn, column, 'the diff is in a second group');
+            const sides = vscode.window.visibleTextEditors.filter((visible) => visible.document === document);
+            assert.deepStrictEqual(sides.map((side) => side.viewColumn), [undefined], 'the file is shown as a side of the diff alone');
+            assert.strictEqual(diffGroupColumn(modified), secondColumn, 'the diff is in the second group');
+            assert.strictEqual(vscode.window.activeTextEditor?.document, modified, 'the diff\'s modified side is the active editor');
+        }));
+
+        // Read first, so that a premise that failed inside the fetch is red as itself
+        assert.deepStrictEqual(shown.errors, []);
+        assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+        // The diff's other side is another document, and got nothing
+        assert.strictEqual(modified.getText(), 'modified\n');
+        assert.strictEqual(other.getText(), 'other\n');
+        // The group the command ran in still shows the other file, and the diff is still in front of the second group, the file as its
+        // side alone
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === other && visible.viewColumn === column), 'the first group shows the other file');
+        assert.strictEqual(diffGroupColumn(modified), secondColumn, 'the diff is still in the second group');
+        assert.ok(diffInFront(document, modified), 'the diff is still in front of the second group');
+        assert.deepStrictEqual(
+            vscode.window.visibleTextEditors.filter((visible) => visible.document === document).map((side) => side.viewColumn),
+            [undefined],
+            'the file is shown as the diff\'s side alone');
+        // The active editor is still the diff's modified side: the seam did not move it to the side it wrote into
+        assert.strictEqual(vscode.window.activeTextEditor?.document, modified);
+        assert.deepStrictEqual(shown.fetched, [selection]);
         assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
     });
 
@@ -1028,6 +1079,47 @@ suite('a problem fetched again into a document that holds its comments', () => {
 
         // The comments as they were, and nothing of the new description in the document: both lines typed, one before each attempt
         assert.deepStrictEqual(document.getText().split(/\r?\n/), [...fileHolding(problem).slice(0, -1), 'typed meanwhile', 'typed meanwhile', '']);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
+    });
+
+    // BACKLOG P2-203 (decided by a human, 2026-12-02: the third way). A line typed above the comments has the document no longer start with
+    // them: read by the same rules, the second attempt would find none and put the whole problem in at the top, starter included — two
+    // descriptions and two starters above the solution. Where the first attempt would have replaced, the second does not write when the
+    // comments are no longer at the document's start: the message of a refused edit is shown, as before P2-188
+    test('typed above the comments before the first attempt: the second attempt writes nothing, and the refusal is reported', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        const shown = nothingShown();
+
+        // At `top` the comments are replaced whatever the cursor: pinned, so that a value the profile holds does not change what is held
+        await fetchAndInsert(editor, selection, typedMeanwhile({ ...fetching(shown, again), insertPositionSetting: () => 'top' }, editor, {
+            at: new vscode.Position(0, 0),
+        }));
+
+        // What was typed, then the document as it was: no second description, no starter, the comments not replaced
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['typed meanwhile', ...fileHolding(problem)]);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
+    });
+
+    // The same rule at `cursor`: the cursor at the end of the comments' last line, the first attempt would replace them; Enter typed there
+    // leaves them at the document's start and the cursor on the line under them, where the second attempt would put the whole problem in —
+    // a second description and starter. It writes nothing either (BACKLOG P2-203)
+    test('at cursor, a line break typed at the end of the comments before the first attempt: the second attempt writes nothing, and the refusal is reported', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        const last = commentsOf(problem).length - 1;
+        const end = new vscode.Position(last, commentsOf(problem)[last].length);
+        editor.selection = new vscode.Selection(end, end);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, typedMeanwhile({ ...fetching(shown, again), insertPositionSetting: () => 'cursor' }, editor, {
+            at: end,
+            text: '\n',
+            cursor: new vscode.Position(last + 1, 0),
+        }));
+
+        // The comments as they were, the blank line typed under them, and the solution: nothing of the problem written a second time
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...commentsOf(problem), '', ...fileHolding(problem).slice(commentsOf(problem).length)]);
         assert.deepStrictEqual(shown.errors, [editRejected]);
         assert.deepStrictEqual(shown.information, []);
     });

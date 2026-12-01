@@ -3770,13 +3770,35 @@ the fix; (4) how long the job takes with and without the cache — 30 was chosen
 INFRA-12 is not in the infra line of `scripts/lanes.conf` (a guardrail, rule 7), like INFRA-7 to INFRA-11: add it there, or the loop never
 picks the item up.
 
+### [ ] P2-310 · A keystroke inside the description as the problem is put in again: the second attempt replaces it, and what was typed is gone with no word `S`
+**Why:** From the review of P2-203, read and not run. Since P2-188 an edit refused because the document changed is tried once more by the same
+rules. When what was typed lands inside the comments the extension wrote — a word typed into the description, the cursor in it — and
+`problemComments` (`src/text/python.ts`) still finds the block, the second attempt replaces the block whole: what the user typed there is
+overwritten by the new description, and the message says the description was replaced, not that a keystroke was lost. P2-203's rule (nothing
+written where the first attempt would have replaced and the second would not) does not touch it: both attempts replace.
+**Done when:** a human decides — as now (the description is the extension's to rewrite, a keystroke in it is lost), with a suite spec that
+states it (`typedMeanwhile` with `at` inside the comments, `src/test/suite/fetchAndInsert.test.ts`); or the second attempt writes nothing when
+the block it would replace is not the block the first attempt read, line for line, and the message of a refused edit is shown — with that spec.
+**Notes:** needs human.
+
+### [ ] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
+**Why:** From the review of P2-297. Since P2-297 `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration
+statement by the end of its block. In `for (await using x of xs)` (or a `for (await using …;;)`) the declaration list is the loop's
+initializer, not a `VariableStatement`, so it is not collected; its resource is disposed — awaited — at the end of each iteration, so a loop
+around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`). Read, not run.
+Implausible in this seam, the class of P2-205 and P2-297.
+**Done when:** the reading counts such a loop as it counts a `for await` around the step (the edit after the loop; the loop put between), and
+not when it is the loop around the two; rows of the table say so, and a mutant that leaves it out turns the first red. First run TypeScript
+5.9.3's emit of it once, as P2-297's Why did, to confirm where it waits.
+**Notes:** free.
+
 ---
 
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
+### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
 is around the edit. A block that ends between the two calls waits there, with no `await` expression in the source. [executed 2026-12-02, Node
 v24.18.0; a throwaway in `src/test/unit/fetchAndInsert.source.test.ts`, since removed] Four sources, each a step that queues a microtask, a block
@@ -3794,6 +3816,21 @@ after the edit —, and a mutant of the reading that leaves it out turns the fir
 **Notes:** free. Not measured: what esbuild makes of the statement at `--target=node16`, the floor's Node (v16.14.2), a runtime that has it
 natively, `for (await using … of …)`, and a `yield` — a generator is no `Thenable`, so the seam's function is none. Of the Done when's three
 rows the first was run above; the other two are reasoned — say so when it is built.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration (a `VariableStatement`
+whose declaration list carries `NodeFlags.AwaitUsing` under `NodeFlags.BlockScoped`, `isAwaitUsing`) by the end of the block that holds it:
+counted when that end lies after the step and before the edit, reported by the declaration's line and its list's text. Five rows: a block that
+ends between (counted); the declaration before the step, its block ending between (counted); a block around the edit (nothing); the
+declaration in the body of the seam's loop (nothing); a plain `using` in a block that ends between (nothing). Of the three rows the Done when
+names, the first was run (above, P2-205's throwaway); the other two are reasoned from where the block ends, not run. [executed 2026-12-02]
+Mutants, each the spec file alone: the declarations left out of the reading — the two counted rows red; the flags tested without the
+`BlockScoped` mask (`& AwaitUsing !== 0`) — the plain `using` row alone red; the block's end not held before the edit — the rows of the block
+around the edit and of the loop body red. From the review (should-fix, taken): a declaration directly in a `case` or `default` clause
+shares one scope of disposal with its whole `switch` (`visitSwitchStatement` in TypeScript 5.9.3's emit [read by the reviewer]), so its wait
+is where the `switch` ends — two rows more (a clause ending before the step in a switch ending between: counted; a clause ending between in a
+switch around the edit: nothing); mutant: the clause's own end taken — both red. Gate: `npm run check` exit 0 (2116 after the review's rows;
+2114 before); `npm run test:ext` exit 0 (277 passing, 3 pending: focus skips; no suite file changed). Review: APPROVE, the should-fixes taken
+(the `switch`, the hole named in CLAUDE.md). Not covered, filed as P2-311: `for (await using … of …)`, whose declaration list is the loop's
+initializer, not a statement (2026-12-02).
 
 ### [x] P2-289 · A floor run with the window focused ended `3 failing` once: the third failing title was not read `S`
 **Why:** Seen in the iteration of P2-206 and not read whole. [executed 2026-12-01, VS Code 1.74.0] The floor run that carried the corrected
@@ -3908,7 +3945,7 @@ was in no source of the table; the row and its mutant are the eighth), four foll
 the step and still be counted, and P2-297's Notes say which of its rows were run; two left: the type `Wait` admits a plain `for…of`, which the
 collection alone keeps out — moot, the reviewer wrote, with the row —, and INFRA-72's red leg, not this change's).
 
-### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter `S`
+### [x] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter `S`
 **Why:** From the review of P2-188, read there and not run. The second attempt applies the same rules to the document as it is then. In a file that
 holds the problem's comments and the user's solution, a keystroke that lands on a line above the docstring — Enter at the start of the first
 line — has the document no longer start with the docstring: `problemComments` (`src/text/python.ts`) finds none, its opener being the typed line
@@ -3922,6 +3959,20 @@ not write where the first would have replaced — and a suite spec states it (`t
 **Notes:** needs human. Not built: the two other ways. For the second, `problemComments` takes lines alone; the block's line would be the first
 attempt's, and whether the block is still the same lines is to be checked by its number line.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the third way: the second attempt does not write where the first would have replaced. When the comments the first attempt found are no longer at the document's start, nothing is written and the message of a refused edit is shown, as before P2-188. That is the safe default: two descriptions and two starters above the user's solution is the worst outcome. A suite spec states it (`typedMeanwhile` with `at` above the comments).
+**Done:** this commit — built as decided, by the decision's rule "the second attempt does not write where the first would have replaced":
+`fetchAndInsert` (`src/fetchAndInsert.ts`) keeps whether its first attempt would have replaced the comments, and when the second, read by
+the same rules, would not, it writes nothing and shows the message of a refused edit. That covers the item's case (a line typed above the
+comments: `problemComments` finds none) and, at `leetcode.insertPosition` `cursor`, Enter typed at the end of the comments' last line with the
+cursor carried under them (the comments still found, the place an insert below them) — the reviewer's must-fix; a first build broke on the
+first case alone. Two suite specs at the end of "a problem fetched again into a document that holds its comments": `typedMeanwhile` with `at`
+(0,0) at `top` (the setting pinned), and with `at` the end of the last comment line, `text` a line break and the cursor on the line under, at
+`cursor`; each asserts the document as typed and nothing more, `[editRejected]` and no information. [executed 2026-12-02, VS Code 1.148.0]
+Mutants: the guard never taken — both specs red, nothing else; the guard narrowed to "no comments found" — the `cursor` spec alone red.
+Gate: `npm run check` exit 0 (2109 unit tests); `npm run test:ext` exit 0, 276 passing and 3 pending (the three focus-dependent skips of a
+window without the desktop's focus: the focus spec of `fetchAndInsert.test.ts` and two of `showHints.test.ts`; 2 pending in the baseline run,
+one of them run there, inferred: the window had the focus); `npm run test:ext:floor` exit 0, 279 passing on 1.74.0. Review: CHANGES_REQUIRED (the narrow guard), fixed;
+should-fix taken (the setting pinned in the first spec, this record); follow-up P2-310 (a keystroke inside the description is overwritten by the
+second attempt's replace) filed, needs human. README Troubleshooting, CHANGELOG `[Unreleased]` Fixed and CLAUDE.md Layout say so (2026-12-02).
 
 ### [x] P2-204 · Nothing holds the seam to looking for the file again on its second attempt: a file switched away from between the two is shown again by the code, and no spec says so `S`
 **Why:** From the review of P2-188. Since it the second attempt of the seam (`src/fetchAndInsert.ts`) runs `editorShowing` again: a file switched
@@ -4271,7 +4322,7 @@ the document among `textDocuments` and with a tab —, and asserts that `showTex
 `activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
 of P2-185's record.
 
-### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
+### [!] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
 **Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its
 own —, and a command run from that side reads it as its editor: `activeTextEditor` is that side [executed 2026-12-01, VS Code 1.74.0 and 1.148.0].
 With the diff in front, the problem goes in [executed 2026-12-01, both versions]. Shown over meanwhile by another file of the group, the diff is
@@ -4293,8 +4344,11 @@ that is no text editor in front, where no focus is to be taken) or when the acti
 active, the file in front of the diff's own group included, where P2-185's rule says the focus is to be taken. P2-185's and P2-191's decision is to
 be made for a command run in a diff editor.
 **Notes:** needs human.
+**Blocked:** no human decision is recorded (2026-12-02): the Done when asks a human to choose — a diff's tab counts as the file being open
+(and then P2-185's and P2-191's rule of the focus for a command run in a diff editor), or it is reported as now and README's row says so.
+Neither is the loop's to choose. Unblocked when a **Decision** line is added here. **Attempts:** 0 (not built; no WIP branch).
 
-### [ ] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
+### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
 original side of a diff in another group and the file's own editor hidden, the problem goes into that side [executed 2026-12-01, VS Code 1.74.0 and
 1.148.0]. The decision counts "the modified side of a diff editor"; the original side it names is the diff's — another document, never chosen —,
@@ -4310,6 +4364,18 @@ side of a diff editor; or not: the seam takes the modified side alone, with a sp
 sentence and the CHANGELOG.
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** (1) as built: the file as either side of a diff counts, since the edit lands in the file's own document. A suite spec is added beside the two of P2-186, and the README's sentence names a side of a diff editor. (2) as built: nothing changes.
+**Done:** this commit — built as decided; the seam's code is unchanged (`editorShowing` finds the editor by document, whichever side
+holds it), its comments now name the decision. (1) A suite spec beside the two of P2-186 (`src/test/suite/fetchAndInsert.test.ts`): the file
+as the original side of a diff (`vscode.diff(file, modified)`) in a second group, another file in front of the file's own group — the file takes
+the problem, the modified side and the other file get nothing, the first group still shows the other file, the diff is still in front of the
+second group and the file is shown as its side alone. [executed 2026-12-02, VS Code 1.148.0] Mutant: `editorShowing` taking no side that is a
+diff's original (a `TabInputTextDiff` whose `original` is the file) — the spec alone red, at "the first group shows the other file": the file's
+own tab was shown again over the other file. README (Quick Start 6) and CHANGELOG `[Unreleased]` name either side; CLAUDE.md (Data flow,
+Gotchas). (2) Nothing changes. Gate: `npm run check` exit 0 (2109); `npm run test:ext` exit 0, 280 passing; `npm run test:ext:floor` exit 0,
+280 passing on 1.74.0 (2026-12-02; re-run after the review's should-fixes). Review: APPROVE, no must-fix; should-fix taken — the
+stale comment of P2-186's second spec, an assert that the active editor stays the diff's modified side, a line on `diffGroupColumn`,
+CLAUDE.md's wrap. Not filed: the original side over the file's own group has no spec (decision (2): as built), and a read-only original
+side cannot be the file's document in a git diff (its original is a `git:` document).
 
 ### [ ] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
 **Why:** Found building P2-186, with a throwaway spec of the suite. With untitled documents about that `openTextDocument` made and no editor ever
