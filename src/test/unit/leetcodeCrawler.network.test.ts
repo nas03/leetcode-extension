@@ -2055,6 +2055,11 @@ describe('the setting leetcode.cacheTtlMinutes', () => {
     ['with a reader of 10, a problem is asked for again after 10 minutes', () => 10, 10 * MINUTE, 2],
     ['with a reader of 0.5, a problem is asked for again after 30 seconds', () => 0.5, MINUTE / 2, 2],
     ['with a reader of 0, a problem is never served from the cache, not even at once', () => 0, 0, 2],
+    // BACKLOG P2-92: an entry dated in the future — the clock was put back after it was cached — is not served, as the problem
+    // list's is not (`isFresh`); one asked for at the very millisecond it was cached is
+    ['with no reader, a problem is served from the cache at once', undefined, 0, 1],
+    ['with no reader, a problem cached a millisecond in the future is asked for again', undefined, -1, 2],
+    ['with a reader of 10, a problem cached a minute in the future is asked for again', () => 10, -MINUTE, 2],
   ])('%s', async (_title, reader, age, requests) => {
     expect(await requestsFor(age, reader)).toBe(requests);
   });

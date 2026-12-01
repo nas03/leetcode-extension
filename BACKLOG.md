@@ -4502,12 +4502,16 @@ start-up (`onStartupFinished`), which loads axios and makes the crawler — no r
 command run, a click opens the Fetch LeetCode Problem list, the status bar's context menu lists `LeetCode` and hides it. README is
 corrected where it says otherwise.
 
-### [ ] P2-92 · A cached problem is served for as long as the clock stays put back `S`
+### [x] P2-92 · A cached problem is served for as long as the clock stays put back `S`
 **Why:** Found in the review of P1-8a. `isCacheValid` (`src/leetcodeCrawler.ts`) serves an entry whose age is below the setting's
 minutes, and an age below 0 — the clock was put back after the problem was cached — is below any. The problem list refuses a list
 dated in the future (`isFresh`, P0-10c); the problem cache does not. Seldom met, and an hour put back serves a problem for an hour
 more at most.
 **Done when:** an entry dated in the future is not served (a spec on a fake clock), as the problem list's is not.
+**Done:** this commit — `isCacheValid` (`src/leetcodeCrawler.ts`) serves an entry whose age is 0 or more and below the setting's minutes,
+as `isFresh` does the list's. Three rows of the spec of `leetcode.cacheTtlMinutes` (`src/test/unit/leetcodeCrawler.network.test.ts`), on a
+fake clock: cached a millisecond and a minute in the future, asked for again (red before the fix); asked for at the millisecond it was
+cached, served (the mutant `age > 0` turns it red, with seven other specs of the cache) (2026-12-02).
 
 ### [x] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
 **Why:** Found in the review of P1-4b. For a language whose description is a line comment (`#`, `//`), `problemComments` (`src/text/python.ts`)

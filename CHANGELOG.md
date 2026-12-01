@@ -514,6 +514,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- A problem fetched before the computer's clock was put back is asked of LeetCode again, as the problem list is: until now it was
+  served from memory for as long as the clock stood behind the time it was fetched at, on top of the minutes of
+  `leetcode.cacheTtlMinutes`.
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
   bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
   as README says.
