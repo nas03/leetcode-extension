@@ -3,7 +3,8 @@
 # own, the same tests again on the oldest VS Code the extension declares; and in a third job, the keybinding
 # probe on Windows.
 # src/test/unit/ciWorkflow.test.ts parses this file, so it must stay valid YAML and only call npm scripts
-# that exist in package.json. It reads every workflow file for both, and for the timeout each job must declare.
+# that exist in package.json. It reads every workflow file for both, for the timeout each job must declare, and for a checkout
+# (actions/checkout) as the first step of each job that runs steps: without it, npm ci finds no lockfile there.
 name: CI
 
 on:

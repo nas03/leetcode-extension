@@ -5318,13 +5318,35 @@ debugger (`src/debugExamples.ts`) for users on Windows too, and three specs of w
 (`keybindingProbe.test.ts`, `vscodeDownload.test.ts`). Whether a Windows runner is to run them — in that job, or in a matrix of its own — is the human's: CI's time on Windows is the cost.
 **Done when:** a human has decided, and the workflow, its spec and the CI row say so; or this closes with the sentence that the gate and the suite stay off Windows.
 
-### [ ] INFRA-65 · No spec asks for `actions/checkout` first in any job: a job without it stays green and fails on GitHub at `npm ci` `S`
+### [x] INFRA-65 · No spec asks for `actions/checkout` first in any job: a job without it stays green and fails on GitHub at `npm ci` `S`
 **Why:** The review of INFRA-61. `src/test/unit/ciWorkflow.test.ts` reads each job's commands, cache and limit; that a job starts with `actions/checkout`, it asks of none —
 the step removed, `npm ci` finds no lockfile on GitHub alone, and every spec is green. The three jobs have the step already; one assertion in the describe that reads every
 job would hold all three, and a fourth.
 **Done when:** a spec fails for a job of any workflow file whose first step is not `actions/checkout`, seen red on the step removed from one job, and green with it back.
+**Done:** this commit — `withoutCheckout(workflows)` in `src/test/unit/ciWorkflow.test.ts` names the jobs of every workflow file that do not start with
+`actions/checkout`, each as `<file>: <job>`, and a third spec of the describe of the workflow files asks it for none: a red run says `expected [ 'ci.yml: floor' ]
+to deeply equal []`. [executed 2026-12-01, vitest 5.1.2, `npx vitest run src/test/unit/ciWorkflow.test.ts`; every run below is this session's] The step removed
+from `floor` with the spec file as it was: 16 passing — the Why, reproduced. The spec added, the step still out: 1 failed of 25, the table green. The step back
+and the `windows` job's checkout moved behind its `setup-node`: 1 failed, `'ci.yml: windows'`. Both back: 25 passing.
+**Decision (the loop's, 2026-12-01; for a human to ratify when the commit is reviewed):** (1) The reading is the file's own for its two other actions: the first
+step's `uses` starts with `actions/checkout`, no version in it, so Dependabot's bump of the action turns nothing red. A job that only calls a reusable workflow
+(`uses`) is asked nothing, as the timeout's spec asks it nothing: it takes no steps, and the workflow it calls checks out for itself. A job with no step at all
+is named. (2) More than the one assertion the Why sketches: the reading is a function of parsed workflows, held by a table of seven jobs and one of two files —
+"a job of any workflow file" is seen red so, for a session cannot delete a second workflow file from the tree. (3) Not read, on purpose: an `if:`, a
+`continue-on-error` and a `with:` (`path`, `sparse-checkout`) on the checkout step, and a reusable workflow of another repository, which is not in the tree: each
+is a deliberate act, unlike the removal the Why is about; the review's follow-up is answered so, and no item is filed.
+**The reading under mutants [one run of the file's 25 each, the workflow files as committed]:** a checkout anywhere in the job — 1 red; any action of that owner
+(`actions/`) — 3 red; an action named checkout of any owner (`includes('checkout')`) — 1 red; the `uses` clause dropped — 2 red; a job named without its file —
+5 red; only `@v4` — 1 red; a job with no step not named — 1 red; a job that starts with the checkout named — 4 red. Every row of the table was red under a mutant
+of what it reads — another owner's checkout under `includes('checkout')` alone, the mutant the review asked for: before it, that row had been red under the
+mutant of the file's name only. Each mutant was undone by an inverse edit, with an empty `git diff --numstat` over the staged work after it, and the file's 25
+were green after the last. Documents: the CI row of CLAUDE.md, the comment at the top of `ci.yml`, the spec file's own header and a bullet of CHANGELOG's
+Development, after the one of CI; INFRA-66's heading counts the file's 25 now. No source and no file of the suite changed; README needed nothing; the floor was
+not run. `npm run check`: 1958 tests passed, 9 more than before. `npm run test:ext` was red before the change (260 passing, 4 pending, 2 failing; then 261, 3, 2)
+and after it (262, 2, 2, twice; after the review 260, 4, 2) on INFRA-72's two `runExamples` specs alone — `out/test/suite/runExamples.test.js:298` and `:506` as
+compiled —, the features lane's item: the loop's decision to commit on that leg, as INFRA-41's and P2-82's were, in the commit body.
 
-### [ ] INFRA-66 · A job renamed in `ci.yml` makes `ciWorkflow.test.ts` a file that does not load: sixteen specs become "no tests" `S`
+### [ ] INFRA-66 · A job renamed in `ci.yml` makes `ciWorkflow.test.ts` a file that does not load: twenty-five specs become "no tests" `S`
 **Why:** The review of INFRA-61. The spec reads `workflow.jobs.ci.steps`, `.floor.steps` and `.windows.steps` where the file loads, so a job renamed or removed ends the file
 before a test runs (`Tests no tests`): red, as INFRA-61's record shows without its job, but one error in place of each spec's own verdict, and what the others would have said
 is lost.

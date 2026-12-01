@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
  * runs the gate, the extension tests and the keybinding probe, in a job of its own the suite on the oldest VS Code and in a
- * third the keybinding probe on Windows, and that no job hangs or calls an npm script that does not exist.
+ * third the keybinding probe on Windows, and that no job hangs, calls an npm script that does not exist or runs a step before its checkout.
  */
 
 interface Step {
@@ -104,6 +104,17 @@ const expectBoundedTimeout = (job: AnyJob, where: string): void => {
 	expect(job['timeout-minutes'], where).toBeLessThan(360);
 };
 
+/**
+ * The jobs of `workflows` that do not start with a checkout — `actions/checkout`, at whatever version —, each as `<file>: <job>`:
+ * one with no step at all is among them. A job that only calls a reusable workflow (`uses`) takes no steps, and is not: the
+ * workflow it calls checks out for itself.
+ */
+const withoutCheckout = (workflows: [string, AnyWorkflow][]): string[] =>
+	workflows.flatMap(([file, { jobs }]) =>
+		Object.entries(jobs)
+			.filter(([, job]) => job.uses === undefined && !job.steps?.[0]?.uses?.startsWith('actions/checkout'))
+			.map(([name]) => `${file}: ${name}`));
+
 describe('workflow files (.github/workflows)', () => {
 	// What holds for every job, whichever file it is in; what CI does is read from its file below.
 
@@ -124,6 +135,47 @@ describe('workflow files (.github/workflows)', () => {
 				}
 			}
 		}
+	});
+
+	it('start every job that runs steps with a checkout, before anything else', () => {
+		// The step removed, the job has no file of the repository: `npm ci` finds no lockfile, on GitHub alone, and no other
+		// spec turns red. Which jobs those are is `withoutCheckout`'s to say, held by the describe below.
+		expect(withoutCheckout(workflows)).toEqual([]);
+	});
+});
+
+describe('which jobs are named as starting without a checkout', () => {
+	const checkout: Step = { uses: 'actions/checkout@v4' };
+	const setup: Step = { uses: 'actions/setup-node@v4' };
+	// The jobs of a workflow file as js-yaml gives them, and what is named of them.
+	const cases: [string, Record<string, AnyJob>, string[]][] = [
+		['a job that starts with the checkout is not named', { ci: { steps: [checkout, setup] } }, []],
+		[
+			'a job that starts with a checkout at another version is not named',
+			{ ci: { steps: [{ uses: 'actions/checkout@v6' }] } },
+			[],
+		],
+		['a job whose checkout comes second is named', { ci: { steps: [setup, checkout] } }, ['ci.yml: ci']],
+		[
+			'a job with a checkout of another owner in the first place is named',
+			{ ci: { steps: [{ uses: 'someone/checkout@v4' }] } },
+			['ci.yml: ci'],
+		],
+		['a job without a checkout is named', { ci: { steps: [setup, { run: 'npm ci' }] } }, ['ci.yml: ci']],
+		['a job with no step and no reusable workflow to call is named', { ci: {} }, ['ci.yml: ci']],
+		['a job that only calls a reusable workflow is not named', { called: { uses: './.github/workflows/other.yml' } }, []],
+	];
+
+	it.each(cases)('%s', (_, jobs, named) => {
+		expect(withoutCheckout([['ci.yml', { jobs }]])).toEqual(named);
+	});
+
+	it('names each with its file, of whichever file it is in', () => {
+		const files: [string, AnyWorkflow][] = [
+			['ci.yml', { jobs: { ci: { steps: [checkout] }, called: { uses: './.github/workflows/other.yml' } } }],
+			['other.yml', { jobs: { ci: { steps: [checkout] }, again: { steps: [setup] } } }],
+		];
+		expect(withoutCheckout(files)).toEqual(['other.yml: again']);
 	});
 });
 
