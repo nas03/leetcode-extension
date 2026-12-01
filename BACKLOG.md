@@ -3776,7 +3776,23 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read `S`
+### [ ] P2-289 · A floor run with the window focused ended `3 failing` once: the third failing title was not read — needs human `S`
+**Why:** Seen in the iteration of P2-206 and not read whole. [executed 2026-12-01, VS Code 1.74.0] The floor run that carried the corrected
+first form of P2-206's probe — second of the suite's files (`src/test/suite/index.ts`), about 35 s long, the window with the desktop's focus
+in each of its readings — ended `263 passing, 1 pending, 3 failing`, `Exit code: 1`. Two of the three are INFRA-72's. The third title was not
+read: the filter kept four lines after the first. The four floor runs around it: one with the probe's first form and one with its second,
+`263 passing, 2 pending, 2 failing` each; two with no probe, `261 passing, 3 pending, 2 failing` each — INFRA-72's two every time, and
+pending the three specs that skip themselves without the desktop's focus: `shown again while the focus is in another group`
+(`src/test/suite/fetchAndInsert.test.ts`), `the focus leaving the list closes it` and `the specs' own lists stay open when the focus leaves
+them (ignoreFocusOut)` (`src/test/suite/showHints.test.ts`). By its counts one more of those three ran and passed in that run, and one ran and
+failed; which failed is not known, nor whether the probe's 35 s had a part.
+**Done when:** a floor run with the test window holding the desktop's focus is read whole — every failing title with its message —, a failure
+is fixed forward or filed with its title, and three such runs end on INFRA-72's two alone (on none, once it is done); the record says which
+of the three ran in each.
+**Notes:** needs human: the loop cannot give a window the desktop's focus. Of those five floor runs the three with a probe had the window
+focused in the probe's first readings, the two without one had the three specs pending. The two files are the core's and the features lane's.
+
+### [x] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read; not reproduced 2026-12-01, the promise settles as its editor is shown `S`
 **Why:** Seen by the probe of P2-204 on VS Code 1.74.0, and on 1.148.0 not. In the last form of the probe the promise of a
 `showTextDocument(other)` started from the seam's step, with no competing edit, had not settled 2 s after its editor was shown (400 of
 400); with a competing edit it settled within 50 ms of the step (397 of 400). In an earlier form, which left that promise alone, the
@@ -3790,6 +3806,49 @@ there is one; the fact replaces the guess in CLAUDE.md's Gotcha and in P2-204's 
 stated, with its run.
 **Notes:** free to take. The probe's scenarios are in P2-204's record; its code was not kept. A show that does not land fails a suite spec
 that waits for a file to be shown (`until`), as two runs of that earlier form failed.
+**Done:** this commit — measured, and not reproduced: the promise of that show settles as its editor is shown, on 1.74.0 as on 1.148.0;
+what P2-204's probe read is not confirmed. [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; a throwaway spec of the suite since removed,
+one run on each version, and on 1.148.0 a second with the first three cells and the last two] The show was started from the seam's step
+(`deps.beforeEdit`), the other document untitled and never shown before, the seam's edit in the same turn; every time is ms after the
+step. **The editor shown and the extension host told are one reading from an extension:** the workbench's show reaches the extension host as
+`onDidChangeVisibleTextEditors` listing the file, `onDidChangeActiveTextEditor` in the same tenth of a millisecond on 1.74.0 and 0.1 to
+0.2 ms after it on 1.148.0 [the first form's event lists, four on each version], and a poll of `visibleTextEditors` after it that found the
+file in every run but the ones that closed it. **The promise settled:** with handlers attached in the step's turn and no competing edit,
+0 to 0.2 ms after that event on 1.74.0 and 0.3 to 8.1 ms after it on 1.148.0 — 5.5 to 30.3 ms after the step on 1.74.0, 5.7 to 16.1 on
+1.148.0 —, in 150 runs on each version and 300 on 1.148.0; the editor was listed 5.4 to 30.2 ms after the step on 1.74.0 and 2.9 to 13.4 on
+1.148.0. With a competing edit, 150 runs on 1.74.0 and 300 on 1.148.0: 0 to 0.8 and 0.7 to 10 ms after the event. The other document
+with a tab already, and a file on disk: 40 runs on each, settled 0 to 0.3 and 0.7 to 2.6 ms after the event on 1.74.0, 0.3 to 10.4 and
+2.8 to 6 on 1.148.0. **In none — 380 with handlers on 1.74.0, 680 on 1.148.0, and 80 more on each with a close after the show — was the
+promise unsettled 2 s after the editor was shown.**
+**With the promise left alone**, no handler until 2 s after the step: the editor was shown in 150 runs on each version and 150 more on
+1.148.0, 3.4 to 23.7 ms after the step on 1.74.0 and 2.4 to 13.8 on 1.148.0; a handler attached then ran at once — settled within 0.1 ms
+of attaching — in 10 runs on each version and 6 more on 1.148.0. So the handlers make no difference to whether the file is shown and
+the promise settles, to within the 2 s the alone cells waited before reading it; between the versions it is one of time: on 1.74.0 the
+promise settles as the seam is done, on 1.148.0 a few milliseconds after the editor is listed. **A show raced by a
+close.** All editors closed as the seam is done, the show on its way: the promise settled in 40 runs on each version, though the editor was
+closed again — and left alone, it had settled when a handler was attached 2 s later, 40 of 40 on each. A `closeAllEditors` started in the
+step itself, right after the show: on 1.74.0 the promise **rejected** in 40 of 40, handlers or none — `Could NOT open editor for
+"untitled:Untitled-2" because another editor opened in the meantime.` —; on 1.148.0 the close was done first and the show landed after
+it and stayed open in 40 of 40: settled, the editor shown. `editorShowing` maps a rejection to `undefined`, as a closed file.
+**Whether a spec of the suite can meet it:
+none did.** Every call the probe awaited was capped at 2 s and none reached the cap: the show `openDocument` makes — 820 on each version,
+576 more on 1.148.0 —, `closeAllEditors`, and the seam's own re-show of a file switched away from while LeetCode answered, 60 runs in the
+same group and 60 in another on each version, the problem in each time — 3.3 to 15.2 and 2.1 to 4.8 ms after the switch on 1.74.0; 9.6 to
+25.4 and 7.3 to 21.1 on 1.148.0. **What P2-204's probe read** — unsettled 2 s after its editor was shown on 1.74.0, 400 of 400; the other
+file not shown within 2 s in two runs of an earlier form — is not confirmed, and why it read so is not known: its code was not kept. Two
+ways to such a reading were met here: a wait that ends at once — the first form of this probe read "neither shown nor settled" on
+1.148.0 from a loop that stopped at its first iteration, its limit counted from a step that had not run yet — found by the run's suite
+taking the 19 s of a clean one, where its 24 runs with the promise left alone owed 2 s each —; none of its readings is this record's.
+The other, a rejection, is above. The first form corrected, 8 runs per cell on each version, found what the second did. **Not
+measured:** 1.148.0 with the window holding the desktop's focus (no cell of the three runs there had it; on 1.74.0 the first five cells
+did, 530 runs, and 6 of the 290 after); a close racing the show of a file on disk; CI's runner. CLAUDE.md: the Gotcha's guess replaced
+by these readings; P2-204's record corrected. No CHANGELOG entry: nothing a user sees changed. 85 raw lines over 2 files by
+`git diff --numstat` (67 and 5, 10 and 3). Follow-up: P2-289 (a floor run of that session with the window focused ended `3 failing`
+once, its third title not read). Review: CHANGES_REQUIRED, two must-fix (both taken: the count of lines was a placeholder; a close
+raced by a show was stated without its condition — only a `closeAllEditors` started in the step's turn rejects —, and "outran" said the
+opposite of the readings) and six should-fix (all taken: the competing-edit runs' own range and count, the 80 runs with a close counted,
+what the alone cells hold, the promise's settling when read 2 s later, how the first form's bug was found, P2-204's list of what it did
+not measure).
 
 ### [ ] P2-205 · A `for await` put between the step and the edit waits, and the spec that reads the source does not see it `S`
 **Why:** From the review of P2-189, read there and not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) collects `await` expressions
@@ -3845,11 +3904,14 @@ front of its group once more, it takes the problem through the editor shown agai
 control — something typed and the file in front: nothing is shown again, and the problem goes in through the editor the command read.
 [executed 2026-12-01] Red by a seam that runs `editorShowing` once before the loop (the first spec alone: nothing shown again) and by one
 that makes one attempt (both); green as committed. Not built, and no item filed — the path is the first attempt's, which the suite's specs
-of a closed editor pin there: a spec of a file closed between the two attempts. Seen on 1.74.0, not read (P2-206): with no competing
-edit the promise of that `showTextDocument` had not settled 2 s after its editor was shown (400 of 400), with one it settled within 50 ms
+of a closed editor pin there: a spec of a file closed between the two attempts. What this probe read of the promise of that
+`showTextDocument` — with no competing edit unsettled 2 s after its editor was shown on 1.74.0 (400 of 400), with one settled within 50 ms
 of the step (397 of 400); and in an earlier form of the probe, which left that promise alone, the other file was not shown within 2 s in
-two runs of it, their scenario not named — in none of the 800 runs of the last form. Not measured: CI's runner; the other file a file on
-disk. The seam is not changed. CLAUDE.md (Layout, Testing, Gotchas). No CHANGELOG entry: nothing a user sees changed. 354 raw lines over
+two runs of it, their scenario not named, in none of the 800 runs of the last form — is corrected by P2-206 [2026-12-01]: not reproduced
+there; in every run of its probe the promise settled as the editor was shown, or, raced by a close, rejected (its record has the readings).
+Not measured here: CI's runner; the other file a file on disk, measured since by P2-206. The seam is not changed.
+CLAUDE.md (Layout, Testing, Gotchas). No CHANGELOG entry: nothing a user sees
+changed. 354 raw lines over
 3 files by `git diff --numstat` (42 and 1, 19 and 2, the spec's 290). Review: APPROVE, no must-fix, two should-fix (both taken: a comment
 names what the spec leaves to P2-192, the count is spelled out); two follow-ups, both in this record — the deviation from the letter of
 the Done when, and a spec of a file closed between the two attempts, not built.
