@@ -4698,7 +4698,7 @@ function of the setting, the document's lines and the cursor. The `top` case is 
 encoding line are read in that branch, and its unit specs are `src/test/unit/insertPosition.test.ts`'s. The seam needs no change. That the docstring
 is still the module's first statement below them is what `docstringUrl` reads already (it skips comment lines to find the docstring).
 
-### [ ] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
+### [!] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
 **Why:** Found while doing P0-7a and in its review, left out of both. (1) A numeric reference from 128 to 159 is a control
 character in Unicode; a browser shows the Windows-1252 character instead (`&#150;` is an en dash, `&#128;` a euro sign).
 `decodeEntities` keeps the control character. (2) Only `&nbsp;` becomes a plain space: `&#160;` and `&#xA0;` become U+00A0, and
@@ -4711,14 +4711,28 @@ U+2028, U+2029) are copied into the docstring. (4) A browser also decodes the le
 contains one of these.
 **Done when:** a human decides per group — follow a browser, turn the character into a plain space or a line break, or leave
 it — and a spec states the decision for each; `npm run check` and `npm run test:ext` exit 0.
+**Blocked:** a human's decision per group, which the Done when asks for and which the loop must not take — unblocked when a
+human has written here, for each of the four groups, one of: follow a browser, a plain space (or a line break), or leave it.
+A proposal to decide on, not a decision: (1) follow a browser — the Windows-1252 character for `&#128;`–`&#159;`; (2) every
+space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespace cleanup, `&zwnj;`, `&zwj;`, `&lrm;` and
+`&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped;
+(4) follow a browser for the legacy names without a semicolon.
+**Attempts:** 0 — nothing for the loop to try; looked at on 2026-12-01 by an integrator's subagent, nothing built.
 
-### [ ] P2-17 · A comparison with `<` and `>` on one line inside a `<pre>` block loses its middle `S`
+### [x] P2-17 · A comparison with `<` and `>` on one line inside a `<pre>` block loses its middle `S`
 **Why:** Review of P0-7a; predates the loop (the old `<pre>` handler removed the same tags). `codeBlock` in `src/text/html.ts`
 removes every `/<[^>]+>/`, so `if (a<b && c>d) return;` inside a `<pre>` comes out as `if (ad) return;`. Rare on LeetCode,
 which writes `&lt;` and `&gt;` in code.
 **Done when:** inside a `<pre>` only tags are removed — the ones LeetCode uses there, such as `<strong>`, `<br>` and `<sup>` —
 and a comparison survives; a spec states it; `npm run check` and `npm run test:ext` exit 0. After P0-7b, which changes how
 `htmlToText` handles tags.
+**Done:** this commit — `codeBlock` removes `CODE_TAG` alone: a name right after `<` or `</`, then attributes alone (a name, with a
+quoted, unquoted or no value), then `>` or `/>` — and an HTML comment, as before. `if (a<b && c>d) return;`, `a < b and c > d`,
+`x<1 || y>2`, `a<=b>=c` and a comparison right after a tag are kept; `<strong>`, `<b>`, `<i>`, `<br>`, `<br/>`, `<br />`, `<sup>`,
+`<sub>`, a tag with attributes, an uppercase tag and a comment are removed (two tables in `src/test/unit/text/html.test.ts`). Nine
+mutants (the old pattern; no attributes, no comment, no `/` before `>` or after `<`, lowercase names, any attribute name, no quoted,
+no unquoted value) each turned a row red. Not covered, as a browser reads it too: `a<b and c>d` is still a tag `<b and c>`, and so is
+`List<Integer>`; LeetCode writes `&lt;` in code. Leftovers the review found are P2-250. Review: APPROVE, no must-fix (2026-12-01).
 
 ### [ ] P2-18 · Lists, tables and images: what P0-7b leaves out `S`
 **Why:** Found while doing P0-7b, each [executed] through a throwaway spec. (1) An image's `alt` text is not shown: `[image: …]` holds
@@ -4735,7 +4749,7 @@ item is not indented to the level of the item (`• item`, then `    x`).
 **Done when:** a human decides per point — follow a browser, pick a plain-text form, or leave it — and a row in
 `src/test/unit/text/html.test.ts` states each decision.
 
-### [ ] P2-19 · Block-level tags other than paragraphs do not end a line `S`
+### [x] P2-19 · Block-level tags other than paragraphs do not end a line `S`
 **Why:** Found while doing P0-7b, whose list items now always start a line. [executed] through a throwaway spec:
 `<div>a</div><div>b</div>` gives `ab`, `<h3>Title</h3>text` gives `Titletext`, `a<hr>b` gives `ab`. In `src/text/html.ts` only `<p>`,
 `<br>`, lists, tables and `<pre>` produce line breaks; the other block-level tags are removed like inline ones. Also a list item
@@ -4744,8 +4758,16 @@ No captured answer under `src/test/unit/responses/` and neither fixture has one 
 description is not known.
 **Done when:** `<div>`, `<blockquote>`, `<h1>`–`<h6>` and `<hr>` end the line before and after them, a paragraph that is the whole
 content of a list item stays on the bullet's line, and a spec states each.
+**Done:** this commit — a run of `BLOCK_TAG`s (`<div>`, `<blockquote>`, `<h1>`–`<h6>`, `<hr>`, opening or closing, any case, with
+attributes or `/>`), whitespace alone between them, becomes one line break, so `<div>a</div><div>b</div>` gives `a` and `b` on two
+lines, as a browser shows them; the whitespace around a run is kept, so a code block before a division keeps its blank line. A `<p>`
+right after an `<li…>` opening is dropped, so the paragraph stays on the marker's line (a second paragraph gets a line of its own).
+A division in a cell breaks its row, as a paragraph there does. Specs: the describe "block-level tags" and a row of "tables" in
+`src/test/unit/text/html.test.ts`; the lists row that used `<div>` as "a tag that is no list tag" uses `<span>` now, its `<div>` input
+kept as a row of its own with the new text. 17 mutants each turned a row red. Follow-ups P2-251. Review: APPROVE; its should-fix
+(no record here yet; a division in a cell unpinned) taken (2026-12-01).
 
-### [ ] P2-20 · Tag patterns in `htmlToText` have no boundary after the tag name `S`
+### [x] P2-20 · Tag patterns in `htmlToText` have no boundary after the tag name `S`
 **Why:** Found while doing P0-7b. [executed] `/<i[^>]*>(.*?)<\/i>/` in `src/text/html.ts` takes `<img …>` for `<i>`: while the image was
 still a tag at that step, `<p><img src="a.png"> x <i>italic</i></p>` gave `x italic`, the image gone. P0-7b converts images before that
 step, which closes the hole for images only. [read] The same pattern shape holds for `<b[^>]*>` (`<blockquote>`, `<body>`), `<em[^>]*>`
@@ -4753,6 +4775,32 @@ step, which closes the hole for images only. [read] The same pattern shape holds
 Predates the loop. No captured answer under `src/test/unit/responses/` has one of these tags.
 **Done when:** every pattern ends its tag name (`<i(?:\s[^>]*)?>`, as the patterns P0-7b added do), and one spec per pattern uses a tag
 that shares its first letters.
+**Done:** this commit — the nine patterns of `htmlToText` (`pre`, `code`, `sup`, `sub`, `p`, `strong`, `b`, `em`, `i`) end their name
+with `(?:\s[^>]*)?>`. Specs: the describe "a tag whose name starts like another" in `src/test/unit/text/html.test.ts` — `<preview>`,
+`<codex>`, `<super>`, `<subject>`, `<picture>` and `<progress>` are not taken (red on the old code), the five tags with attributes after
+a space, a tab or a line break still are, and a row each for `<strongest>`, `<body>`/`<button>`, `<embed>` and `<ins>`/`<input>`. Those
+last four rows state the outcome alone: the four steps keep the text between the tags and the final strip removes every tag left, so
+neither mutant (back to `[^>]*`, or no attributes) can be seen in the text — said in the spec's comment. 18 mutants: the ten of the
+first five patterns red, the eight of the last four not observable. The Why's `<summary>` is no example: `<sup[^>]*>` does not take
+it (the spec uses `<super>`). `<p/>`, which is no valid HTML, is no longer a paragraph. Review: APPROVE; its should-fix (P2-250's
+quote, this record) taken (2026-12-01).
+
+### [ ] P2-250 · Markup inside a `<pre>` that `CODE_TAG` does not read as a tag, and an uppercase `<PRE>` `S`
+**Why:** The review of P2-17 [read]. (1) `<!DOCTYPE …>` and `<?…?>` inside a `<pre>` are no longer removed since P2-17 (the old
+`/<[^>]+>/` removed them; an HTML comment still is). (2) `CODE_TAG` needs whitespace between two attributes, so
+`<span class="a"id="b">`, which a browser accepts, stays in the text. (3) The pattern of a code block, `/<pre(?:\s[^>]*)?>…<\/pre>/`, knows
+the lowercase tag alone: an uppercase `<PRE>` is no code block, while `CODE_TAG` and the list patterns take every case. No captured
+answer under `src/test/unit/responses/` or `handoff/` has any of the three.
+**Done when:** each of the three is removed or taken as a code block, or a human decides to leave it, and a row in
+`src/test/unit/text/html.test.ts` states it.
+
+### [ ] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
+**Why:** The review of P2-19 [read]. (1) P2-19 keeps a paragraph that is the whole content of a list item on its marker's line,
+`<p>` alone: `<li><div>text</div></li>` and `<li><h3>…</h3></li>` still give a line holding only the marker, then the text. (2) The
+steps for `<p>`, `</p>` and `<br>` in `htmlToText` know the lowercase tags alone, while the list, table, image and block-level steps
+take every case: `<P>a</P><P>b</P>` gives `ab`. Both predate P2-19. No captured answer under `src/test/unit/responses/` has either.
+**Done when:** a division or heading that is the whole content of a list item stays on the marker's line, `<P>`, `</P>` and `<BR>`
+end a line as their lowercase forms do, and a row in `src/test/unit/text/html.test.ts` states each.
 
 ### [ ] P2-21 · What the removal of the examples cannot tell apart `S`
 **Why:** Review of P0-8a, which knows the heading of a section by its form (up to five words and a colon; in HTML

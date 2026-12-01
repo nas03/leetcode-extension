@@ -175,6 +175,103 @@ describe('htmlToText: whitespace', () => {
   });
 });
 
+// P2-19. Before it these tags were removed like inline ones: `<div>a</div><div>b</div>` gave `ab`
+describe('htmlToText: block-level tags', () => {
+  it.each([
+    ['<div>', 'x<div>a</div>y', 'x\na\ny'],
+    ['<div> with attributes', 'x<div class="c">a</div>y', 'x\na\ny'],
+    ['<blockquote>', 'x<blockquote>a</blockquote>y', 'x\na\ny'],
+    ['<h1>', 'x<h1>a</h1>y', 'x\na\ny'],
+    ['<h2>', 'x<h2>a</h2>y', 'x\na\ny'],
+    ['<h3>', 'x<h3>a</h3>y', 'x\na\ny'],
+    ['<h4>', 'x<h4>a</h4>y', 'x\na\ny'],
+    ['<h5>', 'x<h5>a</h5>y', 'x\na\ny'],
+    ['<h6>', 'x<h6>a</h6>y', 'x\na\ny'],
+    ['an uppercase tag', 'x<H3>a</H3>y', 'x\na\ny'],
+  ])('ends the line before and after %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it.each([
+    ['<hr>', 'a<hr>b'],
+    ['<hr/>', 'a<hr/>b'],
+    ['<hr /> with attributes', 'a<hr class="c" />b'],
+  ])('ends the line at %s', (_, html) => {
+    expect(htmlToText(html)).toBe('a\nb');
+  });
+
+  it.each([
+    ['two divisions in a row', '<div>a</div><div>b</div>'],
+    ['two divisions with line breaks between', '<div>a</div>\n\n<div>b</div>'],
+    ['nested divisions', '<div><div>a</div></div>\n<div><h3>b</h3></div>'],
+  ])('ends a line once at %s', (_, html) => {
+    expect(htmlToText(html)).toBe('a\nb');
+  });
+
+  // Tags that only start like one of the block-level tags are none of them
+  it.each([
+    ['<header>', 'a<header>b</header>c'],
+    ['<h7>', 'a<h7>b</h7>c'],
+    ['<hrx>', 'a<hrx>b'],
+    ['<divx>', 'a<divx>b</divx>c'],
+  ])('leaves %s inline', (_, html) => {
+    expect(htmlToText(html)).toBe(html.replace(/<[^>]+>/g, ''));
+  });
+
+  it.each([
+    ['an unordered list', '<ul><li><p>one</p></li><li><p>two</p></li></ul>', '• one\n\n• two'],
+    ['an ordered list', '<ol><li><p>one</p></li></ol>', '1. one'],
+    ['a list with whitespace around the paragraph', '<ul>\n\t<li>\n\t\t<p class="x">one</p>\n\t</li>\n</ul>', '• one'],
+    ['a list of uppercase tags', '<UL><LI><p>one</p></LI></UL>', '• one'],
+    ['a list item with attributes', '<ul><li class="x"><p>one</p></li></ul>', '• one'],
+  ])('keeps a paragraph that is the whole content of a list item on the line of its marker, in %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it('leaves one blank line between a code block and a division after it', () => {
+    expect(htmlToText('<pre>x</pre><div>a</div>')).toBe('    x\n\na');
+  });
+
+  it('keeps only the first of two paragraphs of a list item on the line of its marker', () => {
+    expect(htmlToText('<ul><li><p>one</p><p>two</p></li></ul>')).toBe('• one\n\ntwo');
+  });
+});
+
+// P2-20. Before it each pattern below took any tag whose name starts with its own (`<p[^>]*>` took `<picture>`)
+describe('htmlToText: a tag whose name starts like another', () => {
+  it.each([
+    ['<pre>', '<preview>a</preview><pre>b</pre>', 'a\n    b'],
+    ['<code>', '<codex>a</codex> <code>b</code>', "a 'b'"],
+    ['<sup>', '<super>a</super> 2<sup>3</sup>', 'a 2^3'],
+    ['<sub>', '<subject>a</subject> x<sub>i</sub>', 'a x_i'],
+    ['<p>', 'a<picture>b</picture>c<progress>d</progress>e', 'abcde'],
+  ])('is not taken for %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // The boundary is whitespace before the attributes: the tag itself with attributes is still taken
+  it.each([
+    ['<pre>', '<pre class="x">a</pre>', '    a'],
+    ['<code>', '<code\tclass="x">a</code>', "'a'"],
+    ['<sup>', '2<sup class="x">3</sup>', '2^3'],
+    ['<sub>', 'x<sub\nclass="x">i</sub>', 'x_i'],
+    ['<p>', 'a<p style="x">b</p>', 'a\nb'],
+  ])('still takes %s with attributes', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // These four patterns keep the text between the tags, and the tags are removed at the end anyway: the old patterns gave the
+  // same text for these rows, which state the outcome alone
+  it.each([
+    ['<strong>', '<strongest>a</strongest> <strong>b</strong>', 'a b'],
+    ['<b>', '<body><button>a</button> <b>b</b></body>', 'a b'],
+    ['<em>', '<embed src="x"><em>b</em>', 'b'],
+    ['<i>', '<ins>a</ins> <input value="x"><i>b</i>', 'a b'],
+  ])('is removed with its text kept beside %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+});
+
 describe('htmlToText: code blocks', () => {
   it('keeps the spacing of every line, and leaves an empty line empty', () => {
     const text = htmlToText('<pre>a  +  b\n\n    c\n</pre>');
@@ -194,6 +291,29 @@ describe('htmlToText: code blocks', () => {
     const text = htmlToText('<pre><strong>nums</strong> = [1, 2], target = &lt;= 10&#x2B;</pre>');
 
     expect(text).toBe('    nums = [1, 2], target = <= 10+');
+  });
+
+  // P2-17: inside a code block only what reads as a tag is removed — a name right after `<`, then attributes alone
+  it.each([
+    ['a comparison of two names', '<pre>if (a<b && c>d) return;</pre>', '    if (a<b && c>d) return;'],
+    ['a comparison with spaces', '<pre>a < b and c > d</pre>', '    a < b and c > d'],
+    ['a comparison of a number', '<pre>x<1 || y>2</pre>', '    x<1 || y>2'],
+    ['a comparison beside a tag', '<pre><strong>a</strong><b || c>d</pre>', '    a<b || c>d'],
+    ['an operator of two characters', '<pre>a<=b>=c</pre>', '    a<=b>=c'],
+  ])('keeps %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it.each([
+    ['<strong>', '<pre><strong>n</strong> = 1</pre>', '    n = 1'],
+    ['<b> and <i>', '<pre><b>n</b> = <i>1</i></pre>', '    n = 1'],
+    ['<br>, <br/> and <br />', '<pre>a<br>b<br/>c<br />d</pre>', '    abcd'],
+    ['<sup> and <sub>', '<pre>2<sup>31</sup> x<sub>i</sub></pre>', '    231 xi'],
+    ['a tag with attributes', '<pre><span class="x" data-a=\'1\' title=t hidden>n</span> = 1</pre>', '    n = 1'],
+    ['an uppercase tag', '<pre><STRONG>n</STRONG> = 1</pre>', '    n = 1'],
+    ['an HTML comment', '<pre>n<!-- a<b && c>d --> = 1</pre>', '    n = 1'],
+  ])('removes %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
   });
 
   it('drops a zero-width space inside a code block too', () => {
@@ -348,7 +468,9 @@ describe('htmlToText: lists', () => {
   it.each([
     ['in an unordered list', '<ul><li>a<li>b</ul>', '• a\n• b'],
     ['in an ordered list', '<ol><li>a<li>b</ol>', '1. a\n2. b'],
-    ['after a tag that is no list tag', '<ul><li>a<div><li>b</div></ul>', '• a\n• b'],
+    ['after a tag that is no list tag', '<ul><li>a<span><li>b</span></ul>', '• a\n• b'],
+    // P2-19: a division ends the line before and after it, so its line breaks are those of `<div>` too
+    ['after a division', '<ul><li>a<div><li>b</div></ul>', '• a\n\n• b'],
   ])('starts every item on its own line %s, with neither a line break nor a closing tag before the next one', (_, html, text) => {
     expect(htmlToText(html)).toBe(text);
   });
@@ -420,6 +542,12 @@ describe('htmlToText: tables', () => {
   // As before: the code block keeps its lines and its indentation, and nothing is appended to its last line
   it('gives a code block in a cell lines of its own; the other cells follow', () => {
     expect(htmlToText('<table><tr><td><pre>x\n  y</pre></td><td>b</td></tr></table>')).toBe('    x\n      y\nb');
+  });
+
+  // P2-19: a division in a cell ends a line as a paragraph there does (`table`); before, `<div>` was removed like an inline tag
+  it('breaks a row at a division in a cell, as at a paragraph', () => {
+    expect(htmlToText('<table><tr><td><div>a</div></td><td>b</td></tr></table>')).toBe('a\n| b');
+    expect(htmlToText('<table><tr><td><p>a</p></td><td>b</td></tr></table>')).toBe('a\n| b');
   });
 });
 

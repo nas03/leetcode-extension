@@ -65,14 +65,19 @@ function decodeEntities(text: string): string {
   return decoded.split(ZERO_WIDTH_SPACE).join('').replace(/\r\n?/g, '\n');
 }
 
+// A tag inside a code block: a name right after `<` (or `</`), then attributes alone — a name, with a value or without — and
+// `>` or `/>`. So `<strong>`, `<br/>` and `<span class="x">` are tags, while the comparison `a<b && c>d` is not: `&&` is no
+// attribute (P2-17). An HTML comment is removed too, as the pattern before P2-17 removed it
+const CODE_TAG = /<!--[\s\S]*?-->|<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][-\w:.]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/g;
+
 /**
- * A `<pre>` block as plain text: without its tags, its entities decoded, every line that is not blank indented by four
+ * A `<pre>` block as plain text: without its tags (`CODE_TAG`), its entities decoded, every line that is not blank indented by four
  * spaces.
  * The other lines are left as they are: the spacing of a code block is part of its content. Blank lines stay,
  * but never more than one in a row.
  */
 function codeBlock(code: string): string {
-  const lines = decodeEntities(code.replace(/<[^>]+>/g, '')).split('\n');
+  const lines = decodeEntities(code.replace(CODE_TAG, '')).split('\n');
   while (lines.length > 0 && lines[0].trim() === '') {
     lines.shift();
   }
@@ -81,6 +86,9 @@ function codeBlock(code: string): string {
   }
   return lines.map(line => (line.trim() === '' ? '' : `    ${line}`)).join('\n').replace(/\n{3,}/g, '\n\n');
 }
+
+// A block-level tag other than a paragraph, a list or a table, opening or closing, as a pattern (P2-19)
+const BLOCK_TAG = '<\\/?(?:div|blockquote|h[1-6]|hr)(?:\\s[^>]*)?\\/?>';
 
 /** A list that is open at the tag being converted. `next` is the number of the next item of an ordered list. */
 interface OpenList {
@@ -186,8 +194,9 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
 
   // Convert HTML to clean, readable plain text (no markdown)
   let text = html
+    // Every pattern of a tag ends its name, as `(?:\s[^>]*)?` does: `<p[^>]*>` took `<picture>` for `<p>` too (P2-20)
     // Handle code blocks - convert to indented text
-    .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/g, (_, code) => {
+    .replace(/<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/g, (_, code) => {
       const block = codeBlock(code);
       if (block === '') {
         return '\n';
@@ -201,21 +210,27 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     // passage below, whose pattern takes `<img …>` for `<i>` too
     .replace(/<img(?:\s[^>]*)?>/gi, image)
     // Handle inline code - wrap in single quotes to mark as code/parameter
-    .replace(/<code[^>]*>(.*?)<\/code>/g, "'$1'")
+    .replace(/<code(?:\s[^>]*)?>(.*?)<\/code>/g, "'$1'")
     // Handle superscript (like x^2)
-    .replace(/<sup[^>]*>(.*?)<\/sup>/g, '^$1')
+    .replace(/<sup(?:\s[^>]*)?>(.*?)<\/sup>/g, '^$1')
     // Handle subscript
-    .replace(/<sub[^>]*>(.*?)<\/sub>/g, '_$1')
+    .replace(/<sub(?:\s[^>]*)?>(.*?)<\/sub>/g, '_$1')
+    // A paragraph that is the whole content of a list item stays on the line of its marker: no line break between the two
+    // (P2-19)
+    .replace(/(<li(?:\s[^>]*)?>)\s*<p(?:\s[^>]*)?>/gi, '$1')
     // Paragraphs to newlines
-    .replace(/<p[^>]*>/g, '\n')
+    .replace(/<p(?:\s[^>]*)?>/g, '\n')
     .replace(/<\/p>/g, '\n')
     .replace(/<br\s*\/?>/g, '\n')
+    // The other block-level tags end the line before and after them; a run of them, whitespace alone between, is one line
+    // break, as a browser shows `<div>a</div><div>b</div>` on two lines (P2-19)
+    .replace(new RegExp(`${BLOCK_TAG}(?:\\s*${BLOCK_TAG})*`, 'gi'), '\n')
     // Bold/strong - just keep the text (no markdown)
-    .replace(/<strong[^>]*>(.*?)<\/strong>/g, '$1')
-    .replace(/<b[^>]*>(.*?)<\/b>/g, '$1')
+    .replace(/<strong(?:\s[^>]*)?>(.*?)<\/strong>/g, '$1')
+    .replace(/<b(?:\s[^>]*)?>(.*?)<\/b>/g, '$1')
     // Italic/em - just keep the text
-    .replace(/<em[^>]*>(.*?)<\/em>/g, '$1')
-    .replace(/<i[^>]*>(.*?)<\/i>/g, '$1')
+    .replace(/<em(?:\s[^>]*)?>(.*?)<\/em>/g, '$1')
+    .replace(/<i(?:\s[^>]*)?>(.*?)<\/i>/g, '$1')
     // Lists - a bullet or its number per item, a nested list indented
     .replace(/<(\/)?(ul|ol|li)((?:\s[^>]*)?)>/gi, (_, closing, name, attributes) => listTag(openLists, closing !== undefined, name, attributes))
     // Remove remaining HTML tags
