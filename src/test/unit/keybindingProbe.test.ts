@@ -73,6 +73,27 @@ interface Probe {
   CLEAR_ALERTS: string;
   /** What the probe adds to the environment of the instance with the extension: the proxy that refuses every request, by the port. */
   refusingProxy(port: number): Record<string, string>;
+  /** Presses a chord's keys in turn through `press`, and stops after a key before the last that started no chord: what each pressed key
+   * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it. */
+  pressChord<R extends { label: string; chord?: boolean }>(
+    keys: string[][],
+    press: (key: string[], last: boolean) => Promise<R>,
+  ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[] }>;
+  /** The detail of the check "runs" for a chord `pressChord` stopped. */
+  unstartedDetail(unstarted: string, unpressed: string[]): string;
+  /** With the extension, whether a chord's first key pressed in a context started the chord there — log, status bar and state —, and the detail. */
+  startedIn(
+    context: { leftThrough?: string; atIs?: string },
+    first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null },
+  ): { ok: boolean; detail: string };
+  /** What the status bar showed of a key, beside what the log said, in words for a check's detail. */
+  statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
+  /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
+  unresolvedKeyError(version: string, pressed: string[], since: string[]): string;
+  /** An expression of the workbench page, true while an editor is open in the editor area. */
+  EDITOR_OPEN: string;
+  /** An expression of the workbench page, true once the instance shows the file `name` it was started with. */
+  LAUNCHED(name: string): string;
   /** The keys of a chord the probe presses with the extension: all of them for a command of SHOWN, the first key alone for any other. */
   pressedKeys(command: string, keys: string[][]): string[][];
   /** The key of the control "an unbound key is seen" on `platform` (`process.platform`): one VS Code binds to nothing by default. */
@@ -407,6 +428,67 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.seenIn(python, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
   });
 
+  it('startedIn: with the extension a first key pressed in a state of CONTEXTS passes only when the log and the status bar saw the chord and the probe got to the state (INFRA-27)', () => {
+    const [, find, , python] = probe.CONTEXTS;
+    // [executed 2026-12-01, macOS, 1.74.0 and 1.148.0] alt+cmd+j with the find input focused: a chord; the Escape that ended it was bound to
+    // nothing, the one after it closed the widget.
+    const key = { label: 'alt+cmd+j', chord: true, command: null, chordMessage: true, at: true };
+    const closed = { command: 'closeFindWidget', when: 'editorFocus && findWidgetVisible' };
+    expect(probe.startedIn(find, { ...key, leftBy: closed })).toEqual({
+      ok: true,
+      detail: 'alt+cmd+j waits for the rest of the chord, and the status bar says so; Escape then left through "closeFindWidget, when: editorFocus && findWidgetVisible"; the find input has the focus',
+    });
+    // No chord in the log, or none in the status bar: no pass, and the detail says which.
+    expect(probe.startedIn(find, { ...key, chord: false, leftBy: closed }).ok).toBe(false);
+    expect(probe.startedIn(find, { ...key, chordMessage: false, leftBy: closed })).toEqual({
+      ok: false,
+      detail: 'alt+cmd+j waits for the rest of the chord, but the status bar does not show it: a keystroke from the desktop may have ended the chord, or the page may not have been drawn yet — the probe cannot tell which, nor that either did; Escape then left through "closeFindWidget, when: editorFocus && findWidgetVisible"; the find input has the focus',
+    });
+    // The Escape read for the state was the one that ended the chord — bound to nothing —: the state is not seen, no pass.
+    expect(probe.startedIn(find, { ...key, leftBy: { command: null, when: null } })).toEqual({
+      ok: false,
+      detail: 'alt+cmd+j waits for the rest of the chord, and the status bar says so — the probe did not get there: Escape is bound to nothing',
+    });
+    // A file is seen by the page alone.
+    expect(probe.startedIn(python, { ...key, leftBy: null }).ok).toBe(true);
+    expect(probe.startedIn(python, { ...key, leftBy: null, at: false }).ok).toBe(false);
+  });
+
+  it('statusBarSaid: a chord the status bar did not show is said as such, with what may have done it and neither as the cause — never "and the status bar says so" (INFRA-31)', () => {
+    expect(probe.statusBarSaid({ chord: true, chordMessage: true })).toBe(', and the status bar says so');
+    // [executed 2026-11-30, macOS, 1.148.0, INFRA-4's throwaway] An ArrowRight between the keys ended the chord: the log saw it start, the
+    // page did not. The FAIL line then said "and the status bar says so".
+    expect(probe.statusBarSaid({ chord: true, chordMessage: false })).toBe(
+      ', but the status bar does not show it: a keystroke from the desktop may have ended the chord, or the page may not have been drawn yet — the probe cannot tell which, nor that either did',
+    );
+    // [executed 2026-12-01, macOS, 1.74.0 and 1.148.0, INFRA-24's throwaway] A first key that started nothing: "alt+cmd+u is bound to
+    // nothing, and the status bar says so". Now nothing is said of a status bar that showed nothing of a chord nobody saw.
+    expect(probe.statusBarSaid({ chord: false, chordMessage: false })).toBe('');
+    expect(probe.statusBarSaid({ chord: false, chordMessage: true })).toBe(', although the status bar waits for the second key of a chord');
+  });
+
+  it('unresolvedKeyError: which of its two errors the probe raises for a key it read no resolution of turns on whether the log named the key — each text pinned (INFRA-31)', () => {
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const cmdD = line('/ Received  keydown event - modifiers: [meta], code: KeyD, keyCode: 68, key: d');
+    const typedD = line('/ Received  keydown event - modifiers: [], code: KeyD, keyCode: 68, key: d');
+    const resolving = line('| Resolving meta+[KeyD]');
+    // The key is in the log, and nothing after it the probe reads as its resolution: the log's wording has changed.
+    expect(probe.unresolvedKeyError('1.148.0', ['cmd', 'd'], [cmdD, resolving])).toBe(
+      `VS Code 1.148.0 logged the key "cmd+d" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${cmdD}\n${resolving}`,
+    );
+    // A key of several modifiers is named by its label as the probe prints it, and found by its line as VS Code prints it.
+    const altCmdJ = line('/ Received  keydown event - modifiers: [alt,meta], code: KeyJ, keyCode: 74, key: j');
+    expect(probe.unresolvedKeyError('1.148.0', ['alt', 'cmd', 'j'], [altCmdJ])).toBe(
+      `VS Code 1.148.0 logged the key "alt+cmd+j" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${altCmdJ}`,
+    );
+    // No line names it — none at all, or only another key's, a d typed without cmd among them.
+    for (const since of [[], [typedD, resolving]]) {
+      expect(probe.unresolvedKeyError('1.74.0', ['cmd', 'd'], since)).toBe(
+        `VS Code 1.74.0 logged no line that names the key "cmd+d", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`,
+      );
+    }
+  });
+
   it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
     expect(probe.VIEWS.map(({ is }) => is)).toEqual(['the file tree of the Explorer focused', 'the Output panel focused']);
     expect(probe.TERMINAL.is).toBe('a terminal focused');
@@ -505,6 +587,43 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.pressedKeys('probe.nothing', keys)).toEqual([['alt', 'cmd', 'j']]);
     // A key before the last would run nothing itself, but it completes a shorter chord that starts the same way.
     expect(probe.pressedKeys('probe.nothing', three)).toEqual([['alt', 'cmd', 'j']]);
+  });
+
+  it('pressChord: a key before the last that starts no chord ends the chord there — the key after it is never pressed, and the detail names the key that started nothing (INFRA-24)', async () => {
+    const chord = (...keys: string[]) => keys.map((key) => key.split('+'));
+    // What VS Code's log saw of each key, by its label: true when it started (or went on with) a chord.
+    const pressing = (starts: Record<string, boolean>) => {
+      const pressed: string[] = [];
+      const press = async (key: string[], last: boolean) => {
+        const label = key.join('+');
+        pressed.push(`${label}${last ? ' (last)' : ''}`);
+        return { label, chord: starts[label] ?? false };
+      };
+      return { pressed, press };
+    };
+    // A chord that starts: every key pressed, the last as the last.
+    const started = pressing({ 'alt+cmd+j': true });
+    const whole = await probe.pressChord(chord('alt+cmd+j', 'cmd+o'), started.press);
+    expect(started.pressed).toEqual(['alt+cmd+j', 'cmd+o (last)']);
+    expect([whole.results.map(({ label }) => label), whole.unstarted, whole.unpressed]).toEqual([['alt+cmd+j', 'cmd+o'], null, []]);
+    // Its first key started nothing: cmd+o alone would run Open File, so it is not pressed.
+    const none = pressing({});
+    const stopped = await probe.pressChord(chord('alt+cmd+j', 'cmd+o'), none.press);
+    expect(none.pressed).toEqual(['alt+cmd+j']);
+    expect([stopped.results.map(({ label }) => label), stopped.unstarted, stopped.unpressed]).toEqual([['alt+cmd+j'], 'alt+cmd+j', ['cmd+o']]);
+    // A longer chord stops at the key that did not go on with it, wherever that is.
+    const second = pressing({ 'ctrl+k': true });
+    const longer = await probe.pressChord(chord('ctrl+k', 'ctrl+y', 'ctrl+z'), second.press);
+    expect(second.pressed).toEqual(['ctrl+k', 'ctrl+y']);
+    expect([longer.unstarted, longer.unpressed]).toEqual(['ctrl+y', ['ctrl+z']]);
+    // The last key's own outcome is not a chord: it ends nothing early. A chord of one key is its last.
+    const single = pressing({});
+    expect((await probe.pressChord(chord('alt+cmd+j'), single.press)).unstarted).toBeNull();
+    expect(single.pressed).toEqual(['alt+cmd+j (last)']);
+    // The FAIL line says which key started nothing and which were left unpressed.
+    expect(probe.unstartedDetail('alt+cmd+j', ['cmd+o'])).toBe(
+      "not pressed to the end: VS Code's log saw alt+cmd+j start no chord, so cmd+o was not pressed — outside a chord it runs whatever VS Code binds it to there",
+    );
   });
 
   it('SHOWN: names the commands the probe can see the effect of — commands package.json contributes — and says what it sees of each; every chord is pressed to the end but those of two commands', () => {
@@ -697,6 +816,50 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(read(probe.paletteLists(toggle), palette(undefined))).toBe(false);
     expect(read(probe.paletteLists('Toggle Keyboard Shortcuts Troubleshooting'), palette(toggle))).toBe(false);
     expect(read(probe.paletteLists('View: Open Next Editor'), palette('View: Open Next Editor in Group'))).toBe(false);
+  });
+
+  it('the launch: waits for the file in the editor area — its tab active and its code editor there to take a key — not for a drawn line, which a covered window has none of and the panels have with no file (INFRA-25)', () => {
+    // The page as the measures found it [executed 2026-12-01, macOS arm64, VS Code 1.74.0 and 1.148.0]: each selector the page answers,
+    // by the parts the probe's expressions ask for; the active tab by its label.
+    const page = (parts: string[], tab?: string): Pick<Page, 'querySelector'> => ({
+      querySelector: (selector) => {
+        if (selector === '.editor-group-container.active .tab.active') {
+          return tab === undefined ? null : { getAttribute: (name: string) => (name === 'aria-label' ? tab : null) };
+        }
+        return selector.split(', ').some((asked) => parts.some((part) => asked === part)) ? {} : null;
+      },
+    });
+    const group = '.editor-group-container:not(.empty)';
+    const native = '.editor-group-container.active .editor-instance .monaco-editor .native-edit-context';
+    const textarea = '.editor-group-container.active .editor-instance .monaco-editor textarea.inputarea';
+    const line = '.monaco-editor .view-line'; // the selector the launch waited for until INFRA-25
+    const launches = {
+      // 1.148.0, visible: lines drawn in the file's editor and in the panels' four code editors.
+      'VS Code 1.148.0, the window visible': page([group, native, line, '.editor-group-container .monaco-editor .view-line'], 'probe.txt'),
+      // 1.148.0, covered: the file's editor draws no line, the panels' editors still have one.
+      'VS Code 1.148.0, the window covered': page([group, native, line], 'probe.txt'),
+      // 1.74.0, covered: one code editor in the page, the file's, and no line drawn at all — where the old wait ran out.
+      'VS Code 1.74.0, the window covered': page([group, textarea], 'probe.txt'),
+    };
+    for (const [is, shown] of Object.entries(launches)) {
+      expect([is, read(probe.LAUNCHED('probe.txt'), shown)]).toEqual([is, true]);
+      expect(read(probe.EDITOR_OPEN, shown)).toBe(true);
+    }
+    expect(read(`!!document.querySelector(${JSON.stringify(line)})`, launches['VS Code 1.74.0, the window covered'])).toBe(false);
+    // "View: Close All Editors" on both versions: a line drawn in a panel, no editor in the editor area — no file shown, as the
+    // old wait would have had it.
+    const noFile = page([line]);
+    expect(read(`!!document.querySelector(${JSON.stringify(line)})`, noFile)).toBe(true);
+    expect(read(probe.LAUNCHED('probe.txt'), noFile)).toBe(false);
+    expect(read(probe.EDITOR_OPEN, noFile)).toBe(false);
+    // Another file's tab active, or the file's tab with no code editor of it to take a key: not the file the probe started with.
+    expect(read(probe.LAUNCHED('probe.txt'), page([group, native, line], 'probe.py'))).toBe(false);
+    expect(read(probe.LAUNCHED('probe.txt'), page([group, line], 'probe.txt'))).toBe(false);
+    // Nor a tab and a code editor where the editor groups say none is open: the state of INFRA-19 is read first.
+    expect(read(probe.LAUNCHED('probe.txt'), page([native, line], 'probe.txt'))).toBe(false);
+    // A code editor of a panel is not the file's: only the active group's counts.
+    expect(read(probe.LAUNCHED('probe.txt'), page([group, '.monaco-editor .native-edit-context'], 'probe.txt'))).toBe(false);
+    expect(probe.LAUNCHED('probe.txt')).not.toContain('view-line');
   });
 
   it('removeProfile: removes the profile of an ended instance', () =>

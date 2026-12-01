@@ -21,14 +21,15 @@
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
 // editor, in each state of CONTEXTS below and in each place of VIEWS —; when it reaches a terminal, where no chord starts, and
-// reports what VS Code did with the first key there; and, with the extension, each chord starts, no chord starts in a terminal,
+// reports what VS Code did with the first key there; and, with the extension, each chord starts — in a plain editor and in each state of CONTEXTS —, no chord starts in a terminal,
 // each chord whose command the probe can see the effect of runs its command, and Cmd+D / Ctrl+D is still VS Code's own Add
 // Selection To Next Find Match. VS Code gives an extension's chord priority over its own binding for the same first key, so a
 // first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
 //
 // VS Code binds most keys by the `when` clause of the binding, in some states of an editor alone. CONTEXTS names the states
 // asked for — the suggest widget and the find widget open, snippet mode, a file of another language —, and without the
-// extension each chord's first key is pressed in each. A state is brought about through keys and commands of VS Code's own.
+// extension each chord's first key is pressed in each, and with it each first key must start its chord in each (INFRA-27): there the
+// Escape read for the state is the one after another that ends the chord. A state is brought about through keys and commands of VS Code's own.
 // That a widget was open the probe knows from VS Code's log rather than from the page: right after the key, Escape is bound
 // to the command that leaves it, whose `when` clause the log prints — a window that is covered renders no edit (INFRA-25).
 // Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
@@ -49,7 +50,8 @@
 // pressed in that state, and the probe sees of it the message VS Code shows. The state is brought about before the chord and
 // undone after it (SHOWN), and the key that runs the command is pressed only once the probe sees the state — pressed
 // elsewhere, that key would run a command that asks LeetCode. A when clause that is false in that state keeps the chord from
-// starting: the probe fails the chord and says so.
+// starting: the probe fails the chord and says so. Whatever the state, a key of a chord that starts no chord ends it there: the
+// keys after it are not pressed — alone, outside a chord, they would run what VS Code binds them to (pressChord).
 //
 // The refresh command asks LeetCode whenever it runs. So the instance with the extension is started with a proxy that refuses every
 // request (refusingProxy): every request the extension makes, HTTP or HTTPS, goes to a port of 127.0.0.1 that nothing listens on, so
@@ -293,6 +295,14 @@ const NO_EDITOR_FOCUS = `document.activeElement?.blur()`;
 const FOCUS_FIND = `[...document.querySelectorAll('.find-widget input, .find-widget textarea, .find-widget .native-edit-context')][0]?.focus()`;
 // True while the active tab is the file `name`: both versions label a tab with its file name [executed 2026-11-30, 1.74.0 and 1.148.0].
 const ACTIVE_TAB = (name) => `document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') === ${JSON.stringify(name)}`;
+// Where the code editor of the active editor group takes the focus of a key — not a code editor of a panel or of the chat, which
+// FOCUS_EDITOR may find too —: a native edit context in 1.148.0, a hidden textarea in 1.74.0. Both are in the page while the
+// window is covered, when no line of the file is drawn (INFRA-25).
+const FILE_FOCUS_TARGET = ['.native-edit-context', 'textarea.inputarea'].map((target) => `.editor-group-container.active .editor-instance .monaco-editor ${target}`).join(', ');
+// True once the instance shows the file `name` it was started with: an editor open in the editor area (EDITOR_OPEN), its active tab
+// that file, and the file's code editor there to take a key. Not `.monaco-editor .view-line`, which VS Code 1.148.0 has in its panels
+// with no file open, and which an open file has none of while the window is covered (INFRA-25).
+const LAUNCHED = (name) => `(${EDITOR_OPEN}) && (${ACTIVE_TAB(name)}) && !!document.querySelector(${JSON.stringify(FILE_FOCUS_TARGET)})`;
 // True while what has the focus lies inside what `selector` matches.
 const FOCUS_IS_INSIDE = (selector) => `!!document.activeElement?.closest(${JSON.stringify(selector)})`;
 // Where a key is pressed with the focus outside every editor (VIEWS and TERMINAL below): the list of the Explorer's file tree; the
@@ -528,6 +538,44 @@ function seenIn(context, first) {
 }
 
 /**
+ * What the status bar showed of a key that `resolve` reports — `chordMessage`: "Waiting for second key of chord" was in the page —, in
+ * words for a check's detail, beside what the log said (`chord`). Said only as far as the probe saw it (INFRA-31): when the log saw a
+ * chord and the status bar did not, a keystroke from the desktop may have ended the chord before the page was read — measured with an
+ * ArrowRight between the keys (INFRA-4, INFRA-30) —, or the page may not have been drawn yet; the probe cannot tell which, nor that
+ * either did. A key that started no chord in the log and none in the status bar gets no word of it.
+ */
+function statusBarSaid({ chord, chordMessage }) {
+  if (chordMessage) {
+    return chord ? ', and the status bar says so' : ', although the status bar waits for the second key of a chord';
+  }
+  return chord
+    ? ', but the status bar does not show it: a keystroke from the desktop may have ended the chord, or the page may not have been drawn yet — the probe cannot tell which, nor that either did'
+    : '';
+}
+
+/**
+ * With the extension, whether `first` — what `resolve` reports of a chord's first key pressed in `context` — started the chord there:
+ * VS Code's log and its status bar saw the chord, and the probe got to the state (seenIn); and the check's detail (INFRA-27).
+ */
+function startedIn(context, first) {
+  const { there, said } = seenIn(context, first);
+  return { ok: !!(first.chord && first.chordMessage && there), detail: `${first.label} ${outcome(first)}${statusBarSaid(first)}${said}` };
+}
+
+/**
+ * The error of a key `pressed` — named as the probe presses it, its `label` as the probe prints it — that VS Code `version`'s log gave no
+ * resolution of that this probe reads: `since`, the log's lines from the key on, name the key — VS Code's wording has changed —, or none
+ * does — the log was on when the instance started (ready), so the key did not reach VS Code's keybinding service, or the log names keys
+ * otherwise than this probe reads. The first key of a run ended with the first message, whichever of the two it was (INFRA-4).
+ */
+function unresolvedKeyError(version, pressed, since) {
+  const label = pressed.join('+');
+  return since.some((line) => loggedKey(pressed).test(line))
+    ? `VS Code ${version} logged the key "${label}" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${since.join('\n')}`
+    : `VS Code ${version} logged no line that names the key "${label}", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`;
+}
+
+/**
  * The keys of a chord the probe presses with the extension. All of them for a command of SHOWN, whose effect it waits for
  * on the last. The first key alone for any other command: the last runs the command, which may open a browser, write the
  * clipboard or start a program on the machine, and VS Code's log would not say whether it ran; a key before it would complete a
@@ -537,6 +585,29 @@ function seenIn(context, first) {
 function pressedKeys(command, keys) {
   return SHOWN[command] ? keys : keys.slice(0, 1);
 }
+
+/**
+ * Presses the keys of a chord one after the other — `press(key, last)` presses one and gives what `resolve` reports of it —, and
+ * stops after a key before the last that VS Code's log saw start no chord (INFRA-24): outside a chord the next key is a key of its
+ * own, which runs whatever VS Code binds it to where it is pressed — `cmd+o` Open File, `cmd+c` Copy. Gives what each pressed key
+ * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it.
+ */
+async function pressChord(keys, press) {
+  const results = [];
+  for (const [index, key] of keys.entries()) {
+    const last = index === keys.length - 1;
+    const result = await press(key, last);
+    results.push(result);
+    if (!last && !result.chord) {
+      return { results, unstarted: result.label, unpressed: keys.slice(index + 1).map((rest) => rest.join('+')) };
+    }
+  }
+  return { results, unstarted: null, unpressed: [] };
+}
+
+/** The detail of the check "runs" for a chord `pressChord` stopped: the key that started nothing, and what was not pressed after it. */
+const unstartedDetail = (unstarted, unpressed) =>
+  `not pressed to the end: VS Code's log saw ${unstarted} start no chord, so ${unpressed.join(' ')} was not pressed — outside a chord it runs whatever VS Code binds it to there`;
 
 /** The chords package.json contributes, as VS Code reads them here: 'cmd+d cmd+l' → { command, keys: [['cmd', 'd'], ['cmd', 'l']] }. */
 function contributedChords() {
@@ -795,7 +866,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
     }
     return result.value;
   };
-  if (!(await guarded(() => waitFor(() => evaluate("!!document.querySelector('.monaco-editor .view-line')"), 30_000)))) {
+  if (!(await guarded(() => waitFor(() => evaluate(LAUNCHED(path.basename(file))), 30_000)))) {
     await instance.close();
     throw new Error(`VS Code ${version} did not show the file it was started with.\n${output.slice(-2000)}`);
   }
@@ -855,7 +926,8 @@ async function launch(executable, version, extension, { contexts = false, env = 
     },
     /**
      * Presses one key (["cmd", "d"]) where `focus` puts the focus — the editor's by default — and reports what VS Code did with it. Escape then leaves chord mode
-     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `until` set, an
+     * — a first Escape, when the key started a chord, and one more that closes widgets —, unless `stay` is set (the key starts a
+     * chord that is completed next). With `until` set, an
      * expression that is true once the key's command has shown what it does, the probe waits for it and reports it as
      * `shown`: the command's first run is an extension's first activation, which a slow machine takes longer than the pause below.
      * With `onlyIf` set, the key is not pressed until that expression is true, and is reported as `notReady` when it never
@@ -888,20 +960,22 @@ async function launch(executable, version, extension, { contexts = false, env = 
       const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'} })`);
       let leftBy = null; // what Escape resolved to: a binding whose `when` clause names the state the key was pressed in
       if (!stay) {
+        if (logged?.chord) {
+          // A key that started a chord: VS Code takes the next key as the chord's second, which it consumes and runs nothing for
+          // (INFRA-27). So a first Escape ends the chord, and the one after it is the one read for the state.
+          const inChord = cdp.consoleLines().length;
+          await app.press(['escape']);
+          // Waited for, not read: the Escape below is read from its own line, whenever this one's is logged.
+          await waitFor(() => resolution(cdp.consoleLines().slice(inChord), ['escape']), 2000);
+          await sleep(400);
+        }
         const soFar = cdp.consoleLines().length;
         await app.press(['escape']);
         leftBy = (await waitFor(() => resolution(cdp.consoleLines().slice(soFar), ['escape']), 2000)) ?? null;
         await sleep(400);
       }
       if (!logged) {
-        // The key in the log, with no resolution of it this probe reads — VS Code's wording has changed —; or no line that
-        // names the key: the log was on when the instance started (ready), so the key did not reach VS Code's keybinding
-        // service, or the log names keys otherwise than this probe reads. The first key of a run ended here with the first
-        // message, whichever of the two it was (INFRA-4).
-        const since = cdp.consoleLines().slice(before);
-        throw new Error(since.some((line) => loggedKey(parts).test(line))
-          ? `VS Code ${version} logged the key "${label}" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${since.join('\n')}`
-          : `VS Code ${version} logged no line that names the key "${label}", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`);
+        throw new Error(unresolvedKeyError(version, parts, cdp.consoleLines().slice(before)));
       }
       return { label, ...logged, ...seen, leftBy };
     },
@@ -958,7 +1032,7 @@ async function main() {
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`);
     const chord = await app.resolve(MAC ? ['cmd', 'k'] : ['ctrl', 'k']);
-    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}, and the status bar says so`);
+    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}`);
     const unbound = await app.resolve(unboundKey(process.platform));
     check(unboundSeen(unbound), 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`);
     for (const { command, keys } of chords) {
@@ -1005,12 +1079,39 @@ async function main() {
   // The port of the proxy that refuses the instance's requests (refusingProxy): one that was free as it was taken, so nothing
   // listens on it. The message of the refresh command names it.
   const refusedPort = await freePort();
-  app = await launch(executable, version, REPO, { env: refusingProxy(refusedPort), notPort: refusedPort });
+  // With the files, the snippet and the folder of CONTEXTS too: the first keys are pressed in those states with the extension.
+  app = await launch(executable, version, REPO, { contexts: true, env: refusingProxy(refusedPort), notPort: refusedPort });
   let skipped = 0; // chords not pressed to the end: the probe cannot see what their commands show
   try {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`);
+    // The first keys in the states of CONTEXTS (INFRA-27): VS Code binds keys of its own there, and the chords hold no `when` a state
+    // makes false — `editorTextFocus` or `!terminalFocus` —, so each first key must start a chord there too. The state is seen as it
+    // is without the extension, by the Escape after the one that ends the chord, and by the page.
+    console.log(`with the extension, in ${CONTEXTS.length} more states of the editor:`);
+    for (const context of CONTEXTS) {
+      for (const key of firstKeys(chords)) {
+        await context.reach(app);
+        const first = await app.resolve(key, { focus: context.focus, at: context.at });
+        const { ok, detail } = startedIn(context, first);
+        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail);
+      }
+      if (context.undo) {
+        await context.undo(app);
+      }
+    }
+    // The prefix typed and the snippet inserted left the probe's file changed: "View: Close All Editors", which the chords with a
+    // state run, would ask whether to save it and close nothing.
+    // Reverted is the active editor's file, so that must be the probe's; and the tab says once it is no longer changed.
+    if (!(await app.inPage(ACTIVE_TAB('probe.txt')))) {
+      throw new Error('after the states of CONTEXTS probe.txt is not the active tab: "File: Revert File" would revert another file, and "View: Close All Editors" would ask to save probe.txt');
+    }
+    await app.focus(FOCUS_EDITOR);
+    await app.runCommand('File: Revert File');
+    if (!(await waitFor(() => app.inPage(`!document.querySelector('.editor-group-container .tab.dirty')`)))) {
+      throw new Error('"File: Revert File" left a file changed: "View: Close All Editors" would ask to save it and close nothing');
+    }
     // A chord skipped is not failed, so a run in which every chord is would pass on first keys alone.
     const judged = chords.filter(({ command, keys }) => pressedKeys(command, keys).length === keys.length).length;
     check(judged > 0, 'with the extension: at least one chord is pressed to the end', judged ? `the probe sees what the command of ${judged} of ${chords.length} chords shows` : 'the probe sees what the command of none shows: without this check the run would pass on first keys alone. Add what a command shows to SHOWN in this script');
@@ -1026,24 +1127,26 @@ async function main() {
         await app.inPage(CLEAR_ALERTS);
         await app.runCommand(state.reach);
       }
-      const results = [];
-      for (const [index, key] of pressed.entries()) {
-        const lastKey = index === pressed.length - 1; // for a chord pressed to the end, the key that runs the command
-        results.push(await app.resolve(key, {
-          stay: !lastKey,
-          until: lastKey ? seen : undefined,
-          // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
-          // with a state is pressed with no editor focused: FOCUS_EDITOR would give its keys to a panel's code editor.
-          onlyIf: lastKey ? state?.ready : undefined,
-          focus: state ? NO_EDITOR_FOCUS : FOCUS_EDITOR,
-        }));
+      // lastKey: for a chord pressed to the end, the key that runs the command. A key before it that starts no chord ends the
+      // chord there (pressChord).
+      const { results, unstarted, unpressed } = await pressChord(pressed, (key, lastKey) => app.resolve(key, {
+        stay: !lastKey,
+        until: lastKey ? seen : undefined,
+        // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
+        // with a state is pressed with no editor focused: FOCUS_EDITOR would give its keys to a panel's code editor.
+        onlyIf: lastKey ? state?.ready : undefined,
+        focus: state ? NO_EDITOR_FOCUS : FOCUS_EDITOR,
+      }));
+      if (unstarted) {
+        await app.press(['escape']); // the key that started nothing was pressed to stay: whatever it opened is closed
+        await sleep(400); // as after resolve's own Escape: the palette of state.undo comes next
       }
       const first = results[0];
       // Neither VS Code's log nor its status bar saw the first key start a chord.
       const notStarted = state && !first.chord && !first.chordMessage
         ? `. Pressed after "${state.reach}": a when clause that is false in that state keeps a chord from starting`
         : '';
-      check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}, and the status bar says so${notStarted}`);
+      check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}${statusBarSaid(first)}${notStarted}`);
       if (!shown) {
         skipped += 1;
         console.log(`SKIP  with the extension: ${label}, the chord for ${command} — only its first key is pressed: the probe cannot see what that command shows, and the log would not say whether it ran`);
@@ -1054,14 +1157,19 @@ async function main() {
       // only what the command shows tells that this build's did.
       const notSeen = `, but the probe does not see ${shown.what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it`;
       const onlyThere = 'The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode';
-      const detail = last.notReady
-        ? `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}. ${onlyThere}`
-        : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeen}`;
-      check(!last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail);
+      const detail = unstarted
+        ? unstartedDetail(unstarted, unpressed)
+        : last.notReady
+          ? `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}. ${onlyThere}`
+          : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeen}`;
+      check(!unstarted && !last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail);
       if (state) {
         await app.runCommand(state.undo);
         // Every chord after this one is pressed with that file focused.
-        check(await waitFor(app.editorOpen), "with the extension: the probe's file is open again", `after "${state.undo}"`);
+        const open = await waitFor(app.editorOpen);
+        // The instance opened probe.py beside probe.txt (CONTEXTS): which of the two came back is said, not held.
+        const tab = await app.inPage(`document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') ?? 'none'`);
+        check(open, "with the extension: the probe's file is open again", `after "${state.undo}", the active tab ${tab}`);
       }
     }
     // A terminal, last: no chord starts there — `when: !terminalFocus` on six chords and `editorTextFocus` on the rest. Only the
@@ -1120,5 +1228,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError };
 }
