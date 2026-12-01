@@ -113,6 +113,10 @@ describe('runnerScript', () => {
     expect(SOLUTION_MODULE).not.toBe('__main__');
     expect(block(twoSumScript, 'def load():', '    return module')).toBe([
       'def load():',
+      // Nothing is written beside the file: an interpreter that writes bytecode put a __pycache__ folder there for the import (BACKLOG INFRA-72)
+      "    # Nothing is written beside the file, into the user's project: an interpreter that writes bytecode would put a __pycache__ folder there for the file, and",
+      '    # for what it imports (BACKLOG INFRA-72)',
+      '    sys.dont_write_bytecode = True',
       "    # Before the file's folder goes on sys.path: a heapq.py or random.py beside the solution is not the prelude's",
       '    names = prelude()',
       '    sys.path.insert(0, os.path.dirname(os.path.abspath(SOLUTION_PATH)))',
@@ -128,6 +132,14 @@ describe('runnerScript', () => {
       '    spec.loader.exec_module(module)',
       '    return module',
     ].join('\n'));
+  });
+
+  // BACKLOG INFRA-72: README says that nothing is written into the project, and the import is where an interpreter that writes bytecode put a __pycache__ folder
+  // beside the solution. pythonReads.test.ts has a real python3 run the script and holds what the folder of the solution holds after it
+  it('has the interpreter write no bytecode before the prelude and the file are imported: one line sets it, the first statement of load()', () => {
+    const statements = block(twoSumScript, 'def load():', '    return module').split('\n').filter((line) => !line.trimStart().startsWith('#'));
+    expect(statements[1]).toBe('    sys.dont_write_bytecode = True');
+    expect(twoSumScript.split('\n').filter((line) => line.includes('dont_write_bytecode'))).toEqual(['    sys.dont_write_bytecode = True']);
   });
 
   it("puts LeetCode's prelude in the file's namespace: typing's names, then collections', heapq's, bisect's, math's, itertools' and functools' but a builtin's, the modules, the node classes (P2-99)", () => {

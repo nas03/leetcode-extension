@@ -398,6 +398,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the chord of `LeetCode: Refresh Problem List` is judged on the message that LeetCode cannot be reached. Still pressed to their
   first key alone: the chords of `LeetCode: Run Examples` and `LeetCode: Debug Examples`. Measured on macOS with VS Code 1.148.0
   and 1.74.0. No change to the extension's behaviour.
+- The keybinding probe (`node scripts/test/keybinding.test.js`) presses each distinct first key in a state reached for it alone, and
+  leaves the state after the key where the state has an undo. It reached each state once for every key and undid it once: with two
+  first keys — which only a manifest for that run had, as the one committed has one — the second was pressed in the probe's own file
+  where "a Python file open" was asked for, and in the Explorer, whose list the first key's Escape had cleared, for the command that
+  focuses it gives no row the focus again. A key of VS Code's own, `down`, is pressed after that command. A unit spec holds the order
+  of reach, key and undo. Measured on macOS with VS Code 1.148.0 and 1.74.0: with two first keys every check passes on both. No
+  change to the extension's behaviour.
 - The keybinding probe (`node scripts/test/keybinding.test.js`) presses each chord's first key in three more places of the window,
   without the extension: with the file tree of the Explorer and with the Output panel focused — where six of the chords apply too, by
   `when: !terminalFocus` —, and in a terminal. In the Explorer and in the panel the key must be bound to nothing, as in the editor
@@ -407,6 +414,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `src/test/unit/keybindingProbe.test.ts` holds the three commands the probe runs there, where it gives the key in each, that error,
   and a state not reached to no pass. Measured on macOS with VS Code 1.148.0 and 1.74.0: `Option+Cmd+J` is bound to nothing in all
   three, and starts no chord in a terminal. A run takes about ten seconds more than before. No change to the extension's behaviour.
+- Two specs of the extension suite hold the folder of a solution to what it held after `LeetCode: Run Examples` ran. They — and
+  a unit spec that has a real `python3` run the runner for the same — start Python with `PYTHONDONTWRITEBYTECODE` and
+  `PYTHONPYCACHEPREFIX` out of its environment, whatever VS Code or the test runner was started with: before, with one of them
+  set, they passed while the runner still wrote the folder. A second unit spec pins the runner's line. No change to the extension's
+  behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
@@ -484,6 +496,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
+  bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
+  as README says.
 - When something is typed into the file as `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` puts the problem in, the
   insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
   was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
