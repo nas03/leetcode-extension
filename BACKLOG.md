@@ -7506,7 +7506,7 @@ installs the package before them, and a run is read.
 **Blocked:** no interpreter here has the package, and the loop's network is the npm registry and the VS Code download alone — unblocked when a human installs it (`pip install sortedcontainers`) for a
 `python3` the specs start, or adds that step to `.github/workflows/ci.yml`. **Attempts:** 0.
 
-### [ ] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
+### [x] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
 **Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with
 `json.dumps(…, ensure_ascii=False)`, which keeps a lone surrogate as it is, and the report's file is opened as UTF-8. On examples holding the line separator U+2028, a lone surrogate and the delete
 character, with a solution that returns its argument and an `x`: the first FAIL was written (`FAIL example 1: got " x", expected " "`); at the second, `report(line)` raised `UnicodeEncodeError:
@@ -7516,6 +7516,20 @@ LeetCode would have to serve the escape of an unpaired surrogate for a file to r
 **Done when:** a FAIL line is written for such an example and the examples after it run: the report's stream is opened with `errors="backslashreplace"`, or `as_text` writes a lone surrogate by its code
 as `ensure_ascii` would — the smaller of the two, chosen when taken —, with a spec in `src/test/unit/text/pythonReads.test.ts` that runs the runner on a failing example holding one and reads its FAIL
 line and the count; `npm run check` exits 0.
+**Done:** this commit — the stream's way, the smaller of the two: the report's file is opened with `errors="backslashreplace"`,
+one argument on one line of `src/text/runnerScript.ts`, where the way of `as_text` is a function of its own. Two specs in
+`src/test/unit/text/pythonReads.test.ts`, red before the change with the traceback of the record at `report(line)`
+[executed 2026-12-02, python3 3.10.20, macOS]: the record's three examples — the line separator, the lone surrogate and the
+delete character — against an output with an `x` more: three FAIL lines are written, the surrogate as a backslash, `u` and
+`d800`, and `0/3 examples passed`; and a method that raises a `ValueError` whose argument is the surrogate: its line is
+written by its code too, and the example after it runs — what tells the two ways apart: with the escape in `as_text` alone and
+the file strict, that spec is red and the first green; with neither, both are red, and the spec that pins the text of `main`.
+Found on the way [executed, the same runs]: the second spec was first written with a `KeyError` and was green on the tree before
+the change — the message of a `KeyError` is the `repr` of its argument, which escapes a surrogate already, so its line held
+none; a `ValueError`'s message is its argument as it is. Beyond the change [executed 2026-12-02, a throwaway run]: the script
+with no argument — as Debug Examples starts it (`src/text/debugConfiguration.ts`) —, the report goes to the error output, which
+held the same lines, the character so by Python's own handler: the change does nothing there, and not run under debugpy.
+README is unchanged: it already says that the next example runs. CLAUDE.md's row of the runner says the handler (2026-12-02).
 
 ### [ ] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture4.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-reorder-list.json` and `live-examples-flatten-binary-tree-to-linked-list.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}`, the argument a `ListNode` (`head`) and a `TreeNode` (`root`): the shape of the captures of P2-182, so the runner's rule holds as built. `exampleTestcases`: `[1,2,3,4]\n[1,2,3,4,5]` and `[1,2,5,3,4,null,6]\n[]\n[0]`. What is left is the loop's: the suite spec with a real `python3` on each, and README's "In place" saying "as captured".
@@ -8249,6 +8263,18 @@ host's window with another window, which the launcher then waits on. **Needs hum
 host's window during a run (start a second VS Code) and see whether the command's own list is hidden and `waitingForItsList` retries; the
 loop can then close this. Review (loop-reviewer) of a first draft that closed it: CHANGES_REQUIRED (the cause stated as found); taken by
 leaving the item open. Follow-up: P2-275.
+
+### [ ] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
+**Why:** Found by the review of P2-196. Debug Examples starts the runner with no argument (`src/text/debugConfiguration.ts`),
+so its report goes to the error output, which P2-196 did not change. [executed 2026-12-02, python3 3.10.20, macOS, a throwaway run] A plain
+interpreter wrote the same lines there, the surrogate by its code, by Python's own handler for `sys.stderr`. Under debugpy the stream is the
+debugger's [read, not run]: with the redirection of the output on, the reviewer read `sys.stderr` to be a wrapper of pydevd's — whether it
+encodes strictly is not known, and if it does, a FAIL line holding a lone surrogate ends the run under the debugger alone, as it did in the
+report's file before P2-196. What the plain interpreter does is held by no spec: the throwaway run is gone.
+**Done when:** a run under the Python extension's debugger of a solution that fails an example holding a lone surrogate shows its FAIL
+line in the Debug Console and the example after it run — or shows the run ending, and it no longer does —; and a spec in
+`src/test/unit/text/pythonReads.test.ts` runs the runner with no argument and reads from the error output the lines the specs of P2-196
+read from the file.
 
 ---
 

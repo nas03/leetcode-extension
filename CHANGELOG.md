@@ -515,6 +515,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- A `FAIL` line of `LeetCode: Run Examples` that holds a character the report's file cannot encode — a lone surrogate in what came
+  back, in what was expected or in the last line of a traceback — is written with that character as its code, as Python's
+  `backslashreplace` writes it; before, the run ended at that line with a traceback and the examples after it did not run.
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
   bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
   as README says.
