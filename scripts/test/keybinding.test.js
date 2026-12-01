@@ -538,13 +538,41 @@ function seenIn(context, first) {
 }
 
 /**
+ * What the status bar showed of a key that `resolve` reports — `chordMessage`: "Waiting for second key of chord" was in the page —, in
+ * words for a check's detail, beside what the log said (`chord`). Said only as far as the probe saw it (INFRA-31): when the log saw a
+ * chord and the status bar did not, a keystroke from the desktop may have ended the chord before the page was read — measured with an
+ * ArrowRight between the keys (INFRA-4, INFRA-30) —, or the page may not have been drawn yet; the probe cannot tell which, nor that
+ * either did. A key that started no chord in the log and none in the status bar gets no word of it.
+ */
+function statusBarSaid({ chord, chordMessage }) {
+  if (chordMessage) {
+    return chord ? ', and the status bar says so' : ', although the status bar waits for the second key of a chord';
+  }
+  return chord
+    ? ', but the status bar does not show it: a keystroke from the desktop may have ended the chord, or the page may not have been drawn yet — the probe cannot tell which, nor that either did'
+    : '';
+}
+
+/**
  * With the extension, whether `first` — what `resolve` reports of a chord's first key pressed in `context` — started the chord there:
  * VS Code's log and its status bar saw the chord, and the probe got to the state (seenIn); and the check's detail (INFRA-27).
  */
 function startedIn(context, first) {
   const { there, said } = seenIn(context, first);
-  const status = first.chordMessage ? ', and the status bar says so' : ', but the status bar does not show it';
-  return { ok: !!(first.chord && first.chordMessage && there), detail: `${first.label} ${outcome(first)}${status}${said}` };
+  return { ok: !!(first.chord && first.chordMessage && there), detail: `${first.label} ${outcome(first)}${statusBarSaid(first)}${said}` };
+}
+
+/**
+ * The error of a key `pressed` — named as the probe presses it, its `label` as the probe prints it — that VS Code `version`'s log gave no
+ * resolution of that this probe reads: `since`, the log's lines from the key on, name the key — VS Code's wording has changed —, or none
+ * does — the log was on when the instance started (ready), so the key did not reach VS Code's keybinding service, or the log names keys
+ * otherwise than this probe reads. The first key of a run ended with the first message, whichever of the two it was (INFRA-4).
+ */
+function unresolvedKeyError(version, pressed, since) {
+  const label = pressed.join('+');
+  return since.some((line) => loggedKey(pressed).test(line))
+    ? `VS Code ${version} logged the key "${label}" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${since.join('\n')}`
+    : `VS Code ${version} logged no line that names the key "${label}", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`;
 }
 
 /**
@@ -947,14 +975,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
         await sleep(400);
       }
       if (!logged) {
-        // The key in the log, with no resolution of it this probe reads — VS Code's wording has changed —; or no line that
-        // names the key: the log was on when the instance started (ready), so the key did not reach VS Code's keybinding
-        // service, or the log names keys otherwise than this probe reads. The first key of a run ended here with the first
-        // message, whichever of the two it was (INFRA-4).
-        const since = cdp.consoleLines().slice(before);
-        throw new Error(since.some((line) => loggedKey(parts).test(line))
-          ? `VS Code ${version} logged the key "${label}" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${since.join('\n')}`
-          : `VS Code ${version} logged no line that names the key "${label}", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`);
+        throw new Error(unresolvedKeyError(version, parts, cdp.consoleLines().slice(before)));
       }
       return { label, ...logged, ...seen, leftBy };
     },
@@ -1011,7 +1032,7 @@ async function main() {
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`);
     const chord = await app.resolve(MAC ? ['cmd', 'k'] : ['ctrl', 'k']);
-    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}, and the status bar says so`);
+    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}`);
     const unbound = await app.resolve(unboundKey(process.platform));
     check(unboundSeen(unbound), 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`);
     for (const { command, keys } of chords) {
@@ -1125,7 +1146,7 @@ async function main() {
       const notStarted = state && !first.chord && !first.chordMessage
         ? `. Pressed after "${state.reach}": a when clause that is false in that state keeps a chord from starting`
         : '';
-      check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}, and the status bar says so${notStarted}`);
+      check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}${statusBarSaid(first)}${notStarted}`);
       if (!shown) {
         skipped += 1;
         console.log(`SKIP  with the extension: ${label}, the chord for ${command} — only its first key is pressed: the probe cannot see what that command shows, and the log would not say whether it ran`);
@@ -1207,5 +1228,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError };
 }

@@ -4833,7 +4833,9 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 `alt+cmd+j` ones]. Without the extension `context.reach` runs once per distinct first key and `context.undo` once per state: "a Python file
 open" reached by `View: Open Next Editor` twice leaves `probe.py` and goes back, and the Explorer's list, cleared by Escape after the first key,
 has no focused row for `list.clear` after the second reach. Both checks of `alt+cmd+u` failed "the probe did not get there" while the key was free.
-The committed manifest has one first key, so no run of it shows this.
+The committed manifest has one first key, so no run of it shows this. INFRA-27's pass with the extension reaches and undoes the same way: with
+that throwaway chord (`when: "false"`, 1.148.0, during INFRA-31) it left `probe.py` active, and the run ended on INFRA-27's error "after the states
+of CONTEXTS probe.txt is not the active tab", before the chords were pressed.
 **Done when:** every distinct first key is pressed in the state reached anew — undone after each key, or reached in a way that holds twice —;
 a run with two first keys passes in all states on both versions; a spec holds the order of reach, key and undo without a VS Code.
 
@@ -6488,7 +6490,7 @@ check's line is lost; the seven others printed `all checks passed`. A run's filt
 `grep -E "^FAIL|^Error|AGAIN|all checks|check\(s\) failed"` —: one that counts the passes alone says that a run was short, not of what.
 Not in `scripts/lanes.conf` until the integrator lists it.
 
-### [ ] INFRA-31 · Two reports of the probe that no spec holds: the detail of a chord check, and which of two errors `resolve` raises for a key it cannot read `S`
+### [x] INFRA-31 · Two reports of the probe that no spec holds: the detail of a chord check, and which of two errors `resolve` raises for a key it cannot read `S`
 **Why:** Review of INFRA-4, and its throwaway with an ArrowRight between the keys of a chord [executed 2026-11-30, macOS, 1.148.0]. (1) "control: chord mode
 is seen" and "with the extension: … starts with a chord" print ", and the status bar says so" whatever the page said: when a keystroke ended the chord
 — measured —, the `FAIL` line says the opposite of what failed; a page slow to show the message may give the same line, which was not seen.
@@ -6497,6 +6499,18 @@ the key"; both texts were measured by red runs, and a spec pins neither — swap
 **Done when:** the chord check's detail says when the status bar did not show the chord, naming what may have done it — a keystroke from the desktop, a
 page not drawn yet — and neither as the cause; the choice between the two errors is a pure function of the key, the log's lines and the version,
 exported like `resolution`, and the spec pins each text; `npm run check` exits 0. Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — (1) `statusBarSaid({ chord, chordMessage })` words the status bar for every chord check — "control: chord mode is
+seen", "with the extension: … starts with a chord" and INFRA-27's `startedIn`: ", and the status bar says so" only when it did; a chord the
+log saw and the page did not gets ", but the status bar does not show it: a keystroke from the desktop may have ended the chord, or the page may
+not have been drawn yet — the probe cannot tell which, nor that either did"; a key that started no chord gets no word of the status bar (INFRA-24's
+throwaway printed "alt+cmd+u is bound to nothing, and the status bar says so"), and the status bar waiting where the log saw no chord is said
+too. (2) `unresolvedKeyError(version, pressed, since)` makes the choice `resolve` made inline. Both exported; two specs pin every text, and four
+mutants — the two errors swapped, the key matched by its code alone, the status bar always said, an unseen chord said as seen — each turn them
+red. The two checks of `main()` that call `statusBarSaid` are not held by a spec — `main()` needs a VS Code —, only the helper and `startedIn`.
+Nothing a probe run shows changed on a clean pass: the committed tree's probe passed all checks on 1.148.0. Not measured anew: the
+keystroke between the keys (INFRA-30's throwaway) was not run again. INFRA-24's throwaway chord with `when: "false"` run again
+(1.148.0): its state checks with the extension printed "alt+cmd+u is bound to nothing; Escape then left through …" (three) and "alt+cmd+u is bound
+to nothing — the probe did not get there" (the Python file, INFRA-110) — no word of the status bar.
 
 ### [ ] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
 **Why:** INFRA-19's throwaway spec [executed 2026-11-30, VS Code 1.148.0]. No file open; `workbench.action.terminal.new`, then

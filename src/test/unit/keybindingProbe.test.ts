@@ -86,6 +86,10 @@ interface Probe {
     context: { leftThrough?: string; atIs?: string },
     first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null },
   ): { ok: boolean; detail: string };
+  /** What the status bar showed of a key, beside what the log said, in words for a check's detail. */
+  statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
+  /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
+  unresolvedKeyError(version: string, pressed: string[], since: string[]): string;
   /** An expression of the workbench page, true while an editor is open in the editor area. */
   EDITOR_OPEN: string;
   /** An expression of the workbench page, true once the instance shows the file `name` it was started with. */
@@ -438,7 +442,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.startedIn(find, { ...key, chord: false, leftBy: closed }).ok).toBe(false);
     expect(probe.startedIn(find, { ...key, chordMessage: false, leftBy: closed })).toEqual({
       ok: false,
-      detail: 'alt+cmd+j waits for the rest of the chord, but the status bar does not show it; Escape then left through "closeFindWidget, when: editorFocus && findWidgetVisible"; the find input has the focus',
+      detail: 'alt+cmd+j waits for the rest of the chord, but the status bar does not show it: a keystroke from the desktop may have ended the chord, or the page may not have been drawn yet — the probe cannot tell which, nor that either did; Escape then left through "closeFindWidget, when: editorFocus && findWidgetVisible"; the find input has the focus',
     });
     // The Escape read for the state was the one that ended the chord — bound to nothing —: the state is not seen, no pass.
     expect(probe.startedIn(find, { ...key, leftBy: { command: null, when: null } })).toEqual({
@@ -448,6 +452,41 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A file is seen by the page alone.
     expect(probe.startedIn(python, { ...key, leftBy: null }).ok).toBe(true);
     expect(probe.startedIn(python, { ...key, leftBy: null, at: false }).ok).toBe(false);
+  });
+
+  it('statusBarSaid: a chord the status bar did not show is said as such, with what may have done it and neither as the cause — never "and the status bar says so" (INFRA-31)', () => {
+    expect(probe.statusBarSaid({ chord: true, chordMessage: true })).toBe(', and the status bar says so');
+    // [executed 2026-11-30, macOS, 1.148.0, INFRA-4's throwaway] An ArrowRight between the keys ended the chord: the log saw it start, the
+    // page did not. The FAIL line then said "and the status bar says so".
+    expect(probe.statusBarSaid({ chord: true, chordMessage: false })).toBe(
+      ', but the status bar does not show it: a keystroke from the desktop may have ended the chord, or the page may not have been drawn yet — the probe cannot tell which, nor that either did',
+    );
+    // [executed 2026-12-01, macOS, 1.74.0 and 1.148.0, INFRA-24's throwaway] A first key that started nothing: "alt+cmd+u is bound to
+    // nothing, and the status bar says so". Now nothing is said of a status bar that showed nothing of a chord nobody saw.
+    expect(probe.statusBarSaid({ chord: false, chordMessage: false })).toBe('');
+    expect(probe.statusBarSaid({ chord: false, chordMessage: true })).toBe(', although the status bar waits for the second key of a chord');
+  });
+
+  it('unresolvedKeyError: which of its two errors the probe raises for a key it read no resolution of turns on whether the log named the key — each text pinned (INFRA-31)', () => {
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const cmdD = line('/ Received  keydown event - modifiers: [meta], code: KeyD, keyCode: 68, key: d');
+    const typedD = line('/ Received  keydown event - modifiers: [], code: KeyD, keyCode: 68, key: d');
+    const resolving = line('| Resolving meta+[KeyD]');
+    // The key is in the log, and nothing after it the probe reads as its resolution: the log's wording has changed.
+    expect(probe.unresolvedKeyError('1.148.0', ['cmd', 'd'], [cmdD, resolving])).toBe(
+      `VS Code 1.148.0 logged the key "cmd+d" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${cmdD}\n${resolving}`,
+    );
+    // A key of several modifiers is named by its label as the probe prints it, and found by its line as VS Code prints it.
+    const altCmdJ = line('/ Received  keydown event - modifiers: [alt,meta], code: KeyJ, keyCode: 74, key: j');
+    expect(probe.unresolvedKeyError('1.148.0', ['alt', 'cmd', 'j'], [altCmdJ])).toBe(
+      `VS Code 1.148.0 logged the key "alt+cmd+j" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${altCmdJ}`,
+    );
+    // No line names it — none at all, or only another key's, a d typed without cmd among them.
+    for (const since of [[], [typedD, resolving]]) {
+      expect(probe.unresolvedKeyError('1.74.0', ['cmd', 'd'], since)).toBe(
+        `VS Code 1.74.0 logged no line that names the key "cmd+d", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`,
+      );
+    }
   });
 
   it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
