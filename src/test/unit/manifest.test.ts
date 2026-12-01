@@ -56,6 +56,18 @@ function atLeast(version: string, want: string): boolean {
 }
 
 describe('package.json', () => {
+    it('names an icon the Marketplace takes: a PNG of at most 1024 by 1024 pixels', () => {
+        // The Marketplace refused the upload of the 2048-by-2048 icon [2026-12-02, the human's upload]: "The provided icon
+        // image exceeds the maximum allowed dimensions of 1024 by 1024 pixels". A PNG states its size in the IHDR chunk,
+        // the first after the 8-byte signature: width at byte 16, height at byte 20, big-endian.
+        const icon = readFileSync(resolve(root, (manifest as { icon?: string }).icon ?? ''));
+        expect(icon.subarray(1, 4).toString('latin1')).toBe('PNG');
+        const [width, height] = [icon.readUInt32BE(16), icon.readUInt32BE(20)];
+        expect(width).toBeGreaterThanOrEqual(128);
+        expect(width).toBeLessThanOrEqual(1024);
+        expect(height).toBeLessThanOrEqual(1024);
+    });
+
     it('compiles against the API of the oldest VS Code it declares support for', () => {
         // `^1.74.0` installs the newest 1.x of the types (1.107.0 until 2026-11-29), and the compiler then accepts
         // what only a newer VS Code has. `~` keeps the types on the version named in engines.vscode.

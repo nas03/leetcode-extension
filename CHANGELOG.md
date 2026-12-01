@@ -576,6 +576,7 @@ The full list follows.
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- The extension's icon is 256 by 256 pixels. It was 2048 by 2048, and the Marketplace refuses an icon larger than 1024 by 1024.
 - A `FAIL` line of `LeetCode: Run Examples` that holds a character the report's file cannot encode — a lone surrogate in what came
   back, in what was expected or in the last line of a traceback — is written with that character as its code, as Python's
   `backslashreplace` writes it; before, the run ended at that line with a traceback and the examples after it did not run.
