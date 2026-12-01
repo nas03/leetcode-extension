@@ -393,6 +393,44 @@ const refusingProxy = (port) => {
 // its prefix is typed before the suggest widget is opened, and its two tab stops keep the editor in snippet mode once inserted.
 const SNIPPET = { prefix: 'probesnip', body: ['alpha ${1:second} beta $2 gamma'] };
 
+// How often ctrl+space is pressed, at most, until the log says a suggestion of the list has the focus (reachFocusedSuggestion).
+const SUGGEST_ATTEMPTS = 10;
+
+/**
+ * Whether `key` — what `resolve` reports of a ctrl+space — says the suggest widget is open with a suggestion of its list focused:
+ * VS Code ran `toggleSuggestionDetails`, which it binds to ctrl+space under `suggestWidgetHasFocusedSuggestion` alone. With the widget
+ * open and no suggestion focused, ctrl+space runs `focusSuggestion` (`… && !suggestWidgetHasFocusedSuggestion`); with none open,
+ * Trigger Suggest (INFRA-28).
+ */
+const focusedSuggestion = (key) => key?.command === 'toggleSuggestionDetails' && namesKey(key.when, 'suggestWidgetHasFocusedSuggestion');
+
+/**
+ * Brings the suggest widget up with SNIPPET listed and focused, and gives what proved it — the binding the log names, in words —, or
+ * null when it never came. SNIPPET's prefix is typed at the end of the file's first line, which is empty (launch), after a space: typed
+ * into a word — before "alpha", where the cursor starts in a file that begins with text — the widget said "No suggestions."
+ * [executed 2026-12-01, macOS, 1.148.0]. ctrl+space is pressed until the log says a suggestion is focused, SUGGEST_ATTEMPTS times
+ * at most: the widget comes some time after the key — none was in the page right after it, the list 1.5 s later —, and a ctrl+space
+ * before it is there triggers it again, one while it lists nothing focused focuses the first suggestion. The one that proves it shows
+ * the suggestion's details; one more hides them again and must prove it too.
+ */
+async function reachFocusedSuggestion(app, attempts = SUGGEST_ATTEMPTS) {
+  await app.focus(FOCUS_EDITOR);
+  await app.text(` ${SNIPPET.prefix}`);
+  const tried = []; // what each ctrl+space ran: named in the check's detail when nothing proved the state
+  // A ctrl+space the log has no resolution of is one more try, named, not the end of the run (resolve throws for it).
+  const press = () => app.resolve(['ctrl', 'space'], { stay: true }).catch(() => ({ command: 'no resolution in the log' }));
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const key = await press();
+    tried.push(key.command ?? 'nothing');
+    if (focusedSuggestion(key)) {
+      const back = await press();
+      tried.push(back.command ?? 'nothing');
+      return { proof: focusedSuggestion(back) ? `ctrl+space ran ${back.command}, when: ${back.when}` : null, tried };
+    }
+  }
+  return { proof: null, tried };
+}
+
 /**
  * States of an editor in which VS Code binds keys it binds nowhere else: a default binding's `when` clause is at its
  * narrowest there. Without the extension each chord's first key is pressed in each and must be bound to nothing.
@@ -406,18 +444,17 @@ const SNIPPET = { prefix: 'probesnip', body: ['alpha ${1:second} beta $2 gamma']
  * suggestWidgetVisible && textInputFocus` and `leaveSnippet, when: inSnippetMode && textInputFocus` (1.74.0: `editorTextFocus
  * && inSnippetMode`). The suggest widget opens on ctrl+space with SNIPPET's prefix typed: typing the prefix — key by key or
  * inserted at once — opened no widget on its own, and "Trigger Suggest" from the palette ran "Trigger Inline Suggestion",
- * which the palette lists first — since INFRA-4 the probe presses no Enter on a row that is not the command's.
+ * which the palette lists first — since INFRA-4 the probe presses no Enter on a row that is not the command's. Since INFRA-28 the
+ * prefix is typed as a word of its own, and the state is the widget listing SNIPPET with it focused (reachFocusedSuggestion).
  */
 const CONTEXTS = [
   {
-    is: 'the suggest widget open',
-    reach: async (app) => {
-      await app.focus(FOCUS_EDITOR);
-      await app.text(SNIPPET.prefix);
-      await app.press(['ctrl', 'space']);
-    },
+    is: 'the suggest widget open with a suggestion focused',
+    reach: reachFocusedSuggestion,
     focus: FOCUS_EDITOR,
     leftThrough: 'suggestWidgetVisible',
+    // What reach proved: VS Code's log said the list holds a focused suggestion (focusedSuggestion).
+    proves: 'a suggestion of the list has the focus',
   },
   {
     is: 'the find widget open',
@@ -519,6 +556,15 @@ const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when
  */
 function seenIn(context, first) {
   const said = [];
+  // A state whose reach proves itself (`proves`) hands on `first.reached`: { proof, tried } — what proved it, or null, and what each
+  // key it pressed for that ran.
+  if (context.proves) {
+    if (!first.reached?.proof) {
+      const tried = first.reached?.tried?.length ? ` (it ran ${first.reached.tried.join(', ')})` : '';
+      return { there: false, said: ` — the probe did not get there: VS Code's log never said that ${context.proves}${tried}` };
+    }
+    said.push(`; ${context.proves} (${first.reached.proof})`);
+  }
   if (context.leftThrough) {
     if (!first.leftBy) {
       return { there: false, said: ' — the probe did not get there: VS Code logged no resolution of Escape within 2 s' };
@@ -560,7 +606,9 @@ function statusBarSaid({ chord, chordMessage }) {
  */
 function startedIn(context, first) {
   const { there, said } = seenIn(context, first);
-  return { ok: !!(first.chord && first.chordMessage && there), detail: `${first.label} ${outcome(first)}${statusBarSaid(first)}${said}` };
+  // Not there: what the Escape that ended the chord did tells whether the chord had ended before it (INFRA-28).
+  const ended = there || !first.chordEnd ? '' : `; the Escape before, which was to end the chord, ${outcome(first.chordEnd)}`;
+  return { ok: !!(first.chord && first.chordMessage && there), detail: `${first.label} ${outcome(first)}${statusBarSaid(first)}${said}${ended}` };
 }
 
 /**
@@ -802,7 +850,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
   const work = path.join(tmp, 'work');
   fs.mkdirSync(work);
   const file = path.join(work, 'probe.txt');
-  fs.writeFileSync(file, 'alpha alpha alpha\nbeta beta\n');
+  fs.writeFileSync(file, '\nalpha alpha alpha\nbeta beta\n');
   // What CONTEXTS and VIEWS need in the instance that presses in them: a file of another language, a snippet of the profile's
   // (SNIPPET) and the folder of the files, opened in the window.
   const python = path.join(work, 'probe.py');
@@ -988,6 +1036,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
       // `shown`: whether `until` is true now; null when nothing was waited for. `at`: whether that expression is true now,
       // with the state the key was pressed in still there — the Escape below leaves it.
       const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'} })`);
+      let chordEnd = null; // what the Escape that ended a chord the key started resolved to
       let leftBy = null; // what Escape resolved to: a binding whose `when` clause names the state the key was pressed in
       if (!stay) {
         if (logged?.chord) {
@@ -995,8 +1044,8 @@ async function launch(executable, version, extension, { contexts = false, env = 
           // (INFRA-27). So a first Escape ends the chord, and the one after it is the one read for the state.
           const inChord = cdp.consoleLines().length;
           await app.press(['escape']);
-          // Waited for, not read: the Escape below is read from its own line, whenever this one's is logged.
-          await waitFor(() => resolution(cdp.consoleLines().slice(inChord), ['escape']), 2000);
+          // Kept for the check's detail (chordEnd); the Escape below is read from its own line, whenever this one's is logged.
+          chordEnd = (await waitFor(() => resolution(cdp.consoleLines().slice(inChord), ['escape']), 2000)) ?? null;
           await sleep(400);
         }
         const soFar = cdp.consoleLines().length;
@@ -1007,7 +1056,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
       if (!logged) {
         throw new Error(unresolvedKeyError(version, parts, cdp.consoleLines().slice(before)));
       }
-      return { label, ...logged, ...seen, leftBy };
+      return { label, ...logged, ...seen, leftBy, chordEnd };
     },
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
@@ -1083,8 +1132,8 @@ async function main() {
       for (const { command, keys } of chords) {
         const label = keys[0].join('+');
         if (!firsts.has(label)) {
-          await context.reach(app);
-          firsts.set(label, await app.resolve(keys[0], { focus: context.focus, at: context.at }));
+          const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
+          firsts.set(label, { ...(await app.resolve(keys[0], { focus: context.focus, at: context.at })), reached });
         }
         const first = firsts.get(label);
         const { there, said } = seenIn(context, first);
@@ -1124,8 +1173,8 @@ async function main() {
     console.log(`with the extension, in ${CONTEXTS.length} more states of the editor:`);
     for (const context of CONTEXTS) {
       for (const key of firstKeys(chords)) {
-        await context.reach(app);
-        const first = await app.resolve(key, { focus: context.focus, at: context.at });
+        const reached = await context.reach(app);
+        const first = { ...(await app.resolve(key, { focus: context.focus, at: context.at })), reached };
         const { ok, detail } = startedIn(context, first);
         check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail);
       }
@@ -1260,5 +1309,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion };
 }

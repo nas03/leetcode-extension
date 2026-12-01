@@ -6545,7 +6545,19 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
-### [ ] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
+### [ ] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
+**Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
+was never proved focused in ten `ctrl+space` presses — once in the instance without the extension (all nine checks there failed "VS Code's log
+never said that a suggestion of the list has the focus"), once in the one with it; what each press ran was not yet in the FAIL line. Three times,
+with the extension, the list was proved focused, `alt+cmd+j` started the chord, the Escape that ended it was consumed ("is bound to nothing"),
+and the Escape after it was bound to nothing too: the widget had gone during the chord. Neither was seen on 1.148.0 (five runs), nor in the
+last three floor runs. The FAIL lines now name what each `ctrl+space` ran (`tried`) and what the chord's Escape did (`chordEnd`).
+**Done when:** the cause of each is found from those lines — a hidden window, the extension's activation, the widget's own timeout — and either
+the probe waits it out or the record says why VS Code closes the list; ten floor runs in a row pass.
+Also seen once in those runs, on 1.148.0 in a diagnostic run: "with the extension: alt+cmd+j cmd+l runs leetcode.fetchProblem — … the probe does
+not see its QuickPick" (`/tmp` output, not kept); not seen again.
+
+### [x] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
 **Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —
 opened none in 15 s, in a text file and in a Python one, although "Snippets: Insert Snippet" lists that snippet; and on 1.148.0 the
 widget's class is `message`, so it lists no suggestion. The four checks say `suggestWidgetVisible && textInputFocus`; what VS Code binds
@@ -6555,6 +6567,23 @@ is not offered —, proves from the log that the list is there and focused, and 
 widget is recorded here.
 **Seen (2026-12-01, in INFRA-23):** one run of the probe on 1.148.0 failed all nine checks "with the suggest widget open" with "the probe did not
 get there: Escape is bound to nothing" — `ctrl+space` opened no widget that time; the next run passed.
+**Done:** this commit — **why typing opened no widget** [executed 2026-12-01, macOS, 1.148.0, a throwaway log of the widget]: the prefix was typed
+at the cursor's start, the first column of a line that begins with `alpha`, so it became part of a word ("probesnipalpha…"), and the widget opened
+by `ctrl+space` said "No suggestions." (class `message`, no row) — the `message` INFRA-3 saw. Typed alone on its line the snippet was listed and
+its row focused. The widget is not in the page right after `ctrl+space`; it is 1.5 s later. **Built:** `probe.txt` begins with an empty line, and
+the context — now "the suggest widget open with a suggestion focused" — types ` probesnip` (a word of its own, also when reached again) and
+presses `ctrl+space` until VS Code's log says a suggestion is focused (`reachFocusedSuggestion`, 10 presses at most): `focusedSuggestion` is
+`toggleSuggestionDetails`, which VS Code binds to `ctrl+space` under `suggestWidgetHasFocusedSuggestion && suggestWidgetVisible &&
+textInputFocus`, on both versions; before the list is focused `ctrl+space` runs `editor.action.triggerSuggest` (no widget) or `focusSuggestion`
+(`… && !suggestWidgetHasFocusedSuggestion`). One more press hides the details again and must say the same. The first key is then pressed there,
+and the state counts as reached only with that proof (`proves` in the context, `seenIn`), besides Escape's `hideSuggestWidget` as before; a FAIL
+names what each `ctrl+space` ran. With the extension, a state not seen after the chord also names what the Escape that ended the chord did
+(`chordEnd`). A spec holds `focusedSuggestion`, the reach (order of keys, attempts, the second toggle) and the proof in `seenIn` and `startedIn`;
+six mutants each turn it red (the sixth: a `ctrl+space` with no resolution in the log, which `resolve` throws for, is a named try, not the end of the
+run). **Measured** [executed 2026-12-01, macOS arm64]: in every run that passed, the list was focused by the second `ctrl+space`
+(`triggerSuggest`, then `toggleSuggestionDetails`), also with the window hidden; alt+cmd+j bound to nothing there without the extension and
+starting a chord with it. 1.148.0: five runs of this logic, all passed. 1.74.0: sixteen runs (`--floor`), eleven passed — the last three, on the final
+tree, among them — and five failed as INFRA-111 records.
 
 ### [ ] INFRA-29 · With the extension, 3 s are waited for its keybindings to register; on a slow machine that reads as a bound key `S`
 **Why:** From the review of INFRA-1, kept in INFRA-4's Notes. `launch` sleeps 3000 ms — "the keybindings of the extension under development are

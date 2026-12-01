@@ -42,6 +42,8 @@ interface ProbeState {
   leftThrough?: string;
   at?: string;
   atIs?: string;
+  /** For a state whose reach proves itself: what is proved, in words; reach then gives what proved it, or null. */
+  proves?: string;
 }
 
 interface Probe {
@@ -84,9 +86,13 @@ interface Probe {
   unstartedDetail(unstarted: string, unpressed: string[]): string;
   /** With the extension, whether a chord's first key pressed in a context started the chord there — log, status bar and state —, and the detail. */
   startedIn(
-    context: { leftThrough?: string; atIs?: string },
-    first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null },
+    context: { leftThrough?: string; atIs?: string; proves?: string },
+    first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null; reached?: unknown; chordEnd?: { chord: boolean; command: string | null } | null },
   ): { ok: boolean; detail: string };
+  /** Whether a ctrl+space, as `resolve` reports it, says the suggest widget lists a focused suggestion. */
+  focusedSuggestion(key: { command: string | null; when: string | null } | undefined): boolean;
+  /** Brings the suggest widget up with the probe's snippet focused: what proved it, or null. */
+  reachFocusedSuggestion(app: unknown, attempts?: number): Promise<{ proof: string | null; tried: string[] }>;
   /** What the status bar showed of a key, beside what the log said, in words for a check's detail. */
   statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
   /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
@@ -121,8 +127,8 @@ interface Probe {
   firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
-    context: { leftThrough?: string; atIs?: string },
-    first: { leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null },
+    context: { leftThrough?: string; atIs?: string; proves?: string },
+    first: { leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null; reached?: unknown },
   ): { there: boolean; said: string };
 }
 
@@ -378,7 +384,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   });
 
   it('CONTEXTS: the first keys are pressed with the suggest widget and the find widget open, in snippet mode and in a Python file — and a state the probe did not get to is no pass', () => {
-    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open', 'the find widget open', 'snippet mode', 'a Python file open']);
+    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open']);
     for (const context of probe.CONTEXTS) {
       expect(typeof context.reach).toBe('function');
       // The key is pressed where that state has the focus: an expression of the page.
@@ -410,7 +416,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     });
     // 1.74.0 words two of the clauses otherwise; the context key is the same.
     expect(probe.seenIn(find, left('closeFindWidget', 'editorFocus && findWidgetVisible && !isComposing')).there).toBe(true);
-    expect(probe.seenIn(suggest, left('hideSuggestWidget', 'suggestWidgetVisible && textInputFocus')).there).toBe(true);
+    expect(probe.seenIn(suggest, { ...left('hideSuggestWidget', 'suggestWidgetVisible && textInputFocus'), reached: { proof: 'ctrl+space ran toggleSuggestionDetails', tried: [] } }).there).toBe(true);
     expect(probe.seenIn(snippet, left('leaveSnippet', 'inSnippetMode && textInputFocus')).there).toBe(true);
     expect(probe.seenIn(snippet, left('leaveSnippet', 'editorTextFocus && inSnippetMode')).there).toBe(true);
     // The widget did not open: Escape matched nothing — the key was pressed in an editor that was not in that state, and
@@ -431,6 +437,63 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A file is no widget, which Escape leaves: the page says which tab is active and that its editor has the focus.
     expect(probe.seenIn(python, { leftBy: null, at: true })).toEqual({ there: true, said: '; probe.py is the active tab and its editor has the focus' });
     expect(probe.seenIn(python, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+  });
+
+  it('the suggest widget: reached with a suggestion listed and focused, proven by what ctrl+space runs — and not reached is no pass (INFRA-28)', async () => {
+    // [executed 2026-12-01, macOS, 1.148.0 and 1.74.0] ctrl+space with the widget open: toggleSuggestionDetails with a suggestion focused,
+    // focusSuggestion with none; with no widget, Trigger Suggest.
+    const toggle = { command: 'toggleSuggestionDetails', when: 'suggestWidgetHasFocusedSuggestion && suggestWidgetVisible && textInputFocus' };
+    const focus = { command: 'focusSuggestion', when: 'suggestWidgetVisible && textInputFocus && !suggestWidgetHasFocusedSuggestion' };
+    const trigger = { command: 'editor.action.triggerSuggest', when: 'editorHasCompletionItemProvider && textInputFocus && !editorReadonly' };
+    expect(probe.focusedSuggestion(toggle)).toBe(true);
+    for (const key of [focus, trigger, { command: 'toggleSuggestionDetails', when: '!suggestWidgetHasFocusedSuggestion' }, { command: null, when: null }, undefined]) {
+      expect(probe.focusedSuggestion(key)).toBe(false);
+    }
+    // A stand-in for the probe's app: the outcomes of each ctrl+space in turn; what is typed and pressed is recorded.
+    const app = (outcomes: object[]) => {
+      const done: string[] = [];
+      return {
+        done,
+        focus: async () => { done.push('focus'); },
+        text: async (text: string) => { done.push(`text ${JSON.stringify(text)}`); },
+        resolve: async (parts: string[], { stay }: { stay?: boolean }) => {
+          done.push(`${parts.join('+')}${stay ? ' (stay)' : ''}`);
+          return { label: parts.join('+'), chord: false, ...(outcomes.shift() ?? trigger) };
+        },
+      };
+    };
+    // The widget comes late, its first row is focused, then the details are shown and hidden again: both toggles are the proof.
+    const late = app([trigger, focus, toggle, toggle]);
+    expect(await probe.reachFocusedSuggestion(late)).toEqual({ proof: `ctrl+space ran toggleSuggestionDetails, when: ${toggle.when}`, tried: [trigger.command, focus.command, toggle.command, toggle.command] });
+    // Typed after a space, so the prefix is a word of its own; every key stays: Escape would close the widget.
+    expect(late.done).toEqual(['focus', 'text " probesnip"', 'ctrl+space (stay)', 'ctrl+space (stay)', 'ctrl+space (stay)', 'ctrl+space (stay)']);
+    // Never focused within the attempts: null, after that many keys and no more.
+    const never = app([]);
+    expect(await probe.reachFocusedSuggestion(never, 3)).toEqual({ proof: null, tried: [trigger.command, trigger.command, trigger.command] });
+    expect(never.done.filter((step) => step.startsWith('ctrl+space'))).toHaveLength(3);
+    // A ctrl+space the log has no resolution of — resolve throws — is a try that is named, not the end of the run.
+    const unlogged = { ...app([]), resolve: async () => { throw new Error('VS Code 1.74.0 logged no line that names the key "ctrl+space"'); } };
+    expect(await probe.reachFocusedSuggestion(unlogged, 2)).toEqual({ proof: null, tried: ['no resolution in the log', 'no resolution in the log'] });
+    // The second toggle did not say so: the list was gone — null.
+    expect(await probe.reachFocusedSuggestion(app([toggle, focus]))).toEqual({ proof: null, tried: [toggle.command, focus.command] });
+    // The state is seen only with that proof.
+    const [suggest] = probe.CONTEXTS;
+    expect(suggest.proves).toBe('a suggestion of the list has the focus');
+    const hidden = { command: 'hideSuggestWidget', when: 'suggestWidgetVisible && textInputFocus' };
+    expect(probe.seenIn(suggest, { leftBy: hidden, reached: { proof: null, tried: ['editor.action.triggerSuggest', 'focusSuggestion'] } })).toEqual({
+      there: false,
+      said: " — the probe did not get there: VS Code's log never said that a suggestion of the list has the focus (it ran editor.action.triggerSuggest, focusSuggestion)",
+    });
+    expect(probe.seenIn(suggest, { leftBy: hidden, reached: { proof: 'ctrl+space ran toggleSuggestionDetails, when: w', tried: [] } })).toEqual({
+      there: true,
+      said: '; a suggestion of the list has the focus (ctrl+space ran toggleSuggestionDetails, when: w); Escape then left through "hideSuggestWidget, when: suggestWidgetVisible && textInputFocus"',
+    });
+    // With the extension, a state not seen after the chord names what the Escape that was to end the chord did.
+    const key = { label: 'alt+cmd+j', chord: true, command: null, chordMessage: true, at: null, reached: { proof: 'r', tried: [] } };
+    expect(probe.startedIn(suggest, { ...key, leftBy: { command: null, when: null }, chordEnd: { chord: false, command: 'hideSuggestWidget' } }).detail).toBe(
+      'alt+cmd+j waits for the rest of the chord, and the status bar says so — the probe did not get there: Escape is bound to nothing; the Escape before, which was to end the chord, runs hideSuggestWidget',
+    );
+    expect(probe.startedIn(suggest, { ...key, leftBy: hidden, chordEnd: { chord: false, command: null } }).detail).not.toContain('the Escape before');
   });
 
   it('startedIn: with the extension a first key pressed in a state of CONTEXTS passes only when the log and the status bar saw the chord and the probe got to the state (INFRA-27)', () => {
