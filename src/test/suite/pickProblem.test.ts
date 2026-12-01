@@ -873,7 +873,9 @@ suite('LeetCode: Fetch Problem', () => {
 
         assert.strictEqual(first.getText(), formatProblemContent(pascalsTriangleProblem) + 'first\n');
         assert.strictEqual(second.getText(), 'second\n');
-        assert.strictEqual(vscode.window.activeTextEditor?.document, first);
+        // In front of its group again, with the focus or without it: the file shown again takes none (BACKLOG P2-180)
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === first));
+        assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === second));
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 

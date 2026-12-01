@@ -3775,7 +3775,7 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
+### [x] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** never take the focus: when the file is visible in any group, insert into that visible editor; when it is open but not visible, show it with `preserveFocus: true` in its own column and insert there. Specs and README follow.
 **Why:** Review of P2-41. When the file a command ran in was switched away from, `editorShowing` (`src/fetchAndInsert.ts`) calls
 `showTextDocument(document, viewColumn)` without `preserveFocus`: the focus moves into that file, so keys typed meanwhile in another
@@ -3785,14 +3785,105 @@ file right after the seam was done; on 1.148.0 the file shown again [executed 20
 **Done when:** a human decides — keep it (focus follows the problem, as the decision of P2-41 reads), `preserveFocus: true`, and/or
 insert into an editor of the document already visible in another group — and a suite spec states it.
 **Notes:** needs human.
+**Done:** this commit — the decision, built. `editorShowing` (`src/fetchAndInsert.ts`), once the editor a command read is no longer visible,
+takes the editor that shows its document in another group, and shows the document again only when no group shows it:
+`showTextDocument(document, { viewColumn, preserveFocus: true })`. A closed document is reported, as since P2-41. Measured first with a
+throwaway spec, the same on 1.74.0 and 1.148.0: with another file in front of the file's own group, `activeTextEditor` names the file shown
+again whether the focus was taken or not, and with it not taken no editor has the focus — a key typed goes into no file; with the focus in
+another group it stays there. So `activeTextEditor` states the decision in one case alone, and the specs read where keys go, through VS
+Code's `type` command (`type`, in the suite file). Suite, `fetchAndInsert.test.ts`: the two P2-41 specs assert "in front of its group" by
+`visibleTextEditors` (up to now they asserted that the focus was taken); new: the focus in another group stays and keys keep going into its
+file; a key typed after the re-show goes into neither file of the test, with a control that keys still reach the window; the file shown in
+another group takes the problem there and that group is left as it is; at `cursor` the cursor is that editor's. `pickProblem.test.ts`: its
+P2-41 spec asserts the same by visibility. The two specs of keys are pending where a key typed into the file in front does not arrive —
+after `shown.errors` and the premise were read, so a fetch that failed on the way is red. Mutants, both at once, on both versions: without
+`preserveFocus` the two specs of keys go red; without the other group's editor the two specs of that group go red; nothing else. Gate:
+`npm run check` 1650 unit tests, `npm run test:ext` 222 passing, `npm run test:ext:floor` 222 passing, none pending in either run
+(2026-12-01). README (Quick Start 6, Troubleshooting), CHANGELOG, CLAUDE.md (Data flow, Gotchas). 190 + 35 raw lines in 6 files before
+this record, 275 in 7 with it, 164 of them in the suite: an `S` by its code (26 lines in `src/`). Review: CHANGES_REQUIRED, all taken — README, CHANGELOG and a
+comment said typing goes on in the file switched to, which is false in the file's own group; a premise that failed inside the fetch was
+pending, not red; the spec of the same group could pass in a window that lost the focus (now the control); the cursor of the other group's
+editor had no spec; `pickProblem.test.ts` still read `activeTextEditor` as the file with the focus. Not agreed: that the floor run left the
+two specs of keys pending — its listing shows both passed. Seen beside it: one floor run in three failed a spec of the cursor under the
+comments (P2-187). Deferred: P2-185, P2-186 — numbered 182 to 184 at the first commit: lane features took P2-182 on its branch while
+this ran, so the three were renumbered before the integration; ids are read on every lane branch again right before a commit.
 
-### [ ] P2-181 · Two "edit not applied" suite specs rest on a timing margin `S`
+### [x] P2-181 · Two "edit not applied" suite specs rest on a timing margin `S`
 **Why:** Review of P2-41. `fetchAndInsert.test.ts`'s "an edit the editor does not apply is reported…" and the replace variant start a
 competing `editor.edit` from the progress report and rely on its reply not having reached the extension host when the seam reads the
 text. P2-41 added an `await` (`editorShowing`) before that read: a microtask, while the reply comes over IPC, so both still pass on
 1.74.0 and 1.148.0; the margin is not measured.
 **Done when:** the two specs make the competing edit land between the seam's read and its edit by construction (e.g. a hook the seam
 offers for tests, or a `deps` step after the read), or a measurement shows the margin is not a flake source; `npm run test:ext` exits 0.
+**Done:** this commit — by construction, and measured. `beforeEdit?(): void` is a step of `FetchAndInsertDeps` (`src/fetchAndInsert.ts`) between the
+seam's read of the document and its edit: the place is chosen, nothing is written, and from it to the edit the seam awaits nothing — what the step
+returns is dropped. The two specs (`typedMeanwhile` in `src/test/suite/fetchAndInsert.test.ts`) start their competing edit there and do not wait for it —
+up to now they started it from the progress report, before `editorShowing`'s `await`. It is on its way for certain when the seam builds its own, which
+goes out after it in the same turn of the extension host: the seam's edit is refused — it resolves `false` and inserts nothing. No command gives the
+step: `PickProblemDeps` leaves it out, and the daily and refresh commands' deps pick their members. Nothing a user sees changed: no CHANGELOG entry.
+[executed 2026-12-01, throwaway specs of the suite since removed, 200 runs a fact; the seam changed by hand where a fact says so] As shipped, on
+1.74.0 and on 1.148.0: the seam's edit refused in 200 of 200, the competing edit's change event reaching the extension host 1.0 ms after it at the
+earliest (1.04 ms and 1.40 ms); two bare edits back to back, the second `false` and the first applied in 200 of 200 on each. The margin there was, on
+1.148.0, with the specs as they were: 25 ms put before the read — the seam's edit applied in 200 of 200, the two specs red; one macrotask's hop there —
+refused in 200 of 200. As shipped, on 1.148.0: the same 25 ms before the read — refused in 200 of 200, the two specs green; the seam not calling the
+step — the two specs red. The two specs do not see a wait put between the step and the edit so long as it is shorter than VS Code's answer's way back
+[inferred from the 1.0 ms; the hop itself was not timed]: one macrotask's hop there, on 1.74.0 and on 1.148.0 — refused in 200 of 200, the two specs
+green; 25 ms there, on 1.148.0 — applied in 200 of 200, the two specs red. So nothing timed is rested on while the seam awaits nothing there — read
+from its code, and held by no spec (P2-189). Not measured: a loaded machine and CI's runner (xvfb), Linux. Seen: a spec cannot wrap a `TextEditor`'s
+`edit` (`Cannot redefine property: edit`), so the facts were read from the change event and the outcome. Review: CHANGES_REQUIRED, all taken — a wait
+between the step and the edit was said to fail the specs, where one as short as a hop does not; a mechanism VS Code was not asked for; a fact without
+its version; two bullets of CLAUDE.md stating one fact. The reviewer's one red floor run of three, its title not kept, did not come back in four
+floor runs after it (P2-187). Deferred: P2-188 — a refused edit is reported, not tried again; P2-189 — no spec holds the
+seam to awaiting nothing between the step and the edit. CLAUDE.md (Layout, Gotchas).
+
+### [ ] P2-185 · Shown again without the focus, the file in front of its own group loses the focus: a key typed goes into no file — needs human `S`
+**Why:** Found building P2-180, whose decision is "never take the focus". In the file's own group that means: the other file, which had the
+focus, is shown over, and the file shown again is not focused — no editor has the focus afterwards, so keys go nowhere until a click
+[executed 2026-12-01, VS Code 1.74.0 and 1.148.0: a key typed after the seam went into no file]. Up to P2-180 they went into the file shown
+again, into its docstring. Not weighed: take the focus only when the file shown over is the one that had it.
+**Done when:** a human decides — as now, or the focus goes to the file shown again when it is shown over the focused file of its own group — and
+a suite spec states it (`fetchAndInsert.test.ts`, the spec "shown again while another file is in front of its own group").
+**Notes:** needs human. README's Quick Start step 6 and CHANGELOG say what happens now. Also not measured: whether keys reach the window in CI
+(xvfb) — there the two specs of keys may be always pending; read the first CI run (INFRA-1). And the terminal and a QuickPick, where
+`preserveFocus` is the API's promise alone.
+
+### [ ] P2-186 · A side of a diff editor is among `visibleTextEditors`: since P2-180 the seam inserts into it — a decision, and a spec `S`
+**Why:** From the review of P2-180, measured after it: with a diff editor showing a document, both its sides are in `vscode.window.visibleTextEditors`
+and the modified side is `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]; its tab is no `TabInputText`, which is why
+`hasTab` called such a document closed and P2-41 reported it. Since P2-180's other-group branch the seam inserts into that side instead, when
+the document is shown nowhere else; a diff tab hidden behind another file is still reported. Measured is the API's answer alone: no run put a
+problem into a side.
+**Done when:** a human decides whether a diff editor's side is "the file visible in another group"; a suite spec states it either way; the README
+says it.
+
+### [ ] P2-187 · On the floor, a spec of the cursor under the comments failed one run in three: not reproduced, its message not read `S`
+**Why:** Seen beside P2-180 (2026-12-01, VS Code 1.74.0): `fetchAndInsert.test.ts`'s "with the setting cursor: the cursor at the start of the
+blank line under them: the problem goes in above that line, a second copy" failed once with a deep-equal mismatch of two different lengths, and
+passed in the seven floor runs after it. The spec sets `editor.selection` right before the seam and never leaves the path of an editor that
+stays visible, so P2-180's lines are not its cause. Read from the lengths, not seen: the cursor was read where a new document's is, its start —
+a selection set from the extension host answered by an older one from VS Code.
+**Done when:** a floor run that fails it keeps its whole message (mine cut it: a filter written for one failure lost the next — end a gate's
+filter on the failing titles, or on `tail`); then the spec waits for its selection as VS Code reports it, or the record says what was seen.
+**Notes:** seen again beside P2-181 (2026-12-01, VS Code 1.74.0, its review): one of the reviewer's three floor runs was red with one spec, its title
+lost to a filter again; the four floor runs after it, with the failing titles kept, were green. Which spec failed is not known.
+
+### [ ] P2-188 · An edit refused because something was typed meanwhile is reported, not tried again — needs human `S`
+**Why:** Found closing P2-181. Its two specs pin what a user sees when a keystroke lands as the problem is inserted: VS Code refuses the seam's
+edit, and the message says the file "did not take it. Open that file and run the command again" — although that file is open, and the seam could
+run the insert again itself: read the document as it is then, and put the problem above what was typed. The window is the one between the seam's
+read and VS Code applying its edit [not measured: how long, and how often a keystroke lands in it].
+**Done when:** a human decides — tried once more on the document as it is then (the place read anew; the comments replaced, not the starter
+written again), or reported as now — and a suite spec states it (`typedMeanwhile` in `src/test/suite/fetchAndInsert.test.ts` starts a competing
+edit from `beforeEdit`; both specs assert the message today).
+**Notes:** needs human.
+
+### [ ] P2-189 · Nothing holds the seam to awaiting nothing between `beforeEdit` and its edit: a spec that reads the source `S`
+**Why:** From the review of P2-181, measured after it. Its two specs rest on no timing only while nothing awaits between the step and the edit: a
+wait put there is seen by them only once it is as long as VS Code's answer's way back (25 ms: the two specs red every time; one macrotask's hop, on
+1.74.0 and 1.148.0: green every time, the edit refused), so a hop put there later brings back a margin that no run shows — the hop against the
+round trip. A spec cannot read it at run time: it cannot wrap a `TextEditor`'s `edit` (`Cannot redefine property: edit`).
+**Done when:** a unit spec parses `src/fetchAndInsert.ts` with the TypeScript compiler, as `src/test/unit/readme.test.ts` does the sources, and
+fails on an `await` between the call of `deps.beforeEdit` and the call of `target.edit`; red by a mutant that puts one there.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
