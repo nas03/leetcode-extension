@@ -110,6 +110,14 @@ function fetching(shown: Shown, fetched: LeetCodeProblem): FetchAndInsertDeps {
  */
 const problemLines = formatProblemContent(problem).split('\n').slice(0, -1);
 
+/**
+ * What VS Code's `type` command does with `text`: it goes into the editor that has the focus, and into no file when none has it
+ * [executed 2026-12-01, VS Code 1.74.0 and 1.148.0] — how a spec reads where the focus is.
+ */
+function type(text: string): Thenable<unknown> {
+    return vscode.commands.executeCommand('type', { text });
+}
+
 suite('fetchAndInsert', () => {
     // No dirty untitled editor is left open for later tests.
     teardown(async () => {
@@ -225,8 +233,10 @@ suite('fetchAndInsert', () => {
     });
 
     // BACKLOG P2-41 (decided by a human, 2026-11-30). Up to it this spec said the opposite: the file switched away from took nothing,
-    // and that was reported. Changed on purpose, under that decision
-    test('an editor switched away from while LeetCode answered is shown again and takes the problem; the file shown in its place does not', async () => {
+    // and that was reported. Changed on purpose, under that decision. Since P2-180 (a human's decision of the same day) the file shown again
+    // takes the problem without taking the focus: up to it this spec also asserted that `activeTextEditor` was that file, which then held
+    // the focus. In front of its group is what is asserted now
+    test('an editor switched away from while LeetCode answered is shown again in front of its group and takes the problem; the file shown in its place does not', async () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
         const shown = nothingShown();
@@ -241,8 +251,9 @@ suite('fetchAndInsert', () => {
 
         assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
         assert.strictEqual(other.getText(), 'other\n');
-        assert.strictEqual(vscode.window.activeTextEditor?.document, document);
-        assert.strictEqual(vscode.window.activeTextEditor?.viewColumn, column);
+        // In front of the group it was in; the file shown in its place is no longer in front there
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+        assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
         assert.deepStrictEqual(shown.fetched, [selection]);
         assert.deepStrictEqual(shown.errors, []);
         assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
@@ -250,6 +261,7 @@ suite('fetchAndInsert', () => {
 
     test('an editor switched away from twice while LeetCode answered is shown again and takes the problem; neither other file does', async () => {
         const { document, editor } = await openDocument();
+        const column = editor.viewColumn;
         const shown = nothingShown();
         const second = await vscode.workspace.openTextDocument({ language: 'python', content: 'second\n' });
         const third = await vscode.workspace.openTextDocument({ language: 'python', content: 'third\n' });
@@ -262,35 +274,120 @@ suite('fetchAndInsert', () => {
         assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
         assert.strictEqual(second.getText(), 'second\n');
         assert.strictEqual(third.getText(), 'third\n');
-        assert.strictEqual(vscode.window.activeTextEditor?.document, document);
+        // In front of its group; neither other file is
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+        assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === second || visible.document === third));
         assert.deepStrictEqual(shown.errors, []);
         assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
     });
 
-    // The focus is in another group when LeetCode answers: the file goes back to the front of its own group, not into the focused one
-    test('an editor switched away from, with the focus in another group meanwhile, is shown again in its own group', async () => {
-        const { document, editor } = await openDocument();
-        const column = editor.viewColumn;
-        const shown = nothingShown();
-        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
-        const beside = await vscode.workspace.openTextDocument({ language: 'python', content: 'beside\n' });
+    // BACKLOG P2-180 (decided by a human, 2026-11-30): never take the focus. Up to it the file shown again took it, so keys typed meanwhile
+    // in another group — or in the terminal, a QuickPick — went into it. Where keys go is read from where VS Code's `type` command writes
+    // them: into the editor that has the focus. That needs a window keys reach; in one they do not the spec skips itself rather than pass
+    // without looking
+    test('shown again while the focus is in another group: the focus stays there, and keys keep going into the file that has it', function (this: Mocha.Context) {
+        return (async () => {
+            const { document, editor } = await openDocument();
+            const column = editor.viewColumn;
+            const shown = nothingShown();
+            const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+            const beside = await vscode.workspace.openTextDocument({ language: 'python', content: 'beside\n' });
+            let besideColumn: vscode.ViewColumn | undefined;
+            let keysArrive = false;
 
-        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+            await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+                await vscode.window.showTextDocument(other, column);
+                const besideEditor = await vscode.window.showTextDocument(beside, vscode.ViewColumn.Beside);
+                besideColumn = besideEditor.viewColumn;
+                // A key typed reaches the file that has the focus, or does not
+                await type('#');
+                keysArrive = beside.getText() === '#beside\n';
+            }));
+            // Read before the skip, so that a fetch that failed on the way is red, not pending
+            assert.deepStrictEqual(shown.errors, []);
+            assert.notStrictEqual(besideColumn, column, 'the focus is in a second group');
+            if (!keysArrive) {
+                this.skip();
+            }
+            await type('*');
+
+            assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+            // Still the file that has the focus: both keys went into it, the one typed after the problem was put in included — where the
+            // cursor stands, after the first
+            assert.strictEqual(beside.getText(), '#*beside\n');
+            // In front of its own group, and not focused: VS Code's active editor is still the other group's file
+            assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
+            assert.strictEqual(vscode.window.activeTextEditor?.document, beside);
+            assert.strictEqual(other.getText(), 'other\n');
+            assert.deepStrictEqual(shown.errors, []);
+        })();
+    });
+
+    // The same with the other file in front of the file's own group: the file shown again is in front there and is not focused, and the
+    // file that had the focus is no longer in front — so a key typed afterwards goes into no file of this test [executed 2026-12-01,
+    // VS Code 1.74.0 and 1.148.0]. That is VS Code's consequence of not focusing the file shown over the focused one, pinned here as the
+    // proof that the focus was not taken — behaviour nobody chose (BACKLOG P2-185). Skips itself where keys do not reach the window, as
+    // the spec above does
+    test('shown again while another file is in front of its own group: a key typed afterwards goes into neither file', function (this: Mocha.Context) {
+        return (async () => {
+            const { document, editor } = await openDocument();
+            const shown = nothingShown();
+            const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+            let keysArrive = false;
+
+            await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+                await vscode.window.showTextDocument(other);
+                // A key typed reaches the file in front, which has the focus, or does not
+                await type('#');
+                keysArrive = other.getText() === '#other\n';
+            }));
+            // Read before the skip, so that a fetch that failed on the way is red, not pending
+            assert.deepStrictEqual(shown.errors, []);
+            if (!keysArrive) {
+                this.skip();
+            }
+            await type('*');
+
+            // The problem is in, and the key typed after it is in neither file: the file shown again did not take the focus
+            assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+            assert.strictEqual(other.getText(), '#other\n');
+            // The control: keys still reach this window. Shown again, the other file has the focus, and the next key goes into it — so the
+            // one before went into no file for the lack of a focused editor, not of the window's focus
+            await vscode.window.showTextDocument(other);
+            await type('+');
+            assert.notStrictEqual(other.getText(), '#other\n', 'a key typed into the file in front arrives');
+        })();
+    });
+
+    // BACKLOG P2-180 (decided by a human, 2026-11-30): shown in another group meanwhile, the file takes the problem there. Up to it the
+    // seam brought the file to the front of the group the command ran in instead — over the file shown there —, and focused it
+    test('shown in another group meanwhile: the file takes the problem there, and the group it was in is left as it is, the focus included', async () => {
+        const { document, editor } = await openDocument();
+        const shown = nothingShown();
+        // The same file in a second group: the editor a command reads when it runs from there
+        const split = await vscode.window.showTextDocument(document, vscode.ViewColumn.Beside);
+        const column = split.viewColumn;
+        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+
+        await fetchAndInsert(split, selection, fetchedMeanwhile(shown, async () => {
             await vscode.window.showTextDocument(other, column);
-            const besideEditor = await vscode.window.showTextDocument(beside, vscode.ViewColumn.Beside);
-            // The premise: the focus is in a second group
-            assert.notStrictEqual(besideEditor.viewColumn, column);
+            // The premises: the editor read is no longer visible, and the file is — in the first group
+            assert.ok(!vscode.window.visibleTextEditors.includes(split), 'the editor read is hidden');
+            assert.ok(vscode.window.visibleTextEditors.includes(editor), 'the file is visible in the first group');
         }));
 
         assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
-        // In front of its own group. Which editor is active right after is not asserted: on 1.74.0 `activeTextEditor` still named
-        // the second group's file when the seam was done, on 1.148.0 this one [executed 2026-11-30]
-        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
-        assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
-        // The second group still shows its file, which takes nothing
-        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === beside && visible.viewColumn !== column));
-        assert.strictEqual(beside.getText(), 'beside\n');
+        assert.strictEqual(other.getText(), 'other\n');
+        // The first group shows the file, with the problem in it. The second still shows the other file, in front: the file is not
+        // brought to the front of it
+        assert.ok(vscode.window.visibleTextEditors.includes(editor));
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === other && visible.viewColumn === column));
+        assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+        // The focus stays where it was put meanwhile
+        assert.strictEqual(vscode.window.activeTextEditor?.document, other);
         assert.deepStrictEqual(shown.errors, []);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
     });
 
     // A file on disk, whose document VS Code may keep after its tab is closed: closed is closed, and it is not opened again
@@ -402,6 +499,33 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
         });
 
         assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', ...problemLines, 'c', '']);
+        assert.strictEqual(other.getText(), 'other\n');
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // BACKLOG P2-180: shown in another group meanwhile, the problem goes into the editor that shows the file there, and the cursor is that
+    // editor's — each editor of a file has its own. Up to it the file was shown again in the group the command ran in, by the cursor it had there
+    test('cursor, the file shown in another group meanwhile: the problem goes by the cursor of the editor that shows it', async () => {
+        const { document, editor } = await openDocument('a\nb\nc\n');
+        // The same file in a second group, where the command runs: its cursor further in the first line
+        const split = await vscode.window.showTextDocument(document, vscode.ViewColumn.Beside);
+        split.selection = new vscode.Selection(0, 1, 0, 1);
+        // The first group's editor: its cursor further in the third line
+        editor.selection = new vscode.Selection(2, 1, 2, 1);
+        const shown = nothingShown();
+        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+
+        await fetchAndInsert(split, selection, {
+            ...fetchedMeanwhile(shown, async () => {
+                await vscode.window.showTextDocument(other, split.viewColumn);
+                // The premise: the first group still shows the file
+                assert.ok(vscode.window.visibleTextEditors.includes(editor));
+            }),
+            insertPositionSetting: () => 'cursor',
+        });
+
+        // Below the third line: above the empty line the document ends with
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', 'c', ...problemLines, '']);
         assert.strictEqual(other.getText(), 'other\n');
         assert.deepStrictEqual(shown.errors, []);
     });

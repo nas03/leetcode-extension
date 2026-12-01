@@ -188,9 +188,11 @@ as the fetch, in the language the setting and the active document choose — rea
 command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
-the file that was active then — shown again first when another file was shown in its place meanwhile; a closed one is reported (P2-41). With no editor both show `noEditorMessage` before anything else runs — the pick command
-before its list opens, the daily command before its fetch —, and with a setting that names no language both show
-`unsupportedLanguageMessage` there, the missing file first; LeetCode is asked for nothing.
+the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
+the document is shown there, else in front of its own group and without taking the focus (P2-41, P2-180); a closed one is reported (P2-41).
+With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
+fetch —, and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked
+for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
 the problem comes from the same `fetchProblem` path, in the language the setting `leetcode.language` names — `problemLanguage(setting, undefined)`,
@@ -344,6 +346,16 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   document's start too, and as it was on 1.74.0 [executed 2026-11-30; `src/test/suite/fetchAndInsert.test.ts`, its spec of a closed
   editor at `cursor`]. Since P0-9c the pick command opens no list without
   an editor: both suites of `src/test/suite/pickProblem.test.ts` show an untitled document before each spec.
+- The focus is not `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: `showTextDocument(document, { viewColumn, preserveFocus: true })`
+  leaves the focus where it is — a key typed keeps going into the file of another group —, and `activeTextEditor` stays that file; shown over
+  the file of its own group that had the focus, no editor has it afterwards: a key typed goes into no file, while `activeTextEditor` names
+  the file shown again, exactly as when the focus is taken. A side of a diff editor is among `visibleTextEditors` too, the modified side
+  as `activeTextEditor`, and its tab is no `TabInputText` — so `editorShowing` inserts into that side since P2-180, where `hasTab`
+  alone called the document closed (BACKLOG P2-186; no run put a problem into a side). So a spec reads where keys go from VS Code's `type` command
+  (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in
+  `src/test/suite/fetchAndInsert.test.ts`, whose two specs of the focus skip themselves when a key typed into the file in front does not
+  arrive; `this.skip()` after an `await` is a pending spec to mocha 10). Not measured: the terminal and a QuickPick, where the seam's
+  `preserveFocus` (P2-180) is the API's promise alone.
 - VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
   `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing
   stays listed regardless of what is typed only with `alwaysShow: true` (`failureRow` in `src/pickProblem.ts`) [executed
