@@ -92,6 +92,7 @@ class TypedList implements ProblemList {
 class HintsShown implements HintList {
   title: string | undefined;
   placeholder: string | undefined;
+  value = '';
   matchOnDescription = true;
   matchOnDetail = true;
   items: readonly vscode.QuickPickItem[] = [];

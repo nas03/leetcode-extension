@@ -24,10 +24,11 @@ const AS_LEETCODE: Readonly<Record<Returned, string>> = {
  * the builders `exampleCases` writes an argument with (`list_node`, `tree_node`), the two that turn a node back into LeetCode's list, the comparison, and the run. A float is
  * compared with a tolerance of 1e-5, as an output of a `double` is stated rounded (`2.00000`); a boolean is equal to a boolean alone. Each example gets an instance of its own
  * and its arguments built anew, so that one example's changes do not reach the next. A call that raises — `SystemExit` of an `exit()` among it — or a comparison that raises is
- * a FAIL with the last line of its traceback, and the next example runs. The run is in a thread with a large stack and a high recursion limit: LeetCode's tests reach
- * deeper than Python's default of 1000 calls. The report goes to the file the first argument names, else to the error output: what the user's code prints
- * goes to the output, apart from it (what it writes to the error output does not, so the function behind the command names a file, P1-11e). The exit code
- * is 0 when every example passed, else 1.
+ * a FAIL with the last line of its traceback, and the next example runs. The names of the package `sortedcontainers` — `SortedList`, `SortedDict`, `SortedSet` — are
+ * given when the interpreter that runs the examples can import it, and not when it cannot: the line of a `NameError` for one of them then ends with `pip install
+ * sortedcontainers` (BACKLOG P2-111). The run is in a thread with a large stack and a high recursion limit: LeetCode's tests reach deeper than Python's default of
+ * 1000 calls. The report goes to the file the first argument names, else to the error output: what the user's code prints goes to the output, apart from it (what it
+ * writes to the error output does not, so the function behind the command names a file, P1-11e). The exit code is 0 when every example passed, else 1.
  */
 const helpers = (className: string, run: string): string => `import builtins
 import importlib
@@ -139,12 +140,22 @@ def as_text(value):
         return repr(value)
 
 
+# The names of the package sortedcontainers, third-party: LeetCode's Python is remembered to give them to a solution too. The prelude gives them when the
+# package can be imported by the interpreter that runs the examples, and not when it cannot: a NameError for one of them then says what to install (last_line)
+SORTEDCONTAINERS = ("SortedList", "SortedDict", "SortedSet")
+
+
 def last_line(error):
-    return traceback.format_exception_only(type(error), error)[-1].strip()
+    line = traceback.format_exception_only(type(error), error)[-1].strip()
+    # A name of the package that the file uses, where the package cannot be imported. With it importable the prelude gives the name, and no such NameError arises
+    if isinstance(error, NameError) and any(f"name '{name}' is not defined" in str(error) for name in SORTEDCONTAINERS):
+        line += ". The package sortedcontainers cannot be imported by this interpreter: pip install sortedcontainers"
+    return line
 
 
-# LeetCode's prelude: a Python 3 solution runs there with much of the standard library imported already, so a solution copied from LeetCode
-# uses deque, Counter, heappush, bisect_left, inf, lru_cache or accumulate without an import (BACKLOG P2-99)
+# LeetCode's prelude, as remembered and not as captured: a Python 3 solution runs there with much of the standard library imported already, so a solution
+# copied from LeetCode uses deque, Counter, heappush, bisect_left, inf, lru_cache or accumulate without an import (BACKLOG P2-99). The source to check it
+# against is LeetCode's help page on its language environments (BACKLOG P2-111)
 PRELUDE_NAMES = ("collections", "heapq", "bisect", "math", "itertools", "functools")
 PRELUDE_MODULES = PRELUDE_NAMES + ("operator", "string", "re", "random", "copy")
 
@@ -158,6 +169,13 @@ def prelude():
         # A builtin stays the builtin: math's pow would take pow(a, b, mod) away
         names.update({name: getattr(module, name) for name in public if not hasattr(builtins, name)})
     names.update({name: importlib.import_module(name) for name in PRELUDE_MODULES})
+    try:
+        package = importlib.import_module("sortedcontainers")
+    except ImportError:
+        # It cannot be imported: nothing is given
+        pass
+    else:
+        names.update({name: getattr(package, name) for name in SORTEDCONTAINERS})
     names.update(ListNode=ListNode, TreeNode=TreeNode)
     return names
 

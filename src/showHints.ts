@@ -22,6 +22,8 @@ export type HintsEditor = { document: Pick<vscode.TextDocument, 'getText'> };
 export interface HintList {
   title: string | undefined;
   placeholder: string | undefined;
+  /** The text typed into the list. A hint is revealed with it cleared (BACKLOG P2-81). */
+  value: string;
   matchOnDescription: boolean;
   matchOnDetail: boolean;
   items: readonly vscode.QuickPickItem[];
@@ -84,8 +86,10 @@ function causeOf(error: unknown): string {
 /**
  * What "LeetCode: Show Hints" does with `crawler`. The problem is the one at hand (`hintsSlug`); with none, that is reported and
  * LeetCode is asked for nothing. Its hints are asked for under a progress indicator; a failed request is reported as `Error: …`,
- * and a problem LeetCode lists no hints for by a message. Else a QuickPick reveals the hints one at a time: the first when the
- * hints arrive and the next on Enter, the newest on top; Enter on the last hint, Escape and the focus leaving close the list.
+ * and a problem LeetCode lists no hints for by a message. Else a QuickPick reveals the hints one at a time: the first when
+ * the hints arrive and the next on Enter, the newest on top and with its rows together (each is revealed with the text typed
+ * into the list cleared, for while text stands VS Code may list the rows in another order; BACKLOG P2-81); Enter on the
+ * last hint, Escape and the focus leaving close the list.
  * Resolves with how many hints were revealed — none when no list opened. It rejects when the progress indicator does
  * (`withProgress`); a failed request it reports itself.
  */
@@ -126,6 +130,10 @@ export async function showHints(crawler: HintsCrawler, deps: ShowHintsDeps = {})
   let shown = 0;
   const reveal = (): void => {
     shown++;
+    // Each hint is revealed with the list's text cleared (BACKLOG P2-81): while text stands, VS Code orders the rows its
+    // own way — with every hint of three revealed and "the" typed, the rows that contain it are listed first —, and a
+    // hint revealed under text standing would not be on top with its rows together
+    quickPick.value = '';
     quickPick.items = hintList(hints, shown).map(toRow);
     quickPick.placeholder = `Hint ${shown} of ${hints.length}. ${shown < hints.length ? 'Enter: next hint' : 'Enter: close'}.`;
   };

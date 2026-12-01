@@ -20,8 +20,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   expected —, the count, and what the solution printed, to the Output channel `LeetCode: Run Examples`. The problem is the one
   named in the file's `URL:` line, and no other. Linked lists and trees are built from LeetCode's lists and turned
   back into them; a float is compared within 1e-5; LeetCode's usual names (`List`, `deque`, `Counter`, `heappush`, `inf`,
-  `lru_cache`…) need no import. Python alone: the interpreter of `python.defaultInterpreterPath`, else `python3`, stopped
-  after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is
+  `lru_cache`…) need no import — `SortedList`, `SortedDict` and `SortedSet` (the package `sortedcontainers`) too when the interpreter has
+  it; when it does not, the line of the `NameError` for one of them ends with `pip install sortedcontainers`. `bisect` is the module: write
+  `bisect.bisect_left(…)` or `bisect_left(…)`, not a bare `bisect(…)`. Python alone: the interpreter of `python.defaultInterpreterPath`, else
+  `python3`, stopped after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is
   written into your project. The examples of a design problem (`LRUCache`, `MinStack`: a class the examples make and call)
   are run too: each example makes a new instance by its first call and calls the rest of its methods in order; a failure
   names the call. So are the examples of a problem whose method returns nothing and changes an argument in place (`void`, as
@@ -121,8 +123,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   fetched last since the extension was loaded; with neither, the command says so.
 - **Command `LeetCode: Show Hints`**: asks LeetCode for the hints of the problem at hand — the problem named in the `URL:` line
   of the docstring at the top of the active file, or else the one fetched last since the extension was loaded — and reveals
-  them one at a time in a list: the first hint when they arrive, the next on Enter, the newest on top; Enter on the last
-  hint, Escape and the focus leaving close the list. With no problem at hand the command says so and asks LeetCode for
+  them one at a time in a list: the first hint when they arrive, the next on Enter, the newest on top and with its rows
+  together (Enter clears the text typed in the list: while text stands, VS Code may list the rows in an order of its own);
+  Enter on the last hint, Escape and the focus leaving close the list. With no problem at hand the command says so and asks LeetCode for
   nothing; a problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause.
   A hint is a spoiler, so nothing is asked for until the command runs, and the hints are not kept. No answer of LeetCode's to
   the hints query is captured for the tests, so the field is not verified against LeetCode (BACKLOG P2-73).

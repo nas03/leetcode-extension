@@ -190,7 +190,7 @@ async function revealing(hints: readonly string[], extra: ShowHintsDeps = {}, ig
   return { pick: lists[0], asked, shown, state };
 }
 
-/** Presses Enter until `count` hints are revealed — the list's placeholder counts them. */
+/** Presses Enter until `count` hints are revealed — all of them: the placeholder it waits for names `count` as the total. To stop short of the last, a spec waits for the placeholder itself. */
 async function enterUntil(pick: vscode.QuickPick<Row>, count: number): Promise<void> {
   for (let revealed = 1; revealed < count; revealed++) {
     const next = revealed + 1;
@@ -300,6 +300,51 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     // VS Code filters on its own time, and the first read of the walk comes after it could
     await pause(200);
 
+    assert.deepStrictEqual(await listedRows(pick), labelsOf(everyRow));
+
+    await escape();
+    await ended(state, 3);
+  });
+
+  // BACKLOG P2-81. While text stands in the list, VS Code may list the rows in an order of its own — every row stays
+  // listed (`alwaysShow`) —, and it is not "the rows that match first": `slow` sends its one row to the end. The two pin
+  // VS Code's doing on purpose, as a KNOWN QUIRK tags the extension's own [executed 2026-12-01, VS Code 1.74.0 and
+  // 1.148.0]: a VS Code that lists these rows in another order turns them red, and README's sentence is stale with it
+  for (const [typed, order] of [
+    ['the', [thirdHint[0], firstHint[0], firstHint[1], thirdHint[1], secondHint[0]]],
+    ['slow', [thirdHint[0], thirdHint[1], firstHint[0], firstHint[1], secondHint[0]]],
+  ] as const) {
+    test(`typed text that some rows contain leaves the order to VS Code: with every hint revealed and "${typed}" typed`, async () => {
+      const { pick, state } = await revealing(hints);
+      await enterUntil(pick, hints.length);
+      pick.value = typed;
+      // VS Code filters on its own time, and the first read of the walk comes after it could
+      await pause(200);
+
+      assert.deepStrictEqual(await listedRows(pick), labelsOf(order));
+
+      await escape();
+      await ended(state, 3);
+    });
+  }
+
+  // BACKLOG P2-81. A hint is revealed with the text typed cleared, so that it is on top with its rows together whatever
+  // was typed. Under text standing, VS Code's order — that of the first spec above, which types `the` — would list the
+  // second row of the newest hint behind two rows of the first [executed 2026-12-01, VS Code 1.74.0 and 1.148.0, the
+  // list as it was before P2-81]
+  test('Enter reveals the next hint with the text typed cleared: the order is back, the newest on top with its rows together', async () => {
+    const { pick, state } = await revealing(hints);
+    await enter();
+    await until(() => pick.placeholder === 'Hint 2 of 3. Enter: next hint.', 'hint 2 is revealed');
+    pick.value = 'the';
+    await pause(200);
+    assert.strictEqual(pick.value, 'the', 'the premise: text stands in the list when Enter is pressed');
+
+    await enter();
+    await until(() => pick.placeholder === 'Hint 3 of 3. Enter: close.', 'hint 3 is revealed');
+    assert.strictEqual(pick.value, '', 'the text typed is cleared');
+    // VS Code filters on its own time, and the first read of the walk comes after it could
+    await pause(200);
     assert.deepStrictEqual(await listedRows(pick), labelsOf(everyRow));
 
     await escape();
