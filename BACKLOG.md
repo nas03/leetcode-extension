@@ -8313,12 +8313,25 @@ to a loss of focus.
 **Done when:** a retry taken is printed (with a marker a `grep -E` finds) or carried in the assertion message, a spec or a recorded run
 shows it once, and `npm run check` and `npm run test:ext` exit 0.
 
-### [ ] P2-276 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
+### [x] P2-276 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** loosen it: the spec holds each reader by the value passed (P2-50's spec), and the whole-line pin goes, so a new setting no longer conflicts.
 **Why:** Review of P2-50. `src/test/unit/settings.test.ts` pins `new LeetCodeCrawler({ keepExamples, showHeader, … })` whole, so every new
 setting changes that line and two lanes conflict on it. Since P2-50 a reader dropped from the literal is red without the pin.
 **Done when:** the pin is loosened to what P2-50's spec does not state (one crawler; `listStore` given) or a human decides to keep it, and
 this item records which; `npm run check` exits 0.
+**Done:** this commit — loosened, as the human's decision says: the spec of `leetcode.keepExamples` in `src/test/unit/settings.test.ts`
+no longer pins `new LeetCodeCrawler({ … })` whole; it holds one crawler (`new LeetCodeCrawler(` once in `src/extension.ts`) and `listStore`
+among the literal's properties, shorthand — that the store is `context.globalState` is the spec of the store's. Each reader is P2-50's
+spec's, by the value given. `npm run check` exit 0 (2109); `npm run test:ext` exit 0 (274 + 1, 3 pending). Mutants, each red once and
+reverted: `listStore: undefined` in the literal; a second `new LeetCodeCrawler({})` in `activate`. Review (loop-reviewer): CHANGES_REQUIRED
+for this record alone; should-fix not taken: the count reads the raw source, so a comment naming the call is red, not green (2026-12-02). Follow-up: P2-330
+
+### [ ] P2-330 · An aliased import of the crawler escapes the specs of its literal `S`
+**Why:** Review of P2-276. `src/test/unit/settings.test.ts` finds the crawler `activate` makes by the text `LeetCodeCrawler` — the one-crawler
+count by `new LeetCodeCrawler(`, P2-50's reader by `getText() === 'LeetCodeCrawler'`. `import { LeetCodeCrawler as Crawler }` and
+`new Crawler({ … })` would pass both with no reader given, and no crawler counted.
+**Done when:** the specs refuse an aliased import of `LeetCodeCrawler` in `src/extension.ts` (or follow the alias); a mutant with one is red;
+`npm run check` exits 0.
 
 ### [x] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).

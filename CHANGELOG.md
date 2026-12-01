@@ -428,6 +428,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `PYTHONPYCACHEPREFIX` out of its environment, whatever VS Code or the test runner was started with: before, with one of them
   set, they passed while the runner still wrote the folder. A second unit spec pins the runner's line. No change to the extension's
   behaviour.
+- A unit spec no longer pins the whole line that makes the extension's one crawler: it holds that there is one and that it is
+  given the store of the problem list, and an older spec holds each reader of a setting to it. A new setting no longer changes
+  the spec. No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
