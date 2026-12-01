@@ -4766,7 +4766,7 @@ A division in a cell breaks its row, as a paragraph there does. Specs: the descr
 kept as a row of its own with the new text. 17 mutants each turned a row red. Follow-ups P2-251. Review: APPROVE; its should-fix
 (no record here yet; a division in a cell unpinned) taken (2026-12-01).
 
-### [ ] P2-20 · Tag patterns in `htmlToText` have no boundary after the tag name `S`
+### [x] P2-20 · Tag patterns in `htmlToText` have no boundary after the tag name `S`
 **Why:** Found while doing P0-7b. [executed] `/<i[^>]*>(.*?)<\/i>/` in `src/text/html.ts` takes `<img …>` for `<i>`: while the image was
 still a tag at that step, `<p><img src="a.png"> x <i>italic</i></p>` gave `x italic`, the image gone. P0-7b converts images before that
 step, which closes the hole for images only. [read] The same pattern shape holds for `<b[^>]*>` (`<blockquote>`, `<body>`), `<em[^>]*>`
@@ -4774,11 +4774,20 @@ step, which closes the hole for images only. [read] The same pattern shape holds
 Predates the loop. No captured answer under `src/test/unit/responses/` has one of these tags.
 **Done when:** every pattern ends its tag name (`<i(?:\s[^>]*)?>`, as the patterns P0-7b added do), and one spec per pattern uses a tag
 that shares its first letters.
+**Done:** this commit — the nine patterns of `htmlToText` (`pre`, `code`, `sup`, `sub`, `p`, `strong`, `b`, `em`, `i`) end their name
+with `(?:\s[^>]*)?>`. Specs: the describe "a tag whose name starts like another" in `src/test/unit/text/html.test.ts` — `<preview>`,
+`<codex>`, `<super>`, `<subject>`, `<picture>` and `<progress>` are not taken (red on the old code), the five tags with attributes after
+a space, a tab or a line break still are, and a row each for `<strongest>`, `<body>`/`<button>`, `<embed>` and `<ins>`/`<input>`. Those
+last four rows state the outcome alone: the four steps keep the text between the tags and the final strip removes every tag left, so
+neither mutant (back to `[^>]*`, or no attributes) can be seen in the text — said in the spec's comment. 18 mutants: the ten of the
+first five patterns red, the eight of the last four not observable. The Why's `<summary>` is no example: `<sup[^>]*>` does not take
+it (the spec uses `<super>`). `<p/>`, which is no valid HTML, is no longer a paragraph. Review: APPROVE; its should-fix (P2-250's
+quote, this record) taken (2026-12-01).
 
 ### [ ] P2-250 · Markup inside a `<pre>` that `CODE_TAG` does not read as a tag, and an uppercase `<PRE>` `S`
 **Why:** The review of P2-17 [read]. (1) `<!DOCTYPE …>` and `<?…?>` inside a `<pre>` are no longer removed since P2-17 (the old
 `/<[^>]+>/` removed them; an HTML comment still is). (2) `CODE_TAG` needs whitespace between two attributes, so
-`<span class="a"id="b">`, which a browser accepts, stays in the text. (3) The pattern of a code block, `/<pre[^>]*>…<\/pre>/`, knows
+`<span class="a"id="b">`, which a browser accepts, stays in the text. (3) The pattern of a code block, `/<pre(?:\s[^>]*)?>…<\/pre>/`, knows
 the lowercase tag alone: an uppercase `<PRE>` is no code block, while `CODE_TAG` and the list patterns take every case. No captured
 answer under `src/test/unit/responses/` or `handoff/` has any of the three.
 **Done when:** each of the three is removed or taken as a code block, or a human decides to leave it, and a row in

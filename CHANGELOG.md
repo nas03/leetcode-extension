@@ -548,6 +548,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Divisions, block quotes, headings (`<h1>`–`<h6>`) and rules (`<hr>`) in a description end a line before and after them:
   `<h3>Title</h3>text` came out as `Titletext` and `<div>a</div><div>b</div>` as `ab`. A list item whose content is a paragraph
   keeps that paragraph on the line of its bullet or number; before, the bullet stood alone on a line above it.
+- A tag whose name starts like one the description's conversion knows is no longer taken for it: `<picture>` and `<progress>`
+  started a line as `<p>` does, `<preview>` started a code block, and `<codex>`, `<super>` or `<subject>` took the quotes, `^` or
+  `_` of `<code>`, `<sup>` or `<sub>` meant for a later tag.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

@@ -237,6 +237,41 @@ describe('htmlToText: block-level tags', () => {
   });
 });
 
+// P2-20. Before it each pattern below took any tag whose name starts with its own (`<p[^>]*>` took `<picture>`)
+describe('htmlToText: a tag whose name starts like another', () => {
+  it.each([
+    ['<pre>', '<preview>a</preview><pre>b</pre>', 'a\n    b'],
+    ['<code>', '<codex>a</codex> <code>b</code>', "a 'b'"],
+    ['<sup>', '<super>a</super> 2<sup>3</sup>', 'a 2^3'],
+    ['<sub>', '<subject>a</subject> x<sub>i</sub>', 'a x_i'],
+    ['<p>', 'a<picture>b</picture>c<progress>d</progress>e', 'abcde'],
+  ])('is not taken for %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // The boundary is whitespace before the attributes: the tag itself with attributes is still taken
+  it.each([
+    ['<pre>', '<pre class="x">a</pre>', '    a'],
+    ['<code>', '<code\tclass="x">a</code>', "'a'"],
+    ['<sup>', '2<sup class="x">3</sup>', '2^3'],
+    ['<sub>', 'x<sub\nclass="x">i</sub>', 'x_i'],
+    ['<p>', 'a<p style="x">b</p>', 'a\nb'],
+  ])('still takes %s with attributes', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // These four patterns keep the text between the tags, and the tags are removed at the end anyway: the old patterns gave the
+  // same text for these rows, which state the outcome alone
+  it.each([
+    ['<strong>', '<strongest>a</strongest> <strong>b</strong>', 'a b'],
+    ['<b>', '<body><button>a</button> <b>b</b></body>', 'a b'],
+    ['<em>', '<embed src="x"><em>b</em>', 'b'],
+    ['<i>', '<ins>a</ins> <input value="x"><i>b</i>', 'a b'],
+  ])('is removed with its text kept beside %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+});
+
 describe('htmlToText: code blocks', () => {
   it('keeps the spacing of every line, and leaves an empty line empty', () => {
     const text = htmlToText('<pre>a  +  b\n\n    c\n</pre>');
