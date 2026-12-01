@@ -7070,12 +7070,28 @@ write, bytes written by someone else come first and the message still says "Fill
 **Done when:** the suite measures what VS Code does with a dirty empty document whose file is filled, and a human decides the behaviour
 (e.g. treat a dirty open document as not empty and open it as it is); a spec states it; `npm run check` and `npm run test:ext` exit 0.
 
-### [ ] P2-270 · A message shown by a module's own call of `vscode.window` would escape the default-message specs `S`
+### [x] P2-270 · A message shown by a module's own call of `vscode.window` would escape the default-message specs `S`
 **Why:** Review of P2-37. `src/test/suite/defaultMessages.test.ts` catches a swapped default because each command module shows its
 messages through one default per kind (`deps.showErrorMessage ?? …`). A message a module someday shows through a call of
 `vscode.window.showErrorMessage` / `showInformationMessage` of its own, outside such a default, would be run by no spec that reads its kind.
 **Done when:** a unit spec reads the sources under `src/` (specs left out) and fails on a call of `vscode.window.show*Message` that is not the
 right-hand side of a `deps.… ??` default; a mutant that adds such a call is red; `npm run check` exits 0.
+**Done:** this commit — `src/test/unit/defaultMessages.test.ts` reads every `.ts` under `src/` outside `src/test` with the TypeScript
+compiler: a reference to `vscode.window.showErrorMessage` / `showInformationMessage` / `showWarningMessage` must have as its nearest
+enclosing function the right-hand side of `deps.<name> ?? …`, `<name>` a message function's; `vscode` must be imported as `import * as
+vscode from 'vscode'` alone, and `vscode.window` used only to name a member (no alias, destructuring or element access), names compared
+as identifiers. 18 fixture rows and the scan of the sources (none stray today). `npm run check` exit 0 (1836); `npm run test:ext` exit 0.
+Mutants, each red once and reverted: `deps.showInformationMessage ??` dropped in `src/newFile.ts` (the scan names `src/newFile.ts:73`), the
+`deps` name check, the nearest-function rule, the message-name check, the check of bare `vscode.window`, the check of imports. Review
+(loop-reviewer): APPROVE, no must-fix; should-fix taken: the forms the reader missed (import by name, alias, destructuring, element access,
+spacing) and the default's name. Follow-up: P2-272 (2026-12-01)
+
+### [ ] P2-272 · No spec holds each message default to a spec of the suite that runs it `S`
+**Why:** Review of P2-270. The unit spec proves that every message of `vscode.window` is shown through a `deps.… ??` default; that the
+suite's `src/test/suite/defaultMessages.test.ts` runs each of those defaults is held by hand alone — a new default without a case there
+stays green. And other UI calls of `vscode.window` (`createQuickPick`, `showTextDocument`) are called outside any default by design.
+**Done when:** a unit spec counts the message defaults per module and holds the count to the cases of the suite's spec (or a human decides
+the hand-kept list is enough, and this item records it); `npm run check` exits 0.
 
 ### [ ] P2-38 · CLAUDE.md is past its own 200-line note `S`
 **Decision (human, 2026-11-30):** move the Gotchas section into a file of its own that CLAUDE.md points to; the 200-line note stays. Do not touch "Autonomy rules".
