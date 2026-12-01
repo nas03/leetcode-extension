@@ -30,6 +30,19 @@ interface DevTools {
   close(): void;
 }
 
+/** A state the first keys are pressed in without the extension: how it is reached and left, where the key is pressed, and how the
+ * probe sees that it was there. */
+interface ProbeState {
+  is: string;
+  /** Brings the state about; the terminal's waits for its element of keys, `timeout` ms at most (the probe's deadline unless given). */
+  reach(app: unknown, timeout?: number): Promise<unknown>;
+  undo?(app: unknown): Promise<unknown>;
+  focus: string;
+  leftThrough?: string;
+  at?: string;
+  atIs?: string;
+}
+
 interface Probe {
   /** Calls `read` until it gives something truthy; undefined after `timeout` ms; rejects when a read has not settled by then. */
   waitFor<T>(read: () => T | Promise<T>, timeout?: number): Promise<T | undefined>;
@@ -71,15 +84,15 @@ interface Probe {
   downloadVSCode(download: () => Promise<string>, folders?: { tmp?: string; deadline?: number }): Promise<string>;
   /** The states of an editor the first keys are pressed in without the extension: how each is reached, where the key is
    * pressed, and how the probe sees that it was there. */
-  CONTEXTS: {
-    is: string;
-    reach(app: unknown): unknown;
-    undo?(app: unknown): unknown;
-    focus: string;
-    leftThrough?: string;
-    at?: string;
-    atIs?: string;
-  }[];
+  CONTEXTS: ProbeState[];
+  /** The places of the window with the focus outside every editor, where the chords apply too: the first keys are pressed there
+   * without the extension and must be bound to nothing, as in CONTEXTS. */
+  VIEWS: ProbeState[];
+  /** The terminal, where no chord starts: the first key is pressed there without the extension to report what VS Code resolved it
+   * to, and with it to see that no chord starts. Seen by the page alone. */
+  TERMINAL: ProbeState;
+  /** The chords' first keys, each distinct key once, as the probe presses them. */
+  firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
     context: { leftThrough?: string; atIs?: string },
@@ -392,6 +405,85 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A file is no widget, which Escape leaves: the page says which tab is active and that its editor has the focus.
     expect(probe.seenIn(python, { leftBy: null, at: true })).toEqual({ there: true, said: '; probe.py is the active tab and its editor has the focus' });
     expect(probe.seenIn(python, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+  });
+
+  it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
+    expect(probe.VIEWS.map(({ is }) => is)).toEqual(['the file tree of the Explorer focused', 'the Output panel focused']);
+    expect(probe.TERMINAL.is).toBe('a terminal focused');
+    const [explorer, output] = probe.VIEWS;
+    if (!explorer.at || !output.at || !probe.TERMINAL.at) {
+      throw new Error('each place is seen by the page: without that, the key is pressed anywhere');
+    }
+    for (const [place, element, seen] of [
+      [explorer, '.explorer-folders-view .monaco-list', '.explorer-folders-view'],
+      [output, '.output-view .monaco-editor', '.output-view .monaco-editor'],
+      [probe.TERMINAL, '.terminal-wrapper .xterm textarea.xterm-helper-textarea', '.terminal-wrapper .xterm'],
+    ] as const) {
+      // The key is pressed where that place keeps it — by an expression of the place's own: FOCUS_EDITOR would hand the key to a
+      // code editor, where it is free for the wrong reason —, and right after the key the page says the focus is there.
+      expect(place.focus).toContain(element);
+      expect(place.focus).toContain('focus()');
+      expect(place.at).toContain(seen);
+      expect(place.at).toContain('activeElement');
+      // Escape logged nothing and the page said no: not there, whatever the key did.
+      expect(probe.seenIn(place, { leftBy: null, at: null }).there).toBe(false);
+    }
+    // Each place is reached by the command that gives it the focus: the titles VS Code's palette lists first for them
+    // [executed 2026-12-01, macOS, VS Code 1.74.0 and 1.148.0].
+    const app = { runCommand: vi.fn(async (_title: string) => {}), inPage: vi.fn() };
+    await explorer.reach(app);
+    await output.reach(app);
+    expect(app.runCommand.mock.calls.map(([title]) => title)).toEqual(['File: Focus on Files Explorer', 'Output: Focus on Output View']);
+    // The terminal opens in a moment of its own. Its reach runs the command first, then asks the page for xterm's element of keys
+    // until it is there, and answers only then.
+    let there = false;
+    const page = { runCommand: app.runCommand, inPage: vi.fn(async () => there) };
+    let settled = false;
+    const reaching = probe.TERMINAL.reach(page).then(() => { settled = true; });
+    await new Promise<void>((done) => setTimeout(done, 350));
+    expect(app.runCommand).toHaveBeenLastCalledWith('Terminal: Focus on Terminal View');
+    expect(page.inPage).toHaveBeenCalledWith(expect.stringContaining('.terminal-wrapper .xterm textarea.xterm-helper-textarea'));
+    expect(app.runCommand.mock.invocationCallOrder[0]).toBeLessThan(page.inPage.mock.invocationCallOrder[0]);
+    expect(page.inPage.mock.calls.length).toBeGreaterThan(1);
+    expect(settled).toBe(false);
+    there = true;
+    await reaching;
+    expect(settled).toBe(true);
+    // A terminal that does not open is an error that says how long was waited — a check failed for a state "not got to" would hide
+    // the cause. The wait is the probe's deadline, 30 s, unless `reach` is given another.
+    const never = { runCommand: vi.fn(async () => {}), inPage: vi.fn(async () => false) };
+    await expect(probe.TERMINAL.reach(never, 300)).rejects.toThrow('the terminal did not open within 300 ms after "Terminal: Focus on Terminal View"');
+    expect(never.inPage.mock.calls.length).toBeGreaterThan(1);
+    vi.useFakeTimers();
+    try {
+      const outcome = probe.TERMINAL.reach(never).then(() => 'opened', (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(await outcome).toBe('the terminal did not open within 30000 ms after "Terminal: Focus on Terminal View"');
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // In the Explorer a focused list is cleared by Escape — both versions' clauses: that and the page say the key was pressed there.
+    expect(explorer.leftThrough).toBe('listFocus');
+    const left = (command: string | null, when: string | null, at = true) => ({ leftBy: { command, when, chord: false, invoked: command }, at });
+    for (const when of ['listFocus && listHasSelectionOrFocus && !inputFocus', 'listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused']) {
+      expect(probe.seenIn(explorer, left('list.clear', when))).toEqual({ there: true, said: `; Escape then left through "list.clear, when: ${when}"; the Explorer has the focus` });
+    }
+    // Escape ran another command: no list was focused. A list was, but the page says the focus is not in the Explorer: no pass.
+    expect(probe.seenIn(explorer, left('notifications.hideToasts', 'notificationToastsVisible')).there).toBe(false);
+    expect(probe.seenIn(explorer, left('list.clear', 'listFocus && listHasSelectionOrFocus && !inputFocus', false)).there).toBe(false);
+    // Escape is read from neither the Output panel nor a terminal — from a terminal it leaves no line the probe reads —: the page
+    // alone says the focus was there, and says no: no pass.
+    expect(output.leftThrough).toBeUndefined();
+    expect(probe.TERMINAL.leftThrough).toBeUndefined();
+    expect(probe.seenIn(output, { leftBy: null, at: true })).toEqual({ there: true, said: '; the editor of the Output panel has the focus' });
+    expect(probe.seenIn(output, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+    expect(probe.seenIn(probe.TERMINAL, { leftBy: null, at: true })).toEqual({ there: true, said: '; the terminal has the focus' });
+    expect(probe.seenIn(probe.TERMINAL, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+
+    // Once per distinct first key: the nine chords share one today.
+    const chord = (command: string, ...keys: string[]) => ({ command, keys: keys.map((key) => key.split('+')) });
+    expect(probe.firstKeys([chord('a', 'alt+cmd+j', 'cmd+l'), chord('b', 'alt+cmd+j', 'cmd+d'), chord('c', 'ctrl+k', 'ctrl+z')])).toEqual([['alt', 'cmd', 'j'], ['ctrl', 'k']]);
   });
 
   it('pressedKeys: presses a chord to the end for a command the probe can see, and no further than its first key for any other', () => {

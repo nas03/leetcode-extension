@@ -4716,6 +4716,25 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
+**Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
+`when: !terminalFocus` "work wherever the focus is but in a terminal". Since INFRA-51 the probe measures without the extension that
+VS Code binds `alt+cmd+j` to nothing with the file tree of the Explorer and with the Output panel focused, and with the extension
+that no chord starts in a terminal. Not measured: with the extension, that a chord *starts* in the Explorer and in the panel —
+`VIEWS` of `scripts/test/keybinding.test.js` are pressed in the instance without the extension alone —; and without the extension,
+the first key in the two other places the Why of INFRA-51 names, a notebook's command mode (VS Code's `notebook.cell.joinBelow` is
+`ctrl+alt+j` on macOS [read, INFRA-3]) and the Command Palette's input.
+**Done when:** with the extension, the first key of a chord that holds `when: !terminalFocus` starts a chord — the log and the status
+bar say so, and the page says the Explorer had the focus — with the file tree of the Explorer and with the Output panel focused, and
+no further key is pressed there (each command needs an editor, a problem or LeetCode); without the extension, the first key is pressed
+in a notebook's command mode and in the Command Palette's input and must be bound to nothing there, each state seen as the others
+are. Seen on macOS; a human reads Linux in CI.
+**Notes:** a chord's second key is not to be pressed with the focus in the Explorer or in a panel: every one of the six commands
+then asks LeetCode, opens a browser, writes the clipboard or shows a QuickPick that the probe would have to close. INFRA-51's record
+has what each state looked like on both versions. Of a panel, INFRA-51 measured the Output panel's code editor alone: a panel's list
+— the Problems view with a problem in it — is not measured either, and is to be thought of with this item. `M` for the two states it
+needs that no instance has yet: a notebook open in its command mode, and the Command Palette left open on its input.
+
 ### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
 **Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of
 `npm ci` in CLAUDE.md says of esbuild's postinstall "whether INFRA-32's decision covers it is P2-150, needs human" and of `@vscode/vsce-sign`'s "That the
@@ -5007,13 +5026,82 @@ CI (the job of INFRA-61 has not run; with a proxy in its environment VS Code's o
 refresh chord on a slow machine — its message follows the command's two retries, 1.5 s to 3 s of waiting at most: the probe's read of that key took
 2.8 s on each version, of the 5 s it waits.
 
-### [ ] INFRA-51 · The first key of the when-less chords is measured in editor states alone `S`
+### [x] INFRA-51 · The first key of the when-less chords is measured in editor states alone `S`
 **Why:** The review of P1-13a. Six chords now hold `when: !terminalFocus`, so `alt+cmd+j` / `ctrl+alt+j` is the extension's in the
 Explorer, a panel, the Command Palette's input and a notebook's command mode too; `CONTEXTS` of the probe are states of a text editor
 (INFRA-27 asked for more states than the plain editor *with* the extension). VS Code's `notebook.cell.joinBelow` is `ctrl+alt+j` on
 macOS and `Win+Alt+J` elsewhere [read, INFRA-3] and the Mac chord starts with `alt+cmd+j`, so no clash is known — none was measured.
 **Done when:** without the extension the probe presses the first key with the focus in the Explorer, in a panel and in a terminal
 (where the extension's chords must then *not* start: `!terminalFocus`), and reports each; seen on macOS, and on Linux in CI.
+**Done:** this commit — the probe presses the first key with the Explorer, with a panel and with a terminal focused, without the extension,
+and reports each; with the extension it presses it in a terminal and the key must start no chord there. [executed 2026-12-01, macOS arm64,
+VS Code 1.148.0 and 1.74.0 — the floor through a throwaway `version` in the probe's download call, removed again] Without the extension,
+`alt+cmd+j` with the file tree of the Explorer focused (`File: Focus on Files Explorer`; Escape then runs `list.clear, when: listFocus &&
+listHasSelectionOrFocus && !inputFocus`, 1.148.0 adding `&& !treestickyScrollFocused`), with the editor of the Output panel focused
+(`Output: Focus on Output View`) and with a terminal focused (`Terminal: Focus on Terminal View`): `No keybinding entries` in each. With
+the extension and a terminal focused: `From 9 keybinding entries, no when clauses matched the context` [a throwaway's read of the log] —
+the nine chords are those entries, and each one's `when` clause kept it from starting; neither the log nor the status bar saw a chord.
+The probe as committed, before the review and after it: `all checks passed; 2 chord(s) not pressed to the end` on both versions, 54 s on
+each (45 s before).
+**Decisions (the loop's):** (1) *The Explorer needs its file tree.* With no folder open, `File: Focus on Files Explorer` focused the Explorer's
+empty view (`div.welcome-view-content`), where VS Code binds almost nothing [executed, a throwaway in the probe, removed again]. The instance
+without the extension opens the folder of the probe's files, `<tmp>/work`, apart from the profile; the instance with the extension opens
+its file as before. (2) *"A panel" is the Output panel*, whose read-only editor takes the focus. The Problems view was passed over: with no
+extension nothing is a problem, and `Problems: Focus on Problems View` lands on its empty message (`div.message-box-container`) [executed,
+same throwaway]. (3) *In a terminal what VS Code resolved the key to is reported, not held to nothing:* no chord starts there — six hold
+`when: !terminalFocus`, three `editorTextFocus` —, so a binding VS Code had for the key in a terminal would not be shadowed, and a FAIL
+there would say something is wrong where nothing is. The state must be reached all the same. The terminal is seen by the page alone: Escape
+leaves two `Soft dispatching keyboard event` lines from a terminal and no `Received keydown` line, which is where `resolution` reads a key.
+(4) *With the extension the terminal comes last*, once per distinct first key (`firstKeys`), and only that key is pressed: should a chord
+start after all, nothing runs. `reach` waits up to 30 s for xterm's element of keys, which is there once the terminal has opened; a terminal
+that does not open in that time is an error naming the wait, not a check failed for a state "not got to" (the review's).
+**Mutants**, each a run of the probe on 1.148.0 and undone before the next: the daily command's `when` made `true` in `package.json` — red,
+`FAIL  with the extension: alt+cmd+j, the first key of the chords, starts no chord in a terminal — alt+cmd+j waits for the rest of the chord
+— with the extension installed, a chord starts there instead`; `TERMINAL.at` made `false` — 2 red, both terminal checks (`— the probe did
+not get there`; `— … the probe does not see that the terminal has the focus: a state not reached is no pass`); the Explorer's `focus` made
+`FOCUS_EDITOR` — 9 red, `— alt+cmd+j is bound to nothing — the probe did not get there: Escape runs notifications.hideToasts`;
+`TERMINAL_KEYS` naming an element that is not there — the run ends in `Error: the terminal did not open within 30000 ms after "Terminal:
+Focus on Terminal View"`, with no line of checks passed (54 s in all). In the unit spec (`npx vitest run
+src/test/unit/keybindingProbe.test.ts`, 26 of 26 green): `TERMINAL.reach` without its wait (the page never asked), `firstKeys` without its
+dedupe, a typo in the Explorer's command title, one in its `at`, its `leftThrough` gone, and the terminal's `focus` made `FOCUS_EDITOR`; after
+the review, `reach`'s default wait made 400 ms (`expected 'the terminal did not open within 400 …' to be 'the terminal did not open within
+3000…'`), its command and its wait swapped (the command not run in time), and `TERMINAL.at` reading the wrapper without `.xterm` — each
+1 failed | 25 passed.
+**After the change, after the review too:** `npm run check` exit 0 (37 files, 1741 tests); `npm run test:ext` green on 1.148.0 (228 passing,
+exit 0); `npx vsce ls` lists the six files that ship. README's "Keyboard Shortcut" said of the first key that outside an editor the first
+pair was not measured: it says now what was measured — that in a terminal no chord of this extension starts, no more —, and that a notebook
+was not. CHANGELOG: a bullet under Development. CLAUDE.md: the probe's row. Three stale lines of the script went with them: its header's
+"about half a minute" and two comments that named the editor alone.
+**Review (loop-reviewer): APPROVE, no must-fix.** Its should-fix, all taken: README's new sentence said the shell keeps the key in a terminal,
+which the probe does not read — and the script's comments said so too; `TERMINAL.reach` gave up its wait in silence; the unit spec's pins on
+that reach were weaker than their comments (the default wait, the order of the command and the wait) and read the terminal by its wrapper
+alone; the record did not say what a Linux run can come to when the terminal takes the key; `[x]` stood while its Linux half is a human's —
+it says now that the item reopens on a red step. The reviewer ran the unit spec (26 of 26), the probe once (all checks passed) and
+`npm run check` (green), and read the rest; its mutants were run here, above. It judged INFRA-68 a fair follow-up and no scope of this commit,
+and `M` in size: taken. **Closed `[x]` on its macOS half**, as INFRA-61 was on its job: the item reopens if the step is red on Linux.
+**Not measured:** Linux and Windows — the loop can neither push nor read a run (rule 1). What a first Linux run can come to, [read] alone:
+the three commands are found by their titles, in the English locale the probe starts the instance with; `ctrl+alt+j` is sent on after VS
+Code binds it to nothing; that the classes the probe reads are those of every platform's build was not compared. Nor measured: whether a
+shell receives the key in a terminal — the log tells of VS Code's keybinding service alone, and on macOS xterm may send nothing for a key
+with Cmd [the review's reading] —; a notebook's command mode and the Command Palette's input, which the Why names; a panel's list; and — with
+the extension — that the six chords start in the Explorer and in the Output panel (INFRA-68).
+**Needs human:** push, then read the step "Keybinding probe" of the first run (the matrix job runs it on Node 22 and on Node 24), as INFRA-9b's
+was read. There `ctrl+alt+j` takes the place of `alt+cmd+j` in: `…, the first key of leetcode.fetchProblem, is bound to nothing in VS Code with
+the file tree of the Explorer focused — … is bound to nothing; Escape then left through "list.clear, when: listFocus && …"; the Explorer has
+the focus`; the same line with `the Output panel focused` and `the editor of the Output panel has the focus`; `…, the first key of the chords,
+is pressed in VS Code with a terminal focused — … is bound to nothing; the terminal has the focus. …`; and `with the extension: … starts no
+chord in a terminal — … is bound to nothing, and the terminal has the focus`. A `FAIL` on a control is the probe's own, and one that ends in
+"the probe did not get to" names a command, an element or a class that differs there (INFRA-1's Notes say how to read one). Three more
+outcomes are the probe's, not a verdict on the key: an `Error:` that ends `did not open within 30000 ms after "Terminal: Focus on Terminal
+View"` — no terminal in the runner's instance —; one that ends `logged no line that names the key "ctrl+alt+j"` after the Output panel's lines
+— there the terminal took the key before the workbench logged it, as a terminal takes Escape on macOS [read; `resolution` reads a key from
+its `Received keydown` line alone] —; and one from a command the palette lists under another title.
+Size: 357 raw lines — BACKLOG.md 90, `keybinding.test.js` 141, `keybindingProbe.test.ts` 110, CHANGELOG.md 9, README.md 5, CLAUDE.md 2:
+`S` was the estimate.
+Follow-ups: INFRA-68.
+**For the integrator:** by the lane's list in `scripts/lanes.conf` the next item is INFRA-44, the last one not done — its decision is
+written, a human's of 2026-11-30; what is left is README's line and INFRA-42's spec —, and INFRA-63, INFRA-65, INFRA-66, INFRA-67 and
+INFRA-68 are in this inbox and in no lane's list.
 
 ### [ ] INFRA-44 · The diagram's "(Python3 by default)" is one more place where the README says Python3 alone: for the decision of P2-76 to weigh `S`
 **Decision (human, 2026-11-30):** with P2-76: the line says what the default does — `(the file's language by default, Python3 otherwise)` — and INFRA-42's spec changes with it.

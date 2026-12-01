@@ -83,8 +83,9 @@ Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and th
 chord priority over its own command for the same first key. (Confirmed on macOS with VS Code 1.148.0. `Ctrl+D` is the
 same command in VS Code's default Windows/Linux keybindings; there this was not measured.) The new Mac first key,
 `Option+Cmd+J`, is one that VS Code does not use in an editor — not in a plain text file, with the suggest widget or the
-find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is switched off there. Outside an editor
-(the Explorer, a panel, a notebook) the first pair was not measured. `Ctrl+Alt+J` is
+find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is switched off there. Outside an editor,
+with the file tree of the Explorer or the Output panel focused, VS Code does not use it either, and in a terminal no chord of
+this extension starts there (VS Code 1.74.0 and 1.148.0). A notebook was not measured. `Ctrl+Alt+J` is
 its Windows/Linux counterpart; that key has not been measured yet.
 
 To get the old shortcut back — together with that conflict — open *Preferences: Open Keyboard Shortcuts (JSON)* and

@@ -389,6 +389,15 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the chord of `LeetCode: Refresh Problem List` is judged on the message that LeetCode cannot be reached. Still pressed to their
   first key alone: the chords of `LeetCode: Run Examples` and `LeetCode: Debug Examples`. Measured on macOS with VS Code 1.148.0
   and 1.74.0. No change to the extension's behaviour.
+- The keybinding probe (`node scripts/test/keybinding.test.js`) presses each chord's first key in three more places of the window,
+  without the extension: with the file tree of the Explorer and with the Output panel focused — where six of the chords apply too, by
+  `when: !terminalFocus` —, and in a terminal. In the Explorer and in the panel the key must be bound to nothing, as in the editor
+  states; for the Explorer's tree the instance without the extension opens the folder of the probe's files. In a terminal no chord
+  starts, so the key is pressed there once and what VS Code resolved it to is reported, not held to nothing — and with the extension
+  the first key is pressed in a terminal again and must start no chord. A terminal that does not open is an error that says so.
+  `src/test/unit/keybindingProbe.test.ts` holds the three commands the probe runs there, where it gives the key in each, that error,
+  and a state not reached to no pass. Measured on macOS with VS Code 1.148.0 and 1.74.0: `Option+Cmd+J` is bound to nothing in all
+  three, and starts no chord in a terminal. A run takes about ten seconds more than before. No change to the extension's behaviour.
 
 ### Changed
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,

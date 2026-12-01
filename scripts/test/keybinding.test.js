@@ -6,7 +6,7 @@
 // none, and the extension host runs outside the workbench window. So this launches the VS Code
 // that `npm run test:ext` downloads, with a fresh profile and one open file: once as it comes
 // (VS Code's own keybindings) and once with this extension. It opens real windows and takes
-// about half a minute. It needs Node 22 or later.
+// about a minute. It needs Node 22 or later.
 //
 // How: the instance is driven over the DevTools protocol (a port on 127.0.0.1 that lives as long
 // as that instance, whose profile and folders are temporary). After switching on VS Code's own
@@ -20,11 +20,11 @@
 // For a key the probe reads that key's lines alone: a keystroke from the desktop that lands in the window after it is not its.
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
-// editor and in each state of CONTEXTS below — and, with
-// the extension, each chord starts, each chord whose command the probe can see the effect of runs its command, and Cmd+D /
-// Ctrl+D is still VS Code's own Add Selection To Next Find Match. VS Code gives an extension's chord priority over its own
-// binding for the same first key, so a first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in
-// every editor while the extension is installed.
+// editor, in each state of CONTEXTS below and in each place of VIEWS —; when it reaches a terminal, where no chord starts, and
+// reports what VS Code did with the first key there; and, with the extension, each chord starts, no chord starts in a terminal,
+// each chord whose command the probe can see the effect of runs its command, and Cmd+D / Ctrl+D is still VS Code's own Add
+// Selection To Next Find Match. VS Code gives an extension's chord priority over its own binding for the same first key, so a
+// first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
 //
 // VS Code binds most keys by the `when` clause of the binding, in some states of an editor alone. CONTEXTS names the states
 // asked for — the suggest widget and the find widget open, snippet mode, a file of another language —, and without the
@@ -32,6 +32,11 @@
 // That a widget was open the probe knows from VS Code's log rather than from the page: right after the key, Escape is bound
 // to the command that leaves it, whose `when` clause the log prints — a window that is covered renders no edit (INFRA-25).
 // Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
+//
+// Six chords hold `when: !terminalFocus` and apply with the focus outside every editor as well. So the first key is pressed
+// with the file tree of the Explorer and with the Output panel focused (VIEWS) and must be bound to nothing there; the instance
+// opens a folder, which gives the Explorer its tree. In a terminal no chord starts: there the first key is pressed once and what
+// VS Code did with it is reported, and with the extension it must start no chord.
 //
 // A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
 // key runs the command, which may ask LeetCode, open a browser or write the clipboard, and the log would not say whether
@@ -290,6 +295,14 @@ const FOCUS_FIND = `[...document.querySelectorAll('.find-widget input, .find-wid
 const ACTIVE_TAB = (name) => `document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') === ${JSON.stringify(name)}`;
 // True while what has the focus lies inside what `selector` matches.
 const FOCUS_IS_INSIDE = (selector) => `!!document.activeElement?.closest(${JSON.stringify(selector)})`;
+// Where a key is pressed with the focus outside every editor (VIEWS and TERMINAL below): the list of the Explorer's file tree; the
+// read-only editor of the Output panel, which takes the focus on a native edit context in 1.148.0 and on a hidden textarea in
+// 1.74.0, as a code editor does; and the element xterm keeps a terminal's keys on, a hidden textarea [executed 2026-12-01, macOS,
+// VS Code 1.74.0 and 1.148.0]. That element is there once the terminal has opened, which takes a moment after its command.
+const FOCUS_EXPLORER = `[...document.querySelectorAll('.explorer-folders-view .monaco-list')][0]?.focus()`;
+const FOCUS_OUTPUT = `document.querySelector('.output-view .monaco-editor .native-edit-context, .output-view .monaco-editor textarea.inputarea')?.focus()`;
+const TERMINAL_KEYS = '.terminal-wrapper .xterm textarea.xterm-helper-textarea';
+const FOCUS_TERMINAL = `document.querySelector(${JSON.stringify(TERMINAL_KEYS)})?.focus()`;
 // True while VS Code shows a message that holds every text given: in a toast, or in what it announces to assistive technology,
 // which is in the page with the window hidden too, when no toast is drawn [executed 2026-11-30, 1.74.0 and 1.148.0].
 const MESSAGE_SHOWN = (...texts) => [
@@ -423,6 +436,68 @@ const CONTEXTS = [
     atIs: 'probe.py is the active tab and its editor has the focus',
   },
 ];
+
+/**
+ * Places of the window with the focus outside every editor, in which six of the chords apply as well: they hold `when: !terminalFocus`,
+ * so the first key is the extension's in the Explorer and in a panel too (the other three hold `editorTextFocus`).
+ * Without the extension each chord's first key is pressed in each, as in CONTEXTS, and must be bound to nothing there. `reach` gives
+ * the place the focus by a command of the Command Palette; `focus` keeps it there — not FOCUS_EDITOR, which would hand the key to a
+ * code editor —; right after the key the page says it was pressed there (`at`). In the Explorer, Escape is read as well
+ * (`leftThrough`): it runs the command that clears a focused list. The instance opens the folder of the probe's files for the
+ * Explorer: with no folder it has no file tree, and the command focuses an empty view.
+ *
+ * [executed 2026-12-01, macOS, VS Code 1.74.0 and 1.148.0, without the extension] alt+cmd+j: `No keybinding entries` in both.
+ * After "File: Focus on Files Explorer" the tree's list has the focus, and Escape runs `list.clear, when: listFocus &&
+ * listHasSelectionOrFocus && !inputFocus` (1.148.0 adds `&& !treestickyScrollFocused`); after "Output: Focus on Output View" the
+ * Output editor has it, and Escape is bound to nothing there.
+ */
+const VIEWS = [
+  {
+    is: 'the file tree of the Explorer focused',
+    reach: (app) => app.runCommand('File: Focus on Files Explorer'),
+    focus: FOCUS_EXPLORER,
+    leftThrough: 'listFocus',
+    at: FOCUS_IS_INSIDE('.explorer-folders-view'),
+    atIs: 'the Explorer has the focus',
+  },
+  {
+    is: 'the Output panel focused',
+    reach: (app) => app.runCommand('Output: Focus on Output View'),
+    focus: FOCUS_OUTPUT,
+    at: FOCUS_IS_INSIDE('.output-view .monaco-editor'),
+    atIs: 'the editor of the Output panel has the focus',
+  },
+];
+
+/**
+ * A terminal, where no chord starts: six hold `when: !terminalFocus`. Without the extension the first key is pressed there once and
+ * what VS Code resolved it to is reported, not held to nothing: were VS Code to bind the key in a terminal, the extension would not
+ * stand in its way. With the extension it is pressed there again and must start no chord. What the terminal then does with the key
+ * — whether the shell gets it — is not read: the log tells of VS Code's keybinding service alone.
+ * Escape, which `resolve` presses after a key, leaves lines of the log's first pass alone from a terminal ("Soft dispatching keyboard
+ * event") and no "Received keydown" line, which is where a key is read from [executed 2026-12-01, macOS, VS Code 1.74.0 and
+ * 1.148.0]: so nothing is read of Escape there, and the page alone says that xterm's element of keys had the focus. The terminal
+ * opens in a moment of its own after its command: `reach` waits for that element, `timeout` ms at most, and a terminal that does
+ * not open is an error that says so — not a check failed for a state the probe "did not get to".
+ */
+const TERMINAL = {
+  is: 'a terminal focused',
+  reach: async (app, timeout = DEADLINE) => {
+    await app.runCommand('Terminal: Focus on Terminal View');
+    if (!(await waitFor(() => app.inPage(`!!document.querySelector(${JSON.stringify(TERMINAL_KEYS)})`), timeout))) {
+      throw new Error(`the terminal did not open within ${timeout} ms after "Terminal: Focus on Terminal View"`);
+    }
+  },
+  focus: FOCUS_TERMINAL,
+  at: FOCUS_IS_INSIDE('.terminal-wrapper .xterm'),
+  atIs: 'the terminal has the focus',
+};
+
+/**
+ * The chords' first keys, each distinct key once, as the probe presses them: of the chords 'cmd+d cmd+l' and 'cmd+d cmd+d' it keeps
+ * [["cmd", "d"]] alone.
+ */
+const firstKeys = (chords) => [...new Set(chords.map(({ keys }) => keys[0].join('+')))].map((key) => key.split('+'));
 
 /** Whether a `when` clause has the context key `key` as itself: not negated with `!`, nor as part of a longer name. */
 const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when ?? '');
@@ -621,11 +696,15 @@ async function launch(executable, version, extension, { contexts = false, env = 
   // Chosen before the profile exists: from the profile on, a signal finds the instance and its profile.
   const port = await freePort(notPort);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsc-kb-')); // short: macOS limits socket paths to 103 characters
-  const file = path.join(tmp, 'probe.txt');
+  // The files of the probe, in a folder of their own apart from the profile: the instance that presses in CONTEXTS opens that
+  // folder in its window, which gives the Explorer a file tree to focus (VIEWS).
+  const work = path.join(tmp, 'work');
+  fs.mkdirSync(work);
+  const file = path.join(work, 'probe.txt');
   fs.writeFileSync(file, 'alpha alpha alpha\nbeta beta\n');
-  // What CONTEXTS need in the instance that presses in them: a file of another language and a snippet of the profile's
-  // (SNIPPET).
-  const python = path.join(tmp, 'probe.py');
+  // What CONTEXTS and VIEWS need in the instance that presses in them: a file of another language, a snippet of the profile's
+  // (SNIPPET) and the folder of the files, opened in the window.
+  const python = path.join(work, 'probe.py');
   if (contexts) {
     fs.writeFileSync(python, 'alpha alpha alpha\nbeta beta\n');
     const snippets = path.join(tmp, 'user', 'User', 'snippets');
@@ -644,6 +723,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
     `--user-data-dir=${path.join(tmp, 'user')}`,
     `--extensions-dir=${path.join(tmp, 'extensions')}`,
     `--remote-debugging-port=${port}`,
+    ...(contexts ? [work] : []), // the folder opens in the window, the files after it in its editor area
     file,
     ...(contexts ? [python] : []), // beside the first file, which stays the active one
   ];
@@ -729,7 +809,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
     },
     /** Gives the focus to what `expression` of the page asks for; `text` goes to what has it, as typed. */
     focus: (expression) => evaluate(expression),
-    /** Runs `expression` in the page for what it changes there (CLEAR_ALERTS): the probe reads the page otherwise. */
+    /** Runs `expression` in the page and gives its value: for what it changes there (CLEAR_ALERTS), or to read one fact of the page. */
     inPage: (expression) => evaluate(expression),
     text: (text) => cdp.send('Input.insertText', { text }),
     /**
@@ -757,7 +837,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
         await app.press(['escape']);
         throw new Error(`the Command Palette did not close after Enter on "${title}"`);
       }
-      await sleep(500); // the focus returns to the editor
+      await sleep(500); // the palette hands the focus on: back to the editor, or to the view a command focuses
     },
     /**
      * Runs the command `title` through the palette and accepts the first item of the quick input it opens: for "Snippets:
@@ -774,7 +854,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
       await waitFor(async () => !(await evaluate(QUICK_INPUT_OPEN)));
     },
     /**
-     * Presses one key (["cmd", "d"]) in the editor and reports what VS Code did with it. Escape then leaves chord mode
+     * Presses one key (["cmd", "d"]) where `focus` puts the focus — the editor's by default — and reports what VS Code did with it. Escape then leaves chord mode
      * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `until` set, an
      * expression that is true once the key's command has shown what it does, the probe waits for it and reports it as
      * `shown`: the command's first run is an extension's first activation, which a slow machine takes longer than the pause below.
@@ -864,7 +944,7 @@ async function main() {
     reporter: { report() {}, error: (error) => console.error(error) },
   }));
   const version = /vscode-[a-z0-9-]+-(\d+\.\d+\.\d+)/.exec(executable)?.[1] ?? 'unknown version';
-  console.log(`VS Code ${version} on ${process.platform}: what a focused text editor does with a key`);
+  console.log(`VS Code ${version} on ${process.platform}: what VS Code does with a key in an editor, in the Explorer, in a panel and in a terminal`);
   let failures = 0;
   const check = (ok, name, detail) => {
     failures += ok ? 0 : 1;
@@ -887,11 +967,12 @@ async function main() {
       const free = first.command === null && !first.chord;
       check(free, `${first.label}, the first key of ${command}, is bound to nothing in VS Code`, `${first.label} ${outcome(first)}${free ? '' : ': with the extension installed, that no longer works'}`);
     }
-    // The same keys where VS Code's default bindings are at their narrowest (CONTEXTS): once per distinct first key in each
-    // state, which Escape leaves, so the state is reached again for the next key. A state the probe did not get to fails
-    // its check like a key VS Code binds: read in an editor that was not in that state, a key is free for the wrong reason.
-    console.log(`without the extension, in ${CONTEXTS.length} more states of the editor:`);
-    for (const context of CONTEXTS) {
+    // The same keys where VS Code's default bindings are at their narrowest (CONTEXTS), and with the focus outside every editor
+    // where the chords apply too (VIEWS): once per distinct first key in each state, which Escape leaves, so the state is reached
+    // again for the next key. A state the probe did not get to fails its check like a key VS Code binds: read in an editor that
+    // was not in that state, a key is free for the wrong reason.
+    console.log(`without the extension, in ${CONTEXTS.length} more states of the editor and with the focus in ${VIEWS.length} places outside it:`);
+    for (const context of [...CONTEXTS, ...VIEWS]) {
       const firsts = new Map(); // each distinct first key → what VS Code did with it in this state
       for (const { command, keys } of chords) {
         const label = keys[0].join('+');
@@ -907,6 +988,15 @@ async function main() {
       if (context.undo) {
         await context.undo(app);
       }
+    }
+    // A terminal is where the chords do not start, so VS Code keeps whatever it binds the key to there: the first key is pressed
+    // once per distinct key and what it did is reported. The state must be reached — a key read elsewhere is no report —; its
+    // outcome is not held to nothing.
+    await TERMINAL.reach(app);
+    for (const key of firstKeys(chords)) {
+      const first = await app.resolve(key, { focus: TERMINAL.focus, at: TERMINAL.at });
+      const { there, said } = seenIn(TERMINAL, first);
+      check(there, `${first.label}, the first key of the chords, is pressed in VS Code with ${TERMINAL.is}`, `${first.label} ${outcome(first)}${said}. No chord starts in a terminal, so a binding VS Code has for the key there would not be shadowed: its outcome is reported, not held to nothing`);
     }
   } finally {
     await app.close();
@@ -974,6 +1064,17 @@ async function main() {
         check(await waitFor(app.editorOpen), "with the extension: the probe's file is open again", `after "${state.undo}"`);
       }
     }
+    // A terminal, last: no chord starts there — `when: !terminalFocus` on six chords and `editorTextFocus` on the rest. Only the
+    // first key is pressed: should a chord start after all, nothing runs. Neither VS Code's log nor its status bar may see a
+    // chord, and the page must see the terminal focused: a state not reached is no pass.
+    await TERMINAL.reach(app);
+    for (const key of firstKeys(chords)) {
+      const first = await app.resolve(key, { focus: TERMINAL.focus, at: TERMINAL.at });
+      const ok = !first.chord && !first.chordMessage && first.at;
+      check(ok, `with the extension: ${first.label}, the first key of the chords, starts no chord in a terminal`, ok
+        ? `${first.label} ${outcome(first)}, and ${TERMINAL.atIs}`
+        : `${first.label} ${outcome(first)}${first.at ? ' — with the extension installed, a chord starts there instead' : ' — and the probe does not see that the terminal has the focus: a state not reached is no pass'}`);
+    }
   } finally {
     await app.close();
   }
@@ -1019,5 +1120,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy };
 }
