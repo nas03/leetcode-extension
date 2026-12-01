@@ -4291,7 +4291,7 @@ the document among `textDocuments` and with a tab —, and asserts that `showTex
 `activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
 of P2-185's record.
 
-### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
+### [!] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
 **Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its
 own —, and a command run from that side reads it as its editor: `activeTextEditor` is that side [executed 2026-12-01, VS Code 1.74.0 and 1.148.0].
 With the diff in front, the problem goes in [executed 2026-12-01, both versions]. Shown over meanwhile by another file of the group, the diff is
@@ -4313,6 +4313,9 @@ that is no text editor in front, where no focus is to be taken) or when the acti
 active, the file in front of the diff's own group included, where P2-185's rule says the focus is to be taken. P2-185's and P2-191's decision is to
 be made for a command run in a diff editor.
 **Notes:** needs human.
+**Blocked:** no human decision is recorded (2026-12-02): the Done when asks a human to choose — a diff's tab counts as the file being open
+(and then P2-185's and P2-191's rule of the focus for a command run in a diff editor), or it is reported as now and README's row says so.
+Neither is the loop's to choose. Unblocked when a **Decision** line is added here. **Attempts:** 0 (not built; no WIP branch).
 
 ### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
