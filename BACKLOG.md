@@ -5981,7 +5981,8 @@ the CHANGELOG with them. If `metaData` names the argument to compare after the c
 argument with the example's `Output:`, a spec in `src/test/suite/runExamples.test.ts` runs a real `python3` on such a solution, and README and the CHANGELOG no longer say these problems are not run. If it names none:
 this item says so, and README's sentence stays.
 
-### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module — needs human `S`
+### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** do not wait for a source. The prelude stays the remembered one, with a comment that says so and names LeetCode's help page on its language environments as the source to check; `sortedcontainers` is put in now, guarded (`SortedList`, `SortedDict`, `SortedSet` imported when the package is installed, nothing when it is not), and when it is missing a `NameError` for one of those names gets a line in the report saying `pip install sortedcontainers`; `bisect` stays the module (`bisect.bisect_left` and a bare `bisect_left` both work), and a bare `bisect(a, x)` is noted in README as not supported. Specs pin both branches of the guard. "needs human" is gone.
 **Why:** Found by P2-99's review. The prelude P2-99 built is LeetCode's as remembered: no capture of LeetCode's Python 3 environment says which modules it
 star-imports. Known gaps: `SortedList`/`SortedDict`/`SortedSet` (the third-party `sortedcontainers`, which LeetCode provides) are missing, so a solution using
 them fails with a `NameError`; `bisect` is the module here, so a bare `bisect(a, x)` raises `TypeError: 'module' object is not callable`; `cache` and `pairwise`
