@@ -3849,6 +3849,7 @@ a suite spec states it (`fetchAndInsert.test.ts`, the spec "shown again while an
 `preserveFocus` is the API's promise alone.
 
 ### [ ] P2-186 · A side of a diff editor is among `visibleTextEditors`: since P2-180 the seam inserts into it — a decision, and a spec `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the modified side of a diff editor counts as the file visible in another group: the edit lands in that file's document, which is what the user asked for, and the original side is another document (another URI), so it is never chosen. A suite spec puts a problem into such a side and reads the file; the README says it in one sentence.
 **Why:** From the review of P2-180, measured after it: with a diff editor showing a document, both its sides are in `vscode.window.visibleTextEditors`
 and the modified side is `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]; its tab is no `TabInputText`, which is why
 `hasTab` called such a document closed and P2-41 reported it. Since P2-180's other-group branch the seam inserts into that side instead, when
@@ -3868,7 +3869,8 @@ filter on the failing titles, or on `tail`); then the spec waits for its selecti
 **Notes:** seen again beside P2-181 (2026-12-01, VS Code 1.74.0, its review): one of the reviewer's three floor runs was red with one spec, its title
 lost to a filter again; the four floor runs after it, with the failing titles kept, were green. Which spec failed is not known.
 
-### [ ] P2-188 · An edit refused because something was typed meanwhile is reported, not tried again — needs human `S`
+### [ ] P2-188 · An edit refused because something was typed meanwhile is reported, not tried again `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** tried once more. When VS Code refuses the edit, the seam reads the document as it is then and inserts again — the place read anew, the comments replaced and the starter not written again by the same rules —; a second refusal is reported with today's message. The two specs of `typedMeanwhile` change to state the retry (one competing edit: the problem goes in; a competing edit before each attempt: the message), and the CHANGELOG says it.
 **Why:** Found closing P2-181. Its two specs pin what a user sees when a keystroke lands as the problem is inserted: VS Code refuses the seam's
 edit, and the message says the file "did not take it. Open that file and run the command again" — although that file is open, and the seam could
 run the insert again itself: read the document as it is then, and put the problem above what was typed. The window is the one between the seam's
