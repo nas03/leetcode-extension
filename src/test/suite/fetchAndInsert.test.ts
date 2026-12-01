@@ -1031,4 +1031,45 @@ suite('a problem fetched again into a document that holds its comments', () => {
         assert.deepStrictEqual(shown.errors, [editRejected]);
         assert.deepStrictEqual(shown.information, []);
     });
+
+    // BACKLOG P2-203 (decided by a human, 2026-12-02: the third way). A line typed above the comments has the document no longer start with
+    // them: read by the same rules, the second attempt would find none and put the whole problem in at the top, starter included — two
+    // descriptions and two starters above the solution. Where the first attempt would have replaced, the second does not write when the
+    // comments are no longer at the document's start: the message of a refused edit is shown, as before P2-188
+    test('typed above the comments before the first attempt: the second attempt writes nothing, and the refusal is reported', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        const shown = nothingShown();
+
+        // At `top` the comments are replaced whatever the cursor: pinned, so that a value the profile holds does not change what is held
+        await fetchAndInsert(editor, selection, typedMeanwhile({ ...fetching(shown, again), insertPositionSetting: () => 'top' }, editor, {
+            at: new vscode.Position(0, 0),
+        }));
+
+        // What was typed, then the document as it was: no second description, no starter, the comments not replaced
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['typed meanwhile', ...fileHolding(problem)]);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
+    });
+
+    // The same rule at `cursor`: the cursor at the end of the comments' last line, the first attempt would replace them; Enter typed there
+    // leaves them at the document's start and the cursor on the line under them, where the second attempt would put the whole problem in —
+    // a second description and starter. It writes nothing either (BACKLOG P2-203)
+    test('at cursor, a line break typed at the end of the comments before the first attempt: the second attempt writes nothing, and the refusal is reported', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        const last = commentsOf(problem).length - 1;
+        const end = new vscode.Position(last, commentsOf(problem)[last].length);
+        editor.selection = new vscode.Selection(end, end);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, typedMeanwhile({ ...fetching(shown, again), insertPositionSetting: () => 'cursor' }, editor, {
+            at: end,
+            text: '\n',
+            cursor: new vscode.Position(last + 1, 0),
+        }));
+
+        // The comments as they were, the blank line typed under them, and the solution: nothing of the problem written a second time
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...commentsOf(problem), '', ...fileHolding(problem).slice(commentsOf(problem).length)]);
+        assert.deepStrictEqual(shown.errors, [editRejected]);
+        assert.deepStrictEqual(shown.information, []);
+    });
 });

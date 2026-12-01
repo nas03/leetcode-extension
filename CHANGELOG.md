@@ -521,7 +521,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - When something is typed into the file as `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` puts the problem in, the
   insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
   was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
-  fetch —, and the message is shown only when that is refused too.
+  fetch —, and the message is shown only when that is refused too. Where the problem would have replaced its description and
+  would not by the file as it is by then — a line typed above the description, or, with `leetcode.insertPosition` set to `cursor`,
+  Enter at the end of its last line —, nothing is written and the message is shown: the file is not given a second description and a
+  second starter above your solution.
 - In a language whose description is line comments (`//`, `--`, `#`), a comment written right under the description — the blank line
   between them deleted or kept — is no longer replaced when the problem is fetched again into the same file: where the file holds
   the description as the extension writes it, it ends at its last line. That comment is below the description now, so with

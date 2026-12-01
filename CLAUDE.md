@@ -63,7 +63,7 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
-                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188);
+                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188), and so is a second attempt that would no longer replace the comments the first would have replaced (P2-203);
                         the file looked for again on the second attempt is held by a unit spec with `vscode` mocked alone (P2-204)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting

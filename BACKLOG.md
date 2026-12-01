@@ -3770,6 +3770,17 @@ the fix; (4) how long the job takes with and without the cache — 30 was chosen
 INFRA-12 is not in the infra line of `scripts/lanes.conf` (a guardrail, rule 7), like INFRA-7 to INFRA-11: add it there, or the loop never
 picks the item up.
 
+### [ ] P2-310 · A keystroke inside the description as the problem is put in again: the second attempt replaces it, and what was typed is gone with no word `S`
+**Why:** From the review of P2-203, read and not run. Since P2-188 an edit refused because the document changed is tried once more by the same
+rules. When what was typed lands inside the comments the extension wrote — a word typed into the description, the cursor in it — and
+`problemComments` (`src/text/python.ts`) still finds the block, the second attempt replaces the block whole: what the user typed there is
+overwritten by the new description, and the message says the description was replaced, not that a keystroke was lost. P2-203's rule (nothing
+written where the first attempt would have replaced and the second would not) does not touch it: both attempts replace.
+**Done when:** a human decides — as now (the description is the extension's to rewrite, a keystroke in it is lost), with a suite spec that
+states it (`typedMeanwhile` with `at` inside the comments, `src/test/suite/fetchAndInsert.test.ts`); or the second attempt writes nothing when
+the block it would replace is not the block the first attempt read, line for line, and the message of a refused edit is shown — with that spec.
+**Notes:** needs human.
+
 ---
 
 ## Inbox — lane core
@@ -3903,7 +3914,7 @@ was in no source of the table; the row and its mutant are the eighth), four foll
 the step and still be counted, and P2-297's Notes say which of its rows were run; two left: the type `Wait` admits a plain `for…of`, which the
 collection alone keeps out — moot, the reviewer wrote, with the row —, and INFRA-72's red leg, not this change's).
 
-### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter `S`
+### [x] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter `S`
 **Why:** From the review of P2-188, read there and not run. The second attempt applies the same rules to the document as it is then. In a file that
 holds the problem's comments and the user's solution, a keystroke that lands on a line above the docstring — Enter at the start of the first
 line — has the document no longer start with the docstring: `problemComments` (`src/text/python.ts`) finds none, its opener being the typed line
@@ -3917,6 +3928,20 @@ not write where the first would have replaced — and a suite spec states it (`t
 **Notes:** needs human. Not built: the two other ways. For the second, `problemComments` takes lines alone; the block's line would be the first
 attempt's, and whether the block is still the same lines is to be checked by its number line.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the third way: the second attempt does not write where the first would have replaced. When the comments the first attempt found are no longer at the document's start, nothing is written and the message of a refused edit is shown, as before P2-188. That is the safe default: two descriptions and two starters above the user's solution is the worst outcome. A suite spec states it (`typedMeanwhile` with `at` above the comments).
+**Done:** this commit — built as decided, by the decision's rule "the second attempt does not write where the first would have replaced":
+`fetchAndInsert` (`src/fetchAndInsert.ts`) keeps whether its first attempt would have replaced the comments, and when the second, read by
+the same rules, would not, it writes nothing and shows the message of a refused edit. That covers the item's case (a line typed above the
+comments: `problemComments` finds none) and, at `leetcode.insertPosition` `cursor`, Enter typed at the end of the comments' last line with the
+cursor carried under them (the comments still found, the place an insert below them) — the reviewer's must-fix; a first build broke on the
+first case alone. Two suite specs at the end of "a problem fetched again into a document that holds its comments": `typedMeanwhile` with `at`
+(0,0) at `top` (the setting pinned), and with `at` the end of the last comment line, `text` a line break and the cursor on the line under, at
+`cursor`; each asserts the document as typed and nothing more, `[editRejected]` and no information. [executed 2026-12-02, VS Code 1.148.0]
+Mutants: the guard never taken — both specs red, nothing else; the guard narrowed to "no comments found" — the `cursor` spec alone red.
+Gate: `npm run check` exit 0 (2109 unit tests); `npm run test:ext` exit 0, 276 passing and 3 pending (the three focus-dependent skips of a
+window without the desktop's focus: the focus spec of `fetchAndInsert.test.ts` and two of `showHints.test.ts`; 2 pending in the baseline run,
+one of them run there, inferred: the window had the focus); `npm run test:ext:floor` exit 0, 279 passing on 1.74.0. Review: CHANGES_REQUIRED (the narrow guard), fixed;
+should-fix taken (the setting pinned in the first spec, this record); follow-up P2-310 (a keystroke inside the description is overwritten by the
+second attempt's replace) filed, needs human. README Troubleshooting, CHANGELOG `[Unreleased]` Fixed and CLAUDE.md Layout say so (2026-12-02).
 
 ### [x] P2-204 · Nothing holds the seam to looking for the file again on its second attempt: a file switched away from between the two is shown again by the code, and no spec says so `S`
 **Why:** From the review of P2-188. Since it the second attempt of the seam (`src/fetchAndInsert.ts`) runs `editorShowing` again: a file switched
