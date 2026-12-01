@@ -4698,7 +4698,8 @@ function of the setting, the document's lines and the cursor. The `top` case is 
 encoding line are read in that branch, and its unit specs are `src/test/unit/insertPosition.test.ts`'s. The seam needs no change. That the docstring
 is still the module's first statement below them is what `docstringUrl` reads already (it skips comment lines to find the docstring).
 
-### [!] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
+### [ ] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the proposal below, group by group: (1) follow a browser — the Windows-1252 character for `&#128;`–`&#159;`; (2) every space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespace cleanup, and `&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped; (4) follow a browser for the legacy names without a semicolon. Unblocked.
 **Why:** Found while doing P0-7a and in its review, left out of both. (1) A numeric reference from 128 to 159 is a control
 character in Unicode; a browser shows the Windows-1252 character instead (`&#150;` is an en dash, `&#128;` a euro sign).
 `decodeEntities` keeps the control character. (2) Only `&nbsp;` becomes a plain space: `&#160;` and `&#xA0;` become U+00A0, and
@@ -6978,6 +6979,7 @@ problem), or a human decides the lookup is cached after all and a spec states th
 (mutation run once); no code changed (2026-11-30)
 
 ### [ ] P2-33 · A file that exists but is empty is opened empty, not filled `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** an empty file (zero bytes) at the problem's path is filled as a new one — fetched and written, never overwriting a byte; a file with any content stays as it is and is opened. A folder at the path is not opened: the command reports it in a message of its own that names the path. A spec in `src/test/unit/problemFile.test.ts` states each.
 **Why:** Found while doing P1-9b. `createProblemFile` (`src/problemFile.ts`) treats whatever is at the problem's path alike: it is
 opened and left as it is, and LeetCode is not asked. A file that exists but holds nothing — made by hand to start on the problem,
 or left by a write that was interrupted — is opened empty, and the problem comes into it only through `Fetch LeetCode Problem`
