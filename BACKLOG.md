@@ -4801,7 +4801,7 @@ first five patterns red, the eight of the last four not observable. The Why's `<
 it (the spec uses `<super>`). `<p/>`, which is no valid HTML, is no longer a paragraph. Review: APPROVE; its should-fix (P2-250's
 quote, this record) taken (2026-12-01).
 
-### [ ] P2-250 · Markup inside a `<pre>` that `CODE_TAG` does not read as a tag, and an uppercase `<PRE>` `S`
+### [x] P2-250 · Markup inside a `<pre>` that `CODE_TAG` does not read as a tag, and an uppercase `<PRE>` `S`
 **Why:** The review of P2-17 [read]. (1) `<!DOCTYPE …>` and `<?…?>` inside a `<pre>` are no longer removed since P2-17 (the old
 `/<[^>]+>/` removed them; an HTML comment still is). (2) `CODE_TAG` needs whitespace between two attributes, so
 `<span class="a"id="b">`, which a browser accepts, stays in the text. (3) The pattern of a code block, `/<pre(?:\s[^>]*)?>…<\/pre>/`, knows
@@ -4809,6 +4809,13 @@ the lowercase tag alone: an uppercase `<PRE>` is no code block, while `CODE_TAG`
 answer under `src/test/unit/responses/` or `handoff/` has any of the three.
 **Done when:** each of the three is removed or taken as a code block, or a human decides to leave it, and a row in
 `src/test/unit/text/html.test.ts` states it.
+**Done:** this commit — `CODE_TAG` is four alternatives: a comment; a doctype in any case, over lines too; a processing instruction
+with its target right after `<?`, on one line without `<` (so `Map<?, ?>` is kept, and a run of `<?a` stays linear); and a tag whose
+attribute follows whitespace or, by a lookbehind, the quote that ends the value before it. The `<pre>` step takes any case. Kept on
+purpose: `<!` before anything but `doctype` (`a<!b && c>d`), `<?` over two lines, a quote that is no value. Rows after P2-17's in
+`src/test/unit/text/html.test.ts`: five removes, five keeps, two `<PRE>`. 12 mutants, 11 red; the survivor (`\s*` for the separator)
+differs only after an unquoted value followed by a name (`x=1y=2`), which P2-17's unquoted value, without `=`, decides. Review:
+APPROVE; its should-fix (the wildcard `Map<?, ?>` was eaten; a stale lead comment) taken; its re-review APPROVE, no must-fix, its should-fix (this record's counts) taken (2026-12-01).
 
 ### [ ] P2-252 · A numeric reference without its semicolon: a browser decodes it, `htmlToText` leaves it `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** follow a browser — a numeric reference without its semicolon (`&#39`, `&#x27`) is decoded as a browser decodes it, as group (4) of P2-16 does for the legacy names; specs state it.

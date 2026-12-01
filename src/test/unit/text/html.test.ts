@@ -470,6 +470,34 @@ describe('htmlToText: code blocks', () => {
     expect(htmlToText(html)).toBe(expected);
   });
 
+  // P2-250: what a browser does not show either, which the pattern before P2-17 removed
+  it.each([
+    ['a declaration', '<pre><!DOCTYPE html>n = 1</pre>', '    n = 1'],
+    ['a declaration in lowercase', '<pre><!doctype html>n = 1</pre>', '    n = 1'],
+    ['a declaration over two lines', '<pre><!DOCTYPE html\n  PUBLIC "x">n = 1</pre>', '    n = 1'],
+    ['a processing instruction', '<pre><?xml version="1.0"?>n = 1</pre>', '    n = 1'],
+    ['a tag whose attributes have no whitespace between them', '<pre><span class="a"id=\'b\'title="c">n</span> = 1</pre>', '    n = 1'],
+  ])('removes %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it.each([
+    ['a negation after a comparison', '<pre>if (a<!b && c>d) x;</pre>', '    if (a<!b && c>d) x;'],
+    ['a declaration that runs past its line', '<pre>a<!b\nc>d</pre>', '    a<!b\n    c>d'],
+    ['a question mark after a less-than sign on two lines', '<pre>a<?b\nc>d</pre>', '    a<?b\n    c>d'],
+    ['a quote that is no value', '<pre>a<b "c">d</pre>', '    a<b "c">d'],
+    ['a wildcard of a generic type', '<pre>Map<?, ?> m; Map<? extends K, ?> n;</pre>', '    Map<?, ?> m; Map<? extends K, ?> n;'],
+  ])('keeps %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it.each([
+    ['<PRE>', '<p>a</p><PRE>x  =  1\n  y</PRE><p>b</p>', 'a\n\n    x  =  1\n      y\n\nb'],
+    ['<Pre> with attributes', '<Pre class="c">x</Pre>', '    x'],
+  ])('takes %s for a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
   it('drops a zero-width space inside a code block too', () => {
     expect(htmlToText('<pre>a' + String.fromCharCode(0x200b) + 'b&#8203;c</pre>')).toBe('    abc');
   });

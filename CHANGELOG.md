@@ -565,6 +565,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A list item whose content is a division, a block quote or a heading keeps it on the line of its bullet or number, as one whose
   content is a paragraph already did; before, the bullet stood alone on a line above it. Paragraph and line-break tags written in
   uppercase (`<P>`, `</P>`, `<BR>`) end a line as their lowercase forms do: `<P>a</P><P>b</P>` came out as `ab`.
+- A code block written as `<PRE>` (any case) is a code block, its spacing kept; before, only `<pre>` was. Inside a code block a
+  doctype, a processing instruction such as `<?xml …?>` and a tag whose attributes follow one another without a space
+  (`class="a"id="b"`) are removed again, as before the change that kept comparisons there.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

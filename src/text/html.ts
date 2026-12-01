@@ -126,10 +126,19 @@ function decodeEntities(text: string, inAttribute = false): string {
     .replace(INVISIBLE, '');
 }
 
-// A tag inside a code block: a name right after `<` (or `</`), then attributes alone — a name, with a value or without — and
-// `>` or `/>`. So `<strong>`, `<br/>` and `<span class="x">` are tags, while the comparison `a<b && c>d` is not: `&&` is no
-// attribute (P2-17). An HTML comment is removed too, as the pattern before P2-17 removed it
-const CODE_TAG = /<!--[\s\S]*?-->|<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][-\w:.]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/g;
+// What is removed inside a code block, in this order: an HTML comment, as the pattern before P2-17 removed it; a doctype and a
+// processing instruction (P2-250); and a tag — a name right after `<` (or `</`), then attributes alone — a name, with a value or
+// without — and `>` or `/>`. So `<strong>`, `<br/>` and `<span class="x">` are tags, while the comparison `a<b && c>d` is not:
+// `&&` is no attribute (P2-17)
+const CODE_TAG = new RegExp([
+  '<!--[\\s\\S]*?-->',
+  // A doctype, and a processing instruction (`<?xml …?>`): its target, a name, right after `<?`, then one line without `<` — so
+  // the wildcard of `Map<?, ?>` is kept. The pattern before P2-17 removed both (P2-250)
+  '<![dD][oO][cC][tT][yY][pP][eE](?:\\s[^>]*)?>',
+  '<\\?[a-zA-Z][^<>\\n]*\\?>',
+  // An attribute follows whitespace, or the quote that ends the value before it, as a browser reads `class="a"id="b"` (P2-250)
+  `<\\/?[a-zA-Z][a-zA-Z0-9-]*(?:(?:\\s+|(?<=["']))[a-zA-Z_:][-\\w:.]*(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'=<>\x60]+))?)*\\s*\\/?>`,
+].join('|'), 'g');
 
 /**
  * A `<pre>` block as plain text: without its tags (`CODE_TAG`), its entities decoded, every line that is not blank indented by four
@@ -262,8 +271,8 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
   // Convert HTML to clean, readable plain text (no markdown)
   let text = html
     // Every pattern of a tag ends its name, as `(?:\s[^>]*)?` does: `<p[^>]*>` took `<picture>` for `<p>` too (P2-20)
-    // Handle code blocks - convert to indented text
-    .replace(/<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/g, (_, code) => {
+    // Handle code blocks — in any case of the tag (P2-250) — convert to indented text
+    .replace(/<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/gi, (_, code) => {
       const block = codeBlock(code);
       if (block === '') {
         return '\n';
