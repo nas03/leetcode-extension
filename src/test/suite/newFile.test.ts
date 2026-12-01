@@ -15,7 +15,8 @@ import type { ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
 import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../../newFile';
-import { PickCrawler, ProblemList } from '../../pickProblem';
+import { PickCrawler } from '../../pickProblem';
+import { FakeList } from './fakeList';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
 import { noWait } from '../unit/fixtures';
@@ -543,63 +544,6 @@ suite('LeetCode: New Problem File', () => {
     });
 
     /**
-     * The list the command works on, made by the test instead of VS Code's QuickPick: what the command sets, and what
-     * the test makes the user do with it. `FakeList` in pickProblem.test.ts is the same list; it is that file's own.
-     */
-    class TestList implements ProblemList {
-        placeholder = '';
-        matchOnDescription = true;
-        matchOnDetail = true;
-        busy = false;
-        shown = 0;
-        items: readonly vscode.QuickPickItem[] = [];
-        selectedItems: readonly vscode.QuickPickItem[] = [];
-        disposed = 0;
-        private readonly typed: ((value: string) => void)[] = [];
-        private readonly accepted: (() => void)[] = [];
-        private readonly hidden: (() => void)[] = [];
-
-        show(): void {
-            this.shown++;
-        }
-
-        dispose(): void {
-            this.disposed++;
-        }
-
-        onDidChangeValue(listener: (value: string) => unknown): vscode.Disposable {
-            this.typed.push(listener);
-            return new vscode.Disposable(() => undefined);
-        }
-
-        onDidAccept(listener: () => unknown): vscode.Disposable {
-            this.accepted.push(listener);
-            return new vscode.Disposable(() => undefined);
-        }
-
-        onDidHide(listener: () => unknown): vscode.Disposable {
-            this.hidden.push(listener);
-            return new vscode.Disposable(() => undefined);
-        }
-
-        /** The user types `value`. */
-        type(value: string): void {
-            this.typed.forEach((listener) => listener(value));
-        }
-
-        /** The user presses Enter, on the first row. */
-        pick(): void {
-            this.selectedItems = this.items.slice(0, 1);
-            this.accepted.forEach((listener) => listener());
-        }
-
-        /** The user presses Escape. */
-        escape(): void {
-            this.hidden.forEach((listener) => listener());
-        }
-    }
-
-    /**
      * What LeetCode answers the problem-list query with: one page, counted, holding the one problem — whose slug is not the one its
      * title would give. The search takes that list (BACKLOG P0-10e), and the crawler keeps it whole or not at all (P0-10c).
      */
@@ -628,8 +572,8 @@ suite('LeetCode: New Problem File', () => {
      * the list. `languageSetting`, when given, is the command's reader of `leetcode.language`; without one its own reads VS Code, where
      * the setting is at `auto` unless the spec wrote it (BACKLOG P1-1f).
      */
-    async function typedPascal(crawler: PickCrawler, languageSetting?: () => unknown): Promise<{ list: TestList; shown: Shown; run: Promise<void> }> {
-        const list = new TestList();
+    async function typedPascal(crawler: PickCrawler, languageSetting?: () => unknown): Promise<{ list: FakeList; shown: Shown; run: Promise<void> }> {
+        const list = new FakeList();
         const shown = nothingShown();
         const run = pickAndNewProblemFile(crawler, {
             ...recording(shown),
@@ -717,7 +661,7 @@ suite('LeetCode: New Problem File', () => {
     // The setting is read before the list opens, as `LeetCode: Fetch Problem` reads it (src/test/suite/pickProblem.test.ts). `python` is what
     // VS Code calls Python; LeetCode's Python 2 is `python` too, which the extension leaves out
     test('a setting that names no language the extension supports is reported before the list opens: nothing is searched, fetched or made', async () => {
-        const list = new TestList();
+        const list = new FakeList();
         const shown = nothingShown();
         const requests: Request[] = [];
 

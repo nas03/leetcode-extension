@@ -7196,7 +7196,7 @@ the file has 228 lines, and each slice's "Done when" adds to its Layout, Data fl
 **Done when:** a human decides — raise or drop the note, or move the Gotchas into a file of their own that `CLAUDE.md` points to —
 and the file or the note is changed to match. The loop only proposes: it changes neither the note nor "Autonomy rules".
 
-### [ ] P2-44 · Two suite files hold a list of the test's own `S`
+### [x] P2-44 · Two suite files hold a list of the test's own `S`
 **Why:** P1-9f. `FakeList` (`src/test/suite/pickProblem.test.ts`) and `TestList` (`src/test/suite/newFile.test.ts`) are the
 same list made by the test for the seam `pickProblem`: the second is a copy of the first, because a spec file cannot import
 another's (mocha would register its suites twice). A change to `ProblemList` now fails two classes to compile, and there are
@@ -7204,6 +7204,17 @@ two readers to keep alike.
 **Done when:** one helper under `src/test/suite/` makes the list (not a spec file, so `src/test/suite/index.ts` does not load
 it), both files use it, and their specs pass as they are; `npm run check` and `npm run test:ext` exit 0. It touches core's
 spec file, so it is the integrator's to assign.
+**Done:** this commit — `src/test/suite/fakeList.ts` exports `FakeList`, moved as it was from `pickProblem.test.ts` (whose `StarList`
+extends it); `newFile.test.ts`'s copy `TestList` is gone and its specs use `FakeList` (its `pick()` with no row is `TestList`'s). No
+assertion changed; `index.ts` does not load the helper. `npm run check` exit 0 (1928); `npm run test:ext` exit 0 (262 + 1). Mutant, run
+once: `pick()` with no row selecting nothing turned 10 specs red, 4 of "LeetCode: Fetch Problem" and 6 of "LeetCode: New Problem File".
+Review (loop-reviewer): APPROVE, no must-fix. Follow-up: P2-273 (2026-12-01)
+
+### [ ] P2-273 · A third list of the test's own in the acceptance suite `S`
+**Why:** Review of P2-44. `TypedList` (`src/test/suite/acceptance.test.ts`) implements `ProblemList` too, with a boolean `shown`, `matchOn*`
+false and an async `pick(text, label)` that waits for its rows; a change to `ProblemList` still breaks two classes.
+**Done when:** `TypedList` extends `FakeList` (`src/test/suite/fakeList.ts`) and keeps only what differs, its specs passing as they are; or a
+reason it cannot is recorded here; `npm run check` and `npm run test:ext` exit 0.
 
 ### [ ] P2-46 · No capture of the problem query's answer with `topicTags` `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `topicTags` is served: every one of twelve `question(titleSlug:)` answers is HTTP 200 with `topicTags` a list of `{ name }` — `live-*.json` in `src/test/unit/responses/`, byte for byte. The Premium-only `live-meeting-rooms.json` (252) answers `content: null`, `codeSnippets: null` and its topics (`Array`, `Sorting`, `Quicksort`), not `null`; the database `live-second-highest-salary.json` and the shell `live-word-frequency.json` carry theirs (`Database`, `Shell`). Left: a spec that uses them.
