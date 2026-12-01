@@ -95,6 +95,10 @@ interface Probe {
   reachFocusedSuggestion(app: unknown, attempts?: number): Promise<{ proof: string | null; tried: string[] }>;
   /** Presses a chord's first key until it starts a chord — the extension's keybindings registered —: how many presses; rejects after `deadline` ms. */
   registered(press: () => Promise<{ chord: boolean }>, options: { label: string; version: string; deadline?: number; interval?: number }): Promise<number>;
+  /** The key VS Code binds to notebook.cell.joinBelow under notebookEditorFocused on `platform`. */
+  notebookKey(platform: string): string[];
+  /** Whether a key, as `resolve` reports it, ran VS Code's binding of a focused notebook editor. */
+  joinedBelow(key: { command: string | null; when: string | null } | undefined): boolean;
   /** The keys in the log's lines that the probe did not press, as the log names them. */
   strayKeys(lines: string[], pressed: string[][]): string[];
   /** A check's status: PASS, FAIL, or DISTURBED when it failed with a key from the desktop among the keys it read; and those keys. */
@@ -392,7 +396,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   });
 
   it('CONTEXTS: the first keys are pressed with the suggest widget and the find widget open, in snippet mode and in a Python file — and a state the probe did not get to is no pass', () => {
-    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open']);
+    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open', 'a notebook open with its list of cells focused']);
     for (const context of probe.CONTEXTS) {
       expect(typeof context.reach).toBe('function');
       // The key is pressed where that state has the focus: an expression of the page.
@@ -404,7 +408,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     }
     // Each key is the state's own: a clause with only `editorFocus` in it proves no widget, and a context key of another
     // state would pass this one whenever both were open — or the other one alone.
-    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined]);
+    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined, undefined]);
     const [suggest, find, snippet, python] = probe.CONTEXTS;
     if (!find.at || !python.at) {
       throw new Error('the find widget and the Python file are seen by the page too: without that, the key is pressed anywhere');
@@ -470,11 +474,11 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         },
       };
     };
-    // The widget comes late, its first row is focused, then the details are shown and hidden again: both toggles are the proof.
+    // The widget comes late, its first row is focused, then the details are shown: that toggle is the proof, and no key follows it.
     const late = app([trigger, focus, toggle, toggle]);
-    expect(await probe.reachFocusedSuggestion(late)).toEqual({ proof: `ctrl+space ran toggleSuggestionDetails, when: ${toggle.when}`, tried: [trigger.command, focus.command, toggle.command, toggle.command] });
+    expect(await probe.reachFocusedSuggestion(late)).toEqual({ proof: `ctrl+space ran toggleSuggestionDetails, when: ${toggle.when}`, tried: [trigger.command, focus.command, toggle.command] });
     // Typed after a space, so the prefix is a word of its own; every key stays: Escape would close the widget.
-    expect(late.done).toEqual(['focus', 'text " probesnip"', 'ctrl+space (stay)', 'ctrl+space (stay)', 'ctrl+space (stay)', 'ctrl+space (stay)']);
+    expect(late.done).toEqual(['focus', 'text " probesnip"', 'ctrl+space (stay)', 'ctrl+space (stay)', 'ctrl+space (stay)']);
     // Never focused within the attempts: null, after that many keys and no more.
     const never = app([]);
     expect(await probe.reachFocusedSuggestion(never, 3)).toEqual({ proof: null, tried: [trigger.command, trigger.command, trigger.command] });
@@ -482,8 +486,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A ctrl+space the log has no resolution of — resolve throws — is a try that is named, not the end of the run.
     const unlogged = { ...app([]), resolve: async () => { throw new Error('VS Code 1.74.0 logged no line that names the key "ctrl+space"'); } };
     expect(await probe.reachFocusedSuggestion(unlogged, 2)).toEqual({ proof: null, tried: ['no resolution in the log', 'no resolution in the log'] });
-    // The second toggle did not say so: the list was gone — null.
-    expect(await probe.reachFocusedSuggestion(app([toggle, focus]))).toEqual({ proof: null, tried: [toggle.command, focus.command] });
+    // A first press that proves it ends the reach at once.
+    expect(await probe.reachFocusedSuggestion(app([toggle, focus]))).toEqual({ proof: `ctrl+space ran toggleSuggestionDetails, when: ${toggle.when}`, tried: [toggle.command] });
     // The state is seen only with that proof.
     const [suggest] = probe.CONTEXTS;
     expect(suggest.proves).toBe('a suggestion of the list has the focus');
@@ -522,6 +526,63 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     );
     expect(Date.now() - before).toBeGreaterThanOrEqual(200);
     expect(tried).toBeGreaterThan(2);
+  });
+
+  it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells, and left as it was (INFRA-26)', async () => {
+    const notebook = probe.CONTEXTS[4];
+    expect(notebook.is).toBe('a notebook open with its list of cells focused');
+    expect(notebook.proves).toBe('a notebook editor has the focus');
+    expect(notebook.focus).toBe("document.querySelector('.notebookOverlay .monaco-list')?.focus()");
+    expect(notebook.at).toContain('.notebookOverlay');
+    // [executed 2026-12-01, macOS, 1.148.0 and 1.74.0] ctrl+alt+j with the list of cells focused; Win+Alt+J elsewhere, read from the defaults.
+    expect(probe.notebookKey('darwin')).toEqual(['ctrl', 'alt', 'j']);
+    expect(probe.notebookKey('linux')).toEqual(['alt', 'cmd', 'j']);
+    expect(probe.notebookKey('win32')).toEqual(['alt', 'cmd', 'j']);
+    const joined = { command: 'notebook.cell.joinBelow', when: 'notebookEditorFocused' };
+    expect(probe.joinedBelow(joined)).toBe(true);
+    for (const key of [{ command: 'notebook.cell.joinBelow', when: '!notebookEditorFocused' }, { command: 'editor.action.joinLines', when: 'editorTextFocus' }, { command: null, when: null }, undefined]) {
+      expect(probe.joinedBelow(key)).toBe(false);
+    }
+    // A stand-in for the probe's app: what the page answers, what the key resolves to; what is pressed and typed is recorded.
+    const app = (page: { open?: boolean; listed?: boolean; focused?: boolean }, key: object = joined) => {
+      const done: string[] = [];
+      return {
+        done,
+        press: async (parts: string[]) => { done.push(parts.join('+')); },
+        text: async (text: string) => { done.push(`text ${text}`); },
+        inPage: async (expression: string) => (expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
+          : expression.includes('.notebookOverlay') ? page.focused ?? true
+            : page.open ?? true),
+        resolve: async (parts: string[], options: { focus?: string; stay?: boolean }) => {
+          done.push(`resolve ${parts.join('+')} ${options.stay ? 'stay' : ''} ${options.focus === notebook.focus ? 'in the list' : 'elsewhere'}`);
+          return { label: parts.join('+'), chord: false, ...key };
+        },
+      };
+    };
+    const quickOpen = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
+    const keyOf = probe.notebookKey(process.platform).join('+');
+    const ok = app({});
+    expect(await notebook.reach(ok)).toEqual({ proof: `${keyOf} ran notebook.cell.joinBelow, when: notebookEditorFocused`, tried: ['notebook.cell.joinBelow'] });
+    expect(ok.done).toEqual([quickOpen, 'text probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`]);
+    // Each step that does not come is said, and no key is pressed after it.
+    const unlisted = app({ listed: false });
+    expect(await notebook.reach(unlisted, 50)).toEqual({ proof: null, tried: ['Quick Open did not list probe.ipynb first'] });
+    expect(unlisted.done).toEqual([quickOpen, 'text probe.ipynb', 'escape']);
+    expect(await notebook.reach(app({ open: false }), 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
+    // A text editor of the notebook's JSON: the key is VS Code's join of lines, or nothing — no proof.
+    expect(await notebook.reach(app({}, { command: null, when: null }))).toEqual({ proof: null, tried: ['nothing'] });
+    // The state is there only with the proof and the focus in the notebook.
+    const proven = { leftBy: { command: 'list.clear', when: 'listFocus' }, at: true, reached: { proof: 'p', tried: [] } };
+    expect(probe.seenIn(notebook, proven)).toEqual({ there: true, said: '; a notebook editor has the focus (p); the focus is in the notebook' });
+    expect(probe.seenIn(notebook, { ...proven, at: false }).there).toBe(false);
+    expect(probe.seenIn(notebook, { ...proven, reached: { proof: null, tried: ['nothing'] } }).there).toBe(false);
+    // Left as it was — the key joined its cells —: reverted and closed in one command, which the palette lists first for its title.
+    const titles: string[] = [];
+    const window = (active: string) => ({ runCommand: async (title: string) => { titles.push(title); }, inPage: async (expression: string) => expression.includes(JSON.stringify(active)) });
+    await notebook.undo?.(window('probe.ipynb'));
+    // A reach that did not open it left another file active: nothing is reverted.
+    await notebook.undo?.(window('probe.txt'));
+    expect(titles).toEqual(['View: Revert and Close Editor']);
   });
 
   it('a key from the desktop: found among the lines a check reads, and a check that failed with one is DISTURBED, not FAIL — the run asks to be repeated (INFRA-30)', () => {

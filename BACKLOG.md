@@ -6512,7 +6512,7 @@ visible, 8 hidden) — and false in 8, all on 1.74.0 with the window hidden (the
 The active tab's label was the bare name `probe.txt` at every launch on both versions, the instance with the folder and `probe.py` included
 (ten of them): `ACTIVE_TAB` had been measured for `probe.py` alone (INFRA-3). Every run: all checks passed.
 
-### [ ] INFRA-26 · The notebook editor: a state the probe never reached, where VS Code binds a key next to the chord's `S`
+### [x] INFRA-26 · The notebook editor: a state the probe never reached, where VS Code binds a key next to the chord's `S`
 **Why:** INFRA-3's lead. VS Code binds `ctrl+alt+j` to `notebook.cell.joinBelow` when `notebookEditorFocused` — on macOS ⌃⌥J, on Windows
 and Linux `Win+Alt+J` — so a notebook editor is a state with a binding of its own. [executed 2026-11-30, macOS, 1.74.0 and 1.148.0, a
 throwaway run] With `probe.ipynb` opened beside the probe's file and `View: Open Next Editor`, its tab was active, but the focus
@@ -6520,6 +6520,22 @@ throwaway run] With `probe.ipynb` opened beside the probe's file and `View: Open
 was false. How a probe gives a notebook cell the focus was not looked for.
 **Done when:** a context of `CONTEXTS` opens a notebook, proves the state from the log — on macOS `ctrl+alt+j` then resolves to
 `notebook.cell.joinBelow` — presses each chord's first key there and sees it bound to nothing; a spec holds the context without a VS Code.
+**Done:** this commit — **why the focus never reached a notebook** [executed 2026-12-01, macOS, 1.74.0 and 1.148.0, throwaway runs]: opened from the
+command line with the window, `probe.ipynb` came up as JSON in a text editor — the page held no `.notebook-editor` at all, the tab was the
+notebook's —, so the code editor INFRA-3 focused was that file's. Opened by Quick Open once the window was up, it came up in the notebook editor
+(`.notebookOverlay`), the focus on its list of cells. **Built:** launch writes `probe.ipynb` (two code cells) into the folder of CONTEXTS; a fifth
+context, "a notebook open with its list of cells focused", reaches it by Quick Open (`reachNotebook`: cmd+p / ctrl+p, the name, Enter only when
+the focused row names it, then the focus in `.notebookOverlay` within 10 s), proves it by `notebookKey` — ⌃⌥J on macOS, Win+Alt+J elsewhere, as
+the defaults read — running `notebook.cell.joinBelow` under `notebookEditorFocused` (`joinedBelow`), presses the first key in the list of cells
+(`FOCUS_NOTEBOOK`) with the page saying the focus is in the notebook, and is left by "View: Revert and Close Editor" — the proof joined the two
+cells; "View: Close Editor" could not be run, the palette lists "View: Close All Editor Groups" first for it. With the extension the same state is
+pressed in too (INFRA-27): the chord must start there. A spec holds the context — its reach step by step, each step that does not come, the
+proof, the undo —; five mutants each turn it red. **Measured** [executed 2026-12-02, macOS arm64; 1.148.0 and 1.74.0 twice each]: on both,
+"ctrl+alt+j ran notebook.cell.joinBelow, when: notebookEditorFocused"; alt+cmd+j bound to nothing there for each of the nine chords, and with the
+extension waits for the rest of the chord; all checks passed in all four runs. On Windows and Linux the proof key (Win+Alt+J) is read from the defaults and
+pressed there, not measured (INFRA-114). After the review: the undo reverts only with the notebook the active tab, and the spec's failing
+reaches wait 50 ms, not 5 s. Also in this commit: the suggest state's reach (INFRA-28) presses no second `ctrl+space` to hide the details again — in the first run
+here that press found the widget gone on 1.148.0 and failed the nine checks; the Escape after the key still proves the widget is up.
 
 ### [x] INFRA-27 · With the extension, each chord is started in a plain editor alone `S`
 **Why:** INFRA-3 presses in four more states without the extension only, as its Done-when asked. With the extension a chord has no `when`,
@@ -6544,6 +6560,14 @@ either fails the run with an error that names the cause; with the revert taken o
 class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" brought back `probe.txt` as the active tab after each of the four
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
+
+### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured `S`
+**Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
+(`['alt', 'cmd', 'j']`, the DevTools meta bit), read from VS Code's defaults (`KeyMod.WinCtrl | KeyMod.Alt | KeyJ`). Only macOS ran it. CI's
+Linux jobs (xvfb) and the `windows` job will press it; if Quick Open, the notebook's focus or the proof key behaves otherwise there, the run fails.
+**Done when:** the first CI runs on Linux and Windows are read for the notebook lines — Quick Open's row, `notebook.cell.joinBelow, when:
+notebookEditorFocused`, and the chords' first key bound to nothing there — and the probe or this record is corrected to what they show. Needs
+a human to push and read CI.
 
 ### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
 **Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next

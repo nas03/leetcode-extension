@@ -413,7 +413,8 @@ const focusedSuggestion = (key) => key?.command === 'toggleSuggestionDetails' &&
  * [executed 2026-12-01, macOS, 1.148.0]. ctrl+space is pressed until the log says a suggestion is focused, SUGGEST_ATTEMPTS times
  * at most: the widget comes some time after the key — none was in the page right after it, the list 1.5 s later —, and a ctrl+space
  * before it is there triggers it again, one while it lists nothing focused focuses the first suggestion. The one that proves it shows
- * the suggestion's details; one more hides them again and must prove it too.
+ * the suggestion's details, which stay: a press more to hide them found the widget gone once, on 1.148.0 (INFRA-26's run), and Escape
+ * after the key proves the widget is still up (`leftThrough`).
  */
 async function reachFocusedSuggestion(app, attempts = SUGGEST_ATTEMPTS) {
   await app.focus(FOCUS_EDITOR);
@@ -425,12 +426,48 @@ async function reachFocusedSuggestion(app, attempts = SUGGEST_ATTEMPTS) {
     const key = await press();
     tried.push(key.command ?? 'nothing');
     if (focusedSuggestion(key)) {
-      const back = await press();
-      tried.push(back.command ?? 'nothing');
-      return { proof: focusedSuggestion(back) ? `ctrl+space ran ${back.command}, when: ${back.when}` : null, tried };
+      return { proof: `ctrl+space ran ${key.command}, when: ${key.when}`, tried };
     }
   }
   return { proof: null, tried };
+}
+
+// The notebook of the run that presses in CONTEXTS (launch writes it), and where a key is pressed in it: the list of its cells, which
+// VS Code's notebook editor draws in an overlay of its own — not under `.editor-instance`, where FOCUS_EDITOR would find a text editor.
+const NOTEBOOK = 'probe.ipynb';
+const NOTEBOOK_CELLS = { cells: [0, 1].map((n) => ({ cell_type: 'code', metadata: {}, source: [`n${n} = ${n}`], outputs: [], execution_count: null })), metadata: {}, nbformat: 4, nbformat_minor: 5 };
+const FOCUS_NOTEBOOK = `document.querySelector('.notebookOverlay .monaco-list')?.focus()`;
+/**
+ * The key VS Code binds to `notebook.cell.joinBelow` under `notebookEditorFocused` on `platform` — ⌃⌥J on macOS, Win+Alt+J elsewhere
+ * (INFRA-26; on Windows and Linux read from the defaults: pressed there, not measured, INFRA-114) —: what proves a notebook editor has the focus.
+ */
+const notebookKey = (platform) => (platform === 'darwin' ? ['ctrl', 'alt', 'j'] : ['alt', 'cmd', 'j']);
+/** Whether `key`, as `resolve` reports it, is VS Code's own binding of a focused notebook editor. */
+const joinedBelow = (key) => key?.command === 'notebook.cell.joinBelow' && namesKey(key.when, 'notebookEditorFocused');
+
+/**
+ * Opens NOTEBOOK by Quick Open and gives { proof, tried } as reachFocusedSuggestion does. Opened from the command line with the window,
+ * a notebook came up as JSON in a text editor [executed 2026-12-01, macOS, 1.74.0 and 1.148.0; the notebook editor's contributions are
+ * not there yet then]; through Quick Open it came up in the notebook editor with its list of cells focused. The state is proved by
+ * notebookKey, which then ran `notebook.cell.joinBelow, when: notebookEditorFocused` on both versions — and joined the two cells, which
+ * the context's undo reverts.
+ */
+async function reachNotebook(app, wait = 5000) {
+  await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
+  if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
+    return { proof: null, tried: ['Quick Open did not open'] };
+  }
+  await app.text(NOTEBOOK);
+  if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(NOTEBOOK)})`), wait))) {
+    await app.press(['escape']);
+    return { proof: null, tried: [`Quick Open did not list ${NOTEBOOK} first`] };
+  }
+  await app.press(['enter']);
+  if (!(await waitFor(() => app.inPage(FOCUS_IS_INSIDE('.notebookOverlay')), 10_000))) {
+    return { proof: null, tried: [`${NOTEBOOK} opened in no notebook editor that took the focus`] };
+  }
+  const key = await app.resolve(notebookKey(process.platform), { focus: FOCUS_NOTEBOOK, stay: true });
+  return { proof: joinedBelow(key) ? `${key.label} ran ${key.command}, when: ${key.when}` : null, tried: [key.command ?? 'nothing'] };
 }
 
 /**
@@ -448,6 +485,7 @@ async function reachFocusedSuggestion(app, attempts = SUGGEST_ATTEMPTS) {
  * inserted at once — opened no widget on its own, and "Trigger Suggest" from the palette ran "Trigger Inline Suggestion",
  * which the palette lists first — since INFRA-4 the probe presses no Enter on a row that is not the command's. Since INFRA-28 the
  * prefix is typed as a word of its own, and the state is the widget listing SNIPPET with it focused (reachFocusedSuggestion).
+ * Since INFRA-26 a notebook too, opened by Quick Open (reachNotebook): a state with a binding of its own next to the chords' first key.
  */
 const CONTEXTS = [
   {
@@ -487,6 +525,22 @@ const CONTEXTS = [
     // The log names no file: the active tab, and that the editor of it has the focus of the key, are read from the page.
     at: `(${ACTIVE_TAB('probe.py')}) && (${FOCUS_IS_INSIDE('.editor-group-container.active .editor-instance')})`,
     atIs: 'probe.py is the active tab and its editor has the focus',
+  },
+  {
+    is: 'a notebook open with its list of cells focused',
+    reach: reachNotebook,
+    // Leaves the notebook as it was on disk — the key that proved the state joined its cells — and closes it: the active file is
+    // probe.txt again, as the states before it and the chords after it need.
+    // Only with the notebook the active tab: a reach that did not open it leaves another file there, which is not to be reverted.
+    undo: async (app) => {
+      if (await app.inPage(ACTIVE_TAB(NOTEBOOK))) {
+        await app.runCommand('View: Revert and Close Editor');
+      }
+    },
+    focus: FOCUS_NOTEBOOK,
+    proves: 'a notebook editor has the focus',
+    at: FOCUS_IS_INSIDE('.notebookOverlay'),
+    atIs: 'the focus is in the notebook',
   },
 ];
 
@@ -918,6 +972,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
   const python = path.join(work, 'probe.py');
   if (contexts) {
     fs.writeFileSync(python, 'alpha alpha alpha\nbeta beta\n');
+    fs.writeFileSync(path.join(work, NOTEBOOK), JSON.stringify(NOTEBOOK_CELLS));
     const snippets = path.join(tmp, 'user', 'User', 'snippets');
     fs.mkdirSync(snippets, { recursive: true });
     fs.writeFileSync(path.join(snippets, 'plaintext.json'), JSON.stringify({ 'Probe snippet': SNIPPET }));
@@ -1390,5 +1445,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary, notebookKey, joinedBelow, reachNotebook };
 }
