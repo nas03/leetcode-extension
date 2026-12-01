@@ -7262,6 +7262,13 @@ the key read instead of the value, two rows red; counting `boolean` readers alon
 dropped, red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken (the value, not the key; arrows, unions and an unwritten
 type). Follow-up: P2-274 (2026-12-01)
 
+### [ ] P2-275 · `waitingForItsList` leaves no trace of a retry it took `S`
+**Why:** P2-52's attempt. `waitingForItsList` (`src/test/suite/extension.test.ts`) starts a command again when the window lost the desktop's
+focus during an attempt; no run records whether it did, so green runs say nothing of the retry, and a sighting of the flake cannot be tied
+to a loss of focus.
+**Done when:** a retry taken is printed (with a marker a `grep -E` finds) or carried in the assertion message, a spec or a recorded run
+shows it once, and `npm run check` and `npm run test:ext` exit 0.
+
 ### [ ] P2-274 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
 **Why:** Review of P2-50. `src/test/unit/settings.test.ts` pins `new LeetCodeCrawler({ keepExamples, showHeader, … })` whole, so every new
 setting changes that line and two lanes conflict on it. Since P2-50 a reader dropped from the literal is red without the pin.
@@ -7297,6 +7304,18 @@ the desktop's focus — the hints spec skipped itself in the same run —; the r
 **Done when:** the cause is found — a throwaway suite spec that opens and closes the list as the suite does, on both VS Code versions, is the
 way to see it — and the spec is made robust or the defect is fixed, with a spec either way; three runs of `npm run test:ext:floor` in a
 row exit 0.
+**Attempts:** 1 (2026-12-01, an integrator's subagent) — three runs of `npm run test:ext:floor` in a row on `8870610` (VS Code 1.74.0) exited 0
+(260 passing and 2 pending, 260 and 2, 262 and 0; the folder window 1 each), but the cause is not found, only inferred: it may be INFRA-43's
+— a QuickPick without `ignoreFocusOut` is hidden when the window loses the desktop's focus, measured on 1.148.0 alone, and a spec cannot give
+the command's own list `ignoreFocusOut` —, and every sighting above predates `d2a0fcf` (2026-11-30 22:33), whose `waitingForItsList` starts the
+command again when the window lost the focus during an attempt. Nothing ties a sighting to a loss of focus (no window state was recorded;
+the second's title was not kept), the retry has been seen on neither version, the green runs log nothing of whether the window lost the
+focus, and a window without the focus from the start fires no change, so `waitingForItsList` would not retry there. Three green runs do not
+settle a flake seen about once in five. Not closed on an inference: a throwaway spec on 1.74.0 would have to take the focus from the test
+host's window with another window, which the launcher then waits on. **Needs human:** on 1.74.0, take the desktop's focus from the test
+host's window during a run (start a second VS Code) and see whether the command's own list is hidden and `waitingForItsList` retries; the
+loop can then close this. Review (loop-reviewer) of a first draft that closed it: CHANGES_REQUIRED (the cause stated as found); taken by
+leaving the item open. Follow-up: P2-275.
 
 ---
 
