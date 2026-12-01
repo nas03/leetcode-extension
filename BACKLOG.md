@@ -4718,11 +4718,14 @@ Extensions give SQL files language ids of their own (`pgsql`, by one account): w
 since that item (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and `LeetCode: Fetch Problem` at `auto` in it still writes
 Python3 or MySQL, as VS Code gives such a file `python` or `sql` whatever its name says: one source more for the decision, if the name is to count.
 
-### [ ] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
+### [x] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
 **Why:** Found while placing P1-1a's bullet in `## [Unreleased]`. Under "Development", "Added `src/text/runnable.ts`" ends with "No setting
 asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour." and says it again on the line after — so in lane features' own commit
 `0769466`, not in the integration.
 **Done when:** the second sentence is gone. Not fixed in P1-1a, which does not touch that bullet: lane features' P1-5b and P1-5c rewrite it.
+**Done:** this commit — the doubled sentence had gone with P1-5c (`b7b4bd0`), which rewrote the end of P1-5a's bullet; the bullet of P1-5b
+that follows it still said "No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.", stale since
+P1-5c: it now says the setting `leetcode.makeRunnable` asks for them, as P1-5a's does (2026-12-02).
 
 ### [ ] P2-66 · A starter that ends with a newline leaves a blank line at the end of the file `S`
 **Why:** Found while building P1-1b. `formatProblemContent` writes the starter as LeetCode sent it and one newline after it. All four SQL starters
