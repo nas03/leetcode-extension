@@ -3810,6 +3810,11 @@ is fixed forward or filed with its title, and three such runs end on INFRA-72's 
 of the three ran in each.
 **Notes:** needs human: the loop cannot give a window the desktop's focus. Of those five floor runs the three with a probe had the window
 focused in the probe's first readings, the two without one had the three specs pending. The two files are the core's and the features lane's.
+**Seen again (lane search, 2026-12-02, on 1.148.0 and with the window unfocused; a run of P2-85's session):** one `npm run test:ext` in five
+ended `270 passing, 4 pending, 3 failing`, `Exit code: 1`, in a minute where the others took 18 to 25 s, on a tree that differed from the
+runs around it in BACKLOG.md alone. Its four pending say the window was unfocused, so these three failed for no reason of the focus's. None
+of the three titles was read — the pipe kept the summary's lines alone —, and the two runs after it ended `273 passing, 4 pending`. Whether
+another lane's suite was running at the same moment was not looked at.
 
 ### [x] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read; not reproduced 2026-12-01, the promise settles as its editor is shown `S`
 **Why:** Seen by the probe of P2-204 on VS Code 1.74.0, and on 1.148.0 not. In the last form of the probe the promise of a
@@ -4430,6 +4435,21 @@ on its way and takes its first row.
 the test's list and on VS Code's own QuickPick, and README says so.
 **Blocked:** a human's decision — unblocked when it is written here. **Attempts:** 0
 
+### [!] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
+**Why:** Found in the review of P2-85, which held one hand-written list to a captured page. The other lists that claim LeetCode's difficulties
+are held to none for the rest of their problems: `questionListFixture` (`src/test/unit/fixtures.ts`: 4, 8, 80, 85, 86, 800), `sumProblems`
+(15, 16, 39, 653), `withDifficulties` (`src/test/unit/search/local.test.ts`: 4, 8, 85, 841, 653), the catalogue of `src/test/unit/readme.test.ts`
+(841, 16, 80, 842, 84, 17, 840, 18, 82, 8, 15, 2, 81) — the rows of README's search tables —, and the problems of
+`src/test/suite/pickProblem.test.ts` (15, 841; 118's is on the captured page, held to it by nothing). Each is as known: right as far as
+anyone knows, and a wrong one a trap of P2-85's kind, shown to a user from README. [read 2026-12-02] Under `src/test/unit/responses/` the
+list's one captured page (`live-list-page-skip100.json`) holds, of the problems named above, 167 and 170 alone; `live-two-sum.json` holds
+1's.
+**Done when:** a human copies four more pages of the list into `src/test/unit/responses/`, as that one was captured — `skip: 0`, `skip: 600`,
+`skip: 700` and `skip: 800` [read: every problem named above lies on them, if what holds of the captured page — `skip: 100` holds 101 to
+200 — holds of the others] —; then a line of each list's spec holds every difficulty the pages hold to them, as the spec of P2-85 does, and
+each list's doc says which difficulties are LeetCode's own.
+**Blocked:** a human's capture — unblocked when the four pages are in the folder. **Attempts:** 0
+
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
 **Why:** Found in the review of P1-6. The suite clicks the star of a list of its own: no API clicks a row's button in VS Code's
@@ -4635,13 +4655,35 @@ typed text); the JSDoc's "as every row does"; the ways not built filed (P2-295, 
 reason here: a sentinel row before the real list's "still listed" is read — that spec's `pause(200)` is the older spec's pattern, and a
 slow filter can only delay a pass, never fail it.
 
-### [ ] P2-85 · A hand-written fixture gives Two Sum III the difficulty Medium; LeetCode's captured page says Easy `S`
+### [x] P2-85 · A hand-written fixture gives Two Sum III the difficulty Medium; LeetCode's captured page says Easy `S`
 **Why:** Found while building P1-3, whose own list had it so too until a spec read the captured page `live-list-page-skip100.json`: 170 is
 `Easy` there and 167 `Medium`. `sumProblems` in `src/test/unit/leetcodeCrawler.network.test.ts` still says Medium, and so does the expected
 list of its spec 'title query "sum"'. No spec reads a difficulty there — a search read none before P1-3 — so it is a trap and not a
 failure. Left as it is: not this item's to correct beyond its own spec.
 **Done when:** the fixture and the expected list of that spec say Easy for 170, and a line of that spec reads both difficulties from the
 captured page, as `src/test/unit/search/local.test.ts` does.
+**Done (this commit, 2026-12-02):** `sumProblems` (`src/test/unit/leetcodeCrawler.network.test.ts`) says Easy for 170, and so does the expected
+list of its spec 'title query "sum"'. That spec reads the difficulties from the captured page `src/test/unit/responses/live-list-page-skip100.json`
+(the page of `skip: 100`; read: its 100 ids run from 101 to 200), as `local.test.ts` does: every problem of the hand-written list that the page
+holds is looked up on it, and its difficulty is the page's. Three and not the two of the Done when: the page holds 112 as well, whose Easy was
+right. Which three is stated first — `['112', '167', '170']`, sorted, for the list is in no order of its own —, so that a reading that found
+none cannot pass. The list's five other difficulties are as they were written: known, and held to no capture (1's Easy is in
+`live-two-sum.json` too, which no line of this spec reads). No source changed, nothing a user sees, no CHANGELOG or README entry.
+[executed 2026-12-02] Red before the fix, on the new reading alone: `170: expected 'Medium' to be 'Easy'`. Red again by five mutants — the
+list's 170 as Medium (the reading, `170` named); the expected list's 170 as Medium (that list's `toEqual` alone: the search's entry says
+Easy); the list's 167 as Easy and its 112 as Medium (the reading, each); no problem of the list found on the page (the premise alone, `[]`)
+—. Each was undone before the next began, `git diff --numstat` naming BACKLOG.md alone after each (the spec file is staged); all five ran
+twice, before and after the reading's last line was wrapped, and were red each time. `npm run check` exit 0, 2103 tests, before the change,
+after it and after the review. `npm run test:ext` on 1.148.0, five runs: four ended exit 0, 273 passing and 4 pending (the folder run 1
+passing) — the first before the change, three after —; between those three one ended exit 1, 270 passing, 4 pending, 3 failing, its titles
+not read and not reproduced in the two runs after it (the note under P2-289). The floor was not run: the suite reads nothing of this file.
+**Review (loop-reviewer): APPROVE**, no must-fix, one should-fix (taken: how the mutants were undone and re-run, said as they were). Four
+follow-ups, none built: one filed as P2-298 (the difficulties of the other hand-written lists, the README's among them, are in no capture);
+three declined with the reason here. `paidOnly` held to the page too, as `local.test.ts` holds it: the list's doc keeps `paidOnly` the
+spec's choice, for a coverage a later spec may want — all three are LeetCode's own today [read]. The reading in a spec of its own, so that
+a wrong difficulty and a wrong search fail two specs: the Done when asks for a line of this spec, and the search over this list is held by
+seven more. A bullet of CHANGELOG's "Development": INFRA-65 and INFRA-66 have one, P2-82, P2-204 and P2-205 none — CLAUDE.md asks for one
+per user-visible change, and nothing a user sees changed.
 
 ### [x] P2-80 · Languages that share an extension share a problem file: one made in MySQL is opened for PostgreSQL `S`
 **Why:** Found while building P1-1f. A problem's own file is named by the extension of its language (`solutionFileName`), as that item's Done when has it

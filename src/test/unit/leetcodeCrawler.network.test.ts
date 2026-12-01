@@ -19,6 +19,10 @@ import lruCacheCapture from './responses/live-lru-cache.json';
 import meetingRoomsCapture from './responses/live-meeting-rooms.json';
 import secondHighestSalaryCapture from './responses/live-second-highest-salary.json';
 import wordFrequencyCapture from './responses/live-word-frequency.json';
+// Captured by a human the same day (`.claude/loop/live-capture/capture.mjs`, the crawler's own query for the list, `limit: 100, skip: 100`,
+// unauthenticated, HTTP 200), byte for byte: a full page of LeetCode's problem list, the problems 101 to 200. The spec 'title query "sum"'
+// reads the difficulties of three problems of the hand-written list below from it (BACKLOG P2-85)
+import listPage from './responses/live-list-page-skip100.json';
 
 // axios is a CommonJS package consumed via a default import. Vitest replaces
 // the module for every importer (including src/leetcodeApi.ts) and the
@@ -89,12 +93,14 @@ function leetCodeListing(count: number): Transport {
 /**
  * Problems whose titles share a word, "sum", for a search by title (BACKLOG P0-10e): LeetCode's numbers and titles, written for
  * these specs and not captured. `paidOnly` is the spec's choice, so that both values occur. In an order that is neither
- * alphabetical nor by number, so that the order of a search is seen to be the search's.
+ * alphabetical nor by number, so that the order of a search is seen to be the search's. The difficulties are LeetCode's as far as
+ * the captured page `live-list-page-skip100.json` goes — the spec 'title query "sum"' holds those of 112, 167 and 170 to it (BACKLOG
+ * P2-85) — and as known otherwise.
  */
 const sumProblems: RawQuestion[] = [
   { frontendQuestionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
   { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
-  { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+  { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
   { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
@@ -556,6 +562,18 @@ describe('searchProblems', () => {
   // BACKLOG P0-10e. A title search used to send LeetCode `searchKeywords` with the query and to list what LeetCode answered for the
   // words of the title. It takes the problem list now, as a number alone does (above), and matches the text against the titles itself
   it('title query "sum": takes the problem list, and lists the problems whose title contains the text, lowest number first', async () => {
+    // BACKLOG P2-85. The list is written by hand, so its difficulties are held to LeetCode's for every problem of it that a captured page of
+    // the list holds — 112, 167 and 170, on the page of the problems 101 to 200 —, as `src/test/unit/search/local.test.ts` reads 167 and 170
+    // back from that page for its own list. 170 is Easy there; the list said Medium until this item. Which three they are is stated first,
+    // so that the reading is of three and not of none (sorted: the list is in no order of its own)
+    const page = listPage.data.problemsetQuestionList.questions;
+    const onThePage = sumProblems.filter(problem => page.some(entry => entry.frontendQuestionId === problem.frontendQuestionId));
+    expect(onThePage.map(problem => problem.frontendQuestionId).sort()).toEqual(['112', '167', '170']);
+    for (const problem of onThePage) {
+      const captured = page.find(entry => entry.frontendQuestionId === problem.frontendQuestionId);
+      expect(problem.difficulty, problem.frontendQuestionId).toBe(captured?.difficulty);
+    }
+
     post.mockResolvedValue(questionListResponse(sumProblems));
 
     const results = await new LeetCodeCrawler().searchProblems('sum', 10);
@@ -572,7 +590,7 @@ describe('searchProblems', () => {
       { questionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
       { questionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
       { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
-      { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+      { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
       { questionId: '653', title: 'Two Sum IV - Input is a BST', titleSlug: 'two-sum-iv-input-is-a-bst', difficulty: 'Easy', paidOnly: false },
     ]);
   });
