@@ -4340,12 +4340,57 @@ dated in the future (`isFresh`, P0-10c); the problem cache does not. Seldom met,
 more at most.
 **Done when:** an entry dated in the future is not served (a spec on a fake clock), as the problem list's is not.
 
-### [ ] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
+### [x] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
 **Why:** Found in the review of P1-4b. For a language whose description is a line comment (`#`, `//`), `problemComments` (`src/text/python.ts`)
 ends the block at the last line that starts with the prefix. The extension writes a blank line under it, but once the user removes that line and
 writes a comment of their own right under the description, a re-fetch counts that comment as the description's and replaces it.
 **Done when:** the block of a line comment ends where the description the extension wrote ends (e.g. at its own last line as `formatProblemComments`
 would write it, or at the blank line), and a spec shows a comment line of the user's right under it kept through a re-fetch.
+**Done (this commit, 2026-12-01):** `lineCommentsEnd` (`src/text/python.ts`): a line comment's block still ends at the last line that starts with
+the prefix — unless the document holds, from the line the comments open on, the comments the extension writes for the problem fetched now, line
+for line; then it ends at the extension's last line, and the comment lines under it are the user's. The Done when's first way, as it reads ("at
+its own last line as `formatProblemComments` would write it"); its second, "at the blank line", is what the code did already, and does nothing
+once that line is gone. The loop's decision, with what it costs — both are P2-293: (a) where the description in the file differs from the fetched
+one — other settings, LeetCode's change, a line the user edited —, nothing tells a comment of the user's from the description's last lines, and
+the block is read to the last comment line as before: the defect stays there; (b) a description that is the fetched one with more lines at its
+end loses its head alone, and the rest stays — fetched with `leetcode.keepExamples` on and then without, where the examples end the description.
+[executed 2026-12-01] The captured problem 175's is such a one: its description without the examples, 30 lines, is line for line the first 30
+of the description with them, 58. A blank line right under the comment lines was weighed and not built: it tells (b) from a comment of the user's
+under the description only where that comment has no blank line under it, and with one it is the same defect. Specs: in
+`src/test/unit/text/comments.test.ts` every language of line comments (11) under three documents (33), under a shebang and a blank line (11), the
+captured starter of problem 175 in MySQL and PostgreSQL (2), and four rows tagged KNOWN QUIRK for (a) and (b); one spec of the suite through the
+seam, in a Go file. README Quick Start, CHANGELOG "Fixed", a clause of CLAUDE.md's Layout. With `leetcode.insertPosition` at `cursor` and the
+cursor on that comment, the problem now goes in above it as a second copy, as below any description (the review's catch; the CHANGELOG says so).
+Mutants, the unit suite: the rule off (48 red), compared from the document's first line (11), no line-for-line match (13), the first five lines
+matched alone (13), a match that stops at the first line that differs (13), the run of comment lines never growing (13), no guard at the last line
+of a file that ends without a line break (11). The suite with the rule on, the floor included — before the review 265 passing and none pending
+on 1.148.0 and on 1.74.0, after it 261 passing and 4 pending on 1.148.0 and 262 and 3 on 1.74.0, a window without the desktop's focus skipping
+those —, INFRA-72's two failing on each run, `__pycache__` beside `two_sum.py` in each message; with the rule switched off, on 1.148.0 alone,
+the new spec was red too (262 passing, 3 failing). INFRA-72's two were red before any change of mine (262 passing, 2 pending, 2 failing on
+1.148.0). `PYTHONDONTWRITEBYTECODE=1` before the run, which other lanes' sessions say turns them green, was denied by this session's allowlist:
+not run. The infra lane took INFRA-72 by the skill's step 1 in a session that started the same minute — this one read the red as INFRA-41's and
+P2-82's sessions did, an item of another lane's, and went on —: its fix is `df07faa` on `autonomy-infra`, not in this lane's tree when this
+was committed, and it is what makes that leg green.
+
+### [ ] P2-293 · In a language of line comments a re-fetch still replaces a comment under a description that differs from the fetched one, and leaves the tail of one that was longer `M`
+**Why:** From P2-91, whose rule reads a comment of the user's right under the description as theirs only where the file holds the description
+as the extension writes it now, line for line. Where it does not — the description was fetched with other settings, changed on LeetCode, a
+line of it was edited, or the editor trimmed a trailing space on save —, the block is still read to its last comment line, and such a comment
+goes with it; and where the description in the file is the fetched one with more lines at its end, those lines stay: [executed 2026-12-01]
+problem 175's, fetched with `leetcode.keepExamples` on and then without. Both are pinned in `src/test/unit/text/comments.test.ts` (KNOWN QUIRK,
+four rows); the trimmed line by none. [executed 2026-12-01] Of the 21 captured questions of `src/test/unit/responses/` that have a
+description, none ends a line in a space or a tab with its examples removed; three do with them kept — problem 175 on 3 lines, Rotate Array on
+1, Second Highest Salary on 4.
+`htmlToText` leaves a trailing space where it stands (`src/text/html.ts`, its cleanup of whitespace), and a file saved with
+`files.trimTrailingWhitespace` on no longer holds that line as the extension writes it (the setting's default was not read; the review of
+P2-91 named the case). Comparing with the trailing whitespace off might do for it alone; not built.
+**Done when:** decided — built: `fetchProblem` hands on what tells the comments as they were written from a comment of the user's, both ways of
+`leetcode.keepExamples` from one answer of LeetCode (a capture is not needed: problem 175's is the fixture), and `problemComments` ends a line
+comment's block at the old comments' last line whichever way they were written — a line the editor trimmed on save among them —; or closed as
+README's business by a human —, and either way the four KNOWN QUIRK rows are flipped on purpose or say why they stay.
+**Notes:** `src/leetcodeCrawler.ts` is the core lane's file by the lanes' split and `src/text/python.ts` the text lane's: a human routes it.
+In no lane's list (`scripts/lanes.conf`) until one adds it. It sits where P2-91 sits, among the lines of the core inbox: the text lane has no
+inbox heading of its own in this file.
 
 ### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.

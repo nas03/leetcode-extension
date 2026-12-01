@@ -125,7 +125,9 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c), formatProblemComments (the comments alone, no line break after the
                         last: what a re-fetch puts where the old ones were) and problemComments (the lines of the description of a problem
-                        at the start of a document, known by the number line of its header; P1-4b) and uncommentClassDefinitions (pure)
+                        at the start of a document, known by the number line of its header; P1-4b; for a line comment, at the extension's last
+                        line where the document holds the comments the extension writes for the problem fetched now, line for line, and comment
+                        lines under them — a comment of the user's right under the description; P2-91) and uncommentClassDefinitions (pure)
 src/text/runnable.ts    runnableCode(code, calls): the text below the docstring of a file made runnable — `from typing import *`,
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it

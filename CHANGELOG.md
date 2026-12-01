@@ -480,6 +480,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
   was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
   fetch —, and the message is shown only when that is refused too.
+- In a language whose description is line comments (`//`, `--`, `#`), a comment written right under the description — the blank line
+  between them deleted or kept — is no longer replaced when the problem is fetched again into the same file: where the file holds
+  the description as the extension writes it, it ends at its last line. That comment is below the description now, so with
+  `leetcode.insertPosition` set to `cursor` and the cursor on it, the problem goes in above it as a second copy, as below any
+  description. A description that differs from the one fetched is still read to its last line that is a comment; where it is the
+  fetched one with more lines at its end, those lines now stay.
 - A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
   (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it
