@@ -241,7 +241,9 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   and one that is returned is turned back into it.
 - **Not run:** the examples of a design problem (a class LeetCode's calls make, such as `LRUCache`), of a problem whose
   types the extension cannot build, and of a problem whose description does not state one output per example: a message
-  says which.
+  says which. A method that returns nothing and changes its argument in place (`void`, as `Rotate Array` does) is refused
+  as a type the extension cannot build, for what it leaves in the argument is not compared; its message names the type
+  LeetCode gives the return, `void`.
 - **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without
   it is refused, even when a problem was fetched before.
 - **The names LeetCode gives a solution** are given here too, without an import: `List`, `Optional` and the rest of
@@ -612,7 +614,7 @@ failed search left the list empty, as if nothing matched:
 | `Run Examples runs Python alone` | `LeetCode: Run Examples` was run on a file that is not Python | Open the Python file of your solution |
 | `Run Examples runs a file on disk` | `LeetCode: Run Examples` was run on a file never saved, one of a remote or virtual workspace, or one whose save failed | Save the file to a folder on this machine |
 | `No LeetCode problem found in the active file`, from `LeetCode: Run Examples` | `LeetCode: Run Examples` was run on a file that does not start with the docstring of a problem with its `URL:` line; the problem fetched last is not used in its place. Nothing was asked of LeetCode | Fetch the problem into the file first |
-| `The examples of` `"…"` `cannot be run` | `LeetCode: Run Examples` cannot run this problem's examples; the message says why: a design problem, a description of its method the extension does not read, a type it cannot build, no example, examples that do not give every parameter a value, a value it cannot read or not of its type, or not one output per example | Run the examples on LeetCode |
+| `The examples of` `"…"` `cannot be run` | `LeetCode: Run Examples` cannot run this problem's examples; the message says why: a design problem, a description of its method the extension does not read, a type it cannot build (a method that returns nothing and changes its argument in place, `void` as `Rotate Array` does, among them), no example, examples that do not give every parameter a value, a value it cannot read or not of its type, or not one output per example | Run the examples on LeetCode |
 | `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the examples of` `"…"` `has an unexpected shape`, `is a LeetCode Premium problem` or another of LeetCode's messages above, from `LeetCode: Run Examples` | The examples could not be fetched: LeetCode has no problem by the name of the file's `URL:` line (written by hand, or the problem was renamed), LeetCode's API changed, the problem is for subscribers alone, or the request failed. `Error: ` and another message: the script could not be written or Python not started | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch it again by its title into the file. Otherwise update the extension, or report the message |
 | `Python could not be started`, in the Output channel | `LeetCode: Run Examples` could not start the interpreter the message names | Install Python 3, or set `python.defaultInterpreterPath` to one |
 | `Python was stopped after`, in the Output channel | The examples did not finish in 10 seconds: an endless loop, or a solution far too slow | Look for a loop that does not end |

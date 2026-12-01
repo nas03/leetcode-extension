@@ -5754,13 +5754,26 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module `S`
+### [ ] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` — needs human `S`
+**Why:** P2-96 decided that README's sentence is the last word for now (2026-12-01): no capture shows how LeetCode's `metaData` names the argument that a method returning `void` changes — remembered as an
+`output` with a `paramindex`, and the type of such a return as `void` itself —, and the loop is offline (CLAUDE.md, rule 9). So `exampleCases` (`src/text/exampleCases.ts`) refuses such a problem as a type it does
+not know, with what LeetCode wrote for the return as the detail (`void`), and `Rotate Array` (189) and `Merge Sorted Array` (88) are neither run by `LeetCode: Run Examples` nor debugged by `LeetCode: Debug Examples`.
+**Done when:** a human captures the answer to `fetchExamples`' query (`question(titleSlug:)` with `content`, `exampleTestcases` and `metaData`; the script of the captures of 2026-11-30) for one such problem, byte for
+byte under `src/test/unit/responses/`, and this item says what its `metaData` holds; README's "Not run" and the row of Run Examples in Troubleshooting are put right against the type LeetCode writes for the return, and
+the CHANGELOG with them. If `metaData` names the argument to compare after the call: `exampleCases` reads which (a spec on the capture), the runner (`src/text/runnerScript.ts`) calls the method and compares that
+argument with the example's `Output:`, a spec in `src/test/suite/runExamples.test.ts` runs a real `python3` on such a solution, and README and the CHANGELOG no longer say these problems are not run. If it names none:
+this item says so, and README's sentence stays.
+
+### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module — needs human `S`
 **Why:** Found by P2-99's review. The prelude P2-99 built is LeetCode's as remembered: no capture of LeetCode's Python 3 environment says which modules it
 star-imports. Known gaps: `SortedList`/`SortedDict`/`SortedSet` (the third-party `sortedcontainers`, which LeetCode provides) are missing, so a solution using
 them fails with a `NameError`; `bisect` is the module here, so a bare `bisect(a, x)` raises `TypeError: 'module' object is not callable`; `cache` and `pairwise`
 exist only on Python 3.9 and 3.10 or later. **Needs a human:** LeetCode's prelude from a source (its help page, or a probe run on LeetCode).
 **Done when:** the prelude follows the source, cited in a comment; `sortedcontainers` put in when it is installed (a guarded import, no runtime dependency of
 the extension) and, when it is not, a `NameError` for one of its names says so in the report; specs pin both.
+**Notes (2026-12-01, lane features):** all of it waits for the source. Whether LeetCode's prelude gives `sortedcontainers`' names bare (`SortedList` with no
+import) is part of what the source says; put in before that is known, the prelude could pass here what LeetCode refuses. It is marked in its title as needing
+a human, as P2-87 is; it was passed over for P2-96, the next item by file order that needs none (P2-87 lies between, and needs one too).
 
 ### [x] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
 **Decision (human, 2026-11-30):** refuse: with no LeetCode docstring in the file, Run Examples says that no LeetCode problem was found in the file, and never falls back on the last fetched problem.
@@ -5827,12 +5840,29 @@ a list accepted → 2; `''` not special-cased → 1; paid-only only when the tes
 claim in a spec of its own. Follow-ups noted, not filed: the split on `\r?\n` (Decision 2); `exampleCases.test.ts` feeds the one text, a shape the crawler no
 longer hands over, which `exampleCases` still reads.
 
-### [ ] P2-96 · A problem that changes its argument in place (`void`, Rotate Array) is refused by Run Examples `S`
+### [x] P2-96 · A problem that changes its argument in place (`void`, Rotate Array) is refused by Run Examples `S`
 **Why:** Found by P1-11c's review. `exampleCases` refuses a return of `void` as a type it does not know: the expected output of such a problem is the
 argument after the call, which LeetCode's `metaData` is remembered to name (an `output` with a `paramindex`; not captured). Until then README (P1-11f)
 says, beside the design problems, that these cannot be run.
 **Done when:** decided whether to read the argument back after the call (P1-11c's record and P1-11d's script), with a capture of such a `metaData`; or
 README's sentence alone.
+
+**Done:** this commit — decided: README's sentence alone. README's "Run Examples" says in its "Not run" bullet that a problem whose method returns nothing and
+changes its argument in place (`void`, as `Rotate Array` does) is refused as a type the extension cannot build, for what it leaves in the argument is not compared, and that
+its message names the type LeetCode gives the return; Troubleshooting's row of that message names `void` among the types it cannot build; the entry of the command under
+Unreleased says so too. No code changed. The decision rests on what is on file: no capture shows how LeetCode's `metaData` names the argument to
+read back after the call, and a runner built on the remembered shape is what this item was filed against. Reading the argument back is P2-182, which waits for a
+human's capture; what LeetCode writes for such a return (`void`) is as remembered too, and the capture is to put README and the code right together if it differs.
+P1-11c's record keeps its pointer to this item as it wrote it (what becomes of such pointers is P2-78's). A row of the spec "examples that cannot be
+run: the reason, and Python is not started" (`src/test/suite/runExamples.test.ts`) pins the message the README sentence names: `The examples of "two-sum" cannot be
+run: it takes or returns a type the extension cannot build (void).` [mutant, run once] a `void` return refused as `none` instead of `type`: red there, 218 passing
+and 1 failing on 1.148.0, and in the unit row "a void return" (`exampleCases.test.ts`); restored (`git diff --stat`). `npm run check` exit 0 (1650/1650); `npm run
+test:ext` on VS Code 1.148.0: 219 passing, exit 0; `npx vsce ls` lists the six files. Not run: `npm run test:ext:floor` (the row uses what the rows beside it do).
+Debug Examples says the same through `REFUSALS`, which it shares; its README row reads "for the reasons of Run Examples' row above". (2026-12-01)
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix, taken:** the bullet and the Troubleshooting row say of such a problem what the code does (a
+type the extension cannot build), and the bullet no longer states `void` as LeetCode's spelling but as the type the message names; P2-182's Done when carries README, the
+CHANGELOG and that spelling, in both its branches; its lines are rewrapped. Noted, not filed: the loop's selection skips `[!]` alone, so an item marked "needs human" in
+its title is passed over by reading it, as P2-87, P2-69 and P2-111 are; and P2-182 is in no lane list of `scripts/lanes.conf` (the integrator's to assign).
 
 ### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes — needs human `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** part (1) only — `fetchExamples`'s own query, HTTP 200, byte for byte in `src/test/unit/responses/live-examples-*.json`: `two-sum` (`exampleTestcases` `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`, one argument per line; `metaData` `name`/`params[{name,type}]`/`return{type,size}`/`manual`), `add-two-numbers` (`ListNode` params, `dealloc`), `binary-tree-maximum-path-sum` (`TreeNode`, a `null` inside the list), `lru-cache` (design: two lines — the calls and their argument lists; `metaData` with `classname`, `constructor`, `methods`, `systemdesign`), `meeting-rooms` (Premium: `content`, `exampleTestcases` and `metaData` all `null`). `metaData` is a JSON string whose line endings are CRLF in two of the four (`add-two-numbers`, `binary-tree-maximum-path-sum`) and LF in the others. Parts (2) and (3) — a real Run Examples and a Python reading the texts — are left for a human.
