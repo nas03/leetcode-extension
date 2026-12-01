@@ -341,8 +341,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - `out/` keeps the output of a source that was removed or parked, and no allowlisted command deletes a file (`npx tsc -b --clean` left
   it; observed 2026-11-29 with `out/newFile.js` after the P1-9c step parked the source of P1-9d, `src/newFile.ts`). Since P2-1 nothing of
   `out/` ships but `out/extension.js`, which every `npm run compile` writes anew; `manifest.test.ts` compares vsce's own listing with
-  the six files. `npm run watch` (tsc alone; VS Code's default build task) writes tsc's unbundled `out/extension.js` over the bundle
-  at a save: it runs from `node_modules`, but the suite's bundle spec fails on it until `npm run compile` runs again.
+  the six files. `npm run watch` (VS Code's default build task, F5's `preLaunchTask`) is `scripts/watch.js` since P2-153: tsc's watch,
+  with `npm run bundle` run when a compilation is done and before TypeScript's "Found N errors. Watching for file changes." is printed
+  — the line the task's `$tsc-watch` matcher ends on —, so the bundle is over tsc's unbundled `out/extension.js` after every save
+  [executed 2026-12-02, macOS: an edit of `src/extension.ts` under the watch left the bundle; `npx tsc -p ./` alone left none].
+  `npx tsc -p ./` or a plain `tsc -watch` still writes the unbundled file, and the suite's bundle spec fails on it until `npm run compile`.
 - LeetCode API: `limit` silently capped at **100**; `total` ≈ 4124 with ids > 4100; paid-only
   problems return `content: null, codeSnippets: null`; SQL problems have no python3 snippet;
   malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; a query for an unknown

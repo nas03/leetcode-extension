@@ -3779,6 +3779,15 @@ exempt unnoticed. A top-level `const` holding a mutable object, a `var` and a de
 **Done when:** the reading follows calls within a module and across `src/` modules to the accessors it finds, the exemption names the
 functions it covers rather than the variable, and a row of the spec's own text shows each; or a human decides the gaps are fine.
 
+### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human `S`
+**Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
+`$tsc-watch` matcher (`.vscode/tasks.json`, F5's `preLaunchTask`) should end on "Found N errors. Watching for file changes." as it did on
+`tsc -watch` — read in TypeScript 5.9's source and seen in a run outside VS Code, never in a task's terminal. The bundle is run through
+`execSync('npm run bundle --silent')`, a shell: on Windows `cmd.exe`, which should find `npm.cmd`, never run.
+**Done when:** a human has pressed F5 in this repo's VS Code window once — the Extension Development Host starts with no "waiting for
+preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save under it — and `npm run watch` has run once on Windows (the
+job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
+
 ### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
 problem list's 2-minute cap, Cancel) only stops waiting (`until` in `request`, `src/leetcodeCrawler.ts`): the page's request goes on until its
@@ -8475,12 +8484,24 @@ holding a mutable object is not counted. Mutants: `favouritesStore` added to an 
 the table's module misnamed — red, naming the four imports of `debugExamples`; the re-export and `export default` branches dropped — five
 rows red. What is not followed is P2-321 (2026-12-02).
 
-### [ ] P2-153 · `npm run watch` writes tsc's unbundled `out/extension.js` over the bundle `S`
+### [x] P2-153 · `npm run watch` writes tsc's unbundled `out/extension.js` over the bundle `S`
 **Why:** P2-1: `watch` is `tsc -watch -p ./`, VS Code's default build task (`.vscode/tasks.json`, F5's `preLaunchTask`). A save
 rewrites `out/extension.js` unbundled: F5 still runs (from `node_modules`), but the suite's bundle spec fails if `npm run test:ext`
 runs while it watches, and F5 no longer runs what ships.
 **Done when:** watch bundles too (e.g. esbuild's `--watch` beside tsc's), or a human decides the gap is fine; `.vscode/**` is
 protected, so a change to the task needs a human.
+**Done:** this commit — the first way, with no change to `.vscode/**`: the task runs the npm script `watch`, which is now
+`node ./scripts/watch.js` — TypeScript's watch API (`createWatchCompilerHost`, its own diagnostic and status reporters, so the task's
+`$tsc-watch` matcher reads the same lines), whose status reporter runs `npm run bundle` when a compilation is done (codes 6193, 6194)
+and before it prints that; a failed bundle is told on stderr and the line is printed all the same. No new dependency. Specs
+(`src/test/unit/watch.test.ts`): the script named by `watch`; the two codes, as TypeScript's runtime table names them; bundle then
+report on each, report alone on 6031 and 6032 (the mutant that reports first: two rows red); the arguments handed on; a failed bundle;
+the host `watchHost` builds over the real TypeScript — the root's tsconfig.json, and a status reporter that bundles on 6194 and not on 6031
+(the mutant that passes TypeScript's reporter unwrapped: red).
+[executed 2026-12-02, macOS arm64] `npm run watch` for real: the first compilation printed esbuild's lines, then "Found 1 error" (a type
+error of the new spec's own, fixed under the watch) and "Found 0 errors"; after an edit of `src/extension.ts` `out/extension.js` was
+rewritten and held axios (81 matches of `node_modules/axios`); `npx tsc -p ./` alone then left 0. Not seen: F5 in a VS Code window,
+the matcher ending on the line there, and Windows — P2-322 (2026-12-02).
 
 ---
 

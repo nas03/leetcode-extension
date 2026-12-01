@@ -146,6 +146,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   each package against the hash in the file. No installed version changed.
 
 ### Development
+- `npm run watch` (VS Code's default build task, which F5 runs first) bundles `out/extension.js` again after every compilation, before
+  it reports the compilation done: until now tsc's watch left its unbundled file in place of the bundle at every save, so F5 did not
+  run what ships and the suite's bundle spec failed. It is `scripts/watch.js`, TypeScript's watch with the `bundle` script (BACKLOG
+  P2-153). No change to the extension's behaviour.
 - A unit spec, `src/test/unit/suiteImports.test.ts`, fails on an extension spec that imports a function reading the state `activate`
   keeps in a module other than `src/extension.ts`: VS Code runs the bundle, whose copy of that state the module's own file does not
   see (BACKLOG P2-152). No change to the extension's behaviour.
