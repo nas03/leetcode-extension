@@ -109,13 +109,22 @@ const loggedKey = (parts) => {
 /**
  * The key of the control "an unbound key is seen" on `platform`: one VS Code binds to nothing in an editor by default.
  * macOS: alt+l [executed, 1.148.0]. On Linux alt+l runs editor.action.toggleFindInSelection [executed 2026-11-30, CI on
- * ubuntu-latest, 1.148.0], so Windows and Linux press ctrl+shift+alt+x — chosen from the defaults, not yet measured on Linux
- * or Windows: no `primary` or `secondary` keybinding of VS Code 1.148.0's or 1.74.0's workbench (workbench.desktop.main.js,
- * any platform's override counted, its code 3638 nowhere in the file) and no `key`, `linux` or `win` of their built-in
- * extensions names it or starts a chord with it [read 2026-11-30, the macOS builds in .vscode-test, which carry every
- * platform's defaults]. A default that binds it fails the control as alt+l did on Linux (unboundSeen).
+ * ubuntu-latest, 1.148.0], so Linux presses ctrl+shift+alt+x — chosen from the defaults [read 2026-11-30, the macOS builds
+ * in .vscode-test, which carry every platform's defaults: no `primary` or `secondary` keybinding of VS Code 1.148.0's or
+ * 1.74.0's workbench (workbench.desktop.main.js, any platform's override counted) decodes to it, its code 3638 nowhere in
+ * the file, and no `key`, `linux` or `win` of their built-in extensions names it or starts a chord with it] and bound to
+ * nothing there [executed 2026-11-30, CI on ubuntu-latest, 1.148.0]. Windows presses alt+y, which has no Ctrl+Alt: on Windows
+ * that is AltGr on several keyboard layouts, and a key with it may type a character instead of reaching VS Code's keybinding
+ * service (INFRA-52). Chosen from the defaults the same way [read 2026-12-01]: no `primary`, `secondary` or `chord` value
+ * of those two workbenches holds its code — 567, Alt and KeyY —, neither registers a binding by scan code, and no built-in
+ * extension names it or starts a chord with it; the same reading finds alt+l and ctrl+d bound and ctrl+alt+j free, as CI
+ * measured them on Linux. [executed 2026-12-01, macOS, 1.74.0 and 1.148.0] alt+y is bound to nothing in a plain editor; on
+ * Windows nothing has pressed it (INFRA-61). Of the alt+<letter> keys that reading leaves free, the letters of the menu bar's
+ * titles — alt+e, alt+f, alt+g, alt+s, alt+v: Edit, File, Go, Selection, View — were passed over: on Windows a mnemonic may
+ * open its menu and take the focus from the editor for the check after [not measured]. A default that binds the key fails
+ * the control as alt+l did on Linux (unboundSeen).
  */
-const unboundKey = (platform) => (platform === 'darwin' ? ['alt', 'l'] : ['ctrl', 'shift', 'alt', 'x']);
+const unboundKey = (platform) => (platform === 'darwin' ? ['alt', 'l'] : platform === 'win32' ? ['alt', 'y'] : ['ctrl', 'shift', 'alt', 'x']);
 /** Whether what VS Code did with a key, as `resolve` reports it, is nothing: no command run, no chord started. */
 const unboundSeen = (key) => key.command === null && !key.chord;
 
