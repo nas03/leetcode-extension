@@ -1,6 +1,7 @@
 # CI for every push and pull request: the local gate (`npm run check`) plus the extension tests
 # inside a downloaded VS Code and the keybinding probe on that VS Code, on Node 22 and 24; in a job of its
-# own, the same tests again on the oldest VS Code the extension declares.
+# own, the same tests again on the oldest VS Code the extension declares; and in a third job, the keybinding
+# probe on Windows.
 # src/test/unit/ciWorkflow.test.ts parses this file, so it must stay valid YAML and only call npm scripts
 # that exist in package.json. It reads every workflow file for both, and for the timeout each job must declare.
 name: CI
@@ -112,3 +113,41 @@ jobs:
 
       - name: Extension tests on the floor
         run: xvfb-run -a npm run test:ext:floor
+
+  # The keybinding probe on Windows, in a job of its own (INFRA-61, a human's decision). The jobs above run on Ubuntu, so the
+  # probe reads the `key` half of each chord on Linux alone. Before this job, no run had pressed a key on Windows: neither
+  # `ctrl+alt+j`, the chords' first key there, nor the control `alt+y` (scripts/test/keybinding.test.js, `unboundKey`). The probe
+  # alone runs here: `npm run compile` builds `out/extension.js`, which the probe refuses to run without, and neither the gate nor
+  # the extension tests has run on Windows so far, so this job does not ask them to. No `xvfb-run`: it is Linux's, and this job
+  # has no virtual display.
+  windows:
+    name: Keybinding probe on Windows
+    runs-on: windows-latest
+    # One download of VS Code and two launches, as the probe takes in the matrix jobs; the limit of those jobs, which do more.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The Windows build under a key of its own, as the floor's: neither other job's `restore-keys` matches it, nor it theirs —
+      # a Windows build is of no use on Ubuntu, nor theirs on Windows. The key is new for every run, as theirs are.
+      - name: Cache the downloaded VS Code build
+        uses: actions/cache@v4
+        with:
+          path: .vscode-test
+          key: vscode-test-windows-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          restore-keys: |
+            vscode-test-windows-${{ hashFiles('package-lock.json') }}-
+
+      - run: npm run compile
+
+      # The matrix jobs' step, without Xvfb. A first key that VS Code binds here fails the job; the result of the first run is
+      # read by a human after a push, as the floor job's was (BACKLOG INFRA-9b).
+      - name: Keybinding probe
+        run: node scripts/test/keybinding.test.js

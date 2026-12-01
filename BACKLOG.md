@@ -4715,6 +4715,32 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
+**Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of
+`npm ci` in CLAUDE.md says of esbuild's postinstall "whether INFRA-32's decision covers it is P2-150, needs human" and of `@vscode/vsce-sign`'s "That the
+scripts are off is not what the tree does, and it is **not decided** (INFRA-37, needs human)". Both are `[x]` by a human's decision of 2026-11-30 — INFRA-37's:
+"let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence."; P2-150's: "esbuild's postinstall runs (it puts the
+platform binary in place; dev-only, not in the VSIX): INFRA-32/INFRA-37's "no `allowScripts` entry; the script runs" covers it. The pins already name it; closed." —
+and P2-150's Done when ends "and the `npm ci` row says so", which the row does not. CHANGELOG's `[Unreleased]` has the same age in one bullet: "two packages,
+`@vscode/vsce-sign` and `fsevents`" (the warning names three, esbuild since P2-1), "fails `npm run check` on an entry and on a third package with an install
+script" (the third has been named by `manifest.test.ts` since P2-1), and "The decision was to leave both scripts off, and that is open still (BACKLOG INFRA-37)".
+`autonomy` carries the row's clauses too [read 2026-12-01: `git grep -o -F` of each of "P2-150, needs human", "not decided" and "INFRA-37, needs human" on its
+CLAUDE.md: each of the three found]. README says nothing of the warning — the word "warn" is nowhere in it. A third place, written with the other two
+[INFRA-32's record: "the row, the spec's comment and the CHANGELOG bullet now quote "leave both scripts off" and say that the script's running is open (INFRA-37,
+needs human)"]: the comment of the spec "declares no allowScripts…" in `src/test/unit/manifest.test.ts` ends "The same decision says both scripts stay off. In the
+one install that was looked at, that npm had run the postinstall all the same — whether it is to run is open, and a human's to settle (INFRA-37): not this spec's
+to say." (found by the review of this item).
+**Done when:** the row's two clauses say the decisions — esbuild's postinstall runs, and so does `@vscode/vsce-sign`'s, both under "no `allowScripts` entry; the
+script runs" — and the row says "needs human" and "not decided" of neither; nothing else in the row changes: its sentence "Not looked at" stays, for none of the
+records of INFRA-32, INFRA-37, INFRA-1 and INFRA-9b holds any of its three [read 2026-12-01]. CHANGELOG's bullet names the three packages, the spec's third and the
+decisions, with no "open still", and stays under `[Unreleased]`. The spec's comment says the decision in place of "whether it is to run is open, and a human's to
+settle (INFRA-37)": a comment alone, its assertions untouched. No spec reads the row or the comment, and `readme.test.ts` reads CHANGELOG.md for command titles and
+setting names alone, so nothing is seen red: the evidence is the diff and the two records.
+**Notes:** INFRA-37's record asks three things "for the same sitting" as its decision — a CI run read for whether the npm of Node 22 on `ubuntu-latest` prints the
+warning, a line in README's Building block that says what to expect, and why npm marks `fsevents` `hasInstallScript` —; none is recorded as done — INFRA-32's record lists
+them under "Not verified". They are the integrator's to file or to close with a sentence. "Do not run
+`npm approve-scripts`" is INFRA-32's decision and stays.
+
 ### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
 **Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
 asked a few milliseconds after the focus last moved leaves it where it is. INFRA-43 showed that a list hidden by the window's loss of focus
@@ -4822,7 +4848,7 @@ as its shell is refused `.vscode-test` too. After the review, its change to the 
 Size: 121 raw lines — BACKLOG.md 78, the script 21, the spec 20, CLAUDE.md 2: `S` was the estimate.
 Follow-ups: INFRA-61 (needs human), INFRA-62.
 
-### [ ] INFRA-61 · The keybinding probe has never run on Windows: `alt+y`, `ctrl+d`, `ctrl+k` and `ctrl+alt+j` are unmeasured there `S`
+### [x] INFRA-61 · The keybinding probe has never run on Windows: `alt+y`, `ctrl+d`, `ctrl+k` and `ctrl+alt+j` are unmeasured there `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** no human Windows run. `.github/workflows/ci.yml` gets a job of its own on `windows-latest` (Node 22): `npm ci`, `npm run compile`, `node scripts/test/keybinding.test.js` (no xvfb), its `.vscode-test/` cached under a key of its own, a 30-minute timeout, needed by no other job; `ciWorkflow.test.ts` checks it. Done when the job is written and checked; its first result is read by the human after a push, as INFRA-9b's was.
 **Why:** The first branch of INFRA-52's Done when, left open when its second was built. CI runs the probe on Linux alone (INFRA-1). Since INFRA-52
 the control "an unbound key is seen" presses `alt+y` on Windows, chosen from the defaults [read 2026-12-01] and pressed on macOS alone; on Linux
@@ -4834,13 +4860,114 @@ should read `PASS  control: an unbound key is seen — alt+y is bound to nothing
 Selection To Next Find Match is still VS Code's own — ctrl+d runs editor.action.addSelectionToNextFindMatch`; a `FAIL` or an `Error:` line says
 what is to change, with INFRA-1's Notes on reading one. Should `alt+y` be bound there, INFRA-52's record lists what else is free and which letters
 to keep off: those of the menu bar's titles.
+**Done (the job — this commit, 2026-12-01; by the decision above, in place of the first branch of Done when):** `.github/workflows/ci.yml` has the job `windows`,
+"Keybinding probe on Windows": `windows-latest`, Node 22, `timeout-minutes: 30`, and no strategy, `needs`, `if` or `continue-on-error`. Its `run` steps are the decision's
+three and no others, in its order — `npm ci`, `npm run compile`, `node scripts/test/keybinding.test.js` —, the last without `xvfb-run`. The step "Cache the downloaded VS Code
+build" (`actions/cache@v4`) stands before the compile, as in the other jobs: `path: .vscode-test`, `key: vscode-test-windows-<hash of package-lock.json>-<run id>`, restored
+from `vscode-test-windows-<hash>-`, a prefix that is neither other job's. **The probe is not changed** [read 2026-12-01, `@vscode/test-electron` 3.1.0, `out/util.js` and
+`out/download.js`]: on Windows the library hands it `Code.exe` in `.vscode-test/vscode-win32-x64-archive-<version>/`, which the probe's `spawn` starts directly and whose
+folder name gives it its version; a zip there is buffered whole and extracted in memory (JSZip), so the archive the probe's deadline speaks of (`vscode-test-<n>.zip`) is
+staged on Windows no more than on Linux (a note under INFRA-38); and the control's key for Windows has been `alt+y` since INFRA-52.
+`src/test/unit/ciWorkflow.test.ts` holds the job in three specs of its own — the job and its three commands; its cache, its place and its key against both other jobs'; its
+limit —, and the two specs that read every job take it in as a third: a timeout under 360 minutes, and npm scripts that exist. The helper that reads a cache's restore prefix
+(`restorePrefix`) is the floor spec's own, moved up for both. [executed 2026-12-01, macOS arm64, `npx vitest run src/test/unit/ciWorkflow.test.ts`] **Red without the job** —
+the file does not load: `TypeError: Cannot read properties of undefined (reading 'steps')`, `Tests no tests`, as it does without `floor` — and **16 of 16 with it**.
+**Mutants**, each red in this file alone (1 failed | 15 passed, save where said) and undone before the next, the tree shown unchanged by `git diff --stat` after each chain:
+the job on `ubuntu-latest` ("expected 'ubuntu-latest' to be 'windows-latest'"); on Node 24 ("expected 24 to be 22"); with `needs: floor`, with `if: false` and with
+`continue-on-error: true` on the job, each "to not have property" its own; with a `strategy` matrix ("strategy"); with `continue-on-error: true` and with `if: false` on the
+probe step (each the step's); with `xvfb-run -a` before the command (2 failed: the list of commands, and "expected 3 to be less than -1", the cache's place); with `npm run
+check` added; with the probe before the compile; with `npm run compile:typo` (3 failed: both specs of the scripts that exist, and the list); with the cache step gone
+("expected -1 to be greater than -1"); with the key outside its own restore prefix ("expected false to be true"); with the cache step after the probe ("expected 5 to be less
+than 4"); with the floor job's key and restore prefix in its place ("expected true to be false"); with `timeout-minutes: 60` ("expected 60 to be 30") and with none (2 failed:
+the timeout of every job, and the 30 minutes); and, for the other half of the pairwise check — a key of this job's that starts with another job's restore prefix —, the floor's
+cache given the restore prefix `vscode-test-w` ("expected true to be false" here, the floor's own spec red with it too). **One mutant stayed green before the review, and wrongly**
+— the review's: with `needs: windows` on the matrix job, 16 of 16, for nothing held the decision's "needed by no other job" there; the floor's `needs` was read in the floor's
+spec alone. Red since, at the line that reads the matrix job's ("expected { …(6) } to not have property "needs""), green with it undone. **One mutant stayed green, and rightly:** this job's
+key and restore prefix written `vscode-test-floor-<hash>-…`, without the floor's `${{ runner.os }}`. By the reading of `restore-keys` that the floor spec's comment holds — it
+restores the newest entry whose key starts with it; not run here — it restores nothing of the floor's: no collision.
+**After the change:** `npm run check` exit 0 (36 files, 1696 tests); `npm run test:ext` green on 1.148.0 (225 passing, exit 0). Nothing changed in the extension: the
+CHANGELOG's CI bullet, README's CI paragraph and CLAUDE.md's CI row name the job.
+**Not verified: nothing of this ran on Windows** — there is none here, and the loop can neither push nor read a run (rule 1). What its first run can come to, [read] from this
+repository and from `@vscode/test-electron`; none of it was executed:
+- `npm ci` there installs the builds of another platform (`@esbuild/win32-x64` among them). INFRA-6's spec holds every entry of the lockfile to its hash; `npm ci` was not run
+  on Windows.
+- The download: a zip of 405,659,975 bytes for 1.148.0 [executed 2026-12-01: a HEAD of the address that
+  `update.code.visualstudio.com/latest/win32-x64-archive/stable` names, `VSCode-win32-x64-1.148.0.zip` on `vscode.download.prss.microsoft.com`], buffered whole before it is
+  extracted — the probe's ten minutes ask for 0.7 MB a second at the least — and never staged.
+- Long paths: the library extracts through Node's `fs`, and the cache action packs `.vscode-test` with a tar of the runner's. What either does past 260 characters was not
+  looked at.
+- The launch: `Code.exe` in whatever session the runner gives the job. The probe asks for its page to be brought to the front, and reads a window that is covered from the log
+  and the page's attributes (INFRA-25); whether a window opens there at all is not known here. **The layout of the archive** [executed 2026-12-01: its last 24 MB, a range
+  request; its central directory, 3,970 entries as its end record says]: `Code.exe` is at the root — 236,933,952 bytes uncompressed — and all else under `661626d0e7/`, the first
+  ten characters of the commit (`661626d0e72f97806550790a98fb87116c9db825`): `ffmpeg.dll`, `d3dcompiler_47.dll`, `icudtl.dat`, `locales/`, and the one
+  `resources/app/product.json`. It is the nested layout the library's comment speaks of (`out/util.js`, `insidersDownloadDirMetadata`), with an executable at the root all the
+  same; of `.exe` names, the listing holds four outside `resources/app/extensions` and above five path levels: `Code.exe`, `bin/code-tunnel.exe`,
+  `bin/copilot-shim/copilot.exe` and `tools/inno_updater.exe`. So the path the library hands the probe is there. Whether that executable starts the app from the folder beside
+  it — its libraries are not beside it — is not known here: a first run that fails at the launch is to be read with this first.
+- The end of an instance: the probe's `removeProfile` expects that on Windows helper processes outlive the main one. A profile that stays is named on stderr and changes no
+  exit status.
+- The keys: whether the Windows build binds `alt+y` or `ctrl+alt+j` by a default that the macOS builds' bundle does not carry (INFRA-52's record: the built-in extensions of a
+  Windows build were not compared with the macOS build's).
+- A slow start: the probe gives the extension 3 s to register (INFRA-29), and a `FAIL` on a control names no key of the chord (INFRA-1's Notes).
+**Needs human:** push, then read the job "Keybinding probe on Windows" of the first run and write its lines here, as INFRA-9b's were: the three controls — the unbound one should
+read `PASS  control: an unbound key is seen — alt+y is bound to nothing` —, every check that names `ctrl+alt+j`, and `with the extension: Add Selection To Next Find Match is
+still VS Code's own — ctrl+d runs editor.action.addSelectionToNextFindMatch`. A `FAIL` or an `Error:` line is read with INFRA-1's Notes, which say too what is to change.
+**Review (loop-reviewer): CHANGES_REQUIRED, two must-fix — both taken.** (1) The decision's "needed by no other job" was not held: with `needs: windows` on the matrix job the
+file stayed green (16 of 16 before its fix, red after: above). The spec reads the matrix job's `needs` since. (2) INFRA-63 cited CI run 46397000907 for three lines that
+INFRA-9b's record holds from run 46393184545: corrected, and its Done when no longer waits on a human for its first half (a should-fix). The other should-fix are taken:
+INFRA-64 says "three commands"; this record has its `Size` and `Follow-ups` lines; and its launch bullet names the layout of the archive, measured after the review — the
+reviewer inferred from the library's comment that a nested archive would end the run at `spawn … ENOENT`; the stable archive nests all but `Code.exe`, so the path is there,
+and whether that executable starts the app is what is left open. It agreed with closing the item `[x]`: the decision's Done when is the job, where INFRA-9b's was the reading.
+Of its three follow-ups, INFRA-65 and INFRA-66 are filed; the human's reading of the first run stays in the Needs human line above, for the integrator's standing list. The
+reviewer ran `npm run check` (green, 36 files, 1696 tests) and the spec (16 of 16), and read the library, the probe and the workflow; it is read-only, so its mutant was run
+here. After the review: `npm run check` exit 0 (36 files, 1696 tests); `npm run test:ext` green on 1.148.0 (225 passing, exit 0); `npx vsce ls` lists the six files that ship.
+Size: 230 raw lines — BACKLOG.md 99, `ciWorkflow.test.ts` 79, `ci.yml` 41, README 5, CHANGELOG 4, CLAUDE.md 2: `S` was the estimate.
+Follow-ups: INFRA-63, INFRA-65, INFRA-66; INFRA-64 (needs human).
 
-### [ ] INFRA-62 · CLAUDE.md says twice that the floor suite has not run on Linux; INFRA-9b's record has its result `S`
+### [x] INFRA-62 · CLAUDE.md says twice that the floor suite has not run on Linux; INFRA-9b's record has its result `S`
 **Why:** Found in INFRA-52, in the CI row's sentence it changed. The row of `.github/workflows/ci.yml` ends what it says of the job `floor` with
 "its Linux result is still to be read, INFRA-9b", and the row of `npm run test:ext:floor` says "on a Linux runner it has not run yet (INFRA-9b)".
 INFRA-9b's Done (2026-11-30, CI run 46397000907 on `autonomy` @ e165ef6) has it: the job "Extension tests on the floor" (`ubuntu-latest`, Node 22)
 green, `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing`.
 **Done when:** both clauses say that run's result, with its count and the run's id; nothing else in the two rows changes.
+**Done (this commit, 2026-12-01):** the two clauses say the result of INFRA-9b's record, and nothing else in the two rows changed [executed 2026-12-01: `git diff --word-diff=porcelain -- CLAUDE.md`, two hunks, `@@ -23 +23 @@` and `@@ -28 +28 @@`, the clauses' words alone]. The row of `npm run test:ext:floor` ends: "Its result so far: it passed on macOS arm64 [executed 2026-11-30], and in CI on `ubuntu-latest` (Node 22): run 46397000907, on `autonomy` @ e165ef6 (2026-11-30), printed `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing` (INFRA-9b) — the suite's count on that day, which grows with the suite (INFRA-9a)." Of the job `floor` the row of `.github/workflows/ci.yml` says: "its Linux result: green in CI run 46397000907 (`autonomy` @ e165ef6, 2026-11-30), `163 passing` on VS Code 1.74.0 — the suite's count on that day —, INFRA-9b)". Every fact is the first paragraph of INFRA-9b's record, its Done of 2026-11-30; that a count is its day's is INFRA-9a's record. The run's commit [read 2026-12-01]: `e165ef6` is "Merge branch 'autonomy-infra' into autonomy" of 2026-11-30, and its workflow has the two jobs of the matrix and `floor`, no `windows` — three jobs, as that paragraph counts them.
+**No third place says so** [executed 2026-12-01: `git grep -n -i -E "not run yet|still to be read|has not run|have not run|never run|unrecorded|not yet measured"` over CLAUDE.md, README.md, CHANGELOG.md, `src`, `.github` and `scripts`]: the two clauses alone of the floor suite; the CI row's "its result there is still to be read, INFRA-61" is the Windows job's. INFRA-9b's own line "**Still open:** the floor's Linux result and the new control key's" stands under the Done paragraph that closes both: the record of the commit that wrote it, left as it is. README's CI paragraph makes no claim on the floor's result.
+**Held by no spec:** nothing under `src/test` reads CLAUDE.md's rows — its specs name the file in comments, and `manifest.test.ts` holds `.vscodeignore` to naming it —, so the evidence is the diff and INFRA-9b's record. No CHANGELOG entry: CLAUDE.md is not shipped (`npx vsce ls`) and nothing a user sees changed. After the change: `npm run check` exit 0 (36 files, 1696 tests); `npm run test:ext` green on 1.148.0 (225 passing, exit 0).
+**Review (loop-reviewer): APPROVE; no must-fix; its one should-fix, taken:** the CI row's clause now names the commit the run was on, as the other row's does, so each row is complete alone. No follow-ups: it checked each fact against INFRA-9b's paragraph — nothing in the clauses comes from the other run that record names, 46393184545, the mistake INFRA-61's review found in INFRA-63 — and searched the same files for a third stale place, and found none.
+Size: 12 raw lines — BACKLOG.md 8, CLAUDE.md 4. Follow-ups: none of its own; INFRA-67 was filed from the same session after this commit, on a second look at the `npm ci` row.
+**For the integrator:** the infra lane's list in `scripts/lanes.conf` ends at INFRA-62. INFRA-63, INFRA-65, INFRA-66 and INFRA-67 are in this inbox and in no lane's list, so the lane's next Ready item by its list is INFRA-50 until a human adds them (the file is a guardrail, rule 7).
+
+### [ ] INFRA-63 · README's "Keyboard Shortcuts" still say the Windows/Linux chords, `Ctrl+D` there and `Ctrl+Alt+J` were not measured; CI measured them on Linux `S`
+**Why:** Found in INFRA-61, in the job it adds for Windows. README says "the Windows/Linux chords were not measured", of `Ctrl+D` "there this was not measured" and of
+`Ctrl+Alt+J` "that key has not been measured yet" (Keyboard Shortcuts). INFRA-9b's record has them from CI run 46393184545 on `ubuntu-latest` (read 2026-11-30): every
+probe line passed there but the control `alt+l`, among them `ctrl+alt+j` bound to nothing in the editor and in its four states, `ctrl+d` still Add Selection To Next Find
+Match with the extension, and `ctrl+alt+j ctrl+l runs leetcode.fetchProblem — the probe sees its QuickPick`; in run 46397000907 (2026-11-30) the probe passed whole, and that
+record quotes its control line and `all checks passed` alone.
+INFRA-1's record said README would get its update then; that item is `[x]`, and no open item names it. The gotcha of the chords in CLAUDE.md says "measured in VS Code 1.148.0
+on macOS only": the same. On Windows the keys are unmeasured until the job `windows` has run and a human has recorded its result (INFRA-61).
+**Done when:** README and CLAUDE.md say where each was measured — macOS by hand, Linux in those two CI runs — and say of Windows that nothing has measured it there until the
+job `windows` has run; INFRA-9b's record is the source of each line, and nothing is written as measured that no record holds. The Windows lines follow when a human has
+written that job's result into INFRA-61's record.
+
+### [ ] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided — needs human `S`
+**Why:** The job `windows` of INFRA-61 runs the keybinding probe alone on `windows-latest`: its decision names three commands, the probe's. `npm run check` and `npm run test:ext`
+have never run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone — although the extension writes files and folders (`src/problemFileDisk.ts`) and starts a
+debugger (`src/debugExamples.ts`) for users on Windows too, and three specs of what is named when a removal fails skip themselves on `win32`
+(`keybindingProbe.test.ts`, `vscodeDownload.test.ts`). Whether a Windows runner is to run them — in that job, or in a matrix of its own — is the human's: CI's time on Windows is the cost.
+**Done when:** a human has decided, and the workflow, its spec and the CI row say so; or this closes with the sentence that the gate and the suite stay off Windows.
+
+### [ ] INFRA-65 · No spec asks for `actions/checkout` first in any job: a job without it stays green and fails on GitHub at `npm ci` `S`
+**Why:** The review of INFRA-61. `src/test/unit/ciWorkflow.test.ts` reads each job's commands, cache and limit; that a job starts with `actions/checkout`, it asks of none —
+the step removed, `npm ci` finds no lockfile on GitHub alone, and every spec is green. The three jobs have the step already; one assertion in the describe that reads every
+job would hold all three, and a fourth.
+**Done when:** a spec fails for a job of any workflow file whose first step is not `actions/checkout`, seen red on the step removed from one job, and green with it back.
+
+### [ ] INFRA-66 · A job renamed in `ci.yml` makes `ciWorkflow.test.ts` a file that does not load: sixteen specs become "no tests" `S`
+**Why:** The review of INFRA-61. The spec reads `workflow.jobs.ci.steps`, `.floor.steps` and `.windows.steps` where the file loads, so a job renamed or removed ends the file
+before a test runs (`Tests no tests`): red, as INFRA-61's record shows without its job, but one error in place of each spec's own verdict, and what the others would have said
+is lost.
+**Done when:** the jobs are looked up in a spec of their own that fails by name when one is missing, and a spec that reads a missing job's steps is skipped with its reason —
+never passed —; seen red on a job renamed, the rest reported as skipped and not as passed.
 
 ### [ ] INFRA-50 · Four chords of P1-13a are pressed to their first key only `S`
 **Why:** The review of P1-13a. The probe's `SHOWN` names what three commands show; the chords of `leetcode.refreshProblemList`,
@@ -5021,6 +5148,8 @@ CLAUDE.md and README's "Automated Tests and CI" all say that the archive it stag
 **Done when:** the two messages and the documents say what is true where — an archive staged, and removed, where the library stages
 one (a zip); none where it streams —, and a spec states both: a staged zip is removed and a `.tar.gz` stages none, each seen red on its
 wording changed. Whether that is worth the words is a human's call too: closing this item with that sentence is an answer.
+**Note (read for INFRA-61, 2026-12-01):** on Windows the library stages none either: a zip is buffered whole and extracted in memory (`unzipVSCode` of `out/download.js`:
+`streamToBuffer`, JSZip). So the probe's message is wrong there in the same way, and its removal finds nothing there too.
 
 ### [ ] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
 **Why:** Review of INFRA-9a. `src/test/suite/index.ts` resolves when mocha reports 0 failures and never asks how many tests ran. A

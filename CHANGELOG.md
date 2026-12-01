@@ -148,8 +148,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Added continuous integration (`.github/workflows/ci.yml`): every push and pull request runs `npm ci`,
   `npm run check`, the extension tests and the keybinding probe (`node scripts/test/keybinding.test.js`) on Node 22 and 24,
   and in a job of its own, on Node 22, the extension tests again on the oldest VS Code the extension declares
-  (`npm run test:ext:floor`). A unit test checks the
-  workflow file, because GitHub Actions cannot be run locally.
+  (`npm run test:ext:floor`); a third job, on Node 22 and Windows, runs the keybinding probe again, without a virtual display. A
+  unit test checks the workflow file, because GitHub Actions cannot be run locally.
 - Added `src/leetcodeApi.ts`, the HTTP seam for LeetCode's GraphQL API: an injectable transport and a typed
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
