@@ -3776,6 +3776,16 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-205 · A `for await` put between the step and the edit waits, and the spec that reads the source does not see it `S`
+**Why:** From the review of P2-189, read there and not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) collects `await` expressions
+alone, and a `for await (… of …)` statement carries its `await` as a modifier of the statement, not as an expression of its own: put between
+`deps.beforeEdit?.()` and `target.edit(…)`, it waits for its iterator's first answer before the edit, and the reading answers that nothing is
+awaited. By the reviewer's reading the one place an async function yields with no `await` expression there: `await using` gives its object up at the
+end of the block, after the edit. Implausible in this seam — nothing there iterates —, and not closed in P2-189, which keeps to what was reviewed.
+**Done when:** a `for await` put between the two calls is counted by the reading — by its `await` modifier, where an expression's is —, a row of
+the spec's table says so, and a mutant of the reading that leaves it out turns that row red.
+**Notes:** free. `awaitsEvaluatedIn` and the shape of what it collects (an `await` expression has an operand; a `for await` statement is its own).
+
 ### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter — needs human `S`
 **Why:** From the review of P2-188, read there and not run. The second attempt applies the same rules to the document as it is then. In a file that
 holds the problem's comments and the user's solution, a keystroke that lands on a line above the docstring — Enter at the start of the first
@@ -4036,7 +4046,7 @@ failing in either; `npx vsce ls` the six files. README (Quick Start 6, Troublesh
 the message comes when the file changed at that moment), CLAUDE.md (Layout, Data flow, Gotchas). 305 raw lines over 6 files: 103 in
 `src/fetchAndInsert.ts`, about 25 of them the same lines two spaces further in, and 106 in the suite.
 
-### [ ] P2-189 · Nothing holds the seam to awaiting nothing between `beforeEdit` and its edit: a spec that reads the source `S`
+### [x] P2-189 · Nothing holds the seam to awaiting nothing between `beforeEdit` and its edit: a spec that reads the source `S`
 **Why:** From the review of P2-181, measured after it. Its two specs rest on no timing only while nothing awaits between the step and the edit: a
 wait put there is seen by them only once it is as long as VS Code's answer's way back (25 ms: the two specs red every time; one macrotask's hop, on
 1.74.0 and 1.148.0: green every time, the edit refused), so a hop put there later brings back a margin that no run shows — the hop against the
@@ -4046,6 +4056,32 @@ fails on an `await` between the call of `deps.beforeEdit` and the call of `targe
 **Notes:** since P2-188 the step and the edit are the body of a `for` loop of two attempts (`src/fetchAndInsert.ts`): the spec's reading descends
 into the loop, and the `await` that wraps `target.edit(...).then(...)` is none put between the two. With the specs of P2-188 a wait of 25 ms put
 there turns three red; one macrotask's hop put there was not measured with them (CLAUDE.md, Gotchas).
+**Done:** this commit — "between" is read as the two calls are evaluated, the loop's reading. `src/test/unit/fetchAndInsert.source.test.ts` parses
+`src/fetchAndInsert.ts` with the TypeScript compiler, as `readme.test.ts` does the sources, and fails on an `await` between the call of
+`deps.beforeEdit` and the call of `target.edit`: after the step was called and before the edit was. So the step awaited counts (`await
+deps.beforeEdit?.()` — the seam drops its result, and the edit follows in its turn), and so does an `await` among the edit's arguments, which is
+evaluated before the edit is called. Not between: the `await` the edit's call is wrapped in (the Notes' case); one that runs in a function of
+its own — the edit's callback, a function declared between —; one evaluated before the step was called, before it or among its arguments; and one
+after the edit. The reading descends into the loop. A source the reading cannot make is refused in a message and never read as "nothing
+awaited": one call of each, in one function, the step first — a reading of none would be green and say nothing. The reading is pinned on seams in
+little with the shape of the seam's loop, 16 rows (four of what it counts, seven of what it leaves, five of the sources it refuses), and read once
+on the file. [executed 2026-12-01] Mutants of the seam, the spec's test on the file red each and the others green: one macrotask's hop put there
+(`await new Promise<void>((resolve) => setImmediate(resolve))`, line 207 named); the step awaited (205); the step's call renamed ("calls
+deps.beforeEdit 0 times: this reading is of one call"). [1.148.0, one extension run under the first] The suite green there, 235 passing and 4
+pending, as on the clean tree — what the Notes left unmeasured: that run did not show the hop; the unit spec does. Mutants of the reading, one unit run
+each, red by the rows that pin the clause changed and by no other: without the exclusion of the edit's own await, 12 (all but the five
+refusals); without counting the step awaited, 1; the window ending at the edit's start and not its end, 1 (an argument of the edit); the walk
+descending into functions of their own, 2; the window starting at the step's start and not its end, 1 (an argument of the step); every function
+read as the file's flow, 5 (the four rows that count an await, and the refusal of two functions); without the order, 1; without the count of the
+step's calls, 2; without the count of the edit's, 1 (by a `TypeError`, where the count says why). Three rows were red when first run, their
+fixtures wrong: an `await` expression's text carries no semicolon. [executed 2026-12-01, a throwaway since removed] `ts.createSourceFile(file,
+text, ts.ScriptTarget.Latest)` sets no parent pointer unless its fourth argument is `true` (CLAUDE.md, Testing). Gate: `npm run check` 1769 unit
+tests; `npm run test:ext` 235 passing and 4 pending before the review's fixes, 236 passing and 3 pending on the tree as committed, none failing in
+either; `npx vsce ls` the six files. The floor was not run: the suite's change is a comment. No
+CHANGELOG entry: nothing a user sees changed. CLAUDE.md (Layout, Testing, Gotchas), and the JSDoc of `typedMeanwhile`
+(`src/test/suite/fetchAndInsert.test.ts`), which said that no spec holds it. From the review, read there and not run: a `for await` put between the
+two calls waits for its iterator and is not seen (P2-205, filed). Sized `S` when filed; the spec's 16 rows are most of its lines. 291 raw
+lines over 4 files.
 
 ### [ ] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
 **Why:** Found building P2-185, measured after it. Its decision has the file shown again take the focus when it is shown over the file of its
