@@ -7239,7 +7239,7 @@ Highest Salary, asked for in Python3 — which it does not offer —, answers it
 The comment of `topicNames` says so. `npm run check` exit 0; `npm run test:ext` exit 0. Mutant, run once: `topicNames` reversing the order
 turned the two rows of several topics red (and three older specs). Answered 2026-11-30; recorded 2026-12-01
 
-### [ ] P2-50 · A reader of a setting that a merge drops from the crawler's literal is missed by the gate `S`
+### [x] P2-50 · A reader of a setting that a merge drops from the crawler's literal is missed by the gate `S`
 **Why:** P1-10b's review. `src/test/unit/settings.test.ts` pins the one crawler `activate` makes by its whole literal
 (`new LeetCodeCrawler({ keepExamples, showHeader })`). Every new setting changes that line, so two lanes conflict on it at
 integration and a human resolves it by hand, in the spec too. A resolution that drops a reader in both places stays green and
@@ -7249,6 +7249,24 @@ function that returns a boolean — is missing by name from the `new LeetCodeCra
 `keepExamples` and `showHeader` both named. Shown red once by a mutation that drops one of the two, and the count is in its record.
 **Notes:** `listStore` is a store, not a reader: it is not one the spec asks for. After the integration of P1-10b's round the literal
 names three.
+**Done:** this commit — a describe at the end of `src/test/unit/settings.test.ts` reads `src/extension.ts` with the TypeScript compiler: every
+exported function with no parameters (a declaration or a `const` arrow) whose written return type names `boolean` or `number` is a reader
+(five today: `keepExamples`, `showHeader`, `makeRunnable`, `cacheTtlMinutes`, `requestTimeoutSeconds` — readers return numbers too since
+P1-8a, so the Done when's "a boolean" is widened), and each must be what a property of a `new LeetCodeCrawler({ … })` literal inside
+`activate` is given — the value, not the key, so `{ showHeader: keepExamples }` leaves `showHeader` out. An exported function with no
+parameters and no written return type fails the spec: it could not tell whether it reads a setting. `listStore`, `globalState` and
+`statusBarItem` are no readers. Seven fixture rows prove the reader. `npm run check` exit 0; `npm run test:ext` exit 0. Mutants, run once
+each: `showHeader` dropped from the literal and from the pinned line of the older spec alike — the merge this item fears — turned this
+spec red alone, 1 of 37 (`expected [ 'showHeader' ] to deeply equal []`); `showHeader: keepExamples` in both places, red alone (1 of 40);
+the key read instead of the value, two rows red; counting `boolean` readers alone, the number row red; `showHeader` unannotated and
+dropped, red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken (the value, not the key; arrows, unions and an unwritten
+type). Follow-up: P2-274 (2026-12-01)
+
+### [ ] P2-274 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
+**Why:** Review of P2-50. `src/test/unit/settings.test.ts` pins `new LeetCodeCrawler({ keepExamples, showHeader, … })` whole, so every new
+setting changes that line and two lanes conflict on it. Since P2-50 a reader dropped from the literal is red without the pin.
+**Done when:** the pin is loosened to what P2-50's spec does not state (one crawler; `listStore` given) or a human decides to keep it, and
+this item records which; `npm run check` exits 0.
 
 ### [x] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).
