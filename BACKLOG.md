@@ -5610,7 +5610,7 @@ human says the red alone is right, and this closes with that sentence.
 spec declared and not yet run is told from one that reads nothing only by running it, and a catch-all that runs it makes INFRA-71's mutant
 (2) green. Not in `scripts/lanes.conf` until the integrator lists it.
 
-### [ ] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
+### [x] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
 **Why:** The review of INFRA-72. `bytecodeByDefault` (`src/test/suite/runExamples.test.ts`) takes `PYTHONDONTWRITEBYTECODE` and
 `PYTHONPYCACHEPREFIX` out of the two runs; an interpreter that writes none with nothing set — an installation of its own, a `pyvenv.cfg`, a
 `sitecustomize` — is not reached by them, and there the two are green with the runner's line dropped. The unit spec of INFRA-72
@@ -5621,6 +5621,19 @@ does — one control for both, not two —; seen so under `PYTHONDONTWRITEBYTECO
 green; and green without the variable, on both versions.
 **Notes:** the file is the features lane's; which lane takes it is the integrator's. A suite spec cannot run before its own body, so the control is a
 function the two call first.
+**Done:** this commit — one control, `writesBytecodeWithNothingSet(folder)` in `src/test/suite/runExamples.test.ts`, which the two call
+first, before any `await`: a `bytecode_probe.py` beside the solution, imported by `python3 -c` with the two variables taken out of the
+control's own environment, as the unit spec's control does; where no `__pycache__` appears the spec skips itself. What the control wrote is
+removed, and a folder that holds a `__pycache__` already is refused. Runs [executed 2026-12-02, macOS arm64]: green on 1.148.0 (279 + 1, 3
+pending) and on 1.74.0 (280 + 1, 2 pending), both specs passing; under `PYTHONDONTWRITEBYTECODE=1` and nothing else, both green — the control
+takes the variable out itself; an interpreter that writes none with nothing set, simulated by a `sitecustomize.py` on `PYTHONPATH` that sets
+`sys.dont_write_bytecode` (an import wrote none by hand): both skipped (276 + 1, 6 pending); the control made `|| true` under the same
+simulation: both green — what the control is there to catch. **The loop's decision, to ratify:** the Done when's own mutant — the
+wrapper's removal a no-op, `PYTHONDONTWRITEBYTECODE=1` — turns both **red**, not skipped: since P2-303 a wrapper that took nothing out is red on
+the solution's printed line, and a control that read the environment the wrapper leaves would turn that red into a skip. So the control
+strips the two itself, and the item's "skipped, not green" is met by the simulated interpreter. `npm run check` exit 0 (2122). Review
+(loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
+recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
 ### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
@@ -7940,9 +7953,18 @@ commit, not an item to build: pass to the lane's next item and say so in the com
 and two lanes took this one in one evening. Before an iteration builds what a red baseline names, and again before its commit, `git log --oneline --all --grep "<the item's
 id>" -5` says whether another lane has committed it: one command, which this session ran only for an id it was about to take, and not for the item itself.
 
-### [ ] P2-303 · The two `runExamples` specs of INFRA-72 do not show that the bytecode variables were taken out of the run's environment `S`
+### [x] P2-303 · The two `runExamples` specs of INFRA-72 do not show that the bytecode variables were taken out of the run's environment `S`
 **Why:** Decided under P2-294. In `df07faa` each spec runs inside `bytecodeByDefault(body)`, which takes `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX` out of the extension host's environment; with the flag in the runner's script, no reading of the folder shows a variable that leaked, so a wrapper that took nothing out stays green. The parked version (`a639b21` on `wip/INFRA-72-features`) had the solution print what its Python saw of the two (`bytecode None None`) and asserted that line, with two mutants.
 **Done when:** the two specs assert what the solution's Python saw of the two variables, on `df07faa`'s wrapper; a mutant of the wrapper that takes nothing out turns them red (run once, written in the record); the gate is green on both versions. Then `wip/INFRA-72-features` may be deleted by a human.
+**Done:** this commit — on `df07faa`'s wrapper, as decided under P2-294: the solution of each of the two specs of
+`src/test/suite/runExamples.test.ts` prints, as it is imported, what its Python saw of the two (`printsWhatItSaw`, from `a639b21`), and each
+asserts `bytecode None None` among the solution's prints. Around `bytecodeByDefault` a new `withBytecodeVariablesSet` sets both in the
+extension host's environment (`1`, and a folder under the test's), so the wrapper has something to take out whatever the host was started
+with, asserts after it that the wrapper put both back, and restores what the host had. The spec of the time limit gives Python 3 s, not 1.5 s:
+its line needs Python started and the solution imported within the limit (the review). `npm run check` exit 0 (2122); `npm run test:ext`
+exit 0 (280 + 1, 2 pending); `npm run test:ext:floor` exit 0 (280 + 1, 2 pending, VS Code 1.74.0, before the 3 s). Mutant, run once on
+1.148.0: the wrapper's `delete` made a no-op turned both red, each on its printed line (`bytecode 1 <folder>/bytecode`, not `bytecode None
+None`). Review (loop-reviewer): APPROVE; should-fix taken (the 3 s). `wip/INFRA-72-features` may now be deleted by a human (2026-12-02)
 
 ### [x] P2-274 · A rejection of VS Code's own in `LeetCode: Show Hints` is shown as `Error: ` with a message of VS Code's, which no row of README's Troubleshooting names — the two link commands have one `S`
 **Why:** The Notes of P2-82, an item of their own now that P2-82 is done. `showHintsCommand` (`src/showHints.ts`) reports every rejection of `showHints` as `Error: <message>`. A failed request
@@ -8643,7 +8665,7 @@ default of the nine modules swapped (error ↔ information) turned the 18 first 
 the three last red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken: the three wrapper defaults covered, the record
 written here, CLAUDE.md's Gotcha says which descriptor was read. Follow-up: P2-270 (2026-12-01)
 
-### [ ] P2-271 · An empty problem file open with unsaved edits is filled under them `S`
+### [x] P2-271 · An empty problem file open with unsaved edits is filled under them `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** an empty problem file that is open in VS Code with unsaved edits is not filled: it is shown and reported as an existing file, nothing written to disk. The race between the check and the write stays as it is (the fill only appends); the message is not changed for it. A suite spec states the first.
 **Why:** Review of P2-33. `LeetCode: New Problem File` fills an empty file on disk (`fillEmptyFile`, `src/problemFileDisk.ts`); when that
 file is open in VS Code with unsaved edits, the disk changes under a dirty buffer: the editor shows the buffer, and a save meets VS Code's
@@ -8651,6 +8673,15 @@ file is open in VS Code with unsaved edits, the disk changes under a dirty buffe
 write, bytes written by someone else come first and the message still says "Filled the empty …".
 **Done when:** the suite measures what VS Code does with a dirty empty document whose file is filled, and a human decides the behaviour
 (e.g. treat a dirty open document as not empty and open it as it is); a spec states it; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — as decided: `newProblemFile` (`src/newFile.ts`) hands the seam a `whatIsAt` that answers `file` for an empty file
+open in VS Code with unsaved edits (`hasUnsavedEdits`: a dirty document of `textDocuments` whose URI is `Uri.file(path)`'s), so it is shown
+with its edits and reported as `… already exists: it was opened, not changed.`; nothing is fetched or written. Measured instead of a human's
+run: without the wrap the suite's new spec was red — LeetCode asked and the file filled under the edits. Two suite specs in
+`src/test/suite/newFile.test.ts`: the dirty empty file (disk still empty, the editor in front showing the edits, no request), and its
+control, open and clean, filled. The race stays: the look is made before the fetch, so edits typed while LeetCode answers are filled under;
+a document dirty and empty (typed, then deleted) is reported as existing. README's paragraph and Troubleshooting row say so. `npm run check`
+exit 0 (2109); `npm run test:ext` exit 0 (277 + 1, 2 pending). Review (loop-reviewer): APPROVE; should-fix taken (the control asserts the file
+shown). Follow-up: P2-331 (2026-12-02)
 
 ### [x] P2-270 · A message shown by a module's own call of `vscode.window` would escape the default-message specs `S`
 **Why:** Review of P2-37. `src/test/suite/defaultMessages.test.ts` catches a swapped default because each command module shows its
@@ -8668,13 +8699,22 @@ Mutants, each red once and reverted: `deps.showInformationMessage ??` dropped in
 (loop-reviewer): APPROVE, no must-fix; should-fix taken: the forms the reader missed (import by name, alias, destructuring, element access,
 spacing) and the default's name. Follow-up: P2-272 (2026-12-01)
 
-### [ ] P2-272 · No spec holds each message default to a spec of the suite that runs it `S`
+### [x] P2-272 · No spec holds each message default to a spec of the suite that runs it `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** hold each message default to a case: a unit spec reads every `deps.… ??` default of a message function in the sources and fails when `src/test/suite/defaultMessages.test.ts` names no case for its module and function.
 **Why:** Review of P2-270. The unit spec proves that every message of `vscode.window` is shown through a `deps.… ??` default; that the
 suite's `src/test/suite/defaultMessages.test.ts` runs each of those defaults is held by hand alone — a new default without a case there
 stays green. And other UI calls of `vscode.window` (`createQuickPick`, `showTextDocument`) are called outside any default by design.
 **Done when:** a unit spec counts the message defaults per module and holds the count to the cases of the suite's spec (or a human decides
 the hand-kept list is enough, and this item records it); `npm run check` exits 0.
+**Done:** this commit — as decided: each of the 21 cases of `src/test/suite/defaultMessages.test.ts` names the default it runs
+(`runs: '<module> <top-level function> <message function>'`), and `src/test/unit/defaultMessages.test.ts` reads the sources with the
+TypeScript compiler (`messageDefaults`: every `deps.<message function> ?? …`, named by the `function` or `const` that holds it) and the
+suite's file (`namedDefaults`): every default must be named by a case and every name be a default — 19 defaults today, two of them named
+twice —, and a default held by nothing with a name is refused. That a case runs the default it names stays the hand's (the review read
+all 21 against the sources). 11 fixture rows. `npm run check` exit 0 (2122); `npm run test:ext` exit 0 (276 + 1, 3 pending). Mutants, each
+red once and reverted: a case's `runs` renamed (the default it named is listed); a new `deps.showWarningMessage ??` default in
+`src/refreshList.ts` (listed). Review (loop-reviewer): APPROVE; should-fix taken (a `const` arrow named, `?` refused, quoted keys read).
+Two defaults of one message function in one function are one key, by design (2026-12-02)
 
 ### [ ] P2-38 · CLAUDE.md is past its own 200-line note `S`
 **Decision (human, 2026-11-30):** move the Gotchas section into a file of its own that CLAUDE.md points to; the 200-line note stays. Do not touch "Autonomy rules".
@@ -8697,11 +8737,18 @@ assertion changed; `index.ts` does not load the helper. `npm run check` exit 0 (
 once: `pick()` with no row selecting nothing turned 10 specs red, 4 of "LeetCode: Fetch Problem" and 6 of "LeetCode: New Problem File".
 Review (loop-reviewer): APPROVE, no must-fix. Follow-up: P2-273 (2026-12-01)
 
-### [ ] P2-273 · A third list of the test's own in the acceptance suite `S`
+### [x] P2-273 · A third list of the test's own in the acceptance suite `S`
 **Why:** Review of P2-44. `TypedList` (`src/test/suite/acceptance.test.ts`) implements `ProblemList` too, with a boolean `shown`, `matchOn*`
 false and an async `pick(text, label)` that waits for its rows; a change to `ProblemList` still breaks two classes.
 **Done when:** `TypedList` extends `FakeList` (`src/test/suite/fakeList.ts`) and keeps only what differs, its specs passing as they are; or a
 reason it cannot is recorded here; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `TypedList` (`src/test/suite/acceptance.test.ts`) extends `FakeList` and keeps one method, `typeAndPick(text,
+label)`: it waits for the list shown and listened to, types through `type`, waits for the row, presses Enter on it with `pick(row)` and
+closes the list with `escape()`. Renamed from `pick`, which `FakeList` has with another, synchronous signature; its two specs changed in
+that name alone. `FakeList`'s `typed` and `accepted` are `protected` for the wait. Its old `matchOn*` started at `false`, `FakeList`'s at
+`true`: `pickProblem` sets both to `false` itself. `npm run check` exit 0 (2122); `npm run test:ext` exit 0 (276 + 1, 3 pending). Mutant,
+run once: `FakeList.type` doing nothing turned 45 red, the acceptance specs of both list commands among them. Review (loop-reviewer):
+APPROVE; should-fix taken (the import's place, the comment on `matchOn*`) (2026-12-02)
 
 ### [x] P2-46 · No capture of the problem query's answer with `topicTags` `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `topicTags` is served: every one of twelve `question(titleSlug:)` answers is HTTP 200 with `topicTags` a list of `{ name }` — `live-*.json` in `src/test/unit/responses/`, byte for byte. The Premium-only `live-meeting-rooms.json` (252) answers `content: null`, `codeSnippets: null` and its topics (`Array`, `Sorting`, `Quicksort`), not `null`; the database `live-second-highest-salary.json` and the shell `live-word-frequency.json` carry theirs (`Database`, `Shell`). Left: a spec that uses them.
@@ -8749,19 +8796,47 @@ the key read instead of the value, two rows red; counting `boolean` readers alon
 dropped, red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken (the value, not the key; arrows, unions and an unwritten
 type). Follow-up: P2-276 (2026-12-01; filed as P2-274, which lane features had taken)
 
-### [ ] P2-275 · `waitingForItsList` leaves no trace of a retry it took `S`
+### [x] P2-275 · `waitingForItsList` leaves no trace of a retry it took `S`
 **Why:** P2-52's attempt. `waitingForItsList` (`src/test/suite/extension.test.ts`) starts a command again when the window lost the desktop's
 focus during an attempt; no run records whether it did, so green runs say nothing of the retry, and a sighting of the flake cannot be tied
 to a loss of focus.
 **Done when:** a retry taken is printed (with a marker a `grep -E` finds) or carried in the assertion message, a spec or a recorded run
 shows it once, and `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — both ways: each retry prints `[LIST-RETRY] <what>: attempt <n> returned while the window lost the desktop's
+focus; starting it again` (`grep -E "LIST-RETRY"` finds it in a run's output), and a spec that fails after a retry says `<what> (attempt
+<n>: <n-1> retried after the window lost the focus)`. The event of the window's state and the log are parameters, VS Code's and
+`console.log` by default, so that a suite of three specs in `src/test/suite/extension.test.ts` shows a retry on an event of its own: two
+retries, then the attempt that waits; three, and the counted message; none, and no line. The Node of VS Code 1.148.0 appends
+`\n\nfalse !== true` to a message given to `assert.strictEqual`, so the specs match the message's start. `npm run check` exit 0 (2122);
+`npm run test:ext` exit 0 (282 + 1); `npm run test:ext:floor` exit 0 (279 + 1, 3 pending, v16.14.2). Mutant, run once: the log call
+dropped turned the two retry specs red. Review (loop-reviewer): APPROVE; should-fix taken (the event disposed in `teardown`) (2026-12-02)
 
-### [ ] P2-276 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
+### [x] P2-276 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** loosen it: the spec holds each reader by the value passed (P2-50's spec), and the whole-line pin goes, so a new setting no longer conflicts.
 **Why:** Review of P2-50. `src/test/unit/settings.test.ts` pins `new LeetCodeCrawler({ keepExamples, showHeader, … })` whole, so every new
 setting changes that line and two lanes conflict on it. Since P2-50 a reader dropped from the literal is red without the pin.
 **Done when:** the pin is loosened to what P2-50's spec does not state (one crawler; `listStore` given) or a human decides to keep it, and
 this item records which; `npm run check` exits 0.
+**Done:** this commit — loosened, as the human's decision says: the spec of `leetcode.keepExamples` in `src/test/unit/settings.test.ts`
+no longer pins `new LeetCodeCrawler({ … })` whole; it holds one crawler (`new LeetCodeCrawler(` once in `src/extension.ts`) and `listStore`
+among the literal's properties, shorthand — that the store is `context.globalState` is the spec of the store's. Each reader is P2-50's
+spec's, by the value given. `npm run check` exit 0 (2109); `npm run test:ext` exit 0 (274 + 1, 3 pending). Mutants, each red once and
+reverted: `listStore: undefined` in the literal; a second `new LeetCodeCrawler({})` in `activate`. Review (loop-reviewer): CHANGES_REQUIRED
+for this record alone; should-fix not taken: the count reads the raw source, so a comment naming the call is red, not green (2026-12-02). Follow-up: P2-330
+
+### [ ] P2-330 · An aliased import of the crawler escapes the specs of its literal `S`
+**Why:** Review of P2-276. `src/test/unit/settings.test.ts` finds the crawler `activate` makes by the text `LeetCodeCrawler` — the one-crawler
+count by `new LeetCodeCrawler(`, P2-50's reader by `getText() === 'LeetCodeCrawler'`. `import { LeetCodeCrawler as Crawler }` and
+`new Crawler({ … })` would pass both with no reader given, and no crawler counted.
+**Done when:** the specs refuse an aliased import of `LeetCodeCrawler` in `src/extension.ts` (or follow the alias); a mutant with one is red;
+`npm run check` exits 0.
+
+### [ ] P2-331 · Another spelling of a dirty empty file's path is filled under its edits `S`
+**Why:** Review of P2-271. `hasUnsavedEdits` (`src/newFile.ts`) compares `Uri.file(path).toString()` exactly: a folder named through a
+symlink (`/var/…` against `/private/var/…`) or in another case on a case-insensitive disk does not match the open document, and the empty
+file is filled under its unsaved edits as before P2-271.
+**Done when:** the comparison follows the file's real path (`realpath`) or a human decides exact spelling is enough; a suite spec opens the
+document by one spelling and runs the command with the other; `npm run check` and `npm run test:ext` exit 0.
 
 ### [x] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).

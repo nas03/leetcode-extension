@@ -85,111 +85,113 @@ suite("the commands' default messages", () => {
         return vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: '' }));
     }
 
-    const cases: readonly { command: string; run: () => Promise<unknown>; expected: Shown[] }[] = [
+    // `runs` names the default of `deps` whose function shows the case's message — `<module under src/> <its top-level function> <the
+    // message function>` —, so that `src/test/unit/defaultMessages.test.ts` holds every default of the sources to a case here (BACKLOG P2-272)
+    const cases: readonly { command: string; runs: string; run: () => Promise<unknown>; expected: Shown[] }[] = [
         // LeetCode: Fetch Problem — its error default is its own, its information default the seam's (`fetchAndInsert`)
-        { command: 'LeetCode: Fetch Problem, with no editor', run: () => pickAndFetchProblem(neverAsked as PickCrawler), expected: [['error', noEditorMessage]] },
+        { command: 'LeetCode: Fetch Problem, with no editor', runs: 'pickProblem.ts pickAndFetchProblem showErrorMessage', run: () => pickAndFetchProblem(neverAsked as PickCrawler), expected: [['error', noEditorMessage]] },
         {
-            command: 'LeetCode: Fetch Problem, its seam inserting a problem',
+            command: 'LeetCode: Fetch Problem, its seam inserting a problem', runs: 'fetchAndInsert.ts fetchAndInsert showInformationMessage',
             run: async () => fetchAndInsert(await pythonEditor(), pick, { fetchProblem: async () => resolved, insertPositionSetting: () => 'top' }),
             expected: [['information', "Successfully fetched problem: Pascal's Triangle (Easy)"]],
         },
         {
-            command: 'LeetCode: Fetch Problem, its seam when LeetCode fails',
+            command: 'LeetCode: Fetch Problem, its seam when LeetCode fails', runs: 'fetchAndInsert.ts fetchAndInsert showErrorMessage',
             run: async () => fetchAndInsert(await pythonEditor(), pick, { fetchProblem: async () => { throw new Error('boom'); } }),
             expected: [['error', 'Error: boom']],
         },
         // LeetCode: Fetch Daily Problem — its error default is handed to the seam, its information default is the seam's
-        { command: 'LeetCode: Fetch Daily Problem, with no editor', run: () => fetchDailyProblem(neverAsked as never), expected: [['error', noEditorMessage]] },
+        { command: 'LeetCode: Fetch Daily Problem, with no editor', runs: 'daily.ts fetchDailyProblem showErrorMessage', run: () => fetchDailyProblem(neverAsked as never), expected: [['error', noEditorMessage]] },
         {
-            command: 'LeetCode: Fetch Daily Problem, inserting the problem',
+            command: 'LeetCode: Fetch Daily Problem, inserting the problem', runs: 'fetchAndInsert.ts fetchAndInsert showInformationMessage',
             run: async () => { await pythonEditor(); await fetchDailyProblem({ fetchDailyProblem: async () => resolved }, { languageSetting: () => 'auto', insertPositionSetting: () => 'top' }); },
             expected: [['information', "Successfully fetched problem: Pascal's Triangle (Easy)"]],
         },
         {
-            command: 'LeetCode: Fetch Daily Problem, when LeetCode fails',
+            command: 'LeetCode: Fetch Daily Problem, when LeetCode fails', runs: 'daily.ts fetchDailyProblem showErrorMessage',
             run: async () => { await pythonEditor(); await fetchDailyProblem({ fetchDailyProblem: async () => { throw new Error('boom'); } }, { languageSetting: () => 'auto' }); },
             expected: [['error', 'Error: boom']],
         },
         // LeetCode: New Problem File — the command's own error default before its list opens, then `newProblemFile`'s two
         {
-            command: 'LeetCode: New Problem File, with a setting that names no language',
+            command: 'LeetCode: New Problem File, with a setting that names no language', runs: 'newFile.ts pickAndNewProblemFile showErrorMessage',
             run: () => pickAndNewProblemFile(neverAsked as PickCrawler, { languageSetting: () => 'python' }),
             expected: [['error', unsupportedLanguageMessage('python')]],
         },
         {
-            command: 'LeetCode: New Problem File, with no folder',
+            command: 'LeetCode: New Problem File, with no folder', runs: 'newFile.ts newProblemFile showErrorMessage',
             run: () => newProblemFile(neverAsked as never, pick, { folder: () => undefined, languageSetting: () => 'auto' }),
             expected: [['error', noFolderMessage]],
         },
         {
-            command: 'LeetCode: New Problem File, making the file',
+            command: 'LeetCode: New Problem File, making the file', runs: 'newFile.ts newProblemFile showInformationMessage',
             run: () => newProblemFile({ fetchProblem: async () => resolved }, pick, { folder: () => root, languageSetting: () => 'auto' }),
             expected: [['information', "Created 118-pascals-triangle.py with Pascal's Triangle (Easy)."]],
         },
         // LeetCode: Refresh Problem List
         {
-            command: 'LeetCode: Refresh Problem List, refreshed',
+            command: 'LeetCode: Refresh Problem List, refreshed', runs: 'refreshList.ts refreshProblemList showInformationMessage',
             run: () => refreshProblemList({ refreshProblemList: async () => [] }),
             expected: [['information', 'Problem list refreshed: 0 problems.']],
         },
         {
-            command: 'LeetCode: Refresh Problem List, when LeetCode fails',
+            command: 'LeetCode: Refresh Problem List, when LeetCode fails', runs: 'refreshList.ts refreshProblemList showErrorMessage',
             run: () => refreshProblemList({ refreshProblemList: async () => { throw new Error('boom'); } }),
             expected: [['error', 'Error: boom']],
         },
         // LeetCode: Open Problem in Browser — it shows errors alone
         {
-            command: 'LeetCode: Open Problem in Browser, with no link',
+            command: 'LeetCode: Open Problem in Browser, with no link', runs: 'problemLink.ts openProblemInBrowser showErrorMessage',
             run: () => openProblemInBrowser({ lastFetchedProblem: () => undefined }),
             expected: [['error', noLinkMessage]],
         },
         // LeetCode: Copy Problem Link
         {
-            command: 'LeetCode: Copy Problem Link, with no link',
+            command: 'LeetCode: Copy Problem Link, with no link', runs: 'problemLink.ts copyProblemLink showErrorMessage',
             run: () => copyProblemLink({ lastFetchedProblem: () => undefined }),
             expected: [['error', noLinkMessage]],
         },
         {
-            command: 'LeetCode: Copy Problem Link, copied',
+            command: 'LeetCode: Copy Problem Link, copied', runs: 'problemLink.ts copyProblemLink showInformationMessage',
             run: () => copyProblemLink({ lastFetchedProblem: () => resolved }, { writeText: async () => undefined }),
             expected: [['information', `Problem link copied to the clipboard: ${resolved.url}`]],
         },
         // LeetCode: Show Hints
         {
-            command: 'LeetCode: Show Hints, with no problem',
+            command: 'LeetCode: Show Hints, with no problem', runs: 'showHints.ts showHints showErrorMessage',
             run: () => showHintsCommand({ lastFetchedProblem: () => undefined, fetchHints: async () => [] }),
             expected: [['error', noHintsProblemMessage]],
         },
         {
-            command: 'LeetCode: Show Hints, for a problem with none',
+            command: 'LeetCode: Show Hints, for a problem with none', runs: 'showHints.ts showHints showInformationMessage',
             run: () => showHintsCommand({ lastFetchedProblem: () => resolved, fetchHints: async () => [] }),
             expected: [['information', 'No hints to show: LeetCode lists none for the problem "pascals-triangle".']],
         },
         // LeetCode: Run Examples and LeetCode: Debug Examples — they show errors alone
         {
-            command: 'LeetCode: Run Examples, with no editor',
+            command: 'LeetCode: Run Examples, with no editor', runs: 'runExamples.ts runExamples showErrorMessage',
             run: () => runExamplesCommand(neverAsked as never),
             expected: [['error', 'Run Examples needs a Python file open in the editor: open the file of your solution and run it again.']],
         },
         {
-            command: 'LeetCode: Debug Examples, with no editor',
+            command: 'LeetCode: Debug Examples, with no editor', runs: 'debugExamples.ts debugExamples showErrorMessage',
             run: () => debugExamplesCommand(neverAsked as never),
             expected: [['error', 'Debug Examples needs a Python file open in the editor: open the file of your solution and run it again.']],
         },
         // The commands that wrap a function have a default of their own, for when the function rejects — as it does when its progress
         // indicator does. The two examples commands get that far with a saved Python file whose docstring names the problem
         {
-            command: 'LeetCode: Show Hints, when its progress indicator fails',
+            command: 'LeetCode: Show Hints, when its progress indicator fails', runs: 'showHints.ts showHintsCommand showErrorMessage',
             run: () => showHintsCommand({ lastFetchedProblem: () => resolved, fetchHints: async () => [] }, { withProgress: () => Promise.reject(new Error('boom')) }),
             expected: [['error', 'Error: boom']],
         },
         {
-            command: 'LeetCode: Run Examples, when its progress indicator fails',
+            command: 'LeetCode: Run Examples, when its progress indicator fails', runs: 'runExamples.ts runExamplesCommand showErrorMessage',
             run: async () => { await solutionFile(); await runExamplesCommand(neverAsked as never, { withProgress: () => Promise.reject(new Error('boom')) }); },
             expected: [['error', 'Error: boom']],
         },
         {
-            command: 'LeetCode: Debug Examples, when its progress indicator fails',
+            command: 'LeetCode: Debug Examples, when its progress indicator fails', runs: 'debugExamples.ts debugExamplesCommand showErrorMessage',
             run: async () => {
                 await solutionFile();
                 await debugExamplesCommand(neverAsked as never, { installed: () => true, withProgress: () => Promise.reject(new Error('boom')) });

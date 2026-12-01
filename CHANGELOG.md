@@ -476,6 +476,20 @@ The full list follows.
 - A suite spec holds the list of `LeetCode: New Problem File` to the favourites' rows of P2-122: a favourite is listed with the title
   and the difficulty the kept problem list holds for it, before anything is typed, as on the list of `LeetCode: Fetch Problem` (P2-291).
   No change to the extension's behaviour.
+- A unit spec no longer pins the whole line that makes the extension's one crawler: it holds that there is one and that it is
+  given the store of the problem list, and an older spec holds each reader of a setting to it. A new setting no longer changes
+  the spec. No change to the extension's behaviour.
+- A unit spec holds every default message function of a command to a case of the extension suite that runs it: a new
+  default without a case is red. No change to the extension's behaviour.
+- The acceptance pass of the extension suite drives the problem list through the suite's one list of its own, not a third
+  copy. No change to the extension's behaviour.
+- A spec of the extension suite that starts a command again when the window lost the desktop's focus now prints a
+  `[LIST-RETRY]` line for each retry and counts them in its failure. No change to the extension's behaviour.
+- The two specs of the extension suite that hold the folder of a solution after `LeetCode: Run Examples` now read what the
+  solution's Python saw of `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, set by the specs themselves: a run that still had
+  one is red. No change to the extension's behaviour.
+- The same two specs skip themselves where Python writes no bytecode even with nothing set — where the folder they read
+  would prove nothing —, as the unit spec of the runner does. No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
@@ -568,6 +582,9 @@ The full list follows.
 - A problem fetched before the computer's clock was put back is asked of LeetCode again, as the problem list is: until now it was
   served from memory for as long as the clock stood behind the time it was fetched at, on top of the minutes of
   `leetcode.cacheTtlMinutes`.
+- `LeetCode: New Problem File` no longer fills an empty problem file that is open with unsaved edits: it opens the file as it is
+  and says it exists, as for a file with content. Before, the problem was written to disk under the edits, and saving them met VS
+  Code's "file is newer" conflict.
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
   bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
   as README says.

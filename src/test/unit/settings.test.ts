@@ -16,13 +16,13 @@ import { AUTO, LANGUAGES } from '../../text/languages';
  * Of `leetcode.language` (BACKLOG P1-1d), what package.json contributes and where the README documents it. The crawler does not read
  * it: `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` do, when the command runs
  * (src/test/suite/pickProblem.test.ts, src/test/suite/daily.test.ts, src/test/suite/newFile.test.ts).
- * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec below states the one literal that
- * names every reader. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
+ * Of `leetcode.makeRunnable` (BACKLOG P1-5c) the same: the one crawler reads it — the spec of P2-50's, at the end of this file, holds
+ * every reader to the literal. What it does to a problem is in `src/test/unit/leetcodeCrawler.network.test.ts`; read from VS Code's
  * configuration, in `src/test/suite/extension.test.ts`.
  * Of the two commands that act on a problem's link (BACKLOG P1-10d), what the Command Palette runs: the contribution and
  * the registration. Of the command that shows a problem's hints (BACKLOG P1-10h) the same, and that it has no default shortcut.
  * Of `leetcode.cacheTtlMinutes` (BACKLOG P1-8a), what package.json contributes and where the README documents it; the one crawler
- * reads it, as the literal of the spec of `leetcode.keepExamples` states.
+ * reads it, as the spec of P2-50's holds.
  */
 
 interface Manifest {
@@ -58,12 +58,16 @@ describe('leetcode.keepExamples', () => {
   // commands then use the crawler they were registered with (`pickAndFetchProblem`, `fetchDailyProblem` — their specs
   // are in src/test/suite/). A crawler made without the reader would remove the examples whatever the setting says,
   // and a second one would have a cache of its own. So this reads the source: one crawler, with the reader, handed
-  // to every command
+  // to every command. Which readers the literal names is the spec of P2-50's (at the end of this file), by the value each property is
+  // given; this one holds what that one does not state — one crawler, given the store of the problem list as `listStore` — and no longer
+  // the literal's whole line, which every new setting changed and two lanes conflicted on (BACKLOG P2-276, a human's decision)
   it('is read by the one crawler activate makes for every command', () => {
     const source = read('src/extension.ts');
-    const crawlers = source.match(/new LeetCodeCrawler\([^)]*\)/g) ?? [];
+    const crawlers = source.match(/new LeetCodeCrawler\(/g) ?? [];
+    const literal = source.match(/new LeetCodeCrawler\(\{([^}]*)\}\)/)?.[1] ?? '';
 
-    expect(crawlers).toEqual(['new LeetCodeCrawler({ keepExamples, showHeader, makeRunnable, cacheTtlMinutes, requestTimeoutSeconds, listStore })']);
+    expect(crawlers).toHaveLength(1);
+    expect(literal.split(',').map((property) => property.trim())).toContain('listStore');
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
     expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
@@ -401,8 +405,8 @@ describe('the status-bar item', () => {
   });
 });
 
-// BACKLOG P2-50. The spec of `leetcode.keepExamples` pins the crawler's literal whole, so every new setting changes that line, two lanes
-// conflict on it, and a hand that resolves the conflict can drop a reader in the source and in the spec alike — green, and the setting
+// BACKLOG P2-50. The spec of `leetcode.keepExamples` pinned the crawler's literal whole (up to P2-276), so every new setting changed that line,
+// two lanes conflicted on it, and a hand that resolves the conflict can drop a reader in the source and in the spec alike — green, and the setting
 // then does nothing. This one is not written out: every reader of a setting that `src/extension.ts` exports — an exported function with no
 // parameters whose written return type is a `boolean` or a `number`, a declaration or a `const` arrow, read from the source with the
 // TypeScript compiler — must be what a property of the `new LeetCodeCrawler({ … })` literal of `activate` is given. An exported function

@@ -284,6 +284,48 @@ suite('newProblemFile', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
+    // BACKLOG P2-271, a human's decision: filled on disk, an empty file open with unsaved edits would change under the edits — a save then
+    // meets VS Code's "file is newer" conflict. So it is shown and reported as an existing file: nothing is fetched or written
+    test('an empty file open with unsaved edits is shown with them and reported as existing: nothing is fetched or written', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, name);
+        await writeFile(file, '');
+        const editor = await vscode.window.showTextDocument(vscode.Uri.file(file));
+        assert.ok(await editor.edit(edit => edit.insert(new vscode.Position(0, 0), solution)), 'the unsaved edit');
+        assert.ok(editor.document.isDirty, 'the premise: the document has unsaved edits');
+        // Another file in front, so that the command's showing it is what puts it there
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content: 'other' }));
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await newProblemFile(crawlerOn(requests), pick, inFolder(folder, shown));
+
+        assert.deepStrictEqual(requests, []);
+        assert.strictEqual(await readFile(file, 'utf8'), '');
+        assert.deepStrictEqual(showing(file), [solution]);
+        assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, file);
+        assert.deepStrictEqual(shown.information, [`${name} already exists: it was opened, not changed.`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // The control of the spec above: open, but with no unsaved edits, the empty file is filled as one that is closed (P2-33)
+    test('an empty file open with no unsaved edits is filled with the problem, and shown', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, name);
+        await writeFile(file, '');
+        await vscode.window.showTextDocument(vscode.Uri.file(file));
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await newProblemFile(crawlerOn(requests), pick, inFolder(folder, shown));
+
+        assert.strictEqual(requests.length, 1);
+        assert.strictEqual(await readFile(file, 'utf8'), content);
+        assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, file);
+        assert.deepStrictEqual(shown.information, [`Filled the empty ${name} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
     test('reports a folder at the path by a message that names it, and opens and asks for nothing', async () => {
         const folder = await emptyFolder();
         const file = path.join(folder, name);
