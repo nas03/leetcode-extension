@@ -6850,6 +6850,39 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [!] P2-294 · INFRA-72 is the infra lane's `df07faa` (2026-12-01, 23:32), not yet on `autonomy`: a tree that lacks it is red on the two `runExamples` specs where Python writes bytecode — that is no item to build again; the features lane's own version is parked on `wip/INFRA-72-features` — needs the integrator `S`
+**Why:** The session of the features lane that began on 2026-12-01 at 23:02 took INFRA-72 by the skill's step 1: its baseline's `npm run test:ext` was red on a
+clean tree on exactly the item's two specs (three runs: 260 to 262 passing, 2 to 4 pending, 2 failing), although `scripts/lanes.conf` lists the id for features. It
+built the item, ran its gate on both versions and its review, and was taking the review's one must-fix when the infra lane committed the item as `df07faa` on
+`autonomy-infra` (23:32), by the same step. The lane's tip was in step with `autonomy` when the session began; at its end it lacks 17 commits of it (`git log
+HEAD..autonomy`), and `df07faa` is not among them yet. Two implementations in the same seven files — the runner's script, the two suite specs, the unit spec of the
+script's text, README, CHANGELOG, CLAUDE.md, BACKLOG — would meet as conflicts at the integration, so the features lane's is not committed on `autonomy-features`: it
+is `a639b21` on `wip/INFRA-72-features`, on `b4171a1`, and its record is that commit's message.
+**How the two differ** [read from both diffs; neither was run against the other]: (1) The flag is the first statement of `load()` in `df07faa`, after the script's
+imports of the standard library and before `prelude()` — `sortedcontainers` with it — and the file; it stands right after `import sys` in the parked version, before
+every other import of the script. What `load()`'s placement leaves to Python is the bytecode of the standard library's imports, written beside them, and only where the
+cached file is missing or stale — inside the project only when the interpreter's own folders are, which is INFRA-75's question. The file's bytecode, that of
+`sortedcontainers` and that of a module beside the file which it imports are written by neither version. (2) The two suite specs: in `df07faa` each body runs inside
+`bytecodeByDefault(body)`, which takes the two variables out of the extension host's environment for the body and puts them back; in the parked version each spec sets
+both itself (`bytecodeTurnedOff`), starts Python through `startPythonWritingBytecode` and has the solution print, as it is imported, what its Python saw of the two
+(`bytecode None None`), asserting that line, the folder, and that both are back after the run. The review of the parked version made a must-fix of the first half of the
+Done when's clause — the two taken out of the environment of the run was held by no standing assertion, since with the flag in the script no reading of the folder shows
+a variable that leaked, and a helper that took nothing out stayed green —; taken, with two mutants. Whether the specs of `df07faa` stand that mutant was not run; read,
+they do not: its wrapper takes the variables out and nothing shows that it did, as in the first draft of the parked version. (3) In the suite neither reaches an
+interpreter that writes none with nothing set — INFRA-73, filed by `df07faa` —; the unit spec of each has a control and skips itself. A session's `PYTHONFLAGS=-B` has
+the same effect on the two specs of either version, as INFRA-73's causes do [read]. (4) `df07faa` adds its real `python3` to `pythonReads.test.ts`; the parked version's is a file
+of its own, with a row per variable for why each is taken out.
+**Done when:** `df07faa` is on `autonomy` and the lane has it, and the integrator has said which of two ways: the parked version's two specs are rebuilt on it — the
+printed line and the spec's own setting of the two variables, from `a639b21` —, filed as an item of its own and built once the files are no longer another lane's
+commit; or the branch `wip/INFRA-72-features` is deleted as superseded. This item closes with either way. It is in no lane's list until a human adds it.
+**Blocked:** two implementations of one item — unblocked when `df07faa` is on `autonomy` and a human has said which way. **Attempts:** 1, the features lane's; the
+infra lane's is `df07faa`.
+**For the next iteration of this lane:** until the lane has `df07faa`, its baseline is red on the two titles where Python writes bytecode. That is the tree's lacking a
+commit, not an item to build: pass to the lane's next item and say so in the commit body. `git log --oneline HEAD..autonomy-infra` names what the lane lacks of that lane.
+**Proposed for a human** — the skill is the loop's, and is not changed here: its step 1 makes "restore green" the item of every lane whose baseline is red on the same specs,
+and two lanes took this one in one evening. Before an iteration builds what a red baseline names, and again before its commit, `git log --oneline --all --grep "<the item's
+id>" -5` says whether another lane has committed it: one command, which this session ran only for an id it was about to take, and not for the item itself.
+
 ### [ ] P2-274 · A rejection of VS Code's own in `LeetCode: Show Hints` is shown as `Error: ` with a message of VS Code's, which no row of README's Troubleshooting names — the two link commands have one `S`
 **Why:** The Notes of P2-82, an item of their own now that P2-82 is done. `showHintsCommand` (`src/showHints.ts`) reports every rejection of `showHints` as `Error: <message>`. A failed request
 the function reports itself, with a message of LeetCode's that README names; should VS Code's own progress notification reject, or the making of the list throw, what is shown is VS Code's message.
