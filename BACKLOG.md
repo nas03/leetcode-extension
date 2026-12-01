@@ -8331,12 +8331,20 @@ the key read instead of the value, two rows red; counting `boolean` readers alon
 dropped, red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken (the value, not the key; arrows, unions and an unwritten
 type). Follow-up: P2-276 (2026-12-01; filed as P2-274, which lane features had taken)
 
-### [ ] P2-275 · `waitingForItsList` leaves no trace of a retry it took `S`
+### [x] P2-275 · `waitingForItsList` leaves no trace of a retry it took `S`
 **Why:** P2-52's attempt. `waitingForItsList` (`src/test/suite/extension.test.ts`) starts a command again when the window lost the desktop's
 focus during an attempt; no run records whether it did, so green runs say nothing of the retry, and a sighting of the flake cannot be tied
 to a loss of focus.
 **Done when:** a retry taken is printed (with a marker a `grep -E` finds) or carried in the assertion message, a spec or a recorded run
 shows it once, and `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — both ways: each retry prints `[LIST-RETRY] <what>: attempt <n> returned while the window lost the desktop's
+focus; starting it again` (`grep -E "LIST-RETRY"` finds it in a run's output), and a spec that fails after a retry says `<what> (attempt
+<n>: <n-1> retried after the window lost the focus)`. The event of the window's state and the log are parameters, VS Code's and
+`console.log` by default, so that a suite of three specs in `src/test/suite/extension.test.ts` shows a retry on an event of its own: two
+retries, then the attempt that waits; three, and the counted message; none, and no line. The Node of VS Code 1.148.0 appends
+`\n\nfalse !== true` to a message given to `assert.strictEqual`, so the specs match the message's start. `npm run check` exit 0 (2122);
+`npm run test:ext` exit 0 (282 + 1); `npm run test:ext:floor` exit 0 (279 + 1, 3 pending, v16.14.2). Mutant, run once: the log call
+dropped turned the two retry specs red. Review (loop-reviewer): APPROVE; should-fix taken (the event disposed in `teardown`) (2026-12-02)
 
 ### [x] P2-276 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** loosen it: the spec holds each reader by the value passed (P2-50's spec), and the whole-line pin goes, so a new setting no longer conflicts.

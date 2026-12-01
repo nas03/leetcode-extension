@@ -33,11 +33,20 @@ function settled(promise: PromiseLike<unknown>, ms: number): Promise<boolean> {
  * another window taking it, another VS Code starting —, and the command then returns at once: once in 25 runs of this suite, with the
  * window's loss of focus seen (BACKLOG INFRA-43) [executed 2026-11-30, VS Code 1.148.0]. So an attempt that returned while the window
  * lost the focus is started again, three attempts in all; an attempt that returned without such a loss fails the spec at once.
+ * Each retry is printed — a line that starts with `RETRY_MARKER`, which `grep -E "LIST-RETRY"` finds in a run's output — and a spec that
+ * fails after one says how many were taken (BACKLOG P2-275). `windowState` and `log` are VS Code's event and `console.log`, but for the
+ * spec of this function, which cannot make VS Code's window lose the focus.
  */
-async function waitingForItsList(start: () => Thenable<unknown>, what: string): Promise<{ run: Thenable<unknown> }> {
+const RETRY_MARKER = '[LIST-RETRY]';
+async function waitingForItsList(
+    start: () => Thenable<unknown>,
+    what: string,
+    windowState: vscode.Event<vscode.WindowState> = vscode.window.onDidChangeWindowState,
+    log: (line: string) => void = (line) => console.log(line),
+): Promise<{ run: Thenable<unknown> }> {
     for (let attempt = 1; ; attempt++) {
         let lostFocus = false;
-        const listener = vscode.window.onDidChangeWindowState((state) => {
+        const listener = windowState((state) => {
             lostFocus ||= !state.focused;
         });
         const run = start();
@@ -49,9 +58,10 @@ async function waitingForItsList(start: () => Thenable<unknown>, what: string): 
         }
         listener.dispose();
         if (waits || !lostFocus || attempt === 3) {
-            assert.strictEqual(waits, true, what);
+            assert.strictEqual(waits, true, attempt === 1 ? what : `${what} (attempt ${attempt}: ${attempt - 1} retried after the window lost the focus)`);
             return { run };
         }
+        log(`${RETRY_MARKER} ${what}: attempt ${attempt} returned while the window lost the desktop's focus; starting it again`);
     }
 }
 
@@ -571,5 +581,67 @@ suite('the setting leetcode.requestTimeoutSeconds', () => {
         await set(2);
         await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
         assert.deepStrictEqual(deadlines, [15000, 2000]);
+    });
+});
+
+// BACKLOG P2-275. A retry of `waitingForItsList` leaves a line a `grep -E` finds and, when the spec fails after it, its message says so.
+// VS Code's window cannot be made to lose the focus here, so the event of its state and the log are the spec's own
+suite('waitingForItsList', () => {
+    // The spec's own event of the window's state, disposed whatever the spec came to
+    let emitter: vscode.EventEmitter<vscode.WindowState>;
+    setup(() => {
+        emitter = new vscode.EventEmitter<vscode.WindowState>();
+    });
+    teardown(() => {
+        emitter.dispose();
+    });
+
+    /** A start whose first `returning` attempts return at once, the window losing the focus as each does; the next waits. */
+    function startsOn(returning: number): { start: () => Thenable<unknown>; started: Thenable<unknown>[] } {
+        const started: Thenable<unknown>[] = [];
+        const start = (): Thenable<unknown> => {
+            const run = started.length < returning ? Promise.resolve() : new Promise<never>(() => undefined);
+            started.push(run);
+            if (started.length <= returning) {
+                setTimeout(() => emitter.fire({ focused: false } as vscode.WindowState), 0);
+            }
+            return run;
+        };
+        return { start, started };
+    }
+
+    test('prints a line with its marker for each retry, and resolves with the attempt that waits', async () => {
+        const lines: string[] = [];
+        const { start, started } = startsOn(2);
+
+        const { run } = await waitingForItsList(start, 'the list', emitter.event, (line) => lines.push(line));
+
+        assert.strictEqual(started.length, 3);
+        assert.strictEqual(run, started[2]);
+        assert.deepStrictEqual(lines, [
+            "[LIST-RETRY] the list: attempt 1 returned while the window lost the desktop's focus; starting it again",
+            "[LIST-RETRY] the list: attempt 2 returned while the window lost the desktop's focus; starting it again",
+        ]);
+    });
+
+    test('fails after the third attempt with a message that counts the retries', async () => {
+        const lines: string[] = [];
+        const { start } = startsOn(3);
+
+        await assert.rejects(waitingForItsList(start, 'the list', emitter.event, (line) => lines.push(line)), (error: Error) => {
+            assert.match(error.message, /^the list \(attempt 3: 2 retried after the window lost the focus\)(\n|$)/);
+            return true;
+        });
+        assert.strictEqual(lines.length, 2);
+    });
+
+    test('takes no retry and prints nothing when an attempt returns with the window keeping the focus', async () => {
+        const lines: string[] = [];
+
+        await assert.rejects(waitingForItsList(() => Promise.resolve(), 'the list', emitter.event, (line) => lines.push(line)), (error: Error) => {
+            assert.match(error.message, /^the list(\n|$)/);
+            return true;
+        });
+        assert.deepStrictEqual(lines, []);
     });
 });
