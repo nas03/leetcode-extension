@@ -4817,19 +4817,32 @@ legacy names, and `src/test/unit/text/html.test.ts` pins the reference as writte
 No captured answer under `src/test/unit/responses/` has one.
 **Done when:** a human decides whether `htmlToText` follows a browser here, and that row states the decision.
 
+### [ ] P2-254 · The inline tag steps of `htmlToText` know the lowercase tags alone, and a self-closing block tag after `<li>` `S`
+**Why:** The review of P2-251 [read]. (1) The steps for `<code>`, `<sup>`, `<sub>`, `<strong>`, `<b>`, `<em>` and `<i>` in
+`src/text/html.ts` have no `i` flag: `<CODE>x</CODE>` loses its quotes and `<SUP>2</SUP>` its `^`, while the paragraph, line-break,
+list, table, image and block-level steps take any case (`<PRE>` is P2-250). (2) `BLOCK_TAG` takes `<div/>`, the list-item step of
+P2-251 does not, so `<li><div/>one</li>` keeps its marker on a line of its own. No captured answer has either.
+**Done when:** the inline steps take any case and the list-item step a self-closing tag, and a row in
+`src/test/unit/text/html.test.ts` states each.
+
 ### [ ] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
 **Why:** The review of P2-16. `NAMED_ENTITIES` in `src/text/html.ts` holds HTML 4.01's names (with `apos` and, since P2-16, six
 uppercase legacy ones); WHATWG's table has about 2,200. `&parallel;`, `&lE;` or `&NotEqual;` stay as written where a browser shows a
 character. No captured answer under `src/test/unit/responses/` has one; which names LeetCode writes is not known.
 **Done when:** the HTML5 names LeetCode is seen to use — or the whole table, as a human decides — are decoded, and a row states it.
 
-### [ ] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
+### [x] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
 **Why:** The review of P2-19 [read]. (1) P2-19 keeps a paragraph that is the whole content of a list item on its marker's line,
 `<p>` alone: `<li><div>text</div></li>` and `<li><h3>…</h3></li>` still give a line holding only the marker, then the text. (2) The
 steps for `<p>`, `</p>` and `<br>` in `htmlToText` know the lowercase tags alone, while the list, table, image and block-level steps
 take every case: `<P>a</P><P>b</P>` gives `ab`. Both predate P2-19. No captured answer under `src/test/unit/responses/` has either.
 **Done when:** a division or heading that is the whole content of a list item stays on the marker's line, `<P>`, `</P>` and `<BR>`
 end a line as their lowercase forms do, and a row in `src/test/unit/text/html.test.ts` states each.
+**Done:** this commit — the list-item step of P2-19 drops a run of opening `<p>`, `<div>`, `<blockquote>` and `<h1>`–`<h6>` tags
+right after an `<li…>` (not `<hr>`: a rule is no content, pinned as a KNOWN QUIRK row with the marker alone on its line), and the
+`<p>`, `</p>` and `<br>` steps take any case. Rows in "block-level tags" and the describe "paragraphs and line breaks in any case"
+of `src/test/unit/text/html.test.ts`, red on the old code; 11 mutants red. Review: APPROVE; its should-fix (a comment that said every
+step took any case; the KNOWN QUIRK tag) taken; its follow-ups are P2-254 (2026-12-01).
 
 ### [ ] P2-21 · What the removal of the examples cannot tell apart `S`
 **Why:** Review of P0-8a, which knows the heading of a section by its form (up to five words and a colon; in HTML

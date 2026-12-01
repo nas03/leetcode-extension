@@ -562,6 +562,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   its semicolon is decoded when it is one of the legacy names a browser decodes so (`&amp`, `&nbsp`, `&copy2024`) — in the address
   of an image only as a whole name and not before `=`, so `?a=1&copy=2` stays as written —, and `&AMP;`, `&LT;`, `&GT;`, `&QUOT;`,
   `&COPY;` and `&REG;` are decoded too.
+- A list item whose content is a division, a block quote or a heading keeps it on the line of its bullet or number, as one whose
+  content is a paragraph already did; before, the bullet stood alone on a line above it. Paragraph and line-break tags written in
+  uppercase (`<P>`, `</P>`, `<BR>`) end a line as their lowercase forms do: `<P>a</P><P>b</P>` came out as `ab`.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

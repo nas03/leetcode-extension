@@ -358,6 +358,37 @@ describe('htmlToText: block-level tags', () => {
   it('keeps only the first of two paragraphs of a list item on the line of its marker', () => {
     expect(htmlToText('<ul><li><p>one</p><p>two</p></li></ul>')).toBe('• one\n\ntwo');
   });
+
+  // P2-251: a division, a block quote or a heading as the content of a list item stays on its marker's line too
+  it.each([
+    ['a division', '<ul><li><div>one</div></li><li><div class="x">two</div></li></ul>', '• one\n\n• two'],
+    ['a block quote', '<ol><li><blockquote>one</blockquote></li></ol>', '1. one'],
+    ['a heading', '<ul><li>\n\t<h3>one</h3>\n</li></ul>', '• one'],
+    ['each heading level', '<ul><li><h1>a</h1></li><li><h6>b</h6></li></ul>', '• a\n\n• b'],
+    ['a run of nested divisions', '<ul><li><div><div>one</div></div></li></ul>', '• one'],
+    ['a division in uppercase', '<UL><LI><DIV>one</DIV></LI></UL>', '• one'],
+  ])('keeps %s that is the whole content of a list item on the line of its marker', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // KNOWN QUIRK (pinned, not endorsed): the marker stays alone on its line, with its trailing space, as before P2-251; the
+  // row pins that a rule is not taken for the content of the item
+  it('does not take a rule after a list item for its content', () => {
+    expect(htmlToText('<ul><li><hr>one</li></ul>')).toBe('• \none');
+  });
+});
+
+// P2-251: the paragraph and line-break tags in uppercase, as their lowercase forms
+describe('htmlToText: paragraphs and line breaks in any case', () => {
+  it.each([
+    ['<P> and </P>', '<P>a</P><P>b</P>', 'a\n\nb'],
+    ['<P> with attributes', 'x<P CLASS="c">a</P>', 'x\na'],
+    ['</P> alone', 'a</P>b', 'a\nb'],
+    ['<BR>', 'a<BR>b', 'a\nb'],
+    ['<BR/> and <Br />', 'a<BR/>b<Br />c', 'a\nb\nc'],
+  ])('ends a line at %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
 });
 
 // P2-20. Before it each pattern below took any tag whose name starts with its own (`<p[^>]*>` took `<picture>`)

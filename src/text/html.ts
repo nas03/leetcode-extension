@@ -283,12 +283,13 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     // Handle subscript
     .replace(/<sub(?:\s[^>]*)?>(.*?)<\/sub>/g, '_$1')
     // A paragraph that is the whole content of a list item stays on the line of its marker: no line break between the two
-    // (P2-19)
-    .replace(/(<li(?:\s[^>]*)?>)\s*<p(?:\s[^>]*)?>/gi, '$1')
+    // (P2-19); so does a division, a block quote or a heading, and a run of them (P2-251). This step and the paragraph and
+    // line-break steps take their tags in any case (P2-251); the inline steps after them know the lowercase tags alone (P2-254)
+    .replace(/(<li(?:\s[^>]*)?>)(?:\s*<(?:p|div|blockquote|h[1-6])(?:\s[^>]*)?>)+/gi, '$1')
     // Paragraphs to newlines
-    .replace(/<p(?:\s[^>]*)?>/g, '\n')
-    .replace(/<\/p>/g, '\n')
-    .replace(/<br\s*\/?>/g, '\n')
+    .replace(/<p(?:\s[^>]*)?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
     // The other block-level tags end the line before and after them; a run of them, whitespace alone between, is one line
     // break, as a browser shows `<div>a</div><div>b</div>` on two lines (P2-19)
     .replace(new RegExp(`${BLOCK_TAG}(?:\\s*${BLOCK_TAG})*`, 'gi'), '\n')
