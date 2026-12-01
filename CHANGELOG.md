@@ -20,8 +20,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   expected —, the count, and what the solution printed, to the Output channel `LeetCode: Run Examples`. The problem is the one
   named in the file's `URL:` line, and no other. Linked lists and trees are built from LeetCode's lists and turned
   back into them; a float is compared within 1e-5; LeetCode's usual names (`List`, `deque`, `Counter`, `heappush`, `inf`,
-  `lru_cache`…) need no import. Python alone: the interpreter of `python.defaultInterpreterPath`, else `python3`, stopped
-  after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is
+  `lru_cache`…) need no import — `SortedList`, `SortedDict` and `SortedSet` (the package `sortedcontainers`) too when the interpreter has
+  it; when it does not, the line of the `NameError` for one of them ends with `pip install sortedcontainers`. `bisect` is the module: write
+  `bisect.bisect_left(…)` or `bisect_left(…)`, not a bare `bisect(…)`. Python alone: the interpreter of `python.defaultInterpreterPath`, else
+  `python3`, stopped after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is
   written into your project. The examples of a design problem (`LRUCache`, `MinStack`: a class the examples make and call)
   are run too: each example makes a new instance by its first call and calls the rest of its methods in order; a failure
   names the call. So are the examples of a problem whose method returns nothing and changes an argument in place (`void`, as

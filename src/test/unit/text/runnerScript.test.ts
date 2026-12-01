@@ -9,7 +9,8 @@ import rotateArray from '../responses/live-examples-rotate-array.json';
 import twoSum from '../responses/live-examples-two-sum.json';
 
 // BACKLOG P1-11d: the script of the runner of "LeetCode: Run Examples". Its Python is pinned by its text: the unit specs of the script run no Python (P1-11e's
-// suite starts a real one, and P2-87's pythonReads.test.ts has one read its texts and run it). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query)
+// suite starts a real one, P2-87's pythonReads.test.ts has one read its texts and run it, and P2-111's runnerPrelude.test.ts has one run it on what its prelude
+// gives). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query)
 // — and on 2026-12-01 for a method that returns nothing (P2-182) —, their test cases line by line as the crawler hands them over (P2-95).
 
 /** The examples `exampleCases` reads from a captured answer to `fetchExamples`' query, which must be runnable. */
@@ -33,6 +34,14 @@ function block(text: string, first: string, last: string): string {
 }
 
 const twoSumScript = runnerScript(captured(twoSum), '/home/ada/leetcode/1.two-sum.py');
+
+/** The `count` lines of the Two Sum script above its line `line`: the comment of what the line names. */
+function linesBefore(line: string, count: number): string[] {
+  const lines = twoSumScript.split('\n');
+  const at = lines.indexOf(line);
+  expect(at, line).toBeGreaterThanOrEqual(count);
+  return lines.slice(at - count, at);
+}
 /** The script of a design problem as captured (BACKLOG P2-88). */
 const lruScript = runnerScript(captured(lruCache), '/s.py');
 
@@ -123,7 +132,7 @@ describe('runnerScript', () => {
 
   it("puts LeetCode's prelude in the file's namespace: typing's names, then collections', heapq's, bisect's, math's, itertools' and functools' but a builtin's, the modules, the node classes (P2-99)", () => {
     expect(twoSumScript.split('\n').slice(12, 15)).toEqual(['import builtins', 'import importlib', 'import importlib.machinery']);
-    expect(block(twoSumScript, 'PRELUDE_NAMES = ("collections", "heapq", "bisect", "math", "itertools", "functools")', '    return names')).toBe([
+    expect(block(twoSumScript, 'PRELUDE_NAMES = ("collections", "heapq", "bisect", "math", "itertools", "functools")', '    names.update({name: importlib.import_module(name) for name in PRELUDE_MODULES})')).toBe([
       'PRELUDE_NAMES = ("collections", "heapq", "bisect", "math", "itertools", "functools")',
       'PRELUDE_MODULES = PRELUDE_NAMES + ("operator", "string", "re", "random", "copy")',
       '',
@@ -137,8 +146,48 @@ describe('runnerScript', () => {
       "        # A builtin stays the builtin: math's pow would take pow(a, b, mod) away",
       '        names.update({name: getattr(module, name) for name in public if not hasattr(builtins, name)})',
       '    names.update({name: importlib.import_module(name) for name in PRELUDE_MODULES})',
+    ].join('\n'));
+  });
+
+  // BACKLOG P2-111, a human's decision: the prelude stays the remembered one until its source is read, and the names of sortedcontainers are put in behind a guard.
+  // What the script does with them is run by a real python3 in runnerPrelude.test.ts; here its lines
+  it("says of the prelude that it is LeetCode's as remembered, not as captured, and names LeetCode's help page on its language environments as the source to check", () => {
+    expect(linesBefore('PRELUDE_NAMES = ("collections", "heapq", "bisect", "math", "itertools", "functools")', 3)).toEqual([
+      "# LeetCode's prelude, as remembered and not as captured: a Python 3 solution runs there with much of the standard library imported already, so a solution",
+      "# copied from LeetCode uses deque, Counter, heappush, bisect_left, inf, lru_cache or accumulate without an import (BACKLOG P2-99). The source to check it",
+      "# against is LeetCode's help page on its language environments (BACKLOG P2-111)",
+    ]);
+  });
+
+  it("gives the names of the package sortedcontainers when it can be imported, and nothing when it cannot: the guard's two branches", () => {
+    expect(linesBefore('SORTEDCONTAINERS = ("SortedList", "SortedDict", "SortedSet")', 2)).toEqual([
+      "# The names of the package sortedcontainers, third-party: LeetCode's Python is remembered to give them to a solution too. The prelude gives them when the",
+      '# package can be imported by the interpreter that runs the examples, and not when it cannot: a NameError for one of them then says what to install (last_line)',
+    ]);
+    expect(block(twoSumScript, '    names.update({name: importlib.import_module(name) for name in PRELUDE_MODULES})', '    return names')).toBe([
+      '    names.update({name: importlib.import_module(name) for name in PRELUDE_MODULES})',
+      '    try:',
+      '        package = importlib.import_module("sortedcontainers")',
+      '    except ImportError:',
+      '        # It cannot be imported: nothing is given',
+      '        pass',
+      '    else:',
+      '        names.update({name: getattr(package, name) for name in SORTEDCONTAINERS})',
       '    names.update(ListNode=ListNode, TreeNode=TreeNode)',
       '    return names',
+    ].join('\n'));
+    // The names the package is asked for, each: a solution copied from LeetCode uses them without an import
+    expect(twoSumScript).toContain('SORTEDCONTAINERS = ("SortedList", "SortedDict", "SortedSet")\n');
+  });
+
+  it('ends the line of a NameError for one of those names with what to install: the last line of the traceback, then pip install sortedcontainers', () => {
+    expect(block(twoSumScript, 'def last_line(error):', '    return line')).toBe([
+      'def last_line(error):',
+      '    line = traceback.format_exception_only(type(error), error)[-1].strip()',
+      '    # A name of the package that the file uses, where the package cannot be imported. With it importable the prelude gives the name, and no such NameError arises',
+      '    if isinstance(error, NameError) and any(f"name \'{name}\' is not defined" in str(error) for name in SORTEDCONTAINERS):',
+      '        line += ". The package sortedcontainers cannot be imported by this interpreter: pip install sortedcontainers"',
+      '    return line',
     ].join('\n'));
   });
 
@@ -250,8 +299,9 @@ describe('runnerScript', () => {
       '    report(f"{passed}/{len(EXAMPLES)} examples passed")',
       '    return passed == len(EXAMPLES)',
     ].join('\n'));
-    // The last line of a traceback: the exception's type and message (`ZeroDivisionError: division by zero`)
-    expect(twoSumScript).toContain('def last_line(error):\n    return traceback.format_exception_only(type(error), error)[-1].strip()\n');
+    // The last line of a traceback: the exception's type and message (`ZeroDivisionError: division by zero`). What else `last_line` ends a line with is a spec
+    // of its own (P2-111)
+    expect(twoSumScript).toContain('def last_line(error):\n    line = traceback.format_exception_only(type(error), error)[-1].strip()\n');
   });
 
   // BACKLOG P2-182: a method that returns nothing changes an argument in place — the runner calls it, then compares that argument after the call with the output

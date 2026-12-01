@@ -265,6 +265,10 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   `bisect`, `math` (`inf`, `gcd`, `sqrt`…), `itertools` and `functools` (`lru_cache`, `reduce`…), but never in the place of a
   builtin (`pow` stays Python's); the modules `collections`, `heapq`, `bisect`, `math`, `itertools`, `functools`, `operator`,
   `string`, `re`, `random` and `copy`; `ListNode` and `TreeNode`. Your file's own imports and definitions take their place.
+  `bisect` is the module: write `bisect.bisect_left(a, x)` or a bare `bisect_left(a, x)`; a bare `bisect(a, x)` is not
+  supported, as it calls the module. `SortedList`, `SortedDict` and `SortedSet` (the package `sortedcontainers`) are given
+  when the interpreter has the package and not when it does not: the line of the `NameError` for one of them then ends with
+  `pip install sortedcontainers`.
 - **The interpreter** is the one the setting `python.defaultInterpreterPath` names (of the Python extension; `${workspaceFolder}`
   and a leading `~` are read), else `python3`. The run is stopped after 10 seconds. A script of the extension is written to a
   folder of its own in the system's temporary folder and removed after: nothing is written into your project.
@@ -635,6 +639,7 @@ failed search left the list empty, as if nothing matched:
 | `Python was stopped after`, in the Output channel | The examples did not finish in 10 seconds: an endless loop, or a solution far too slow | Look for a loop that does not end |
 | `Python ended by the signal` or `Python ended with exit code`, in the Output channel | Python ended before it reported: it crashed, ran out of memory, or is not Python 3. What it wrote to its error output follows | Check the interpreter's version; the lines below the message say more |
 | `ERROR the file` … `could not be imported` or `has no class`, in the Output channel (on the Debug Console from `LeetCode: Debug Examples`) | Your file raises on import (a syntax error, a missing module), or defines no class of the name the message gives: `Solution`, or for a design problem its own class (`LRUCache`) | Fix the file; the message ends with the last line of the traceback |
+| `pip install sortedcontainers`, at the end of a `FAIL` or `ERROR` line, in the Output channel (on the Debug Console from `LeetCode: Debug Examples`) | Your solution uses `SortedList`, `SortedDict` or `SortedSet`, of the package `sortedcontainers`, and the interpreter running the examples cannot import it: the package is not installed for it, or its install is broken | Install it for that interpreter (`pip install sortedcontainers`), then run the command again. The extension itself does not need the package |
 | `Debug Examples needs a Python file open in the editor` | `LeetCode: Debug Examples` found no active editor | Open the Python file of your solution and run the command again |
 | `Debug Examples debugs Python alone` | `LeetCode: Debug Examples` was run on a file that is not Python | Open the Python file of your solution |
 | `Debug Examples debugs a file on disk` | `LeetCode: Debug Examples` was run on a file never saved, one of a remote or virtual workspace, or one whose save failed | Save the file to a folder on this machine |

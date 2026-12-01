@@ -325,6 +325,24 @@ suite('runExamples (P1-11e)', () => {
     }), 'passed', output.lines.join('\n'));
   });
 
+  // BACKLOG P2-111: `SortedList`, `SortedDict` and `SortedSet` are given when the interpreter can import the package sortedcontainers; when it cannot, the line of
+  // the `NameError` for one of them says what to install. Which of the two this machine's python3 does is asked of it, so that the spec says the same on either
+  test('a real python3: a solution that uses sortedcontainers without importing it passes when the interpreter has the package, and each line of its failure says what to install when it has not (P2-111)', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const hasPackage = spawnSync('python3', ['-c', 'import sortedcontainers'], { timeout: 5000 }).status === 0;
+    fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n`
+      + '        assert list(SortedList([3, 1, 2])) == [1, 2, 3] and list(SortedDict(b=2, a=1)) == ["a", "b"] and sorted(SortedSet([3, 1, 1])) == [1, 3]\n'
+      + '        seen = {}\n        for i, n in enumerate(nums):\n            if target - n in seen:\n                return [seen[target - n], i]\n            seen[n] = i\n');
+    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked), real(solution())), hasPackage ? 'passed' : 'failed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), hasPackage ? ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed'] : [
+      ...[1, 2, 3].map((at) => `FAIL example ${at}: raised NameError: name 'SortedList' is not defined. The package sortedcontainers cannot be imported by this interpreter: pip install sortedcontainers`),
+      '0/3 examples passed',
+    ]);
+  });
+
   /** Deps that start a real `python3` on the saved Python file at `fileName`, as the other specs' fakes do not. */
   function real(fileName: string): RunExamplesDeps {
     return {

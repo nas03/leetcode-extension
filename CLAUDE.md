@@ -141,7 +141,9 @@ src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves wi
                         `metaData` as captured (`classname`, `constructor.params`, `methods`) and from the test cases in pairs —, or a refusal (pure;
                         P2-88a; `exampleCases` resolves with it for a design problem since P2-88b); designOutputs(text): the lists under lines `Output`
 src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the runner — imports the file as `leetcode_solution`, the node helpers,
-                        LeetCode's prelude of names (P2-99), PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d);
+                        LeetCode's prelude of names (P2-99: as remembered, not captured — the names of `sortedcontainers` too when the interpreter can
+                        import the package, else a `NameError` for one of them ends with `pip install sortedcontainers`, P2-111; `bisect` the module),
+                        PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d);
                         of a design problem: the class each example's first call makes, the rest called on it in order, a failed or raising call
                         named (`FAIL example 1, call 4 (get): …`) and ending its example, a `void` method's return not looked at (P2-88b);
                         of a method that returns nothing and changes an argument: the method called, that argument compared after the call (P2-182)
