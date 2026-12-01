@@ -7606,7 +7606,7 @@ each: `showHeader` dropped from the literal and from the pinned line of the olde
 spec red alone, 1 of 37 (`expected [ 'showHeader' ] to deeply equal []`); `showHeader: keepExamples` in both places, red alone (1 of 40);
 the key read instead of the value, two rows red; counting `boolean` readers alone, the number row red; `showHeader` unannotated and
 dropped, red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken (the value, not the key; arrows, unions and an unwritten
-type). Follow-up: P2-274 (2026-12-01)
+type). Follow-up: P2-276 (2026-12-01; filed as P2-274, which lane features had taken)
 
 ### [ ] P2-275 · `waitingForItsList` leaves no trace of a retry it took `S`
 **Why:** P2-52's attempt. `waitingForItsList` (`src/test/suite/extension.test.ts`) starts a command again when the window lost the desktop's
@@ -7615,7 +7615,8 @@ to a loss of focus.
 **Done when:** a retry taken is printed (with a marker a `grep -E` finds) or carried in the assertion message, a spec or a recorded run
 shows it once, and `npm run check` and `npm run test:ext` exit 0.
 
-### [ ] P2-274 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
+### [ ] P2-276 · The whole-line pin of the crawler's literal still conflicts at every new setting `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** loosen it: the spec holds each reader by the value passed (P2-50's spec), and the whole-line pin goes, so a new setting no longer conflicts.
 **Why:** Review of P2-50. `src/test/unit/settings.test.ts` pins `new LeetCodeCrawler({ keepExamples, showHeader, … })` whole, so every new
 setting changes that line and two lanes conflict on it. Since P2-50 a reader dropped from the literal is red without the pin.
 **Done when:** the pin is loosened to what P2-50's spec does not state (one crawler; `listStore` given) or a human decides to keep it, and
@@ -7634,7 +7635,8 @@ last instead. No problem of LeetCode's is known to have no title, and nothing wa
 `docstringUrl` reads the URL of that header. Two specs in `python.test.ts`; the mutations "always a title line" and "number line where
 the title is" each fail the first (2026-11-30)
 
-### [ ] P2-52 · On the floor, the registered `leetcode.newProblemFile` once returned at once, where its list should have waited `S`
+### [x] P2-52 · On the floor, the registered `leetcode.newProblemFile` once returned at once, where its list should have waited `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** closed as not seen since INFRA-43 (`d2a0fcf`): three floor runs in a row green on 8870610, and every sighting predates the fix. No human measurement; P2-275 makes a retry visible, and a sighting after it is a new item with its trace.
 **Why:** The gate of P1-10c (2026-11-30): three runs of `npm run test:ext:floor` while it was built gave 59 passing; then, after edits to a
 comment, a unit spec and the new suite spec, 58 passing and 1 failing; then, on the code of the failing run, 59 passing. The failing spec is
 `src/test/suite/extension.test.ts`'s, "running leetcode.newProblemFile opens its list with no file open…" (P1-9f): "the command waits for its
