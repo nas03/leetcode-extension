@@ -518,6 +518,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- `LeetCode: New Problem File` no longer fills an empty problem file that is open with unsaved edits: it opens the file as it is
+  and says it exists, as for a file with content. Before, the problem was written to disk under the edits, and saving them met VS
+  Code's "file is newer" conflict.
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
   bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
   as README says.

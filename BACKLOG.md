@@ -8200,7 +8200,7 @@ default of the nine modules swapped (error ↔ information) turned the 18 first 
 the three last red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken: the three wrapper defaults covered, the record
 written here, CLAUDE.md's Gotcha says which descriptor was read. Follow-up: P2-270 (2026-12-01)
 
-### [ ] P2-271 · An empty problem file open with unsaved edits is filled under them `S`
+### [x] P2-271 · An empty problem file open with unsaved edits is filled under them `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** an empty problem file that is open in VS Code with unsaved edits is not filled: it is shown and reported as an existing file, nothing written to disk. The race between the check and the write stays as it is (the fill only appends); the message is not changed for it. A suite spec states the first.
 **Why:** Review of P2-33. `LeetCode: New Problem File` fills an empty file on disk (`fillEmptyFile`, `src/problemFileDisk.ts`); when that
 file is open in VS Code with unsaved edits, the disk changes under a dirty buffer: the editor shows the buffer, and a save meets VS Code's
@@ -8208,6 +8208,15 @@ file is open in VS Code with unsaved edits, the disk changes under a dirty buffe
 write, bytes written by someone else come first and the message still says "Filled the empty …".
 **Done when:** the suite measures what VS Code does with a dirty empty document whose file is filled, and a human decides the behaviour
 (e.g. treat a dirty open document as not empty and open it as it is); a spec states it; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — as decided: `newProblemFile` (`src/newFile.ts`) hands the seam a `whatIsAt` that answers `file` for an empty file
+open in VS Code with unsaved edits (`hasUnsavedEdits`: a dirty document of `textDocuments` whose URI is `Uri.file(path)`'s), so it is shown
+with its edits and reported as `… already exists: it was opened, not changed.`; nothing is fetched or written. Measured instead of a human's
+run: without the wrap the suite's new spec was red — LeetCode asked and the file filled under the edits. Two suite specs in
+`src/test/suite/newFile.test.ts`: the dirty empty file (disk still empty, the editor in front showing the edits, no request), and its
+control, open and clean, filled. The race stays: the look is made before the fetch, so edits typed while LeetCode answers are filled under;
+a document dirty and empty (typed, then deleted) is reported as existing. README's paragraph and Troubleshooting row say so. `npm run check`
+exit 0 (2109); `npm run test:ext` exit 0 (277 + 1, 2 pending). Review (loop-reviewer): APPROVE; should-fix taken (the control asserts the file
+shown). Follow-up: P2-331 (2026-12-02)
 
 ### [x] P2-270 · A message shown by a module's own call of `vscode.window` would escape the default-message specs `S`
 **Why:** Review of P2-37. `src/test/suite/defaultMessages.test.ts` catches a swapped default because each command module shows its
@@ -8332,6 +8341,13 @@ count by `new LeetCodeCrawler(`, P2-50's reader by `getText() === 'LeetCodeCrawl
 `new Crawler({ … })` would pass both with no reader given, and no crawler counted.
 **Done when:** the specs refuse an aliased import of `LeetCodeCrawler` in `src/extension.ts` (or follow the alias); a mutant with one is red;
 `npm run check` exits 0.
+
+### [ ] P2-331 · Another spelling of a dirty empty file's path is filled under its edits `S`
+**Why:** Review of P2-271. `hasUnsavedEdits` (`src/newFile.ts`) compares `Uri.file(path).toString()` exactly: a folder named through a
+symlink (`/var/…` against `/private/var/…`) or in another case on a case-insensitive disk does not match the open document, and the empty
+file is filled under its unsaved edits as before P2-271.
+**Done when:** the comparison follows the file's real path (`realpath`) or a human decides exact spelling is enough; a suite spec opens the
+document by one spelling and runs the command with the other; `npm run check` and `npm run test:ext` exit 0.
 
 ### [x] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).

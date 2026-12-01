@@ -37,6 +37,12 @@ function chosenLanguage(reader: NewFileCommandDeps['languageSetting']): Language
     return problemLanguage((reader ?? languageSetting)(), undefined);
 }
 
+/** True when the file at `path` is open in VS Code with unsaved edits. */
+function hasUnsavedEdits(path: string): boolean {
+    const uri = vscode.Uri.file(path).toString();
+    return vscode.workspace.textDocuments.some(document => document.isDirty && document.uri.toString() === uri);
+}
+
 /**
  * Put `problem` — the one the user picked — into its own file and show it, as `createProblemFile` does it: in the
  * folder that `leetcode.workspaceFolder` names (by default one named `leetcode` in the workspace's first folder),
@@ -64,7 +70,12 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
         folder: deps.folder ?? (() => solutionFolderOfSetting(
             vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'),
             (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath))),
-        whatIsAt,
+        // An empty file open with unsaved edits counts as one with content: filled on disk, it would change under the edits, and a save
+        // would meet VS Code's "file is newer" conflict. So it is shown as it is and reported as existing (BACKLOG P2-271, a human's decision)
+        whatIsAt: async path => {
+            const found = await whatIsAt(path);
+            return found === 'empty' && hasUnsavedEdits(path) ? 'file' : found;
+        },
         // Not the extension alone where another language shares it: such a language's file says so in its name (BACKLOG P2-80)
         fileEnding: fileEnding(language),
         writeFile: writeNewFile,

@@ -201,7 +201,7 @@ written in (`1-two-sum.py`; `1-two-sum.java` when the language is Java) and hold
 picked problem; VS Code then opens it. The language is the one `leetcode.language` names (see [Settings](#settings)); at the
 default, `auto`, it is Python3, because the command reads no file: it needs none to be open, and nothing is inserted into an
 editor. A file that exists already is opened and left as it is, so a solution in it is never overwritten; an empty one is filled
-with the problem, and a folder in the file's place is reported, not opened. Languages that share an extension get a file
+with the problem — unless it is open with unsaved edits, when it is opened as it is —, and a folder in the file's place is reported, not opened. Languages that share an extension get a file
 each: one made in Pandas or in a SQL dialect other than MySQL says which language it is written in before the extension
 (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and a Python3 or MySQL file keeps the extension alone
 (`1-two-sum.py`, `175-combine-two-tables.sql`). The file goes into the folder of `leetcode.workspaceFolder` (see
@@ -714,7 +714,7 @@ failed search left the list empty, as if nothing matched:
 | `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
 | `Error: ` and then one of LeetCode's messages above | The problem could not be fetched, or — from `LeetCode: Refresh Problem List` — the problem list could not be fetched again: the list the extension had is left as it was. Nothing was written | See that message's row above |
 | `Error: ` and then another message | The file could not be written or opened. The message is VS Code's or the operating system's; `EEXIST: file already exists, mkdir` names the folder, not the problem file: a file is where the folder should go | No problem file was written (its folder may have been made), unless the file could not be opened: the new file is there, so open it yourself |
-| `already exists: it was opened, not changed.` | The problem's file is there already and holds something. The command opens it and asks LeetCode for nothing; an empty file is filled with the problem instead | Nothing to do: your file is as you left it |
+| `already exists: it was opened, not changed.` | The problem's file is there already and holds something — or is empty and open with unsaved edits. The command opens it and asks LeetCode for nothing; an empty file with no unsaved edits is filled with the problem instead | Nothing to do: your file is as you left it |
 | `A folder is where the problem's file should go` | A folder has the name the problem's file would have. It is not opened, and nothing was asked of LeetCode | Rename or move the folder the message names, then run the command again |
 
 </details>
