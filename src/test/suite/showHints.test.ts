@@ -175,9 +175,20 @@ function escape(): Thenable<unknown> {
 }
 
 /**
+ * Why a run of `revealing()` came to no list, for its failure: what was shown and what LeetCode was asked, how many lists were
+ * made, and whether the run ended (BACKLOG P2-82).
+ */
+function cameToNoList(shown: Shown, asked: Asked[], lists: readonly vscode.QuickPick<Row>[], state: Run): string {
+  const run = state.settled ? (state.rejected ? 'The run rejected.' : `The run resolved with ${state.revealed}.`) : 'The run is still pending.';
+  return `Shown: ${JSON.stringify(shown)}. Asked of LeetCode: ${JSON.stringify(asked)}. Lists made: ${lists.length}. ${run}`;
+}
+
+/**
  * Runs the function on a crawler that remembers Two Sum and answers `hints`, with whatever file is active and whatever `extra`
  * replaces, and resolves once the first hint is revealed: the list, what was asked and shown, and the state of the run. The spec
  * ends the run. The list is kept open when the focus leaves it unless `ignoreFocusOut` is false (`onVSCode`).
+ *
+ * When no list opens within 2 s, it fails with what was shown meanwhile (`cameToNoList`, BACKLOG P2-82).
  */
 async function revealing(hints: readonly string[], extra: ShowHintsDeps = {}, ignoreFocusOut = true):
   Promise<{ pick: vscode.QuickPick<Row>; asked: Asked[]; shown: Shown; state: Run }> {
@@ -186,7 +197,12 @@ async function revealing(hints: readonly string[], extra: ShowHintsDeps = {}, ig
   const progress = { on: false };
   const { deps, lists } = onVSCode(shown, progress, ignoreFocusOut);
   const state = track(showHints(await crawlerRememberingTwoSum(hints, asked, progress), { ...deps, ...extra }));
-  await until(() => lists.length === 1 && lists[0].placeholder !== undefined, 'the first hint is revealed');
+  const revealed = (): boolean => lists.length === 1 && lists[0].placeholder !== undefined;
+  // The 2 s of `until`, in a loop of its own: the failure says what was shown once the wait is over, and `until` takes its text before
+  for (let i = 0; i < 400 && !revealed(); i++) {
+    await pause(5);
+  }
+  assert.ok(revealed(), `the first hint is revealed: not within 2 s. ${cameToNoList(shown, asked, lists, state)}`);
   return { pick: lists[0], asked, shown, state };
 }
 
@@ -306,6 +322,40 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     await ended(state, 3);
   });
 
+  // BACKLOG P2-82. The number of a hint is a row's `description`, and it is not text to match: typed, it moves no row. Measured first
+  // [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; the same on both]: the order is the same with `matchOnDescription` switched on in
+  // the spec — it decides which rows are listed, and every row here always shows; the order follows a row's text alone —, so this spec
+  // holds what the user sees and stays green with the two lines of `showHints` dropped. The next one holds those
+  test('typed text that is a hint\'s number moves no row and hides none: every row is listed, in its order', async () => {
+    const { pick, state } = await revealing(hints);
+    await enterUntil(pick, hints.length);
+    // What VS Code would match: the description of the second hint, that of the first, and the number alone
+    for (const typed of ['Hint 2', 'Hint 1', '2']) {
+      pick.value = typed;
+      // VS Code filters on its own time, and the first read of the walk comes after it could
+      await pause(200);
+      assert.deepStrictEqual(await listedRows(pick), labelsOf(everyRow), `"${typed}" typed`);
+    }
+
+    await escape();
+    await ended(state, 3);
+  });
+
+  // BACKLOG P2-82. The two lines of `showHints`, read on VS Code's own list: `matchOnDescription` and `matchOnDetail` are off there,
+  // where a list VS Code makes with nothing set has them on [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. The premise pins
+  // VS Code's default on purpose: a VS Code that starts its lists with both off turns it red, and there the lines say what VS Code
+  // does anyway. No row has a `detail`, so the second line is read here alone
+  test("the list matches a row by its text alone: matchOnDescription and matchOnDetail are off, as a list VS Code makes has them on", async () => {
+    const fresh = vscode.window.createQuickPick<Row>();
+    assert.deepStrictEqual([fresh.matchOnDescription, fresh.matchOnDetail], [true, true], 'the premise: VS Code starts a list with both on');
+    fresh.dispose();
+
+    const { pick, state } = await revealing(hints);
+    assert.deepStrictEqual([pick.matchOnDescription, pick.matchOnDetail], [false, false]);
+    await escape();
+    await ended(state, 1);
+  });
+
   // BACKLOG P2-81. While text stands in the list, VS Code may list the rows in an order of its own — every row stays
   // listed (`alwaysShow`) —, and it is not "the rows that match first": `slow` sends its one row to the end. The two pin
   // VS Code's doing on purpose, as a KNOWN QUIRK tags the extension's own [executed 2026-12-01, VS Code 1.74.0 and
@@ -375,6 +425,48 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     other.show();
     await ended(state, 1);
     other.dispose();
+  });
+
+  // BACKLOG P2-82. The list is disposed once it is hidden. What that is on VS Code's own QuickPick was measured first [executed
+  // 2026-12-01, VS Code 1.74.0 and 1.148.0; the same on both]: a disposed list takes no listener any more — adding one and showing it
+  // again throw nothing, and the listener is never called, not when the list shown again is hidden —, where a list that was only
+  // hidden takes one: shown again and hidden, it is called. The control is a list of the spec's own, hidden as the function's list
+  // was and not disposed: the list as it would be without `dispose()`. VS Code calls a listener more than once for one hiding at
+  // times [executed 2026-12-01, 1.148.0: twice in thirteen sequences of a throwaway spec, three times in one and once in another],
+  // so the control asks for at least one call, and the disposed list is read again once it has told
+  test('the list is disposed once it is hidden: a listener added afterwards is never called, where a list only hidden calls it', async () => {
+    const { pick, state } = await revealing(hints);
+    await escape();
+    await ended(state, 1);
+    let hides = 0;
+    pick.onDidHide(() => {
+      hides++;
+    });
+    pick.show();
+    await pause(300);
+    await escape();
+    // Nothing can be waited for here, so the wait is fixed: a list only hidden told within 300 ms on 1.148.0 [executed
+    // 2026-12-01, a throwaway spec] and within this wait on both (the line's mutant, BACKLOG P2-82)
+    await pause(500);
+    assert.strictEqual(hides, 0, 'a disposed list calls no listener added after it');
+
+    const control = vscode.window.createQuickPick<Row>();
+    control.ignoreFocusOut = true;
+    control.items = firstHint;
+    control.show();
+    await pause(300);
+    await escape();
+    let controlHides = 0;
+    control.onDidHide(() => {
+      controlHides++;
+    });
+    control.show();
+    await pause(300);
+    await escape();
+    await until(() => controlHides > 0, 'a list only hidden, shown again and hidden, calls the listener added after the hide');
+    // Read again once the control has told: the disposed list still called none after the positive was seen to be reachable
+    assert.strictEqual(hides, 0, 'a disposed list calls no listener added after it, once the control has told too');
+    control.dispose();
   });
 
   // VS Code hides a quick input that loses the focus, and nothing keeps this one open. That needs a window with the desktop's focus:
@@ -506,6 +598,24 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
       assert.deepStrictEqual(lists, []);
     });
   }
+
+  // BACKLOG P2-82. The helper of these specs: a run that opens no list fails its spec with what was shown. Here the path of a problem
+  // LeetCode lists no hints for: its message, and that the run ended with 0 and no list made. A spec that comes to such a run by
+  // mistake said "the first hint is revealed: not within 2 s" and nothing of the message
+  test('a run that opens no list fails the spec with what was shown (revealing(), the helper of these specs)', async () => {
+    const failure = await revealing([]).then(() => '', (error: unknown) => (error instanceof Error ? error.message : String(error)));
+
+    assert.notStrictEqual(failure, '', 'the helper failed');
+    for (const part of [
+      'the first hint is revealed: not within 2 s.',
+      'Shown: {"information":["No hints to show: LeetCode lists none for the problem \\"two-sum\\"."],"errors":[]}',
+      'Asked of LeetCode: [{"slug":"two-sum","underProgress":true}]',
+      'Lists made: 0.',
+      'The run resolved with 0.',
+    ]) {
+      assert.ok(failure.includes(part), `"${part}" is in the failure, which read: ${failure}`);
+    }
+  });
 
   // The command, as the Command Palette runs it (P1-10h). That package.json contributes it is src/test/unit/settings.test.ts's
   test('is registered under its id, which the Command Palette runs', async () => {
