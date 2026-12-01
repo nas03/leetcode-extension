@@ -3770,7 +3770,7 @@ the fix; (4) how long the job takes with and without the cache — 30 was chosen
 INFRA-12 is not in the infra line of `scripts/lanes.conf` (a guardrail, rule 7), like INFRA-7 to INFRA-11: add it there, or the loop never
 picks the item up.
 
-### [ ] P2-310 · A keystroke inside the description as the problem is put in again: the second attempt replaces it, and what was typed is gone with no word `S`
+### [x] P2-310 · A keystroke inside the description as the problem is put in again: the second attempt replaces it, and what was typed is gone with no word `S`
 **Why:** From the review of P2-203, read and not run. Since P2-188 an edit refused because the document changed is tried once more by the same
 rules. When what was typed lands inside the comments the extension wrote — a word typed into the description, the cursor in it — and
 `problemComments` (`src/text/python.ts`) still finds the block, the second attempt replaces the block whole: what the user typed there is
@@ -3780,6 +3780,7 @@ written where the first attempt would have replaced and the second would not) do
 states it (`typedMeanwhile` with `at` inside the comments, `src/test/suite/fetchAndInsert.test.ts`); or the second attempt writes nothing when
 the block it would replace is not the block the first attempt read, line for line, and the message of a refused edit is shown — with that spec.
 **Notes:** needs human.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. The second attempt replaces the description, which is what the command was run to do; a keystroke typed into the old description is part of what is being replaced. Closed with no code.
 
 ### [ ] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
 **Why:** From the review of P2-297. Since P2-297 `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration
@@ -4322,7 +4323,7 @@ the document among `textDocuments` and with a tab —, and asserts that `showTex
 `activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
 of P2-185's record.
 
-### [!] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
+### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
 **Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its
 own —, and a command run from that side reads it as its editor: `activeTextEditor` is that side [executed 2026-12-01, VS Code 1.74.0 and 1.148.0].
 With the diff in front, the problem goes in [executed 2026-12-01, both versions]. Shown over meanwhile by another file of the group, the diff is
@@ -4344,9 +4345,7 @@ that is no text editor in front, where no focus is to be taken) or when the acti
 active, the file in front of the diff's own group included, where P2-185's rule says the focus is to be taken. P2-185's and P2-191's decision is to
 be made for a command run in a diff editor.
 **Notes:** needs human.
-**Blocked:** no human decision is recorded (2026-12-02): the Done when asks a human to choose — a diff's tab counts as the file being open
-(and then P2-185's and P2-191's rule of the focus for a command run in a diff editor), or it is reported as now and README's row says so.
-Neither is the loop's to choose. Unblocked when a **Decision** line is added here. **Attempts:** 0 (not built; no WIP branch).
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a diff's tab that holds the file counts as the file being open, as P2-198's decision counts either side. The seam shows that diff again and inserts into the file's side; the focus follows P2-185's rule (taken when `activeTextEditor` is a file of that group). A suite spec states it, and README's sentence covers it.
 
 ### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
