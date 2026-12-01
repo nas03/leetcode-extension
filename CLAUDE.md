@@ -334,7 +334,19 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   blocking each other; they do not help against a leftover of the same version, which only a human can end (INFRA-10).
   `tail` reads to the end and is safe. Seen again on 2026-11-29 (lane core, P0-8b): one floor run piped through `head`,
   then five floor runs in a row failed that way, twelve minutes on, while `npm run test:ext` passed — so it is not a
-  one-off.
+  one-off. A red run is read whole too (BACKLOG P2-187): a filter written around the title of one failure (`grep -E -A<n>
+  "<title>"`) keeps n lines of that failure and nothing of the next — the message of a second red spec was lost twice so
+  —, and a `tail -N` too small for the output loses titles to long lines before them. End the pipe in `tail -N` with N
+  large for a red run, or grep every failing title (`"^ *[0-9]+\) [A-Za-z]"`) with lines enough after each.
+- VS Code gives a new untitled document the name of the one just closed: `Untitled-1` again, in 3999 of 4000 opens that
+  followed `closeAllEditors` [executed 2026-12-01, VS Code 1.74.0; 1999 of 2000 on 1.148.0]. In 4000 such opens in a loop no
+  close event came after the next had begun; with `showTextDocument` on the new document right after, twice in 5300 opens
+  [1.74.0; 1500 on 1.148.0, none] a close event for that name came 0.2 ms after the new one had opened, no editor was
+  visible after it, an empty document of that name opened in place of the first 3 ms later, and what a seam put in went into
+  that — read as the old document's closing taking the new one, which was not looked for in VS Code. Without that call:
+  none in 8700 opens, and whether the call is needed for it is not known (BACKLOG P2-201). So a spec that opens an untitled
+  document right after editors were closed, and fails on a document that is empty or as it was, may have met this and not a
+  cursor.
 - Text inserted through `TextEditor.edit` takes the document's line ending [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]: a document opened
   from content with CRLF (`openTextDocument({ content: 'a\r\nb\r\nc\r\n' })`) has `eol` CRLF and `getText()` gives its text with `\r\n`;
   the seam's text, which ends its lines with `\n`, came back with `\r\n` (`src/test/suite/fetchAndInsert.test.ts`, its CRLF rows). So the

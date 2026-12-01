@@ -3775,6 +3775,33 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-201 · A new untitled document takes the name of one just closed, and that one's closing, told late, closes it `M`
+**Why:** Found closing P2-187, measured there. VS Code names a new untitled document as the one just closed — `Untitled-1` again in 3999 of
+4000 opens that followed `closeAllEditors` [executed 2026-12-01, VS Code 1.74.0; 1999 of 2000 on 1.148.0] —, and the telling of that one's
+closing can reach the extension host after the new one has opened: with `showTextDocument` on the new document right after, twice in 5300
+runs on 1.74.0 [1500 on 1.148.0, none] a close event for that name came 0.2 ms after the new one had opened, no editor was visible after it,
+and an empty document of that name opened in place of the first: the seam put the problem into that, and the spec's file was gone from the
+document. Without that call: none in 8700 runs. Exposed for what was seen are the specs where the seam shows a file again
+(`editorShowing`, `src/fetchAndInsert.ts`), for there it calls `showTextDocument` itself; whether a spec is exposed without that call is
+not known.
+**Done when:** the helpers of the suite that open an untitled document (`openDocument` and its like in the spec files) wait, bounded, and
+skipping documents a tab shows, until no untitled document is left — or open the documents under names of their own; measured in a loop that
+fails without it, if a way to make the late telling come is found, and failing that the record says how many runs each way had; the row of
+P2-187's loop and the specs of a file shown again are green on both versions; CLAUDE.md's Gotcha names the helper.
+**Notes:** free to take. Not looked for: what in VS Code closes the new document; whether the re-show is needed for it (none in 8700 runs
+without, a rate that proves nothing either way); what the suite does under load (one run with a probe that opened and closed an editor in
+another group every 2 ms failed 29 specs, and was not read: P2-187's record); and whether P2-199's tabs for unshown untitled documents are
+the same thing seen another way.
+
+### [ ] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole — needs human `S`
+**Why:** P2-187's Done when asked that a floor run which fails its spec keeps the whole message, and twice one was cut by a filter written
+around another failure. Met by a Gotcha in CLAUDE.md alone, which an iteration reads when it will. The place each iteration reads before it
+runs its gate is the skill (`.claude/skills/iterate/SKILL.md`, a guardrail under rule 7): its steps 1 and 5 name `npm run test:ext` and no
+way to read a red one.
+**Done when:** a human adds to the skill's step 5 one sentence, and closes this item: a red extension run is read through a pipe that ends
+in `tail -N`, N large for a red run, or in a `grep` on every failing title with lines enough after each — never `head`, never a filter
+around the title of one failure (CLAUDE.md, Gotchas).
+**Notes:** needs human: `.claude/**` is not written unattended. Proposed text alone.
 ### [x] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** never take the focus: when the file is visible in any group, insert into that visible editor; when it is open but not visible, show it with `preserveFocus: true` in its own column and insert there. Specs and README follow.
 **Why:** Review of P2-41. When the file a command ran in was switched away from, `editorShowing` (`src/fetchAndInsert.ts`) calls
@@ -3904,7 +3931,7 @@ names the modified side; `shown.errors` is read before the document's text now, 
 wait for the diff after `vscode.diff` instead of reading at once; the record did not say that no spec holds "a file open in a diff alone reads as
 closed"; P2-197 read `overFocusedFile` wrongly, and CLAUDE.md's "where" read backwards. 254 raw lines in 6 files, 84 of them in this file.
 
-### [ ] P2-187 · On the floor, a spec of the cursor under the comments failed one run in three: not reproduced, its message not read `S`
+### [x] P2-187 · On the floor, a spec of the cursor under the comments failed one run in three: not reproduced, its message not read `S`
 **Why:** Seen beside P2-180 (2026-12-01, VS Code 1.74.0): `fetchAndInsert.test.ts`'s "with the setting cursor: the cursor at the start of the
 blank line under them: the problem goes in above that line, a second copy" failed once with a deep-equal mismatch of two different lengths, and
 passed in the seven floor runs after it. The spec sets `editor.selection` right before the seam and never leaves the path of an editor that
@@ -3914,6 +3941,37 @@ a selection set from the extension host answered by an older one from VS Code.
 filter on the failing titles, or on `tail`); then the spec waits for its selection as VS Code reports it, or the record says what was seen.
 **Notes:** seen again beside P2-181 (2026-12-01, VS Code 1.74.0, its review): one of the reviewer's three floor runs was red with one spec, its title
 lost to a filter again; the four floor runs after it, with the failing titles kept, were green. Which spec failed is not known.
+**Done:** this commit — the record, and no change to the spec: its cursor was read right every time, in both failures too.
+[executed 2026-12-01, VS Code 1.74.0 unless a version is named; a throwaway spec of the suite since removed, running the row's own body —
+the file of `fileHolding(problem)`, the cursor at (8, 0), `again` at `cursor` — over and over with `closeAllEditors` between two runs, and
+reading the cursor from the setting's reader, which the seam asks right before its own read] As shipped, the seam reads the cursor in the
+turn of the extension host in which the spec set it, 0.0 to 0.1 ms after it; VS Code reports that selection 2.6 to 2.9 ms after it was set,
+with the edit's change, so no report of VS Code's comes between. 6700 runs on 1.74.0 and 2000 on 1.148.0: the cursor at (8, 0) and the
+document as the row expects, every time. One macrotask's hop put before the read, in the fetch of the probe's `deps`: 1300 runs, none; one
+millisecond there: 1300, none. So the Why's reading of the lengths — a selection set from the extension host, answered by an older one of VS
+Code's — was not seen, and the spec is not made to wait for VS Code's report of its selection: the failures below did not have the cursor
+wrong, and waiting keeps no document from being closed.
+A re-show before the read — `showTextDocument(document, { preserveFocus: true })` on the open document, in that fetch — failed the row twice
+in 5300 runs on 1.74.0: once in 300, once in 1500, and not in the 1500 and the 2000 after them; 1500 on 1.148.0, none. Both times the cursor
+was read at (8, 0) and the document afterwards held 17 lines. The second time, the document read as empty when the seam read it, and its
+events were kept, in ms from the start of the run: `Untitled-1` opens with 319 characters at 3.1 and its editor is shown at 3.2; an
+`Untitled-1` closes at 3.3 and no editor is visible; an `Untitled-1` with no characters opens at 6.4; an editor is visible at 11.1; the edit
+lands at 16.3. The run before had closed its own `Untitled-1`, and VS Code gave the new document that name — as it did in 3999 of 4000 runs
+on 1.74.0 and 1999 of 2000 on 1.148.0; by what rule was not read —, and here the telling of that closing reached the extension host 0.2 ms
+after the new one had opened: in 4000 other runs no close event came after the run had begun. The document afterwards was the problem's text
+alone, 17 lines where the row expects 29 and nothing of the file in it; the first time its message was kept whole: `AssertionError`:
+`Expected values to be strictly deep-equal:` and `+ actual - expected`, adding the example, the quotes, the blank line and the starter,
+and removing the comments of the first fetch and the solution. The seam said it had fetched the
+problem. With a wait before each run until no untitled document was open: 1500 runs on each version, none — at one in some thousand, no
+proof. Not known: what the two runs beside P2-180 and P2-181 failed of, their messages cut; and whether the seam of those runs re-showed an
+editor that was visible — a draft, a mutant, a seam changed by hand for a measurement, as P2-181's review had — where the seam as shipped
+re-shows none. Not looked for: what in VS Code closes the new document, and whether the re-show is needed for it — without it, none in 8700
+runs, at a rate no proof either way. One floor run, with a probe that opened and closed an editor in another group every 2 ms, went red after
+its fourth kind — 29 specs failing, the probe among them — and was not read, and its cause is not known; the lines its first part printed
+before that, 300 runs of each kind, the row failing once with the re-show, are among the numbers. P2-201 holds the hazard for the suite;
+P2-202, the reading of a red run. CLAUDE.md's Gotchas has the untitled names and how a red run is read whole. Gate, on the
+tree as it was, the spec restored: `npm run check` 1737 unit tests; `npm run test:ext` 228 passing and 4 pending, none failing; the floor
+with a probe in five green runs, 230 passing and 3 pending. No CHANGELOG entry: nothing a user sees changed.
 
 ### [ ] P2-188 · An edit refused because something was typed meanwhile is reported, not tried again `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** tried once more. When VS Code refuses the edit, the seam reads the document as it is then and inserts again — the place read anew, the comments replaced and the starter not written again by the same rules —; a second refusal is reported with today's message. The two specs of `typedMeanwhile` change to state the retry (one competing edit: the problem goes in; a competing edit before each attempt: the message), and the CHANGELOG says it.
