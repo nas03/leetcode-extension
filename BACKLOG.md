@@ -4259,10 +4259,50 @@ key, one pins the statement in `activate`, and a suite spec finds `setKeysForSyn
 `npm run check` exit 0 (1639/1639); `npm run test:ext` on 1.148.0: 202 passing, 1 pending, exit 0; `npm run test:ext:floor` on 1.74.0: the same, exit 0.
 **Not verified:** a sync between two machines (needs a human signed in to Settings Sync). (2026-11-30)
 
-### [ ] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
+### [x] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
 **Why:** Found in the review of P1-6. The empty-input view lists the favourites as they were kept; a title LeetCode renamed or a
 difficulty it changed stays as it was until unstarred and starred again.
 **Done when:** the view takes the title and difficulty from the kept problem list when it holds the slug, with a suite spec.
+**Done:** this commit (lane search) — before anything is typed, and once the text is cleared, each favourite is listed with the title and the
+difficulty the kept problem list holds for its slug. `favouritesAsListed(favourites, list)` (`src/favourites.ts`, pure) gives them; `pickProblem`
+reads the list through the crawler's new `keptProblemList()` — the list while it is younger than a day, from memory or from the store, else
+`undefined`. LeetCode is asked for nothing and no download starts: the favourites are shown where none is waited for, and while the crawler keeps
+no such list — until a search or a refresh downloads it, and again once a day has passed since — they are as they were kept (P2-292). The list is
+not read at all without a favourite. `PickCrawler` takes the reader as optional, so that a crawler a test makes may lack it.
+The loop's decisions, to be overturned: (a) the number and the slug stay as they were starred — the Done when names the title and the difficulty
+alone; (b) the view writes nothing to the store — the rows alone change —, and a star clicked in that view keeps what its row shows (as before
+it, the starred problem going to the end). A slug the list holds twice takes its last entry: LeetCode's list holds a slug once, and no spec
+pins it.
+Specs: 7 in `src/test/unit/favourites.test.ts`, 9 in `leetcodeCrawler.network.test.ts` and 2 in the suite (`pickProblem.test.ts`: the real
+crawler over a store of the test's, read by a crawler of a later activation — the rows at the opening, once the text is cleared, after a star
+clicked twice, and Enter on the renamed row fetching it by its slug —; the kept list read once for a view that has a favourite and not at all
+without one). [executed] Red by 12 mutants, each restored: the title not taken → 5 specs, the difficulty → 4, a favourite found by its title →
+5, the whole list entry with its number → 1, no list kept not told apart → 2, the order reversed → 2; the kept list handed out itself → 1, the
+store not read → 3, a day-old list kept still → 2, a download started → 9; the view listing the favourites as kept → its suite spec alone, and
+the kept list read without a favourite → the spec of that alone. README's Favourites bullet and the tree's line of `favourites.ts`, CHANGELOG's
+"Fixed", two clauses of CLAUDE.md's Layout.
+`npm run check` exit 0 (1965/1965). `npm run test:ext` on 1.148.0 in this session: exit 1 in each of four runs (265 passing twice; 263 passing
+and 2 pending; 262 passing and 4 pending), INFRA-72's two `runExamples` specs failing every time — red on the clean tree before the change too
+(261 passing, 3 pending, the same two). With `PYTHONDONTWRITEBYTECODE=1` before the command: exit 0, 264 passing and 4 pending, and
+`npm run test:ext:floor` on 1.74.0: 265 passing, 3 pending, exit 0 — a reading of that item, not the gate. (2026-12-01)
+**Review (loop-reviewer): APPROVE**, no must-fix, three should-fix (all taken): a spec for the kept list not being read without a favourite, a
+claim no spec held; the JSDoc's "a list on its way is none" — the list kept so far is answered through a refresh too —; "until that list is
+downloaded" in README and CHANGELOG, which left out a list a day old. Follow-ups filed: P2-291, P2-292.
+
+### [ ] P2-291 · No spec holds the refreshed rows of the favourites on the list of "LeetCode: New Problem File" `S`
+**Why:** Found in the review of P2-122. Both commands show the same list (`pickProblem`), so New Problem File lists the favourites with the
+title and the difficulty the kept problem list holds for them too; only the list of Fetch Problem is held to it
+(`src/test/suite/pickProblem.test.ts`).
+**Done when:** a suite spec in `src/test/suite/newFile.test.ts` opens New Problem File's list with a favourite the kept list renames and reads
+its rows, as the spec of P2-122 does for Fetch Problem.
+
+### [!] P2-292 · A day after the list was fetched, the favourites are as they were starred until a search downloads the list again `S`
+**Why:** Found in the review of P2-122. The view reads what the crawler keeps and starts no download (P2-122's decision: the view is documented
+as instant, and a download on opening would show its wait). So once the kept list is a day old, the favourites show the titles and the
+difficulties they were starred with until the next search or refresh downloads the list again.
+**Done when:** a human decides — the rows stay so (this closes with the decision written), or the view starts the download when no list is kept
+and draws its rows again once it has landed (a spec on each side of the landing) —; built with a spec if so.
+**Blocked:** a human's decision — unblocked when it is written here. **Attempts:** 0
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.

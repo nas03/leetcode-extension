@@ -766,6 +766,20 @@ export class LeetCodeCrawler {
   }
 
   /**
+   * The problem list the crawler keeps when LeetCode answered it less than a day ago — from memory, or from the store —, and
+   * `undefined` when it keeps none: none was fetched, or the last is older than a day. LeetCode is asked for nothing, and no
+   * download starts or is waited for: the list of "LeetCode: Fetch Problem" shows its favourites with the titles and the
+   * difficulties this list holds for them before anything is typed (BACKLOG P2-122), where a download would not be waited for.
+   * A download on its way changes none of that: the list kept so far is answered while one is on its way — through a refresh too —,
+   * and `undefined` while one is, when nothing is kept. Each call answers with a list of its own: changing it changes nothing the
+   * crawler keeps.
+   */
+  keptProblemList(): ListedProblem[] | undefined {
+    const kept = this.freshList(this.keptList) ?? this.storedList();
+    return kept?.problems.map(problem => ({ ...problem }));
+  }
+
+  /**
    * The kept problem list itself, for `fetchProblemList` alone to copy: the one fetched less than a day ago — from
    * memory, or from the store —, else the one every call fetches until it has arrived.
    */

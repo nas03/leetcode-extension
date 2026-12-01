@@ -5,7 +5,7 @@
 // list, the delay, the setting and everything a command shows are injected, so a test drives it with a list of its own and a
 // crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
-import { FAVOURITES_STORE_KEY, Favourite, favouritesFirst, favouritesOf, FavouritesStore, isStarred, toggledFavourites } from './favourites';
+import { FAVOURITES_STORE_KEY, Favourite, favouritesAsListed, favouritesFirst, favouritesOf, FavouritesStore, isStarred, toggledFavourites } from './favourites';
 import { fetchAndInsert, FetchAndInsertDeps, noEditorMessage, ProblemSelection } from './fetchAndInsert';
 import { languageSetting } from './languageSetting';
 import { pickedProblem } from './pickedProblem';
@@ -13,8 +13,12 @@ import { parseSearchQuery } from './search/query';
 import type { LeetCodeCrawler, LeetCodeProblemInfo } from './leetcodeCrawler';
 import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
-/** What the command needs of the crawler: the search, and the fetch of a picked problem. */
-export type PickCrawler = Pick<LeetCodeCrawler, 'searchProblems' | 'fetchProblem'>;
+/**
+ * What the command needs of the crawler: the search, the fetch of a picked problem and the problem list it keeps, for the rows of
+ * the favourites (BACKLOG P2-122). The last is optional: a crawler a test makes may lack it, and the favourites are then listed
+ * as they were kept.
+ */
+export type PickCrawler = Pick<LeetCodeCrawler, 'searchProblems' | 'fetchProblem'> & Partial<Pick<LeetCodeCrawler, 'keptProblemList'>>;
 
 /**
  * The part of a QuickPick that the command uses. VS Code's own is one — `quickPickOfVSCode` below is declared to
@@ -214,8 +218,13 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
     const starred = favourites();
     quickPick.items = problems.map(problem => toRow(problem, alwaysShow, starred));
   };
-  // Before anything is typed, and once the text is cleared: the favourites, in the order they were starred
-  const showFavourites = (): void => showProblems(favourites() ?? [], false);
+  // Before anything is typed, and once the text is cleared: the favourites, in the order they were starred — each with the title and
+  // the difficulty the kept problem list holds for its slug (BACKLOG P2-122), as it was kept where the list does not hold it. LeetCode
+  // is asked for nothing: what the crawler keeps is read, and nothing at all when there is no favourite
+  const showFavourites = (): void => {
+    const starred = favourites() ?? [];
+    showProblems(starred.length === 0 ? starred : favouritesAsListed(starred, crawler.keptProblemList?.()), false);
+  };
 
   quickPick.onDidChangeValue((value) => {
     clearTimeout(searchTimeout);

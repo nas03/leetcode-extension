@@ -32,7 +32,10 @@ active file's language), in the comments of another language plus its starter (P
 ```
 src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`, makeRunnable() `leetcode.makeRunnable` (P1-5c); cacheTtlMinutes() `leetcode.cacheTtlMinutes` (P1-8a); globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch Problem", which New Problem File shows too — the rows of a search
-                        typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3);
+                        typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3); before anything is typed the
+                        favourites are listed with the title and the difficulty the kept problem list holds for each slug
+                        (`favouritesAsListed`, `src/favourites.ts`; the crawler's `keptProblemList()`, P2-122), as they were kept
+                        where it does not hold it;
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
                         which asks for the problem in that language (P1-1d)
@@ -110,6 +113,8 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
                         — and so does every other search since P0-10e, through `searchProblemList`: no search asks LeetCode for itself or keeps results, and the 5-minute cache holds fetched problems alone
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
+                        `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
+                        LeetCode asked for nothing, no download started (P2-122);
                         `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e);
                         `fetchExamples(slug)` asks for a problem's `content`, `exampleTestcases` and `metaData`, in a request of their own that keeps
                         nothing (P1-11b: nothing calls it until P1-11e)

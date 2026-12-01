@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
-import { favouritesFirst, favouritesOf, isStarred, syncFavourites, toggledFavourites } from '../../favourites';
+import { favouritesAsListed, favouritesFirst, favouritesOf, isStarred, syncFavourites, toggledFavourites } from '../../favourites';
 import type { LeetCodeProblemInfo } from '../../leetcodeCrawler';
 
 // BACKLOG P1-6. The favourites of the list, as they are kept in `globalState` and read back. What the list does with them — the
@@ -81,6 +81,59 @@ describe('favouritesFirst', () => {
   it('leaves the order as it is without a favourite among the problems', () => {
     expect(favouritesFirst([threeSum, twoSum], [pascalsTriangle])).toEqual([threeSum, twoSum]);
     expect(favouritesFirst([threeSum, twoSum], [])).toEqual([threeSum, twoSum]);
+  });
+});
+
+// BACKLOG P2-122. The favourites as the list shows them before anything is typed: a favourite whose slug the kept problem list holds
+// takes the title and the difficulty LeetCode lists its problem under now — a title capitalised, a difficulty changed —, where up to it
+// each stayed as it was when starred. Nothing kept is written: the rows alone change. "Pascal's Triangle" is here as above — a
+// favourite is found by its slug —, and a list entry that carries the slug under another number says that the number is not followed.
+describe('favouritesAsListed', () => {
+  // Starred on a day LeetCode wrote the title as here and called the problem Easy; its list of later has it capitalised and Medium
+  const twoSumII: LeetCodeProblemInfo = { questionId: '167', title: 'Two Sum II - Input array is sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Easy' };
+  const twoSumIIAsListed: LeetCodeProblemInfo = { ...twoSumII, title: 'Two Sum II - Input Array Is Sorted', difficulty: 'Medium' };
+  // A problem LeetCode's list no longer holds
+  const unlisted: LeetCodeProblemInfo = { questionId: '230', title: 'Kth Smallest Element in a BST', titleSlug: 'kth-smallest-element-in-a-bst', difficulty: 'Medium' };
+
+  it('gives a favourite the title and the difficulty the kept list holds for its slug', () => {
+    expect(favouritesAsListed([twoSumII], [twoSumIIAsListed])).toEqual([twoSumIIAsListed]);
+  });
+
+  it('leaves the number and the slug as they were starred: a list that holds the slug under another number', () => {
+    const underAnotherNumber = { ...twoSumIIAsListed, questionId: '9001' };
+
+    expect(favouritesAsListed([twoSumII], [underAnotherNumber])).toEqual([twoSumIIAsListed]);
+  });
+
+  it('finds a favourite by its slug alone, a title being no key', () => {
+    // Starred with a title LeetCode no longer uses: the slug finds the problem all the same
+    const titledOtherwise = { ...pascalsTriangle, title: 'Pascals triangle' };
+    expect(favouritesAsListed([titledOtherwise], [pascalsTriangle])).toEqual([pascalsTriangle]);
+    // A title of the list is not its slug: this favourite's slug is in no list, whatever its title
+    const anotherProblem = { ...pascalsTriangle, questionId: '9002', titleSlug: 'pascals-triangle-again' };
+    expect(favouritesAsListed([anotherProblem], [pascalsTriangle])).toEqual([anotherProblem]);
+  });
+
+  it('leaves a favourite whose slug the kept list does not hold as it was kept', () => {
+    expect(favouritesAsListed([unlisted, twoSumII], [twoSumIIAsListed, pascalsTriangle])).toEqual([unlisted, twoSumIIAsListed]);
+  });
+
+  it('is the favourites as they were kept when no list is kept', () => {
+    expect(favouritesAsListed([twoSumII, pascalsTriangle], undefined)).toEqual([twoSumII, pascalsTriangle]);
+  });
+
+  it('keeps the order they were starred in, and changes neither the favourites nor the list', () => {
+    const favourites = [pascalsTriangle, twoSumII];
+    const list = [twoSumIIAsListed, pascalsTriangle];
+
+    expect(favouritesAsListed(favourites, list)).toEqual([pascalsTriangle, twoSumIIAsListed]);
+    expect(favourites).toEqual([pascalsTriangle, twoSumII]);
+    expect(list).toEqual([twoSumIIAsListed, pascalsTriangle]);
+  });
+
+  it('is none for no favourite, with a list kept and without one', () => {
+    expect(favouritesAsListed([], [twoSumIIAsListed])).toEqual([]);
+    expect(favouritesAsListed([], undefined)).toEqual([]);
   });
 });
 

@@ -82,3 +82,21 @@ export function favouritesFirst<T extends { titleSlug: string }>(problems: reado
     ...problems.filter((problem) => !isStarred(favourites, problem.titleSlug)),
   ];
 }
+
+/**
+ * The favourites as the list shows them before anything is typed (BACKLOG P2-122): a favourite whose slug `list` — the problem
+ * list the crawler keeps — holds takes the title and the difficulty LeetCode lists its problem under now, so that a title renamed
+ * or a difficulty changed is not left as it was when starred. Any other favourite, and every one when no list is kept
+ * (`undefined`), is as it was kept: LeetCode is asked for nothing here. The number and the slug are as they were kept, in the
+ * order they were starred, and neither `favourites` nor `list` is changed.
+ */
+export function favouritesAsListed(favourites: readonly Favourite[], list: readonly LeetCodeProblemInfo[] | undefined): Favourite[] {
+  if (list === undefined) {
+    return [...favourites];
+  }
+  const bySlug = new Map(list.map((problem) => [problem.titleSlug, problem]));
+  return favourites.map((favourite) => {
+    const listed = bySlug.get(favourite.titleSlug);
+    return listed === undefined ? favourite : { ...favourite, title: listed.title, difficulty: listed.difficulty };
+  });
+}

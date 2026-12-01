@@ -1339,6 +1339,131 @@ describe('fetchProblemList', () => {
       expect(transport).toHaveBeenCalledTimes(2);
     });
 
+    // BACKLOG P2-122. The favourites of the list are shown before anything is typed, with the titles and the difficulties the kept
+    // problem list holds for their slugs: `keptProblemList()` says what is kept, from memory or from the store, and asks LeetCode for
+    // nothing — no download is waited for there, and none is started. What the list does with it is in src/test/suite/pickProblem.test.ts
+    describe('keptProblemList', () => {
+      it('is the list a call fetched, with LeetCode not asked again', async () => {
+        const transport = vi.fn<Transport>(leetCodeListing(250));
+        const crawler = new LeetCodeCrawler({ transport });
+        await crawler.fetchProblemList();
+
+        const kept = crawler.keptProblemList();
+
+        expect(kept).toEqual(await crawler.fetchProblemList());
+        expect(kept).toHaveLength(250);
+        expect(transport).toHaveBeenCalledTimes(3);
+      });
+
+      it('is read from the store by a later activation, kept in memory from then on, and not stored again', async () => {
+        const { store, update } = fakeStore();
+        const problems = await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
+        const read = vi.spyOn(store, 'get');
+        const later = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport: later, listStore: store });
+
+        const kept = crawler.keptProblemList();
+        const again = crawler.keptProblemList();
+
+        expect(later).not.toHaveBeenCalled();
+        expect(kept).toEqual(problems);
+        expect(again).toEqual(problems);
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(update).toHaveBeenCalledTimes(1);
+      });
+
+      it('is undefined while nothing is kept, and starts no download: no list was fetched, or clearCache() forgot it and there is no store', async () => {
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport, wait: noWait });
+
+        expect(crawler.keptProblemList()).toBeUndefined();
+        expect(transport).not.toHaveBeenCalled();
+        await crawler.fetchProblemList();
+        crawler.clearCache();
+
+        expect(crawler.keptProblemList()).toBeUndefined();
+        // The download the fetch made, and no other: two pages
+        expect(transport).toHaveBeenCalledTimes(2);
+      });
+
+      it('is the store\'s list again after clearCache(), which forgets the list in memory alone', async () => {
+        const { store } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store });
+        const fetched = await crawler.fetchProblemList();
+
+        crawler.clearCache();
+
+        expect(crawler.keptProblemList()).toEqual(fetched);
+        expect(transport).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([
+        ['a day old', DAY],
+        ['three days old', 3 * DAY],
+      ])('is undefined for a list %s, in memory and in the store, and starts no download', async (_, age) => {
+        const { store } = fakeStore();
+        const sameCrawler = new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store });
+        await sameCrawler.fetchProblemList();
+        const later = vi.fn<Transport>(leetCodeListing(150));
+        vi.setSystemTime(NOW + age);
+
+        expect(sameCrawler.keptProblemList()).toBeUndefined();
+        expect(new LeetCodeCrawler({ transport: later, listStore: store }).keptProblemList()).toBeUndefined();
+        expect(later).not.toHaveBeenCalled();
+      });
+
+      it('is undefined for a stored list of another shape, as one is not fetched from', () => {
+        const { store, values } = fakeStore();
+        // Stated first, so that the list below is undefined for the shape and not for a store that holds nothing
+        values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+        expect(new LeetCodeCrawler({ listStore: store }).keptProblemList()).toEqual([entry]);
+        values.set(KEY, { fetchedAt: NOW, problems: { 0: entry } });
+
+        expect(new LeetCodeCrawler({ listStore: store }).keptProblemList()).toBeUndefined();
+      });
+
+      it('is undefined while a download is on its way, and the list once it has arrived', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        let arrived: () => void = () => undefined;
+        const firstPage = new Promise<void>((resolve) => { arrived = resolve; });
+        const leetCode = leetCodeListing(150);
+        const transport = vi.fn<Transport>(async (query, variables) => {
+          // The first page waits for the spec; the second follows at once
+          if ((variables as { skip: number }).skip === 0) {
+            arrived();
+            await gate;
+          }
+          return leetCode(query, variables);
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+
+        const download = crawler.fetchProblemList();
+        await firstPage;
+        expect(crawler.keptProblemList()).toBeUndefined();
+        release();
+        const problems = await download;
+
+        expect(crawler.keptProblemList()).toEqual(problems);
+        expect(problems).toHaveLength(150);
+      });
+
+      it('is a list of its own: what the caller changes is in no later call, and in no search', async () => {
+        const { store, values } = fakeStore();
+        const crawler = new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store });
+        await crawler.fetchProblemList();
+
+        const mine = crawler.keptProblemList() ?? [];
+        mine[0].title = 'Changed';
+        mine.pop();
+
+        expect((await crawler.searchProblems('1', 1))[0].title).toBe('Problem 1');
+        expect(crawler.keptProblemList()).toHaveLength(150);
+        expect((values.get(KEY) as { problems: unknown[] }).problems).toHaveLength(150);
+      });
+    });
+
     // BACKLOG P0-10f. `refreshProblemList()` asks LeetCode for the list again, whatever the crawler keeps in memory and
     // the store hold: a list younger than a day is served until it is a day old, and lacks a problem published since.
     // The command that runs it is in src/refreshList.ts

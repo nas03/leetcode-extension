@@ -9,8 +9,8 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { favouritesStore, globalState } from '../../extension';
 import { FAVOURITES_STORE_KEY, FavouritesStore, SyncedStore, syncFavourites } from '../../favourites';
-import { LeetCodeError } from '../../leetcodeApi';
-import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
+import { LeetCodeError, Transport } from '../../leetcodeApi';
+import { LeetCodeCrawler, LeetCodeProblem, ProblemListStore } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem, searchProblemList } from '../../search/local';
@@ -1250,6 +1250,108 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         list.pick(list.items[0]);
         await run;
         assert.deepStrictEqual(fetched, [[118, "Pascal's Triangle", 'pascals-triangle', 'python3']]);
+    });
+
+    // BACKLOG P2-122. A favourite was listed as it was when starred — a title LeetCode capitalised since, a difficulty it changed —
+    // until it was unstarred and starred again. The kept problem list says how LeetCode lists the problem now, and the rows take
+    // its title and difficulty from there. The crawler is the real one, over a store of the test's: a first activation downloads
+    // the list into it, and the command gets a crawler of a later activation, which reads the list from there
+    test('before anything is typed, a favourite is listed with the title and the difficulty the kept problem list holds for its slug', async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const values = new Map<string, unknown>();
+        const listStore: ProblemListStore = {
+            // Read back as JSON keeps it, as a later activation reads what a store holds
+            get: <T>(key: string): T | undefined => {
+                const value = values.get(key);
+                return value === undefined ? undefined : JSON.parse(JSON.stringify(value)) as T;
+            },
+            update: async (key, value) => { values.set(key, value); },
+        };
+        // LeetCode's answer to the problem-list query: one page, with Two Sum II capitalised and Medium
+        const page = { data: { problemsetQuestionList: { total: 3, questions: [
+            { frontendQuestionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false },
+            { frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false },
+            { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
+        ] } } };
+        let requests = 0;
+        const leetCode: Transport = async () => { requests++; return page; };
+        await new LeetCodeCrawler({ transport: leetCode, listStore }).fetchProblemList();
+        const crawler = new LeetCodeCrawler({ transport: leetCode, listStore });
+        // Starred on a day LeetCode wrote Two Sum II's title as here and called it Easy; the third is in no list of LeetCode's
+        const unlisted: ListedProblem = { questionId: '230', title: 'Kth Smallest Element in a BST', titleSlug: 'kth-smallest-element-in-a-bst', difficulty: 'Medium', paidOnly: true };
+        const store = storeOf([kept(pascalsTriangle), kept({ ...twoSumII, title: 'Two Sum II - Input array is sorted', difficulty: 'Easy' }), kept(unlisted)]);
+        const run = pickAndFetchProblem({ ...crawlerAskedBy(asked, fetched), keptProblemList: () => crawler.keptProblemList() }, { ...onList(list, []), favourites: store });
+
+        // In the order they were starred, each with the title and the difficulty the list holds for its slug, and as it was kept
+        // where the list does not hold it. LeetCode was asked for the list's page alone
+        const rows = [
+            "0118. Pascal's Triangle | Difficulty: Easy",
+            '0167. Two Sum II - Input Array Is Sorted | Difficulty: Medium',
+            '0230. Kth Smallest Element in a BST | Difficulty: Medium',
+        ];
+        const asShown = (): string[] => list.items.map((row) => `${row.label} | ${row.description}`);
+        assert.deepStrictEqual(asShown(), rows);
+        assert.deepStrictEqual(stars(list), [
+            "0118. Pascal's Triangle: star-full (Remove from favourites)",
+            '0167. Two Sum II - Input Array Is Sorted: star-full (Remove from favourites)',
+            '0230. Kth Smallest Element in a BST: star-full (Remove from favourites)',
+        ]);
+        assert.strictEqual(requests, 1);
+
+        // Once the text is cleared: the same rows, and no search more
+        list.type('3sum');
+        await until(() => asked.length === 1, 'LeetCode is asked');
+        asked[0].resolve([threeSum]);
+        await until(() => !list.busy, 'the list stops waiting');
+        list.type('');
+        assert.deepStrictEqual(asShown(), rows);
+        assert.strictEqual(asked.length, 1);
+        assert.strictEqual(requests, 1);
+        // The rows alone changed: nothing was written to the favourites for them
+        assert.deepStrictEqual(store.writes, []);
+
+        // A star clicked in that view keeps what its row shows: unstarred, the row stays with an empty star; starred again — at
+        // the end, as a star puts a problem —, with the title and the difficulty as the list holds them. The rows stay as they are
+        // until the list is drawn again
+        list.star('0167. Two Sum II - Input Array Is Sorted');
+        await until(() => store.writes.length === 1 && list.items[1].buttons?.[0].tooltip === 'Add to favourites', 'the unstar is kept');
+        list.star('0167. Two Sum II - Input Array Is Sorted');
+        await until(() => store.writes.length === 2 && list.items[1].buttons?.[0].tooltip === 'Remove from favourites', 'the star is kept again');
+
+        assert.deepStrictEqual(store.writes, [[kept(pascalsTriangle), kept(unlisted)], [kept(pascalsTriangle), kept(unlisted), kept(twoSumII)]]);
+        assert.deepStrictEqual(asShown(), rows);
+
+        // What the renamed row hands over on a pick is what it shows: the problem LeetCode knows by that slug
+        list.pick(list.items[1]);
+        await run;
+        assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
+        assert.strictEqual(requests, 1);
+    });
+
+    // The kept list is read for a view that lists a favourite, and not at all without one: with no favourite nothing of it is needed
+    test('the kept problem list is read for the favourites alone: once for a view that has one, and not at all without one', async () => {
+        let reads = 0;
+        const keptList = (): ListedProblem[] => { reads++; return []; };
+        const none = new StarList();
+        const first = pickAndFetchProblem({ ...crawlerAskedBy([]), keptProblemList: keptList }, { ...onList(none, []), favourites: storeOf(undefined) });
+
+        assert.deepStrictEqual(none.items, []);
+        assert.strictEqual(reads, 0);
+        none.escape();
+        await first;
+
+        const list = new StarList();
+        const run = pickAndFetchProblem({ ...crawlerAskedBy([]), keptProblemList: keptList }, { ...onList(list, []), favourites: storeOf([kept(twoSum)]) });
+
+        // At the opening, and once more each time the text is cleared
+        assert.deepStrictEqual(stars(list), ['0001. Two Sum: star-full (Remove from favourites)']);
+        assert.strictEqual(reads, 1);
+        list.type('');
+        assert.strictEqual(reads, 2);
+        list.escape();
+        await run;
     });
 
     // VS Code's `globalState` holds the change in memory before the write that fails: the rows show what the store holds, either way
