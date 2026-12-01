@@ -117,3 +117,116 @@ describe("the sources' messages", () => {
     expect(stray).toEqual([]);
   });
 });
+
+/**
+ * BACKLOG P2-272, a human's decision. The spec above holds every message of `vscode.window` to a default of `deps`; that
+ * `src/test/suite/defaultMessages.test.ts` runs each of those defaults was held by hand. So each case there names the default it runs
+ * (`runs: '<module> <function> <message function>'`), and every default of the sources must be named by a case, and every name a default.
+ * That a case runs the default it names is still the hand's: the suite's spec asserts the message, not the default that showed it.
+ */
+
+/**
+ * The message defaults of `text` — each `deps.<name> ?? …`, `<name>` a message function's — as `<fileName> <function> <name>`, `<function>`
+ * the top-level function that holds it (`?` when none does). Once each, in the order of the source.
+ */
+function messageDefaults(fileName: string, text: string): string[] {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && isDepsDefault(node.right)) {
+      let top: ts.Node = node;
+      while (top.parent !== source) {
+        top = top.parent;
+      }
+      const declared = ts.isVariableStatement(top) && top.declarationList.declarations.length === 1 ? top.declarationList.declarations[0] : undefined;
+      const name = ts.isFunctionDeclaration(top) && top.name !== undefined
+        ? top.name.text
+        // A `const` that holds a function is named so too; anything else at the top level — a class, a call — is `?`, which the spec refuses
+        : declared !== undefined && ts.isIdentifier(declared.name) && declared.initializer !== undefined
+          && (ts.isArrowFunction(declared.initializer) || ts.isFunctionExpression(declared.initializer))
+          ? declared.name.text
+          : '?';
+      const key = `${fileName} ${name} ${(node.left as ts.PropertyAccessExpression).name.text}`;
+      if (!found.includes(key)) {
+        found.push(key);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/**
+ * What the `runs` properties of the cases of `text` name — a case being an object literal with a `command` —: each a string literal, else
+ * `?`, for a name the spec cannot read is no name; a case without `runs` is `-`, so that a case added without naming its default is red too.
+ */
+function namedDefaults(text: string): string[] {
+  const source = ts.createSourceFile('defaultMessages.test.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const named: string[] = [];
+  // A key by its name, written bare or quoted
+  const key = (property: ts.ObjectLiteralElementLike): string | undefined =>
+    property.name !== undefined && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) ? property.name.text : undefined;
+  const visit = (node: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(node) && node.properties.some((property) => key(property) === 'command')) {
+      const runs = node.properties.find((property) => key(property) === 'runs');
+      named.push(runs === undefined ? '-' : ts.isPropertyAssignment(runs) && ts.isStringLiteral(runs.initializer) ? runs.initializer.text : '?');
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return named;
+}
+
+describe('messageDefaults and namedDefaults', () => {
+  it.each([
+    [
+      'one of each kind',
+      'export function f() {\n  const e = deps.showErrorMessage ?? ((m: string) => vscode.window.showErrorMessage(m));\n  const i = deps.showInformationMessage ?? (m => vscode.window.showInformationMessage(m));\n}',
+      ['m.ts f showErrorMessage', 'm.ts f showInformationMessage'],
+    ],
+    [
+      'twice in one function, once',
+      'async function g() {\n  a(deps.showErrorMessage ?? (m => vscode.window.showErrorMessage(m)));\n  b(deps.showErrorMessage ?? (m => vscode.window.showErrorMessage(m)));\n}',
+      ['m.ts g showErrorMessage'],
+    ],
+    [
+      'inside a nested function: the top-level one names it',
+      'function h() {\n  try { x(); } catch { (() => (deps.showErrorMessage ?? (m => vscode.window.showErrorMessage(m)))("x"))(); }\n}',
+      ['m.ts h showErrorMessage'],
+    ],
+    ['a default of something else is none', 'function k() { const p = deps.withProgress ?? (t => w(t)); const q = options.showErrorMessage ?? (m => m); }', []],
+    ['at the top level', 'const e = deps.showErrorMessage ?? (m => vscode.window.showErrorMessage(m));', ['m.ts ? showErrorMessage']],
+    ['in a const arrow: named by the const', 'export const f = async () => { (deps.showErrorMessage ?? (m => vscode.window.showErrorMessage(m)))("x"); };', ['m.ts f showErrorMessage']],
+    ['in a class: no name', 'class C { m() { return deps.showErrorMessage ?? (m => vscode.window.showErrorMessage(m)); } }', ['m.ts ? showErrorMessage']],
+  ] as const)('messageDefaults: %s', (_, text, expected) => {
+    expect(messageDefaults('m.ts', text)).toEqual(expected);
+  });
+
+  it.each([
+    ['named', "const cases = [{ command: 'A', runs: 'm.ts f showErrorMessage', run }];", ['m.ts f showErrorMessage']],
+    ['not named', "const cases = [{ command: 'A', run }];", ['-']],
+    ['keys quoted', "const cases = [{ 'command': 'A', 'runs': 'm.ts f showErrorMessage', run }];", ['m.ts f showErrorMessage']],
+    ['named by no literal', "const cases = [{ command: 'A', runs: name, run }];", ['?']],
+    ['an object without a command is no case', "const x = { runs: 'm.ts f showErrorMessage' };", []],
+  ] as const)('namedDefaults: %s', (_, text, expected) => {
+    expect(namedDefaults(text)).toEqual(expected);
+  });
+});
+
+describe("the suite's cases of the default messages", () => {
+  it('name every default of a message function in the sources, and nothing else', () => {
+    const sources = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.startsWith(join('test', '')));
+    const defaults = sources.flatMap((file) => messageDefaults(file.split('\\').join('/'), readFileSync(resolve(root, 'src', file), 'utf8')));
+    const named = namedDefaults(readFileSync(resolve(root, 'src', 'test', 'suite', 'defaultMessages.test.ts'), 'utf8'));
+    // The premise: two of the defaults the suite's spec ran when P2-272 was built are among them, and every case is read
+    expect(defaults).toEqual(expect.arrayContaining(['newFile.ts newProblemFile showInformationMessage', 'showHints.ts showHintsCommand showErrorMessage']));
+    expect(named.length).toBeGreaterThanOrEqual(defaults.length);
+    // A default held by no function or `const` of a name would share one key with every other such default of its module
+    expect(defaults.filter((key) => key.split(' ')[1] === '?'), 'defaults held by nothing with a name').toEqual([]);
+
+    expect(defaults.filter((key) => !named.includes(key)), 'defaults no case of the suite names').toEqual([]);
+    expect(named.filter((key) => !defaults.includes(key)), 'names of the suite that are no default of the sources').toEqual([]);
+  });
+});

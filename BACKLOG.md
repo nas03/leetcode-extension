@@ -8234,13 +8234,22 @@ Mutants, each red once and reverted: `deps.showInformationMessage ??` dropped in
 (loop-reviewer): APPROVE, no must-fix; should-fix taken: the forms the reader missed (import by name, alias, destructuring, element access,
 spacing) and the default's name. Follow-up: P2-272 (2026-12-01)
 
-### [ ] P2-272 · No spec holds each message default to a spec of the suite that runs it `S`
+### [x] P2-272 · No spec holds each message default to a spec of the suite that runs it `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** hold each message default to a case: a unit spec reads every `deps.… ??` default of a message function in the sources and fails when `src/test/suite/defaultMessages.test.ts` names no case for its module and function.
 **Why:** Review of P2-270. The unit spec proves that every message of `vscode.window` is shown through a `deps.… ??` default; that the
 suite's `src/test/suite/defaultMessages.test.ts` runs each of those defaults is held by hand alone — a new default without a case there
 stays green. And other UI calls of `vscode.window` (`createQuickPick`, `showTextDocument`) are called outside any default by design.
 **Done when:** a unit spec counts the message defaults per module and holds the count to the cases of the suite's spec (or a human decides
 the hand-kept list is enough, and this item records it); `npm run check` exits 0.
+**Done:** this commit — as decided: each of the 21 cases of `src/test/suite/defaultMessages.test.ts` names the default it runs
+(`runs: '<module> <top-level function> <message function>'`), and `src/test/unit/defaultMessages.test.ts` reads the sources with the
+TypeScript compiler (`messageDefaults`: every `deps.<message function> ?? …`, named by the `function` or `const` that holds it) and the
+suite's file (`namedDefaults`): every default must be named by a case and every name be a default — 19 defaults today, two of them named
+twice —, and a default held by nothing with a name is refused. That a case runs the default it names stays the hand's (the review read
+all 21 against the sources). 11 fixture rows. `npm run check` exit 0 (2122); `npm run test:ext` exit 0 (276 + 1, 3 pending). Mutants, each
+red once and reverted: a case's `runs` renamed (the default it named is listed); a new `deps.showWarningMessage ??` default in
+`src/refreshList.ts` (listed). Review (loop-reviewer): APPROVE; should-fix taken (a `const` arrow named, `?` refused, quoted keys read).
+Two defaults of one message function in one function are one key, by design (2026-12-02)
 
 ### [ ] P2-38 · CLAUDE.md is past its own 200-line note `S`
 **Decision (human, 2026-11-30):** move the Gotchas section into a file of its own that CLAUDE.md points to; the 200-line note stays. Do not touch "Autonomy rules".

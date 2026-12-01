@@ -431,6 +431,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A unit spec no longer pins the whole line that makes the extension's one crawler: it holds that there is one and that it is
   given the store of the problem list, and an older spec holds each reader of a setting to it. A new setting no longer changes
   the spec. No change to the extension's behaviour.
+- A unit spec holds every default message function of a command to a case of the extension suite that runs it: a new
+  default without a case is red. No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
