@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
- * runs the gate, the extension tests and the keybinding probe, and in a job of its own the suite on the oldest VS Code, and
- * that no job hangs or calls an npm script that does not exist.
+ * runs the gate, the extension tests and the keybinding probe, in a job of its own the suite on the oldest VS Code and in a
+ * third the keybinding probe on Windows, and that no job hangs or calls an npm script that does not exist.
  */
 
 interface Step {
@@ -51,7 +51,11 @@ interface AnyWorkflow {
 interface Workflow extends AnyWorkflow {
 	on: Record<string, unknown>;
 	concurrency: Concurrency;
-	jobs: { ci: Job; floor: AnyJob & { 'runs-on': string; steps: Step[] } };
+	jobs: {
+		ci: Job;
+		floor: AnyJob & { 'runs-on': string; steps: Step[] };
+		windows: AnyJob & { 'runs-on': string; steps: Step[] };
+	};
 }
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
@@ -76,6 +80,12 @@ const stepIndex = (predicate: (step: Step) => boolean | undefined): number => jo
 const floor = workflow.jobs.floor;
 const floorCommands = floor.steps.map((step) => step.run).filter((run): run is string => run !== undefined);
 const floorIndex = (predicate: (step: Step) => boolean | undefined): number => floor.steps.findIndex(predicate);
+const windows = workflow.jobs.windows;
+const windowsCommands = windows.steps.map((step) => step.run).filter((run): run is string => run !== undefined);
+const windowsIndex = (predicate: (step: Step) => boolean | undefined): number => windows.steps.findIndex(predicate);
+
+/** The `restore-keys` of a cache step as the one prefix it is: the step restores the newest entry whose key starts with it. */
+const restorePrefix = (cache: Step): string => (cache.with?.['restore-keys'] ?? '').trim();
 
 /** The npm scripts the `run` steps of a job call. */
 const npmScripts = (job: AnyJob): string[] =>
@@ -193,16 +203,66 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		// `restore-keys` restores the newest entry whose key starts with it: a prefix the other job's key starts with would
 		// restore that job's build — the newest release in the floor's job, or the floor's alone in the matrix jobs.
 		const ciCache = job.steps[stepIndex((candidate) => candidate.uses?.startsWith('actions/cache'))];
-		const prefix = (restore: string | undefined): string => (restore ?? '').trim();
-		expect(prefix(cache.with?.['restore-keys'])).not.toBe('');
-		expect(cache.with?.key?.startsWith(prefix(cache.with?.['restore-keys']))).toBe(true);
-		expect(cache.with?.key?.startsWith(prefix(ciCache.with?.['restore-keys']))).toBe(false);
-		expect(ciCache.with?.key?.startsWith(prefix(cache.with?.['restore-keys']))).toBe(false);
+		expect(restorePrefix(cache)).not.toBe('');
+		expect(cache.with?.key?.startsWith(restorePrefix(cache))).toBe(true);
+		expect(cache.with?.key?.startsWith(restorePrefix(ciCache))).toBe(false);
+		expect(ciCache.with?.key?.startsWith(restorePrefix(cache))).toBe(false);
 	});
 
 	it('gives the floor job a limit of 30 minutes as well', () => {
 		// One download and one launch of VS Code; without the limit a hung download or launch costs six hours.
 		expect(floor['timeout-minutes']).toBe(30);
+	});
+
+	it('runs the keybinding probe on Windows in a job of its own, once per run, which no other job can skip', () => {
+		// The other jobs run on Ubuntu, where the probe reads the `key` half of each chord on Linux alone: nothing had pressed a key on
+		// Windows, neither `ctrl+alt+j`, the first key of the chords there, nor the control `alt+y`, chosen from the defaults (INFRA-52).
+		// A job of its own (INFRA-61, a human's decision), as the floor's: it waits for no other job, and no other job waits for it.
+		expect(windows['runs-on']).toBe('windows-latest');
+		expect(windows).not.toHaveProperty('strategy');
+		const setup = windows.steps.find((step) => step.uses?.startsWith('actions/setup-node'));
+		// The probe drives VS Code with the WebSocket that Node 22 ships.
+		expect(setup?.with?.['node-version']).toBe(22);
+		// Any of these would let a broken probe through or tie it to another job: one that waits for another job is skipped when that
+		// one fails; one that cannot fail the run, or never runs, measures nothing.
+		expect(windows).not.toHaveProperty('needs');
+		expect(windows).not.toHaveProperty('if');
+		expect(windows).not.toHaveProperty('continue-on-error');
+		// Nor may the matrix job wait for this one. A Windows run that fails — its first may (BACKLOG INFRA-61: what was not verified) —
+		// would then skip the gate and the extension tests on both Node versions: the coupling the floor's job was taken out of
+		// (INFRA-9b). The floor's own `needs` is read in its spec.
+		expect(job).not.toHaveProperty('needs');
+		// The decision's three commands, in order and alone. `npm run compile` builds `out/extension.js`, without which the probe refuses
+		// to run. No `xvfb-run`: it is Linux's. Neither `npm run check` nor the extension tests: neither has ever run on Windows, and
+		// this job does not ask them to.
+		expect(windowsCommands).toEqual(['npm ci', 'npm run compile', 'node scripts/test/keybinding.test.js']);
+		const step = windows.steps[windowsIndex((candidate) => candidate.run === 'node scripts/test/keybinding.test.js')];
+		expect(step).not.toHaveProperty('continue-on-error');
+		expect(step).not.toHaveProperty('if');
+	});
+
+	it('caches the Windows build under a key of its own, which neither other job restores for it or from it', () => {
+		const cache = windows.steps[windowsIndex((step) => step.uses?.startsWith('actions/cache'))];
+		const probe = windowsIndex((step) => step.run === 'node scripts/test/keybinding.test.js');
+		expect(windows.steps.indexOf(cache)).toBeGreaterThan(-1);
+		expect(windows.steps.indexOf(cache)).toBeLessThan(probe);
+		expect(cache.with?.path).toBe('.vscode-test');
+		// A per-run key never exists yet, so no existing entry skips the save, and the prefix restores the previous run's snapshot.
+		expect(cache.with?.key).toContain('-${{ github.run_id }}');
+		expect(restorePrefix(cache)).not.toBe('');
+		expect(cache.with?.key?.startsWith(restorePrefix(cache))).toBe(true);
+		// A Windows build restored in an entry of the other jobs', or theirs in its: a key that starts with another job's restore prefix is restored there.
+		const ciCache = job.steps[stepIndex((step) => step.uses?.startsWith('actions/cache'))];
+		const floorCache = floor.steps[floorIndex((step) => step.uses?.startsWith('actions/cache'))];
+		for (const other of [ciCache, floorCache]) {
+			expect(other.with?.key?.startsWith(restorePrefix(cache))).toBe(false);
+			expect(cache.with?.key?.startsWith(restorePrefix(other))).toBe(false);
+		}
+	});
+
+	it('gives the Windows job a limit of 30 minutes as well', () => {
+		// One download and two launches of VS Code, as the probe takes in the matrix jobs, whose limit this is.
+		expect(windows['timeout-minutes']).toBe(30);
 	});
 
 	it('restores the VS Code build before the tests and saves a fresh snapshot after them', () => {
@@ -222,7 +282,8 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		const called = npmScripts(job);
 		expect(called).toEqual(expect.arrayContaining(['check', 'test:ext']));
 		expect(npmScripts(floor)).toEqual(expect.arrayContaining(['compile', 'test:ext:floor']));
-		for (const script of [...called, ...npmScripts(floor)]) {
+		expect(npmScripts(windows)).toEqual(expect.arrayContaining(['compile']));
+		for (const script of [...called, ...npmScripts(floor), ...npmScripts(windows)]) {
 			expect(scripts, `npm run ${script}`).toHaveProperty(script);
 		}
 	});
