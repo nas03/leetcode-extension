@@ -6348,13 +6348,99 @@ are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are t
 **Blocked:** a human's decision — unblocked when it is written here.
 **Attempts:** 0 — nothing for the loop to try.
 
-### [ ] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
+### [x] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
 **Why:** Review of INFRA-9a. `src/test/suite/index.ts` resolves when mocha reports 0 failures and never asks how many tests ran. A
 suite file that holds no spec — its `suite` blocks lost, a file emptied by a merge — is green in `npm run test:ext` and in the floor
 run alike; the floor's own guard sees nothing of it, as it checks the VS Code, not the tests; and in CI the floor step would pass on
 a runner where nothing ran. Whether a file of the list that is missing fails the run or passes it empty was not looked at.
 **Done when:** `run()` rejects when the runner counted no test, with a message that says so; the count is read where a spec of the
 suite can hand it 0, and that spec is seen red on the check removed; CLAUDE.md's Testing section names the message.
+**Done:** this commit — `runMocha` (`src/test/suite/index.ts`), in which both paths of `run()` end, rejects with `No extension test ran:
+the runner counted no test.` when the runner's `stats.tests` is 0, before it looks at the failures; the failures' message is as it
+was. The count is read in `runMocha`, exported for the suite's spec alone, which hands it a runner of its own:
+`src/test/suite/suiteRun.test.ts`, four specs: a run that counts no test rejects with that message; one passing test resolves; one
+pending test resolves; one failing test rejects with `1 extension test(s) failed.` An inner runner's tests are added to its root
+suite in code (a file loaded through mocha binds the interface's globals to that runner), and its reporter is
+`Mocha.reporters.Base` with nothing added, which prints nothing — the default one would write the inner run's summary, and its
+failures, into the real run's output. Each inner run is released after its spec (`runAndRelease`: `mocha.dispose()`, then the unbinding
+of what the run left on the process), and the suite's last hook holds the process to what it held before its first spec. CLAUDE.md's
+Testing section names the message, says what is still green (INFRA-118, under this record) and what the two extension hosts do to a
+listener of `uncaughtException`; a CHANGELOG bullet under "Development".
+**Read in mocha 10.8.2 [executed 2026-12-02, macOS arm64, VS Code 1.148.0; every run of this record]:** `Mocha.prototype.run` calls
+`createStatsCollector(runner)` (`lib/mocha.js:999`), whose `stats.tests` rises on each `test end` (`lib/stats-collector.js:75`) —
+emitted for a pending test, a failed one and a passed one alike (`lib/runner.js:772, 787, 810, 827, 833`) —; the callback of
+`mocha.run` is the listener of the run's `end` (`lib/runner.js:1084`), after the last of those, and the run with a folder, of one
+spec, resolves on it. The count is the runner's own; a listener of this module's on what `mocha.run()` returns would have counted
+as well [executed 2026-12-02, vitest 5.1.2 on Node v24.22.1, a throwaway spec since removed: it hears a sync test's `test end` —
+`stats.tests` is 0 at the return and 1 at the end —; a reading that it could not was wrong]. mocha's own `failZero`
+(`lib/runner.js:1046`) is set by no option here and is not used: it reports one failure and says no word of the count.
+**What a run binds [executed 2026-12-02, both versions; read in mocha and in each host's `extensionHostProcess.js`]:** every
+`mocha.run()` adds a listener to the process for `uncaughtException` and one for `unhandledRejection` (`lib/runner.js:1090–1093`),
+and a listener of a run that is over throws back what it is given (`:959–961`), from inside the process's handler. In a plain Node
+(v24.22.1, a child process started from a throwaway spec) an error thrown after a run that was not disposed ends the process with a
+status of 7; with no mocha, and with the runner disposed, the status is 1. `Runner#dispose` (`:277–287`) removes both listeners and
+`Mocha#dispose` (`lib/mocha.js:626–636`) calls it. The extension host of 1.148.0 patches `process.on` to wrap a listener of
+`uncaughtException` in one that swallows what it throws, and patches no removal: after `dispose` alone the four runs had left four
+wrappers bound, and the last hook read `[6, 2]` where it had read `[2, 2]`. That of 1.74.0 patches nothing — one `uncaughtException` in its
+file, the handler itself — and `dispose` alone left the hook green there (`278 passing, 3 pending`). So the spec unbinds what is
+bound after a run and was not before it.
+**Red first:** the spec's file listed and the seam exported, the check not in — `276 passing, 4 pending, 1 failing`, its first spec,
+`AssertionError [ERR_ASSERTION_TYPE]: Missing expected rejection. ... (promise not rejected)`: a run of no test resolved, as the
+Why says — read until now. With the check in: `277 passing, 4 pending`, exit 0, and `1 passing` in the run with a folder. Mutants
+on the first form of the spec, before the review (four rows, no release): the condition made `false` — the same `1 failing`, that
+spec and that line again; `=== 0` made `<= 1` — `274 passing, 3 failing`, the three of one test; `stats.tests` made `stats.passes`
+— `275 passing, 2 failing`, the pending and the failing test; `failures > 0` made `failures > 1` — `276 passing, 1 failing`, the
+failing test by `Missing expected rejection`, and the launcher's exit 0 with it (the folder launch ran). Mutants on the spec as
+committed, each undone by an inverse edit and followed by a `git diff` of the file reading no marker: the condition made `false` —
+`278 passing, 2 pending, 1 failing`, the no-tests row by `Missing expected rejection`; `=== 0` made `<= 1` — `278 passing,
+3 failing`, the three of one test; `stats.tests` made `stats.passes` — `276 passing, 3 pending, 2 failing`, the pending and the
+failing test; `failures > 0` made `failures > 1` — `277 passing, 3 pending, 1 failing`, and the launcher's exit 0; the release
+dropped from the `finally` — `278 passing, 3 pending, 1 failing`, the last hook: `[6, 6]` against `[2, 2]`. The rows that failed
+under a mutant released their runs all the same: the last hook stayed green in each. A run has 4 specs pending in a window without
+the desktop's focus and fewer in one with it (CLAUDE.md, Gotchas), so the counts of passing differ between runs of one tree.
+**The last sentence of the Why, looked at:** a file of the list that is missing fails the run before a test ran [executed: a
+throwaway `addFile` of `noSuch.test.js` — `Error: Cannot find module '…/out/test/suite/noSuch.test.js'`, its require stack
+through `mocha/lib/mocha.js`, exit 1 in 5 s]: `loadFiles` calls `require(file)` (`lib/mocha.js:416`) inside `mocha.run()`, and
+the throw rejects `runMocha`'s promise. So the green of the Why is one case: every listed file holding no spec.
+**Decisions (the loop's, 2026-12-02; for a human to ratify):** (1) The count is asked before the failures, so that the message
+says no test ran whenever none did; a failure outside any test (mocha's "Uncaught error outside test suite", `lib/runner.js:983`)
+is listed by the reporter above it. (2) A runner that reports no stats reads as counting none: red, never green, for a mocha that
+drops the field — the typings mark it optional; 10.8.2 sets it on every run. No spec can reach that branch through the real runner, so
+its mutant (`?? 1`) was not run. (3) The spec types the message and imports no constant: the text is what a red run shows and
+CLAUDE.md names. Nothing holds CLAUDE.md's sentence to the constant, as INFRA-15 says of the Layout. (4) A pending test is one the
+runner counted: a run whose every test is pending is green — the third row pins it. That such a run be red
+(`stats.passes + stats.failures === 0`) is a human's call, not built: the Done when speaks of what the runner counted.
+**Review (loop-reviewer): APPROVE; no must-fix; its six should-fix, all taken.** The one that changed the code: each inner run left
+two listeners bound to the process, and a listener of a run that is over rethrows from inside the process's handler — the review's
+catch, which led to reading the hosts: on 1.148.0 `dispose` removes one of the two alone. The others: the pending row's decision is
+(4); a citation moved from the listener to its line (`:75`); the size, recounted; CLAUDE.md's one `[executed]` tag covered three
+claims — its sentence names which was run and which read; the spec's indentation is four spaces, as `index.ts` and most of the
+suite's files have. Probed by it, nothing found: the callback runs once; `runner.stats` is the collector's object and is final at
+the callback; the folder launch's one test resolves; the inner runner binds no global. The crash of a host was not brought about
+in one — the child process stands in —, and what the listeners left on 1.148.0 would have thrown is read from the wrapper's text,
+which catches: there they are stale and harmless, on 1.74.0 they are the child's status of 7.
+**Not run:** the floor on the clean tree; nothing on Linux or on Windows — CI's jobs are a human's to read. The gate on the final
+tree, after the review: `npm run check` 2108 tests (the baseline: 2108); `npm run test:ext` on VS Code 1.148.0 — `278 passing,
+3 pending`, exit 0, and `1 passing` in the run with a folder; `npm run test:ext:floor` on 1.74.0 (v16.14.2) — exit 0, `3 pending`
+of the 281 specs, so 278 passing (the count's line fell outside the lines kept), and `1 passing` in the run with a folder. On the
+tree before the spec's header was reworded, and no code with it, with the test window focused and no spec pending in it, each of the
+two printed `281 passing`. `npx vsce ls`: the six files.
+Size: 199 raw lines — BACKLOG.md 88 (87 added, 1 removed), CHANGELOG.md 4, CLAUDE.md 12 (11 added, 1 removed),
+`src/test/suite/index.ts` 19 (15 added, 4 removed), `src/test/suite/suiteRun.test.ts` 76 — an `M` by rule 8's count, filed as an `S`.
+
+### [ ] INFRA-118 · Nothing holds `src/test/suite/index.ts` to the folder's spec files: one not listed, or listed with no spec, is green `S`
+**Why:** Found while doing P2-79. That item makes a run red when the runner counted no test at all: the count is asked of the run,
+not of each file. A spec file of `src/test/suite/` that `index.ts` does not name is never loaded — a new file whose line was lost
+in a merge [executed 2026-12-02, VS Code 1.148.0: with the line that names `suiteRun.test.js` dropped from `index.ts` for one
+run, `npm run test:ext` was green — `273 passing, 4 pending`, exit 0 — with no word of its four specs] —, and one named whose
+`suite` blocks were lost runs no spec (read); both are green while the other files ran. That a file of the list that is missing
+fails the run is in P2-79's record. CLAUDE.md's Testing section says that every spec file is listed; no spec asks it. The unit
+specs need no list: vitest is given `src/test/unit/**/*.test.ts` (CLAUDE.md, Testing).
+**Note (the id):** filed as 117 first; the infra lane took that id while P2-79 was built (`98b2937`, its INFRA-70), so this is 118.
+**Done when:** a unit spec holds the two to each other: every `*.test.ts` of `src/test/suite/` is named in `index.ts` under its
+own name, and every file `index.ts` names is in the folder — each seen red on a name taken out of the other list, in a reading of
+the two that cannot pass on a folder or a file it could not read. Whether each listed file is held to a count of its own too — at
+least one spec ran from it — is a human's call: write the decision here.
 
 ### [x] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off `S`
 **Decision (human, 2026-11-30):** let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence.

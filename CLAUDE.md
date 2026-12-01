@@ -300,7 +300,17 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `true` [executed 2026-12-01: an `await` and its operand without one when the argument is left out or `false`, with one when `true`],
   which a walk up from a node needs.
 - Extension: mocha 10 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
-  listed in `src/test/suite/index.ts`). `runTests` must
+  listed in `src/test/suite/index.ts`). A run in which the runner counted no test is red with
+  `No extension test ran: the runner counted no test.` (P2-79): the count is the runner's `stats.tests`, read in `runMocha`, which
+  `src/test/suite/suiteRun.test.ts` hands a runner of its own. A spec file that is not listed, or one listed that holds no spec, runs
+  none while the others ran and fails nothing — the first [executed 2026-12-02, VS Code 1.148.0], the second read —; a file of the list
+  that is missing fails the run before a test ran (`Cannot find module …`) [executed, the same day and version]. A spec that starts a
+  run of mocha of its own unbinds what the run left: mocha binds a listener to the process for each of `uncaughtException` and
+  `unhandledRejection` per run, and a listener of a run that is over throws back what it is given, from inside the process's handler,
+  which ends the process where nothing swallows it (a status of 7 in a plain Node). `dispose` removes both in the host of 1.74.0 and only
+  the second in that of 1.148.0, which wraps a listener of `uncaughtException` given to `process.on` in one that swallows what it
+  throws, so that a removal handed the listener unwrapped removes nothing; the spec removes what is bound after the run and was not
+  before, and its last hook holds the process to what it held before its first [executed 2026-12-02, both versions]. `runTests` must
   pass a short `--user-data-dir` under `os.tmpdir()` (macOS 103-char socket limit). First run
   downloads VS Code (~372 MB) into `.vscode-test/`. A `suiteSetup` at the root of a spec file runs before the first test of the run,
   whichever file holds it [executed 2026-11-30, VS Code 1.148.0], and the profile's settings outlive a run: `pickProblem.test.ts`

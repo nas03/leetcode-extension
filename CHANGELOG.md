@@ -321,6 +321,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   comes, and on Windows it reads a zip into memory, so neither stages a file and there is nothing to remove. Until now both said that the
   archive it staged is removed — an archive that on Linux and on Windows never exists. Read in the library's own code (3.1.0), where a unit
   test reads it too: a library that stages elsewhere, or under another name, turns it red. No change to the extension's behaviour.
+- The extension tests are red when no test ran. Until now `npm run test:ext` and the floor run passed on the failures alone: a run in
+  which the test runner counted no test — the suite's files emptied by a merge, for example — reported none and was green. Such a run
+  now fails with `No extension test ran: the runner counted no test.` A spec of the suite, `src/test/suite/suiteRun.test.ts`, hands
+  the code that ends a run a run of its own for each outcome. No change to the extension's behaviour.
 - The keybinding probe judges a chord for `LeetCode: Fetch Daily Problem` instead of skipping it. It closes the editors, takes the focus off
   whatever has it, and presses the chord there: the command then reports that there is no editor before it asks LeetCode, and the probe passes
   the chord only when VS Code's log names the command and the page shows that message. The last key is pressed only once the probe sees that
