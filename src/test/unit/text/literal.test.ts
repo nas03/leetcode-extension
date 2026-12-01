@@ -7,8 +7,9 @@ import { Literal, parseLiteral, pythonLiteral } from '../../../text/literal';
 // BACKLOG P1-11a, the first slice of "LeetCode: Run Examples": the value of an example as LeetCode writes it — `[2,7,11,15]`, `"abcabcbb"`, `null`,
 // `[1,null,2,3]` — read into a tree (`parseLiteral`), and written back as Python writes it (`pythonLiteral`). LeetCode states each argument of an example as such
 // a text in `exampleTestcases`, and its expected output in an `Output:` line of the description; the script that runs a solution is written from both (BACKLOG
-// P1-11c, P1-11d). The values here are LeetCode's where a capture under src/test/unit/responses/ states one, and else as remembered: no capture holds
-// `exampleTestcases`, and none states a boolean or an escape (P2-87).
+// P1-11c, P1-11d). The values here are LeetCode's where a capture under src/test/unit/responses/ states one, and else as remembered: no capture states a
+// boolean or an escape. That the texts `pythonLiteral` writes are Python's is read here from Python's reference alone; a real `python3` reads them in
+// pythonReads.test.ts (BACKLOG P2-87).
 
 const none: Literal = { kind: 'null' };
 const yes: Literal = { kind: 'boolean', value: true };

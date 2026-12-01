@@ -8,8 +8,8 @@ import lruCache from '../responses/live-examples-lru-cache.json';
 import rotateArray from '../responses/live-examples-rotate-array.json';
 import twoSum from '../responses/live-examples-two-sum.json';
 
-// BACKLOG P1-11d: the script of the runner of "LeetCode: Run Examples". Its Python is pinned by its text: the unit specs run no Python (P1-11e's suite starts a
-// real one). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query)
+// BACKLOG P1-11d: the script of the runner of "LeetCode: Run Examples". Its Python is pinned by its text: the unit specs of the script run no Python (P1-11e's
+// suite starts a real one, and P2-87's pythonReads.test.ts has one read its texts and run it). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query)
 // — and on 2026-12-01 for a method that returns nothing (P2-182) —, their test cases line by line as the crawler hands them over (P2-95).
 
 /** The examples `exampleCases` reads from a captured answer to `fetchExamples`' query, which must be runnable. */
