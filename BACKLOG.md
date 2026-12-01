@@ -6122,8 +6122,8 @@ row exit 0.
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id — needs human `S`
-**Capture (2026-12-01):** `.claude/loop/live-capture/capture3.mjs` asks for Binary Tree Inorder Traversal by `fetchProblem`'s query and pages the problem list for ids that are not numbers; the human runs it, the integrator copies its answers byte for byte under `src/test/unit/responses/`, and the item is then the loop's.
+### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id `S`
+**Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, the crawler's own queries, unauthenticated):** `src/test/unit/responses/live-binary-tree-inorder-traversal.json`, byte for byte: HTTP 200, a commented `TreeNode` in the python3 snippet, whose signature is now `def inorderTraversal(self, root: TreeNode | None) -> list[int]:` (PEP 604 and builtin generics: the file runs on Python 3.10 or later). The whole problem list, paged as `fetchProblemList` pages it: no `questionFrontendId` that is not a number among its 4128 entries — the `LCP` problems are not in it. **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the acceptance pass fetches this tree problem (its `TreeNode` uncommented); the non-numeric id is dropped from this item, as the list holds none — the crawler's handling of one stays what its unit specs say. "needs human" is gone.
 **Why:** Carried from P2-4's Notes. The acceptance pass (`src/test/suite/acceptance.test.ts`) runs on Two Sum alone. `handoff/`'s
 `r02-details-btit.json` (Binary Tree Inorder Traversal: a commented `TreeNode`) was not driven through it, and no capture holds a list entry
 with a non-numeric id (`LCP …`) — the loop is offline.
