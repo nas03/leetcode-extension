@@ -5839,7 +5839,8 @@ says, beside the design problems, that these cannot be run.
 **Done when:** decided whether to read the argument back after the call (P1-11c's record and P1-11d's script), with a capture of such a `metaData`; or
 README's sentence alone.
 
-### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes — needs human `S`
+### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** no more hands-on runs. What is left is the loop's: a suite spec in `src/test/suite/runExamples.test.ts` runs a real `python3` (where the machine has one, as P1-11e's does) on the runner written from each live capture — `live-examples-add-two-numbers.json`, `live-examples-binary-tree-maximum-path-sum.json`, `live-examples-lru-cache.json` — with a solution that passes and one that fails, or states the refusal for a kind it does not run; and a unit or suite spec has `python3` read the texts the specs of P1-11a to P1-11d say are Python's (`ast.literal_eval`, U+2028, a lone surrogate, the delete character among them). The item is done when both are green; "needs human" is gone.
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** part (2) on Two Sum — a correct solution: `PASS` per example and `3/3` in the Output channel "LeetCode: Run Examples"; a broken one: a `FAIL` line with what came back and what was expected. Left: Run Examples on a linked-list, a tree and a design problem, and part (3), Python reading the texts of the specs of P1-11a to P1-11d.
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** part (1) only — `fetchExamples`'s own query, HTTP 200, byte for byte in `src/test/unit/responses/live-examples-*.json`: `two-sum` (`exampleTestcases` `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`, one argument per line; `metaData` `name`/`params[{name,type}]`/`return{type,size}`/`manual`), `add-two-numbers` (`ListNode` params, `dealloc`), `binary-tree-maximum-path-sum` (`TreeNode`, a `null` inside the list), `lru-cache` (design: two lines — the calls and their argument lists; `metaData` with `classname`, `constructor`, `methods`, `systemdesign`), `meeting-rooms` (Premium: `content`, `exampleTestcases` and `metaData` all `null`). `metaData` is a JSON string whose line endings are CRLF in two of the four (`add-two-numbers`, `binary-tree-maximum-path-sum`) and LF in the others. Parts (2) and (3) — a real Run Examples and a Python reading the texts — are left for a human.
 **Why:** P1-11a to P1-11f. The runner of `LeetCode: Run Examples` is built on two fields that no capture under `src/test/unit/responses/` holds (`git grep` for either name,
@@ -5915,7 +5916,8 @@ with a plain `Error`, not a `LeetCodeError`, and a list with a hole passes `ever
 **Done when:** decided once for the three reads: either each rejects with a `LeetCodeError` for a body that cannot be read, with a spec apiece, or this item records that a body is JSON by
 contract and CLAUDE.md's convention says so.
 
-### [ ] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands — needs human `S`
+### [x] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** closed on what the human saw on the newest VS Code. The runs with no file open and with neither source are the suite's (`problemLink.test.ts`, recorders behind the same code path); 1.74.0 and an `openExternal` that resolves `false` are not looked at, and README's row of `Could not open the link in a browser` stays as it is.
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** in a fetched problem's file, `Open Problem in Browser` opened the LeetCode page and `Copy Problem Link` put the URL on the clipboard and said so. Left: 1.74.0, the runs with no file open and with neither source, and what `openExternal` resolves `false` for.
 **Why:** Review of P1-10d. The suite of `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/test/suite/problemLink.test.ts`) replaces
 `vscode.env.openExternal` and `vscode.env.clipboard.writeText` with recorders: the real ones would open a page in the browser of the machine that runs the suite and
@@ -6121,6 +6123,7 @@ row exit 0.
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
 ### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id — needs human `S`
+**Capture (2026-12-01):** `.claude/loop/live-capture/capture3.mjs` asks for Binary Tree Inorder Traversal by `fetchProblem`'s query and pages the problem list for ids that are not numbers; the human runs it, the integrator copies its answers byte for byte under `src/test/unit/responses/`, and the item is then the loop's.
 **Why:** Carried from P2-4's Notes. The acceptance pass (`src/test/suite/acceptance.test.ts`) runs on Two Sum alone. `handoff/`'s
 `r02-details-btit.json` (Binary Tree Inorder Traversal: a commented `TreeNode`) was not driven through it, and no capture holds a list entry
 with a non-numeric id (`LCP …`) — the loop is offline.
