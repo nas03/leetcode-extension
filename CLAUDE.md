@@ -518,7 +518,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`
   must do what they say, so a change to one of them in the code alone, or in the README alone, is red (P2-54 changes the
   pause: README with it). In words the README is read for "a day" alone: while it says it of the list, the hours are 24. A
-  number in a phrasing the readers do not know — "0.3 s", "10 results" — is read by nothing (INFRA-41). The diagram of "How It
+  fifth number, how long the download of the problem list is given (2 minutes, in four places), is read the same way since
+  INFRA-41 — under fake timers, a download LeetCode never answers has not ended one millisecond short of the README's
+  minutes and has at them —; and since INFRA-41 every number the README states with one of their units — `ms`, `s`,
+  `problems`, `hours`, `minutes` — must lie inside a reader's match (`STATED_IN` in the spec: the patterns the readers
+  share) or inside a name of the spec's `NO_CODE` table ("2-3 minutes per problem": no code's), so a sentence stating one
+  otherwise — "A search waits 0.3 s" — is red, naming the line and what to do; a number with another unit
+  — "10 results", "10 seconds" — or with none is read by nothing. The diagram of "How It
   Works" is read box by box (INFRA-42): its four titles in order — `User Input`, `Problem List`, `LeetCode API`, `Format &
   Insert` — and, under each box, the text that starts in its width, in one column and cut from the next box's by more than one
   space; so a box retitled, reordered or moved out from under its text is red until the spec is changed with it. A unit spec imports

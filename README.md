@@ -476,7 +476,9 @@ Perfect for:
                           8, 80, 81...                  picked: description     with the starter code,
                           No search asks LeetCode;      and starter code        in the language
                           the list is downloaded                                leetcode.language chooses
-                          once a day                                            (Python3 by default)
+                          once a day                                            (the file's language
+                                                                                by default,
+                                                                                Python3 otherwise)
 ```
 
 1. **Parse Input**: Detects if input is a number prefix, title, or combined format — and whether a difficulty
@@ -581,8 +583,10 @@ message the Troubleshooting table names occurs in the code, and every error of L
 the project structure above against the files under `src/`, the demo against the text the extension builds, its search
 examples against what the search finds, the diagram of "How It Works" against sentences of its text that the spec repeats — of a
 search, of the problem picked and of the starter code —, and the numbers it states for the search — the pause after a keystroke, how many
-problems are listed, how long a problem and the list are kept — against what the code does, each way: a number changed in
-this README alone, or in the code alone, fails it.
+problems are listed, how long a problem and the list are kept, how long the download of the list is given — against what the code
+does, each way: a number changed in this README alone, or in the code alone, fails it; and so does a number stated anywhere in this
+README with one of their units (`ms`, `s`, `problems`, `hours`, `minutes`) that nothing reads — the spec's message says which line,
+and what to do.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
