@@ -4400,13 +4400,13 @@ title and the difficulty the kept problem list holds for them too; only the list
 **Done when:** a suite spec in `src/test/suite/newFile.test.ts` opens New Problem File's list with a favourite the kept list renames and reads
 its rows, as the spec of P2-122 does for Fetch Problem.
 
-### [!] P2-292 · A day after the list was fetched, the favourites are as they were starred until a search downloads the list again `S`
+### [x] P2-292 · A day after the list was fetched, the favourites are as they were starred until a search downloads the list again `S`
 **Why:** Found in the review of P2-122. The view reads what the crawler keeps and starts no download (P2-122's decision: the view is documented
 as instant, and a download on opening would show its wait). So once the kept list is a day old, the favourites show the titles and the
 difficulties they were starred with until the next search or refresh downloads the list again.
 **Done when:** a human decides — the rows stay so (this closes with the decision written), or the view starts the download when no list is kept
 and draws its rows again once it has landed (a spec on each side of the landing) —; built with a spec if so.
-**Blocked:** a human's decision — unblocked when it is written here. **Attempts:** 0
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the rows stay as starred until the next search or refresh downloads the list. A problem's title and difficulty almost never change, and the view stays instant, as P2-122 decided. Closed with no code.
 
 ### [ ] P2-295 · The prefix typed away: the rows of the search before are unmarked at once, for VS Code's filter to narrow `S`
 **Why:** Found in the review of P2-86. With the prefix kept ("m: two" to "m: two zzz") the rows of the search before stay listed until the
@@ -4420,7 +4420,7 @@ typed, `activeItems` read before the second search answers (the row stays: its l
 built with a spec on the test's list (the rows unmarked in the turn of the keystroke; marked still when the prefix stays), and README's
 paragraph of P2-86 and CHANGELOG say so. If VS Code does not narrow them at once, this closes with the reading.
 
-### [!] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
+### [x] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
 **Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows
 are marked to stay listed (P2-86) — and, [read] when VS Code's filter hides every row of a search without the prefix ("two zzz" typed on),
 closes the list and fetches nothing (`isProblemRow` of no row). For a user who types on and presses Enter at once, three ways: as now;
@@ -4428,7 +4428,7 @@ Enter does nothing until the search answers (the key is lost for the pause, or f
 on its way and takes its first row.
 **Done when:** a human decides among the three — as now closes this with the decision written —; what is decided is built with a spec on
 the test's list and on VS Code's own QuickPick, and README says so.
-**Blocked:** a human's decision — unblocked when it is written here. **Attempts:** 0
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. Enter takes the row the list shows; the case where VS Code hides every row is rare and harmless, since the list closes and nothing is fetched. Losing the key, or waiting on LeetCode, would be worse. Closed with no code.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -5523,7 +5523,7 @@ in `src/test/unit/leetcodeCrawler.network.test.ts` — and the README's nobody's
 does not take them. A number with no unit at all — the Settings table's `15`, the `120` — needs a reader that knows its place, as the diagram's
 `"8"` has.
 
-### [!] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 — needs human `S`
+### [ ] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 `S`
 **Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting
 `leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code by default." — the reading INFRA-44
 took out of the diagram, Python3 by default for what a `.java` file gets at the default, where the extension writes Java comments and Java's
@@ -5535,8 +5535,7 @@ tables, its numbers and the "8" of two places alone.
 **Done when:** a human says whether the sentence is to say what the default does, in the words of INFRA-44's decision — as "so, by default, a
 docstring or comments in the language of the file, with its starter code; Python3 otherwise" —, and then it does; or that it stays, and this closes
 with that sentence. It may be taken with P2-76, if the human widens that item to this section.
-**Blocked:** a human's decision, as INFRA-44's was — unblocked when a human has written here whether the sentence stays or is to say what the
-default does; a lane takes it once its id is in `scripts/lanes.conf`.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the sentence says what the default does, in INFRA-44's words: "so, by default, a docstring or comments in the language of the file, with its starter code; Python3 otherwise". A lane takes it once its id is in `scripts/lanes.conf` (infra).
 **Attempts:** 0 — nothing for the loop to try.
 
 ### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
@@ -7507,7 +7506,7 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [!] P2-294 · INFRA-72 is the infra lane's `df07faa` (2026-12-01, 23:32), not yet on `autonomy`: a tree that lacks it is red on the two `runExamples` specs where Python writes bytecode — that is no item to build again; the features lane's own version is parked on `wip/INFRA-72-features` — needs the integrator `S`
+### [x] P2-294 · INFRA-72 is the infra lane's `df07faa` (2026-12-01, 23:32), not yet on `autonomy`: a tree that lacks it is red on the two `runExamples` specs where Python writes bytecode — that is no item to build again; the features lane's own version is parked on `wip/INFRA-72-features` `S`
 **Why:** The session of the features lane that began on 2026-12-01 at 23:02 took INFRA-72 by the skill's step 1: its baseline's `npm run test:ext` was red on a
 clean tree on exactly the item's two specs (three runs: 260 to 262 passing, 2 to 4 pending, 2 failing), although `scripts/lanes.conf` lists the id for features. It
 built the item, ran its gate on both versions and its review, and was taking the review's one must-fix when the infra lane committed the item as `df07faa` on
@@ -7532,13 +7531,16 @@ of its own, with a row per variable for why each is taken out.
 **Done when:** `df07faa` is on `autonomy` and the lane has it, and the integrator has said which of two ways: the parked version's two specs are rebuilt on it — the
 printed line and the spec's own setting of the two variables, from `a639b21` —, filed as an item of its own and built once the files are no longer another lane's
 commit; or the branch `wip/INFRA-72-features` is deleted as superseded. This item closes with either way. It is in no lane's list until a human adds it.
-**Blocked:** two implementations of one item — unblocked when `df07faa` is on `autonomy` and a human has said which way. **Attempts:** 1, the features lane's; the
-infra lane's is `df07faa`.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** `df07faa` is on `autonomy` and in every lane. Of the two ways: the parked version's stronger assertion (that the two variables are taken out of the run's environment, which the review made a must-fix) is filed as P2-303 and built on `df07faa`'s specs. `wip/INFRA-72-features` is kept until P2-303 is done, since it holds `a639b21`. The skill's step 1 proposal is noted, not taken: the integrator assigns items so two lanes do not share one.
 **For the next iteration of this lane:** until the lane has `df07faa`, its baseline is red on the two titles where Python writes bytecode. That is the tree's lacking a
 commit, not an item to build: pass to the lane's next item and say so in the commit body. `git log --oneline HEAD..autonomy-infra` names what the lane lacks of that lane.
 **Proposed for a human** — the skill is the loop's, and is not changed here: its step 1 makes "restore green" the item of every lane whose baseline is red on the same specs,
 and two lanes took this one in one evening. Before an iteration builds what a red baseline names, and again before its commit, `git log --oneline --all --grep "<the item's
 id>" -5` says whether another lane has committed it: one command, which this session ran only for an id it was about to take, and not for the item itself.
+
+### [ ] P2-303 · The two `runExamples` specs of INFRA-72 do not show that the bytecode variables were taken out of the run's environment `S`
+**Why:** Decided under P2-294. In `df07faa` each spec runs inside `bytecodeByDefault(body)`, which takes `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX` out of the extension host's environment; with the flag in the runner's script, no reading of the folder shows a variable that leaked, so a wrapper that took nothing out stays green. The parked version (`a639b21` on `wip/INFRA-72-features`) had the solution print what its Python saw of the two (`bytecode None None`) and asserted that line, with two mutants.
+**Done when:** the two specs assert what the solution's Python saw of the two variables, on `df07faa`'s wrapper; a mutant of the wrapper that takes nothing out turns them red (run once, written in the record); the gate is green on both versions. Then `wip/INFRA-72-features` may be deleted by a human.
 
 ### [x] P2-274 · A rejection of VS Code's own in `LeetCode: Show Hints` is shown as `Error: ` with a message of VS Code's, which no row of README's Troubleshooting names — the two link commands have one `S`
 **Why:** The Notes of P2-82, an item of their own now that P2-82 is done. `showHintsCommand` (`src/showHints.ts`) reports every rejection of `showHints` as `Error: <message>`. A failed request
@@ -7602,15 +7604,14 @@ edits: the two conflict at a merge when both are built, whichever lands second.
 is a suite spec with a real `python3` on each and README's "In place" saying "as captured"), P2-195, P2-83; by the order of the
 lane's list: P2-83. Size: raw 200 over 5 files.
 
-### [!] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
+### [ ] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
 **Why:** Found while P2-111 was built [2026-12-01]. This machine's `python3` (3.10.20) cannot import `sortedcontainers`, so the branch of the runner that gives `SortedList`, `SortedDict` and
 `SortedSet` ran from a `sortedcontainers.py` written for the spec and put first on `PYTHONPATH` (`src/test/unit/text/runnerPrelude.test.ts`), and the suite's spec (`src/test/suite/runExamples.test.ts`)
 ran its half of a missing package alone. Whether the real package behaves as the other half says — `list(SortedList([3, 1, 2])) == [1, 2, 3]`, `list(SortedDict(b=2, a=1)) == ["a", "b"]` and
 `sorted(SortedSet([3, 1, 1])) == [1, 3]`, from its documentation as remembered — has not been run.
 **Done when:** on a `python3` that can import the package, `npm run check` and `npm run test:ext` exit 0 and the suite's spec took its `passed` half (its record under P2-111 says the counts) — or CI
 installs the package before them, and a run is read.
-**Blocked:** no interpreter here has the package, and the loop's network is the npm registry and the VS Code download alone — unblocked when a human installs it (`pip install sortedcontainers`) for a
-`python3` the specs start, or adds that step to `.github/workflows/ci.yml`. **Attempts:** 0.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** CI installs the package: a step `pip install sortedcontainers` (or `python3 -m pip install --user sortedcontainers`) before `npm run check` in each job of `.github/workflows/ci.yml` that runs the specs, held by `src/test/unit/ciWorkflow.test.ts`. A lane builds the step (tooling); reading the run that took the `passed` half stays a human's, and this item closes once that run is read.
 
 ### [ ] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
 **Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with
