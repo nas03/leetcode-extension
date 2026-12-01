@@ -329,6 +329,10 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   than `src/extension.ts` is not seen through that module's `out/*.js` — the suite's `favouritesStore()` from
   `out/pickProblem.js` answered `undefined`. The suite reads such state through an export of `src/extension.ts` (it re-exports
   `favouritesStore`). Seams the suite drives with deps of its own (`fetchAndInsert`, `pickProblem`, a crawler) are unaffected.
+  Since P2-152 `src/test/unit/suiteImports.test.ts` fails on a suite import of an exported function that names a module's
+  top-level `let`, from any module but `extension` (by name or default, `import * as`, a re-export, `require` or `import()`;
+  no call is followed, P2-321); a `let` that is no
+  activation's state — the suite sets and reads it through its own copy alone — is named with why in its `NOT_ACTIVATION_STATE`.
 - `@vscode/vsce` is on 4.x (4.1.1 since P2-40; it needs Node 22 or later). It finds the files by walking the folder and
   filtering with `.vscodeignore` and its own defaults — nothing reads `.gitignore` [read, its `out/package.js`] — and counts
   a folder that is a symlink as one file. `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane

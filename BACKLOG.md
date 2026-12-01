@@ -3770,6 +3770,15 @@ the fix; (4) how long the job takes with and without the cache — 30 was chosen
 INFRA-12 is not in the infra line of `scripts/lanes.conf` (a guardrail, rule 7), like INFRA-7 to INFRA-11: add it there, or the loop never
 picks the item up.
 
+### [ ] P2-321 · The spec of the suite's copies follows no call, and exempts a whole variable `S`
+**Why:** Found in the review of P2-152. `src/test/unit/suiteImports.test.ts` counts an exported function as an accessor of activation state
+only when its own text names a module's top-level `let`: one that reaches it through another function (`registerFetchProblem` in
+`src/pickProblem.ts` reads `favouritesStore()`, the registration of `src/newFile.ts` too) is not counted, so a suite import of it passes.
+And `NOT_ACTIVATION_STATE` exempts `keptFolder` whole: a getter of it added later — say, to read what the registered command kept — would be
+exempt unnoticed. A top-level `const` holding a mutable object, a `var` and a destructured `let` are not counted either.
+**Done when:** the reading follows calls within a module and across `src/` modules to the accessors it finds, the exemption names the
+functions it covers rather than the variable, and a row of the spec's own text shows each; or a human decides the gaps are fine.
+
 ### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
 problem list's 2-minute cap, Cancel) only stops waiting (`until` in `request`, `src/leetcodeCrawler.ts`): the page's request goes on until its
@@ -8445,7 +8454,7 @@ of CLAUDE.md now list esbuild as the third, as they say to.
 no function of ours; the source map is not shipped (`**/*.map`).
 **Done when:** a human chooses readable or smaller; if smaller, `--minify` in `npm run bundle`, the manifest spec and the CHANGELOG.
 
-### [ ] P2-152 · A module-level state the suite reads from its own `out/*.js` is the wrong copy since the bundle `S`
+### [x] P2-152 · A module-level state the suite reads from its own `out/*.js` is the wrong copy since the bundle `S`
 **Why:** P2-1 (review follow-up): VS Code runs the bundle, the suite imports tsc's per-module files. `favouritesStore()` read from
 `out/pickProblem.js` answered `undefined` until it was read through `src/extension.ts`. Today the module-level `let`s set at activation
 are `globalStateOf`, `statusBarItemOf` (read through `extension`), `favouritesOfActivation` (re-exported) and `runExamples`'
@@ -8453,6 +8462,18 @@ are `globalStateOf`, `statusBarItemOf` (read through `extension`), `favouritesOf
 the wrong copy, silently.
 **Done when:** a unit spec fails on a suite import of a module-level accessor of activation state from any module but `extension`,
 or the suite is bundled with the extension so that there is one copy.
+**Done:** this commit — the first way. `src/test/unit/suiteImports.test.ts` parses every source under `src/` (outside `src/test/`) as
+TypeScript, finds each exported function, constant or class whose text names a top-level `let` of its module — exported by a modifier,
+an export list or `export default` —, and fails on a file of `src/test/suite/` (its subfolders too) that takes one from any module but
+`extension`: by name (renamed too), by default, by `import * as`, by a re-export (`export { … } from`, `export *`), by `require`,
+`import x = require` or `import()`; a type-only import is not counted.
+Found today: `useFavourites` and `favouritesStore` (`favouritesOfActivation`), `registerRunExamples` (`outputOfVSCode`), and, of
+`keptFolder`, `debugExamples`, `removeDebugFolder` and `removeDebugFolderNow` — that `let` is named in `NOT_ACTIVATION_STATE` with why
+(the suite starts and removes its sessions through its own copy), and a name there that no module declares fails. The loop's decision:
+a function reached only through another (`runExamples` → `outputChannel` → `outputOfVSCode`) is not followed, and a top-level `const`
+holding a mutable object is not counted. Mutants: `favouritesStore` added to an import of `defaultMessages.test.ts` — red, naming it;
+the table's module misnamed — red, naming the four imports of `debugExamples`; the re-export and `export default` branches dropped — five
+rows red. What is not followed is P2-321 (2026-12-02).
 
 ### [ ] P2-153 · `npm run watch` writes tsc's unbundled `out/extension.js` over the bundle `S`
 **Why:** P2-1: `watch` is `tsc -watch -p ./`, VS Code's default build task (`.vscode/tasks.json`, F5's `preLaunchTask`). A save

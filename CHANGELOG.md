@@ -146,6 +146,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   each package against the hash in the file. No installed version changed.
 
 ### Development
+- A unit spec, `src/test/unit/suiteImports.test.ts`, fails on an extension spec that imports a function reading the state `activate`
+  keeps in a module other than `src/extension.ts`: VS Code runs the bundle, whose copy of that state the module's own file does not
+  see (BACKLOG P2-152). No change to the extension's behaviour.
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
