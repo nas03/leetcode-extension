@@ -254,6 +254,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   specs are run. Until now the list of every number took a reader's phrasing for its spec, so a spec deleted, or
   emptied, left its number held to nothing with the gate green (BACKLOG INFRA-71). No change to the extension's
   behaviour.
+- `src/test/unit/readme.test.ts` reads the seconds the README states. Its list of every number the README states with a unit had no
+  `seconds`, and read a unit in its plural alone, after whitespace: the deadline of a request (15 seconds by default), the limit of "Run
+  Examples" (10), the longest `Retry-After` (30), the wait of an HTTP 429 without one (five to ten) and what follows from those (20, 46 to
+  48, about a minute) were the code's and nobody's. Each has a reader that holds the code to it, as the search's numbers have, and so
+  has the download's deadline in seconds (`120`). The list reads `seconds`, and a unit in any form: singular, abbreviated, hyphenated,
+  behind an entity ("1 hour", "5 min", "24-hour", `300&nbsp;ms`). No change to the extension's behaviour.
 - The diagram in the README's "How It Works" is drawn again. It had three boxes — "User Input", "LeetCode API" and "Format & Insert" —
   with the search under the first and "Fetch Problem Description + Python3 Code" under the second: no stage for the search of its own,
   and the starter always Python3's. The search now has a box of its own, "Problem List (kept for 24 hours)", before LeetCode's: every

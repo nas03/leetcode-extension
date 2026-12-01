@@ -5328,6 +5328,23 @@ hints for` name such a file among their causes (the review of P2-77). Best built
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
+**Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
+after half a second to a second, then after one to two seconds" — `MAX_RETRIES` and `BACKOFF_BASE_MS`, `src/leetcodeApi.ts` —, and of a request
+LeetCode keeps rate-limiting that its message comes "after about a minute and three answers". Since INFRA-70 eight readers hold the README's
+seconds to the code, but these are stated in words, and nothing reads them: the README alone could say "one to three seconds" and stay green —
+`requestTimeout` goes by `BACKOFF_BASE_MS` itself (`deadline + BACKOFF_BASE_MS / 2 - 1`) —, and the code alone is red only through
+`reportedAfter`'s arithmetic ("46 to 48"). So README's sentence on what the spec reads says "what LeetCode's rate limiting adds to a request",
+not the waits. Found by the reviewer of INFRA-70 [read, not run, 2026-12-02].
+**Done when:** two readers more in `READERS` (`src/test/unit/readme.test.ts`), `unlisted` as `rateLimitWait` is — the wait of the first retry
+("after half a second to a second": `retryDelayMs` of a `timeout` at the ends of its jitter, 500 and 1000; `half` is a number word to add)
+and of the second ("then after one to two seconds": 1000 and 2000) —, each seen red on its number changed in the README alone and in
+`BACKOFF_BASE_MS` alone; README's sentence says "the waits before it is sent again" then; and `MAX_RETRIES` is held to "twice at most" or to
+"three answers" by a reader, or the record says why not. Seen by the same review: the list reads no unit behind a slash or after "per" — "42
+requests/second", "5 per second" pass unflagged —: take those forms, or say here why not.
+**Notes:** the lists of INFRA-41 and INFRA-70 read digits alone: the waits in words are no hit of theirs, so nothing is red until a reader
+reads them.
+
 ### [ ] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
 **Why:** The review of INFRA-71. The catch-all takes a number as read from what a reader's spec read in the run (`READERS`,
 `src/test/unit/readme.test.ts`), and the specs of the five readers are declared before it and run in the file's order: in `npm run check` that
@@ -5556,7 +5573,7 @@ Size: 367 raw lines — BACKLOG.md 57 (this record, the note under INFRA-70 and 
 before the review's fixes, counted by `git diff --numstat` after the record's last edit.
 Follow-ups: INFRA-115.
 
-### [ ] INFRA-70 · The README states four numbers in seconds that are the code's, and the download's deadline as a bare `120`: INFRA-41's list has no `seconds`, so each is read by nothing `M`
+### [x] INFRA-70 · The README states four numbers in seconds that are the code's, and the download's deadline as a bare `120`: INFRA-41's list has no `seconds`, so each is read by nothing `M`
 **Why:** Found in INFRA-41, whose list of units is `ms`, `s`, `problems`, `hours`, `minutes`: a number with another unit is, as its spec says, the
 next phrasing, and the README's next unit is the second. [read 2026-12-01] `15 seconds by default` — the row of `LeetCode did not answer in time`
 in Troubleshooting; the Settings table gives the same default as a bare `15` — is `DEFAULT_REQUEST_TIMEOUT_SECONDS` (`src/leetcodeCrawler.ts`).
@@ -5577,6 +5594,73 @@ does not take them. A number with no unit at all — the Settings table's `15`, 
 **Note (from INFRA-71, 2026-12-02):** a reader is an entry of `READERS` in `src/test/unit/readme.test.ts` — `pattern`, `title`, `holds` —,
 and its spec is run from the table; "one phrasing more in `STATED_IN.download`" is a pattern on `READERS.download`, and each reader this
 item adds is an entry with its spec. The catch-all counts a reader only from what its spec read in the run.
+**Done:** this commit — built, not closed with a sentence. In `src/test/unit/readme.test.ts`: `seconds` is in the list of the catch-all, and
+a unit is read in every form — plural or singular, abbreviated, behind a hyphen or behind an entity — by `statedWithUnit()`
+(`\d+(?:\.\d+)?(?:\s|&nbsp;|-)*(?:ms|milliseconds?|s|secs?|seconds?|problems?|minutes?|mins?|hours?|hrs?)\b`), held by a table of seven
+sentences of the spec's own; its row "in the 2000s" reads `2000s`: a false positive is flagged as any other, and would be named in
+`NO_CODE` — this README holds none, and a name whose place is not in the README is red. Eight readers more, each an entry of `READERS` with
+its spec run from the table, as the five before them. `requestTimeout` ("15 seconds by default": under fake timers a request LeetCode never
+answers is still on its first try one millisecond short of the deadline and the shortest wait before a retry, and is sent again one
+millisecond later). `runLimit` ("stopped after 10 seconds", "did not finish in 10 seconds": `TIME_LIMIT_MS` is the README's seconds — a
+comparison of the constant, no run, for the limit is a timer on a real Python). `retryAfter` ("up to 30 seconds", "a `Retry-After` of 30
+seconds": `retryDelayMs` waits the README's seconds to the millisecond for a `Retry-After` of them, and answers nothing for one second
+more). `rateLimitWait` ("waits five to ten seconds before each of the two retries": `retryDelayMs` of an HTTP 429 without a `Retry-After`,
+5000 at the low end of its jitter and 10000 at its high). `downloadSeconds` ("With `leetcode.requestTimeoutSeconds` above `120`": a page
+LeetCode never answers, its request given a second longer, ends at 120 s with the message of the download, and not one millisecond before).
+Three that follow from those, each its title saying from what: `worstRateLimitWait` ("at worst 20 seconds of waiting": a 429 at each try,
+both waits at their longest, the message at 20 s), `reportedAfter` ("reported after 46 to 48 seconds": a request never answered, 46.5 s
+rounded down and 48 s) and `aboutAMinute` ("after about a minute": a 429 with `Retry-After: 30` at each try, the message at 60 s). "5
+seconds" of "After (With This Extension)" is named in `NO_CODE` as no code's. README's sentence under "Automated Tests and CI" says the
+seconds and the forms; CHANGELOG a Development bullet after INFRA-71's; CLAUDE.md's Gotcha a clause. No source changed.
+**Decision (the loop's; to ratify):** (1) "`20`, `46 to 48` and `about a minute` named in the spec as following from those" is read as named
+*and held* — three readers whose bodies say what each follows from —: "20 seconds" and "48 seconds" are numbers with a unit, which the list
+sees, and a name in `NO_CODE` would call them no code's, which they are not. (2) A reader's groups may hold words — `NUMBER_WORDS`, a `Map`;
+`a` is 1 —, for the README states two of its waits and that minute in words; `readBy(reader)` reads the groups of each match, and
+`numberStated` and `rangeStated` are its two faces: no reader of INFRA-35's or of INFRA-41's reads another number. (3) `unlisted` marks a
+phrasing that states no unit or states its number in words — `downloadSeconds`, `rateLimitWait`, `aboutAMinute` —: the list, which reads
+digits with a unit, sees none in it by design, so the control that the list sees what each phrasing reads asks nothing of it; the control
+that each hit is read or named asks of it what it asks of every reader. (4) "One phrasing more in `STATED_IN.download`" is a reader of its
+own, `downloadSeconds`: since INFRA-71 a reader is one phrasing and its spec, and the download's minutes and its seconds are held by two
+bodies. (5) The waits of a retry in words — "after half a second to a second, then after one to two seconds" — are read by nothing: INFRA-117.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2; `npm test -- src/test/unit/readme.test.ts`, the file alone — 42 tests —, one mutant a
+message, each restored by an inverse edit and the restore proved by a `git diff --numstat` with the work staged] (A) The list sees every
+number in seconds — `read` made empty by hand, on the committed file: `1 failed | 41 passed`, the catch-all on twenty-two hits, seven in
+seconds: `README.md:295` "10 seconds", `:342` "30 seconds", `:343` "20 seconds", `:345` "48 seconds", `:346` "30 seconds", `:678` "15
+seconds", `:702` "10 seconds"; "5 seconds" is not among them: it lies in its name. (B) Each number changed in the README alone — 16, 11
+twice, 31 twice, "four to nine", 21, "45 to 48", "about two minutes", 130 —: `8 failed | 34 passed`, the eight new titles and no other.
+(C) The constants in the code alone — `DEFAULT_REQUEST_TIMEOUT_SECONDS` 14, `PROBLEM_LIST_DEADLINE_MS` three minutes, `TIME_LIMIT_MS`
+9000, `MAX_RETRY_AFTER_MS` 29000, `RATE_LIMIT_BASE_MS` 9000 —: `9 failed | 33 passed`, the eight and `download` ("the download had not
+ended at the README's minutes"). (D) A sentence added to the README — "A sentence for a mutant alone: it keeps a list for 1 hour, waits 5
+min, a 24-hour download, given 300&nbsp;ms." —: under the list as it was before this item, put back by hand, the catch-all red on the seven
+in seconds alone — it saw none of the four —; under the list as committed, `1 failed | 41 passed`, four messages — `README.md:643 states "1
+hour"`, `"5 min"`, `"24-hour"`, `"300&nbsp;ms"`, each with the sentence. (E) The list without the hyphen and the entity: the table red at `a
+24-hour download: expected [] to deeply equal [ '24-hour' ]`; without the singular and the abbreviated minute and hour: red at `keeps it
+for 1 hour`, the first failing row — a loop stops at its first. (F) The name of "5 seconds" matching nowhere: red as `named as no code's — …
+—, and stated nowhere in README.md`; matching and short of the number (`/\*\*Time: \d+/`): red as `README.md:509 states "5 seconds" in
+"**Time: 5 seconds**" — … no reader reads it`. (G) `five` and `a` misread in `NUMBER_WORDS` — 6 and 2 —: `2 failed | 40 passed`, `the
+shortest wait: expected 5000 to be 6000` and `the seconds to the message: expected 60 to be 120`.
+(A), (B) and (C) ran before the review and again on the file as committed — the review changed `readBy`, `NUMBER_WORDS` and the body of
+`downloadSeconds` —, with the same counts and titles; (D) ran under both lists before the review and once more under the committed list, its
+line numbers above being that run's; (E) and (F) ran before the review on what they read, which the review did not change; (G) on the
+committed file. `npm run check` exit 0 (41 files, 2112 tests — nine more than the clean tree's 2103: eight readers and the table), before
+the mutants, after them and after the review's fixes; `npm run test:ext` on 1.148.0 exit 0 (273 passing, 4 pending; the folder run 1
+passing — as on the clean tree), before the review's fixes and after them; no file of the suite and no source. `npx vsce ls` was not run:
+`package.json`, `.vscodeignore` and no file at the root but README.md changed.
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix are taken.** README's sentence said the seconds are held "for a request,
+its retries", and the waits of a retry in words are read by nothing: it says now what is held. CLAUDE.md said "where a reader knows its
+place" of the diagram's "8", which another spec holds, and named neither the Settings table's `15` nor the reader of the `120`: it says so
+now. A comment said "the 2000s" is named in `NO_CODE`, where no name can be for a text the README does not hold: reworded. **Two of its
+five follow-ups are taken, a line or two each** — `NUMBER_WORDS` is a `Map`, so that a word captured which is a property of `Object.prototype`
+reads as no word; `downloadSeconds` reads when its download ended once, as it ends, not the clock at the reading —; **one is filed as
+INFRA-117**, the waits of a retry in words, "three answers" and a unit behind a slash or after "per". Two are not filed: `package.json`'s
+`"default": 15` is held to the README's Settings table and the README's "15 seconds by default" to the code — two links, each held. The
+reviewer ran `npm test -- src/test/unit/readme.test.ts`, `npm test`, `npm run lint` and `npx tsc --noEmit -p ./`, and read the rest; the
+mutants and `npm run test:ext` are this record's runs.
+**Not verified:** the floor — no file of the suite and no source changed. `runLimit` compares a constant; no spec runs Python to the limit.
+The waits of a retry in words, and "three answers": INFRA-117.
+Size: 325 raw lines — BACKLOG.md 86, CHANGELOG.md 6, CLAUDE.md 12, README.md 9, the spec 212 (195 added, 17 removed), counted by
+`git diff HEAD --numstat` after the record's last edit.
+Follow-ups: INFRA-117.
 
 ### [!] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 — needs human `S`
 **Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting
