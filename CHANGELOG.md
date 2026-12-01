@@ -234,6 +234,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   does another in the code alone; until now each was a spec's and the README could state another with the gate green. While the README says
   "a day" of the problem list, its hours must be 24. The numbers of the diagram in "How It Works" are held to the search as well. No change
   to the extension's behaviour.
+- `src/test/unit/readme.test.ts` lists every number the README states with a unit of those numbers — `ms`, `s`, `problems`,
+  `hours`, `minutes` — and fails on one that no reader reads, naming the line and what to do: a reader that holds the code to
+  it, or a name in the spec as no code's ("2-3 minutes per problem"). Until now each reader knew one phrasing, and the README
+  could state the same number otherwise with the gate green. Two numbers no reader read have one now: the limit in the
+  Favourites section, and the 2 minutes the download of the problem list is given, held to the code as the others are. No
+  change to the extension's behaviour.
 - The diagram in the README's "How It Works" is drawn again. It had three boxes — "User Input", "LeetCode API" and "Format & Insert" —
   with the search under the first and "Fetch Problem Description + Python3 Code" under the second: no stage for the search of its own,
   and the starter always Python3's. The search now has a box of its own, "Problem List (kept for 24 hours)", before LeetCode's: every

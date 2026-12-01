@@ -4828,6 +4828,53 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-72 · Run Examples leaves a `__pycache__` folder beside the solution where Python writes bytecode — README says nothing is written into the project —, and two specs of the suite are red in one session on this machine `S`
+**Why:** Found in the iteration that resumed INFRA-41, which kept out of it: one item per iteration. [executed 2026-12-01, macOS arm64, VS Code
+1.148.0; `python3` is the pyenv shim here] `npm run test:ext` exit 1 twice — `234 passing, 3 pending, 2 failing` —, on `a real python3 on a real
+file: the examples run, a pass and a fail, and the solution's prints apart` (`src/test/suite/runExamples.test.ts:293`) and `a real python3
+stopped at the time limit` (`:512`). Each holds that the folder of the solution holds its file alone after the run, and it held
+`['__pycache__', 'two_sum.py']`: the runner imports the file as a module (`importlib.machinery.SourceFileLoader`,
+`spec.loader.exec_module`, `src/text/runnerScript.ts:188-196`), and an interpreter that writes bytecode puts the file's beside it. So
+"LeetCode: Run Examples" writes into the folder of the user's solution, where README says "removed after: nothing is written into your project"
+("Run Examples", the bullet on the interpreter); Debug Examples runs the same runner. The specs were green three times that day in this worktree
+on the same suite and sources — twice in INFRA-44's record, once in INFRA-41's —: in the loop's own sessions Python wrote none, and what made the
+difference was not found — no environment variable can be read under the allowlist; `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX` are the
+two that would. The one run of CI that CLAUDE.md names is of `e165ef6` (2026-11-30 17:06), eight minutes before P1-11e put the suite's file there
+[`git log -1 e165ef6 -- src/test/suite/runExamples.test.ts`: nothing]: whether CI is red on these two is not known.
+
+**Done when:** Python writes no bytecode for a run — the runner sets `sys.dont_write_bytecode` before it imports the file, or the interpreter
+is started with `-B` —, and a unit spec holds it; the two specs are green where the interpreter writes bytecode by default, and stay a proof
+where it writes none: each takes `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX` out of the environment of its run and puts them back after
+— seen red so in a session where they are green today, then green —; README's "nothing is written into your project" is true by them, and the
+CHANGELOG has its bullet. A human reads what CI's jobs made of the two since P1-11e.
+
+**Notes:** the files are the features lane's (P1-11d, P1-11e, P1-12a). Until this is done the tip of `autonomy-infra` is red on `npm run test:ext`
+in a session like the one that found it (INFRA-41's record says why it was committed so).
+
+### [ ] INFRA-71 · A reader whose spec is deleted goes on counting: the catch-all of INFRA-41 takes a number as read when a pattern of `STATED_IN` covers it, and asks for no spec behind the pattern `S`
+**Why:** The review of INFRA-41. `STATED_IN` holds the five readers' patterns, and five `it`s use them and hold the code to what they read; nothing ties the two. Delete the `it` of the download, or empty its body, and the catch-all still counts the README's four "2 minutes" as read: `npm run check` is green with that number held to nothing — the state INFRA-35 was about. The record of INFRA-41 says so under "Not verified" [read, not run].
+**Done when:** a reader is one thing in the spec — its pattern and the spec that holds the code to what it reads —, and the catch-all takes a number as read only when both are there: with the download's spec deleted in a mutant, the catch-all is red on the README's four "2 minutes", naming the lines and the reader that has no spec; seen so red, and restored.
+**Notes:** how a spec can see the `it`s of its file — vitest's `describe` gives back a suite — was not looked for.
+
+### [ ] INFRA-70 · The README states four numbers in seconds that are the code's, and the download's deadline as a bare `120`: INFRA-41's list has no `seconds`, so each is read by nothing `M`
+**Why:** Found in INFRA-41, whose list of units is `ms`, `s`, `problems`, `hours`, `minutes`: a number with another unit is, as its spec says, the
+next phrasing, and the README's next unit is the second. [read 2026-12-01] `15 seconds by default` — the row of `LeetCode did not answer in time`
+in Troubleshooting; the Settings table gives the same default as a bare `15` — is `DEFAULT_REQUEST_TIMEOUT_SECONDS` (`src/leetcodeCrawler.ts`).
+`The run is stopped after 10 seconds` ("Run Examples") and `did not finish in 10 seconds` (its row in Troubleshooting) are `TIME_LIMIT_MS`
+(`src/runExamples.ts`). In Settings, `up to 30 seconds` and `a `Retry-After` of 30 seconds` are `MAX_RETRY_AFTER_MS`, and `waits five to ten seconds
+… at worst 20 seconds of waiting` is `RATE_LIMIT_BASE_MS` with `MAX_RETRIES` (both `src/leetcodeApi.ts`). `With `leetcode.requestTimeoutSeconds`
+above `120`` ("Refresh Problem List") is `PROBLEM_LIST_DEADLINE_MS` in seconds, written without its unit: INFRA-41 reads that number as minutes in
+four places and not here. `46 to 48 seconds` and `about a minute` (Settings) follow from the same constants. No code's: `Time: 5 seconds` ("After
+(With This Extension)"). As the four of INFRA-35 were, each is a spec's by its digits — `retryDelayMs(limited('30'), 0, () => 0, NOW)` is `30000`
+in `src/test/unit/leetcodeCrawler.network.test.ts` — and the README's nobody's; no spec names the constants [`git grep` of the five names over
+`src/test`: none]. Nor does the list see a unit of its own in another form — "1 hour", "5 min", "24-hour", `300&nbsp;ms` —: its pattern has the plural spelled out and whitespace alone between [read of the spec, not run].
+
+**Done when:** `seconds` is in `UNITS` of INFRA-41's catch-all; the list takes a unit in its singular, abbreviated and hyphenated forms and behind an entity — "1 hour", "5 min", "24-hour", `300&nbsp;ms` — too, each seen red on a sentence added to the README and restored (a false positive such as "the 2000s" is then flagged and named); and each number the README states in seconds is read by a reader that holds the code to it, or named in its `NO_CODE` as no code's: readers for the request's default deadline (15: a request LeetCode never answers is given up at the README's seconds), Run Examples' limit (10), the cap of `Retry-After` (30) and the wait of a 429 without one (5 to 10: `retryDelayMs` at the README's two numbers) — each seen red on its number changed in the README alone and in the code alone —; `120` read as the download's deadline in seconds, one phrasing more in `STATED_IN.download`; `20`, `46 to 48` and `about a minute` named in the spec as following from those; `5 seconds` named as no code's. Whether that is worth the words is a human's call too: closing this item with a sentence is an answer.
+
+**Notes:** the Done when of INFRA-40 names three other numbers — `10000`, `50 characters`, `ten minutes` —: no unit of the list, and this item
+does not take them. A number with no unit at all — the Settings table's `15`, the `120` — needs a reader that knows its place, as the diagram's
+`"8"` has.
+
 ### [!] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 — needs human `S`
 **Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting
 `leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code by default." — the reading INFRA-44
@@ -5387,7 +5434,7 @@ Size: 216 raw lines — BACKLOG.md 84 (this record, INFRA-43's and INFRA-44's te
 7, CLAUDE.md 5: `S` was the estimate.
 Follow-ups: INFRA-43 (Ready, lane core's file), INFRA-44 (needs human).
 
-### [ ] INFRA-41 · A number of the search that the README states in a phrasing the readers do not know is read by nothing `S`
+### [x] INFRA-41 · A number of the search that the README states in a phrasing the readers do not know is read by nothing `S`
 **Why:** Found in the review of INFRA-35. Its four readers each know one phrasing — "300 ms", "at most 10 problems", "kept for N hours",
 "kept for N minutes" —, so a sentence that states one of them otherwise, "waits 0.3 s" or "lists 10 results", keeps the gate green. [read in
 that review, 2026-11-30, not run] a catch-all for `\d+ (ms|problems|hours|minutes)` over the README finds the nine places INFRA-35 reads and
@@ -5396,6 +5443,68 @@ one more: "2-3 minutes" of "Why This Extension?", which is no code's.
 naming the sentence and what to do — give it a reader that holds the code to it, or name it in the spec as no code's —; "2-3 minutes" is
 named so; seen red on a sentence "A search waits 0.3 s" added to the README and restored. A unit the catch-all does not list ("0.3 s") is
 then the next phrasing: the spec says so.
+**Done:** this commit — a catch-all in `src/test/unit/readme.test.ts`, a `describe` of its own under INFRA-35's. Every number the README states
+with one of the readers' units — `ms`, `s`, `problems`, `hours`, `minutes` (`UNITS`), with or without a space before it — must lie inside the
+match of a reader or inside a name of the spec's `NO_CODE` table. One that lies in neither fails the spec, every such number in one run
+(`expect.soft`), naming the line and what to do — the sentence too, since the second review: `README.md:673 states "0.3 s" in "- A search waits 0.3 s after you stop typing" — a number with a
+unit of the search's numbers, and no reader reads it. Give it a reader that holds the code to it — a phrasing in STATED_IN and a spec, as the
+download of the problem list has —, or name it in NO_CODE of this spec as no code's.` The readers' patterns are `STATED_IN`, at the module's top
+level: the four of INFRA-35, out of their specs, and a fifth, so that the catch-all reads the patterns themselves and no copy. A name is held to the
+README (`toMatch`): one whose sentence is gone is red. The list is held to the readers — each match of a reader must hold a number the list sees
+—, so a list that saw nothing would be red, not green for having looked at nothing. "2-3 minutes" is named, as `the time a problem takes by hand, a
+guess in "Why This Extension?"`.
+Red when written, on two numbers of the README that no reader read; each got what the message asks for. (1) `README.md:170 states "10 problems" in
+"most 10 problems, and the favourites that match come before that limit: …"` — the limit in the Favourites section, wrapped as "at / most 10
+problems", which INFRA-35's pattern did not read: a reader, the limit's own — its pattern is `/at\s+most (\d+) problems/gi` and reads three places
+now. (2) `README.md:453 states "3 minutes" in "7. **Time: 2-3 minutes per problem**"`: the name. A third, which the Why did not know — it counted
+the README's places as INFRA-35's review did, before P2-98 —: "2 minutes" in four places, the download of the problem list (Refresh Problem List,
+Settings and Troubleshooting), the code's and read by no reader. Its reader is `STATED_IN.download`, `/(\d+) minutes (?:in all|count|at most)/g` —
+"given 2 minutes in all", "The 2 minutes count", "list 2 minutes at most", "longer than 2 minutes in all" —, and its spec: under fake timers a
+crawler whose LeetCode answers nothing — each page given 600 s by the deadline of its own request — has not ended one millisecond short of the
+README's minutes, has ended at them with the `timeout` whose message is the one the README names, and has kept nothing (the `update` of its store not
+called). It was written with the catch-all, so the first run was green on those four; with its phrasing narrowed to one place of the four the
+catch-all is red on the other three (below). The list holds sixteen numbers of the README: fifteen read, one named.
+[executed 2026-12-01, macOS arm64, vitest 5.1.2] Red when written: `1 failed | 29 passed`, both lines in one run. Red on each mutant, one at a time and each restored by an inverse edit, the restore proved by an empty `git diff --stat` on the real work staged first. In the README alone, three bullets added under "Autocomplete is slow" (the line numbers are the README's as each ran: two fewer from its "Automated Tests and CI" sentence on, which gained two lines after): `README.md:673 states "0.3 s" in "- A search waits 0.3 s after you stop typing"`, `README.md:674 states "300 ms" in "- The first search of a day waits 300 ms longer"`, and nothing on the third, "- The list shows 10 results at most": `results` is no unit of the list. With `s` taken out of `UNITS` and the same three bullets, the `300 ms` line alone — so "0.3 s" is red for the `s` in the list and for nothing else. The name taken out: `README.md:453 states "3 minutes" …`. The name pointed at a sentence the README lacks ("per solution"): `named as no code's — the time a problem takes by hand, a guess in "Why This Extension?" —, and stated nowhere in README.md: expected '<p align="center">…' to match /\*\*Time: \d+-\d+ minutes per soluti…/g`. The download's phrasing narrowed to `(\d+) minutes at most`: `README.md:206 states "2 minutes" in "the list — by this command, or by a search once a day — is given 2 minutes in all, its pages and their retries together; past"`, and lines 207 and 624 the same way, while the download's own spec stayed green. Its minutes made 3 in one place (line 207): `one number where the README states 2, 3, 2, 2: expected 2 to be 1`; in all four: `the download ended before the README's minutes: expected true to be false`. In the code alone (`src/leetcodeCrawler.ts`): `PROBLEM_LIST_DEADLINE_MS` 3 minutes — `the download had not ended at the README's minutes: expected false to be true` —; 1 minute — `the download ended before the README's minutes: expected true to be false` —; the message's first words changed (`was not downloaded`) — `expected LeetCodeError: The problem list was not d… { kind: '…' } to match object { kind: 'timeout', …(1) }`, with INFRA-8's two specs red on it too. The list made to see nothing (`UNITS` made `['milliseconds']`): ten messages for the fifteen matches of the readers — vitest prints identical ones once —, `the list sees no number in "A search starts 300 ms after you stop typing", which a reader reads` the first of them. After the review, on its fixes — the list takes a line break's whitespace between a number and its unit, and capitals, as the readers do —, three bullets more under "Autocomplete is slow": `README.md:677 states "10 PROBLEMS" in "- The list shows 10 PROBLEMS at most"` and `README.md:678 states "20 / problems" in "- The search lists at most 20"` (a line break of the README's where the slash stands), and nothing on the third, "- At most 10 Problems are listed there", which the limit's reader reads in capitals too. With the list at `g` alone and two of those bullets, "10 PROBLEMS" is not flagged and the control fails the other way: `the list sees no number in "At most 10 Problems", which a reader reads`.
+`npm run check` exit 0 (38 files, 1754 tests — 1752 before this item), before the review and after its fixes; `npm run test:ext` exit 0 on 1.148.0 (239 passing, none pending; 237 passing and 2 pending before the change: those two skip themselves in a window without the desktop's focus), before the review — no file of the suite and no source changed after it —; `npx vsce ls --no-dependencies` lists the six files of every release — `CHANGELOG.md`, `LICENSE`, `README.md`, `leetcode.png`, `package.json`, `out/extension.js` —, no spec and no file of the loop's. README's "Automated Tests and CI" names the fifth number and the catch-all; CLAUDE.md's Gotcha of the numbers says both.
+In the iteration that resumed this one — the one before was cut off after its record was written and before its commit; its log is empty, so
+which of its runs it made could not be told, and nothing of it below was taken on its word where it could be run again — [executed
+2026-12-01, macOS arm64, VS Code 1.148.0]: `npm run check` exit 0 each time it ran (38 files, 1754 tests): as found, after the message named the
+sentence, after the comment's rewording, and on the tree as committed; the Done when's own mutant red once more before that change, with the
+message above, and restored;
+`npm run test:ext` **exit 1 twice — 234 passing, 3 pending, 2 failing**, both in `runExamples` (`src/test/suite/runExamples.test.ts:293` and
+`:512`): after a real run the folder of the solution holds `__pycache__` beside `two_sum.py`, for Python wrote the file's bytecode when the
+runner imported it. The suite reads nothing this item changed — no README, CLAUDE.md, CHANGELOG or unit spec —, so its result is HEAD's in
+that session: what differs from the three green runs above is the environment, not found. INFRA-72. So this item is committed with the gate's
+third leg red outside it: a decision of the loop, for a human to overturn — the tree at its tip is red on `npm run test:ext` in a session like
+that one until INFRA-72 is done. `npx vsce ls --no-dependencies` lists the six files again — no spec and no file of the loop's —, on the tree
+as committed.
+Decision: the Done when asks two things that cannot both hold as it writes them — that the catch-all does not list the unit of "0.3 s", and that
+the sentence "A search waits 0.3 s" added to the README is red. The loop took the second: the list has `s`. The next phrasing is then "0.3 seconds",
+"10 results", "42 requests" — a unit the list does not have, or none —, which the spec says in so many words. A human may overturn it: `s` out of
+`UNITS` leaves the rest as it is.
+**Review (loop-reviewer): CHANGES_REQUIRED, two must-fix, both taken; its three should-fix are taken.** (1) The list's ` ?` admitted one space or none between a number and its unit, so a number the README wraps from its unit was neither a hit nor read: the list takes `\s*`, and such a number is red (above). (2) The record said fifteen numbers, fourteen read: the minutes' reader reads two places — the features row too —, so sixteen and fifteen. Should-fix: a line number that the README's grown sentence had moved; "four phrasings" for four places in three phrasings; the list was `g` where the limit's reader is `gi`, so a number in capitals was read by the reader and invisible to the list: the list is `gi`. Its follow-ups are taken: INFRA-70 takes the singular, abbreviated, hyphenated and entity-separated forms, and INFRA-71 is new (a reader whose spec is deleted goes on counting); the spec file's header comment names INFRA-41. Left as its nit: the message names the line, not the sentence (under "Not verified"). The reviewer ran `npm test -- src/test/unit/readme.test.ts` and `npm run check` (green) and read the rest; the mutants and `npm run test:ext` are this record's runs.
+**Review, the second (loop-reviewer; run in the iteration that resumed this one, for whether the first had run could not be told): APPROVE, no
+must-fix; its three should-fix are taken.** (1) The Size line said 198 where the diff had 178: recounted below. (2) "Follow-ups" named INFRA-70
+alone: INFRA-71 is named too. (3) The message named the line, not the sentence — the first review's nit, which this one asked for. It names the
+sentence since: the text between the sentence ends about the number — a full stop, `!` or `?` and a space —, inside the block its line is part of,
+as one line: the lines from one that starts a block — a list item, a table row, an HTML tag, a fence — or a blank line to the next. A full stop
+and a space alone would not do [read, not run]: the bullets under "Autocomplete is slow" end in none, so the quote would run from a sentence of
+one bullet into the next. [executed 2026-12-01, macOS arm64, vitest 5.1.2] Five numbers no reader reads, at once — four added to the README, the
+name taken out of the spec —, each red with its sentence, each restored, and the restore proved by a `git diff --stat` with the message's change
+alone in it: `README.md:683 states "0.3 s" in "- A search waits 0.3 s after you stop typing"`; a bullet of two sentences wrapped over three lines,
+the number on the second: `README.md:681 states "300 ms" in "Then it waits 300 ms longer than the ones after it"`; a sentence added to a paragraph
+and wrapped after its first line: `README.md:589 states "400 ms" in "A probe of the keybindings waits 400 ms between two chords."`; a row added to
+the Troubleshooting table: `README.md:667 states "3 minutes" in "| `A probe row` | A probe is given 3 minutes by nothing."` — INFRA-8's spec red
+on that row too, as on any piece of a message the code does not raise —; the name taken out: `README.md:453 states "3 minutes" in "**Time: 2-3
+minutes per problem**"`. The reviewer read the Decision as the justified reading of a Done when that contradicts itself, and asks a human to
+ratify it, as the Decision does. It filed nothing new: INFRA-70 and INFRA-71 need not be fixed here, it wrote, and that a reader's pattern takes
+any sentence with the number as read it would fold into INFRA-71 — which is under "Not verified" already. It ran `npm run check` (exit 0) and
+`npm test -- src/test/unit/readme.test.ts` (30 passed) and read the rest; the mutants are this record's runs, and so is the red `npm run test:ext`
+above. The sentence's change came after both reviews: the mutants and the gate are what stand behind it.
+**Not verified:** nothing ran on the floor: no file of the suite changed, and no source. A reader takes a number as read when its match covers it, whatever its sentence is about — "The cache is kept for 24 hours", in a sentence of its own, would be the hours' —: INFRA-35's design, and no spec can tell a sentence's subject. A reader whose spec were deleted would go on counting, for the catch-all reads its pattern alone: INFRA-71. The message's sentence ends at a full stop and a space, so an abbreviation — "e.g.", on two lines of the README — would cut one early, and a number inside a code block would be quoted from the fence above it [read, not run]: neither was seen. A unit in the singular, abbreviated or hyphenated, or one behind an entity, is no hit; the README's numbers in seconds and its `120` are read by nothing: INFRA-70.
+Size: 249 raw lines — BACKLOG.md 110 (this record, the heading, INFRA-70, INFRA-71 and INFRA-72), the spec 119, CLAUDE.md 8, README 6, the CHANGELOG bullet 6 —
+178 as the cut-off iteration left them (`S` was the estimate, and held for those); the resumed one added the sentence in the message and its record.
+Follow-ups: INFRA-70, INFRA-71; INFRA-72, which is not this item's (the red `npm run test:ext` above).
 
 ### [ ] INFRA-40 · Three more numbers of the README are the code's, and the README's for none: 10000, 50 characters, ten minutes `S`
 **Why:** Found while doing INFRA-35, which listed every line of the README that states a number (`git grep -n -i -E
