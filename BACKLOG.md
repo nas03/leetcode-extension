@@ -5878,11 +5878,49 @@ VS Code on a problem of each kind, with a solution that passes and one that fail
 (`ast.literal_eval`, and the script of P1-11d; a line separator U+2028, a lone surrogate and the delete character among the texts); and this item says what the answers showed. What differs from what P1-11b's Notes remember is put right in the code and the specs.
 **Notes:** The spec of P1-11e that starts a real `python3` runs where the machine has one: a CI runner does, a developer's machine may not.
 
-### [ ] P2-88 · The examples of a design problem are not run by `LeetCode: Run Examples` `S`
-**Why:** P1-11. Its Done when names `Solution` and "the method from `metaData`": a problem whose class is another (`MinStack`, `LRUCache`, a serializer) is run by a list of method
-names and their arguments, not by one call. P1-11c is to refuse such a problem by a reason of its own and P1-11f's README is to say so; nothing past that is decided.
-**Done when:** decided, and written here: the runner calls the methods an example names, in order, on one instance (`MinStack`'s `push`, then `getMin`), with specs in the pure module
-of P1-11c and in the suite of P1-11e — or the README's sentence is the last word on it, and this item says why.
+### [x] P2-88a · A design problem's examples are read call by call: `designCases` `M`
+**Why:** P2-88, split in place after the fact (2026-12-01): the whole of it came to 761 raw lines in one session, past the loop's ~400, and was cut along the seam of what is pure and what runs. P1-11. Its Done
+when named `Solution` and "the method from `metaData`": a problem whose class is another (`MinStack`, `LRUCache`, a serializer) is run by a list of method names and their arguments, not by one call. P1-11c refused such a
+problem by a reason of its own; since then the capture of LRU Cache (P2-87) shows LeetCode's shape: `metaData` with `classname`, `constructor.params` and `methods`, each a plain problem's method; the test cases in pairs, a
+list of the calls and one of as many argument lists; what each call returned on the line under a line `Output`.
+**Done when:** `designCases` (`src/text/exampleCases.ts`, pure) reads a design problem as the capture shows it — per example its calls in order, the first the class's, which makes the instance: each method, its arguments as Python
+expressions by the types of `metaData`, what it returns, and the output expected; the class's call and a method LeetCode says returns nothing (`void`) are compared with nothing —, and refuses by a reason of its own what it cannot
+read, each reason with a spec row; the reading of a plain problem (`exampleCases`) is unchanged, and a design problem is still refused there; a mutant per check. Nothing user-facing changes: no README row, no CHANGELOG entry.
+
+**Done:** this commit — `designCases(source)` (`src/text/exampleCases.ts`) resolves with `{ kind: 'design', className, examples }`: per example its calls in order as `DesignCall`s — the method
+(the class's first), its arguments by name, `returns` (the helper of the runner, or `undefined` where nothing is compared: the class's call and a method LeetCode says returns nothing, `void`) and `expected` (`None` for
+those) —, or with a refusal by the reasons a plain problem has. `designOutputs(text)` reads the list under a line `Output`. The two readings share `metaDataObject`, `isDesign`, `lowered`, `readParams`, `readMethod` and
+`signature`; `readMetaData` and `exampleCases` behave as before (same refusals, order and details: the reviewer compared them with `HEAD`). Decisions: (1) the calls and their arguments come from `exampleTestcases`, as a
+plain problem's arguments do, in pairs — a list of the calls, then one of as many argument lists —, the one shape captured; any other is refused, so a layout no capture holds is not mis-run. (2) A type that no method can
+build refuses the whole problem, called by an example or not. (3) Arguments go by name, as for a plain problem (P1-11c's decision: a renamed parameter fails here and passes on LeetCode). (4) A method named as its class is
+refused `metaData` — the review's must-fix: its calls would be built on the constructor's parameters. (5) `methods: []` is read: a class no example calls a method of. Specs: 41 tests new in
+`exampleCases.test.ts` — LRU Cache as captured (10 calls), `designOutputs` on two captures, four problems as remembered (Min Stack with a second example written here, BST Iterator, Logger, Codec), a refusal table of 32
+rows. [mutants, each restored with `git restore --worktree` and an empty `git diff --stat`] 26 in eight batches, each red where predicted and each row by its own check: detection; `constructor`, `methods`, two names
+alike and a name that is the class's; a class name that is no Python name; a method's return type (three rows, two of a plain problem); an unknown type refused (three); `void` as returning nothing (22); `none`; a line
+alone; a literal line; the pair of equal lists; an output a literal and a list of as many (three); a value per parameter; the class first, a method listed, arguments a list; an argument's type; `null` where nothing is
+returned (two); one output per example; a list of nodes as a return (two); `Output`'s line itself (22); no line after `Output`; the quotes of a code span. `npm run check` exit 0 (1691/1691); `npm run test:ext` on VS Code
+1.148.0: 217 passing, 2 pending, exit 0, before the review's fixes and after them. Not run: `npm run test:ext:floor` (pure code; nothing new reaches the extension host). 397 raw lines of code and specs (262 + 135): past
+~400 with this record, an `S` by its first estimate — the estimate was not counted against the diff before the build, which is what let P2-88 grow to 761.
+**Review (loop-reviewer): CHANGES_REQUIRED, then taken:** its one must-fix (a method named as its class took the class's parameters: refused in `readDesign`, a row and a mutant) and its should-fix — the empty output
+where no line follows `Output` had no row that a mutant could fail (one, and a mutant); `lowered` now builds on no prototype, so an absent `constructor` does not read as `Object`'s; the Javadoc of `designCases` says
+what is refused and in its order; four rows more (a plain problem, no class name, a method's parameter of an unknown type, calls that are no list); the spec's header names its fourth capture. Noted, not filed:
+`lowered` keeps the last of two keys that differ in case alone; `void` is matched in lower case alone, as for a plain problem; CLAUDE.md's Layout names the two new functions in this commit. (2026-12-01)
+
+### [ ] P2-88b · The examples of a design problem are run by `LeetCode: Run Examples`, on one instance per example `M`
+**Why:** P2-88's decision, taken with P2-88a: the runner calls the methods an example names, in order, on one instance (`MinStack`'s `push`, then `getMin`) — the branch of P2-88's Done when that needs no human, for the capture of P2-87
+shows the shape. The reading is P2-88a's; nothing writes or runs its calls, and README still says a design problem is not run.
+**Done when:** `exampleCases` resolves with what `designCases` reads for a design problem (`kind: 'design'`), and the refusal `design` is gone with its message; `runnerScript` writes, for a design problem, a script that makes the class of
+each example by its first call and calls the rest on it in order: a failure names the call (`FAIL example 1, call 4 (get): got 2, expected 1`) and ends the example, a method that raises likewise, and what a method LeetCode says returns nothing is not
+looked at; both commands run it; specs in `runnerScript.test.ts` and in the suites of both commands — a real `python3` on LRU Cache as captured and on a design problem of two examples —; README ("Run Examples", its Troubleshooting rows)
+and the CHANGELOG say so; `npm run check` and `npm run test:ext` exit 0.
+**Notes (2026-12-01, lane features):** built in the session that split P2-88, and not reviewed: the one commit on `wip/P2-88b`, above P2-88a's. It holds this slice whole — `runnerScript.ts` and its spec, both suites, `runExamples.ts`,
+README and the CHANGELOG — and, in the three files P2-88a touched, the deltas made on top of P2-88a as committed, its review fixes included. To take it up: `git restore --source=wip/P2-88b -- src README.md CHANGELOG.md`
+(`BACKLOG.md` is not in it), then the gate and a review, as for any item. What it decides, for its review to confirm: the refusal `design` goes (a design problem LeetCode describes otherwise is refused by the reasons any problem has, and
+`metaData`'s message says "or of the class of a design problem"); the script of a plain problem does not change by a character — its loop moved into a constant of its own, the design one beside it —; a failed call ends its example, and
+the calls after it are not made. [executed on the whole of P2-88, before the split] `npm run check` 1685/1685; `npm run test:ext` 221 passing on 1.148.0: a real `python3` on LRU Cache as the crawler read the capture (`PASS example 1`,
+`1/1 examples passed`; `FAIL example 1, call 4 (get): got 0, expected 1`, the calls after it not made; `raised KeyError: 1`; `has no class LRUCache`) and on Min Stack of two examples (`PASS example 1`, `PASS example 2`). Not known
+until a capture: how LeetCode sends the test cases of a design problem of two examples (pairs in a row is as remembered), and whether its runners call a method's arguments by position. Passed over for P2-88, as needing a human:
+P2-111, P2-87.
 
 ### [ ] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
 **Why:** [executed 2026-11-30, VS Code 1.148.0] With every hint of three revealed in the list of `showHints` and "the" typed, VS Code listed the three rows that contain it

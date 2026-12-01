@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { htmlToText } from '../../../text/html';
-import { ExampleCases, ExamplesSource, exampleCases, exampleOutputs } from '../../../text/exampleCases';
+import { designCases, designOutputs, DesignCases, ExampleCases, ExamplesSource, exampleCases, exampleOutputs, Returned } from '../../../text/exampleCases';
 import addTwoNumbers from '../responses/live-examples-add-two-numbers.json';
 import maxPathSum from '../responses/live-examples-binary-tree-maximum-path-sum.json';
+import findMedian from '../responses/live-find-median-from-data-stream.json';
 import lruCache from '../responses/live-examples-lru-cache.json';
 import twoSumExamples from '../responses/live-examples-two-sum.json';
 import mergeKLists from '../responses/live-merge-k-sorted-lists.json';
@@ -12,8 +13,8 @@ import twoSum from '../responses/live-two-sum.json';
 
 // BACKLOG P1-11c: each example as the runner of "LeetCode: Run Examples" takes it. Everything is LeetCode's as captured on 2026-11-30
 // (src/test/unit/responses/, the descriptions as `htmlToText` writes them with their examples kept): the answers to `fetchExamples`' own query for Two Sum, Add
-// Two Numbers, Binary Tree Maximum Path Sum and LRU Cache (`live-examples-*.json`) whole; for Merge k Sorted Lists, Minimum Window Substring and Number of 1
-// Bits the description alone (`live-*.json`), their test cases and `metaData` as remembered (P2-87). LeetCode sends `exampleTestcases` as one text, which the
+// Two Numbers, Binary Tree Maximum Path Sum and LRU Cache (`live-examples-*.json`) whole; for Merge k Sorted Lists, Minimum Window Substring, Number of 1
+// Bits and Find Median from Data Stream the description alone (`live-*.json`), their test cases and `metaData` as remembered (P2-87). LeetCode sends `exampleTestcases` as one text, which the
 // crawler hands over line by line (P2-95; `examples.test.ts` feeds its result to `exampleCases`): it stands here as the one text of `testcases`.
 
 /** A captured answer to `fetchExamples`' query, as the source `exampleCases` reads: the description as text, the test cases as their one text. */
@@ -39,6 +40,25 @@ function cases(result: ExampleCases): { method: string; returns: string; example
     : result;
 }
 
+/** A call of a design problem's example as the specs write it: its method, its arguments as `name=expression`, what returns (nothing: compared with nothing) and the output expected. */
+const call = (method: string, args: string[], returns?: Returned, expected = 'None'): [string, string[], string | undefined, string] => [method, args, returns, expected];
+
+/** A design problem's examples, as `designCases` resolves with them: per example, per call, what `call` writes. */
+function design(result: DesignCases): { className: string; examples: [string, string[], string | undefined, string][][] } | DesignCases {
+  return result.kind === 'design'
+    ? { className: result.className, examples: result.examples.map(example => example.map(one => call(one.method, one.arguments.map(arg => `${arg.name}=${arg.expression}`), one.returns, one.expected))) }
+    : result;
+}
+
+/** The `metaData` of a design problem as LeetCode writes it (`live-examples-lru-cache.json`): its class, what its constructor takes, and its methods. */
+function designMeta(className: string, constructor: [string, string][], ...methods: [string, [string, string][], string][]): string {
+  const parameters = (params: [string, string][]): { name: string; type: string }[] => params.map(([name, type]) => ({ name, type }));
+  return JSON.stringify({
+    classname: className, systemdesign: true, constructor: { params: parameters(constructor) },
+    methods: methods.map(([name, params, returns]) => ({ name, params: parameters(params), return: { type: returns } })),
+  });
+}
+
 describe('exampleOutputs', () => {
   it.each([
     ['live-two-sum.json (code spans)', twoSum, ["'[0,1]'", "'[1,2]'", "'[0,1]'"]],
@@ -52,6 +72,23 @@ describe('exampleOutputs', () => {
 
   it('reads a label in any case, after any indentation, and an empty string where nothing follows it; not a line where it stands later', () => {
     expect(exampleOutputs('Example 1:\n\tOUTPUT :  [1, 2] \noutput:\nThe Output: 4\nOutputs: 5\n  Output:7')).toEqual(['[1, 2]', '', '7']);
+  });
+});
+
+// BACKLOG P2-88a: a design problem states no `Output:` line — what each call returned stands on the line under a line `Output` alone
+describe('designOutputs', () => {
+  it.each([
+    ['live-examples-lru-cache.json', lruCache, ['[null, null, null, 1, null, -1, null, -1, 3, 4]']],
+    ['live-find-median-from-data-stream.json', findMedian, ['[null, null, null, 1.5, null, 2.0]']],
+  ])('reads the output of each example of the design problem in %s: the line under a line Output', (_capture, capture, outputs) => {
+    expect(designOutputs(text(capture))).toEqual(outputs);
+  });
+
+  it('reads a label in any case, and an empty string where no line follows; not a line Output with its colon, which exampleOutputs reads', () => {
+    expect(designOutputs('Input\n[1]\nOutput\n[2]\n  output  \n[3]\nOutput: 4\nOutput\n')).toEqual(['[2]', '[3]', '']);
+    expect(exampleOutputs('Output\n[2]')).toEqual([]);
+    // A description that ends on the line Output: no line follows it
+    expect(designOutputs('Output')).toEqual(['']);
   });
 });
 
@@ -198,6 +235,98 @@ describe('exampleCases', () => {
   it('refuses a design problem as captured — LRU Cache: a `metaData` with `classname`, `params` and `return`, no Output: line — by design, before anything else', () => {
     expect(JSON.parse(lruCache.data.question.metaData)).toMatchObject({ classname: 'LRUCache', systemdesign: true, params: [{}, {}], return: { type: 'list<String>' } });
     expect(exampleCases(captured(lruCache))).toEqual({ kind: 'refused', reason: 'design' });
+  });
+
+  // BACKLOG P2-88a: a design problem, whose examples make a class and call its methods, as `designCases` reads it. LRU Cache is LeetCode's as captured; the others are as remembered,
+  // for no capture holds them (P2-87) — Min Stack with a second example written here, so that each example has its own calls
+  it('reads a design problem as captured — LRU Cache: its calls in order, the class\'s first, a method that returns nothing compared with nothing', () => {
+    expect(design(designCases(captured(lruCache)))).toEqual({
+      className: 'LRUCache',
+      examples: [[
+        call('LRUCache', ['capacity=2']), call('put', ['key=1', 'value=1']), call('put', ['key=2', 'value=2']), call('get', ['key=1'], 'value', '1'),
+        call('put', ['key=3', 'value=3']), call('get', ['key=2'], 'value', '-1'), call('put', ['key=4', 'value=4']), call('get', ['key=1'], 'value', '-1'),
+        call('get', ['key=3'], 'value', '3'), call('get', ['key=4'], 'value', '4'),
+      ]],
+    });
+  });
+
+  it.each([
+    ['Min Stack (two examples; methods without parameters)',
+      'Example 1:\n\nInput\n["MinStack","push","push","push","getMin","pop","top","getMin"]\n[[],[-2],[0],[-3],[],[],[],[]]\nOutput\n[null,null,null,null,-3,null,0,-2]\n\nExample 2:\n\nInput\n["MinStack","push","push","getMin","top"]\n[[],[1],[-1],[],[]]\nOutput\n[null,null,null,-1,-1]',
+      ['["MinStack","push","push","push","getMin","pop","top","getMin"]', '[[],[-2],[0],[-3],[],[],[],[]]', '["MinStack","push","push","getMin","top"]', '[[],[1],[-1],[],[]]'],
+      designMeta('MinStack', [], ['push', [['val', 'integer']], 'void'], ['pop', [], 'void'], ['top', [], 'integer'], ['getMin', [], 'integer']), 'MinStack', [
+        [call('MinStack', []), call('push', ['val=-2']), call('push', ['val=0']), call('push', ['val=-3']), call('getMin', [], 'value', '-3'), call('pop', []), call('top', [], 'value', '0'), call('getMin', [], 'value', '-2')],
+        [call('MinStack', []), call('push', ['val=1']), call('push', ['val=-1']), call('getMin', [], 'value', '-1'), call('top', [], 'value', '-1')],
+      ]],
+    ['Binary Search Tree Iterator (a constructor that takes a tree)',
+      'Example 1:\n\nInput\n["BSTIterator","next","next","hasNext","next","hasNext"]\n[[[7,3,15,null,null,9,20]],[],[],[],[],[]]\nOutput\n[null,3,7,true,9,true]',
+      ['["BSTIterator","next","next","hasNext","next","hasNext"]', '[[[7,3,15,null,null,9,20]],[],[],[],[],[]]'],
+      designMeta('BSTIterator', [['root', 'TreeNode']], ['next', [], 'integer'], ['hasNext', [], 'boolean']), 'BSTIterator', [
+        [call('BSTIterator', ['root=tree_node([7, 3, 15, None, None, 9, 20])']), call('next', [], 'value', '3'), call('next', [], 'value', '7'), call('hasNext', [], 'value', 'True'), call('next', [], 'value', '9'), call('hasNext', [], 'value', 'True')],
+      ]],
+    ['Logger (a method of two parameters, a string among them)',
+      'Example 1:\n\nInput\n["Logger","shouldPrintMessage","shouldPrintMessage"]\n[[],[1,"foo"],[2,"foo"]]\nOutput\n[null,true,false]',
+      ['["Logger","shouldPrintMessage","shouldPrintMessage"]', '[[],[1,"foo"],[2,"foo"]]'],
+      designMeta('Logger', [], ['shouldPrintMessage', [['timestamp', 'integer'], ['message', 'string']], 'boolean']), 'Logger', [
+        [call('Logger', []), call('shouldPrintMessage', ['timestamp=1', 'message="foo"'], 'value', 'True'), call('shouldPrintMessage', ['timestamp=2', 'message="foo"'], 'value', 'False')],
+      ]],
+    ['Serialize and Deserialize Binary Tree (a method that returns a tree)',
+      'Example 1:\n\nInput\n["Codec","serialize","deserialize"]\n[[],[[1,2,3]],["[1,2,3]"]]\nOutput\n[null,"[1,2,3]",[1,2,3]]',
+      ['["Codec","serialize","deserialize"]', '[[],[[1,2,3]],["[1,2,3]"]]'],
+      designMeta('Codec', [], ['serialize', [['root', 'TreeNode']], 'string'], ['deserialize', [['data', 'string']], 'TreeNode']), 'Codec', [
+        [call('Codec', []), call('serialize', ['root=tree_node([1, 2, 3])'], 'value', '"[1,2,3]"'), call('deserialize', ['data="[1,2,3]"'], 'tree_node', '[1, 2, 3]')],
+      ]],
+  ])('reads a design problem as remembered — %s: each example its calls, in order', (_problem, description, testcases, metaData, className, examples) => {
+    expect(design(designCases({ description, testcases, metaData }))).toEqual({ className, examples });
+  });
+
+  /** A description of LRU Cache in the form as captured, with one example of the given calls, and its test cases. */
+  const stated = (output: string, calls = '["LRUCache","get"]', args = '[[2],[1]]'): Pick<ExamplesSource, 'description' | 'testcases'> =>
+    ({ description: `Input\n${calls}\n${args}\nOutput\n${output}`, testcases: [calls, args] });
+
+  it('reads an output stated in a code span: the single quotes `htmlToText` sets a span in are not LeetCode\'s', () => {
+    expect(design(designCases({ ...captured(lruCache), ...stated("'[null, 1]'") }))).toEqual({
+      className: 'LRUCache', examples: [[call('LRUCache', ['capacity=2']), call('get', ['key=1'], 'value', '1')]],
+    });
+  });
+
+  it.each([
+    ['metaData', 'a class name that is no Python name', { metaData: designMeta('LRU Cache', [], ['get', [['key', 'integer']], 'integer']) }],
+    ['metaData', 'no constructor', { metaData: JSON.stringify({ classname: 'LRUCache', methods: [] }) }],
+    ['metaData', 'no methods', { metaData: JSON.stringify({ classname: 'LRUCache', constructor: { params: [{ name: 'capacity', type: 'integer' }] } }) }],
+    ['metaData', 'a method without a return type', { metaData: designMeta('LRUCache', [['capacity', 'integer']], ['get', [['key', 'integer']], 'integer']).replace('"return":{"type":"integer"}', '"return":{}') }],
+    ['metaData', 'two methods of one name', { metaData: designMeta('LRUCache', [], ['get', [['key', 'integer']], 'integer'], ['get', [['other', 'integer']], 'integer']) }],
+    // A call finds what it names by its name: a method named as its class would take the class's call — the review's finding
+    ['metaData', 'a method named as its class', { metaData: designMeta('LRUCache', [['capacity', 'integer']], ['LRUCache', [['x', 'integer']], 'void']) }],
+    ['metaData', 'no class name', { metaData: JSON.stringify({ constructor: { params: [] }, methods: [] }) }],
+    ['metaData', 'a plain problem, whose method is all its metaData names', { ...captured(twoSumExamples) }],
+    ['type', 'a parameter of a method of a type not known', { metaData: designMeta('LRUCache', [['capacity', 'integer']], ['get', [['key', 'Node']], 'integer']) }, 'Node'],
+    ['type', 'a parameter of the constructor of a type not known', { metaData: designMeta('LRUCache', [['cache', 'Node']], ['get', [['key', 'integer']], 'integer']) }, 'Node'],
+    ['type', 'a return of a method of a type not known', { metaData: designMeta('LRUCache', [['capacity', 'integer']], ['get', [['key', 'integer']], 'Node']) }, 'Node'],
+    ['type', 'a return that is a list of nodes', { metaData: designMeta('LRUCache', [['capacity', 'integer']], ['get', [['key', 'integer']], 'ListNode[]']) }, 'ListNode[]'],
+    ['none', 'no test case', { testcases: [] }],
+    ['count', 'a line alone', { testcases: ['["LRUCache","get"]'] }],
+    ['literal', 'a line that is no literal', { testcases: ['["LRUCache",]', '[[2]]'] }, '["LRUCache",]'],
+    ['count', 'lines that are no list of calls and one of their arguments', { testcases: twoSumSource.testcases }],
+    ['count', 'calls that are no list', { testcases: ['null', 'null'] }],
+    ['count', 'a call without its arguments', { testcases: ['["LRUCache","put"]', '[[2]]'] }],
+    ['count', 'a call without a value for each parameter', stated('[null, null, null]', '["LRUCache","put","put"]', '[[2],[1],[2,2]]')],
+    ['mismatch', 'a first call that names another class', stated('[null, null, null]', '["MinStack","put","put"]', '[[],[1,1],[2,2]]'), 'call 1: "MinStack"'],
+    ['mismatch', 'a call that names a method metaData does not list', stated('[null, null, null]', '["LRUCache","push","put"]', '[[2],[1],[2,2]]'), 'call 2: "push"'],
+    ['mismatch', 'a call that is no string', stated('[null, null, 1]', '["LRUCache",1,"get"]', '[[2],[1],[1]]'), 'call 2: 1'],
+    ['mismatch', 'a call whose arguments are no list', stated('[null, 1]', '["LRUCache","get"]', '[[2],1]'), 'call 2: "get"'],
+    ['mismatch', 'an argument not of the type of its parameter', stated('[null, null, null]', '["LRUCache","put","put"]', '[["2"],[1,1],[2,2]]'), 'call 1 (LRUCache): capacity = "2"'],
+    ['outputs', 'no line Output in the description', { description: 'Input\n["LRUCache","get"]\n[[2],[1]]' }],
+    ['outputs', 'an output for a second example that the test cases do not hold', { description: `${captured(lruCache).description}\nOutput\n[null]` }],
+    ['literal', 'an output that is no literal', stated('[null, x]'), '[null, x]'],
+    ['outputs', 'an output that is no list', stated('null')],
+    ['outputs', 'not one output per call', stated('[null]')],
+    ['mismatch', 'an output stated where nothing is returned: the call of the class', stated('[0, 1]'), 'call 1 (LRUCache): 0'],
+    ['mismatch', 'an output stated where nothing is returned: a method LeetCode says returns nothing', stated('[null, 1, 1]', '["LRUCache","put","get"]', '[[2],[1,1],[1]]'), 'call 2 (put): 1'],
+    ['mismatch', 'an output not of the type of the method\'s return', stated('[null, "1"]'), 'call 2 (get): "1"'],
+  ])('refuses a design problem by %s: %s', (reason, _what, change, detail?: string) => {
+    const result = designCases({ ...captured(lruCache), ...change });
+    expect(result).toEqual(detail === undefined ? { kind: 'refused', reason } : { kind: 'refused', reason, detail });
   });
 
   it('reads the captured `metaData` as it stands: CRLF line endings, fields of its own (`size`, `manual`, `dealloc`)', () => {
