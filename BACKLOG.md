@@ -4952,15 +4952,18 @@ call of a method alone, and a Pandas starter's `def` stands in no class (`src/te
 **Done when:** a decision — Pandas is left out of the setting, and the spec flips on purpose; or its examples become calls of its function, which
 needs what a table's input becomes in Python, a `DataFrame` LeetCode does not write; README's row of the setting says which.
 
-### [ ] P2-75 · The README shows no file in a language other than Python3 `S`
+### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
 alone: its demo, which `readme.test.ts` holds to the code, is Python3's. A reader cannot see what a Java or a Go file looks like before they
 set `leetcode.language`.
 **Done when:** the README's demo shows one problem in another language, say Two Sum in Java from the starter `src/test/unit/fixtures.ts`
 keeps, as a block `readme.test.ts` holds to `formatProblemContent` of the same fetch (a `java` block: the count of `python` blocks, which
 the spec numbers, stays as it is).
+**Done:** this commit — README's Demo shows Two Sum in Java below the Python3 demo, a `java` block of the text `formatProblemContent` builds
+for `fetchProblem(1, 'Two Sum', 'two-sum', 'java')` on the fixture's Java starter; `readme.test.ts` compares the two (`fencedBlock`, which
+`pythonBlock` now calls: the `python` blocks keep their numbers) (2026-12-01)
 
-### [ ] P2-76 · The marketplace's description and the README's first lines name Python3 alone `S`
+### [x] P2-76 · The marketplace's description and the README's first lines name Python3 alone `S`
 **Decision (human, 2026-11-30):** name all languages: the description and README's opening say the extension writes the starter code in any language LeetCode offers — the file's language by default, Python3 otherwise, or the one `leetcode.language` names.
 **Why:** Filed by P1-1d. `package.json`'s `description` ("… and default Python3 code into your editor") is the text of the marketplace's
 listing, and the README's opening sentence and two feature rows ("Clean Docstrings", "Starter Code") say Python3 docstrings and the Python3
@@ -4968,14 +4971,31 @@ template, as if there were no other language. Each is true by default and silent
 change, and what it is to name is a decision.
 **Done when:** a human says what the description names: the other languages, or Python3 alone. The description follows, and the README's
 opening sentence and the two rows say that another language comes with `leetcode.language`.
+**Done:** this commit — `package.json`'s description and README's opening sentence say the extension writes in 19 of the languages LeetCode
+offers: the language of the file by default, Python3 otherwise, or the one `leetcode.language` names; the rows "Clean Docstrings" and "Starter
+Code" name the setting. `readme.test.ts` holds both texts to `LANGUAGES.length` and to what `problemLanguage` does at the default, and the two
+rows to the setting. The diagram's "(Python3 by default)" is INFRA-44's, left as it is (2026-12-01)
 
-### [ ] P2-77 · README's "Problem Link" section: a file written in another language is not among the cases where no address is read `S`
+### [x] P2-77 · README's "Problem Link" section: a file written in another language is not among the cases where no address is read `S`
 **Why:** Filed by P1-1e (its review). Since P1-1d `Fetch LeetCode Problem`, and since P1-1e `LeetCode: Fetch Daily Problem`, write a problem in
 the comments of another language, where there is no docstring. `docstringUrl` reads a Python docstring alone (P2-67), so the two link commands fall
 back on the last problem fetched. README's section says the address is the `URL:` line of the docstring the commands write, and lists the cases
 where none is found without this one: the user is not told that such a file gives the link of another problem.
 **Done when:** the section says that a file written in another language gives no address to read — until P2-67 — among the cases of the fallback,
 and what the fallback then gives. Best built with P2-67, whose fix changes the sentence again.
+**Done:** this commit — the section's cases of the fallback name a file written in another language's comments ("only a Python docstring is read
+so far"), and say what the fallback then gives: the file's own problem only when it was the last one fetched, otherwise another one's.
+`readme.test.ts` holds both sentences, and pins that `docstringUrl` finds the Python Two Sum's address and none in the Java one, so P2-67's fix
+turns the spec red until the section changes with it. Show Hints' section has the same gap: P2-290 (2026-12-01)
+
+### [ ] P2-290 · README's "Show Hints": a file written in another language is not among the cases where no problem is read `S`
+**Why:** Filed by P2-77. `LeetCode: Show Hints` finds its problem as the link commands do — `problemSlug` of `docstringUrl`, which reads a Python
+docstring alone (P2-67) — so in a file written in another language's comments it falls back on the problem fetched last, the hints of another
+problem when another was fetched since. P2-77 wrote that case into "Problem Link"; the section "Show Hints" lists its cases (`leetcode.showHeader`
+off, another file active, no file open) without it.
+**Done when:** the section says, as "Problem Link" does, that such a file names no problem — until P2-67 — and which problem's hints the
+fallback then shows, held by a spec as P2-77's is; and the Troubleshooting rows `No problem link found` and `No problem found to show
+hints for` name such a file among their causes (the review of P2-77). Best built with P2-67.
 
 ---
 

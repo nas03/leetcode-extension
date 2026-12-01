@@ -409,6 +409,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   three, and starts no chord in a terminal. A run takes about ten seconds more than before. No change to the extension's behaviour.
 
 ### Changed
+- **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
+  now say it writes in 19 of the languages LeetCode offers — the language of your file by default, Python3 otherwise, or the one the
+  setting `leetcode.language` names —, and the README's rows "Clean Docstrings" and "Starter Code" name the setting (P2-76).
+- **The README's demo shows a problem in Java too**: Two Sum as the extension writes it in a `.java` file — the description in a block
+  comment above LeetCode's Java starter —, below the Python3 one (P2-75).
+- **README's "Problem Link" names a file in another language**: the link commands read a Python docstring alone, so a file written
+  in another language's comments gives no address, and the commands then give the problem fetched last — the file's own only when
+  it was the last one fetched (P2-77).
 - **An empty problem file is filled**: `LeetCode: New Problem File` fills an empty file (zero bytes) at the problem's path with the
   problem — "Filled the empty … with …" — instead of opening it empty; a file with content is still opened as it is, never written
   over. A folder with the file's name is no longer opened: the command names it in a message of its own.

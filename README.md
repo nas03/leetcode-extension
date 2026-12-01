@@ -25,16 +25,16 @@
 
 ---
 
-A powerful Cursor/VS Code extension that automatically fetches LeetCode problem descriptions and Python3 starter code, then inserts them directly into your editor as clean, readable docstrings.
+A powerful Cursor/VS Code extension that automatically fetches LeetCode problem descriptions and starter code, then inserts them directly into your editor as clean, readable comments — a docstring in Python. It writes in 19 of the languages LeetCode offers: the language of your file by default, Python3 otherwise, or the one the setting `leetcode.language` names.
 
 ## ✨ Features
 
 | Feature | Description |
 |---------|-------------|
 | 🔍 **Smart Autocomplete** | Type the start of a problem number and see its matches, lowest number first (e.g., "8" → 8, 80, 81, 82, ...), from LeetCode's whole problem list, the newest problems included. At most 10 problems are listed, so type more digits to narrow it down |
-| 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings |
+| 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings, or as the comments of another language when the file's language or the setting `leetcode.language` chooses one (see [Settings](#settings)) |
 | 🧭 **Topics and Link** | The docstring's header names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
-| 💻 **Starter Code** | Automatically includes the default Python3 code template |
+| 💻 **Starter Code** | Automatically includes LeetCode's code template in the language of the file — Python3 otherwise —, or in the one the setting `leetcode.language` names |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | ⭐ **Favourites** | Click the star of a problem in the list of `LeetCode: Fetch Problem` or `LeetCode: New Problem File` to keep it as a favourite: the favourites are listed before you type, and first among the problems a search finds (see [Favourites](#favourites)) |
 | 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory. Start with `e:`, `m:` or `h:` to search the Easy, Medium or Hard problems alone |
@@ -214,9 +214,11 @@ a page that is not answered ends with that message, not with `LeetCode did not a
 `LeetCode: Open Problem in Browser` opens a problem's page on LeetCode in your browser, and `LeetCode: Copy Problem Link`
 puts the page's address on the clipboard and says which address it copied. Neither asks LeetCode. The address is the
 `URL:` line of the docstring at the top of the active file — the docstring `LeetCode: Fetch Problem`, `LeetCode: Fetch
-Daily Problem` and `LeetCode: New Problem File` write (see the demo below); a docstring that stands under imports is not
-read. When the active file gives none — `leetcode.showHeader` is off, another file is active, no file is open —, the
-address is that of the problem the extension fetched last since VS Code loaded it. With neither, the command says so
+Daily Problem` and `LeetCode: New Problem File` write in Python (see the demo below); a docstring that stands under imports
+is not read. When the active file gives none — `leetcode.showHeader` is off, the file was written in another language's
+comments (a Java file, say: only a Python docstring is read so far), another file is active, no file is open —, the
+address is that of the problem the extension fetched last since VS Code loaded it: the file's own problem only when it was
+the last one fetched, otherwise another one's. With neither, the command says so
 (see "Troubleshooting"). Their shortcuts: `Option+Cmd+J Cmd+O` / `Ctrl+Alt+J Ctrl+O` opens, `Option+Cmd+J Cmd+C` /
 `Ctrl+Alt+J Ctrl+C` copies.
 
@@ -388,6 +390,41 @@ class Solution:
 
 ```
 
+In another language — a `.java` file at the default of `leetcode.language`, or the setting set to `java` — the description goes
+into that language's comments, above the starter code LeetCode gives for it. The same problem in Java (a unit test compares this
+block with the code too):
+
+```java
+/*
+Two Sum
+LeetCode 1 - Difficulty: Easy
+Topics: Array, Hash Table
+URL: https://leetcode.com/problems/two-sum/
+
+Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.
+
+You may assume that each input would have exactly one solution, and you may not use the same element twice.
+
+You can return the answer in any order.
+
+Constraints:
+
+• '2 <= nums.length <= 10^4'
+
+• '-10^9 <= nums[i] <= 10^9'
+
+• Only one valid answer exists.
+
+Follow-up: Can you come up with an algorithm that is less than 'O(n^2)' time complexity?
+*/
+
+class Solution {
+    public int[] twoSum(int[] nums, int target) {
+
+    }
+}
+```
+
 For tree and linked-list problems, LeetCode's starter code also carries a class definition, as comments; the
 extension uncomments it:
 
@@ -437,10 +474,10 @@ numbers and a nested list its indentation, each row of a table stands on its own
 ### ✨ Key Features Shown:
 - **Header**: the title, LeetCode's number and difficulty, the topics and the URL on LeetCode. `Topics:` is left out
   for a problem LeetCode files under no topic
-- **Clean docstring**: The description as a docstring, without the Examples section
+- **Clean docstring**: The description as a docstring, without the Examples section — in Java, a block comment
 - **Plain text, not Markdown**: list items as `•` bullets, inline code in quotes (`'nums'`), superscripts as `^`
-- **Starter code**: LeetCode's Python3 template follows the docstring; for trees and linked lists its class
-  definition is uncommented
+- **Starter code**: LeetCode's Python3 template follows the docstring — its Java template the Java comment; for trees
+  and linked lists the class definition of the Python3 template is uncommented
 
 ## 🎯 Why This Extension?
 
