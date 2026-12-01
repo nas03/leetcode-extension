@@ -36,12 +36,20 @@
 // A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
 // key runs the command, which may ask LeetCode, open a browser or write the clipboard, and the log would not say whether
 // it ran. The probe reports such a chord as skipped, never as passed, and fails a run in which it can see the effect of none.
+// Today those are the chords of Run Examples and of Debug Examples, which need a saved file of a problem.
 //
-// A command may show what it does in one state of the window alone. The daily command asks LeetCode with an editor open and,
-// with none and no code editor focused, reports that before it asks: its chord is pressed in that state, and the probe sees
-// of it the message VS Code shows. The state is brought about before the chord and undone after it (SHOWN), and the key that
-// runs the command is pressed only once the probe sees the state — pressed elsewhere, that key would run a command that asks
-// LeetCode. A when clause that is false in that state keeps the chord from starting: the probe fails the chord and says so.
+// A command may show what it does in one state of the window alone. With an editor, the daily command asks LeetCode; with a file
+// of a problem or a problem fetched in the instance, the two link commands open a browser or write the clipboard and Show Hints
+// asks LeetCode. With no editor and no code editor focused, and nothing fetched, each reports that before it does: its chord is
+// pressed in that state, and the probe sees of it the message VS Code shows. The state is brought about before the chord and
+// undone after it (SHOWN), and the key that runs the command is pressed only once the probe sees the state — pressed
+// elsewhere, that key would run a command that asks LeetCode. A when clause that is false in that state keeps the chord from
+// starting: the probe fails the chord and says so.
+//
+// The refresh command asks LeetCode whenever it runs. So the instance with the extension is started with a proxy that refuses every
+// request (refusingProxy): every request the extension makes, HTTP or HTTPS, goes to a port of 127.0.0.1 that nothing listens on, so
+// no command in that instance can ask LeetCode, whatever key is pressed. The refresh command reports that LeetCode cannot be reached;
+// the probe sees that message and reads the port in it: the request went to the proxy and no further.
 //
 // The wording of that log and VS Code's internal element names are not a stable interface: when
 // a new VS Code changes them, this fails (its controls, with an error message) — it never passes.
@@ -169,13 +177,18 @@ async function waitFor(read, timeout = 5000) {
   }
 }
 
-function freePort() {
+/**
+ * A port on 127.0.0.1 that is free as it is read. With `not`, a port the probe named for something else — the proxy of the instance
+ * with the extension —, that one is not returned: the system may hand out a port it has just taken back, and the port the instance
+ * is asked for must not be the one its requests are sent to.
+ */
+function freePort(not) {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address();
-      server.close(() => resolve(port));
+      server.close(() => resolve(port === not ? freePort(not) : port));
     });
   });
 }
@@ -277,41 +290,79 @@ const FOCUS_FIND = `[...document.querySelectorAll('.find-widget input, .find-wid
 const ACTIVE_TAB = (name) => `document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') === ${JSON.stringify(name)}`;
 // True while what has the focus lies inside what `selector` matches.
 const FOCUS_IS_INSIDE = (selector) => `!!document.activeElement?.closest(${JSON.stringify(selector)})`;
-// True while VS Code shows `text` as a message: in a toast, or in what it announces to assistive technology, which is in the
-// page with the window hidden too, when no toast is drawn [executed 2026-11-30, 1.74.0 and 1.148.0].
-const MESSAGE_SHOWN = (text) => [
+// True while VS Code shows a message that holds every text given: in a toast, or in what it announces to assistive technology,
+// which is in the page with the window hidden too, when no toast is drawn [executed 2026-11-30, 1.74.0 and 1.148.0].
+const MESSAGE_SHOWN = (...texts) => [
   `[...document.querySelectorAll('.notification-list-item, .monaco-alert')]`,
-  `.some((item) => item.textContent.includes(${JSON.stringify(text)}))`,
+  `.some((item) => ${JSON.stringify(texts)}.every((text) => item.textContent.includes(text)))`,
 ].join('');
+// Empties what VS Code announced to assistive technology. A message stays there until another replaces it — 40 s and more
+// (BACKLOG INFRA-24) —, and "Notifications: Clear All Notifications" leaves it [executed 2026-12-01, macOS, 1.74.0 and 1.148.0];
+// whether it ever goes by itself was not measured. So it is emptied before a state is reached: the two link commands show the
+// same text, and the chord of the second would pass on what the first left.
+const CLEAR_ALERTS = `[...document.querySelectorAll('.monaco-alert')].forEach((alert) => { alert.textContent = ''; })`;
 
-// The message the daily command shows with no editor: `noEditorMessage` of src/fetchAndInsert.ts. src/test/unit/keybindingProbe.test.ts holds this to it.
+// The messages three commands show with no editor and nothing fetched in the instance: `noEditorMessage` of src/fetchAndInsert.ts,
+// `noLinkMessage` of src/problemLink.ts and `noProblemMessage` of src/showHints.ts. src/test/unit/keybindingProbe.test.ts holds each
+// to its command. [executed 2026-12-01, macOS, 1.74.0 and 1.148.0] The link commands and Show Hints show theirs with the probe's file
+// open too; the chord is pressed with no editor, where no file can give them a link or a problem.
 const NO_EDITOR_MESSAGE = 'No active editor found. Please open a file first.';
 const DAILY_MESSAGE = MESSAGE_SHOWN(NO_EDITOR_MESSAGE);
+const LINK_MESSAGE = MESSAGE_SHOWN("No problem link found. No open file starts with a problem's docstring with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.");
+const HINTS_MESSAGE = MESSAGE_SHOWN("No problem found to show hints for. No open file starts with a problem's docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.");
+
+/**
+ * The state in which a command that needs no editor shows its message before LeetCode is asked or anything outside VS Code is
+ * touched: no editor open and no code editor focused (NO_EDITOR) — nothing gives the daily command an editor, the link commands a
+ * link or Show Hints a problem, as no problem was fetched in the instance. `reach` and `undo` are titles of commands of the
+ * Command Palette; `ready` is true once the state is there and false while a message holding `message` is up already — a message
+ * left by an earlier chord passes no later one —, and `readyIs` says that in words.
+ */
+const noEditorState = (message) => ({
+  reach: 'View: Close All Editors',
+  ready: `(${NO_EDITOR}) && !(${message})`,
+  readyIs: 'a window with no editor and no code editor focused, and no message of an earlier chord',
+  undo: 'View: Reopen Closed Editor',
+});
 
 /**
  * What the probe can see of a command, to tell that its chord ran it: `seen`, an expression of the workbench page that is
- * true while the command shows what it does, and `what` that is. The two list commands open the QuickPick. The daily command
- * asks LeetCode with an editor and without one shows its message before it asks, so its chord is pressed with none. A command
- * missing here is not judged: its chord is not pressed to the end.
+ * true while the command shows what it does, and `what` that is — `seen` a function where the expression names the port of
+ * `refusingProxy`. The two list commands open the QuickPick. The daily command, the two link commands and Show Hints report
+ * with no editor before they ask LeetCode, open a browser or write the clipboard, so their chords are pressed with none. The
+ * refresh command always asks LeetCode: in the instance that cannot reach it, its message says so. A command missing here is
+ * not judged: its chord is not pressed to the end.
  *
- * `state`, for a command that shows what it does in a state the instance does not start in: the commands of the Command
- * Palette that bring the state about (`reach`) and undo it after the chord (`undo`); `ready`, an expression true once the
- * state is there and false while the command's message is up already — a message left by an earlier chord passes no later one;
- * it stays up for 40 s and more, so a second chord for the same command is reported as not pressed — and `readyIs`, that in words.
+ * `state`, for a command that shows what it does in a state the instance does not start in (noEditorState): what brings it about
+ * and undoes it, and the expression that is true once it is there.
  */
 const SHOWN = {
   'leetcode.fetchProblem': { seen: QUICK_INPUT_OPEN, what: 'its QuickPick' },
   'leetcode.newProblemFile': { seen: QUICK_INPUT_OPEN, what: 'its QuickPick' },
-  'leetcode.fetchDailyProblem': {
-    seen: DAILY_MESSAGE,
-    what: 'its message, shown with no editor',
-    state: {
-      reach: 'View: Close All Editors',
-      ready: `(${NO_EDITOR}) && !(${DAILY_MESSAGE})`,
-      readyIs: 'a window with no editor and no code editor focused, and no message of an earlier chord',
-      undo: 'View: Reopen Closed Editor',
-    },
+  'leetcode.fetchDailyProblem': { seen: DAILY_MESSAGE, what: 'its message, shown with no editor', state: noEditorState(DAILY_MESSAGE) },
+  // What the refresh command shows when its request is refused: `Error: ` and the `network` error of src/leetcodeApi.ts, whose detail names
+  // the proxy. [executed 2026-12-01, macOS] 1.74.0: "connect ECONNREFUSED 127.0.0.1:<port>"; 1.148.0: "Failed to establish a socket
+  // connection to proxies: PROXY 127.0.0.1:<port>". The port is read: a message of a request that left the machine passes nothing.
+  'leetcode.refreshProblemList': {
+    seen: (port) => MESSAGE_SHOWN('Could not reach LeetCode (', `127.0.0.1:${port}`),
+    what: 'its message that LeetCode cannot be reached, shown in an instance whose proxy refuses every request',
   },
+  'leetcode.openProblemInBrowser': { seen: LINK_MESSAGE, what: 'its message, shown with no editor', state: noEditorState(LINK_MESSAGE) },
+  'leetcode.copyProblemLink': { seen: LINK_MESSAGE, what: 'its message, shown with no editor', state: noEditorState(LINK_MESSAGE) },
+  'leetcode.showHints': { seen: HINTS_MESSAGE, what: 'its message, shown with no editor', state: noEditorState(HINTS_MESSAGE) },
+};
+
+/**
+ * What is added to the environment of the instance with the extension: a proxy for HTTP and for HTTPS on `port` of 127.0.0.1 — one
+ * that nothing listens on —, in both spellings the bundled axios reads (it takes the lower-case one first), and no host exempt from
+ * it. Every request the extension makes is refused there, whatever its scheme. [executed 2026-12-01, macOS, 1.74.0 and 1.148.0: the chord
+ * of the refresh command showed `Could not reach LeetCode (… 127.0.0.1:<port>)` — with `https_proxy` and `HTTPS_PROXY` alone, then with all
+ * six; the probe's read of the key that ran the command took 2.8 s on each version, 0.8 s of which are its own pauses.]
+ * src/test/unit/keybindingProbe.test.ts holds axios to reading the environment, for either scheme.
+ */
+const refusingProxy = (port) => {
+  const proxy = `http://127.0.0.1:${port}`;
+  return { HTTP_PROXY: proxy, http_proxy: proxy, HTTPS_PROXY: proxy, https_proxy: proxy, NO_PROXY: '', no_proxy: '' };
 };
 
 // The snippet the probe writes into the profile of the run that presses in CONTEXTS: "Snippets: Insert Snippet" lists it,
@@ -403,9 +454,10 @@ function seenIn(context, first) {
 
 /**
  * The keys of a chord the probe presses with the extension. All of them for a command of SHOWN, whose effect it waits for
- * on the last. The first key alone for any other command: the last runs the command, which may ask LeetCode, open a
- * browser or write the clipboard, and VS Code's log would not say whether it ran; a key before it would complete a
- * shorter chord that starts the same way. Such a chord is reported as skipped, not passed.
+ * on the last. The first key alone for any other command: the last runs the command, which may open a browser, write the
+ * clipboard or start a program on the machine, and VS Code's log would not say whether it ran; a key before it would complete a
+ * shorter chord that starts the same way. Such a chord is reported as skipped, not passed. (That no command can ask LeetCode
+ * in the instance the probe starts — refusingProxy — is what keeps the probe to this machine; it is no reason to press a key.)
  */
 function pressedKeys(command, keys) {
   return SHOWN[command] ? keys : keys.slice(0, 1);
@@ -560,12 +612,14 @@ async function ready({ toggle, press }, { version, attempts = START_ATTEMPTS, sa
 const live = new Set();
 let interrupted = ''; // the signal that ended the probe early, '' while none did
 
-async function launch(executable, version, extension, { contexts = false } = {}) {
+// `env` is added to the environment the instance inherits (refusingProxy, for the one with the extension); `notPort` is the port
+// `freePort` must not give the instance (the proxy's).
+async function launch(executable, version, extension, { contexts = false, env = {}, notPort } = {}) {
   if (interrupted) {
     throw new Error(`interrupted by ${interrupted} before this instance started`);
   }
   // Chosen before the profile exists: from the profile on, a signal finds the instance and its profile.
-  const port = await freePort();
+  const port = await freePort(notPort);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsc-kb-')); // short: macOS limits socket paths to 103 characters
   const file = path.join(tmp, 'probe.txt');
   fs.writeFileSync(file, 'alpha alpha alpha\nbeta beta\n');
@@ -596,7 +650,7 @@ async function launch(executable, version, extension, { contexts = false } = {})
   if (extension) {
     args.push(`--extensionDevelopmentPath=${extension}`);
   }
-  const child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
@@ -675,6 +729,8 @@ async function launch(executable, version, extension, { contexts = false } = {})
     },
     /** Gives the focus to what `expression` of the page asks for; `text` goes to what has it, as typed. */
     focus: (expression) => evaluate(expression),
+    /** Runs `expression` in the page for what it changes there (CLEAR_ALERTS): the probe reads the page otherwise. */
+    inPage: (expression) => evaluate(expression),
     text: (text) => cdp.send('Input.insertText', { text }),
     /**
      * Opens the Command Palette, types `title` and presses Enter on the row it lists first: so only once that row is titled
@@ -856,7 +912,10 @@ async function main() {
     await app.close();
   }
 
-  app = await launch(executable, version, REPO);
+  // The port of the proxy that refuses the instance's requests (refusingProxy): one that was free as it was taken, so nothing
+  // listens on it. The message of the refresh command names it.
+  const refusedPort = await freePort();
+  app = await launch(executable, version, REPO, { env: refusingProxy(refusedPort), notPort: refusedPort });
   let skipped = 0; // chords not pressed to the end: the probe cannot see what their commands show
   try {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
@@ -869,9 +928,12 @@ async function main() {
       const label = keys.map((key) => key.join('+')).join(' ');
       const shown = SHOWN[command];
       const { state } = shown ?? {};
+      const seen = typeof shown?.seen === 'function' ? shown.seen(refusedPort) : shown?.seen;
       const pressed = pressedKeys(command, keys);
-      // The state the command shows what it does in is brought about before its chord, and undone after it.
+      // The state the command shows what it does in is brought about before its chord, and undone after it. What VS Code announced
+      // of an earlier chord is emptied first (CLEAR_ALERTS): `ready` is false while a message of the command's is up already.
       if (state) {
+        await app.inPage(CLEAR_ALERTS);
         await app.runCommand(state.reach);
       }
       const results = [];
@@ -879,7 +941,7 @@ async function main() {
         const lastKey = index === pressed.length - 1; // for a chord pressed to the end, the key that runs the command
         results.push(await app.resolve(key, {
           stay: !lastKey,
-          until: lastKey ? shown?.seen : undefined,
+          until: lastKey ? seen : undefined,
           // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
           // with a state is pressed with no editor focused: FOCUS_EDITOR would give its keys to a panel's code editor.
           onlyIf: lastKey ? state?.ready : undefined,
@@ -957,5 +1019,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn, unboundKey, unboundSeen };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy };
 }

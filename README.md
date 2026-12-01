@@ -74,8 +74,9 @@ Each is a chord: press the first pair, release it, then press the second while t
 editor that has the focus, and `LeetCode: Run Examples` and `LeetCode: Debug Examples` run the file in it, so their chords work there alone; the others work wherever the focus is but in a terminal, which
 keeps the first pair for its shell. To change one, open *Preferences: Open Keyboard Shortcuts* and search for `leetcode.`.
 Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and the chords of `LeetCode: Fetch Problem`,
-`LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` run their commands; the second keys of the other six were not
-pressed in that run, and the Windows/Linux chords were not measured.
+`LeetCode: Fetch Daily Problem`, `LeetCode: Refresh Problem List`, `LeetCode: Open Problem in Browser`,
+`LeetCode: Copy Problem Link`, `LeetCode: New Problem File` and `LeetCode: Show Hints` run their commands; the second keys of
+`LeetCode: Run Examples` and `LeetCode: Debug Examples` were not pressed, and the Windows/Linux chords were not measured.
 
 **Changed from `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`**, the default up to version 1.0.4. While this extension was installed,
 `Cmd+D` / `Ctrl+D` no longer added the next occurrence to the selection, in any editor: VS Code gives an extension's

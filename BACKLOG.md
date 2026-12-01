@@ -3383,7 +3383,8 @@ leetcode.fetchProblem — … the probe sees its QuickPick`, `alt+cmd+j cmd+d ru
 shown with no editor` (then `the probe's file is open again`), `alt+cmd+j cmd+n runs leetcode.newProblemFile — … its QuickPick`, and
 `SKIP` for `cmd+r`, `cmd+o`, `cmd+c` and `cmd+i` (first key only); last line `all checks passed; 4 chord(s) not pressed to the end`.
 The same with no `when` on the six, before the review: the same lines. **Not verified:** the second keys of R, O, C and I (they rest
-on VS Code's own `cmd+k cmd+r/o/c/i` using them as second keys — INFRA-50), any chord on Windows/Linux (CI's run is the first), the
+on VS Code's own `cmd+k cmd+r/o/c/i` using them as second keys — INFRA-50; since it, 2026-12-01, the probe presses and judges them on
+1.148.0 and 1.74.0, where each runs its command: its record has the lines), any chord on Windows/Linux (CI's run is the first), the
 first key outside an editor (INFRA-51), and that a focused terminal keeps `ctrl+alt+j`. `npm run check` 1142/1142, `npm run test:ext` 141
 passing, 1 pending.
 
@@ -4969,7 +4970,7 @@ is lost.
 **Done when:** the jobs are looked up in a spec of their own that fails by name when one is missing, and a spec that reads a missing job's steps is skipped with its reason —
 never passed —; seen red on a job renamed, the rest reported as skipped and not as passed.
 
-### [ ] INFRA-50 · Four chords of P1-13a are pressed to their first key only `S`
+### [x] INFRA-50 · Four chords of P1-13a are pressed to their first key only `S`
 **Why:** The review of P1-13a. The probe's `SHOWN` names what three commands show; the chords of `leetcode.refreshProblemList`,
 `leetcode.openProblemInBrowser`, `leetcode.copyProblemLink` and `leetcode.showHints` are printed as `SKIP`: their last key is checked by
 nobody, the same gap INFRA-19 closed for the daily command. Each asks LeetCode, opens a browser or writes the clipboard when it runs.
@@ -4977,6 +4978,34 @@ nobody, the same gap INFRA-19 closed for the daily command. Each asks LeetCode, 
 its own, as the daily command's — the link commands and Show Hints say `No problem link found…` / `No problem found to show hints for`
 with no file and nothing fetched; to be measured in a throwaway spec on both VS Code versions first), and the chord is judged, or a
 human presses the chord once on each platform and the result is recorded under P1-13a.
+**Done:** this commit — the probe judges all four chords; what it prints for them is below. [executed 2026-12-01, macOS, VS Code 1.148.0
+and 1.74.0, a throwaway in the probe first, removed again] With the probe's file open and nothing fetched in the instance, the chords of
+`leetcode.openProblemInBrowser` and `leetcode.copyProblemLink` show `No problem link found. …` and that of `leetcode.showHints` `No problem found to
+show hints for. …`: each reports before it asks LeetCode, opens a browser or writes the clipboard. No state was needed for that; they are pressed
+with no editor all the same — the state of the daily command's chord, now `noEditorState` for the four —, where no file can give them a link or a
+problem. What VS Code announces to assistive technology (`.monaco-alert`) holds a message until another replaces it: 15 s after the chord on both
+versions here, 40 s and more by INFRA-24's run; `Notifications: Clear All Notifications` runs on both and leaves it; whether it ever goes by itself
+was not measured. The two link commands show the same text, so before a state is reached the probe empties it (`CLEAR_ALERTS`). Without that line
+[mutant, 1.74.0] the chord of `leetcode.copyProblemLink` fails as not pressed to the end — `ready` stays false while the first link command's
+message is up —, and never passes on it. The refresh command asks LeetCode whenever it runs: nothing of its own comes before.
+**Decision (the loop's, 2026-12-01 — the item gives no third way, and a human's press on each platform is the other; for a human to ratify when the
+commit is reviewed):** the instance with the extension is started with `HTTP_PROXY`, `http_proxy`, `HTTPS_PROXY` and `https_proxy` naming a port of
+127.0.0.1 that `freePort()` found free, and with `NO_PROXY` / `no_proxy` emptied (`refusingProxy`); the instance's own port is never that one. The
+bundled axios 1.21.1 reads them [read: its adapter calls `getProxyForUrl`], so every request the extension makes is refused there: no command in
+that instance can ask LeetCode, whatever key is pressed. With `https_proxy` and `HTTPS_PROXY` the chord shows `Error: Could not reach LeetCode
+(connect ECONNREFUSED 127.0.0.1:<port>)` on 1.74.0 and `Error: Could not reach LeetCode (Failed to establish a socket connection to proxies: PROXY
+127.0.0.1:<port>)` on 1.148.0; `seen` reads the port — with the port changed by one [mutant, 1.74.0] the chord fails "the probe does not see its
+message". The probe, the code as committed — after the review's changes too —: `all checks passed; 2 chord(s) not pressed to the end` on both
+versions (the floor through a throwaway `version`, removed again) — 7 of 9 chords judged; the two left are Run Examples and Debug Examples, which
+need a saved file of a problem (P1-11f, P1-12b) —, in 44 s on 1.148.0 and 45 s on 1.74.0. `src/test/unit/keybindingProbe.test.ts` holds each message to its command (the three run with no editor and a crawler that
+fetched nothing, their other effects made to throw), the chords still skipped to those two commands, `refusingProxy` to its six variables, and —
+against a server on 127.0.0.1, nothing leaving the machine — that axios sends a request to the proxy its environment names, for either scheme and by
+either spelling: with no proxy given, red as `write EPROTO`. Each seen red under its mutant. The review (APPROVE, no must-fix) had the changelog's
+"need no file" turned into "report with no file", the two variables for HTTP added — after the runs above: no request of the extension's is HTTP —,
+and the instance's own port kept from being the proxy's (the system may hand back a port it has just taken). **Not measured:** Windows and Linux in
+CI (the job of INFRA-61 has not run; with a proxy in its environment VS Code's own requests fail there too, which harmed nothing on macOS), and the
+refresh chord on a slow machine — its message follows the command's two retries, 1.5 s to 3 s of waiting at most: the probe's read of that key took
+2.8 s on each version, of the 5 s it waits.
 
 ### [ ] INFRA-51 · The first key of the when-less chords is measured in editor states alone `S`
 **Why:** The review of P1-13a. Six chords now hold `when: !terminalFocus`, so `alt+cmd+j` / `ctrl+alt+j` is the extension's in the
@@ -6138,6 +6167,10 @@ last key VS Code binds there runs its command.
 **Done when:** (1) the notifications are cleared before `reach` — the title of that command in the palette is measured on both versions first — or
 `ready` waits for the message to go, and two throwaway chords for one command both pass on both; (2) a chord whose first key started nothing gets no
 second key, and its FAIL line says which key did not start it; a spec holds each without a VS Code where it can.
+**Since INFRA-50 (2026-12-01):** the notifications are emptied before every state is reached — `CLEAR_ALERTS` in the script, as `Notifications:
+Clear All Notifications` was measured on both versions to leave what VS Code announced [executed 2026-12-01, macOS]. What remains of (1) is its
+proof with two chords for one command. (2) weighs more since INFRA-50: outside a chord, the last keys of O, C and I are `cmd+o` (Open File), `cmd+c`
+and `cmd+i`.
 
 ### [ ] INFRA-25 · The probe's launch check passes without the file: `.monaco-editor .view-line` `S`
 **Why:** INFRA-19. `launch` waits for `.monaco-editor .view-line` to prove that the file it started VS Code with is shown. On 1.148.0 that selector
