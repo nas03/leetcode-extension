@@ -221,8 +221,10 @@ Run `LeetCode: Show Hints` from the Command Palette when you want a nudge. It as
 hand and opens a list, `Hints for two-sum`, titled with the problem's name in its address on LeetCode. The first hint is in the
 list from the start; **Enter** reveals the next and puts it on top, so that the next is not read before you ask for it. Each
 hint is wrapped in rows of at most 50 characters, and its first row is tagged `Hint 1`, `Hint 2`, and so on; typing in the list
-hides no row. **Enter** on the last hint closes the list, and so do Escape and the focus leaving it for the editor. A hint is a
-spoiler, so nothing is asked for until the command runs, and the hints are not kept: each run asks LeetCode once.
+hides no row, but while the text stands VS Code may list the rows in an order of its own. **Enter** clears the text as it
+reveals the next hint, leaving it on top with its rows together. **Enter** on the last hint closes the list, and so do Escape
+and the focus leaving it for the editor. A hint is a spoiler, so nothing is asked for until the command runs, and the hints
+are not kept: each run asks LeetCode once.
 
 The problem is the one named in the `URL:` line of the docstring at the top of the active file, when the line holds an address
 of a problem's page like `https://leetcode.com/problems/two-sum/`; a docstring that stands under imports is not read.

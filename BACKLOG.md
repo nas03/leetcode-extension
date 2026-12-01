@@ -6535,14 +6535,34 @@ the spec above, and its mutant. Its should-fix: no real run had a `void` method 
 Confirmed: the plain script byte for byte, a failed call ends its example, `className` reaches Python only after `isName`. Follow-ups, not filed: arguments go by name (P2-88a
 decision 3; whether LeetCode calls by position is unknown), and the layout of a design problem's two examples is as remembered — both P2-87's to capture. (2026-12-01)
 
-### [ ] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
+### [x] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
+**Decision (the loop, 2026-12-01 — in a lane nobody answers, so the session took the first alternative of the Done when and records it for a human to overturn):** the list's value is
+cleared whenever a hint is revealed: the order is back after an Enter, not while the user types. The second alternative — the order left to VS Code, README saying so — was not taken: under
+text standing, a hint revealed on Enter was not on top with its rows together (the numbers are in the Done record).
 **Why:** [executed 2026-11-30, VS Code 1.148.0] With every hint of three revealed in the list of `showHints` and "the" typed, VS Code listed the three rows that contain it
 first and the two that do not after them: every row stayed listed (`alwaysShow`), but "the newest on top" did not hold. With text that no row contains the order is kept,
 and that is what the spec holds.
 **Done when:** Decided, and written here: the list's value is cleared when Enter reveals the next hint — the order is back after an Enter, not while the user types —, or
 the order is left to VS Code while text is typed, and the README says so. Whichever it is, a spec in `src/test/suite/showHints.test.ts` states it.
 **Notes:** `sortByLabel` and `matchOnLabel` are not in the typings of 1.74.0, so neither is set; the sort seen is by match. The `description` of a row (`Hint N`) is not
-matched: `matchOnDescription` is off. Not measured on 1.74.0.
+matched: `matchOnDescription` is off. Not measured on 1.74.0. (Corrected 2026-12-01: the order seen is not by match — `slow` typed sends its one matching row to the end; measured on
+1.74.0 since, the same.)
+**Done:** this commit — the first alternative. `HintList` (the seam's part of a QuickPick, `src/showHints.ts`) gains `value`, and `reveal()` sets it to `''` before it sets the rows: each
+hint — the first too, a no-op on a new list — is revealed with the list's text cleared, on top with its rows together. The other way was measured first, on both versions: with `the` standing
+when Enter revealed the third of three, VS Code listed the rows as `Keep each number … look for the`, `Check every pair …`, `pair that adds up …`, `target minus it.`, `That is too slow.` —
+the newest hint's second row behind two rows of the first, where README promises "**Enter** reveals the next and puts it on top". A throwaway spec in the suite walked the listed rows
+[executed 2026-12-01, VS Code 1.74.0 and 1.148.0, the same on both; rows by their index in the spec's `everyRow`]: two of three revealed and `the`, `slow`, `target` or `oo` typed: no row
+moved; three revealed: `the` → 0 3 4 1 2, `slow` → 0 1 3 4 2, `target` → 0 2 3 1 4, `oo` → 0 2 1 3 4 — the same in capitals, and whether the text was typed after the rows were set or stood
+when they were set —; `value` set to `''` on a reordered list: 0 1 2 3 4 every time. Which rule of VS Code's gives these orders was not read: its workbench bundle holds `alwaysShow` at 79
+places and none was read; seen alone — the first row stays first, and the rows that match as it does come before the others. So the order under text standing is not "the rows that match
+first", which the Notes above said. Specs (`src/test/suite/showHints.test.ts`, three): two pin VS Code's order with every hint revealed, `the` and `slow`, on purpose — a VS Code that lists
+these rows in another order turns them red, and README's sentence is stale with it —; the third presses Enter with `the` standing and reads the value empty and the rows as `everyRow`. Mutant:
+the line that clears removed — red on 1.148.0 (the same spec before the fix: `the text typed is cleared`; 230 passing, 1 failing, 4 pending) and on 1.74.0 (232 passing, 3 pending, 1 failing).
+The JSDoc of the suite's `enterUntil` is put right in passing: its `count` is all the hints, for the placeholder it waits for names it as the total — a probe that gave it 2 waited 2 s for
+"Hint 2 of 2". README's "Show Hints", the CHANGELOG's bullet of the command and CLAUDE.md (one Layout row, one Gotchas bullet) say the rest. Runs: `npm run check` green (1748); `npm run
+test:ext` 232 passing, 4 pending; `npm run test:ext:floor` 233 passing, 3 pending, each exit 0; `npx vsce ls` the six files. Review: CHANGES_REQUIRED, foreground: one must-fix (this record),
+three should-fix (all taken: the pin of VS Code's order marked as one and `slow` pinned beside `the`; the mutant run on the floor; CLAUDE.md's bullet cut to what the specs hold), its
+follow-ups on wording taken (README's "may list", a short line, a parenthesis for "— … —;"). Nothing new filed. (2026-12-01)
 
 ### [ ] P2-82 · Two lines of `showHints` that no spec holds, and a helper that hides why a run opened no list `S`
 **Why:** Review of P1-10g. Mutants that drop the lines survive: `matchOnDescription` and `matchOnDetail` set to false — the number of a hint is not text to match —;

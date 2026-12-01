@@ -82,7 +82,8 @@ src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(
                         the editor, the browser, the clipboard and the messages injectable (P1-10d)
 src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does — the problem as the link commands find it
                         (`problemSlug` of `docstringUrl`, else of `lastFetchedProblem()`), its hints (`fetchHints`) under a progress
-                        indicator, then a QuickPick that reveals one hint at a time, Enter on the last, Escape and the focus leaving
+                        indicator, then a QuickPick that reveals one hint at a time — each with the list's text cleared, for under text standing
+                        VS Code orders the rows (P2-81) —, Enter on the last, Escape and the focus leaving
                         closing it; resolves with how many were revealed, and rejects when the progress indicator does; the editor, the
                         list, the progress and the messages injectable (P1-10g); showHintsCommand(crawler, deps), what the Command Palette
                         runs — `showHints`, a rejection of it reported as `Error: …` —, and its registration (P1-10h)
@@ -407,6 +408,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34a) [executed 2026-11-30, macOS; 1.148.0 for all of it,
   1.74.0 for the fallback]. To ask of one row among several: give the QuickPick that row alone as its `items`, then read
   `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
+- With rows that all `alwaysShow`, text typed that some rows contain may move rows — an order of VS Code's, not a filter, and
+  not "the rows that match first" [executed 2026-12-01, VS Code 1.74.0 and 1.148.0, the same on both]: in the list of hints
+  (`src/showHints.ts`) with every hint of three revealed, `the` typed lists the three rows that contain it first and the two
+  that do not after them, and `slow` typed sends its one row to the end; two suite specs pin both on purpose (BACKLOG P2-81),
+  so a VS Code that lists these rows in another order turns them red. Which rule of VS Code's gives these orders was not
+  read. With the value empty the rows are listed as set — and again so once `value` was set to `''` on a list that stood
+  reordered —, so `showHints` clears the value whenever it reveals a hint (P2-81).
 - A QuickPick of the suite's own, driven by the workbench's commands [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both]:
   `workbench.action.closeQuickOpen` hides a shown list; `workbench.action.acceptSelectedQuickOpenItem` fires `onDidAccept` on a list
   with no rows too, and another input UI shown hides the list. A move of the focus by `workbench.action.quickOpenSelectNext` is done

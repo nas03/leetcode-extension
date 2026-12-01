@@ -123,8 +123,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   fetched last since the extension was loaded; with neither, the command says so.
 - **Command `LeetCode: Show Hints`**: asks LeetCode for the hints of the problem at hand — the problem named in the `URL:` line
   of the docstring at the top of the active file, or else the one fetched last since the extension was loaded — and reveals
-  them one at a time in a list: the first hint when they arrive, the next on Enter, the newest on top; Enter on the last
-  hint, Escape and the focus leaving close the list. With no problem at hand the command says so and asks LeetCode for
+  them one at a time in a list: the first hint when they arrive, the next on Enter, the newest on top and with its rows
+  together (Enter clears the text typed in the list: while text stands, VS Code may list the rows in an order of its own);
+  Enter on the last hint, Escape and the focus leaving close the list. With no problem at hand the command says so and asks LeetCode for
   nothing; a problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause.
   A hint is a spoiler, so nothing is asked for until the command runs, and the hints are not kept. No answer of LeetCode's to
   the hints query is captured for the tests, so the field is not verified against LeetCode (BACKLOG P2-73).
