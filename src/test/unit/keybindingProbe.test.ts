@@ -13,6 +13,7 @@ import { noEditorMessage } from '../../fetchAndInsert';
 import { transportError } from '../../leetcodeApi';
 import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
 import { showHintsCommand } from '../../showHints';
+import { floorOf, vscodeVersion } from '../vscodeVersion';
 
 // `fetchAndInsert`, the two link commands and Show Hints take `vscode` for what they show. Nothing is shown here: only the text of
 // each message is read.
@@ -90,6 +91,10 @@ interface Probe {
   statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
   /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
   unresolvedKeyError(version: string, pressed: string[], since: string[]): string;
+  /** The VS Code version the probe is asked for by `argv`: `vscodeVersion` of `repo`'s compiled src/test/vscodeVersion.ts on its package.json. */
+  askedVersion(argv: string[], repo?: string): string | undefined;
+  /** The version of the VS Code at `executable`; throws when it is not the version `asked` for. */
+  versionOf(executable: string, asked: string | undefined): string;
   /** An expression of the workbench page, true while an editor is open in the editor area. */
   EDITOR_OPEN: string;
   /** An expression of the workbench page, true once the instance shows the file `name` it was started with. */
@@ -862,6 +867,32 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.LAUNCHED('probe.txt')).not.toContain('view-line');
   });
 
+  it('--floor: the probe asks for the version the launcher of the extension tests asks for — its own vscodeVersion, compiled — and fails a run on another VS Code (INFRA-23)', () =>
+    withTempDir((repo) => {
+      // A repository whose out/ holds a stand-in for the compiled src/test/vscodeVersion.ts: it records what it is given.
+      const manifest = { engines: { vscode: '^1.74.0' }, contributes: {} };
+      writeFileSync(join(repo, 'package.json'), JSON.stringify(manifest));
+      // Without out/: refused, before any VS Code is asked for — a run on the floor would run on the newest release.
+      expect(() => probe.askedVersion(['--floor'], repo)).toThrow(`${join('out', 'test', 'vscodeVersion.js')} is missing: every run of the probe reads through it which VS Code to run on — with --floor, the oldest engines.vscode admits. Compile first (npm run compile)`);
+      mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+      writeFileSync(join(repo, 'out', 'test', 'vscodeVersion.js'), 'exports.vscodeVersion = (argv, manifest) => JSON.stringify([argv, manifest.engines.vscode]);');
+      expect(probe.askedVersion(['--floor'], repo)).toBe('[["--floor"],"^1.74.0"]');
+      expect(probe.askedVersion([], repo)).toBe('[[],"^1.74.0"]');
+      // And that function, on this repository's manifest, is the floor with --floor and the newest release without (src/test/vscodeVersion.ts).
+      const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { engines: { vscode: string } };
+      expect(vscodeVersion(['--floor'], pkg)).toBe(floorOf(pkg.engines.vscode));
+      expect(vscodeVersion([], pkg)).toBeUndefined();
+
+      // The version is read from the folder @vscode/test-electron unpacks into; asked for one, another fails the run.
+      const floor = '/repo/.vscode-test/vscode-darwin-arm64-1.74.0/Visual Studio Code.app/Contents/MacOS/Electron';
+      const newest = '/repo/.vscode-test/vscode-darwin-arm64-1.148.0/Visual Studio Code.app/Contents/MacOS/Electron';
+      expect(probe.versionOf(floor, '1.74.0')).toBe('1.74.0');
+      expect(probe.versionOf(newest, undefined)).toBe('1.148.0');
+      expect(probe.versionOf('/somewhere/code', undefined)).toBe('unknown version');
+      expect(() => probe.versionOf(newest, '1.74.0')).toThrow(`the probe was asked for VS Code 1.74.0 and got 1.148.0 (${newest}): no check was read`);
+      expect(() => probe.versionOf('/somewhere/code', '1.74.0')).toThrow('the probe was asked for VS Code 1.74.0 and got a VS Code of no version it reads');
+    }));
+
   it('removeProfile: removes the profile of an ended instance', () =>
     withTempDir(async (dir) => {
       mkdirSync(join(dir, 'user'));
@@ -981,6 +1012,26 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         expect(run.status).toBe(1);
         expect(run.stderr).toContain('out/extension.js is missing');
         // It said so before it asked for a VS Code: the download would have gone into the repository.
+        expect(run.stdout).toBe('');
+        expect(existsSync(join(repo, '.vscode-test'))).toBe(false);
+      }));
+
+    it('with --floor, hands its own arguments to the compiled vscodeVersion before it asks for a VS Code (INFRA-23)', () =>
+      withTempDir((repo) => {
+        mkdirSync(join(repo, 'scripts', 'test'), { recursive: true });
+        copyFileSync(script, join(repo, 'scripts', 'test', 'keybinding.test.js'));
+        symlinkSync(join(root, 'node_modules'), join(repo, 'node_modules'), 'junction');
+        const keybindings = [{ command: 'probe.nothing', key: 'ctrl+k ctrl+l', mac: 'cmd+k cmd+l' }];
+        writeFileSync(join(repo, 'package.json'), JSON.stringify({ main: './out/extension.js', engines: { vscode: '^1.74.0' }, contributes: { keybindings } }));
+        mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+        writeFileSync(join(repo, 'out', 'extension.js'), '');
+        // A stand-in that stops the run with what it was given: no VS Code is asked for.
+        writeFileSync(join(repo, 'out', 'test', 'vscodeVersion.js'), "exports.vscodeVersion = (argv, manifest) => { throw new Error('asked with ' + JSON.stringify([argv, manifest.engines.vscode])); };");
+
+        const run = spawnSync(process.execPath, [join(repo, 'scripts', 'test', 'keybinding.test.js'), '--floor'], { encoding: 'utf8', timeout: 20_000 });
+        expect(run.error).toBeUndefined();
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain('asked with [["--floor"],"^1.74.0"]');
         expect(run.stdout).toBe('');
         expect(existsSync(join(repo, '.vscode-test'))).toBe(false);
       }));

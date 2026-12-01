@@ -1,5 +1,6 @@
 // What a real VS Code does with the keybindings package.json contributes. Run:
 //   node scripts/test/keybinding.test.js
+//   node scripts/test/keybinding.test.js --floor    (on the oldest VS Code engines.vscode admits, as npm run test:ext:floor)
 //
 // A unit test can only read package.json. What VS Code makes of a chord is decided in its
 // workbench, which an extension test cannot see: the extension API resolves no key and presses
@@ -666,6 +667,35 @@ function missingExtensionEntry(repo) {
 }
 
 /**
+ * The VS Code version the probe is asked for by its arguments `argv`, read as the launcher of the extension tests reads its own:
+ * `vscodeVersion` of src/test/vscodeVersion.ts, compiled into `repo`'s out/ (INFRA-23). With `--floor`, the oldest version
+ * `engines.vscode` of `repo`'s package.json admits — 1.74.0 today, what `npm run test:ext:floor` runs —; without it undefined, the
+ * newest stable release. Any run is refused while that module is not compiled — the launcher's rule is not copied here, and a run on
+ * the floor would otherwise run on the newest release. Were `version` not passed on to the download, `versionOf` would fail the run.
+ */
+function askedVersion(argv, repo = REPO) {
+  const compiled = path.join(repo, 'out', 'test', 'vscodeVersion.js');
+  if (!fs.existsSync(compiled)) {
+    throw new Error(`${path.relative(repo, compiled)} is missing: every run of the probe reads through it which VS Code to run on — with --floor, the oldest engines.vscode admits. Compile first (npm run compile)`);
+  }
+  const { vscodeVersion } = require(compiled);
+  return vscodeVersion(argv, JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')));
+}
+
+/**
+ * The version of the VS Code at `executable` — the folder @vscode/test-electron unpacks it into names it — and an error when it is
+ * not the version `asked` for: a run asked for on the floor must not pass on another VS Code, as the extension tests' suite fails
+ * one (src/test/suite/index.ts).
+ */
+function versionOf(executable, asked) {
+  const version = /vscode-[a-z0-9-]+-(\d+\.\d+\.\d+)/.exec(executable)?.[1];
+  if (asked !== undefined && version !== asked) {
+    throw new Error(`the probe was asked for VS Code ${asked} and got ${version ?? 'a VS Code of no version it reads'} (${executable}): no check was read`);
+  }
+  return version ?? 'unknown version';
+}
+
+/**
  * Removes the profile of an ended instance: true when it is gone. The helper processes of an instance can outlive its
  * main process for a moment — on Windows, where nothing ends them, for longer — and a file one still holds refuses to
  * go. So a few attempts, and a profile that stays is named, not thrown: this runs after the checks too.
@@ -1012,12 +1042,14 @@ async function main() {
   if (missing) {
     throw new Error(`${path.relative(REPO, missing)} is missing: the run with the extension would measure its keybindings without it. Compile first (npm run compile)`);
   }
+  const asked = askedVersion(process.argv.slice(2));
   const executable = await downloadVSCode(() => downloadAndUnzipVSCode({
     extensionDevelopmentPath: REPO,
     cachePath: path.join(REPO, '.vscode-test'), // where `npm run test:ext` keeps it; the default depends on the cwd
+    version: asked, // undefined: the newest stable release, as the launcher's
     reporter: { report() {}, error: (error) => console.error(error) },
   }));
-  const version = /vscode-[a-z0-9-]+-(\d+\.\d+\.\d+)/.exec(executable)?.[1] ?? 'unknown version';
+  const version = versionOf(executable, asked);
   console.log(`VS Code ${version} on ${process.platform}: what VS Code does with a key in an editor, in the Explorer, in a panel and in a terminal`);
   let failures = 0;
   const check = (ok, name, detail) => {
@@ -1228,5 +1260,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf };
 }

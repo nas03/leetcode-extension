@@ -6441,13 +6441,22 @@ Windows, and a human who wants to see it there edits two files first.
 read where the two constants are. If so, they do, each with a spec, and CLAUDE.md names the variable and says what it is for; if
 not, this closes with that decision. Not in `scripts/lanes.conf` until then.
 
-### [ ] INFRA-23 · The keybinding probe has no way to be asked for the floor `S`
+### [x] INFRA-23 · The keybinding probe has no way to be asked for the floor `S`
 **Why:** INFRA-19 measured the daily command's chord on 1.74.0 by editing the script: a throwaway `version` in its call of
 `downloadAndUnzipVSCode`, removed again. There the probe passed its 12 checks, the first time it ran on the floor. Nothing asks it to:
 `npm run test:ext:floor` has `--floor` and the probe has none, so what a chord does on the oldest VS Code is read only by whoever edits the script.
 **Done when:** the probe takes the launcher's `--floor` (`vscodeVersion` in `src/test/vscodeVersion.ts`: the oldest version `engines.vscode`
 admits), a spec holds the probe to it without a VS Code, CLAUDE.md's row names it, and what it prints on the floor with the manifest as committed is
 recorded here. Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — `node scripts/test/keybinding.test.js --floor`: `askedVersion(argv)` reads the version through the launcher's own
+`vscodeVersion` (`out/test/vscodeVersion.js`, refused with "Compile first" when missing) on `package.json`, and the download asks for it;
+`versionOf(executable, asked)` fails the run, before any check, when the VS Code it got is another. A spec holds both without a VS Code (a
+stand-in `vscodeVersion` in a temporary repository records its arguments; the real one on this manifest gives the floor); three mutants —
+argv not passed, no version check, no refusal — each turn it red; a spawned copy of the script with stand-ins in `out/` shows `main()` hands
+`--floor` and the manifest's range to it before any download (a mutant with `askedVersion([])` in `main()` turns that red). **On the floor, manifest as committed** [executed 2026-12-01, macOS arm64]:
+`VS Code 1.74.0 on darwin`, `all checks passed; 2 chord(s) not pressed to the end`, 94 `PASS`, exit 0. Without `--floor`: 1.148.0, exit 0, 94
+`PASS` — on the second run; the first failed the nine suggest-widget checks "the probe did not get there: Escape is bound to nothing" (the widget
+did not open; noted in INFRA-28).
 
 ### [x] INFRA-24 · Two edges of a chord with a state in the keybinding probe `S`
 **Why:** Review of INFRA-19. (1) The message a chord's command shows stays up for 40 s and more, and `ready` is false while it is: a second chord for
@@ -6544,6 +6553,8 @@ under `suggestWidgetHasFocusedSuggestion`, with the list focused, is still unmea
 **Done when:** the context brings a suggestion up — in a file of a language VS Code completes by itself, or by finding why the snippet's
 is not offered —, proves from the log that the list is there and focused, and presses the first key there too; why typing opened no
 widget is recorded here.
+**Seen (2026-12-01, in INFRA-23):** one run of the probe on 1.148.0 failed all nine checks "with the suggest widget open" with "the probe did not
+get there: Escape is bound to nothing" — `ctrl+space` opened no widget that time; the next run passed.
 
 ### [ ] INFRA-29 · With the extension, 3 s are waited for its keybindings to register; on a slow machine that reads as a bound key `S`
 **Why:** From the review of INFRA-1, kept in INFRA-4's Notes. `launch` sleeps 3000 ms — "the keybindings of the extension under development are
