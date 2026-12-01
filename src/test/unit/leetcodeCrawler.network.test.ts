@@ -1381,19 +1381,22 @@ describe('fetchProblemList', () => {
       });
 
       it('is read from the store by a later activation, kept in memory from then on, and not stored again', async () => {
-        const { store, update } = fakeStore();
+        const { store, values, update } = fakeStore();
         const problems = await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
         const read = vi.spyOn(store, 'get');
         const later = vi.fn<Transport>(leetCodeListing(150));
         const crawler = new LeetCodeCrawler({ transport: later, listStore: store });
 
         const kept = crawler.keptProblemList();
+        // Kept in memory from then on: the store holding nothing any more, the next call is answered still
+        values.clear();
         const again = crawler.keptProblemList();
 
         expect(later).not.toHaveBeenCalled();
         expect(kept).toEqual(problems);
         expect(again).toEqual(problems);
-        expect(read).toHaveBeenCalledTimes(1);
+        // The store was asked at each call, for a list fetched later (BACKLOG P2-57); nothing was stored again
+        expect(read).toHaveBeenCalledTimes(2);
         expect(update).toHaveBeenCalledTimes(1);
       });
 
@@ -1597,6 +1600,117 @@ describe('fetchProblemList', () => {
 
         expect((await crawler.fetchProblemList())[0].title).toBe('Problem 1');
         expect((values.get(KEY) as { problems: unknown[] }).problems).toHaveLength(150);
+      });
+    });
+
+    // BACKLOG P2-57. Each VS Code window has a crawler of its own, and so a memory of its own; the store is one. A refresh renews the
+    // memory of the window that ran it, and the store, and every other window takes the list from the store when it was fetched later
+    // than the one in its memory. Two crawlers over one store stand for two windows here; whether one window sees what another
+    // stored is for a human to run, the loop's suite opening one window alone
+    describe('a list refreshed in another window', () => {
+      /**
+       * Two crawlers over one store — two windows —, each with the list LeetCode listed at first in its memory: `other` takes
+       * it from the store, as a window opened after the first one fetched does. Then LeetCode's list grows by one, a minute on,
+       * and `refreshing` refreshes: its memory and the store hold the newer list, `other`'s memory the one from before.
+       */
+      async function refreshInTheOtherWindow() {
+        const { store, values, update } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const refreshing = new LeetCodeCrawler({ transport, listStore: store });
+        const other = new LeetCodeCrawler({ transport, listStore: store });
+        await refreshing.fetchProblemList();
+        await other.fetchProblemList();
+        vi.setSystemTime(NOW + 60_000);
+        transport.mockImplementation(leetCodeListing(151));
+        const newer = await refreshing.refreshProblemList();
+        return { values, update, transport, refreshing, other, newer };
+      }
+
+      it('is taken from the store by the window whose memory is older, which asks LeetCode for nothing and keeps it in memory from then on', async () => {
+        const { other, newer, transport, update, values } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        const list = await other.fetchProblemList();
+
+        expect(list).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+        // Not stored again — the first window's fetch and its refresh are the two writes —; and kept in memory: with the store
+        // cleared, the list is served still
+        expect(update).toHaveBeenCalledTimes(2);
+        values.clear();
+        expect(await other.fetchProblemList()).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('so a search in that window finds the problem published since, without asking LeetCode', async () => {
+        const { other, transport } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        const found = await other.searchProblems('151');
+
+        expect(found.map(problem => problem.questionId)).toEqual(['151']);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('and is what that window\'s list shows its favourites by: keptProblemList() answers it, asking LeetCode for nothing too', async () => {
+        const { other, newer, transport } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        expect(other.keptProblemList()).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('ages from when LeetCode answered it: a day after that, the window that took it fetches the list again', async () => {
+        const { other, newer, transport } = await refreshInTheOtherWindow();
+        // The list in the window's own memory is a day old now; the one it took was fetched a minute later
+        vi.setSystemTime(NOW + DAY);
+        expect(await other.fetchProblemList()).toEqual(newer);
+        // The first window's fetch and the refresh, two pages each: the second window's own first list came from the store
+        expect(transport).toHaveBeenCalledTimes(4);
+
+        vi.setSystemTime(NOW + DAY + 60_000);
+        expect(await other.fetchProblemList()).toHaveLength(151);
+        // Two pages more: the list was fetched again
+        expect(transport).toHaveBeenCalledTimes(6);
+      });
+
+      /** A crawler with a store, holding in its memory a list fetched a minute ago; the clock is at NOW, and the store holds that list. */
+      async function crawlerWithOlderMemory() {
+        const { store, values, update } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store });
+        vi.setSystemTime(NOW - 60_000);
+        const mine = await crawler.fetchProblemList();
+        vi.setSystemTime(NOW);
+        return { values, update, transport, crawler, mine };
+      }
+
+      // Stated first, so that the rows below are green for their own reason: in their setup a list fetched later is taken
+      it('a list in the store fetched after the one in memory is taken, with LeetCode asked for nothing', async () => {
+        const { values, transport, crawler } = await crawlerWithOlderMemory();
+        values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+
+        expect(await crawler.fetchProblemList()).toEqual([entry]);
+        expect(crawler.keptProblemList()).toEqual([entry]);
+        expect(transport).toHaveBeenCalledTimes(2);
+      });
+
+      // The store's list for being the later one, never for being the store's
+      it.each([
+        ['fetched before the list in memory', { fetchedAt: NOW - 2 * 60_000, problems: [entry] }],
+        ['fetched at the same time', { fetchedAt: NOW - 60_000, problems: [entry] }],
+        ['dated in the future', { fetchedAt: NOW + 60_000, problems: [entry] }],
+        ['of another shape, though fetched after it', { fetchedAt: NOW, problems: { 0: entry } }],
+      ])('a list in the store %s leaves the list in memory as it is, and the store as it was', async (_, stored) => {
+        const { values, update, transport, crawler, mine } = await crawlerWithOlderMemory();
+        // Another list than the crawler's, which a caller could tell from it: one problem alone
+        values.set(KEY, stored);
+
+        expect(await crawler.fetchProblemList()).toEqual(mine);
+        expect(crawler.keptProblemList()).toEqual(mine);
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(values.get(KEY)).toEqual(stored);
+        expect(update).toHaveBeenCalledTimes(1);
       });
     });
   });
