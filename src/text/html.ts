@@ -87,6 +87,9 @@ function codeBlock(code: string): string {
   return lines.map(line => (line.trim() === '' ? '' : `    ${line}`)).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+// A block-level tag other than a paragraph, a list or a table, opening or closing, as a pattern (P2-19)
+const BLOCK_TAG = '<\\/?(?:div|blockquote|h[1-6]|hr)(?:\\s[^>]*)?\\/?>';
+
 /** A list that is open at the tag being converted. `next` is the number of the next item of an ordered list. */
 interface OpenList {
   ordered: boolean;
@@ -211,10 +214,16 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     .replace(/<sup[^>]*>(.*?)<\/sup>/g, '^$1')
     // Handle subscript
     .replace(/<sub[^>]*>(.*?)<\/sub>/g, '_$1')
+    // A paragraph that is the whole content of a list item stays on the line of its marker: no line break between the two
+    // (P2-19)
+    .replace(/(<li(?:\s[^>]*)?>)\s*<p(?:\s[^>]*)?>/gi, '$1')
     // Paragraphs to newlines
     .replace(/<p[^>]*>/g, '\n')
     .replace(/<\/p>/g, '\n')
     .replace(/<br\s*\/?>/g, '\n')
+    // The other block-level tags end the line before and after them; a run of them, whitespace alone between, is one line
+    // break, as a browser shows `<div>a</div><div>b</div>` on two lines (P2-19)
+    .replace(new RegExp(`${BLOCK_TAG}(?:\\s*${BLOCK_TAG})*`, 'gi'), '\n')
     // Bold/strong - just keep the text (no markdown)
     .replace(/<strong[^>]*>(.*?)<\/strong>/g, '$1')
     .replace(/<b[^>]*>(.*?)<\/b>/g, '$1')

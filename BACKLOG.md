@@ -4748,7 +4748,7 @@ item is not indented to the level of the item (`• item`, then `    x`).
 **Done when:** a human decides per point — follow a browser, pick a plain-text form, or leave it — and a row in
 `src/test/unit/text/html.test.ts` states each decision.
 
-### [ ] P2-19 · Block-level tags other than paragraphs do not end a line `S`
+### [x] P2-19 · Block-level tags other than paragraphs do not end a line `S`
 **Why:** Found while doing P0-7b, whose list items now always start a line. [executed] through a throwaway spec:
 `<div>a</div><div>b</div>` gives `ab`, `<h3>Title</h3>text` gives `Titletext`, `a<hr>b` gives `ab`. In `src/text/html.ts` only `<p>`,
 `<br>`, lists, tables and `<pre>` produce line breaks; the other block-level tags are removed like inline ones. Also a list item
@@ -4757,6 +4757,14 @@ No captured answer under `src/test/unit/responses/` and neither fixture has one 
 description is not known.
 **Done when:** `<div>`, `<blockquote>`, `<h1>`–`<h6>` and `<hr>` end the line before and after them, a paragraph that is the whole
 content of a list item stays on the bullet's line, and a spec states each.
+**Done:** this commit — a run of `BLOCK_TAG`s (`<div>`, `<blockquote>`, `<h1>`–`<h6>`, `<hr>`, opening or closing, any case, with
+attributes or `/>`), whitespace alone between them, becomes one line break, so `<div>a</div><div>b</div>` gives `a` and `b` on two
+lines, as a browser shows them; the whitespace around a run is kept, so a code block before a division keeps its blank line. A `<p>`
+right after an `<li…>` opening is dropped, so the paragraph stays on the marker's line (a second paragraph gets a line of its own).
+A division in a cell breaks its row, as a paragraph there does. Specs: the describe "block-level tags" and a row of "tables" in
+`src/test/unit/text/html.test.ts`; the lists row that used `<div>` as "a tag that is no list tag" uses `<span>` now, its `<div>` input
+kept as a row of its own with the new text. 17 mutants each turned a row red. Follow-ups P2-251. Review: APPROVE; its should-fix
+(no record here yet; a division in a cell unpinned) taken (2026-12-01).
 
 ### [ ] P2-20 · Tag patterns in `htmlToText` have no boundary after the tag name `S`
 **Why:** Found while doing P0-7b. [executed] `/<i[^>]*>(.*?)<\/i>/` in `src/text/html.ts` takes `<img …>` for `<i>`: while the image was
@@ -4775,6 +4783,14 @@ the lowercase tag alone: an uppercase `<PRE>` is no code block, while `CODE_TAG`
 answer under `src/test/unit/responses/` or `handoff/` has any of the three.
 **Done when:** each of the three is removed or taken as a code block, or a human decides to leave it, and a row in
 `src/test/unit/text/html.test.ts` states it.
+
+### [ ] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
+**Why:** The review of P2-19 [read]. (1) P2-19 keeps a paragraph that is the whole content of a list item on its marker's line,
+`<p>` alone: `<li><div>text</div></li>` and `<li><h3>…</h3></li>` still give a line holding only the marker, then the text. (2) The
+steps for `<p>`, `</p>` and `<br>` in `htmlToText` know the lowercase tags alone, while the list, table, image and block-level steps
+take every case: `<P>a</P><P>b</P>` gives `ab`. Both predate P2-19. No captured answer under `src/test/unit/responses/` has either.
+**Done when:** a division or heading that is the whole content of a list item stays on the marker's line, `<P>`, `</P>` and `<BR>`
+end a line as their lowercase forms do, and a row in `src/test/unit/text/html.test.ts` states each.
 
 ### [ ] P2-21 · What the removal of the examples cannot tell apart `S`
 **Why:** Review of P0-8a, which knows the heading of a section by its form (up to five words and a colon; in HTML

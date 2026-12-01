@@ -545,6 +545,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A comparison written with `<` and `>` in a code block of a description keeps its middle: `if (a<b && c>d) return;` came out
   as `if (ad) return;`, as if `<b && c>` were a tag. Inside a code block only what reads as a tag — a name right after `<`, then
   attributes alone — is removed now.
+- Divisions, block quotes, headings (`<h1>`–`<h6>`) and rules (`<hr>`) in a description end a line before and after them:
+  `<h3>Title</h3>text` came out as `Titletext` and `<div>a</div><div>b</div>` as `ab`. A list item whose content is a paragraph
+  keeps that paragraph on the line of its bullet or number; before, the bullet stood alone on a line above it.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,
