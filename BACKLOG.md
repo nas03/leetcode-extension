@@ -6486,8 +6486,8 @@ LeetCode would have to serve the escape of an unpaired surrogate for a file to r
 as `ensure_ascii` would — the smaller of the two, chosen when taken —, with a spec in `src/test/unit/text/pythonReads.test.ts` that runs the runner on a failing example holding one and reads its FAIL
 line and the count; `npm run check` exits 0.
 
-### [ ] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place — needs human `S`
-**Capture (2026-12-01):** `.claude/loop/live-capture/capture4.mjs` asks `fetchExamples`' query for Reorder List (143) and Flatten Binary Tree to Linked List (114); the human runs it.
+### [ ] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place `S`
+**Captured (human, 2026-12-01, `.claude/loop/live-capture/capture4.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-reorder-list.json` and `live-examples-flatten-binary-tree-to-linked-list.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}`, the argument a `ListNode` (`head`) and a `TreeNode` (`root`): the shape of the captures of P2-182, so the runner's rule holds as built. `exampleTestcases`: `[1,2,3,4]\n[1,2,3,4,5]` and `[1,2,5,3,4,null,6]\n[]\n[0]`. What is left is the loop's: the suite spec with a real `python3` on each, and README's "In place" saying "as captured".
 **Why:** Found by the review of P2-182. The runner compares the argument `metaData` names as a return is compared — a node by the helper of its type — and the captures (`live-examples-rotate-array.json`,
 `live-examples-merge-sorted-array.json`) hold an `integer[]` at that index alone. So a `void` method over a `ListNode` or a `TreeNode` (Reorder List, 143; Flatten Binary Tree to Linked List, 114, as remembered) is run by the rule of
 those and by no capture of its own: whether LeetCode reads the list back from the same object is not shown. README's "In place" says so.
