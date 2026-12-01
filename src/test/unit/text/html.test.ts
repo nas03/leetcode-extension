@@ -259,6 +259,8 @@ describe('htmlToText: characters a browser shows differently', () => {
     ['a legacy name before letters', '<img src="a.png?a&ampx=1&hellip">', '[image: a.png?a&ampx=1&hellip]'],
     ['a whole legacy name, and references with their semicolon', '<img src="a.png?x=&lt&amp;y=&para;&#38;">', '[image: a.png?x=<&y=¶&]'],
     ['an ampersand the decoding gives', '<img src="a.png?q=&amp;lt;">', '[image: a.png?q=&lt;]'],
+    ['a comparison the decoding gives', '<img src="a&lt;b&gt;c">', '[image: a<b>c]'],
+    ['a less-than sign, the text after it kept', '<img src="x?q=&lt;1"><p>Next paragraph</p>', '[image: x?q=<1]\nNext paragraph'],
   ])('decodes the address of an image by the rule of an attribute: %s', (_, html, text) => {
     expect(htmlToText(html)).toBe(text);
   });

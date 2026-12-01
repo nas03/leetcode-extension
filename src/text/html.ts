@@ -219,11 +219,14 @@ function table(content: string): string {
  * A space sets it off from the text before and after it, where there is such text. The `alt` text is not shown.
  * An image without an address leaves nothing, as its tag did before.
  */
+// `&`, `<` and `>` as references, for text that is decoded later
+const ESCAPED: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+
 function image(tag: string, offset: number, html: string): string {
-  // The address is decoded here by the rule of an attribute's value (P2-16), its `&` written again as `&amp;`, which the
-  // decoding of the text gives back as it is
+  // The address is decoded here by the rule of an attribute's value (P2-16), its `&`, `<` and `>` written again as references:
+  // the steps that remove tags run before the text is decoded, and the decoding gives them back as they are
   const value = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag)?.slice(1).find(value => value !== undefined)?.trim();
-  const address = value === undefined ? undefined : decodeEntities(value, true).trim().split('&').join('&amp;');
+  const address = value === undefined ? undefined : decodeEntities(value, true).trim().replace(/[&<>]/g, character => ESCAPED[character]);
   if (!address) {
     return '';
   }

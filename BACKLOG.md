@@ -4731,7 +4731,9 @@ Specs: the describe "characters a browser shows differently" in `src/test/unit/t
 split into a numeric row and a row of non-legacy names). Mutants: 26, then 6 for the review's fixes and 2 re-run, all red; the
 direction of the prefix search is equivalent (no legacy name is a prefix of another). Follow-ups P2-252, P2-253. Review: first
 CHANGES_REQUIRED (a name with its semicolon was cut after a legacy start: `&parallel;` gave the paragraph sign and `llel;`; an
-image's query was decoded by the text rule; stale JSDoc) — all taken; its re-check had not answered at this commit (2026-12-01).
+image's query was decoded by the text rule; stale JSDoc) — all taken; its re-check, CHANGES_REQUIRED again (an address's `&lt;` came
+back as a raw `<` before the tags were removed, so `src="a&lt;b&gt;c"` gave `[image: ac]`), taken in the next commit: the address
+writes `&`, `<` and `>` back as references (2026-12-01).
 
 ### [x] P2-17 · A comparison with `<` and `>` on one line inside a `<pre>` block loses its middle `S`
 **Why:** Review of P0-7a; predates the loop (the old `<pre>` handler removed the same tags). `codeBlock` in `src/text/html.ts`
