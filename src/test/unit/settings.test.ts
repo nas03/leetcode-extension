@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { AUTO, LANGUAGES } from '../../text/languages';
 
@@ -397,5 +398,101 @@ describe('the status-bar item', () => {
     expect(command).toBe('leetcode.fetchProblem');
     expect(read('src/statusBar.ts')).toMatch(new RegExp(`^export const STATUS_BAR_COMMAND = '${command}';$`, 'm'));
     expect(read('src/statusBar.ts')).toMatch(/^ {2}item\.command = STATUS_BAR_COMMAND;$/m);
+  });
+});
+
+// BACKLOG P2-50. The spec of `leetcode.keepExamples` pins the crawler's literal whole, so every new setting changes that line, two lanes
+// conflict on it, and a hand that resolves the conflict can drop a reader in the source and in the spec alike — green, and the setting
+// then does nothing. This one is not written out: every reader of a setting that `src/extension.ts` exports — an exported function with no
+// parameters whose written return type is a `boolean` or a `number`, a declaration or a `const` arrow, read from the source with the
+// TypeScript compiler — must be what a property of the `new LeetCodeCrawler({ … })` literal of `activate` is given. An exported function
+// with no parameters and no written return type is refused: the spec could not tell whether it reads a setting.
+describe("the readers of settings in the crawler's literal", () => {
+  /**
+   * The exported readers of settings of `text`; the exported functions with no parameters whose return type is not written; and what the
+   * properties of the `new LeetCodeCrawler({ … })` literals inside `activate` are given — the name, for a shorthand property.
+   */
+  function readersAndLiteral(text: string): { readers: string[]; unwritten: string[]; given: string[] } {
+    const source = ts.createSourceFile('extension.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const readers: string[] = [];
+    const unwritten: string[] = [];
+    const given: string[] = [];
+    const exported = (node: ts.Node): boolean => (ts.getCombinedModifierFlags(node as ts.Declaration) & ts.ModifierFlags.Export) !== 0;
+    const visitLiteral = (node: ts.Node): void => {
+      if (ts.isNewExpression(node) && node.expression.getText() === 'LeetCodeCrawler') {
+        const options = node.arguments?.[0];
+        if (options !== undefined && ts.isObjectLiteralExpression(options)) {
+          for (const property of options.properties) {
+            if (ts.isShorthandPropertyAssignment(property)) {
+              given.push(property.name.text);
+            } else if (ts.isPropertyAssignment(property)) {
+              given.push(property.initializer.getText());
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visitLiteral);
+    };
+    /** A function exported under `name`: a reader, one whose type is not written, or neither. */
+    const sort = (name: string, fn: ts.SignatureDeclaration): void => {
+      if (fn.parameters.length !== 0 || name === 'activate' || name === 'deactivate') {
+        return;
+      }
+      if (fn.type === undefined) {
+        unwritten.push(name);
+      } else if (/\b(boolean|number)\b/.test(fn.type.getText())) {
+        readers.push(name);
+      }
+    };
+    for (const statement of source.statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name !== undefined && exported(statement)) {
+        sort(statement.name.text, statement);
+        if (statement.name.text === 'activate') {
+          visitLiteral(statement);
+        }
+      } else if (ts.isVariableStatement(statement) && exported(statement)) {
+        for (const declaration of statement.declarationList.declarations) {
+          const value = declaration.initializer;
+          if (ts.isIdentifier(declaration.name) && value !== undefined && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
+            sort(declaration.name.text, value);
+          }
+        }
+      }
+    }
+    return { readers, unwritten, given };
+  }
+
+  // The spec's reader, on texts of its own: what it counts as a reader, and what as given to the crawler
+  it.each([
+    ['a reader of a boolean, given', 'export function a(): boolean { return true; }\nexport function activate() { new LeetCodeCrawler({ a }); }', ['a'], [], ['a']],
+    ['a reader of a number, given under another key', 'export function n(): number { return 1; }\nexport function activate() { new LeetCodeCrawler({ ttl: n }); }', ['n'], [], ['n']],
+    [
+      'a reader given under the key of another: the other is not given',
+      'export function a(): boolean { return true; }\nexport function b(): boolean { return true; }\nexport function activate() { new LeetCodeCrawler({ a, b: a }); }',
+      ['a', 'b'],
+      [],
+      ['a', 'a'],
+    ],
+    ['a const arrow, and a union with undefined', 'export const a = (): boolean => true;\nexport function b(): number | undefined { return 1; }\nexport function activate() {}', ['a', 'b'], [], []],
+    ['no written return type', 'export function a() { return true; }\nexport const b = () => 1;\nexport function activate() {}', [], ['a', 'b'], []],
+    [
+      'no reader: not exported, takes a parameter, returns another type',
+      'function a(): boolean { return true; }\nexport function b(x: number): boolean { return x > 0; }\nexport function c(): string { return ""; }\nexport function activate() { new LeetCodeCrawler({}); }',
+      [],
+      [],
+      [],
+    ],
+    ['a crawler made outside activate gives nothing', 'export function a(): boolean { return true; }\nconst c = new LeetCodeCrawler({ a });\nexport function activate() {}', ['a'], [], []],
+  ] as const)('%s', (_, text, readers, unwritten, given) => {
+    expect(readersAndLiteral(text)).toEqual({ readers, unwritten, given });
+  });
+
+  it("every exported reader of a setting in src/extension.ts is given to activate's crawler", () => {
+    const { readers, unwritten, given } = readersAndLiteral(read('src/extension.ts'));
+
+    // The premise: the two readers P1-10b's review names are among them
+    expect(readers).toEqual(expect.arrayContaining(['keepExamples', 'showHeader']));
+    expect(unwritten).toEqual([]);
+    expect(readers.filter((reader) => !given.includes(reader))).toEqual([]);
   });
 });

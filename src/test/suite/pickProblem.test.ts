@@ -13,6 +13,7 @@ import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
+import { FakeList } from './fakeList';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
@@ -74,60 +75,6 @@ const pascalsTriangleProblem: LeetCodeProblem = {
 
 /** What the command asked the crawler for a problem: the number, the title, LeetCode's slug and the language (BACKLOG P1-1d). */
 type Fetched = [number, string, string | undefined, string | undefined];
-
-/** The list the command works on: what the command sets, and what the test can make the user do with it. */
-class FakeList implements ProblemList {
-    placeholder = '';
-    matchOnDescription = true;
-    matchOnDetail = true;
-    busy = false;
-    items: readonly vscode.QuickPickItem[] = [];
-    selectedItems: readonly vscode.QuickPickItem[] = [];
-    shown = 0;
-    disposed = 0;
-    private readonly typed: ((value: string) => void)[] = [];
-    private readonly accepted: (() => void)[] = [];
-    private readonly hidden: (() => void)[] = [];
-
-    show(): void {
-        this.shown++;
-    }
-
-    dispose(): void {
-        this.disposed++;
-    }
-
-    onDidChangeValue(listener: (value: string) => unknown): vscode.Disposable {
-        this.typed.push(listener);
-        return new vscode.Disposable(() => undefined);
-    }
-
-    onDidAccept(listener: () => unknown): vscode.Disposable {
-        this.accepted.push(listener);
-        return new vscode.Disposable(() => undefined);
-    }
-
-    onDidHide(listener: () => unknown): vscode.Disposable {
-        this.hidden.push(listener);
-        return new vscode.Disposable(() => undefined);
-    }
-
-    /** The user types `value`: the command hears the change. */
-    type(value: string): void {
-        this.typed.forEach((listener) => listener(value));
-    }
-
-    /** The user presses Enter: on `row`, or on the first row when none is given. */
-    pick(row?: vscode.QuickPickItem): void {
-        this.selectedItems = row === undefined ? this.items.slice(0, 1) : [row];
-        this.accepted.forEach((listener) => listener());
-    }
-
-    /** The user presses Escape. */
-    escape(): void {
-        this.hidden.forEach((listener) => listener());
-    }
-}
 
 /** One search as the command asked it. The test settles it when it chooses. */
 interface Asked {

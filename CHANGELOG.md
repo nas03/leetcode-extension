@@ -160,7 +160,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   The search now sends its requests through this module too, so the crawler no longer calls `axios` itself.
 - `fetchProblem` now asks LeetCode for a problem's topics (`topicTags`) as well, and the problem it resolves with carries them
   and its URL (`https://leetcode.com/problems/<slug>/`). Neither was shown until the header gained its `Topics:` and
-  `URL:` lines — see "Changed". The field is not yet verified against LeetCode (BACKLOG P2-46).
+  `URL:` lines — see "Changed". LeetCode serves the field as a list of `{ name }`, for Premium-only problems too (answers captured on 2026-11-30, BACKLOG P2-46).
 - The crawler now remembers the problem `fetchProblem` last resolved with — one from its cache too — and hands it out
   through `lastFetchedProblem()`; `docstringUrl` (`src/text/python.ts`) reads the `URL:` line back from the header of a
   document's docstring. The two commands of a link (P1-10d) and `LeetCode: Show Hints` read both (see "Added").
