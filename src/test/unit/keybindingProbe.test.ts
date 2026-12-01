@@ -78,12 +78,12 @@ interface Probe {
   refusingProxy(port: number): Record<string, string>;
   /** Presses a chord's keys in turn through `press`, and stops after a key before the last that started no chord: what each pressed key
    * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it. */
-  pressChord<R extends { label: string; chord?: boolean }>(
+  pressChord<R extends { label: string; chord?: boolean; stray?: string[] }>(
     keys: string[][],
     press: (key: string[], last: boolean) => Promise<R>,
-  ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[] }>;
+  ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[]; stray: string[] }>;
   /** The detail of the check "runs" for a chord `pressChord` stopped. */
-  unstartedDetail(unstarted: string, unpressed: string[]): string;
+  unstartedDetail(unstarted: string, unpressed: string[], stray?: string[]): string;
   /** With the extension, whether a chord's first key pressed in a context started the chord there — log, status bar and state —, and the detail. */
   startedIn(
     context: { leftThrough?: string; atIs?: string; proves?: string },
@@ -95,6 +95,12 @@ interface Probe {
   reachFocusedSuggestion(app: unknown, attempts?: number): Promise<{ proof: string | null; tried: string[] }>;
   /** Presses a chord's first key until it starts a chord — the extension's keybindings registered —: how many presses; rejects after `deadline` ms. */
   registered(press: () => Promise<{ chord: boolean }>, options: { label: string; version: string; deadline?: number; interval?: number }): Promise<number>;
+  /** The keys in the log's lines that the probe did not press, as the log names them. */
+  strayKeys(lines: string[], pressed: string[][]): string[];
+  /** A check's status: PASS, FAIL, or DISTURBED when it failed with a key from the desktop among the keys it read; and those keys. */
+  verdict(ok: boolean, results?: ({ stray?: string[] } | undefined)[]): { status: 'PASS' | 'FAIL' | 'DISTURBED'; stray: string[] };
+  /** The run's last line. */
+  summary(failures: number, disturbed: number, skipped: number): string;
   /** What the status bar showed of a key, beside what the log said, in words for a check's detail. */
   statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
   /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
@@ -518,6 +524,32 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(tried).toBeGreaterThan(2);
   });
 
+  it('a key from the desktop: found among the lines a check reads, and a check that failed with one is DISTURBED, not FAIL — the run asks to be repeated (INFRA-30)', () => {
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const altCmdJ = line('/ Received  keydown event - modifiers: [alt,meta], code: KeyJ, keyCode: 74, key: j');
+    const escape = line('/ Received  keydown event - modifiers: [], code: Escape, keyCode: 27, key: Escape');
+    const right = line('/ Received  keydown event - modifiers: [], code: ArrowRight, keyCode: 39, key: ArrowRight');
+    const typedJ = line('/ Received  keydown event - modifiers: [], code: KeyJ, keyCode: 74, key: j');
+    const soft = line('/ Soft dispatching keyboard event');
+    const pressed = [['alt', 'cmd', 'j'], ['escape']];
+    // The probe's own keys, and a first pass, are not stray.
+    expect(probe.strayKeys([altCmdJ, soft, escape, escape], pressed)).toEqual([]);
+    // [executed 2026-11-30, macOS, 1.148.0, INFRA-4's throwaway] an ArrowRight between the keys of a chord ended it; a j typed without
+    // its modifiers is not the probe's alt+cmd+j either.
+    expect(probe.strayKeys([altCmdJ, soft, right, escape], pressed)).toEqual(['modifiers: [], code: ArrowRight']);
+    expect(probe.strayKeys([altCmdJ, typedJ], pressed)).toEqual(['modifiers: [], code: KeyJ']);
+
+    expect(probe.verdict(true, [{ stray: ['modifiers: [], code: ArrowRight'] }])).toEqual({ status: 'PASS', stray: [] });
+    expect(probe.verdict(false, [{ stray: [] }, undefined])).toEqual({ status: 'FAIL', stray: [] });
+    expect(probe.verdict(false)).toEqual({ status: 'FAIL', stray: [] });
+    expect(probe.verdict(false, [{ stray: [] }, { stray: ['modifiers: [], code: ArrowRight'] }])).toEqual({ status: 'DISTURBED', stray: ['modifiers: [], code: ArrowRight'] });
+
+    expect(probe.summary(0, 0, 2)).toBe('all checks passed; 2 chord(s) not pressed to the end');
+    expect(probe.summary(1, 0, 0)).toBe('1 check(s) failed');
+    expect(probe.summary(0, 2, 2)).toBe('2 check(s) disturbed by a key from the desktop: run the probe again; 2 chord(s) not pressed to the end');
+    expect(probe.summary(1, 2, 0)).toBe('1 check(s) failed; 2 check(s) disturbed by a key from the desktop: run the probe again');
+  });
+
   it('startedIn: with the extension a first key pressed in a state of CONTEXTS passes only when the log and the status bar saw the chord and the probe got to the state (INFRA-27)', () => {
     const [, find, , python] = probe.CONTEXTS;
     // [executed 2026-12-01, macOS, 1.74.0 and 1.148.0] alt+cmd+j with the find input focused: a chord; the Escape that ended it was bound to
@@ -713,6 +745,19 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // The FAIL line says which key started nothing and which were left unpressed.
     expect(probe.unstartedDetail('alt+cmd+j', ['cmd+o'])).toBe(
       "not pressed to the end: VS Code's log saw alt+cmd+j start no chord, so cmd+o was not pressed — outside a chord it runs whatever VS Code binds it to there",
+    );
+    // A key from the desktop after a key that started the chord ends it too (INFRA-30): [executed 2026-12-01, macOS, 1.148.0 and 1.74.0, a
+    // throwaway ArrowRight after alt+cmd+j] cmd+r pressed after it alone ran workbench.action.reloadWindow. So the next key is not pressed.
+    const desktop: string[] = [];
+    const strayed = await probe.pressChord(chord('alt+cmd+j', 'cmd+r'), async (key: string[], last: boolean) => {
+      desktop.push(key.join('+'));
+      return { label: key.join('+'), chord: !last, stray: ['modifiers: [], code: ArrowRight'] };
+    });
+    expect(desktop).toEqual(['alt+cmd+j']);
+    expect([strayed.unstarted, strayed.unpressed, strayed.stray]).toEqual(['alt+cmd+j', ['cmd+r'], ['modifiers: [], code: ArrowRight']]);
+    expect(whole.stray).toEqual([]);
+    expect(probe.unstartedDetail('alt+cmd+j', ['cmd+r'], ['modifiers: [], code: ArrowRight'])).toBe(
+      'not pressed to the end: after alt+cmd+j a key the probe did not press came in, which ends a chord, so cmd+r was not pressed — outside a chord it runs whatever VS Code binds it to there',
     );
   });
 

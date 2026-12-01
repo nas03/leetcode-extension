@@ -6545,6 +6545,13 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
+### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
+**Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next
+key's begin is in neither's `stray`, and between the keys of a chord it still ends the chord unseen. INFRA-30 measured with an ArrowRight the
+probe pressed itself through DevTools, not with a keystroke typed into another app.
+**Done when:** each key's window begins where the one before it ended — the line index handed through `pressChord`, or another way — with a
+spec, and one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
+
 ### [ ] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
 **Why:** Review of INFRA-29. The instance without the extension still sleeps 3 s after its log is proven, as both did before INFRA-29: a
 binding of a built-in extension registered after that would leave a first key free for the wrong reason — the mirror of the FAIL INFRA-29
@@ -6612,7 +6619,7 @@ the retry, its pauses and the Escapes after real chords; the path of a key truly
 contributed by package.json cannot be made to register late from the probe). The Escapes come from `resolve`, which the spec fakes.
 What a slow machine does is still to be read when CI first runs (INFRA-1): the line says at which press.
 
-### [ ] INFRA-30 · The probe's window has the focus of the desktop: a keystroke meant for another app lands in it, and between the keys of a chord it ends the chord `S`
+### [x] INFRA-30 · The probe's window has the focus of the desktop: a keystroke meant for another app lands in it, and between the keys of a chord it ends the chord `S`
 **Why:** INFRA-19 and INFRA-3 saw it; INFRA-4 measured it [executed 2026-11-30, macOS, 1.148.0, a throwaway ArrowRight after each key, since
 removed]. After a single key and after Escape the 12 checks pass since INFRA-4 — the key's own lines are read. Between the keys of a chord
 (`cmd+k`, and `alt+cmd+j cmd+l` with the extension) the stray key ends the chord: "chord mode is seen", "starts with a chord" and "runs
@@ -6627,6 +6634,22 @@ that item's edits, printed 62 `PASS` lines — one short of a full pass's 63 —
 check's line is lost; the seven others printed `all checks passed`. A run's filter should keep the failing lines —
 `grep -E "^FAIL|^Error|AGAIN|all checks|check\(s\) failed"` —: one that counts the passes alone says that a run was short, not of what.
 Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — decided: the probe sees the stray key (the second way); the instance's focus at launch is left as it is, as no probe can
+keep a desktop from typing into a window that has the focus. `resolve` reads the log from before it gives the focus, and `strayKeys` gives the
+keys in a key's lines that the probe did not press (only "Received keydown" lines; the key and Escape are its own). A check that fails with
+such a key among the keys it reads prints `DISTURBED` instead of `FAIL` and names the key (`verdict`); the last line counts them — "N check(s)
+disturbed by a key from the desktop: run the probe again" (`summary`) — and the run exits 1. `pressChord` stops after a key that a stray key
+followed, as after one that started nothing: measured with the first version of this, the stray key ended the chord and the next key alone ran
+`workbench.action.reloadWindow` (cmd+r) and `workbench.action.files.newUntitledFile` (cmd+n), and the reload ended the run with an error. A
+spec holds `strayKeys`, `verdict`, `summary` and the stop; five mutants each turn it red. **Measured** [executed 2026-12-02, macOS arm64; a
+throwaway ArrowRight pressed by the probe right after cmd+k and after alt+cmd+j, removed again]: 1.148.0 — 30 `DISTURBED`, 64 `PASS`, no `FAIL`,
+no `Error`, exit 1; 1.74.0 — 21 `DISTURBED`, 73 `PASS`, no `FAIL`, no `Error`, exit 1. On both every chord with the extension printed "not pressed
+to the end: after alt+cmd+j a key the probe did not press came in, which ends a chord, so cmd+… was not pressed"; the checks a stray key did
+not make fail stayed `PASS`, as INFRA-4 made them. Without the throwaway, both versions: all checks passed. A key is read as stray from the start of its
+`resolve` to the end of its Escapes, not only between the keys of a chord: a key that failed on its own while a stray key came in after it is
+DISTURBED too, and only a second run tells it from a binding. The find state's reach waits for a round trip after its cmd+f, so that key's lines are
+in before the next key's begin (from the review). Not measured: a stray key in the moment between two calls of `resolve` (INFRA-113).
+
 
 ### [x] INFRA-31 · Two reports of the probe that no spec holds: the detail of a chord check, and which of two errors `resolve` raises for a key it cannot read `S`
 **Why:** Review of INFRA-4, and its throwaway with an ArrowRight between the keys of a chord [executed 2026-11-30, macOS, 1.148.0]. (1) "control: chord mode

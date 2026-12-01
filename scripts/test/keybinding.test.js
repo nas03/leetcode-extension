@@ -19,6 +19,8 @@
 // the row it lists first — so the probe waits until that row is the command's —, and until a key pressed after it is logged
 // the start is tried again (ready below); one that never gets there is reported as not ready, and no check is read into it.
 // For a key the probe reads that key's lines alone: a keystroke from the desktop that lands in the window after it is not its.
+// Between the keys of a chord such a keystroke ends the chord: a check that fails with one among its keys prints DISTURBED, not FAIL,
+// the key after it is not pressed, and the run exits 1 asking to be run again (INFRA-30).
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
 // editor, in each state of CONTEXTS below and in each place of VIEWS —; when it reaches a terminal, where no chord starts, and
@@ -461,6 +463,9 @@ const CONTEXTS = [
     reach: async (app) => {
       await app.focus(FOCUS_EDITOR);
       await app.press(MAC ? ['cmd', 'f'] : ['ctrl', 'f']);
+      // A round trip to the page, so that what the log says of this key is in before the next key's lines begin: else it could be
+      // read there as a key the probe did not press (strayKeys).
+      await app.inPage('1');
     },
     focus: FOCUS_FIND,
     leftThrough: 'findWidgetVisible',
@@ -647,16 +652,19 @@ async function pressChord(keys, press) {
     const last = index === keys.length - 1;
     const result = await press(key, last);
     results.push(result);
-    if (!last && !result.chord) {
-      return { results, unstarted: result.label, unpressed: keys.slice(index + 1).map((rest) => rest.join('+')) };
+    // A key from the desktop that came in after it ends the chord too (INFRA-30): the next key would run alone — cmd+r reloaded the window.
+    const stray = result.stray ?? [];
+    if (!last && (!result.chord || stray.length)) {
+      return { results, unstarted: result.label, unpressed: keys.slice(index + 1).map((rest) => rest.join('+')), stray };
     }
   }
-  return { results, unstarted: null, unpressed: [] };
+  return { results, unstarted: null, unpressed: [], stray: [] };
 }
 
 /** The detail of the check "runs" for a chord `pressChord` stopped: the key that started nothing, and what was not pressed after it. */
-const unstartedDetail = (unstarted, unpressed) =>
-  `not pressed to the end: VS Code's log saw ${unstarted} start no chord, so ${unpressed.join(' ')} was not pressed — outside a chord it runs whatever VS Code binds it to there`;
+const unstartedDetail = (unstarted, unpressed, stray = []) => (stray.length
+  ? `not pressed to the end: after ${unstarted} a key the probe did not press came in, which ends a chord, so ${unpressed.join(' ')} was not pressed — outside a chord it runs whatever VS Code binds it to there`
+  : `not pressed to the end: VS Code's log saw ${unstarted} start no chord, so ${unpressed.join(' ')} was not pressed — outside a chord it runs whatever VS Code binds it to there`);
 
 /** The chords package.json contributes, as VS Code reads them here: 'cmd+d cmd+l' → { command, keys: [['cmd', 'd'], ['cmd', 'l']] }. */
 function contributedChords() {
@@ -700,6 +708,36 @@ function resolution(lines, pressed) {
     invoked: log.reduce((found, line) => /^\+ Invoking command (\S+)\.$/.exec(line)?.[1] ?? found, null),
   };
 }
+
+/**
+ * The keys in `lines` of VS Code's log that the probe did not press — none of `pressed` (["cmd", "d"], ["escape"]) —, as the log names
+ * them ("modifiers: [], code: ArrowRight"): a keystroke from the desktop, meant for another app, that landed in the probe's window
+ * (INFRA-4, INFRA-30). Only the lines that say a key was received count, not a first pass that lets an editor claim it.
+ */
+function strayKeys(lines, pressed) {
+  return lines
+    .filter((line) => RECEIVED.test(line) && !pressed.some((key) => loggedKey(key).test(line)))
+    .map((line) => /modifiers: \[[^\]]*\], code: [^,\s]+/.exec(line)?.[0] ?? line.replace(/^.*Received\s+keydown event - /, ''));
+}
+
+/**
+ * What a check's line says: PASS when it passed; FAIL when it failed and the keys it read came in alone; DISTURBED when it failed and a key
+ * the probe did not press came in among them (`stray` of `resolve`) — between the keys of a chord such a key ends the chord, and the check
+ * cannot tell that from a binding VS Code has. A disturbed check is no pass either: the run is to be repeated (INFRA-30).
+ */
+function verdict(ok, results = []) {
+  if (ok) {
+    return { status: 'PASS', stray: [] };
+  }
+  const stray = results.flatMap((result) => result?.stray ?? []);
+  return { status: stray.length ? 'DISTURBED' : 'FAIL', stray };
+}
+
+/** The run's last line: "all checks passed" only when none failed and none was disturbed — a disturbed one asks for another run. */
+const summary = (failures, disturbed, skipped) => [
+  failures || disturbed ? [failures && `${failures} check(s) failed`, disturbed && `${disturbed} check(s) disturbed by a key from the desktop: run the probe again`].filter(Boolean).join('; ') : 'all checks passed',
+  skipped ? `; ${skipped} chord(s) not pressed to the end` : '',
+].join('');
 
 /** What VS Code did with a key, in words: `resolution` of a key the probe pressed, or what Escape resolved to after one. */
 const outcome = ({ chord, command }) => (chord ? 'waits for the rest of the chord' : command ? `runs ${command}` : 'is bound to nothing');
@@ -1039,6 +1077,9 @@ async function launch(executable, version, extension, { contexts = false, env = 
      */
     async resolve(parts, { stay = false, until, onlyIf, focus = FOCUS_EDITOR, at } = {}) {
       const label = parts.join('+');
+      // From here on — before the focus is given and the state awaited — the log is this key's: a key the probe did not press that comes
+      // in meanwhile, between the keys of a chord too, is in `stray` (INFRA-30).
+      const before = cdp.consoleLines().length;
       await evaluate(focus);
       if (onlyIf && !(await waitFor(() => evaluate(onlyIf)))) {
         // Not pressed. Escape then leaves the chord the key before started.
@@ -1046,7 +1087,6 @@ async function launch(executable, version, extension, { contexts = false, env = 
         await sleep(400);
         return { label, notReady: true };
       }
-      const before = cdp.consoleLines().length;
       await app.press(parts);
       const lines = () => resolution(cdp.consoleLines().slice(before), parts);
       const logged = await waitFor(lines);
@@ -1079,7 +1119,8 @@ async function launch(executable, version, extension, { contexts = false, env = 
       if (!logged) {
         throw new Error(unresolvedKeyError(version, parts, cdp.consoleLines().slice(before)));
       }
-      return { label, ...logged, ...seen, leftBy, chordEnd };
+      const stray = strayKeys(cdp.consoleLines().slice(before), [parts, ['escape']]);
+      return { label, ...logged, ...seen, leftBy, chordEnd, stray };
     },
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
@@ -1135,9 +1176,15 @@ async function main() {
   const version = versionOf(executable, asked);
   console.log(`VS Code ${version} on ${process.platform}: what VS Code does with a key in an editor, in the Explorer, in a panel and in a terminal`);
   let failures = 0;
-  const check = (ok, name, detail) => {
-    failures += ok ? 0 : 1;
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} — ${detail}`);
+  let disturbed = 0;
+  // `results`: what `resolve` reported of the keys the check reads — a failed check among whose lines a key came in that the probe did
+  // not press is DISTURBED, not FAIL (verdict).
+  const check = (ok, name, detail, results = []) => {
+    const { status, stray } = verdict(ok, results);
+    failures += status === 'FAIL' ? 1 : 0;
+    disturbed += status === 'DISTURBED' ? 1 : 0;
+    const strayIs = stray.length ? `. A key the probe did not press came in — ${stray.join('; ')} —: a keystroke from the desktop, which ends a chord; run the probe again` : '';
+    console.log(`${status.padEnd(4)}  ${name} — ${detail}${strayIs}`);
   };
 
   let app = await launch(executable, version, null, { contexts: true });
@@ -1145,16 +1192,16 @@ async function main() {
     // Controls: without them the checks below could pass because the probe sees nothing at all. Each is a key whose
     // outcome does not depend on this extension: it runs a command, it starts a chord, or VS Code binds it to nothing.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
-    check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`);
+    check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`, [single]);
     const chord = await app.resolve(MAC ? ['cmd', 'k'] : ['ctrl', 'k']);
-    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}`);
+    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}`, [chord]);
     const unbound = await app.resolve(unboundKey(process.platform));
-    check(unboundSeen(unbound), 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`);
+    check(unboundSeen(unbound), 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`, [unbound]);
     for (const { command, keys } of chords) {
       const first = await app.resolve(keys[0]);
       // A first key that VS Code binds itself no longer runs VS Code's command while the extension is installed.
       const free = first.command === null && !first.chord;
-      check(free, `${first.label}, the first key of ${command}, is bound to nothing in VS Code`, `${first.label} ${outcome(first)}${free ? '' : ': with the extension installed, that no longer works'}`);
+      check(free, `${first.label}, the first key of ${command}, is bound to nothing in VS Code`, `${first.label} ${outcome(first)}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
     }
     // The same keys where VS Code's default bindings are at their narrowest (CONTEXTS), and with the focus outside every editor
     // where the chords apply too (VIEWS): once per distinct first key in each state, which Escape leaves, so the state is reached
@@ -1172,7 +1219,7 @@ async function main() {
         const first = firsts.get(label);
         const { there, said } = seenIn(context, first);
         const free = first.command === null && !first.chord;
-        check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`);
+        check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
       }
       if (context.undo) {
         await context.undo(app);
@@ -1185,7 +1232,7 @@ async function main() {
     for (const key of firstKeys(chords)) {
       const first = await app.resolve(key, { focus: TERMINAL.focus, at: TERMINAL.at });
       const { there, said } = seenIn(TERMINAL, first);
-      check(there, `${first.label}, the first key of the chords, is pressed in VS Code with ${TERMINAL.is}`, `${first.label} ${outcome(first)}${said}. No chord starts in a terminal, so a binding VS Code has for the key there would not be shadowed: its outcome is reported, not held to nothing`);
+      check(there, `${first.label}, the first key of the chords, is pressed in VS Code with ${TERMINAL.is}`, `${first.label} ${outcome(first)}${said}. No chord starts in a terminal, so a binding VS Code has for the key there would not be shadowed: its outcome is reported, not held to nothing`, [first]);
     }
   } finally {
     await app.close();
@@ -1200,7 +1247,7 @@ async function main() {
   try {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
-    check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`);
+    check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`, [single]);
     // The first keys in the states of CONTEXTS (INFRA-27): VS Code binds keys of its own there, and the chords hold no `when` a state
     // makes false — `editorTextFocus` or `!terminalFocus` —, so each first key must start a chord there too. The state is seen as it
     // is without the extension, by the Escape after the one that ends the chord, and by the page.
@@ -1210,7 +1257,7 @@ async function main() {
         const reached = await context.reach(app);
         const first = { ...(await app.resolve(key, { focus: context.focus, at: context.at })), reached };
         const { ok, detail } = startedIn(context, first);
-        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail);
+        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail, [first]);
       }
       if (context.undo) {
         await context.undo(app);
@@ -1244,7 +1291,7 @@ async function main() {
       }
       // lastKey: for a chord pressed to the end, the key that runs the command. A key before it that starts no chord ends the
       // chord there (pressChord).
-      const { results, unstarted, unpressed } = await pressChord(pressed, (key, lastKey) => app.resolve(key, {
+      const { results, unstarted, unpressed, stray: strayAfter } = await pressChord(pressed, (key, lastKey) => app.resolve(key, {
         stay: !lastKey,
         until: lastKey ? seen : undefined,
         // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
@@ -1261,7 +1308,7 @@ async function main() {
       const notStarted = state && !first.chord && !first.chordMessage
         ? `. Pressed after "${state.reach}": a when clause that is false in that state keeps a chord from starting`
         : '';
-      check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}${statusBarSaid(first)}${notStarted}`);
+      check(first.chord && first.chordMessage, `with the extension: ${label} starts with a chord`, `${first.label} ${outcome(first)}${statusBarSaid(first)}${notStarted}`, [first]);
       if (!shown) {
         skipped += 1;
         console.log(`SKIP  with the extension: ${label}, the chord for ${command} — only its first key is pressed: the probe cannot see what that command shows, and the log would not say whether it ran`);
@@ -1273,11 +1320,11 @@ async function main() {
       const notSeen = `, but the probe does not see ${shown.what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it`;
       const onlyThere = 'The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode';
       const detail = unstarted
-        ? unstartedDetail(unstarted, unpressed)
+        ? unstartedDetail(unstarted, unpressed, strayAfter)
         : last.notReady
           ? `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}. ${onlyThere}`
           : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeen}`;
-      check(!unstarted && !last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail);
+      check(!unstarted && !last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail, results);
       if (state) {
         await app.runCommand(state.undo);
         // Every chord after this one is pressed with that file focused.
@@ -1296,13 +1343,13 @@ async function main() {
       const ok = !first.chord && !first.chordMessage && first.at;
       check(ok, `with the extension: ${first.label}, the first key of the chords, starts no chord in a terminal`, ok
         ? `${first.label} ${outcome(first)}, and ${TERMINAL.atIs}`
-        : `${first.label} ${outcome(first)}${first.at ? ' — with the extension installed, a chord starts there instead' : ' — and the probe does not see that the terminal has the focus: a state not reached is no pass'}`);
+        : `${first.label} ${outcome(first)}${first.at ? ' — with the extension installed, a chord starts there instead' : ' — and the probe does not see that the terminal has the focus: a state not reached is no pass'}`, [first]);
     }
   } finally {
     await app.close();
   }
-  console.log(`${failures ? `${failures} check(s) failed` : 'all checks passed'}${skipped ? `; ${skipped} chord(s) not pressed to the end` : ''}`);
-  return failures;
+  console.log(summary(failures, disturbed, skipped));
+  return failures + disturbed;
 }
 
 /**
@@ -1343,5 +1390,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary };
 }
