@@ -101,8 +101,9 @@ function decodeName(name: string, semicolon: boolean, inAttribute: boolean, next
 }
 
 /**
- * Decode the HTML entities of `text`: numeric references in decimal or hex, and the named ones of the table, with their
- * semicolon; a legacy name without it too (`decodeName`; `inAttribute` for the value of an attribute, whose rule is narrower).
+ * Decode the HTML entities of `text`: numeric references in decimal or hex, with their semicolon or without it (P2-252: its
+ * digits run as far as they go), and the named ones of the table, with their semicolon; a legacy name without it too
+ * (`decodeName`; `inAttribute` for the value of an attribute, whose rule is narrower).
  * One pass, so the text an entity decodes to is not decoded again (`&amp;lt;` gives `&lt;`). As in a browser, a number that is
  * no character gives the replacement character, a reference from 128 to 159 the character of Windows-1252, and a name nobody
  * knows stays as written. Then, as P2-16 decided: a line break written as a reference (`&#13;`, `&#10;`) becomes LF like every
@@ -110,7 +111,7 @@ function decodeName(name: string, semicolon: boolean, inAttribute: boolean, next
  * show — the zero-width space and the marks after it, and the control characters but tab — is dropped, raw or as a reference.
  */
 function decodeEntities(text: string, inAttribute = false): string {
-  const reference = /&#(\d+);|&#[xX]([0-9a-fA-F]+);|&([a-zA-Z][a-zA-Z0-9]*)(;?)/g;
+  const reference = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&([a-zA-Z][a-zA-Z0-9]*)(;?)/g;
   const decoded = text.replace(reference, (entity, decimal, hex, name, semicolon, offset: number) => {
     if (name) {
       return decodeName(name, semicolon === ';', inAttribute, text[offset + entity.length]) ?? entity;
@@ -126,10 +127,19 @@ function decodeEntities(text: string, inAttribute = false): string {
     .replace(INVISIBLE, '');
 }
 
-// A tag inside a code block: a name right after `<` (or `</`), then attributes alone — a name, with a value or without — and
-// `>` or `/>`. So `<strong>`, `<br/>` and `<span class="x">` are tags, while the comparison `a<b && c>d` is not: `&&` is no
-// attribute (P2-17). An HTML comment is removed too, as the pattern before P2-17 removed it
-const CODE_TAG = /<!--[\s\S]*?-->|<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][-\w:.]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/g;
+// What is removed inside a code block, in this order: an HTML comment, as the pattern before P2-17 removed it; a doctype and a
+// processing instruction (P2-250); and a tag — a name right after `<` (or `</`), then attributes alone — a name, with a value or
+// without — and `>` or `/>`. So `<strong>`, `<br/>` and `<span class="x">` are tags, while the comparison `a<b && c>d` is not:
+// `&&` is no attribute (P2-17)
+const CODE_TAG = new RegExp([
+  '<!--[\\s\\S]*?-->',
+  // A doctype, and a processing instruction (`<?xml …?>`): its target, a name, right after `<?`, then one line without `<` — so
+  // the wildcard of `Map<?, ?>` is kept. The pattern before P2-17 removed both (P2-250)
+  '<![dD][oO][cC][tT][yY][pP][eE](?:\\s[^>]*)?>',
+  '<\\?[a-zA-Z][^<>\\n]*\\?>',
+  // An attribute follows whitespace, or the quote that ends the value before it, as a browser reads `class="a"id="b"` (P2-250)
+  `<\\/?[a-zA-Z][a-zA-Z0-9-]*(?:(?:\\s+|(?<=["']))[a-zA-Z_:][-\\w:.]*(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'=<>\x60]+))?)*\\s*\\/?>`,
+].join('|'), 'g');
 
 /**
  * A `<pre>` block as plain text: without its tags (`CODE_TAG`), its entities decoded, every line that is not blank indented by four
@@ -262,8 +272,8 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
   // Convert HTML to clean, readable plain text (no markdown)
   let text = html
     // Every pattern of a tag ends its name, as `(?:\s[^>]*)?` does: `<p[^>]*>` took `<picture>` for `<p>` too (P2-20)
-    // Handle code blocks - convert to indented text
-    .replace(/<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/g, (_, code) => {
+    // Handle code blocks — in any case of the tag (P2-250) — convert to indented text
+    .replace(/<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/gi, (_, code) => {
       const block = codeBlock(code);
       if (block === '') {
         return '\n';
@@ -283,12 +293,13 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     // Handle subscript
     .replace(/<sub(?:\s[^>]*)?>(.*?)<\/sub>/g, '_$1')
     // A paragraph that is the whole content of a list item stays on the line of its marker: no line break between the two
-    // (P2-19)
-    .replace(/(<li(?:\s[^>]*)?>)\s*<p(?:\s[^>]*)?>/gi, '$1')
+    // (P2-19); so does a division, a block quote or a heading, and a run of them (P2-251). This step and the paragraph and
+    // line-break steps take their tags in any case (P2-251); the inline steps after them know the lowercase tags alone (P2-254)
+    .replace(/(<li(?:\s[^>]*)?>)(?:\s*<(?:p|div|blockquote|h[1-6])(?:\s[^>]*)?>)+/gi, '$1')
     // Paragraphs to newlines
-    .replace(/<p(?:\s[^>]*)?>/g, '\n')
-    .replace(/<\/p>/g, '\n')
-    .replace(/<br\s*\/?>/g, '\n')
+    .replace(/<p(?:\s[^>]*)?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
     // The other block-level tags end the line before and after them; a run of them, whitespace alone between, is one line
     // break, as a browser shows `<div>a</div><div>b</div>` on two lines (P2-19)
     .replace(new RegExp(`${BLOCK_TAG}(?:\\s*${BLOCK_TAG})*`, 'gi'), '\n')

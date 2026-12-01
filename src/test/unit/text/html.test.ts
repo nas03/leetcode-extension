@@ -132,13 +132,35 @@ describe('htmlToText: entities', () => {
   it.each([
     ['an unknown name', '&foobar;'],
     ['a name that every object has as a property', '&constructor;'],
-    // A name without its semicolon is decoded since P2-16 when a browser decodes it (`&nbsp` was here): a number is not
-    ['a numeric reference without its semicolon', '&#39 &#x27'],
+    // A name without its semicolon is decoded since P2-16 when a browser decodes it (`&nbsp` was here), and a number since P2-252
     ['a name without its semicolon that is no legacy name', '&hellip &euro &Yuml'],
     ['a reference without a number', '&#; &#x;'],
+    ['a reference without a number, nor a semicolon', '&#xg &#a &#'],
     ['a bare ampersand', 'a & b'],
   ])('leaves %s as written', (_, html) => {
     expect(htmlToText(html)).toBe(html);
+  });
+
+  // P2-252, a human's decision: as in a browser, a numeric reference without its semicolon is decoded too. Its digits run as far as
+  // they go, so the character after them is the first that is no digit of its base
+  it.each([
+    ['in decimal', 'it&#39s', "it's"],
+    ['in hex', 'it&#x27s here', "it's here"],
+    ['in hex with a capital X', 'a &#X2192 b', 'a → b'],
+    ['at the end of the text', 'a&#33', 'a!'],
+    ['before a letter that is no hex digit', '&#x41g', 'Ag'],
+    ['whose hex digits take the letters after it', '&#x41bc', String.fromCodePoint(0x41bc)],
+    ['before a semicolon-less name', '&#65&amp', 'A&'],
+    ['in the Windows-1252 range', 'a&#150b', 'a–b'],
+    ['that is no character', 'a&#0b&#xD800-&#1114112c', 'a�b�-�c'],
+    ['inside a code block', '<pre>x&#61&#611</pre>', '    x=' + String.fromCodePoint(611)],
+    ['in the address of an image', '<img src="a.png?x=1&#38y=2">', '[image: a.png?x=1&y=2]'],
+  ])('decodes a numeric reference without its semicolon %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  it('takes the semicolon after the number with the reference, and only one', () => {
+    expect(htmlToText('&#39;;&#x27;s')).toBe("';'s");
   });
 
   // As in a browser: such a number is no character
@@ -358,6 +380,37 @@ describe('htmlToText: block-level tags', () => {
   it('keeps only the first of two paragraphs of a list item on the line of its marker', () => {
     expect(htmlToText('<ul><li><p>one</p><p>two</p></li></ul>')).toBe('• one\n\ntwo');
   });
+
+  // P2-251: a division, a block quote or a heading as the content of a list item stays on its marker's line too
+  it.each([
+    ['a division', '<ul><li><div>one</div></li><li><div class="x">two</div></li></ul>', '• one\n\n• two'],
+    ['a block quote', '<ol><li><blockquote>one</blockquote></li></ol>', '1. one'],
+    ['a heading', '<ul><li>\n\t<h3>one</h3>\n</li></ul>', '• one'],
+    ['each heading level', '<ul><li><h1>a</h1></li><li><h6>b</h6></li></ul>', '• a\n\n• b'],
+    ['a run of nested divisions', '<ul><li><div><div>one</div></div></li></ul>', '• one'],
+    ['a division in uppercase', '<UL><LI><DIV>one</DIV></LI></UL>', '• one'],
+  ])('keeps %s that is the whole content of a list item on the line of its marker', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // KNOWN QUIRK (pinned, not endorsed): the marker stays alone on its line, with its trailing space, as before P2-251; the
+  // row pins that a rule is not taken for the content of the item
+  it('does not take a rule after a list item for its content', () => {
+    expect(htmlToText('<ul><li><hr>one</li></ul>')).toBe('• \none');
+  });
+});
+
+// P2-251: the paragraph and line-break tags in uppercase, as their lowercase forms
+describe('htmlToText: paragraphs and line breaks in any case', () => {
+  it.each([
+    ['<P> and </P>', '<P>a</P><P>b</P>', 'a\n\nb'],
+    ['<P> with attributes', 'x<P CLASS="c">a</P>', 'x\na'],
+    ['</P> alone', 'a</P>b', 'a\nb'],
+    ['<BR>', 'a<BR>b', 'a\nb'],
+    ['<BR/> and <Br />', 'a<BR/>b<Br />c', 'a\nb\nc'],
+  ])('ends a line at %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
 });
 
 // P2-20. Before it each pattern below took any tag whose name starts with its own (`<p[^>]*>` took `<picture>`)
@@ -436,6 +489,34 @@ describe('htmlToText: code blocks', () => {
     ['an uppercase tag', '<pre><STRONG>n</STRONG> = 1</pre>', '    n = 1'],
     ['an HTML comment', '<pre>n<!-- a<b && c>d --> = 1</pre>', '    n = 1'],
   ])('removes %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // P2-250: what a browser does not show either, which the pattern before P2-17 removed
+  it.each([
+    ['a declaration', '<pre><!DOCTYPE html>n = 1</pre>', '    n = 1'],
+    ['a declaration in lowercase', '<pre><!doctype html>n = 1</pre>', '    n = 1'],
+    ['a declaration over two lines', '<pre><!DOCTYPE html\n  PUBLIC "x">n = 1</pre>', '    n = 1'],
+    ['a processing instruction', '<pre><?xml version="1.0"?>n = 1</pre>', '    n = 1'],
+    ['a tag whose attributes have no whitespace between them', '<pre><span class="a"id=\'b\'title="c">n</span> = 1</pre>', '    n = 1'],
+  ])('removes %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it.each([
+    ['a negation after a comparison', '<pre>if (a<!b && c>d) x;</pre>', '    if (a<!b && c>d) x;'],
+    ['a declaration that runs past its line', '<pre>a<!b\nc>d</pre>', '    a<!b\n    c>d'],
+    ['a question mark after a less-than sign on two lines', '<pre>a<?b\nc>d</pre>', '    a<?b\n    c>d'],
+    ['a quote that is no value', '<pre>a<b "c">d</pre>', '    a<b "c">d'],
+    ['a wildcard of a generic type', '<pre>Map<?, ?> m; Map<? extends K, ?> n;</pre>', '    Map<?, ?> m; Map<? extends K, ?> n;'],
+  ])('keeps %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it.each([
+    ['<PRE>', '<p>a</p><PRE>x  =  1\n  y</PRE><p>b</p>', 'a\n\n    x  =  1\n      y\n\nb'],
+    ['<Pre> with attributes', '<Pre class="c">x</Pre>', '    x'],
+  ])('takes %s for a code block', (_, html, expected) => {
     expect(htmlToText(html)).toBe(expected);
   });
 

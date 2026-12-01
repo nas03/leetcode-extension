@@ -4878,7 +4878,7 @@ first five patterns red, the eight of the last four not observable. The Why's `<
 it (the spec uses `<super>`). `<p/>`, which is no valid HTML, is no longer a paragraph. Review: APPROVE; its should-fix (P2-250's
 quote, this record) taken (2026-12-01).
 
-### [ ] P2-250 · Markup inside a `<pre>` that `CODE_TAG` does not read as a tag, and an uppercase `<PRE>` `S`
+### [x] P2-250 · Markup inside a `<pre>` that `CODE_TAG` does not read as a tag, and an uppercase `<PRE>` `S`
 **Why:** The review of P2-17 [read]. (1) `<!DOCTYPE …>` and `<?…?>` inside a `<pre>` are no longer removed since P2-17 (the old
 `/<[^>]+>/` removed them; an HTML comment still is). (2) `CODE_TAG` needs whitespace between two attributes, so
 `<span class="a"id="b">`, which a browser accepts, stays in the text. (3) The pattern of a code block, `/<pre(?:\s[^>]*)?>…<\/pre>/`, knows
@@ -4886,27 +4886,61 @@ the lowercase tag alone: an uppercase `<PRE>` is no code block, while `CODE_TAG`
 answer under `src/test/unit/responses/` or `handoff/` has any of the three.
 **Done when:** each of the three is removed or taken as a code block, or a human decides to leave it, and a row in
 `src/test/unit/text/html.test.ts` states it.
+**Done:** this commit — `CODE_TAG` is four alternatives: a comment; a doctype in any case, over lines too; a processing instruction
+with its target right after `<?`, on one line without `<` (so `Map<?, ?>` is kept, and a run of `<?a` stays linear); and a tag whose
+attribute follows whitespace or, by a lookbehind, the quote that ends the value before it. The `<pre>` step takes any case. Kept on
+purpose: `<!` before anything but `doctype` (`a<!b && c>d`), `<?` over two lines, a quote that is no value. Rows after P2-17's in
+`src/test/unit/text/html.test.ts`: five removes, five keeps, two `<PRE>`. 12 mutants, 11 red; the survivor (`\s*` for the separator)
+differs only after an unquoted value followed by a name (`x=1y=2`), which P2-17's unquoted value, without `=`, decides. Review:
+APPROVE; its should-fix (the wildcard `Map<?, ?>` was eaten; a stale lead comment) taken; its re-review APPROVE, no must-fix, its should-fix (this record's counts) taken (2026-12-01).
 
-### [ ] P2-252 · A numeric reference without its semicolon: a browser decodes it, `htmlToText` leaves it `S`
+### [x] P2-252 · A numeric reference without its semicolon: a browser decodes it, `htmlToText` leaves it `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** follow a browser — a numeric reference without its semicolon (`&#39`, `&#x27`) is decoded as a browser decodes it, as group (4) of P2-16 does for the legacy names; specs state it.
 **Why:** The review of P2-16. A browser decodes `&#39` and `&#x27` without their semicolon (to `'`); P2-16's decision names only the
 legacy names, and `src/test/unit/text/html.test.ts` pins the reference as written (row "a numeric reference without its semicolon").
 No captured answer under `src/test/unit/responses/` has one.
 **Done when:** a human decides whether `htmlToText` follows a browser here, and that row states the decision.
+**Done:** this commit — the decision: `decodeEntities` (`src/text/html.ts`) takes the semicolon of a decimal or hex reference as
+optional, its digits running as far as they go (`&#x41bc` is one reference); the Windows-1252, replacement-character and control
+rules of P2-16 apply as with a semicolon. The row that pinned `&#39 &#x27` as written is replaced by 11 rows "decodes a numeric
+reference without its semicolon …" in `src/test/unit/text/html.test.ts`, a row that one semicolon alone is taken, and a row that a
+reference without digits stays as written without its semicolon too. 11 rows red on the old code; 5 mutants red. Review: APPROVE,
+no must-fix; its should-fix (the no-digit row) taken (2026-12-01).
 
-### [ ] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
+### [ ] P2-254 · The inline tag steps of `htmlToText` know the lowercase tags alone, and a self-closing block tag after `<li>` `S`
+**Why:** The review of P2-251 [read]. (1) The steps for `<code>`, `<sup>`, `<sub>`, `<strong>`, `<b>`, `<em>` and `<i>` in
+`src/text/html.ts` have no `i` flag: `<CODE>x</CODE>` loses its quotes and `<SUP>2</SUP>` its `^`, while the paragraph, line-break,
+list, table, image and block-level steps take any case (`<PRE>` is P2-250). (2) `BLOCK_TAG` takes `<div/>`, the list-item step of
+P2-251 does not, so `<li><div/>one</li>` keeps its marker on a line of its own. No captured answer has either.
+**Done when:** the inline steps take any case and the list-item step a self-closing tag, and a row in
+`src/test/unit/text/html.test.ts` states each.
+
+### [!] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
 **Why:** The review of P2-16. `NAMED_ENTITIES` in `src/text/html.ts` holds HTML 4.01's names (with `apos` and, since P2-16, six
 uppercase legacy ones); WHATWG's table has about 2,200. `&parallel;`, `&lE;` or `&NotEqual;` stay as written where a browser shows a
 character. No captured answer under `src/test/unit/responses/` has one; which names LeetCode writes is not known.
 **Done when:** the HTML5 names LeetCode is seen to use — or the whole table, as a human decides — are decoded, and a row states it.
+**Blocked:** no HTML5 name is seen in what LeetCode sent, so the first branch has nothing to add, and the second is a human's
+decision. [executed 2026-12-01] Every named reference with its semicolon in the 168 files under `handoff/` and
+`src/test/unit/responses/` (14 distinct names) is one `htmlToText` already decodes; no `\u0026`-escaped one is there. WHATWG's whole
+table is about 2,230 names — a generated table of that size is beyond an item's ~400 lines, so it would come as a data file of its
+own with its source named. Unblocked when a human writes here one of: (a) close it — nothing LeetCode sends needs it, and the loop
+adds a row that pins an HTML5 name (`&parallel;`) as written; (b) the whole WHATWG table, from `entities.json` of the HTML standard,
+as a data file; (c) a list of names to add.
+**Attempts:** 1 — the captures scanned (`out/text/html.js` over every named reference in them); nothing built.
 
-### [ ] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
+### [x] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
 **Why:** The review of P2-19 [read]. (1) P2-19 keeps a paragraph that is the whole content of a list item on its marker's line,
 `<p>` alone: `<li><div>text</div></li>` and `<li><h3>…</h3></li>` still give a line holding only the marker, then the text. (2) The
 steps for `<p>`, `</p>` and `<br>` in `htmlToText` know the lowercase tags alone, while the list, table, image and block-level steps
 take every case: `<P>a</P><P>b</P>` gives `ab`. Both predate P2-19. No captured answer under `src/test/unit/responses/` has either.
 **Done when:** a division or heading that is the whole content of a list item stays on the marker's line, `<P>`, `</P>` and `<BR>`
 end a line as their lowercase forms do, and a row in `src/test/unit/text/html.test.ts` states each.
+**Done:** this commit — the list-item step of P2-19 drops a run of opening `<p>`, `<div>`, `<blockquote>` and `<h1>`–`<h6>` tags
+right after an `<li…>` (not `<hr>`: a rule is no content, pinned as a KNOWN QUIRK row with the marker alone on its line), and the
+`<p>`, `</p>` and `<br>` steps take any case. Rows in "block-level tags" and the describe "paragraphs and line breaks in any case"
+of `src/test/unit/text/html.test.ts`, red on the old code; 11 mutants red. Review: APPROVE; its should-fix (a comment that said every
+step took any case; the KNOWN QUIRK tag) taken; its follow-ups are P2-254 (2026-12-01).
 
 ### [ ] P2-21 · What the removal of the examples cannot tell apart `S`
 **Why:** Review of P0-8a, which knows the heading of a section by its form (up to five words and a colon; in HTML
