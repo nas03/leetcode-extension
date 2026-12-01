@@ -12,6 +12,7 @@ import { FetchAndInsertDeps, fetchAndInsert, ProblemSelection } from '../../fetc
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
+import { openUntitled } from './untitled';
 
 // BACKLOG P1-4a. The first suite gives no reader of `leetcode.insertPosition` in its specs, so the seam's own reads VS Code, where the
 // setting is at `top` unless a test wrote it. The last suite writes one and puts it back in its teardown: a run stopped in between
@@ -76,9 +77,10 @@ function fakeDeps(shown: Shown, rejection?: unknown): FetchAndInsertDeps {
     };
 }
 
-// Untitled: needs no workspace and writes nothing to disk. Python's unless the test names another language.
+// Untitled: needs no workspace and writes nothing to disk. Python's unless the test names another language. Opened through `openUntitled`, which
+// reads the document back and opens again where VS Code gave another (CLAUDE.md, Gotchas; BACKLOG P2-201a)
 async function openDocument(content = 'x = 1\n', language = 'python') {
-    const document = await vscode.workspace.openTextDocument({ language, content });
+    const document = await openUntitled(language, content);
     const editor = await vscode.window.showTextDocument(document);
     return { document, editor };
 }

@@ -381,9 +381,15 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   [1.74.0; 1500 on 1.148.0, none] a close event for that name came 0.2 ms after the new one had opened, no editor was
   visible after it, an empty document of that name opened in place of the first 3 ms later, and what a seam put in went into
   that — read as the old document's closing taking the new one, which was not looked for in VS Code. Without that call:
-  none in 8700 opens, and whether the call is needed for it is not known (BACKLOG P2-201). So a spec that opens an untitled
-  document right after editors were closed, and fails on a document that is empty or as it was, may have met this and not a
-  cursor.
+  none in 8700 opens — nor is showing it what brings it on: of 10527 opens on 1.74.0 with nothing shown before the helper below
+  had answered, 5 had their document closed 0.1 to 0.3 ms after it opened, and none of 9958 on 1.148.0 did [executed
+  2026-12-02] — (BACKLOG P2-201a). So the suite's `openDocument` helpers (`fetchAndInsert.test.ts`, `daily.test.ts`) open an
+  untitled document through `openUntitled(language, content)` (`src/test/suite/untitled.ts`, a module and no spec file): 2 ms after
+  `openTextDocument` answered it reads the document back, and while that is not as asked — empty, closed, gone —, it opens again, twice at
+  most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); a document it gave up stays
+  open (BACKLOG P2-304). The opens inline — `openTextDocument({` in the other spec files and in those two — have no such reading yet
+  (BACKLOG P2-201b, P2-201c): a spec that fails on a document that is empty or as it was, right after editors were closed, may have met
+  this and not a cursor.
 - Text inserted through `TextEditor.edit` takes the document's line ending [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]: a document opened
   from content with CRLF (`openTextDocument({ content: 'a\r\nb\r\nc\r\n' })`) has `eol` CRLF and `getText()` gives its text with `\r\n`;
   the seam's text, which ends its lines with `\n`, came back with `\r\n` (`src/test/suite/fetchAndInsert.test.ts`, its CRLF rows). So the

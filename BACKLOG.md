@@ -3776,6 +3776,20 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
+**Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
+and an empty `Untitled-1` opens in its place; `openUntitled` reads that and opens again, and the empty one is left open — nothing in the API
+closes an untitled document that no editor shows. Untitled documents left open and never shown got a text tab within 1.5 s where a diff editor
+was open, inactive, in the active group, and what starts them was not looked for (P2-199). If the empty one gets its tab while no editor is
+shown — after a teardown's `closeAllEditors`, before the next spec shows one —, it may be that group's active editor; five specs hold
+`vscode.window.activeTextEditor` to `undefined` (`extension.test.ts`, `newFile.test.ts`, `pickProblem.test.ts`, `problemLink.test.ts`,
+`refreshList.test.ts`) [read 2026-12-02], and the commands' paths of no editor read it. Not measured. Rarer than the failure it replaces,
+which failed its own spec every time.
+**Done when:** measured on both versions whether an unshown untitled document gets a tab with no diff open — and where it does, what
+`activeTextEditor` names then, in an empty group and in one with editors —; and where that can take a spec's reading of no editor, the helper
+shows what it gave up and closes that editor (`workbench.action.closeActiveEditor`), with a spec for it; or the record says why it does not.
+**Notes:** free to take. The helper's module comment (`src/test/suite/untitled.ts`) says the same.
+
 ### [ ] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
 is around the edit. A block that ends between the two calls waits there, with no `await` expression in the source. [executed 2026-12-02, Node
@@ -3958,7 +3972,7 @@ changed. 354 raw lines over
 names what the spec leaves to P2-192, the count is spelled out); two follow-ups, both in this record — the deviation from the letter of
 the Done when, and a spec of a file closed between the two attempts, not built.
 
-### [ ] P2-201 · A new untitled document takes the name of one just closed, and that one's closing, told late, closes it `M`
+### [x] P2-201a · A new untitled document takes the name of one just closed, and on 1.74.0 the closing of that one can take it: the suite's helper reads the document back and opens again `M`
 **Why:** Found closing P2-187, measured there. VS Code names a new untitled document as the one just closed — `Untitled-1` again in 3999 of
 4000 opens that followed `closeAllEditors` [executed 2026-12-01, VS Code 1.74.0; 1999 of 2000 on 1.148.0] —, and the telling of that one's
 closing can reach the extension host after the new one has opened: with `showTextDocument` on the new document right after, twice in 5300
@@ -3967,14 +3981,88 @@ and an empty document of that name opened in place of the first: the seam put th
 document. Without that call: none in 8700 runs. Exposed for what was seen are the specs where the seam shows a file again
 (`editorShowing`, `src/fetchAndInsert.ts`), for there it calls `showTextDocument` itself; whether a spec is exposed without that call is
 not known.
-**Done when:** the helpers of the suite that open an untitled document (`openDocument` and its like in the spec files) wait, bounded, and
-skipping documents a tab shows, until no untitled document is left — or open the documents under names of their own; measured in a loop that
-fails without it, if a way to make the late telling come is found, and failing that the record says how many runs each way had; the row of
-P2-187's loop and the specs of a file shown again are green on both versions; CLAUDE.md's Gotcha names the helper.
+**Done when:** a helper of the suite's own opens an untitled document — in the language and with the content given —, reads it back once its
+opening has settled, and opens again — twice at most, then reports what VS Code gave — when it is not as asked: empty, closed, gone;
+`openDocument` of `fetchAndInsert.test.ts` and of `daily.test.ts` open through it; a unit spec with `vscode` mocked holds the helper to
+resolving only once the opening has settled, to opening again on each of the three, to its twice and its message, and to what it opens;
+measured on VS Code 1.74.0 in the loop, without the helper and with it — how many opens got another document, and how many came to a bad
+end —; the row of P2-187's loop and the specs of a file shown again are green on both versions; CLAUDE.md's Gotcha names the helper.
+**Rewritten:** 2026-12-02, by the loop, after a first measurement — the loop's decision, to ratify. The Done when asked for a wait before the
+opening, until no untitled document that no tab shows is left. Built so, the helper never waited in the loop, and as many opens came to a bad
+end with it as without: 2 of 15000 each way in one run (the third probe), 8 of 30000 without in another (the fourth) — in none of the 60000
+was an untitled document left when the close command had answered. The runs that failed say why: the document opened is taken 0.1 ms after it
+comes to life, three milliseconds after the close command answered, and `openTextDocument` resolves with an empty one; or it resolves with the
+document asked for, which is closed under the spec. Nothing precedes the opening that the extension host can see. What it can see is the
+document itself, after. So the wait is not built, and the reading back is. The second way the old Done when named — documents under names of
+their own — is still the other way, if a human prefers it.
 **Notes:** free to take. Not looked for: what in VS Code closes the new document; whether the re-show is needed for it (none in 8700 runs
 without, a rate that proves nothing either way); what the suite does under load (one run with a probe that opened and closed an editor in
 another group every 2 ms failed 29 specs, and was not read: P2-187's record); and whether P2-199's tabs for unshown untitled documents are
 the same thing seen another way.
+**Split:** 2026-12-02, by the loop, before building: the whole was more files than one iteration changes — the two `openDocument` helpers and
+39 places where a spec opens an untitled document inline (`openTextDocument({` in eight spec files), P2-201b and P2-201c below. Of the two ways
+the Done when named, the wait was built first and set aside by the measurement (**Rewritten**); the second, documents under names of their own,
+would change what every one of those places opens: a document named by the spec, its language set after the opening. The Done when as it was:
+"the helpers of the suite that open
+an untitled document (`openDocument` and its like in the spec files) wait, bounded, and skipping documents a tab shows, until no untitled
+document is left — or open the documents under names of their own; measured in a loop that fails without it, if a way to make the late telling
+come is found, and failing that the record says how many runs each way had; the row of P2-187's loop and the specs of a file shown again are
+green on both versions; CLAUDE.md's Gotcha names the helper."
+**Done:** this commit — finished by the iteration after the one that claimed it and was cut off (2026-12-02): the helper, its unit spec, the two
+`openDocument` lines and the two paragraphs above are that one's; the measurement with the helper, the mutants, the gate and the rest of this
+record the next one's. `openUntitled(language, content)` (`src/test/suite/untitled.ts`, a module and no spec file): asked for the language and
+the content given, 2 ms waited, the document read back — open, among the documents, its text the content's —; while it is not, it opens again,
+twice at most, then an error names what VS Code gave. `openDocument` of `fetchAndInsert.test.ts` and of `daily.test.ts` open through it.
+`src/test/unit/untitled.test.ts`, `vscode` mocked and the clock faked, 16 specs: it resolves only once the opening has settled, in the language
+and with the content given, and shows nothing; a document handed over empty, closed under it, gone or changed is given up and the second
+resolved with; a third that is empty, closed or gone is reported, naming what became of it; line endings are set aside; the two `openDocument`
+sources are read for their line. The spec's closed row sets `isClosed` alone, its document left among the documents: with it taken from the
+list too, a helper that never read `isClosed` stayed green.
+**Measured** [executed 2026-12-02, with the helper; a throwaway spec of the suite since removed, each loop given its time and not a count, the
+document shown only after the helper had answered]: on 1.74.0, 7524 opens in 150 s — the editors closed, a document opened, shown and read —:
+3 got another document (1 in 2508) and none came to a bad end; the row of P2-187 through `openDocument`, its spec's own body, 3003 runs in
+60 s: 2 got another document, the row's document as expected in every run, none rejected. The five timelines are one shape: the document
+asked for is closed 0.11 to 0.32 ms after it opened; an empty `Untitled-1` opens 2.6 to 8.3 ms after the first opening; the helper's second
+opening comes 6.2 to 14 ms after it — after the empty one in all five, so it is named `Untitled-2` —, as asked, and stays open; whether a
+second document named `Untitled-1` again would be safe is not known. Without the helper 8 of 30000 came to a bad end (**Rewritten**), with
+it 0 of 10527 — and the document is taken before anything shows it, so the call of `showTextDocument` is not what brings it on. On
+1.148.0: none of 7450 opens, none of 2508 runs. Not measured: what the empty `Untitled-1` left open does to the specs after it — P2-304,
+new at the top of the core inbox.
+**Mutants** [executed 2026-12-02, the helper's source, each restored to an empty unstaged diff] on the unit spec, each red by its rows: no
+settling (13 red); 3 ms (13); `isClosed` not read (1); the list not read (1); the text not compared (4); line endings compared (2); the
+content not asked for (7); always Python (1); the document shown (5); the message without "untitled" (2); a closed third document named
+otherwise (1); a gone third document named so (1 — the review's, built after it: `whatBecame` names it since); four openings (2); reporting
+after the second opening (2); both `openDocument` helpers opening past it (2).
+**Gate** on the tree as committed, every leg again after the review's fixes: `npm run check` 2119 unit tests, exit 0; `npm run test:ext` 277
+passing, exit 0; `npm run test:ext:floor` 277 passing, exit 0 (the folder run 1 passing on each) — with the test window focused, so none
+pending; before the fixes 2118, and 274 passing, 3 pending, on each version. CLAUDE.md's Gotcha names the helper. No CHANGELOG entry:
+nothing a user sees changed. No source changed. 441 raw lines over 6 files by `git diff --numstat` — BACKLOG.md 98, about 45 of them this
+record and 14 the item filed; CLAUDE.md 12; the two spec files 6 each; the helper 58; its unit spec 261 —: over rule 8's ~400, the record
+and the filed item most of what is over.
+**Review:** APPROVE, no must-fix, four should-fix (all taken: the size stated; the tab of P2-199 said as measured, with a diff editor open;
+`whatBecame` names a document gone from the list, with its row and its mutant; the timelines' times, and the rate as that of both ways
+together), three follow-ups (P2-304 filed; the arguments' order of the two `openUntitled` calls, under P2-201b; CLAUDE.md's sentence). 7.7
+min / 97k tokens / 26 tool uses, foreground; `npm run check` and the unit spec by running, the rest by reading.
+**To ratify:** the Done when as **Rewritten** has it, and the split in three; a document given up is left open; 2 ms and twice, read from the
+timelines of the cut-off iteration's probes.
+
+### [ ] P2-201b · Where a spec opens an untitled document with no helper — the seam's file, the list's, the links' and the hints' — nothing reads it back: through the helper of P2-201a `M`
+**Why:** The hazard of P2-201a where no helper stands: `vscode.workspace.openTextDocument({ language, content })` inline, each opening under the
+first name VS Code finds free — on 1.74.0 the name of a document the spec before closed, whose closing may take the new one. Thirteen in
+`fetchAndInsert.test.ts`, thirteen in `pickProblem.test.ts`, two in `problemLink.test.ts`, one each in `showHints.test.ts`,
+`defaultMessages.test.ts` and `daily.test.ts` [counted 2026-12-02].
+**Done when:** each of those opens through the helper of P2-201a, and a unit spec that reads the suite's sources as TypeScript is red on an
+`openTextDocument({` in those files outside the helper — or the record says why it does not; the suite is green on both versions.
+**Notes:** free once P2-201a is done. A document a spec opens and never shows — a diff's original side — is opened and not shown. The reading of
+P2-201a's unit spec (`src/test/unit/untitled.test.ts`) matches the two helpers' call and not its arguments — `openUntitled(content, language)`
+passes it (the review of P2-201a): the TypeScript reading this item asks for holds `openUntitled(language, content)`'s order.
+
+### [ ] P2-201c · Where a spec opens an untitled document with no helper — `extension.test.ts`, `newFile.test.ts`, `acceptance.test.ts` — nothing reads it back: through the helper of P2-201a `S`
+**Why:** The hazard of P2-201a in the last three files: six such opens in `extension.test.ts`, one in `newFile.test.ts` and one in
+`acceptance.test.ts`, whose other `openTextDocument` opens a file on disk [counted 2026-12-02].
+**Done when:** each opens through the helper of P2-201a, and the unit spec of P2-201b is red on an `openTextDocument({` in those files outside
+the helper; the suite is green on both versions.
+**Notes:** free once P2-201b is done.
 
 ### [x] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the sentence is added to the skill's step 5 as proposed (`.claude/skills/iterate/SKILL.md`, by the integrator in an interactive session); this item is closed.
