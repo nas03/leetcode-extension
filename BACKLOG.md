@@ -3781,13 +3781,24 @@ states it (`typedMeanwhile` with `at` inside the comments, `src/test/suite/fetch
 the block it would replace is not the block the first attempt read, line for line, and the message of a refused edit is shown — with that spec.
 **Notes:** needs human.
 
+### [ ] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
+**Why:** From the review of P2-297. Since P2-297 `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration
+statement by the end of its block. In `for (await using x of xs)` (or a `for (await using …;;)`) the declaration list is the loop's
+initializer, not a `VariableStatement`, so it is not collected; its resource is disposed — awaited — at the end of each iteration, so a loop
+around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`). Read, not run.
+Implausible in this seam, the class of P2-205 and P2-297.
+**Done when:** the reading counts such a loop as it counts a `for await` around the step (the edit after the loop; the loop put between), and
+not when it is the loop around the two; rows of the table say so, and a mutant that leaves it out turns the first red. First run TypeScript
+5.9.3's emit of it once, as P2-297's Why did, to confirm where it waits.
+**Notes:** free.
+
 ---
 
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
+### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
 is around the edit. A block that ends between the two calls waits there, with no `await` expression in the source. [executed 2026-12-02, Node
 v24.18.0; a throwaway in `src/test/unit/fetchAndInsert.source.test.ts`, since removed] Four sources, each a step that queues a microtask, a block
@@ -3805,6 +3816,21 @@ after the edit —, and a mutant of the reading that leaves it out turns the fir
 **Notes:** free. Not measured: what esbuild makes of the statement at `--target=node16`, the floor's Node (v16.14.2), a runtime that has it
 natively, `for (await using … of …)`, and a `yield` — a generator is no `Thenable`, so the seam's function is none. Of the Done when's three
 rows the first was run above; the other two are reasoned — say so when it is built.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration (a `VariableStatement`
+whose declaration list carries `NodeFlags.AwaitUsing` under `NodeFlags.BlockScoped`, `isAwaitUsing`) by the end of the block that holds it:
+counted when that end lies after the step and before the edit, reported by the declaration's line and its list's text. Five rows: a block that
+ends between (counted); the declaration before the step, its block ending between (counted); a block around the edit (nothing); the
+declaration in the body of the seam's loop (nothing); a plain `using` in a block that ends between (nothing). Of the three rows the Done when
+names, the first was run (above, P2-205's throwaway); the other two are reasoned from where the block ends, not run. [executed 2026-12-02]
+Mutants, each the spec file alone: the declarations left out of the reading — the two counted rows red; the flags tested without the
+`BlockScoped` mask (`& AwaitUsing !== 0`) — the plain `using` row alone red; the block's end not held before the edit — the rows of the block
+around the edit and of the loop body red. From the review (should-fix, taken): a declaration directly in a `case` or `default` clause
+shares one scope of disposal with its whole `switch` (`visitSwitchStatement` in TypeScript 5.9.3's emit [read by the reviewer]), so its wait
+is where the `switch` ends — two rows more (a clause ending before the step in a switch ending between: counted; a clause ending between in a
+switch around the edit: nothing); mutant: the clause's own end taken — both red. Gate: `npm run check` exit 0 (2116 after the review's rows;
+2114 before); `npm run test:ext` exit 0 (277 passing, 3 pending: focus skips; no suite file changed). Review: APPROVE, the should-fixes taken
+(the `switch`, the hole named in CLAUDE.md). Not covered, filed as P2-311: `for (await using … of …)`, whose declaration list is the loop's
+initializer, not a statement (2026-12-02).
 
 ### [x] P2-289 · A floor run with the window focused ended `3 failing` once: the third failing title was not read `S`
 **Why:** Seen in the iteration of P2-206 and not read whole. [executed 2026-12-01, VS Code 1.74.0] The floor run that carried the corrected

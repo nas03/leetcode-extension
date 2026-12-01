@@ -420,8 +420,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   either). Since P2-205 the reading counts a `for await` statement there too, by its `await` modifier: put between the two calls, with the edit
   in its body too; with the step in its iterable, or in its body and the edit after the loop. It counts nothing when the edit is in its
   iterable — called as the iterable is made, before the loop's first wait —, nor when it is the loop around the two, as the seam's own `for`
-  is. Not seen: an `await using` in a block that ends between the two calls, which waits there [executed 2026-12-02, TypeScript 5.9.3's emit
-  run on Node v24.18.0] — BACKLOG P2-297.
+  is. Since P2-297 it counts an `await using` declaration by the end of the block that holds it, which waits there [executed 2026-12-02,
+  TypeScript 5.9.3's emit run on Node v24.18.0] — of the whole `switch` for one in a `case` clause —: when that end lies between the two
+  calls; not a block around the edit, nor the seam's loop body. Not read yet: `for (await using … of …)`, a wait per iteration (BACKLOG P2-311).
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
