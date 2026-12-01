@@ -1,8 +1,29 @@
 // LeetCode's problem HTML → plain text for a Python docstring. Pure: no I/O, no `vscode` import.
 import { CODE_BLOCK, removeExamples, removeExamplesFromHtml } from './examples';
 
-// U+200B, the zero-width space: a browser does not show it, so the docstring does not get it
-const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
+// A character class of the code points `from` to `to`, built from their numbers: the characters themselves are invisible
+// in the source (CLAUDE.md, Gotchas)
+const range = (from: number, to: number): string => `${String.fromCharCode(from)}-${String.fromCharCode(to)}`;
+
+// What a browser does not show, so the docstring does not get it: the zero-width space U+200B, and (P2-16) the marks U+200C to
+// U+200F (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) and every control character but tab, LF and NUL — LF is a line break, and a NUL
+// is the mark of a code block by the time this runs (`htmlToText` drops every NUL of the HTML first)
+const INVISIBLE = new RegExp(`[${range(0x200b, 0x200f)}${range(0x01, 0x08)}${range(0x0b, 0x0c)}${range(0x0e, 0x1f)}${range(0x7f, 0x9f)}]`, 'g');
+
+// The space-like characters a plain space stands for, before the whitespace cleanup: U+00A0 and U+2000 to U+200A (P2-16)
+const SPACE_LIKE = new RegExp(`[${String.fromCharCode(0xa0)}${range(0x2000, 0x200a)}]`, 'g');
+
+// The line and paragraph separators U+2028 and U+2029, which end a line (P2-16)
+const LINE_SEPARATOR = new RegExp(`[${range(0x2028, 0x2029)}]`, 'g');
+
+// A numeric reference from 128 to 159 as a browser shows it: the character of Windows-1252, as WHATWG's decoder has it. The five
+// codes that Windows-1252 leaves out (129, 141, 143, 144 and 157) stay control characters, which are dropped (P2-16)
+const WINDOWS_1252 = new Map<number, number>([
+  [0x80, 0x20ac], [0x82, 0x201a], [0x83, 0x0192], [0x84, 0x201e], [0x85, 0x2026], [0x86, 0x2020], [0x87, 0x2021],
+  [0x88, 0x02c6], [0x89, 0x2030], [0x8a, 0x0160], [0x8b, 0x2039], [0x8c, 0x0152], [0x8e, 0x017d],
+  [0x91, 0x2018], [0x92, 0x2019], [0x93, 0x201c], [0x94, 0x201d], [0x95, 0x2022], [0x96, 0x2013], [0x97, 0x2014],
+  [0x98, 0x02dc], [0x99, 0x2122], [0x9a, 0x0161], [0x9b, 0x203a], [0x9c, 0x0153], [0x9e, 0x017e], [0x9f, 0x0178],
+]);
 
 // While the whitespace of a description is cleaned up, each of its code blocks stands in as `CODE_BLOCK` (defined in
 // `./examples`, which reads it there), its number and the mark again; the indentation of a list item, as the mark,
@@ -46,23 +67,63 @@ LATIN_1.forEach((name, index) => {
   NAMED_ENTITIES.set(name, name === 'nbsp' ? ' ' : String.fromCharCode(0xa0 + index));
 });
 
+// The uppercase names a browser knows of the legacy set, which HTML 4.01 does not have (P2-16)
+const UPPERCASE_LEGACY = { AMP: '&', LT: '<', GT: '>', QUOT: '"', COPY: String.fromCharCode(0xa9), REG: String.fromCharCode(0xae) };
+for (const [name, character] of Object.entries(UPPERCASE_LEGACY)) {
+  NAMED_ENTITIES.set(name, character);
+}
+
+// The names a browser decodes without their semicolon too (WHATWG's legacy names): the Latin-1 ones, `amp`, `lt`, `gt` and
+// `quot`, and the uppercase ones above (P2-16)
+const LEGACY_NAMES = new Set([...LATIN_1, 'amp', 'lt', 'gt', 'quot', ...Object.keys(UPPERCASE_LEGACY)]);
+const LONGEST_LEGACY_NAME = Math.max(...[...LEGACY_NAMES].map(name => name.length));
+
 /**
- * Decode the HTML entities of `text`: numeric references in decimal or hex, and the named ones of the table.
- * One pass, so the text an entity decodes to is not decoded again (`&amp;lt;` gives `&lt;`). As in a browser,
- * a number that is no character gives the replacement character and a name nobody knows stays as written.
- * A zero-width space is dropped, raw or written as a reference: a browser does not show it. A line break written as a
- * reference (`&#13;`, `&#10;`) becomes LF like every other line ending.
+ * `name`, written after `&` with its semicolon or without, as a browser decodes it; `undefined` when it leaves it as written.
+ * With its semicolon, a name of the table. Without it, a legacy name: in text one at the start of a longer name as well
+ * (`&copy2024` gives the sign and `2024`, `&notin` the not sign and `in`); in an attribute's value only the whole name, and not
+ * before `=` (`next`), so that `?a=1&copy=2` stays as written (P2-16).
  */
-function decodeEntities(text: string): string {
-  const decoded = text.replace(/&#(\d+);|&#[xX]([0-9a-fA-F]+);|&([a-zA-Z][a-zA-Z0-9]*);/g, (entity, decimal, hex, name) => {
+function decodeName(name: string, semicolon: boolean, inAttribute: boolean, next: string | undefined): string | undefined {
+  if (semicolon) {
+    return NAMED_ENTITIES.get(name);
+  }
+  if (inAttribute) {
+    return LEGACY_NAMES.has(name) && next !== '=' ? NAMED_ENTITIES.get(name) : undefined;
+  }
+  for (let length = Math.min(name.length, LONGEST_LEGACY_NAME); length > 0; length--) {
+    const prefix = name.slice(0, length);
+    if (LEGACY_NAMES.has(prefix)) {
+      return `${NAMED_ENTITIES.get(prefix)}${name.slice(length)}`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Decode the HTML entities of `text`: numeric references in decimal or hex, and the named ones of the table, with their
+ * semicolon; a legacy name without it too (`decodeName`; `inAttribute` for the value of an attribute, whose rule is narrower).
+ * One pass, so the text an entity decodes to is not decoded again (`&amp;lt;` gives `&lt;`). As in a browser, a number that is
+ * no character gives the replacement character, a reference from 128 to 159 the character of Windows-1252, and a name nobody
+ * knows stays as written. Then, as P2-16 decided: a line break written as a reference (`&#13;`, `&#10;`) becomes LF like every
+ * other line ending, and so do U+2028 and U+2029; a space-like character becomes a plain space; and what a browser does not
+ * show — the zero-width space and the marks after it, and the control characters but tab — is dropped, raw or as a reference.
+ */
+function decodeEntities(text: string, inAttribute = false): string {
+  const reference = /&#(\d+);|&#[xX]([0-9a-fA-F]+);|&([a-zA-Z][a-zA-Z0-9]*)(;?)/g;
+  const decoded = text.replace(reference, (entity, decimal, hex, name, semicolon, offset: number) => {
     if (name) {
-      return NAMED_ENTITIES.get(name) ?? entity;
+      return decodeName(name, semicolon === ';', inAttribute, text[offset + entity.length]) ?? entity;
     }
     const code = parseInt(decimal ?? hex, decimal ? 10 : 16);
     const isCharacter = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
-    return isCharacter ? String.fromCodePoint(code) : '�';
+    return isCharacter ? String.fromCodePoint(WINDOWS_1252.get(code) ?? code) : '�';
   });
-  return decoded.split(ZERO_WIDTH_SPACE).join('').replace(/\r\n?/g, '\n');
+  return decoded
+    .replace(/\r\n?/g, '\n')
+    .replace(LINE_SEPARATOR, '\n')
+    .replace(SPACE_LIKE, ' ')
+    .replace(INVISIBLE, '');
 }
 
 // A tag inside a code block: a name right after `<` (or `</`), then attributes alone — a name, with a value or without — and
@@ -159,7 +220,10 @@ function table(content: string): string {
  * An image without an address leaves nothing, as its tag did before.
  */
 function image(tag: string, offset: number, html: string): string {
-  const address = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag)?.slice(1).find(value => value !== undefined)?.trim();
+  // The address is decoded here by the rule of an attribute's value (P2-16), its `&` written again as `&amp;`, which the
+  // decoding of the text gives back as it is
+  const value = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag)?.slice(1).find(value => value !== undefined)?.trim();
+  const address = value === undefined ? undefined : decodeEntities(value, true).trim().split('&').join('&amp;');
   if (!address) {
     return '';
   }

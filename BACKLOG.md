@@ -4698,7 +4698,7 @@ function of the setting, the document's lines and the cursor. The `top` case is 
 encoding line are read in that branch, and its unit specs are `src/test/unit/insertPosition.test.ts`'s. The seam needs no change. That the docstring
 is still the module's first statement below them is what `docstringUrl` reads already (it skips comment lines to find the docstring).
 
-### [ ] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
+### [x] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the proposal below, group by group: (1) follow a browser — the Windows-1252 character for `&#128;`–`&#159;`; (2) every space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespace cleanup, and `&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped; (4) follow a browser for the legacy names without a semicolon. Unblocked.
 **Why:** Found while doing P0-7a and in its review, left out of both. (1) A numeric reference from 128 to 159 is a control
 character in Unicode; a browser shows the Windows-1252 character instead (`&#150;` is an en dash, `&#128;` a euro sign).
@@ -4719,6 +4719,19 @@ space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespa
 `&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped;
 (4) follow a browser for the legacy names without a semicolon.
 **Attempts:** 0 — nothing for the loop to try; looked at on 2026-12-01 by an integrator's subagent, nothing built.
+**Done:** this commit — the decision, group by group, in `decodeEntities` (`src/text/html.ts`), which the text and every code block
+go through: (1) `WINDOWS_1252` for a numeric reference from 128 to 159 (129, 141, 143, 144, 157 stay control characters and are
+dropped); (2) U+00A0 and U+2000–U+200A a plain space before the cleanup, U+200B–U+200F dropped; (3) U+2028 and U+2029 LF, the control
+characters but tab, LF and NUL dropped (NUL is the code block's mark by then; `htmlToText` drops the input's first); (4) a legacy name
+without its semicolon decoded, at the start of a longer name too (`&copy2024`), and `&AMP;`, `&LT;`, `&GT;`, `&QUOT;`, `&COPY;`,
+`&REG;` added. With its semicolon a name is decoded whole or not at all (`&parallel;`, `&notit;` stay as written). An image's
+address is decoded by the rule of an attribute's value — a legacy name only whole and not before `=` — so `?a=1&copy=2` stays.
+Specs: the describe "characters a browser shows differently" in `src/test/unit/text/html.test.ts`, with Node's WHATWG
+`TextDecoder('windows-1252')` as the oracle; two older rows changed with the decision ("spaces and marks" now `x x`; `&#39 &nbsp`
+split into a numeric row and a row of non-legacy names). Mutants: 26, then 6 for the review's fixes and 2 re-run, all red; the
+direction of the prefix search is equivalent (no legacy name is a prefix of another). Follow-ups P2-252, P2-253. Review: first
+CHANGES_REQUIRED (a name with its semicolon was cut after a legacy start: `&parallel;` gave the paragraph sign and `llel;`; an
+image's query was decoded by the text rule; stale JSDoc) — all taken; its re-check had not answered at this commit (2026-12-01).
 
 ### [x] P2-17 · A comparison with `<` and `>` on one line inside a `<pre>` block loses its middle `S`
 **Why:** Review of P0-7a; predates the loop (the old `<pre>` handler removed the same tags). `codeBlock` in `src/text/html.ts`
@@ -4794,6 +4807,18 @@ the lowercase tag alone: an uppercase `<PRE>` is no code block, while `CODE_TAG`
 answer under `src/test/unit/responses/` or `handoff/` has any of the three.
 **Done when:** each of the three is removed or taken as a code block, or a human decides to leave it, and a row in
 `src/test/unit/text/html.test.ts` states it.
+
+### [ ] P2-252 · A numeric reference without its semicolon: a browser decodes it, `htmlToText` leaves it `S`
+**Why:** The review of P2-16. A browser decodes `&#39` and `&#x27` without their semicolon (to `'`); P2-16's decision names only the
+legacy names, and `src/test/unit/text/html.test.ts` pins the reference as written (row "a numeric reference without its semicolon").
+No captured answer under `src/test/unit/responses/` has one.
+**Done when:** a human decides whether `htmlToText` follows a browser here, and that row states the decision.
+
+### [ ] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
+**Why:** The review of P2-16. `NAMED_ENTITIES` in `src/text/html.ts` holds HTML 4.01's names (with `apos` and, since P2-16, six
+uppercase legacy ones); WHATWG's table has about 2,200. `&parallel;`, `&lE;` or `&NotEqual;` stay as written where a browser shows a
+character. No captured answer under `src/test/unit/responses/` has one; which names LeetCode writes is not known.
+**Done when:** the HTML5 names LeetCode is seen to use — or the whole table, as a human decides — are decoded, and a row states it.
 
 ### [ ] P2-251 · A list item whose content is another block-level tag, and paragraph and `<br>` tags in uppercase `S`
 **Why:** The review of P2-19 [read]. (1) P2-19 keeps a paragraph that is the whole content of a list item on its marker's line,
