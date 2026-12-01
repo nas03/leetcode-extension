@@ -2,9 +2,10 @@ import { readdirSync, readFileSync } from 'fs';
 import { resolve, sep } from 'path';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Transport } from '../../leetcodeApi';
+import { BACKOFF_BASE_MS, MAX_RETRY_AFTER_MS, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
 import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
+import { TIME_LIMIT_MS } from '../../runExamples';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { parseSearchQuery } from '../../search/query';
 import { LANGUAGES, problemLanguage } from '../../text/languages';
@@ -306,27 +307,58 @@ const FIRST_LISTED: [input: string, first: string[]][] = [
 // another number with the gate green. Each is read from the README here, and the code is held to what was read.
 
 /**
- * The one number the README states everywhere `pattern` reads it — "300 ms", "10 problems" —, the digits being the pattern's first group.
- * A spec that reads one fails when no place states it, or when two places disagree: the README is then not one voice on what the code does.
+ * A reader of a number the README states: the phrasing it reads the number in — "300 ms", "10 problems" — and the spec that holds the code
+ * to what it reads, one thing (BACKLOG INFRA-71). A reader's spec reads its number through `numberStated`, which keeps what the reader read,
+ * and the catch-all of INFRA-41 takes a number as read from what a reader's spec read in the run alone: a reader whose spec is deleted, or
+ * emptied, reads nothing, and the numbers its phrasing covers are red in the catch-all, the reader named.
  */
-function numberStated(pattern: RegExp): number {
-  const stated = [...readme.matchAll(pattern)].map((match) => Number(match[1]));
-  expect(stated.length, `a number stated where ${pattern} reads one`).toBeGreaterThan(0);
-  expect(new Set(stated).size, `one number where the README states ${stated.join(', ')}`).toBe(1);
+interface Reader {
+  /**
+   * The phrasing the README states its number in: each group of the pattern holds one — its digits, or a word `NUMBER_WORDS` reads, the
+   * "five" and the "ten" of "five to ten seconds" (INFRA-70).
+   */
+  readonly pattern: RegExp;
+  /**
+   * A phrasing the list of the catch-all of INFRA-41 does not read, by design: it states its number with no unit — "above `120`" — or in
+   * words — "five to ten seconds", "about a minute" —, and the list reads digits with a unit.
+   */
+  readonly unlisted?: true;
+  /** The title of its spec. */
+  readonly title: string;
+  /** Its spec: what holds the code to the number. `stated` gives it the number as `numberStated` reads it from this reader. */
+  readonly holds: (stated: () => number) => Promise<void>;
+  /**
+   * What its spec read in this run of the file — the matches of `pattern` when it read —; none until its spec reads. Set as it reads,
+   * before the reading's own two checks: a number the README states nowhere in the phrasing, or in two ways, is the spec's red alone.
+   */
+  read?: RegExpMatchArray[];
+}
+
+/** A number the README states in a word, as a retry's waits are — "waits five to ten seconds", "about a minute" —, read as its digits are (INFRA-70). */
+const NUMBER_WORDS = new Map(Object.entries({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, a: 1 }));
+
+/**
+ * The numbers the README states everywhere `reader` reads them — "300"; "10"; the "five" and the "ten" of a range —, one list per place; the
+ * reader's from then on. A spec that reads fails when no place states them, or when two places disagree: the README is then not one voice
+ * on what the code does.
+ */
+function readBy(reader: Reader): number[] {
+  reader.read = [...readme.matchAll(reader.pattern)];
+  const stated = reader.read.map((match) => match.slice(1).map((text) => NUMBER_WORDS.get(text) ?? Number(text)));
+  expect(stated.length, `a number stated where ${reader.pattern} reads one`).toBeGreaterThan(0);
+  expect(new Set(stated.map(String)).size, `one number where the README states ${stated.map(String).join('; ')}`).toBe(1);
   return stated[0];
 }
 
-// The phrasings the README states the numbers of the search in. One spec reads each and holds the code to what it reads: the digits are the
-// pattern's first group. The catch-all of INFRA-41 calls a number read when one of these matches over it, so it reads these and no copy.
-const STATED_IN = {
-  delay: /A search starts (\d+) ms after you stop typing/g,
-  // "at\n  most" too: the README wraps the Favourites sentence across a line break
-  limit: /at\s+most (\d+) problems/gi,
-  hours: /ke(?:eps|pt) for (\d+) hours/g,
-  minutes: /fetched is kept for\s+(\d+) minutes/g,
-  // Since INFRA-41. The README states it in four places, three ways: "given 2 minutes in all", "The 2 minutes count", "list 2 minutes at most"
-  download: /(\d+) minutes (?:in all|count|at most)/g,
-} as const;
+/** The one number the README states everywhere `reader` reads it — "300 ms", "10 problems". */
+function numberStated(reader: Reader): number {
+  return readBy(reader)[0];
+}
+
+/** The two numbers of the range the README states everywhere `reader` reads it — "five to ten seconds", "46 to 48 seconds". */
+function rangeStated(reader: Reader): [number, number] {
+  return readBy(reader) as [number, number];
+}
 
 // The diagram of "How It Works" (BACKLOG INFRA-42). It drew three boxes — "User Input", "LeetCode API", "Format & Insert" — with no stage for
 // the search of its own, and "Python3 Code" under LeetCode's, although the README's text says that every search runs over the problem list in
@@ -431,6 +463,256 @@ async function typedFor(text: string, elapsed: number): Promise<{ asked: Search[
 const catalogueList: Transport = async () => ({
   data: { problemsetQuestionList: { total: catalogue.length, questions: catalogue.map(({ questionId, ...problem }) => ({ frontendQuestionId: questionId, ...problem })) } },
 });
+
+/** The clock a kept list or problem is read from: a fetch, then the moment the README's keeping is up. */
+const NOW = Date.parse('2026-11-30T12:00:00Z');
+
+/** A LeetCode that answers nothing, each try of a request. */
+const neverAnswers: Transport = () => new Promise(() => undefined);
+
+/** What axios rejects with for an HTTP 429, with the answer's `Retry-After` in its headers as Node gives them: in lower case. */
+const tooManyRequests = (retryAfter?: string): Error =>
+  Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } } });
+
+/** A LeetCode that answers each try of a request with an HTTP 429 — with the `Retry-After` given, or without one. */
+const answers429 = (retryAfter?: string): Transport => async () => {
+  throw tooManyRequests(retryAfter);
+};
+
+/**
+ * The seconds of the fake clock, which start at 0, by which a request of a crawler at the defaults of its settings is reported — rejected
+ * for good —, when LeetCode answers each try with what `transport` gives and the wait before a retry is at `end` of its range: 0 the
+ * shortest, 1 the longest. The clock and the timers are faked; a spec restores them (INFRA-70).
+ */
+async function reportedAfterSeconds(transport: Transport, end: 0 | 1): Promise<number> {
+  vi.useRealTimers();
+  vi.useFakeTimers();
+  vi.setSystemTime(0);
+  let at = -1;
+  new LeetCodeCrawler({ transport, random: () => end }).fetchProblem(1, 'Two Sum', 'two-sum').catch(() => { at = Date.now(); });
+  // Ten minutes: past any time the README states for a request
+  await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+  expect(at, 'the request reported within ten minutes').toBeGreaterThan(-1);
+  return at / 1000;
+}
+
+// The readers, each with the phrasing the README states its number in and the spec that holds the code to it (INFRA-71): the specs are run
+// from this table below, in its order. The catch-all of INFRA-41 reads the phrasings themselves and no copy.
+const READERS: Record<string, Reader> = {
+  delay: {
+    pattern: /A search starts (\d+) ms after you stop typing/g,
+    title: 'the delay after the last keystroke: the search starts no earlier',
+    holds: async (stated) => {
+      const delay = stated();
+      // That each keystroke starts the wait again is the extension suite's (src/test/suite/pickProblem.test.ts)
+
+      // One millisecond short of it: nothing is asked
+      expect((await typedFor('8', delay - 1)).asked, 'asked before the README\'s delay').toEqual([]);
+      // At it: what was typed is
+      expect((await typedFor('8', delay)).asked.map((search) => search.text)).toEqual(['8']);
+    },
+  },
+  // "at\n  most" too: the README wraps the Favourites sentence across a line break
+  limit: {
+    pattern: /at\s+most (\d+) problems/gi,
+    title: 'the most problems the list shows: the command asks for that many, and lists no more',
+    holds: async (stated) => {
+      const limit = stated();
+      // A text every problem of the catalogue contains, so that more problems match than may be listed
+      const text = 's';
+      expect(searchProblemList(catalogue, text, catalogue.length)).toHaveLength(catalogue.length);
+
+      // A minute of the fake clock, past any delay: another delay is not this spec's red
+      const { asked, rows } = await typedFor(text, 60_000);
+
+      expect(asked, 'what the command asked the crawler').toEqual([{ text, limit }]);
+      expect(rows, 'the rows the list shows').toHaveLength(limit);
+    },
+  },
+  hours: {
+    pattern: /ke(?:eps|pt) for (\d+) hours/g,
+    title: 'how long the problem list is kept: a younger list is served without a request, and one that old is asked for again',
+    holds: async (stated) => {
+      const hours = stated();
+      const kept = hours * 60 * 60 * 1000;
+      // The clock alone: promises settle as they always do
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      const transport = vi.fn<Transport>(catalogueList);
+      const crawler = new LeetCodeCrawler({ transport });
+
+      await crawler.fetchProblemList();
+      vi.setSystemTime(NOW + kept - 1);
+      expect(await crawler.fetchProblemList()).toHaveLength(catalogue.length);
+      expect(transport, 'requests for a list younger than the README says').toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(NOW + kept);
+      await crawler.fetchProblemList();
+      expect(transport, 'requests for a list as old as the README says').toHaveBeenCalledTimes(2);
+
+      // The README says the same in words — "a day old", "once a day", "the first search each day" —. While it does, the hours are a day's.
+      // Read after the requests, so that a number the code does not go by is reported as that first
+      if (/each day|\ba day\b/.test(readme)) {
+        expect(hours, 'hours, where the README also says "a day"').toBe(24);
+      }
+    },
+  },
+  minutes: {
+    pattern: /fetched is kept for\s+(\d+) minutes/g,
+    title: 'how long a fetched problem is kept: a younger one is served without a request, and one that old is asked for again',
+    holds: async (stated) => {
+      const kept = stated() * 60 * 1000;
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      const transport = vi.fn<Transport>(async () => ({ data: { question: twoSumQuestion } }));
+      const crawler = new LeetCodeCrawler({ transport });
+      const fetched = () => crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+      await fetched();
+      vi.setSystemTime(NOW + kept - 1);
+      await fetched();
+      expect(transport, 'requests for a problem younger than the README says').toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(NOW + kept);
+      await fetched();
+      expect(transport, 'requests for a problem as old as the README says').toHaveBeenCalledTimes(2);
+    },
+  },
+  // Since INFRA-41. The README states it in four places, three ways: "given 2 minutes in all", "The 2 minutes count", "list 2 minutes at most"
+  download: {
+    pattern: /(\d+) minutes (?:in all|count|at most)/g,
+    title: 'how long the download of the problem list is given: it has not ended one millisecond short of the README\'s minutes, and at it has ended with its message and kept nothing',
+    holds: async (stated) => {
+      const given = stated() * 60 * 1000;
+      // The clock and the timers: the download waits on both
+      vi.useFakeTimers();
+      // A LeetCode that answers nothing, each page given longer than the download by the deadline of its own request
+      const transport = vi.fn<Transport>(() => new Promise(() => undefined));
+      const update = vi.fn<ProblemListStore['update']>(async () => undefined);
+      const result = new LeetCodeCrawler({ transport, listStore: { get: () => undefined, update }, requestTimeoutSeconds: () => 600 }).fetchProblemList();
+      result.catch(() => undefined);
+      /** Whether the download has ended by now, as the clock has it. */
+      const ended = async (): Promise<boolean> => {
+        let settled = false;
+        result.then(() => { settled = true; }, () => { settled = true; });
+        await vi.advanceTimersByTimeAsync(0);
+        return settled;
+      };
+
+      // One millisecond short of it: still downloading
+      await vi.advanceTimersByTimeAsync(given - 1);
+      expect(await ended(), 'the download ended before the README\'s minutes').toBe(false);
+
+      // At it: ended with the message the README names — "ends with `The problem list could not be downloaded in time` and keeps nothing" —
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await ended(), 'the download had not ended at the README\'s minutes').toBe(true);
+      await expect(result).rejects.toMatchObject({ kind: 'timeout', message: expect.stringContaining('The problem list could not be downloaded in time') });
+      expect(update, 'lists kept by a download that did not end in time').not.toHaveBeenCalled();
+    },
+  },
+  // Since INFRA-70. The README states the download's deadline once more in seconds and without its unit: "With `leetcode.requestTimeoutSeconds` above `120`, a page that is not answered ends with that message"
+  downloadSeconds: {
+    pattern: /`leetcode.requestTimeoutSeconds` above `(\d+)`/g,
+    unlisted: true,
+    title: 'how long the download of the problem list is given, in seconds: a page whose request is given longer is given up by the download first, with its message',
+    holds: async (stated) => {
+      const seconds = stated();
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+      // A page LeetCode never answers, its request given a second longer than the download
+      const result = new LeetCodeCrawler({ transport: neverAnswers, listStore: { get: () => undefined, update: async () => undefined }, requestTimeoutSeconds: () => seconds + 1 }).fetchProblemList();
+      // The millisecond of the fake clock at which the download ended, read once as it does — not the clock at the reading, were it early
+      let endedAt = -1;
+      result.then(() => { endedAt = Date.now(); }, () => { endedAt = Date.now(); });
+
+      // One millisecond short of it: still downloading, the request's deadline being the later
+      await vi.advanceTimersByTimeAsync(seconds * 1000 - 1);
+      expect(endedAt, 'the download ended before the README\'s seconds').toBe(-1);
+      // At it: ended with the download's message — "a page that is not answered ends with that message, not with `LeetCode did not answer in time`" —
+      await vi.advanceTimersByTimeAsync(1);
+      expect(endedAt, 'the download had not ended at the README\'s seconds').toBe(seconds * 1000);
+      await expect(result).rejects.toMatchObject({ kind: 'timeout', message: expect.stringContaining('The problem list could not be downloaded in time') });
+    },
+  },
+  // Since INFRA-70. The README states it in the Troubleshooting row of `LeetCode did not answer in time`: "(15 seconds by default)"
+  requestTimeout: {
+    pattern: /(\d+) seconds by default/g,
+    title: 'the deadline of a request by default: one LeetCode never answers is given up at the README\'s seconds, and sent again after the shortest wait',
+    holds: async (stated) => {
+      const deadline = stated() * 1000;
+      vi.useFakeTimers();
+      const transport = vi.fn<Transport>(neverAnswers);
+      new LeetCodeCrawler({ transport, random: () => 0 }).fetchProblem(1, 'Two Sum', 'two-sum').catch(() => undefined);
+
+      // The deadline and the shortest wait before a retry, one millisecond short: the first try alone
+      await vi.advanceTimersByTimeAsync(deadline + BACKOFF_BASE_MS / 2 - 1);
+      expect(transport, 'tries of a request LeetCode has not answered').toHaveBeenCalledTimes(1);
+      // One millisecond more: sent again — so the first try was given up at the deadline
+      await vi.advanceTimersByTimeAsync(1);
+      expect(transport, 'tries once the deadline and the shortest wait have passed').toHaveBeenCalledTimes(2);
+    },
+  },
+  // Since INFRA-70. "The run is stopped after 10 seconds" under "Run Examples"; "did not finish in 10 seconds" in its Troubleshooting row
+  runLimit: {
+    pattern: /(?:stopped after|did not finish in) (\d+) seconds/g,
+    title: 'how long "Run Examples" lets Python run: it is stopped at the README\'s seconds',
+    holds: async (stated) => {
+      // What `runExamples` gives the Python it starts when no limit is given (`deps.timeLimitMs ?? TIME_LIMIT_MS`); the suite's specs of the
+      // command give one of their own
+      expect(TIME_LIMIT_MS, 'the limit of a run, as the command gives it').toBe(stated() * 1000);
+    },
+  },
+  // Since INFRA-70. "up to 30 seconds" in Settings; "a `Retry-After` of 30 seconds" in the sentence after it
+  retryAfter: {
+    pattern: /(?:up to|`Retry-After` of) (\d+) seconds/g,
+    title: 'the longest `Retry-After` a retry waits for: the README\'s seconds to the millisecond, and one second more is reported at once',
+    holds: async (stated) => {
+      const cap = stated();
+      // An HTTP 429 with LeetCode's `Retry-After` in seconds, as the crawler classifies it
+      const limited = (retryAfter: string) => transportError(tooManyRequests(retryAfter));
+      expect(retryDelayMs(limited(String(cap)), 0, () => 0, NOW), 'the wait for a `Retry-After` of the README\'s seconds').toBe(cap * 1000);
+      expect(retryDelayMs(limited(String(cap + 1)), 0, () => 0, NOW), 'a retry after a `Retry-After` one second longer').toBeUndefined();
+    },
+  },
+  rateLimitWait: {
+    pattern: /waits (\w+) to (\w+)\s+seconds before each of the two retries/g,
+    unlisted: true,
+    title: 'how long an HTTP 429 without a `Retry-After` waits before each retry: from the README\'s first number to its second',
+    holds: async () => {
+      const [shortest, longest] = rangeStated(READERS.rateLimitWait);
+      // An HTTP 429 without a `Retry-After`, as the crawler classifies it; the wait at the ends of its jitter
+      const delay = (random: number) => retryDelayMs(transportError(tooManyRequests()), 0, () => random, NOW);
+      expect(delay(0), 'the shortest wait').toBe(shortest * 1000);
+      expect(delay(1), 'the longest wait').toBe(longest * 1000);
+    },
+  },
+  // Since INFRA-70. Each number below follows from a reader's above: it is held to what the code makes of those
+  worstRateLimitWait: {
+    pattern: /at worst (\d+) seconds of waiting/g,
+    title: 'the wait of an HTTP 429 without a `Retry-After` at its worst, to its message — what follows from the wait before each retry',
+    holds: async (stated) => {
+      expect(await reportedAfterSeconds(answers429(), 1), 'the seconds to the message, both waits at their longest').toBe(stated());
+    },
+  },
+  reportedAfter: {
+    pattern: /reported after (\d+) to (\d+) seconds/g,
+    title: 'when a request LeetCode never answers is reported, from the README\'s first seconds to its second — what follows from the deadline and the waits',
+    holds: async () => {
+      const [soonest, latest] = rangeStated(READERS.reportedAfter);
+      // The README rounds a half second down: 46.5 s is "46"
+      expect(Math.floor(await reportedAfterSeconds(neverAnswers, 0)), 'the soonest').toBe(soonest);
+      expect(await reportedAfterSeconds(neverAnswers, 1), 'the latest').toBe(latest);
+    },
+  },
+  aboutAMinute: {
+    pattern: /after about (a) minute and/g,
+    unlisted: true,
+    title: 'when a request LeetCode keeps rate-limiting is reported, "about a minute" — what follows from the longest `Retry-After`',
+    holds: async (stated) => {
+      expect(await reportedAfterSeconds(answers429(String(MAX_RETRY_AFTER_MS / 1000)), 1), 'the seconds to the message').toBe(stated() * 60);
+    },
+  },
+};
 
 describe('README.md', () => {
   it('only calls npm scripts that exist in package.json', () => {
@@ -729,77 +1011,16 @@ describe('README.md', () => {
   // BACKLOG INFRA-35. A number is read from the README, and the code is held to it: another number in the README alone is red, and so is
   // another in the code alone. "About 42 requests" is not read: it follows LeetCode's count, which the README does not state.
   describe('states numbers of the search that are the code\'s (BACKLOG INFRA-35)', () => {
-    const NOW = Date.parse('2026-11-30T12:00:00Z');
-
     afterEach(() => {
       vi.useRealTimers();
     });
 
-    it('the delay after the last keystroke: the search starts no earlier', async () => {
-      const delay = numberStated(STATED_IN.delay);
-      // That each keystroke starts the wait again is the extension suite's (src/test/suite/pickProblem.test.ts)
-
-      // One millisecond short of it: nothing is asked
-      expect((await typedFor('8', delay - 1)).asked, 'asked before the README\'s delay').toEqual([]);
-      // At it: what was typed is
-      expect((await typedFor('8', delay)).asked.map((search) => search.text)).toEqual(['8']);
-    });
-
-    it('the most problems the list shows: the command asks for that many, and lists no more', async () => {
-      const limit = numberStated(STATED_IN.limit);
-      // A text every problem of the catalogue contains, so that more problems match than may be listed
-      const text = 's';
-      expect(searchProblemList(catalogue, text, catalogue.length)).toHaveLength(catalogue.length);
-
-      // A minute of the fake clock, past any delay: another delay is not this spec's red
-      const { asked, rows } = await typedFor(text, 60_000);
-
-      expect(asked, 'what the command asked the crawler').toEqual([{ text, limit }]);
-      expect(rows, 'the rows the list shows').toHaveLength(limit);
-    });
-
-    it('how long the problem list is kept: a younger list is served without a request, and one that old is asked for again', async () => {
-      const hours = numberStated(STATED_IN.hours);
-      const kept = hours * 60 * 60 * 1000;
-      // The clock alone: promises settle as they always do
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(NOW);
-      const transport = vi.fn<Transport>(catalogueList);
-      const crawler = new LeetCodeCrawler({ transport });
-
-      await crawler.fetchProblemList();
-      vi.setSystemTime(NOW + kept - 1);
-      expect(await crawler.fetchProblemList()).toHaveLength(catalogue.length);
-      expect(transport, 'requests for a list younger than the README says').toHaveBeenCalledTimes(1);
-
-      vi.setSystemTime(NOW + kept);
-      await crawler.fetchProblemList();
-      expect(transport, 'requests for a list as old as the README says').toHaveBeenCalledTimes(2);
-
-      // The README says the same in words — "a day old", "once a day", "the first search each day" —. While it does, the hours are a day's.
-      // Read after the requests, so that a number the code does not go by is reported as that first
-      if (/each day|\ba day\b/.test(readme)) {
-        expect(hours, 'hours, where the README also says "a day"').toBe(24);
-      }
-    });
-
-    it('how long a fetched problem is kept: a younger one is served without a request, and one that old is asked for again', async () => {
-      const kept = numberStated(STATED_IN.minutes) * 60 * 1000;
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(NOW);
-      const transport = vi.fn<Transport>(async () => ({ data: { question: twoSumQuestion } }));
-      const crawler = new LeetCodeCrawler({ transport });
-      const fetched = () => crawler.fetchProblem(1, 'Two Sum', 'two-sum');
-
-      await fetched();
-      vi.setSystemTime(NOW + kept - 1);
-      await fetched();
-      expect(transport, 'requests for a problem younger than the README says').toHaveBeenCalledTimes(1);
-
-      vi.setSystemTime(NOW + kept);
-      await fetched();
-      expect(transport, 'requests for a problem as old as the README says').toHaveBeenCalledTimes(2);
-    });
+    // Each spec is its reader's, and no other's (INFRA-71): a reader is its phrasing and the spec that holds the code to it, one thing in
+    // READERS, and the spec reads through its own reader — the loop does not read for it, or an emptied body would count as a spec. The
+    // specs run in the table's order, and before the catch-all of INFRA-41, which takes a number as read from what they read here.
+    for (const reader of Object.values(READERS)) {
+      it(reader.title, () => reader.holds(() => numberStated(reader)));
+    }
 
     it('shows in its diagram the problems the search lists first for what it says was typed', () => {
       // The first box of "How It Works" — `"8"` on the line under "User Input" —, and under the search of the second box, the problem list's:
@@ -816,57 +1037,48 @@ describe('README.md', () => {
     });
   });
 
-  // BACKLOG INFRA-41. Each reader above knows one phrasing, so the README could state one of its numbers otherwise and the gate stayed green:
+  // BACKLOG INFRA-41. Each reader knows one phrasing, so the README could state one of its numbers otherwise and the gate stayed green:
   // "waits 300 ms" in a sentence of its own; "2 minutes" for the download of the problem list, four places since P2-98. So every number the
-  // README states with one of their units is listed, and each is read by a reader — one of `STATED_IN` matching over it — or named as no
-  // code's. A number with a unit the list does not have — "0.3 seconds", "10 results", "42 requests" —, in a form it does not list — "1
-  // hour", "5 min", "24-hour", "300&nbsp;ms" —, or with none is the next phrasing: nothing here reads it.
+  // README states with one of their units is listed, and each is read by a reader — what a reader's spec read in the run (INFRA-71) — or
+  // named as no code's. A number with a unit the list does not have — "10 results", "42 requests" — or with none is the next phrasing:
+  // nothing here reads it. Until INFRA-70 the list had no `seconds`, and it read a unit in its plural alone, after whitespace alone.
   describe('states no number with a unit of the search\'s numbers that no reader reads (BACKLOG INFRA-41)', () => {
-    // The units the readers know a number in: one stated with them is read by a reader, or named in the catch-all as no code's
-    const UNITS = ['ms', 's', 'problems', 'hours', 'minutes'];
+    // The units the readers know a number in, each in every form the README could state it in (INFRA-70): plural or singular — "hours",
+    // "1 hour" —, abbreviated — "hr", "5 min", "3 secs" —; behind a hyphen — "24-hour" — or an entity — "300&nbsp;ms" —. One stated with
+    // them is read by a reader, or named in the catch-all as no code's
+    const UNITS = 'ms|milliseconds?|s|secs?|seconds?|problems?|minutes?|mins?|hours?|hrs?';
 
-    afterEach(() => {
-      vi.useRealTimers();
-    });
+    /** A number and its unit: the digits and the unit — of `UNITS` —, with nothing, whitespace, a hyphen or an entity between them, in any case. */
+    const statedWithUnit = (): RegExp => new RegExp(`\\d+(?:\\.\\d+)?(?:\\s|&nbsp;|-)*(?:${UNITS})\\b`, 'gi');
 
-    it('how long the download of the problem list is given: it has not ended one millisecond short of the README\'s minutes, and at it has ended with its message and kept nothing', async () => {
-      const given = numberStated(STATED_IN.download) * 60 * 1000;
-      // The clock and the timers: the download waits on both
-      vi.useFakeTimers();
-      // A LeetCode that answers nothing, each page given longer than the download by the deadline of its own request
-      const transport = vi.fn<Transport>(() => new Promise(() => undefined));
-      const update = vi.fn<ProblemListStore['update']>(async () => undefined);
-      const result = new LeetCodeCrawler({ transport, listStore: { get: () => undefined, update }, requestTimeoutSeconds: () => 600 }).fetchProblemList();
-      result.catch(() => undefined);
-      /** Whether the download has ended by now, as the clock has it. */
-      const ended = async (): Promise<boolean> => {
-        let settled = false;
-        result.then(() => { settled = true; }, () => { settled = true; });
-        await vi.advanceTimersByTimeAsync(0);
-        return settled;
-      };
-
-      // One millisecond short of it: still downloading
-      await vi.advanceTimersByTimeAsync(given - 1);
-      expect(await ended(), 'the download ended before the README\'s minutes').toBe(false);
-
-      // At it: ended with the message the README names — "ends with `The problem list could not be downloaded in time` and keeps nothing" —
-      await vi.advanceTimersByTimeAsync(1);
-      expect(await ended(), 'the download had not ended at the README\'s minutes').toBe(true);
-      await expect(result).rejects.toMatchObject({ kind: 'timeout', message: expect.stringContaining('The problem list could not be downloaded in time') });
-      expect(update, 'lists kept by a download that did not end in time').not.toHaveBeenCalled();
+    it('reads a unit in its singular, abbreviated and hyphenated forms, and behind an entity (INFRA-70)', () => {
+      // A sentence, and what the list reads in it: each number with its unit as written. A number it takes for one with a unit and is not
+      // — a year, "the 2000s" — is flagged like any other in the spec below; this README holds none, and one it held would be named there
+      const rows: [sentence: string, read: string[]][] = [
+        ['keeps it for 1 hour', ['1 hour']],
+        ['waits 5 min', ['5 min']],
+        ['a 24-hour download', ['24-hour']],
+        ['given 300&nbsp;ms', ['300&nbsp;ms']],
+        ['1 second, 3 secs, 2 hrs, one problem', ['1 second', '3 secs', '2 hrs']],
+        ['in the 2000s', ['2000s']],
+        ['that many seconds, twice at most', []],
+      ];
+      for (const [sentence, read] of rows) {
+        expect([...sentence.matchAll(statedWithUnit())].map((match) => match[0]), sentence).toEqual(read);
+      }
     });
 
     it('every number the README states with one of their units is read by a reader, or is named here as no code\'s', () => {
-      // A number and its unit: the digits and the unit, with nothing, a space or a line break's whitespace between them — "300ms", "300 ms",
-      // "0.3 s", "10 problems" wrapped as "10 / problems" —, in any case, as the readers read theirs
-      const stated = new RegExp(`\\d+(?:\\.\\d+)?\\s*(${UNITS.join('|')})\\b`, 'gi');
+      const stated = statedWithUnit();
       // What is no code's: each names the place the README states its number in — a pattern with the `g` flag, as `matchAll` reads them —.
-      // A name whose place is gone is red below, and so is a number it should have named: it is then read by no reader
+      // A name whose place is gone is red below, and so is a number it should have named: it is then read by no reader. A number the list
+      // takes for one with a unit and is not — a year, "the 2000s" — is flagged like any other, and would be named here, as "5 seconds" is
       const NO_CODE: Record<string, RegExp> = {
         'the time a problem takes by hand, a guess in "Why This Extension?"': /\*\*Time: \d+-\d+ minutes per problem\*\*/g,
+        'the time the extension takes, a guess in "After (With This Extension)"': /\*\*Time: \d+ seconds\*\*/g,
       };
-      const read = [...Object.values(STATED_IN)].flatMap((pattern) => [...readme.matchAll(pattern)]);
+      // What the readers' specs read in this run, and nothing else (INFRA-71): a reader whose spec is deleted, or emptied, is not among it
+      const read = Object.values(READERS).flatMap((reader) => reader.read ?? []);
       const named = Object.entries(NO_CODE).map(([of, pattern]) => {
         expect(readme, `named as no code's — ${of} —, and stated nowhere in README.md`).toMatch(pattern);
         return [...readme.matchAll(pattern)];
@@ -876,9 +1088,13 @@ describe('README.md', () => {
         among.some((match) => (match.index ?? 0) <= (hit.index ?? 0) && (hit.index ?? 0) + hit[0].length <= (match.index ?? 0) + match[0].length);
 
       const hits = [...readme.matchAll(stated)];
-      // The list finds what the readers find — a reader's match holds a number it sees —: a list that saw nothing would pass for that
-      for (const match of read) {
-        expect.soft(hits.some((hit) => inside(hit, [match])), `the list sees no number in "${match[0]}", which a reader reads`).toBe(true);
+      // The list finds what the phrasings find — a phrasing's match holds a number it sees —, from the readers whose specs read and from the
+      // others alike: a list that saw nothing would pass for that
+      for (const [of, reader] of Object.entries(READERS)) {
+        for (const match of [...readme.matchAll(reader.pattern)]) {
+          // An `unlisted` phrasing states its number with no unit or in words: the list, which reads digits with a unit, sees none in it by design
+          expect.soft(reader.unlisted === true || hits.some((hit) => inside(hit, [match])), `the list sees no number in "${match[0]}", which the reader ${of} reads`).toBe(true);
+        }
       }
 
       const lines = readme.split('\n');
@@ -902,10 +1118,15 @@ describe('README.md', () => {
 
       for (const hit of hits) {
         const line = readme.slice(0, hit.index).split('\n').length;
+        // The readers whose phrasing covers this number and whose spec read nothing in this run: a reader left without its spec
+        const unread = Object.entries(READERS)
+          .filter(([, reader]) => reader.read === undefined && inside(hit, [...readme.matchAll(reader.pattern)]))
+          .map(([of]) => of);
         expect.soft(inside(hit, read) || named.some((matches) => inside(hit, matches)),
           `README.md:${line} states "${hit[0]}" in "${sentenceAt(hit.index ?? 0, line)}" — a number with a unit of the search's numbers, and no reader reads it. `
-          + 'Give it a reader that holds the code to it — a phrasing in STATED_IN and a spec, as the download of the problem list has —, '
-          + 'or name it in NO_CODE of this spec as no code\'s.')
+          + (unread.length > 0
+            ? `The reader ${unread.join(', ')} reads this phrasing, but its spec read nothing in this run: deleted, emptied, or not run before this spec.`
+            : 'Give it a reader that holds the code to it — a phrasing and a spec in READERS, as the download of the problem list has —, or name it in NO_CODE of this spec as no code\'s.'))
           .toBe(true);
       }
     });
