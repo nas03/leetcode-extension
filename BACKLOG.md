@@ -7234,13 +7234,22 @@ Windows, and a human who wants to see it there edits two files first.
 read where the two constants are. If so, they do, each with a spec, and CLAUDE.md names the variable and says what it is for; if
 not, this closes with that decision. Not in `scripts/lanes.conf` until then.
 
-### [ ] INFRA-23 · The keybinding probe has no way to be asked for the floor `S`
+### [x] INFRA-23 · The keybinding probe has no way to be asked for the floor `S`
 **Why:** INFRA-19 measured the daily command's chord on 1.74.0 by editing the script: a throwaway `version` in its call of
 `downloadAndUnzipVSCode`, removed again. There the probe passed its 12 checks, the first time it ran on the floor. Nothing asks it to:
 `npm run test:ext:floor` has `--floor` and the probe has none, so what a chord does on the oldest VS Code is read only by whoever edits the script.
 **Done when:** the probe takes the launcher's `--floor` (`vscodeVersion` in `src/test/vscodeVersion.ts`: the oldest version `engines.vscode`
 admits), a spec holds the probe to it without a VS Code, CLAUDE.md's row names it, and what it prints on the floor with the manifest as committed is
 recorded here. Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — `node scripts/test/keybinding.test.js --floor`: `askedVersion(argv)` reads the version through the launcher's own
+`vscodeVersion` (`out/test/vscodeVersion.js`, refused with "Compile first" when missing) on `package.json`, and the download asks for it;
+`versionOf(executable, asked)` fails the run, before any check, when the VS Code it got is another. A spec holds both without a VS Code (a
+stand-in `vscodeVersion` in a temporary repository records its arguments; the real one on this manifest gives the floor); three mutants —
+argv not passed, no version check, no refusal — each turn it red; a spawned copy of the script with stand-ins in `out/` shows `main()` hands
+`--floor` and the manifest's range to it before any download (a mutant with `askedVersion([])` in `main()` turns that red). **On the floor, manifest as committed** [executed 2026-12-01, macOS arm64]:
+`VS Code 1.74.0 on darwin`, `all checks passed; 2 chord(s) not pressed to the end`, 94 `PASS`, exit 0. Without `--floor`: 1.148.0, exit 0, 94
+`PASS` — on the second run; the first failed the nine suggest-widget checks "the probe did not get there: Escape is bound to nothing" (the widget
+did not open; noted in INFRA-28).
 
 ### [x] INFRA-24 · Two edges of a chord with a state in the keybinding probe `S`
 **Why:** Review of INFRA-19. (1) The message a chord's command shows stays up for 40 s and more, and `ready` is false while it is: a second chord for
@@ -7296,7 +7305,7 @@ visible, 8 hidden) — and false in 8, all on 1.74.0 with the window hidden (the
 The active tab's label was the bare name `probe.txt` at every launch on both versions, the instance with the folder and `probe.py` included
 (ten of them): `ACTIVE_TAB` had been measured for `probe.py` alone (INFRA-3). Every run: all checks passed.
 
-### [ ] INFRA-26 · The notebook editor: a state the probe never reached, where VS Code binds a key next to the chord's `S`
+### [x] INFRA-26 · The notebook editor: a state the probe never reached, where VS Code binds a key next to the chord's `S`
 **Why:** INFRA-3's lead. VS Code binds `ctrl+alt+j` to `notebook.cell.joinBelow` when `notebookEditorFocused` — on macOS ⌃⌥J, on Windows
 and Linux `Win+Alt+J` — so a notebook editor is a state with a binding of its own. [executed 2026-11-30, macOS, 1.74.0 and 1.148.0, a
 throwaway run] With `probe.ipynb` opened beside the probe's file and `View: Open Next Editor`, its tab was active, but the focus
@@ -7304,6 +7313,22 @@ throwaway run] With `probe.ipynb` opened beside the probe's file and `View: Open
 was false. How a probe gives a notebook cell the focus was not looked for.
 **Done when:** a context of `CONTEXTS` opens a notebook, proves the state from the log — on macOS `ctrl+alt+j` then resolves to
 `notebook.cell.joinBelow` — presses each chord's first key there and sees it bound to nothing; a spec holds the context without a VS Code.
+**Done:** this commit — **why the focus never reached a notebook** [executed 2026-12-01, macOS, 1.74.0 and 1.148.0, throwaway runs]: opened from the
+command line with the window, `probe.ipynb` came up as JSON in a text editor — the page held no `.notebook-editor` at all, the tab was the
+notebook's —, so the code editor INFRA-3 focused was that file's. Opened by Quick Open once the window was up, it came up in the notebook editor
+(`.notebookOverlay`), the focus on its list of cells. **Built:** launch writes `probe.ipynb` (two code cells) into the folder of CONTEXTS; a fifth
+context, "a notebook open with its list of cells focused", reaches it by Quick Open (`reachNotebook`: cmd+p / ctrl+p, the name, Enter only when
+the focused row names it, then the focus in `.notebookOverlay` within 10 s), proves it by `notebookKey` — ⌃⌥J on macOS, Win+Alt+J elsewhere, as
+the defaults read — running `notebook.cell.joinBelow` under `notebookEditorFocused` (`joinedBelow`), presses the first key in the list of cells
+(`FOCUS_NOTEBOOK`) with the page saying the focus is in the notebook, and is left by "View: Revert and Close Editor" — the proof joined the two
+cells; "View: Close Editor" could not be run, the palette lists "View: Close All Editor Groups" first for it. With the extension the same state is
+pressed in too (INFRA-27): the chord must start there. A spec holds the context — its reach step by step, each step that does not come, the
+proof, the undo —; five mutants each turn it red. **Measured** [executed 2026-12-02, macOS arm64; 1.148.0 and 1.74.0 twice each]: on both,
+"ctrl+alt+j ran notebook.cell.joinBelow, when: notebookEditorFocused"; alt+cmd+j bound to nothing there for each of the nine chords, and with the
+extension waits for the rest of the chord; all checks passed in all four runs. On Windows and Linux the proof key (Win+Alt+J) is read from the defaults and
+pressed there, not measured (INFRA-114). After the review: the undo reverts only with the notebook the active tab, and the spec's failing
+reaches wait 50 ms, not 5 s. Also in this commit: the suggest state's reach (INFRA-28) presses no second `ctrl+space` to hide the details again — in the first run
+here that press found the widget gone on 1.148.0 and failed the nine checks; the Escape after the key still proves the widget is up.
 
 ### [x] INFRA-27 · With the extension, each chord is started in a plain editor alone `S`
 **Why:** INFRA-3 presses in four more states without the extension only, as its Done-when asked. With the extension a chord has no `when`,
@@ -7329,7 +7354,41 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
-### [ ] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
+### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured `S`
+**Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
+(`['alt', 'cmd', 'j']`, the DevTools meta bit), read from VS Code's defaults (`KeyMod.WinCtrl | KeyMod.Alt | KeyJ`). Only macOS ran it. CI's
+Linux jobs (xvfb) and the `windows` job will press it; if Quick Open, the notebook's focus or the proof key behaves otherwise there, the run fails.
+**Done when:** the first CI runs on Linux and Windows are read for the notebook lines — Quick Open's row, `notebook.cell.joinBelow, when:
+notebookEditorFocused`, and the chords' first key bound to nothing there — and the probe or this record is corrected to what they show. Needs
+a human to push and read CI.
+
+### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
+**Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next
+key's begin is in neither's `stray`, and between the keys of a chord it still ends the chord unseen. INFRA-30 measured with an ArrowRight the
+probe pressed itself through DevTools, not with a keystroke typed into another app.
+**Done when:** each key's window begins where the one before it ended — the line index handed through `pressChord`, or another way — with a
+spec, and one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
+
+### [ ] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
+**Why:** Review of INFRA-29. The instance without the extension still sleeps 3 s after its log is proven, as both did before INFRA-29: a
+binding of a built-in extension registered after that would leave a first key free for the wrong reason — the mirror of the FAIL INFRA-29
+removed. Not seen; the extension's own bindings were there at the first press on 1.148.0 and 1.74.0.
+**Done when:** that instance waits, within a deadline, until a key a built-in extension binds resolves to its command in the log — or the
+record shows why the workbench's contributions are complete once the log is on —, the 3 s go, and both versions pass.
+
+### [ ] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
+**Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
+was never proved focused in ten `ctrl+space` presses — once in the instance without the extension (all nine checks there failed "VS Code's log
+never said that a suggestion of the list has the focus"), once in the one with it; what each press ran was not yet in the FAIL line. Three times,
+with the extension, the list was proved focused, `alt+cmd+j` started the chord, the Escape that ended it was consumed ("is bound to nothing"),
+and the Escape after it was bound to nothing too: the widget had gone during the chord. Neither was seen on 1.148.0 (five runs), nor in the
+last three floor runs. The FAIL lines now name what each `ctrl+space` ran (`tried`) and what the chord's Escape did (`chordEnd`).
+**Done when:** the cause of each is found from those lines — a hidden window, the extension's activation, the widget's own timeout — and either
+the probe waits it out or the record says why VS Code closes the list; ten floor runs in a row pass.
+Also seen once in those runs, on 1.148.0 in a diagnostic run: "with the extension: alt+cmd+j cmd+l runs leetcode.fetchProblem — … the probe does
+not see its QuickPick" (`/tmp` output, not kept); not seen again.
+
+### [x] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
 **Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —
 opened none in 15 s, in a text file and in a Python one, although "Snippets: Insert Snippet" lists that snippet; and on 1.148.0 the
 widget's class is `message`, so it lists no suggestion. The four checks say `suggestWidgetVisible && textInputFocus`; what VS Code binds
@@ -7337,16 +7396,47 @@ under `suggestWidgetHasFocusedSuggestion`, with the list focused, is still unmea
 **Done when:** the context brings a suggestion up — in a file of a language VS Code completes by itself, or by finding why the snippet's
 is not offered —, proves from the log that the list is there and focused, and presses the first key there too; why typing opened no
 widget is recorded here.
+**Seen (2026-12-01, in INFRA-23):** one run of the probe on 1.148.0 failed all nine checks "with the suggest widget open" with "the probe did not
+get there: Escape is bound to nothing" — `ctrl+space` opened no widget that time; the next run passed.
+**Done:** this commit — **why typing opened no widget** [executed 2026-12-01, macOS, 1.148.0, a throwaway log of the widget]: the prefix was typed
+at the cursor's start, the first column of a line that begins with `alpha`, so it became part of a word ("probesnipalpha…"), and the widget opened
+by `ctrl+space` said "No suggestions." (class `message`, no row) — the `message` INFRA-3 saw. Typed alone on its line the snippet was listed and
+its row focused. The widget is not in the page right after `ctrl+space`; it is 1.5 s later. **Built:** `probe.txt` begins with an empty line, and
+the context — now "the suggest widget open with a suggestion focused" — types ` probesnip` (a word of its own, also when reached again) and
+presses `ctrl+space` until VS Code's log says a suggestion is focused (`reachFocusedSuggestion`, 10 presses at most): `focusedSuggestion` is
+`toggleSuggestionDetails`, which VS Code binds to `ctrl+space` under `suggestWidgetHasFocusedSuggestion && suggestWidgetVisible &&
+textInputFocus`, on both versions; before the list is focused `ctrl+space` runs `editor.action.triggerSuggest` (no widget) or `focusSuggestion`
+(`… && !suggestWidgetHasFocusedSuggestion`). One more press hides the details again and must say the same. The first key is then pressed there,
+and the state counts as reached only with that proof (`proves` in the context, `seenIn`), besides Escape's `hideSuggestWidget` as before; a FAIL
+names what each `ctrl+space` ran. With the extension, a state not seen after the chord also names what the Escape that ended the chord did
+(`chordEnd`). A spec holds `focusedSuggestion`, the reach (order of keys, attempts, the second toggle) and the proof in `seenIn` and `startedIn`;
+six mutants each turn it red (the sixth: a `ctrl+space` with no resolution in the log, which `resolve` throws for, is a named try, not the end of the
+run). **Measured** [executed 2026-12-01, macOS arm64]: in every run that passed, the list was focused by the second `ctrl+space`
+(`triggerSuggest`, then `toggleSuggestionDetails`), also with the window hidden; alt+cmd+j bound to nothing there without the extension and
+starting a chord with it. 1.148.0: five runs of this logic, all passed. 1.74.0: sixteen runs (`--floor`), eleven passed — the last three, on the final
+tree, among them — and five failed as INFRA-111 records.
 
-### [ ] INFRA-29 · With the extension, 3 s are waited for its keybindings to register; on a slow machine that reads as a bound key `S`
+### [x] INFRA-29 · With the extension, 3 s are waited for its keybindings to register; on a slow machine that reads as a bound key `S`
 **Why:** From the review of INFRA-1, kept in INFRA-4's Notes. `launch` sleeps 3000 ms — "the keybindings of the extension under development are
 registered while the window starts" — and INFRA-4 left that as it was. On a machine slower than the one it ran on, a chord's first key can be
 pressed before the extension's keybinding is there, and the check reads "does not start with a chord": a `FAIL` for a start that is not ready.
 **Done when:** with the extension the probe waits, within a deadline, until the first key of a chord starts a chord in VS Code's log — Escape
 leaves it each time — and reports a start where it never does as not ready, as INFRA-4 does for the log; a throwaway that registers the binding
 late passes; what a slow machine does is recorded here when CI first runs (INFRA-1). Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — the 3 s sleep in `launch` is gone for the instance with the extension (the one without keeps it: INFRA-112). That
+instance, once its log is proven (`ready`), presses the first key of the chords (`chordKey`) in the file's own editor (`FILE_FOCUS_TARGET`) through
+`resolve` — which presses Escape after it, one more after a chord — every 500 ms until VS Code's log says it
+started a chord (`registered`), 30 s at most (`REGISTER_DEADLINE`); never is an error "did not start a chord on … within … ms (… presses): the
+extension's keybindings were not registered. No check was read: run the probe again", not a failed check. The probe prints at which press the
+chord started. A spec holds `registered` (late at the third press, at once, never after the deadline); three mutants each turn it red.
+**Measured** [executed 2026-12-01, macOS arm64]: 1.148.0 and 1.74.0 (`--floor`), the committed tree: "alt+cmd+j started a chord at press 1",
+all checks passed — with no sleep, the keybindings were there by the time the log was proven. A throwaway that reported the first three presses
+as no chord (the real keys pressed, and Escape after each): "started a chord at press 4", all checks passed, on 1.148.0 and 1.74.0 —
+the retry, its pauses and the Escapes after real chords; the path of a key truly unbound, one Escape after it, is not run by it (a binding
+contributed by package.json cannot be made to register late from the probe). The Escapes come from `resolve`, which the spec fakes.
+What a slow machine does is still to be read when CI first runs (INFRA-1): the line says at which press.
 
-### [ ] INFRA-30 · The probe's window has the focus of the desktop: a keystroke meant for another app lands in it, and between the keys of a chord it ends the chord `S`
+### [x] INFRA-30 · The probe's window has the focus of the desktop: a keystroke meant for another app lands in it, and between the keys of a chord it ends the chord `S`
 **Why:** INFRA-19 and INFRA-3 saw it; INFRA-4 measured it [executed 2026-11-30, macOS, 1.148.0, a throwaway ArrowRight after each key, since
 removed]. After a single key and after Escape the 12 checks pass since INFRA-4 — the key's own lines are read. Between the keys of a chord
 (`cmd+k`, and `alt+cmd+j cmd+l` with the extension) the stray key ends the chord: "chord mode is seen", "starts with a chord" and "runs
@@ -7361,6 +7451,22 @@ that item's edits, printed 62 `PASS` lines — one short of a full pass's 63 —
 check's line is lost; the seven others printed `all checks passed`. A run's filter should keep the failing lines —
 `grep -E "^FAIL|^Error|AGAIN|all checks|check\(s\) failed"` —: one that counts the passes alone says that a run was short, not of what.
 Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — decided: the probe sees the stray key (the second way); the instance's focus at launch is left as it is, as no probe can
+keep a desktop from typing into a window that has the focus. `resolve` reads the log from before it gives the focus, and `strayKeys` gives the
+keys in a key's lines that the probe did not press (only "Received keydown" lines; the key and Escape are its own). A check that fails with
+such a key among the keys it reads prints `DISTURBED` instead of `FAIL` and names the key (`verdict`); the last line counts them — "N check(s)
+disturbed by a key from the desktop: run the probe again" (`summary`) — and the run exits 1. `pressChord` stops after a key that a stray key
+followed, as after one that started nothing: measured with the first version of this, the stray key ended the chord and the next key alone ran
+`workbench.action.reloadWindow` (cmd+r) and `workbench.action.files.newUntitledFile` (cmd+n), and the reload ended the run with an error. A
+spec holds `strayKeys`, `verdict`, `summary` and the stop; five mutants each turn it red. **Measured** [executed 2026-12-02, macOS arm64; a
+throwaway ArrowRight pressed by the probe right after cmd+k and after alt+cmd+j, removed again]: 1.148.0 — 30 `DISTURBED`, 64 `PASS`, no `FAIL`,
+no `Error`, exit 1; 1.74.0 — 21 `DISTURBED`, 73 `PASS`, no `FAIL`, no `Error`, exit 1. On both every chord with the extension printed "not pressed
+to the end: after alt+cmd+j a key the probe did not press came in, which ends a chord, so cmd+… was not pressed"; the checks a stray key did
+not make fail stayed `PASS`, as INFRA-4 made them. Without the throwaway, both versions: all checks passed. A key is read as stray from the start of its
+`resolve` to the end of its Escapes, not only between the keys of a chord: a key that failed on its own while a stray key came in after it is
+DISTURBED too, and only a second run tells it from a binding. The find state's reach waits for a round trip after its cmd+f, so that key's lines are
+in before the next key's begin (from the review). Not measured: a stray key in the moment between two calls of `resolve` (INFRA-113).
+
 
 ### [x] INFRA-31 · Two reports of the probe that no spec holds: the detail of a chord check, and which of two errors `resolve` raises for a key it cannot read `S`
 **Why:** Review of INFRA-4, and its throwaway with an ArrowRight between the keys of a chord [executed 2026-11-30, macOS, 1.148.0]. (1) "control: chord mode
