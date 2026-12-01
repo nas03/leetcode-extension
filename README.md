@@ -215,7 +215,11 @@ Every search runs over LeetCode's problem list, which the extension keeps for 24
 since the list was downloaded is not found until the list is a day old; run `LeetCode: Refresh Problem List` from the
 Command Palette to download the list again then and there (about 42 requests) and to be told how many problems it
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
-extension had is left as it was. No file needs to be open. Its shortcut is `Option+Cmd+J Cmd+R` / `Ctrl+Alt+J Ctrl+R`.
+extension had is left as it was. Every window is meant to take the refreshed list: when another VS Code window searches
+next, it takes the list this command stored, which is newer than the one it kept in memory. Whether one window sees what
+another stored has not been measured, the extension's tests opening one window, so that is a check to run by hand; until it
+is made, run the command in that window as well. No file needs to be open. Its shortcut is `Option+Cmd+J Cmd+R` /
+`Ctrl+Alt+J Ctrl+R`.
 **Cancel** on its progress notification stops the download: no message, and the list the extension had stays. The download of
 the list — by this command, or by a search once a day — is given 2 minutes in all, its pages and their retries together; past
 them it ends with `The problem list could not be downloaded in time` and keeps nothing. The 2 minutes count from the start of the download:

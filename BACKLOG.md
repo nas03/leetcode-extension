@@ -3811,6 +3811,11 @@ of the three ran in each.
 **Notes:** needs human: the loop cannot give a window the desktop's focus. Of those five floor runs the three with a probe had the window
 focused in the probe's first readings, the two without one had the three specs pending. The two files are the core's and the features lane's.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** closed unread. Two of the three failures were INFRA-72's, which is done; the third cannot be recovered, and the loop cannot give a window the desktop's focus. The CI floor job runs the suite on 1.74.0 on every push: a failure there, or in a later focused run read whole, is filed with its title.
+**Seen again (lane search, 2026-12-02, on 1.148.0 and with the window unfocused; a run of P2-85's session):** one `npm run test:ext` in five
+ended `270 passing, 4 pending, 3 failing`, `Exit code: 1`, in a minute where the others took 18 to 25 s, on a tree that differed from the
+runs around it in BACKLOG.md alone. Its four pending say the window was unfocused, so these three failed for no reason of the focus's. None
+of the three titles was read — the pipe kept the summary's lines alone —, and the two runs after it ended `273 passing, 4 pending`. Whether
+another lane's suite was running at the same moment was not looked at.
 
 ### [x] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read; not reproduced 2026-12-01, the promise settles as its editor is shown `S`
 **Why:** Seen by the probe of P2-204 on VS Code 1.74.0, and on 1.148.0 not. In the last form of the probe the promise of a
@@ -4433,6 +4438,21 @@ on its way and takes its first row.
 the test's list and on VS Code's own QuickPick, and README says so.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. Enter takes the row the list shows; the case where VS Code hides every row is rare and harmless, since the list closes and nothing is fetched. Losing the key, or waiting on LeetCode, would be worse. Closed with no code.
 
+### [!] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
+**Why:** Found in the review of P2-85, which held one hand-written list to a captured page. The other lists that claim LeetCode's difficulties
+are held to none for the rest of their problems: `questionListFixture` (`src/test/unit/fixtures.ts`: 4, 8, 80, 85, 86, 800), `sumProblems`
+(15, 16, 39, 653), `withDifficulties` (`src/test/unit/search/local.test.ts`: 4, 8, 85, 841, 653), the catalogue of `src/test/unit/readme.test.ts`
+(841, 16, 80, 842, 84, 17, 840, 18, 82, 8, 15, 2, 81) — the rows of README's search tables —, and the problems of
+`src/test/suite/pickProblem.test.ts` (15, 841; 118's is on the captured page, held to it by nothing). Each is as known: right as far as
+anyone knows, and a wrong one a trap of P2-85's kind, shown to a user from README. [read 2026-12-02] Under `src/test/unit/responses/` the
+list's one captured page (`live-list-page-skip100.json`) holds, of the problems named above, 167 and 170 alone; `live-two-sum.json` holds
+1's.
+**Done when:** a human copies four more pages of the list into `src/test/unit/responses/`, as that one was captured — `skip: 0`, `skip: 600`,
+`skip: 700` and `skip: 800` [read: every problem named above lies on them, if what holds of the captured page — `skip: 100` holds 101 to
+200 — holds of the others] —; then a line of each list's spec holds every difficulty the pages hold to them, as the spec of P2-85 does, and
+each list's doc says which difficulties are LeetCode's own.
+**Blocked:** a human's capture — unblocked when the four pages are in the folder. **Attempts:** 0
+
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
 **Why:** Found in the review of P1-6. The suite clicks the star of a list of its own: no API clicks a row's button in VS Code's
@@ -4638,13 +4658,35 @@ typed text); the JSDoc's "as every row does"; the ways not built filed (P2-295, 
 reason here: a sentinel row before the real list's "still listed" is read — that spec's `pause(200)` is the older spec's pattern, and a
 slow filter can only delay a pass, never fail it.
 
-### [ ] P2-85 · A hand-written fixture gives Two Sum III the difficulty Medium; LeetCode's captured page says Easy `S`
+### [x] P2-85 · A hand-written fixture gives Two Sum III the difficulty Medium; LeetCode's captured page says Easy `S`
 **Why:** Found while building P1-3, whose own list had it so too until a spec read the captured page `live-list-page-skip100.json`: 170 is
 `Easy` there and 167 `Medium`. `sumProblems` in `src/test/unit/leetcodeCrawler.network.test.ts` still says Medium, and so does the expected
 list of its spec 'title query "sum"'. No spec reads a difficulty there — a search read none before P1-3 — so it is a trap and not a
 failure. Left as it is: not this item's to correct beyond its own spec.
 **Done when:** the fixture and the expected list of that spec say Easy for 170, and a line of that spec reads both difficulties from the
 captured page, as `src/test/unit/search/local.test.ts` does.
+**Done (this commit, 2026-12-02):** `sumProblems` (`src/test/unit/leetcodeCrawler.network.test.ts`) says Easy for 170, and so does the expected
+list of its spec 'title query "sum"'. That spec reads the difficulties from the captured page `src/test/unit/responses/live-list-page-skip100.json`
+(the page of `skip: 100`; read: its 100 ids run from 101 to 200), as `local.test.ts` does: every problem of the hand-written list that the page
+holds is looked up on it, and its difficulty is the page's. Three and not the two of the Done when: the page holds 112 as well, whose Easy was
+right. Which three is stated first — `['112', '167', '170']`, sorted, for the list is in no order of its own —, so that a reading that found
+none cannot pass. The list's five other difficulties are as they were written: known, and held to no capture (1's Easy is in
+`live-two-sum.json` too, which no line of this spec reads). No source changed, nothing a user sees, no CHANGELOG or README entry.
+[executed 2026-12-02] Red before the fix, on the new reading alone: `170: expected 'Medium' to be 'Easy'`. Red again by five mutants — the
+list's 170 as Medium (the reading, `170` named); the expected list's 170 as Medium (that list's `toEqual` alone: the search's entry says
+Easy); the list's 167 as Easy and its 112 as Medium (the reading, each); no problem of the list found on the page (the premise alone, `[]`)
+—. Each was undone before the next began, `git diff --numstat` naming BACKLOG.md alone after each (the spec file is staged); all five ran
+twice, before and after the reading's last line was wrapped, and were red each time. `npm run check` exit 0, 2103 tests, before the change,
+after it and after the review. `npm run test:ext` on 1.148.0, five runs: four ended exit 0, 273 passing and 4 pending (the folder run 1
+passing) — the first before the change, three after —; between those three one ended exit 1, 270 passing, 4 pending, 3 failing, its titles
+not read and not reproduced in the two runs after it (the note under P2-289). The floor was not run: the suite reads nothing of this file.
+**Review (loop-reviewer): APPROVE**, no must-fix, one should-fix (taken: how the mutants were undone and re-run, said as they were). Four
+follow-ups, none built: one filed as P2-298 (the difficulties of the other hand-written lists, the README's among them, are in no capture);
+three declined with the reason here. `paidOnly` held to the page too, as `local.test.ts` holds it: the list's doc keeps `paidOnly` the
+spec's choice, for a coverage a later spec may want — all three are LeetCode's own today [read]. The reading in a spec of its own, so that
+a wrong difficulty and a wrong search fail two specs: the Done when asks for a line of this spec, and the search over this list is held by
+seven more. A bullet of CHANGELOG's "Development": INFRA-65 and INFRA-66 have one, P2-82, P2-204 and P2-205 none — CLAUDE.md asks for one
+per user-visible change, and nothing a user sees changed.
 
 ### [x] P2-80 · Languages that share an extension share a problem file: one made in MySQL is opened for PostgreSQL `S`
 **Why:** Found while building P1-1f. A problem's own file is named by the extension of its language (`solutionFileName`), as that item's Done when has it
@@ -4747,7 +4789,7 @@ The title, a topic and the URL are not split at all: a line break in one would b
 **Done when:** a decision per language — the line-comment path splits on every character the language counts a line break, or makes such a
 character harmless — read from each language's reference and not from memory; the header's fields take the path of the description's; a spec a case.
 
-### [ ] P2-57 · A refreshed list reaches the window that ran the refresh alone `S`
+### [x] P2-57 · A refreshed list reaches the window that ran the refresh alone `S`
 **Decision (human, 2026-11-30):** every window takes the refreshed list: `currentProblemList` uses the store's list when it was fetched later than the one in memory. Build it; the two-window run stays a human check, noted in README.
 **Why:** Found while building P0-10f. `refreshProblemList()` keeps the new list in memory and in the store, but a crawler that already holds a list
 younger than a day never reads the store again (`currentProblemList`, `src/leetcodeCrawler.ts`): in a second VS Code window — its own extension
@@ -4757,6 +4799,52 @@ two windows were never run), and the loop cannot run two.
 **Done when:** a human runs two windows and records what the second searches with after a refresh in the first; then either `currentProblemList`
 takes from the store a list fetched later than the one in memory (a `get` hands the list out in under 0.01 ms, P0-10c), with a unit spec for a
 crawler whose memory is older than the store, or a human decides that the window that ran the refresh is enough, and README says so.
+**Done (this commit, 2026-12-02):** the Decision's way, built. `keptListToServe()` (`src/leetcodeCrawler.ts`) answers
+`fetchProblemList` and `keptProblemList`: the list in memory while it is younger than a day, unless the store holds one that LeetCode
+answered later, and that is as young — that one is served and kept in memory in the crawler's own place, with the time it was fetched.
+The store is asked at every call, memory or no memory; before, `freshList(keptList) ?? storedList()` asked it only when memory held
+nothing young, which is the Why. A store's list is taken for being the later one alone: one fetched before the list in memory leaves
+that list as it is — a store that could not be written after a refresh, and holds the list from before it, turns no window back —, and
+so do one fetched at the same time, one dated in the future and one of another shape. `storedList()` keeps nothing in memory now: it
+answers the store's list when it is young and of the list's shape. No message changes; `src/extension.ts` is untouched.
+**Decision (the loop's, to ratify): `keptProblemList()` takes the later list too,** although the Decision and the Done when name
+`currentProblemList` alone: the two read one expression before, the Decision begins "every window takes the refreshed list", and a
+window listing its favourites by one list while its search ran over another would be this item's defect in a second place (P2-122 gave
+the favourites the kept list after the Decision was written). A pin changed with it, on purpose: P2-122's spec held the store to one
+read — "kept in memory from then on" —, this item's Why in a spec; it holds two reads for two calls now — the store cleared after the
+first, the list answered still — and not stored again.
+Specs: 9 unit specs in `src/test/unit/leetcodeCrawler.network.test.ts` (the describe 'a list refreshed in another window': two crawlers
+over one fake store, two windows) and 1 suite spec (`src/test/suite/problemList.test.ts`, on VS Code's own `globalState`). The Done
+when's: a crawler whose memory is older than the store's resolves with the store's list, LeetCode asked for nothing, the list kept in
+memory — the store cleared, it is served still — and not stored again; so its search finds the problem published since (`['151']`);
+`keptProblemList()` answers it; it ages from when LeetCode answered it (a day after that it is fetched again, not a day after it was
+taken). A premise, stated first — in the setup of the table a list fetched later is taken —, and a table of four that leave memory's
+list and the store as they were: fetched before, fetched at the same time, dated in the future, of another shape though fetched after.
+[executed, vitest] Seven mutants of the crawler, each restored (an empty unstaged diff): the store not read while memory is young —
+the code before this change — (the three through the two windows, the premise, and P2-122's spec); `<=` made `<` (the row of the same
+time); the comparison dropped (before, the same time); the list taken not kept in memory (the store cleared, and P2-122's spec since
+the review); the list taken dated anew (the aging); a store list served whatever its age (10 specs, the future row and the aging among
+them); whatever its shape (11, the shape row among them). The first and the fourth were run again after the review changed P2-122's
+spec: five red and two. The shape row was vacuous at first — dated after memory's list, which a clock standing still makes a future
+date, refused for that alone — and green under that last mutant; its memory is a minute old now. [executed, 1.148.0] The suite spec
+under the first mutant: red alone, `[]`.
+The gate on the final tree, every leg run again after the review: `npm run check` 2112 tests, exit 0; `npm run test:ext` on 1.148.0
+exit 0 (274 passing, 4 pending; the folder run 1 passing); `npm run test:ext:floor` on 1.74.0 exit 0 (275 passing, 3 pending; the
+folder run 1 passing); `npx vsce ls` the six files. [executed 2026-12-02, macOS arm64] What asking the store at every search costs, on
+VS Code's own `globalState` with 4,125 problems, in the suite's log, one run before the review and one after: the search that took the
+store's list — handed out, every problem of it checked — took 0.28 ms and 0.32 ms on 1.148.0, 0.52 ms and 0.18 ms on 1.74.0; the next,
+over the list in memory and the store asked and checked again, 0.39 ms and 0.54 ms, and 0.83 ms and 0.35 ms. Not run: two
+windows — whether the extension host of one sees what another stored, which the suite cannot show, opening one window; README says
+so, as the Decision asks, and tells the user to run the command in that window until it is made. Were that check to find the second
+window blind to the first one's write, the change is harmless — the store as that window reads it dates its list no later than the
+one in its memory, which is served — and delivers nothing: README and CHANGELOG would say "at its next activation" then. Not looked
+at: two windows refreshing within the time one write takes, where the store could end holding the older of the two. A list of the
+right shape but wrong — LeetCode counting fewer problems —, fetched by one window, now reaches every window's searches for a day, as
+it reached every later activation before, through the store.
+**Review (loop-reviewer): APPROVE**, no must-fix, five should-fix, all taken: P2-122's spec clears the store after its first call, so
+that "kept in memory from then on" is asserted again — with two reads for two calls it was green under the mutant that keeps the list
+taken out of memory —; the suite spec asserts the two dates, so that a clock put back in its 5 ms is reported as that; README and
+CHANGELOG no longer state as fact what was not measured; two clauses of CLAUDE.md. The scope and the changed pin were ruled right.
 
 ### [ ] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found `S`
 **Decision (human, 2026-11-30):** match by words — every typed word somewhere in the title, in the typed order, any case, whitespace collapsed (as LeetCode's search did). Build it.

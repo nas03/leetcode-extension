@@ -19,6 +19,10 @@ import lruCacheCapture from './responses/live-lru-cache.json';
 import meetingRoomsCapture from './responses/live-meeting-rooms.json';
 import secondHighestSalaryCapture from './responses/live-second-highest-salary.json';
 import wordFrequencyCapture from './responses/live-word-frequency.json';
+// Captured by a human the same day (`.claude/loop/live-capture/capture.mjs`, the crawler's own query for the list, `limit: 100, skip: 100`,
+// unauthenticated, HTTP 200), byte for byte: a full page of LeetCode's problem list, the problems 101 to 200. The spec 'title query "sum"'
+// reads the difficulties of three problems of the hand-written list below from it (BACKLOG P2-85)
+import listPage from './responses/live-list-page-skip100.json';
 
 // axios is a CommonJS package consumed via a default import. Vitest replaces
 // the module for every importer (including src/leetcodeApi.ts) and the
@@ -89,12 +93,14 @@ function leetCodeListing(count: number): Transport {
 /**
  * Problems whose titles share a word, "sum", for a search by title (BACKLOG P0-10e): LeetCode's numbers and titles, written for
  * these specs and not captured. `paidOnly` is the spec's choice, so that both values occur. In an order that is neither
- * alphabetical nor by number, so that the order of a search is seen to be the search's.
+ * alphabetical nor by number, so that the order of a search is seen to be the search's. The difficulties are LeetCode's as far as
+ * the captured page `live-list-page-skip100.json` goes — the spec 'title query "sum"' holds those of 112, 167 and 170 to it (BACKLOG
+ * P2-85) — and as known otherwise.
  */
 const sumProblems: RawQuestion[] = [
   { frontendQuestionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
   { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
-  { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+  { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
   { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
@@ -556,6 +562,18 @@ describe('searchProblems', () => {
   // BACKLOG P0-10e. A title search used to send LeetCode `searchKeywords` with the query and to list what LeetCode answered for the
   // words of the title. It takes the problem list now, as a number alone does (above), and matches the text against the titles itself
   it('title query "sum": takes the problem list, and lists the problems whose title contains the text, lowest number first', async () => {
+    // BACKLOG P2-85. The list is written by hand, so its difficulties are held to LeetCode's for every problem of it that a captured page of
+    // the list holds — 112, 167 and 170, on the page of the problems 101 to 200 —, as `src/test/unit/search/local.test.ts` reads 167 and 170
+    // back from that page for its own list. 170 is Easy there; the list said Medium until this item. Which three they are is stated first,
+    // so that the reading is of three and not of none (sorted: the list is in no order of its own)
+    const page = listPage.data.problemsetQuestionList.questions;
+    const onThePage = sumProblems.filter(problem => page.some(entry => entry.frontendQuestionId === problem.frontendQuestionId));
+    expect(onThePage.map(problem => problem.frontendQuestionId).sort()).toEqual(['112', '167', '170']);
+    for (const problem of onThePage) {
+      const captured = page.find(entry => entry.frontendQuestionId === problem.frontendQuestionId);
+      expect(problem.difficulty, problem.frontendQuestionId).toBe(captured?.difficulty);
+    }
+
     post.mockResolvedValue(questionListResponse(sumProblems));
 
     const results = await new LeetCodeCrawler().searchProblems('sum', 10);
@@ -572,7 +590,7 @@ describe('searchProblems', () => {
       { questionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
       { questionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
       { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
-      { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+      { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
       { questionId: '653', title: 'Two Sum IV - Input is a BST', titleSlug: 'two-sum-iv-input-is-a-bst', difficulty: 'Easy', paidOnly: false },
     ]);
   });
@@ -1363,19 +1381,22 @@ describe('fetchProblemList', () => {
       });
 
       it('is read from the store by a later activation, kept in memory from then on, and not stored again', async () => {
-        const { store, update } = fakeStore();
+        const { store, values, update } = fakeStore();
         const problems = await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
         const read = vi.spyOn(store, 'get');
         const later = vi.fn<Transport>(leetCodeListing(150));
         const crawler = new LeetCodeCrawler({ transport: later, listStore: store });
 
         const kept = crawler.keptProblemList();
+        // Kept in memory from then on: the store holding nothing any more, the next call is answered still
+        values.clear();
         const again = crawler.keptProblemList();
 
         expect(later).not.toHaveBeenCalled();
         expect(kept).toEqual(problems);
         expect(again).toEqual(problems);
-        expect(read).toHaveBeenCalledTimes(1);
+        // The store was asked at each call, for a list fetched later (BACKLOG P2-57); nothing was stored again
+        expect(read).toHaveBeenCalledTimes(2);
         expect(update).toHaveBeenCalledTimes(1);
       });
 
@@ -1579,6 +1600,117 @@ describe('fetchProblemList', () => {
 
         expect((await crawler.fetchProblemList())[0].title).toBe('Problem 1');
         expect((values.get(KEY) as { problems: unknown[] }).problems).toHaveLength(150);
+      });
+    });
+
+    // BACKLOG P2-57. Each VS Code window has a crawler of its own, and so a memory of its own; the store is one. A refresh renews the
+    // memory of the window that ran it, and the store, and every other window takes the list from the store when it was fetched later
+    // than the one in its memory. Two crawlers over one store stand for two windows here; whether one window sees what another
+    // stored is for a human to run, the loop's suite opening one window alone
+    describe('a list refreshed in another window', () => {
+      /**
+       * Two crawlers over one store — two windows —, each with the list LeetCode listed at first in its memory: `other` takes
+       * it from the store, as a window opened after the first one fetched does. Then LeetCode's list grows by one, a minute on,
+       * and `refreshing` refreshes: its memory and the store hold the newer list, `other`'s memory the one from before.
+       */
+      async function refreshInTheOtherWindow() {
+        const { store, values, update } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const refreshing = new LeetCodeCrawler({ transport, listStore: store });
+        const other = new LeetCodeCrawler({ transport, listStore: store });
+        await refreshing.fetchProblemList();
+        await other.fetchProblemList();
+        vi.setSystemTime(NOW + 60_000);
+        transport.mockImplementation(leetCodeListing(151));
+        const newer = await refreshing.refreshProblemList();
+        return { values, update, transport, refreshing, other, newer };
+      }
+
+      it('is taken from the store by the window whose memory is older, which asks LeetCode for nothing and keeps it in memory from then on', async () => {
+        const { other, newer, transport, update, values } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        const list = await other.fetchProblemList();
+
+        expect(list).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+        // Not stored again — the first window's fetch and its refresh are the two writes —; and kept in memory: with the store
+        // cleared, the list is served still
+        expect(update).toHaveBeenCalledTimes(2);
+        values.clear();
+        expect(await other.fetchProblemList()).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('so a search in that window finds the problem published since, without asking LeetCode', async () => {
+        const { other, transport } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        const found = await other.searchProblems('151');
+
+        expect(found.map(problem => problem.questionId)).toEqual(['151']);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('and is what that window\'s list shows its favourites by: keptProblemList() answers it, asking LeetCode for nothing too', async () => {
+        const { other, newer, transport } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        expect(other.keptProblemList()).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('ages from when LeetCode answered it: a day after that, the window that took it fetches the list again', async () => {
+        const { other, newer, transport } = await refreshInTheOtherWindow();
+        // The list in the window's own memory is a day old now; the one it took was fetched a minute later
+        vi.setSystemTime(NOW + DAY);
+        expect(await other.fetchProblemList()).toEqual(newer);
+        // The first window's fetch and the refresh, two pages each: the second window's own first list came from the store
+        expect(transport).toHaveBeenCalledTimes(4);
+
+        vi.setSystemTime(NOW + DAY + 60_000);
+        expect(await other.fetchProblemList()).toHaveLength(151);
+        // Two pages more: the list was fetched again
+        expect(transport).toHaveBeenCalledTimes(6);
+      });
+
+      /** A crawler with a store, holding in its memory a list fetched a minute ago; the clock is at NOW, and the store holds that list. */
+      async function crawlerWithOlderMemory() {
+        const { store, values, update } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store });
+        vi.setSystemTime(NOW - 60_000);
+        const mine = await crawler.fetchProblemList();
+        vi.setSystemTime(NOW);
+        return { values, update, transport, crawler, mine };
+      }
+
+      // Stated first, so that the rows below are green for their own reason: in their setup a list fetched later is taken
+      it('a list in the store fetched after the one in memory is taken, with LeetCode asked for nothing', async () => {
+        const { values, transport, crawler } = await crawlerWithOlderMemory();
+        values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+
+        expect(await crawler.fetchProblemList()).toEqual([entry]);
+        expect(crawler.keptProblemList()).toEqual([entry]);
+        expect(transport).toHaveBeenCalledTimes(2);
+      });
+
+      // The store's list for being the later one, never for being the store's
+      it.each([
+        ['fetched before the list in memory', { fetchedAt: NOW - 2 * 60_000, problems: [entry] }],
+        ['fetched at the same time', { fetchedAt: NOW - 60_000, problems: [entry] }],
+        ['dated in the future', { fetchedAt: NOW + 60_000, problems: [entry] }],
+        ['of another shape, though fetched after it', { fetchedAt: NOW, problems: { 0: entry } }],
+      ])('a list in the store %s leaves the list in memory as it is, and the store as it was', async (_, stored) => {
+        const { values, update, transport, crawler, mine } = await crawlerWithOlderMemory();
+        // Another list than the crawler's, which a caller could tell from it: one problem alone
+        values.set(KEY, stored);
+
+        expect(await crawler.fetchProblemList()).toEqual(mine);
+        expect(crawler.keptProblemList()).toEqual(mine);
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(values.get(KEY)).toEqual(stored);
+        expect(update).toHaveBeenCalledTimes(1);
       });
     });
   });

@@ -112,7 +112,10 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         on, a problem whose starter is Python's (Python3, Pandas: `isPython`, as `uncommentClassDefinitions` is) has its
                         `codeSnippet` made runnable by `runnableStarter`, a function of this module over `runnableCode`,
                         `sampleCalls` and `exampleInputs` of `src/text/runnable.ts` (P1-5c); fetchProblemList
-                        asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
+                        asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c)
+                        — the store is asked at every call, by `fetchProblemList` and `keptProblemList` alike, and its list is taken, and kept in memory, when it was
+                        fetched later than the one in memory: another window's refresh, each window having a crawler of its own (P2-57; whether one window
+                        sees what another stored was not run — two windows are beyond the suite, which opens one; README says so) —; a search by number takes it (P0-10d)
                         — and so does every other search since P0-10e, through `searchProblemList`: no search asks LeetCode for itself or keeps results, and the 5-minute cache holds fetched problems alone
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
                         `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —

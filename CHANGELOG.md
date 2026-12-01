@@ -112,8 +112,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   does nothing. No file needs to be open, and nothing is inserted into an editor.
 - **Command `LeetCode: Refresh Problem List`**: downloads LeetCode's problem list again, whatever the list kept for 24 hours
   says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
-  found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
-  was. No file needs to be open.
+  found. Every window is to search over the refreshed list from its next search on: another window takes it from VS Code's
+  storage, which keeps it, because its own copy is the older — not measured with two windows (see README). When LeetCode
+  does not deliver it, the command reports the cause and the list the extension had is left as it was. No file needs to be
+  open.
 - **A difficulty filter in the search**: start what you type in the list of `LeetCode: Fetch Problem` and
   `LeetCode: New Problem File` with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone —
   alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
