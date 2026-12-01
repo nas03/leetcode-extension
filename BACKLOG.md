@@ -4418,7 +4418,7 @@ difficulties they were starred with until the next search or refresh downloads t
 and draws its rows again once it has landed (a spec on each side of the landing) —; built with a spec if so.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the rows stay as starred until the next search or refresh downloads the list. A problem's title and difficulty almost never change, and the view stays instant, as P2-122 decided. Closed with no code.
 
-### [ ] P2-295 · The prefix typed away: the rows of the search before are unmarked at once, for VS Code's filter to narrow `S`
+### [x] P2-295 · The prefix typed away: the rows of the search before are unmarked at once, for VS Code's filter to narrow `S`
 **Why:** Found in the review of P2-86. With the prefix kept ("m: two" to "m: two zzz") the rows of the search before stay listed until the
 next search answers (P2-86's decision). With the prefix typed away ("m: two" to "two") they need not be marked any more: the text left is an
 ordinary query, and VS Code's own filter would narrow the rows at once — those whose line matches stay, the others go — as it does for a
@@ -4429,6 +4429,26 @@ showProblems(shown.problems, false);` — the star's redraw reads `shown.alwaysS
 typed, `activeItems` read before the second search answers (the row stays: its line contains "two"), and "tw" typed too. If it is so,
 built with a spec on the test's list (the rows unmarked in the turn of the keystroke; marked still when the prefix stays), and README's
 paragraph of P2-86 and CHANGELOG say so. If VS Code does not narrow them at once, this closes with the reading.
+**Done (this commit, 2026-12-02):** the line in `onDidChangeValue` of `src/pickProblem.ts`, as the Why gives it. Measured on VS Code's own
+QuickPick [executed 2026-12-02, macOS arm64, 1.148.0 by `npm run test:ext` and 1.74.0 by `npm run test:ext:floor`, a spec of the suite
+`LeetCode: Fetch Problem, on VS Code's own QuickPick`]: `m: two` answered with Two Sum II and Keys and Rooms, both listed — "select next"
+moves the focus to the second, the control —; `two` typed, the second search asked and unanswered, the rows unmarked and after 200 ms the
+focus on Two Sum II, "select next" leaving it there — Keys and Rooms hidden —; `tw` typed, the same; Enter fetches Two Sum II. So VS Code
+narrows them before the newer search answers, and the spec is kept. The fake-list spec of P2-86 for the prefix typed away now reads the rows
+unmarked in the turn of the keystroke and while the search is on its way; P2-86's spec of `m: two zzz` holds them marked while the prefix
+stays. Mutants: the line removed — both specs of the prefix typed away red; the condition on the prefix dropped — P2-86's two specs red.
+README's paragraph of P2-86 and the Unreleased CHANGELOG entry of the difficulty filter say so.
+Review: no must-fix; README gained that a prefix typed away to text no row matches leaves the list empty until the new rows are in,
+and Enter there closes it (P2-296's way, decided "as now"). Follow-up: P2-340.
+
+### [ ] P2-340 · No spec holds a star clicked after the prefix was typed away, nor where the focus goes as the rows are unmarked `S`
+**Why:** Found in the review of P2-295. Once the prefix is typed away the rows are drawn again unmarked (`showProblems(shown.problems,
+false)`); a click on a star before the newer search answers redraws them from `shown`, whose `alwaysShow` is then false, so they should
+stay unmarked [read, not run]. And the unmarking sets `items` anew, which may move the focus and the scroll to the first row, where the
+star's redraw keeps both (`keepScrollPosition`, the focused row given back). Neither is held or measured.
+**Done when:** a fake-list spec: `m: two` answered, `two` typed, a star clicked — the rows stay unmarked; and on VS Code's own QuickPick
+on 1.148.0 and 1.74.0, the focus on the second of two matching rows before `m: ` is typed away read after: kept, or moved to the first —
+recorded, and kept by the code if a human decides so.
 
 ### [x] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
 **Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows

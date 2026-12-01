@@ -117,7 +117,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
   either case. Every row shows its problem's difficulty, as before. The rows of such a search stay listed whatever you
   type, as VS Code's own filter would hide them: no line of a problem contains the prefix. They stay until the next search
-  answers, and Enter before that fetches the one that has the focus.
+  answers, and Enter before that fetches the one that has the focus. Typed away, the prefix no longer keeps them: what is left
+  is an ordinary search, and VS Code's filter narrows them at once to those whose line matches it.
 - **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
   LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
   LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem

@@ -163,9 +163,11 @@ search. Every row of a search that starts with `e:`, `m:` or `h:` is an exceptio
 line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
 
 The list searches again once you stop typing. Until the new rows are in, the old ones stay and the list shows that it is busy. So
-after `m: two` was found, typing on to `m: two zzz` — or typing the prefix away — still shows the problems found for `m: two`, and
-Enter fetches the one that has the focus. Only when you delete all you typed does the list change at once: it shows your favourites
-again.
+after `m: two` was found, typing on to `m: two zzz` still shows the problems found for `m: two`, and Enter fetches the one that
+has the focus. Type the prefix away — `two` — and those rows stay too, but no longer whatever you type: VS Code's filter narrows
+them at once to the ones whose line matches, as for any search without the prefix — when none does, the list is empty until the
+new rows are in, and Enter there closes it. Only when you delete all you typed does the list change at once: it shows your
+favourites again.
 
 ### Favourites
 
