@@ -54,10 +54,12 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b).
                         The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
-                        read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188).
+                        read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188) —
+                        read from the source by a unit spec, which fails on an `await` between the two calls (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
-                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188)
+                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188);
+                        the file looked for again on the second attempt is held by a unit spec with `vscode` mocked alone (P2-204)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting
                         `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e)
@@ -275,6 +277,14 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 
 - Unit: vitest 5, `vitest.config.mts` with `include: ['src/test/unit/**/*.test.ts']` (mandatory —
   the default glob also picks up compiled `out/**/*.test.js`).
+- A spec that reads a source parses it as TypeScript: `readme.test.ts` the sources, for the messages they raise (INFRA-8);
+  `fetchAndInsert.source.test.ts` `src/fetchAndInsert.ts`, for what the seam awaits between its step and its edit, which a run of the
+  suite does not show (P2-189). Such a reading refuses a source it cannot read — a call it looks for, found no times or twice, or the two
+  calls no longer in one function — instead of answering "nothing found", which would be green; refused, it says which. Then the call is
+  renamed in the spec with the seam, or the edit is kept where the step is — or the reading and its table are changed with the code.
+  `ts.createSourceFile(file, text, ts.ScriptTarget.Latest)` sets no parent pointer in TypeScript 5.9.3 unless its fourth argument is
+  `true` [executed 2026-12-01: an `await` and its operand without one when the argument is left out or `false`, with one when `true`],
+  which a walk up from a node needs.
 - Extension: mocha 10 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
   listed in `src/test/suite/index.ts`). `runTests` must
   pass a short `--user-data-dir` under `os.tmpdir()` (macOS 103-char socket limit). First run
@@ -384,7 +394,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   macrotask's hop before the read (`setImmediate`), as they were then: refused every time.
   Of a wait put between the step and the edit they saw 25 ms — applied every time, the two specs red — and not one macrotask's hop
   [both versions] — refused every time and green. [executed 2026-12-01, 1.148.0, one run, with the specs of P2-188] The same 25 ms there
-  turns three red now: the two of a second refusal, and the one of the cursor, whose text then went by the cursor as it was.
+  turns three red now: the two of a second refusal, and the one of the cursor, whose text then went by the cursor as it was. [executed
+  2026-12-01, 1.148.0, one extension run under a mutant] One macrotask's hop there left the whole suite green — 235 passing and 4 pending, as
+  on the clean tree. No run has shown a hop. So since P2-189 a unit spec parses `src/fetchAndInsert.ts` and fails on an `await` between the
+  step's call and the edit's, the step awaited included (`src/test/unit/fetchAndInsert.source.test.ts`; a reading of no call is not green
+  either; a `for await` there is not seen yet, BACKLOG P2-205).
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
@@ -394,6 +408,20 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   document's start too, and as it was on 1.74.0 [executed 2026-11-30; `src/test/suite/fetchAndInsert.test.ts`, its spec of a closed
   editor at `cursor`]. Since P0-9c the pick command opens no list without
   an editor: both suites of `src/test/suite/pickProblem.test.ts` show an untitled document before each spec.
+- A file switched away from in the turn of the seam's edit does not have that edit refused [executed 2026-12-01, VS Code 1.74.0 and
+  1.148.0; a throwaway spec of the suite since removed: four scenarios, 200 runs of each on each version]: from `deps.beforeEdit`,
+  `showTextDocument(other)` started and not waited for, before the first attempt alone — the first edit was applied in 400 of 400 on each
+  version, and the other file was shown 2.7 to 51 ms after the step on 1.148.0, after the seam was done, and 3.3 to 29 ms after it on
+  1.74.0, before it was done. With a competing edit from the step too — the first edit is then refused, as the specs of P2-188 have it —
+  the two versions part. On 1.74.0 the switch lands within the round trip of that refusal: at the step before the second attempt the
+  editor is no longer visible (400 of 400), the seam shows the file again in front of its group and the problem goes in. On 1.148.0 the
+  second attempt begins before the switch lands (400 of 400): its edit goes to the editor still called visible and is refused as the first
+  was, the message is shown, and the other file stays in front. So no spec of the suite holds the seam to looking for the file again on
+  its second attempt (`editorShowing`, in the loop), for a spec cannot rest on which version's outcome comes: a unit spec with `vscode`
+  mocked holds it (`src/test/unit/fetchAndInsert.test.ts`, P2-204), its fake resolving an edit `false` whose document changed since it
+  was read, and rejecting one by an editor not among the visible editors. Seen on
+  1.74.0 alone, not read: with no competing edit the promise of that `showTextDocument` had not settled 2 s after its editor was shown
+  (400 of 400); with one it settled within 50 ms of the step (397 of 400; BACKLOG P2-206). Not measured: CI's runner.
 - The focus is not `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: `showTextDocument(document, { viewColumn, preserveFocus: true })`
   leaves the focus where it is — a key typed keeps going into the file of another group —, and `activeTextEditor` stays that file; shown over
   the file of its own group that had the focus, no editor has it afterwards: a key typed goes into no file, while `activeTextEditor` names
@@ -494,7 +522,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   Works" is read box by box (INFRA-42): its four titles in order — `User Input`, `Problem List`, `LeetCode API`, `Format &
   Insert` — and, under each box, the text that starts in its width, in one column and cut from the next box's by more than one
   space; so a box retitled, reordered or moved out from under its text is red until the spec is changed with it. A unit spec imports
-  `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own.
+  `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own. Another
+  mocks `vscode` for `fetchAndInsert` (`src/test/unit/fetchAndInsert.test.ts`, P2-204), so that a state the suite can reach by timing
+  alone — a file switched away from between the seam's two attempts — is the spec's to set (Gotchas).
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

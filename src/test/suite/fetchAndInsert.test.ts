@@ -128,8 +128,9 @@ interface TypedMeanwhile {
  * read, the two specs went red while they started the edit from the progress report, as they did up to P2-181, and stayed green once they
  * started it here. A hop is not seen: one macrotask's hop put between this step and the edit [1.74.0 and 1.148.0] left the edit refused
  * every time and the specs green, where 25 ms there [1.148.0] had it applied every time and the two specs red — both, as P2-181 had
- * them; three of the five since P2-188 (CLAUDE.md, Gotchas) — so that nothing awaits
- * there is read from the seam, and no spec holds it (P2-189) (BACKLOG P2-181).
+ * them; three of the five since P2-188 (CLAUDE.md, Gotchas) — and with the specs of P2-188 one macrotask's hop put there left the whole
+ * suite green too [executed 2026-12-01, 1.148.0, one run: 235 passing and 4 pending, as on the clean tree]. So the suite does not hold
+ * the seam to it: a unit spec reads it from the source (`src/test/unit/fetchAndInsert.source.test.ts`, BACKLOG P2-189) (BACKLOG P2-181).
  *
  * Since BACKLOG P2-188 the seam makes two attempts, and the step runs before each. Started once (`beforeAttempts` 1), the competing edit
  * has the seam's first refused, and the problem goes in on the second attempt: at the step before that attempt, the document as the

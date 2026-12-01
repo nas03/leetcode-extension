@@ -3776,6 +3776,31 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read `S`
+**Why:** Seen by the probe of P2-204 on VS Code 1.74.0, and on 1.148.0 not. In the last form of the probe the promise of a
+`showTextDocument(other)` started from the seam's step, with no competing edit, had not settled 2 s after its editor was shown (400 of
+400); with a competing edit it settled within 50 ms of the step (397 of 400). In an earlier form, which left that promise alone, the
+other file was not shown within 2 s after the seam was done, in two runs of that form — their scenario and iteration not named —, and in
+none of the 800 runs of the last form, which attaches handlers to the promise. Whether the handlers make the difference, and what keeps
+the promise unsettled, were not looked for; nor whether it is the same doing as P2-201's — a late telling of a close after a
+`showTextDocument`.
+**Done when:** a throwaway spec on 1.74.0 and 1.148.0 separates the readings — the editor shown, the promise settled, the extension host
+told — with VS Code's events stamped, once with the promise left alone and once with handlers on it, and says what the difference is, if
+there is one; the fact replaces the guess in CLAUDE.md's Gotcha and in P2-204's record; and whether a spec of the suite can meet it is
+stated, with its run.
+**Notes:** free to take. The probe's scenarios are in P2-204's record; its code was not kept. A show that does not land fails a suite spec
+that waits for a file to be shown (`until`), as two runs of that earlier form failed.
+
+### [ ] P2-205 · A `for await` put between the step and the edit waits, and the spec that reads the source does not see it `S`
+**Why:** From the review of P2-189, read there and not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) collects `await` expressions
+alone, and a `for await (… of …)` statement carries its `await` as a modifier of the statement, not as an expression of its own: put between
+`deps.beforeEdit?.()` and `target.edit(…)`, it waits for its iterator's first answer before the edit, and the reading answers that nothing is
+awaited. By the reviewer's reading the one place an async function yields with no `await` expression there: `await using` gives its object up at the
+end of the block, after the edit. Implausible in this seam — nothing there iterates —, and not closed in P2-189, which keeps to what was reviewed.
+**Done when:** a `for await` put between the two calls is counted by the reading — by its `await` modifier, where an expression's is —, a row of
+the spec's table says so, and a mutant of the reading that leaves it out turns that row red.
+**Notes:** free. `awaitsEvaluatedIn` and the shape of what it collects (an `await` expression has an operand; a `for await` statement is its own).
+
 ### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter — needs human `S`
 **Why:** From the review of P2-188, read there and not run. The second attempt applies the same rules to the document as it is then. In a file that
 holds the problem's comments and the user's solution, a keystroke that lands on a line above the docstring — Enter at the start of the first
@@ -3790,7 +3815,7 @@ not write where the first would have replaced — and a suite spec states it (`t
 **Notes:** needs human. Not built: the two other ways. For the second, `problemComments` takes lines alone; the block's line would be the first
 attempt's, and whether the block is still the same lines is to be checked by its number line.
 
-### [ ] P2-204 · Nothing holds the seam to looking for the file again on its second attempt: a file switched away from between the two is shown again by the code, and no spec says so `S`
+### [x] P2-204 · Nothing holds the seam to looking for the file again on its second attempt: a file switched away from between the two is shown again by the code, and no spec says so `S`
 **Why:** From the review of P2-188. Since it the second attempt of the seam (`src/fetchAndInsert.ts`) runs `editorShowing` again: a file switched
 away from in the window of the first refusal — the round trip of the refused edit, about a millisecond — is shown again and takes the problem,
 as the rule of P2-41 says of a file still open; one closed then is reported. Without that call the second edit would be refused and the message
@@ -3802,6 +3827,32 @@ no timing — whether VS Code refuses the seam's edit when the file is switched 
 was measured, and CLAUDE.md's Gotchas says the step is held by no spec.
 **Notes:** free to take. To measure first, in a throwaway spec on both versions: `beforeEdit` starting `showTextDocument(other)` and not waiting
 — whether the seam's edit resolves `false` or is applied, and how often each.
+**Done:** this commit — measured, and held by a unit spec with `vscode` mocked: the suite's spec this item asked for cannot rest on no
+timing. [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; a throwaway spec of the suite since removed, four scenarios of 200 runs on each
+version] From `beforeEdit` — `showTextDocument(other)` started and not waited for, before the first attempt alone — the switch does not
+refuse the seam's edit: the first edit was applied in 400 of 400 on each version (the other file untitled and shown for the first time;
+a tab of the group already), and it was shown 2.7 to 51 ms after the step on 1.148.0, after the seam was done, and 3.3 to 29 ms after it
+on 1.74.0, before it was done. With a competing edit from the step too — the first refusal of P2-188 — the versions part. On 1.74.0 the
+switch lands within the round trip of that refusal: at the step before the second attempt the editor is hidden (400 of 400), the seam
+shows the file again in front of its group and the problem goes in — what this item describes, until now read from the code. On 1.148.0
+the second attempt begins before the switch lands (400 of 400): its edit goes to the editor still called visible and is refused as the
+first was, the message is shown and the other file stays in front — where a seam that ran `editorShowing` once, before the loop, does
+the same. So the loop's decision, against the letter of the Done when's second branch ("held by no spec"): the step is held where VS
+Code's state is the spec's to set. `src/test/unit/fetchAndInsert.test.ts`, new: `vscode` mocked for `fetchAndInsert`, its fake document
+and editor holding to VS Code's two rules for an edit (CLAUDE.md, Gotchas), and a file switched away from from the step landing as the
+first edit's answer comes back — 1.74.0's order. Two specs: the file switched away from and something typed from the step — shown in
+front of its group once more, it takes the problem through the editor shown again, and the editor the command read takes nothing; and the
+control — something typed and the file in front: nothing is shown again, and the problem goes in through the editor the command read.
+[executed 2026-12-01] Red by a seam that runs `editorShowing` once before the loop (the first spec alone: nothing shown again) and by one
+that makes one attempt (both); green as committed. Not built, and no item filed — the path is the first attempt's, which the suite's specs
+of a closed editor pin there: a spec of a file closed between the two attempts. Seen on 1.74.0, not read (P2-206): with no competing
+edit the promise of that `showTextDocument` had not settled 2 s after its editor was shown (400 of 400), with one it settled within 50 ms
+of the step (397 of 400); and in an earlier form of the probe, which left that promise alone, the other file was not shown within 2 s in
+two runs of it, their scenario not named — in none of the 800 runs of the last form. Not measured: CI's runner; the other file a file on
+disk. The seam is not changed. CLAUDE.md (Layout, Testing, Gotchas). No CHANGELOG entry: nothing a user sees changed. 354 raw lines over
+3 files by `git diff --numstat` (42 and 1, 19 and 2, the spec's 290). Review: APPROVE, no must-fix, two should-fix (both taken: a comment
+names what the spec leaves to P2-192, the count is spelled out); two follow-ups, both in this record — the deviation from the letter of
+the Done when, and a spec of a file closed between the two attempts, not built.
 
 ### [ ] P2-201 · A new untitled document takes the name of one just closed, and that one's closing, told late, closes it `M`
 **Why:** Found closing P2-187, measured there. VS Code names a new untitled document as the one just closed — `Untitled-1` again in 3999 of
@@ -4037,7 +4088,7 @@ failing in either; `npx vsce ls` the six files. README (Quick Start 6, Troublesh
 the message comes when the file changed at that moment), CLAUDE.md (Layout, Data flow, Gotchas). 305 raw lines over 6 files: 103 in
 `src/fetchAndInsert.ts`, about 25 of them the same lines two spaces further in, and 106 in the suite.
 
-### [ ] P2-189 · Nothing holds the seam to awaiting nothing between `beforeEdit` and its edit: a spec that reads the source `S`
+### [x] P2-189 · Nothing holds the seam to awaiting nothing between `beforeEdit` and its edit: a spec that reads the source `S`
 **Why:** From the review of P2-181, measured after it. Its two specs rest on no timing only while nothing awaits between the step and the edit: a
 wait put there is seen by them only once it is as long as VS Code's answer's way back (25 ms: the two specs red every time; one macrotask's hop, on
 1.74.0 and 1.148.0: green every time, the edit refused), so a hop put there later brings back a margin that no run shows — the hop against the
@@ -4047,6 +4098,32 @@ fails on an `await` between the call of `deps.beforeEdit` and the call of `targe
 **Notes:** since P2-188 the step and the edit are the body of a `for` loop of two attempts (`src/fetchAndInsert.ts`): the spec's reading descends
 into the loop, and the `await` that wraps `target.edit(...).then(...)` is none put between the two. With the specs of P2-188 a wait of 25 ms put
 there turns three red; one macrotask's hop put there was not measured with them (CLAUDE.md, Gotchas).
+**Done:** this commit — "between" is read as the two calls are evaluated, the loop's reading. `src/test/unit/fetchAndInsert.source.test.ts` parses
+`src/fetchAndInsert.ts` with the TypeScript compiler, as `readme.test.ts` does the sources, and fails on an `await` between the call of
+`deps.beforeEdit` and the call of `target.edit`: after the step was called and before the edit was. So the step awaited counts (`await
+deps.beforeEdit?.()` — the seam drops its result, and the edit follows in its turn), and so does an `await` among the edit's arguments, which is
+evaluated before the edit is called. Not between: the `await` the edit's call is wrapped in (the Notes' case); one that runs in a function of
+its own — the edit's callback, a function declared between —; one evaluated before the step was called, before it or among its arguments; and one
+after the edit. The reading descends into the loop. A source the reading cannot make is refused in a message and never read as "nothing
+awaited": one call of each, in one function, the step first — a reading of none would be green and say nothing. The reading is pinned on seams in
+little with the shape of the seam's loop, 16 rows (four of what it counts, seven of what it leaves, five of the sources it refuses), and read once
+on the file. [executed 2026-12-01] Mutants of the seam, the spec's test on the file red each and the others green: one macrotask's hop put there
+(`await new Promise<void>((resolve) => setImmediate(resolve))`, line 207 named); the step awaited (205); the step's call renamed ("calls
+deps.beforeEdit 0 times: this reading is of one call"). [1.148.0, one extension run under the first] The suite green there, 235 passing and 4
+pending, as on the clean tree — what the Notes left unmeasured: that run did not show the hop; the unit spec does. Mutants of the reading, one unit run
+each, red by the rows that pin the clause changed and by no other: without the exclusion of the edit's own await, 12 (all but the five
+refusals); without counting the step awaited, 1; the window ending at the edit's start and not its end, 1 (an argument of the edit); the walk
+descending into functions of their own, 2; the window starting at the step's start and not its end, 1 (an argument of the step); every function
+read as the file's flow, 5 (the four rows that count an await, and the refusal of two functions); without the order, 1; without the count of the
+step's calls, 2; without the count of the edit's, 1 (by a `TypeError`, where the count says why). Three rows were red when first run, their
+fixtures wrong: an `await` expression's text carries no semicolon. [executed 2026-12-01, a throwaway since removed] `ts.createSourceFile(file,
+text, ts.ScriptTarget.Latest)` sets no parent pointer unless its fourth argument is `true` (CLAUDE.md, Testing). Gate: `npm run check` 1769 unit
+tests; `npm run test:ext` 235 passing and 4 pending before the review's fixes, 236 passing and 3 pending on the tree as committed, none failing in
+either; `npx vsce ls` the six files. The floor was not run: the suite's change is a comment. No
+CHANGELOG entry: nothing a user sees changed. CLAUDE.md (Layout, Testing, Gotchas), and the JSDoc of `typedMeanwhile`
+(`src/test/suite/fetchAndInsert.test.ts`), which said that no spec holds it. From the review, read there and not run: a `for await` put between the
+two calls waits for its iterator and is not seen (P2-205, filed). Sized `S` when filed; the spec's 16 rows are most of its lines. 291 raw
+lines over 4 files.
 
 ### [ ] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
 **Why:** Found building P2-185, measured after it. Its decision has the file shown again take the focus when it is shown over the file of its
