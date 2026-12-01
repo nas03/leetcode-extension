@@ -3316,6 +3316,7 @@ Size: raw ≈ 560 — code 220 (`src/debugExamples.ts`, `src/text/debugConfigura
 and this file. Past the ~400 of rule 8, as P1-11e was: the specs drive each refusal and the folder's life, which the Done when asks for.
 
 ### [x] P1-12b · The command `LeetCode: Debug Examples` and the docs `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** Debug Examples stopped at a breakpoint in the solution, the Debug Console showed the `PASS`/`FAIL` lines, and Restart ran the examples again.
 **Why:** Last slice: the command in the Command Palette, its chord, and what the README and the CHANGELOG say of it.
 **Done when:**
 - `package.json` contributes `leetcode.debugExamples` (`"title": "Debug Examples", "category": "LeetCode"`) with one chord under `alt+cmd+j` / `ctrl+alt+j`,
@@ -3847,7 +3848,8 @@ key, one pins the statement in `activate`, and a suite spec finds `setKeysForSyn
 difficulty it changed stays as it was until unstarred and starred again.
 **Done when:** the view takes the title and difficulty from the kept problem list when it holds the slug, with a suite spec.
 
-### [ ] P2-123 · The star seen by a human in VS Code's own QuickPick — needs human `S`
+### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
 **Why:** Found in the review of P1-6. The suite clicks the star of a list of its own: no API clicks a row's button in VS Code's
 QuickPick. That the button shows at the right of every row, that a click keeps the list open with the focus where it was, and
 that `star-full`/`star-empty` render, on 1.74.0 and on the newest VS Code, was not seen.
@@ -3904,7 +3906,8 @@ deadline aborts it; a spec shows the signal aborted at the deadline and not befo
 once (it was one). Since P2-98 a list download stopped by its 2-minute cap or by Cancel stops waiting for its request, which goes on
 in the same way, and the request's own deadline timer stays set until it fires.
 
-### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
+### [x] P2-93 · The status-bar item, seen by a human: shown and hideable `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** the `LeetCode` item is at the left of the status bar after start-up with no command run; a click opens the problem list, its tooltip is `LeetCode: Fetch Problem`; the status bar's context menu lists `LeetCode` and unticking it hides the item — as README says.
 **Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip
 and command from the object `activate` kept, and a mutation that drops `item.show()` is caught by no spec. README says the item
 sits at the left of the status bar and that a right-click on the status bar hides it (the item is named `LeetCode` for that menu) —
@@ -3928,7 +3931,8 @@ writes a comment of their own right under the description, a re-fetch counts tha
 **Done when:** the block of a line comment ends where the description the extension wrote ends (e.g. at its own last line as `formatProblemComments`
 would write it, or at the blank line), and a spec shows a comment line of the user's right under it kept through a re-fetch.
 
-### [ ] P2-89 · No one has seen a problem go in at the cursor in a real VS Code — needs human `S`
+### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.
 **Why:** Found while building P1-4a. With `leetcode.insertPosition` set to `cursor`, where the problem goes was measured through the extension host on
 real documents (`src/test/suite/fetchAndInsert.test.ts`): above the cursor's line, below it, on a new line below a last line. What a user then sees —
 the text appearing a line above or below the blinking cursor, a selection kept, two cursors listed — and where the view ends, the extension host
@@ -3946,7 +3950,8 @@ there must move up to the description afterwards. [read, not executed: no spec r
 **Done when:** decided — the cursor goes to the line after the problem, to the problem's first line, or stays —, a suite spec in
 `src/test/suite/fetchAndInsert.test.ts` reads `editor.selection` after the insert and states it for `top` and for `cursor`, and README says so if it moves.
 
-### [ ] P2-84 · No one has seen the list with a difficulty prefix typed, nor the new placeholder, in a real VS Code — needs human `S`
+### [x] P2-84 · No one has seen the list with a difficulty prefix typed, nor the new placeholder, in a real VS Code `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `m:` typed the rows are Medium problems, `Difficulty: Medium` beside each; the placeholder was not cut in a narrow window, so it stays as it is.
 **Why:** Found while building P1-3. That the rows of a search typed with `m:` are listed on VS Code's own QuickPick was measured through the
 extension host, by walking the list (`listedLabels` in `src/test/suite/pickProblem.test.ts`), not by looking at it. What a row looks like
 then — `Difficulty: Medium` beside it while "m:" stands in the box, and no character of any row highlighted as a match, as no line
@@ -5835,6 +5840,7 @@ says, beside the design problems, that these cannot be run.
 README's sentence alone.
 
 ### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes — needs human `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** part (2) on Two Sum — a correct solution: `PASS` per example and `3/3` in the Output channel "LeetCode: Run Examples"; a broken one: a `FAIL` line with what came back and what was expected. Left: Run Examples on a linked-list, a tree and a design problem, and part (3), Python reading the texts of the specs of P1-11a to P1-11d.
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** part (1) only — `fetchExamples`'s own query, HTTP 200, byte for byte in `src/test/unit/responses/live-examples-*.json`: `two-sum` (`exampleTestcases` `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`, one argument per line; `metaData` `name`/`params[{name,type}]`/`return{type,size}`/`manual`), `add-two-numbers` (`ListNode` params, `dealloc`), `binary-tree-maximum-path-sum` (`TreeNode`, a `null` inside the list), `lru-cache` (design: two lines — the calls and their argument lists; `metaData` with `classname`, `constructor`, `methods`, `systemdesign`), `meeting-rooms` (Premium: `content`, `exampleTestcases` and `metaData` all `null`). `metaData` is a JSON string whose line endings are CRLF in two of the four (`add-two-numbers`, `binary-tree-maximum-path-sum`) and LF in the others. Parts (2) and (3) — a real Run Examples and a Python reading the texts — are left for a human.
 **Why:** P1-11a to P1-11f. The runner of `LeetCode: Run Examples` is built on two fields that no capture under `src/test/unit/responses/` holds (`git grep` for either name,
 2026-11-30: none), and on Python that the loop cannot run (CLAUDE.md, rule 9). So the arguments the specs of P1-11a read are LeetCode's as remembered, and the texts its specs
@@ -5910,6 +5916,7 @@ with a plain `Error`, not a `LeetCodeError`, and a list with a hole passes `ever
 contract and CLAUDE.md's convention says so.
 
 ### [ ] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands — needs human `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** in a fetched problem's file, `Open Problem in Browser` opened the LeetCode page and `Copy Problem Link` put the URL on the clipboard and said so. Left: 1.74.0, the runs with no file open and with neither source, and what `openExternal` resolves `false` for.
 **Why:** Review of P1-10d. The suite of `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/test/suite/problemLink.test.ts`) replaces
 `vscode.env.openExternal` and `vscode.env.clipboard.writeText` with recorders: the real ones would open a page in the browser of the machine that runs the suite and
 write its clipboard. So the two defaults of `src/problemLink.ts` are read from the typings of 1.74.0 alone, and no run shows when `openExternal` resolves `false` for
