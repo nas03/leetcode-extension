@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LeetCodeError } from '../../leetcodeApi';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
 import { createProblemFile, ProblemFileDeps, solutionFileName, solutionFolder, solutionFolderOfSetting } from '../../problemFile';
-import { LANGUAGES, languageBySlug } from '../../text/languages';
+import { fileEnding, LANGUAGES, languageBySlug } from '../../text/languages';
 
 // BACKLOG P1-9, "LeetCode: New Problem File". P1-9a: how such a file is named and where it goes (`solutionFileName`,
 // `solutionFolder`); P1-9d: the value VS Code holds for the setting, turned into that folder
@@ -10,6 +10,8 @@ import { LANGUAGES, languageBySlug } from '../../text/languages';
 // every call — nothing here touches a disk or reaches LeetCode. The command's function (P1-9d) binds the folder, the file
 // system (`src/problemFileDisk.ts`, P1-9c), the editor and the messages to it.
 // BACKLOG P1-1f: the file is named by the extension of the language the problem is written in too, and the seam is told it.
+// BACKLOG P2-80: a language that shares its extension with another says LeetCode's slug of itself before it in the name (`fileEnding`,
+// src/text/languages.ts), so that no two languages name one file; the seam is told what ends the name, no more.
 
 describe('solutionFileName', () => {
   it("names a file after LeetCode's number of the problem and its own slug", () => {
@@ -21,11 +23,13 @@ describe('solutionFileName', () => {
   });
 
   // BACKLOG P1-1f. [the language, the file it names for Two Sum], one row per language of the table (src/text/languages.ts), the
-  // names written out. Languages that share an extension share a file — Python3 and Pandas, the four SQL dialects —: what
-  // `createProblemFile` does with that is the suite's (src/test/suite/newFile.test.ts)
+  // names written out. Since BACKLOG P2-80 a language that shares its extension with another and is not the first of them — Pandas,
+  // MS SQL Server, PostgreSQL, Oracle — says LeetCode's slug of itself before the extension (`fileEnding`), so that no two languages
+  // name one file: what the command does with a file of the same problem in another language is the suite's
+  // (src/test/suite/newFile.test.ts)
   const ofLanguages: [string, string][] = [
     ['python3', '1-two-sum.py'],
-    ['pythondata', '1-two-sum.py'],
+    ['pythondata', '1-two-sum.pythondata.py'],
     ['java', '1-two-sum.java'],
     ['cpp', '1-two-sum.cpp'],
     ['c', '1-two-sum.c'],
@@ -40,15 +44,21 @@ describe('solutionFileName', () => {
     ['ruby', '1-two-sum.rb'],
     ['bash', '1-two-sum.sh'],
     ['mysql', '1-two-sum.sql'],
-    ['mssql', '1-two-sum.sql'],
-    ['postgresql', '1-two-sum.sql'],
-    ['oraclesql', '1-two-sum.sql'],
+    ['mssql', '1-two-sum.mssql.sql'],
+    ['postgresql', '1-two-sum.postgresql.sql'],
+    ['oraclesql', '1-two-sum.oraclesql.sql'],
   ];
 
-  it.each(ofLanguages)('names the file of a problem written in %s with the extension of that language', (slug, file) => {
-    const extension = languageBySlug(slug)?.fileExtension;
-    expect(extension, `the row of ${slug}`).toBeDefined();
-    expect(solutionFileName(1, 'two-sum', extension ?? '')).toBe(file);
+  it.each(ofLanguages)('names the file of a problem written in %s as the file of that language alone', (slug, file) => {
+    const language = languageBySlug(slug);
+    expect(language, `the row of ${slug}`).toBeDefined();
+    expect(solutionFileName(1, 'two-sum', language ? fileEnding(language) : '')).toBe(file);
+  });
+
+  it('ends the name with what it is given, as it is: a language told apart before the extension included', () => {
+    // Not checked, by the decision of BACKLOG P2-80: the ending comes from the table through `fileEnding`, whose every value the
+    // table above names
+    expect(solutionFileName(175, 'combine-two-tables', 'postgresql.sql')).toBe('175-combine-two-tables.postgresql.sql');
   });
 
   it('names the file of every language of the table: one added there without a row above has none here', () => {
@@ -223,8 +233,8 @@ function fakeDeps(calls: Call[], shown: Shown, fake: Fake = {}): { deps: Problem
     files,
     deps: {
       folder: () => fake.noFolder ? undefined : folder,
-      // Python's (`name` above): the specs of another extension say so
-      fileExtension: 'py',
+      // Python's (`name` above): the specs of another ending say so
+      fileEnding: 'py',
       whatIsAt: async (path) => {
         calls.push(`exists ${path}`);
         if (fake.exists !== undefined) {
@@ -307,22 +317,57 @@ describe('createProblemFile', () => {
     expect(shown.errors).toEqual([]);
   });
 
-  // BACKLOG P1-1f. The file's extension is `deps.fileExtension`: that of the language the command chose, which the seam does not
+  // BACKLOG P1-1f. What ends the file's name is `deps.fileEnding`: that of the language the command chose, which the seam does not
   // know. So a problem made in another language gets a file of its own beside the Python one, and that one is left as it is. The
-  // answer is the fake's — a Python problem whatever extension the deps name —: what a file looks like in another language is the
+  // answer is the fake's — a Python problem whatever ending the deps name —: what a file looks like in another language is the
   // suite's (src/test/suite/newFile.test.ts)
-  it('names the file by the extension the deps give, and leaves a file of the same problem in another language as it is', async () => {
+  it('names the file by the ending the deps give, and leaves a file of the same problem in another language as it is', async () => {
     const calls: Call[] = [];
     const shown = nothingShown();
     const javaFile = `${folder}/118-pascals-triangle.java`;
     const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, solution]]) });
 
-    await createProblemFile(pick, { ...deps, fileExtension: 'java' });
+    await createProblemFile(pick, { ...deps, fileEnding: 'java' });
 
     expect(calls).toEqual([`exists ${javaFile}`, 'fetch', `write ${javaFile}`, `open ${javaFile}`]);
     expect(files.get(javaFile)).toBe(content);
     expect(files.get(file)).toBe(solution);
     expect(shown.information).toEqual(["Created 118-pascals-triangle.java with Pascal's Triangle (Easy)."]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  // BACKLOG P2-80. A language told apart in the name (`fileEnding`, src/text/languages.ts). Up to P2-80 the languages that share an
+  // extension shared one name, so the Python file here was looked for for Pandas too, and opened for it. Since it each is looked for
+  // by its own name alone: neither is the other's file
+  it('names the file of a language told apart by what the deps give, and does not look for the file of the language that keeps the extension', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const pandasFile = `${folder}/118-pascals-triangle.pythondata.py`;
+    const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, solution]]) });
+
+    await createProblemFile(pick, { ...deps, fileEnding: 'pythondata.py' });
+
+    expect(calls).toEqual([`exists ${pandasFile}`, 'fetch', `write ${pandasFile}`, `open ${pandasFile}`]);
+    expect(files.get(pandasFile)).toBe(content);
+    expect(files.get(file)).toBe(solution);
+    expect(shown.information).toEqual(["Created 118-pascals-triangle.pythondata.py with Pascal's Triangle (Easy)."]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  it('names the file of the language that keeps the extension by it alone, and does not look for a file of a language told apart', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    // MySQL keeps `sql`: its file is the one named by the extension alone, whatever file of another dialect is there
+    const mysqlFile = `${folder}/118-pascals-triangle.sql`;
+    const postgresqlFile = `${folder}/118-pascals-triangle.postgresql.sql`;
+    const { deps, files } = fakeDeps(calls, shown, { files: new Map([[postgresqlFile, solution]]) });
+
+    await createProblemFile(pick, { ...deps, fileEnding: 'sql' });
+
+    expect(calls).toEqual([`exists ${mysqlFile}`, 'fetch', `write ${mysqlFile}`, `open ${mysqlFile}`]);
+    expect(files.get(mysqlFile)).toBe(content);
+    expect(files.get(postgresqlFile)).toBe(solution);
+    expect(shown.information).toEqual(["Created 118-pascals-triangle.sql with Pascal's Triangle (Easy)."]);
     expect(shown.errors).toEqual([]);
   });
 

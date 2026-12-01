@@ -66,10 +66,10 @@ src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: t
 src/statusBar.ts        createFetchStatusBarItem(): the status-bar item `$(code) LeetCode` that runs `leetcode.fetchProblem`; `activate`
                         disposes of it with the extension and keeps it for the suite (`statusBarItem()`); shown from start-up, as the
                         extension activates on `onStartupFinished` (P1-8b, a human's decision)
-src/problemFile.ts      solutionFileName(number, slug, fileExtension) / solutionFolder / solutionFolderOfSetting: the name (by the
-                        language's extension since P1-1f) and the folder of a problem's own file;
+src/problemFile.ts      solutionFileName(number, slug, fileEnding) / solutionFolder / solutionFolderOfSetting: the name (by the
+                        language's extension since P1-1f, by `fileEnding` since P2-80) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
-                        writes it — every effect injected, none defaulted, the file's extension among them (P1-9; run by New Problem File, P1-9f) (pure)
+                        writes it — every effect injected, none defaulted, what ends the file's name among them, told no more of the language than that (P1-9; run by New Problem File, P1-9f) (pure)
 src/problemFileDisk.ts  whatIsAt / writeNewFile / fillEmptyFile: the disk behind three of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there, an empty one is filled by an append that
                         creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33)
@@ -77,7 +77,7 @@ src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem F
                         reported when it names none, before the list opens; then pickProblem, then newProblemFile —;
                         newProblemFile(crawler, problem, deps): what runs on a pick — the language from `problemLanguage(setting, undefined)`:
                         no editor is read, so `auto` is Python3 (P1-1f) —, createProblemFile with the setting's folder, that language's
-                        extension, the disk, the editor, VS Code's progress and messages; list, folder, setting, progress, messages injectable
+                        `fileEnding`, the disk, the editor, VS Code's progress and messages; list, folder, setting, progress, messages injectable
 src/refreshList.ts       refreshProblemList(crawler, deps) and its registration: the "Refresh Problem List"
                         command — the list fetched again, whatever memory and the store hold; the count or the cause shown (P0-10f)
 src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(crawler, deps), and their registrations: the
@@ -119,7 +119,9 @@ src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples se
 src/text/languages.ts    LANGUAGES: the languages a problem can be written in — LeetCode's slug, the languages VS Code gives its
                         files, the extension of its files, its comment syntax —; problemLanguage(setting, editorLanguage): which
                         one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; each row's comment syntax is `formatProblemContent`'s since P1-1b;
-                        `isPython(language)`: Python3's and Pandas' rows alone, whose starter code is Python (P1-1c); `problemLanguage` chooses the language of `LeetCode: Fetch Problem` since P1-1d)
+                        `isPython(language)`: Python3's and Pandas' rows alone, whose starter code is Python (P1-1c); `problemLanguage` chooses the language of `LeetCode: Fetch Problem` since P1-1d;
+                        `fileEnding(language)`: what ends the name of a problem file written in it — the extension, or, for a language that shares one with another and is not
+                        the first of them in the table, LeetCode's slug of the language before it, so that no two languages name one file (P2-80))
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
@@ -218,7 +220,8 @@ for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `whatIsAt` / `writeNewFile` (an empty file: `fillEmptyFile`; a folder at the path: a message, P2-33) → `showTextDocument`;
 the problem comes from the same `fetchProblem` path, in the language the setting `leetcode.language` names — `problemLanguage(setting, undefined)`,
-since P1-1f: the file is named with that language's extension and LeetCode is asked for it; a value naming none is reported before the
+since P1-1f: the file is named with that language's `fileEnding` — its extension, or its slug before that where another language shares the
+extension, since P2-80 — and LeetCode is asked for it; a value naming none is reported before the
 list opens, and by `newProblemFile` when it is given one. The command needs no editor: it reads none (P1-9f), so `auto` is Python3.
 `LeetCode: Refresh Problem List` (`src/refreshList.ts`): `refreshProblemList(crawler, deps)` → the crawler's `refreshProblemList()`,
 which asks LeetCode for the whole list again, whatever memory and the store hold (a fetch on its way is shared), keeps it and

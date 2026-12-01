@@ -193,9 +193,10 @@ written in (`1-two-sum.py`; `1-two-sum.java` when the language is Java) and hold
 picked problem; VS Code then opens it. The language is the one `leetcode.language` names (see [Settings](#settings)); at the
 default, `auto`, it is Python3, because the command reads no file: it needs none to be open, and nothing is inserted into an
 editor. A file that exists already is opened and left as it is, so a solution in it is never overwritten; an empty one is filled
-with the problem, and a folder in the file's place is reported, not opened — and languages that
-share an extension share that file (the four SQL dialects; Python3 and Pandas): to have the problem written again in the other
-language, rename the file or move it away first. The file goes into the folder of `leetcode.workspaceFolder` (see
+with the problem, and a folder in the file's place is reported, not opened. Languages that share an extension get a file
+each: one made in Pandas or in a SQL dialect other than MySQL says which language it is written in before the extension
+(`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and a Python3 or MySQL file keeps the extension alone
+(`1-two-sum.py`, `175-combine-two-tables.sql`). The file goes into the folder of `leetcode.workspaceFolder` (see
 [Settings](#settings)). With no folder (none open in VS Code and the setting not an absolute path) the command says so and
 does nothing; so does a setting that names no language, before the list opens. Its shortcut is `Option+Cmd+J Cmd+N` /
 `Ctrl+Alt+J Ctrl+N`.

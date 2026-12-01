@@ -102,10 +102,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `LeetCode: New Problem File` writes a file of its own and does not read it.
 - **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
   list `LeetCode: Fetch Problem` shows, with the same search. The file is named after the problem and its language (LeetCode's
-  number, its own slug and the extension of the language: `1-two-sum.py`, `1-two-sum.java`) and holds the same description and
+  number, its own slug and the extension of the language: `1-two-sum.py`, `1-two-sum.java`; a language that shares its extension
+  with another says itself before it, `175-combine-two-tables.postgresql.sql` — see "Changed") and holds the same description and
   starter code as an inserted problem, in the language `leetcode.language` names — Python3 at `auto`. A file that
-  exists already is opened and left as it is, never overwritten; languages that share an extension (the four SQL dialects,
-  Python3 and Pandas) share that file. It goes into the folder of the setting
+  exists already is opened and left as it is, never overwritten. It goes into the folder of the setting
   `leetcode.workspaceFolder`; with no folder (none open in VS Code and the setting not absolute) the command reports that and
   does nothing. No file needs to be open, and nothing is inserted into an editor.
 - **Command `LeetCode: Refresh Problem List`**: downloads LeetCode's problem list again, whatever the list kept for 24 hours
@@ -412,6 +412,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **An empty problem file is filled**: `LeetCode: New Problem File` fills an empty file (zero bytes) at the problem's path with the
   problem — "Filled the empty … with …" — instead of opening it empty; a file with content is still opened as it is, never written
   over. A folder with the file's name is no longer opened: the command names it in a message of its own.
+- **A problem file says which language it is in where another language shares its extension**: `LeetCode: New Problem File`
+  names the file of Pandas, MS SQL Server, PostgreSQL and Oracle with LeetCode's slug of the language before the extension
+  (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`); Python3's and MySQL's files keep the extension alone
+  (`1-two-sum.py`, `175-combine-two-tables.sql`), as every language's file did. So a file made in MySQL is no longer the file
+  the command opens for the problem in PostgreSQL, and the other dialect's starter is to be had.
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
   difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
 - When you switch to another file while LeetCode answers `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`, the file you

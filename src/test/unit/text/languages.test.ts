@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sqlProblem from '../responses/combine-two-tables.json';
 import {
-  AUTO, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
+  AUTO, fileEnding, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
 } from '../../../text/languages';
 
 // BACKLOG P1-1a. The languages a problem can be written in — one row of the table for each — and the choice between them: what
@@ -152,6 +152,57 @@ describe('problemLanguage', () => {
 describe('isPython', () => {
   it('is true for Python3 and Pandas alone, the rows whose starter code is Python', () => {
     expect(LANGUAGES.filter(isPython).map(language => language.slug)).toEqual(['python3', 'pythondata']);
+  });
+});
+
+// BACKLOG P2-80. What ends the name of a problem's file in a language. Up to P2-80 a language's file was named by its extension alone, so
+// the languages that share one — Python3 and Pandas, the four SQL dialects — shared a file: one made in MySQL was opened for PostgreSQL
+describe('fileEnding', () => {
+  // [the language, what ends the name of its file]. A language that has its extension to itself, and the first of the languages that
+  // share one, are named by the extension; the others say LeetCode's slug of themselves before it
+  it.each([
+    ['python3', 'py'],
+    ['java', 'java'],
+    ['bash', 'sh'],
+    ['mysql', 'sql'],
+    ['pythondata', 'pythondata.py'],
+    ['mssql', 'mssql.sql'],
+    ['postgresql', 'postgresql.sql'],
+    ['oraclesql', 'oraclesql.sql'],
+  ])('ends the file of %s with %j', (slug, ending) => {
+    const language = languageBySlug(slug);
+    expect(language, `the row of ${slug}`).toBeDefined();
+    expect(language && fileEnding(language)).toBe(ending);
+  });
+
+  it('gives no two languages one file: each that shares an extension with another is told apart by its slug', () => {
+    expect(new Set(LANGUAGES.map(fileEnding)).size).toBe(LANGUAGES.length);
+    // Every language of the table is covered by a row above or by the table of `solutionFileName` (src/test/unit/problemFile.test.ts)
+    expect(LANGUAGES.filter(language => fileEnding(language) !== language.fileExtension).map(language => language.slug)).toEqual(['pythondata', 'mssql', 'postgresql', 'oraclesql']);
+  });
+
+  it('keeps the extension alone only for the language VS Code gives a file of that extension to: under auto that file is never written in another of them', () => {
+    // The first of the languages that share an extension is the one whose `editorLanguages` VS Code names such a file by — `python`
+    // is Python3's and `sql` is MySQL's —, and every other of them is given no document of VS Code's. Were a later one to take such a
+    // document, a file named by the extension alone would be two languages' under `auto` again
+    for (const language of LANGUAGES) {
+      const sharing = LANGUAGES.filter(row => row.fileExtension === language.fileExtension);
+      const byExtensionAlone = fileEnding(language) === language.fileExtension;
+      expect(byExtensionAlone, language.slug).toBe(sharing.length === 1 || (sharing[0] === language && sharing.slice(1).every(row => row.editorLanguages.length === 0)));
+    }
+  });
+
+  it('reads a row by its slug and its extension, not by its place in memory: a copy of one names the same file', () => {
+    expect(fileEnding({ ...PYTHON })).toBe('py');
+    // Pandas as a copy of Python3's row with another slug
+    expect(fileEnding({ ...PYTHON, slug: 'pythondata' })).toBe('pythondata.py');
+  });
+
+  // `solutionFileName` takes what it is given as it is (BACKLOG P2-80's decision): the shape of it is held here, for every row
+  it('is letters or digits, and at most one dot, for every language of the table', () => {
+    for (const language of LANGUAGES) {
+      expect(fileEnding(language), language.slug).toMatch(/^[a-z0-9]+(\.[a-z0-9]+)?$/);
+    }
   });
 });
 

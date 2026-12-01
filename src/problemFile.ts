@@ -1,7 +1,8 @@
 // The file a LeetCode problem gets when it is put into one of its own ("LeetCode: New Problem File", BACKLOG P1-9):
-// how that file is named and where it goes, and the seam that creates or opens it. The name ends in the extension of
-// the language the problem is written in (BACKLOG P1-1f): the command chooses the language and gives the seam the
-// extension, as it gives it the folder. Pure: no `vscode` import and no I/O of its own — everything the seam fetches,
+// how that file is named and where it goes, and the seam that creates or opens it. The name ends in what the language the problem
+// is written in gives (BACKLOG P1-1f, P2-80): its extension, or for a language that shares that with another, its slug before it
+// (`fileEnding`, src/text/languages.ts). The command chooses the language and gives the seam that ending, as it gives it the folder.
+// Pure: no `vscode` import and no I/O of its own — everything the seam fetches,
 // writes, opens or shows is injected, so a test drives it with fakes.
 // `LeetCodeProblem` and `ProgressTask` are type-only imports: erased when compiled, so this module never loads the
 // crawler or `fetchAndInsert`.
@@ -18,22 +19,23 @@ const NO_SLUG_MESSAGE = 'This problem has no slug, so there is no name for its f
 const NO_FOLDER_MESSAGE = 'No folder to put the problem file in. Open a folder in VS Code, or set "leetcode.workspaceFolder" to an absolute path.';
 
 /**
- * The name of a problem's file: LeetCode's number of the problem, a hyphen, LeetCode's own slug and the extension of
- * the language the problem is written in — `1-two-sum.py`, `1-two-sum.java`, `1-two-sum.go`. The slug is the one LeetCode
- * sends, not one made from the title ("Pascal's Triangle" is `pascals-triangle`), and everything in it that is not a
- * letter, a digit or a hyphen becomes a hyphen, so that it cannot name a path outside the folder. `fileExtension` is
- * the language's as its row of `LANGUAGES` gives it (src/text/languages.ts), without the dot: it is taken as it is, so
- * languages that share one — Python3 and Pandas, the four SQL dialects — share a file. A number that is not a whole
- * number (`parseInt` gives NaN for an id that does not begin with a number) is left out: the file is then named by its
- * slug alone. A slug that is blank or is not a string is refused with an error: `1-.py` would be the file of every
- * such problem.
+ * The name of a problem's file: LeetCode's number of the problem, a hyphen, LeetCode's own slug and `fileEnding` — what
+ * ends the name in the language the problem is written in: its extension, `1-two-sum.py`, `1-two-sum.java`, `1-two-sum.go`,
+ * or, for a language that shares its extension with another, LeetCode's slug of the language before it,
+ * `1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql` (src/text/languages.ts; BACKLOG P1-1f, P2-80). The slug
+ * is the one LeetCode sends, not one made from the title ("Pascal's Triangle" is `pascals-triangle`), and everything in it
+ * that is not a letter, a digit or a hyphen becomes a hyphen, so that it cannot name a path outside the folder.
+ * `fileEnding` is the language's as its row of `LANGUAGES` gives it, without a leading dot: it is taken as it is, not
+ * checked, and no two languages give the same. A number that is not a whole number (`parseInt` gives NaN for an id that
+ * does not begin with a number) is left out: the file is then named by its slug alone. A slug that is blank or is not a
+ * string is refused with an error: `1-.py` would be the file of every such problem.
  */
-export function solutionFileName(problemNumber: number, titleSlug: string, fileExtension: string): string {
+export function solutionFileName(problemNumber: number, titleSlug: string, fileEnding: string): string {
   // The type says string; what a pick carries at run time is not checked by it
   if (typeof titleSlug !== 'string' || titleSlug.trim() === '') {
     throw new Error(NO_SLUG_MESSAGE);
   }
-  const slug = `${titleSlug.replace(/[^A-Za-z0-9-]/g, '-')}.${fileExtension}`;
+  const slug = `${titleSlug.replace(/[^A-Za-z0-9-]/g, '-')}.${fileEnding}`;
   return Number.isInteger(problemNumber) ? `${problemNumber}-${slug}` : slug;
 }
 
@@ -89,11 +91,13 @@ export interface ProblemFileDeps<TProblem> {
    */
   folder(): string | undefined;
   /**
-   * The extension of the file, without the dot, as the row of the problem's language gives it (`fileExtension`,
-   * src/text/languages.ts). The seam is told no more of the language than that: a file that exists already is opened
-   * whatever language it was written in. Never checked: the slug is made safe for a path, the extension is not.
+   * What ends the file's name after the problem's slug and its dot (`fileEnding`, src/text/languages.ts): the extension of the
+   * problem's language as its row gives it, without the dot — `py`, `java` —, or LeetCode's slug of the language and the extension
+   * for one that shares it with another and is not the first of them — `pythondata.py`, `postgresql.sql` (BACKLOG P2-80). The
+   * seam is told no more of the language than that: a file that exists already is opened whatever language it was written in.
+   * Never checked: the slug is made safe for a path, the ending is not.
    */
-  fileExtension: string;
+  fileEnding: string;
   /**
    * What is at `path`: nothing, an empty file (zero bytes), a file with content, or a folder (BACKLOG P2-33). Nothing at
    * the path is no failure.
@@ -126,7 +130,7 @@ function hasCode(error: unknown, code: string): boolean {
 
 /**
  * Put `problem` — the one the user picked — into its own file and show the file: the folder is the one
- * `deps.folder()` names, and the file is `solutionFileName` of the problem, with the extension `deps.fileExtension`
+ * `deps.folder()` names, and the file is `solutionFileName` of the problem, ending in what `deps.fileEnding`
  * gives. A file with content is opened and left as it is, without asking LeetCode; a folder at the path is reported by a
  * message that names it, and nothing is opened (BACKLOG P2-33). Otherwise the problem is fetched, written — to a new file, or
  * into the empty file that is there, without writing over a byte — as a picked one is inserted (the description in the comments
@@ -150,7 +154,7 @@ export async function createProblemFile<TProblem extends ProblemFileIdentity>(
       deps.showErrorMessage(NO_FOLDER_MESSAGE);
       return;
     }
-    const name = solutionFileName(problem.problemNumber, problem.titleSlug, deps.fileExtension);
+    const name = solutionFileName(problem.problemNumber, problem.titleSlug, deps.fileEnding);
     const file = join(folder, name);
     const openExisting = async (): Promise<void> => {
       await deps.openFile(file);
