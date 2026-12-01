@@ -9,8 +9,8 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { favouritesStore, globalState } from '../../extension';
 import { FAVOURITES_STORE_KEY, FavouritesStore, SyncedStore, syncFavourites } from '../../favourites';
-import { LeetCodeError } from '../../leetcodeApi';
-import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
+import { LeetCodeError, Transport } from '../../leetcodeApi';
+import { LeetCodeCrawler, LeetCodeProblem, ProblemListStore } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
 import { FakeList } from './fakeList';
@@ -269,6 +269,68 @@ suite('LeetCode: Fetch Problem', () => {
         await until(() => asked.length === 3 && !list.busy, 'the third search is answered');
         assert.deepStrictEqual(asked, ['m: two sum', 'm:', 'two sum']);
         assert.deepStrictEqual(list.items, [twoSumRow, twoSumIIRow, twoSumIIIRow]);
+
+        list.escape();
+        await run;
+        assert.deepStrictEqual(shown, []);
+    });
+
+    // BACKLOG P2-86. What the list holds from a keystroke to the answer of the search the keystroke starts: the command sets the list
+    // waiting and leaves the rows as they were, for every search alike, and only an empty input clears them at once. So the rows of a
+    // prefixed search, made to stay listed whatever is typed, are the list's until the newer search answers, and Enter takes the row it
+    // shows then. That they stay is the loop's decision; the reasons are in the item's record. Both searches wait for the test, so no
+    // reading here rests on a timing. The two forms the item names: typed on, and the prefix typed away
+    test('the rows of a search typed with a difficulty prefix stay until the search typed on answers; Enter before that fetches one of them', async () => {
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(list, shown));
+
+        list.type('m: two');
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)]);
+
+        // In the turn of the keystroke: the pause after it has only begun
+        list.type('m: two zzz');
+        assert.strictEqual(list.busy, true, 'the list waits for the newer search');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)], 'the rows stay meanwhile');
+        // And once that search is asked, while its answer is on its way
+        await until(() => asked.length === 2, 'the second search is asked');
+        assert.strictEqual(asked[1].query, 'm: two zzz');
+        assert.strictEqual(list.busy, true, 'the list waits for the newer search');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)], 'the rows stay meanwhile');
+
+        list.pick();
+        await run;
+        assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
+
+    test('the prefix typed away, the rows of such a search stay as long; the search typed without it then replaces them', async () => {
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), onList(list, shown));
+
+        list.type('m: two');
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII]);
+        await until(() => !list.busy, 'the list stops waiting');
+
+        list.type('two');
+        assert.strictEqual(list.busy, true, 'the list waits for the newer search');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)], 'the rows stay meanwhile');
+        await until(() => asked.length === 2, 'the second search is asked');
+        assert.strictEqual(list.busy, true, 'the list waits for the newer search');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)], 'the rows stay meanwhile');
+
+        asked[1].resolve([twoSum, twoSumII, twoSumIII]);
+        await until(() => !list.busy, 'the list stops waiting');
+        // The rows of a search without the prefix: unmarked, left to VS Code's filter
+        assert.deepStrictEqual(list.items, [twoSumRow, twoSumIIRow, twoSumIIIRow], 'the newer search replaces them');
 
         list.escape();
         await run;
@@ -985,6 +1047,63 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.deepStrictEqual(fetched, [[841, 'Keys and Rooms', 'keys-and-rooms', 'python3']]);
         assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n');
     });
+
+    // BACKLOG P2-86. What the real list holds after a keystroke, until the search it starts answers. That search is asked at once here —
+    // no delay of the test's — and left unanswered, so what is read is the list while the answer is on its way, which is what the
+    // pause after the keystroke leaves it too (the suite above reads the turn of the keystroke). The control comes first — a row of a
+    // search without the prefix is VS Code's to filter, and it is hidden once the typed text is in no line of it, before the newer
+    // search answers, which empties the list; that is what the rows of a prefixed search went through before they were made to stay
+    // listed (P1-3) —, and then those rows: still listed, with Enter taking the row the user sees focused
+    test('a row of a search without the prefix is hidden once the text typed on is in no line of it, before the newer search answers', async () => {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), onList(pick, []));
+        pick.value = 'two';
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII]);
+        await until(() => pick.activeItems.length === 1 && !pick.busy, 'the row is listed');
+
+        // The test never answers the second search, and the command leaves the row in the list (read below), so the row's going is VS
+        // Code's alone. That search is waited for first: on 1.74.0 the row reads gone before it is asked, on 1.148.0 after it [executed
+        // 2026-12-01]
+        pick.value = 'two zzz';
+        await until(() => asked.length === 2, 'the second search is asked');
+        await until(() => pick.activeItems.length === 0, 'VS Code hides the row');
+
+        assert.deepStrictEqual(pick.items, [twoSumIIRow], 'the command left the row where it was: VS Code hid it');
+        assert.strictEqual(pick.busy, true, 'the list waits for the newer search');
+
+        pick.hide();
+        await run;
+    });
+
+    test('the rows of a search typed with a difficulty prefix are still listed before the newer search answers, and Enter then fetches the focused row', async () => {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(pick, shown));
+        pick.value = 'm: two';
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII]);
+        await until(() => pick.activeItems.length === 1 && !pick.busy, 'the row is listed and the list stops waiting');
+
+        // Typed on to what is no line of the row: unmarked, VS Code would hide it (the spec above)
+        pick.value = 'm: two zzz';
+        await until(() => asked.length === 2, 'the second search is asked');
+        assert.strictEqual(asked[1].query, 'm: two zzz');
+        // VS Code filters on its own time, and `activeItems` is read after it could
+        await pause(200);
+        assert.deepStrictEqual(pick.activeItems, [alwaysShown(twoSumIIRow)], 'the row is still listed');
+        assert.strictEqual(pick.busy, true, 'the list waits for the newer search');
+
+        // The workbench's own Enter, as in 'Enter on a row of such a search fetches that problem'
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await run;
+
+        assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
 });
 
 // BACKLOG P1-1d. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader
@@ -1197,6 +1316,108 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         list.pick(list.items[0]);
         await run;
         assert.deepStrictEqual(fetched, [[118, "Pascal's Triangle", 'pascals-triangle', 'python3']]);
+    });
+
+    // BACKLOG P2-122. A favourite was listed as it was when starred — a title LeetCode capitalised since, a difficulty it changed —
+    // until it was unstarred and starred again. The kept problem list says how LeetCode lists the problem now, and the rows take
+    // its title and difficulty from there. The crawler is the real one, over a store of the test's: a first activation downloads
+    // the list into it, and the command gets a crawler of a later activation, which reads the list from there
+    test('before anything is typed, a favourite is listed with the title and the difficulty the kept problem list holds for its slug', async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const values = new Map<string, unknown>();
+        const listStore: ProblemListStore = {
+            // Read back as JSON keeps it, as a later activation reads what a store holds
+            get: <T>(key: string): T | undefined => {
+                const value = values.get(key);
+                return value === undefined ? undefined : JSON.parse(JSON.stringify(value)) as T;
+            },
+            update: async (key, value) => { values.set(key, value); },
+        };
+        // LeetCode's answer to the problem-list query: one page, with Two Sum II capitalised and Medium
+        const page = { data: { problemsetQuestionList: { total: 3, questions: [
+            { frontendQuestionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false },
+            { frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false },
+            { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
+        ] } } };
+        let requests = 0;
+        const leetCode: Transport = async () => { requests++; return page; };
+        await new LeetCodeCrawler({ transport: leetCode, listStore }).fetchProblemList();
+        const crawler = new LeetCodeCrawler({ transport: leetCode, listStore });
+        // Starred on a day LeetCode wrote Two Sum II's title as here and called it Easy; the third is in no list of LeetCode's
+        const unlisted: ListedProblem = { questionId: '230', title: 'Kth Smallest Element in a BST', titleSlug: 'kth-smallest-element-in-a-bst', difficulty: 'Medium', paidOnly: true };
+        const store = storeOf([kept(pascalsTriangle), kept({ ...twoSumII, title: 'Two Sum II - Input array is sorted', difficulty: 'Easy' }), kept(unlisted)]);
+        const run = pickAndFetchProblem({ ...crawlerAskedBy(asked, fetched), keptProblemList: () => crawler.keptProblemList() }, { ...onList(list, []), favourites: store });
+
+        // In the order they were starred, each with the title and the difficulty the list holds for its slug, and as it was kept
+        // where the list does not hold it. LeetCode was asked for the list's page alone
+        const rows = [
+            "0118. Pascal's Triangle | Difficulty: Easy",
+            '0167. Two Sum II - Input Array Is Sorted | Difficulty: Medium',
+            '0230. Kth Smallest Element in a BST | Difficulty: Medium',
+        ];
+        const asShown = (): string[] => list.items.map((row) => `${row.label} | ${row.description}`);
+        assert.deepStrictEqual(asShown(), rows);
+        assert.deepStrictEqual(stars(list), [
+            "0118. Pascal's Triangle: star-full (Remove from favourites)",
+            '0167. Two Sum II - Input Array Is Sorted: star-full (Remove from favourites)',
+            '0230. Kth Smallest Element in a BST: star-full (Remove from favourites)',
+        ]);
+        assert.strictEqual(requests, 1);
+
+        // Once the text is cleared: the same rows, and no search more
+        list.type('3sum');
+        await until(() => asked.length === 1, 'LeetCode is asked');
+        asked[0].resolve([threeSum]);
+        await until(() => !list.busy, 'the list stops waiting');
+        list.type('');
+        assert.deepStrictEqual(asShown(), rows);
+        assert.strictEqual(asked.length, 1);
+        assert.strictEqual(requests, 1);
+        // The rows alone changed: nothing was written to the favourites for them
+        assert.deepStrictEqual(store.writes, []);
+
+        // A star clicked in that view keeps what its row shows: unstarred, the row stays with an empty star; starred again — at
+        // the end, as a star puts a problem —, with the title and the difficulty as the list holds them. The rows stay as they are
+        // until the list is drawn again
+        list.star('0167. Two Sum II - Input Array Is Sorted');
+        await until(() => store.writes.length === 1 && list.items[1].buttons?.[0].tooltip === 'Add to favourites', 'the unstar is kept');
+        list.star('0167. Two Sum II - Input Array Is Sorted');
+        await until(() => store.writes.length === 2 && list.items[1].buttons?.[0].tooltip === 'Remove from favourites', 'the star is kept again');
+
+        assert.deepStrictEqual(store.writes, [[kept(pascalsTriangle), kept(unlisted)], [kept(pascalsTriangle), kept(unlisted), kept(twoSumII)]]);
+        assert.deepStrictEqual(asShown(), rows);
+
+        // What the renamed row hands over on a pick is what it shows: the problem LeetCode knows by that slug
+        list.pick(list.items[1]);
+        await run;
+        assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
+        assert.strictEqual(requests, 1);
+    });
+
+    // The kept list is read for a view that lists a favourite, and not at all without one: with no favourite nothing of it is needed
+    test('the kept problem list is read for the favourites alone: once for a view that has one, and not at all without one', async () => {
+        let reads = 0;
+        const keptList = (): ListedProblem[] => { reads++; return []; };
+        const none = new StarList();
+        const first = pickAndFetchProblem({ ...crawlerAskedBy([]), keptProblemList: keptList }, { ...onList(none, []), favourites: storeOf(undefined) });
+
+        assert.deepStrictEqual(none.items, []);
+        assert.strictEqual(reads, 0);
+        none.escape();
+        await first;
+
+        const list = new StarList();
+        const run = pickAndFetchProblem({ ...crawlerAskedBy([]), keptProblemList: keptList }, { ...onList(list, []), favourites: storeOf([kept(twoSum)]) });
+
+        // At the opening, and once more each time the text is cleared
+        assert.deepStrictEqual(stars(list), ['0001. Two Sum: star-full (Remove from favourites)']);
+        assert.strictEqual(reads, 1);
+        list.type('');
+        assert.strictEqual(reads, 2);
+        list.escape();
+        await run;
     });
 
     // VS Code's `globalState` holds the change in memory before the write that fails: the rows show what the store holds, either way

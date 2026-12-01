@@ -4363,10 +4363,72 @@ key, one pins the statement in `activate`, and a suite spec finds `setKeysForSyn
 `npm run check` exit 0 (1639/1639); `npm run test:ext` on 1.148.0: 202 passing, 1 pending, exit 0; `npm run test:ext:floor` on 1.74.0: the same, exit 0.
 **Not verified:** a sync between two machines (needs a human signed in to Settings Sync). (2026-11-30)
 
-### [ ] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
+### [x] P2-122 · A favourite keeps the title and difficulty it was starred with `S`
 **Why:** Found in the review of P1-6. The empty-input view lists the favourites as they were kept; a title LeetCode renamed or a
 difficulty it changed stays as it was until unstarred and starred again.
 **Done when:** the view takes the title and difficulty from the kept problem list when it holds the slug, with a suite spec.
+**Done:** this commit (lane search) — before anything is typed, and once the text is cleared, each favourite is listed with the title and the
+difficulty the kept problem list holds for its slug. `favouritesAsListed(favourites, list)` (`src/favourites.ts`, pure) gives them; `pickProblem`
+reads the list through the crawler's new `keptProblemList()` — the list while it is younger than a day, from memory or from the store, else
+`undefined`. LeetCode is asked for nothing and no download starts: the favourites are shown where none is waited for, and while the crawler keeps
+no such list — until a search or a refresh downloads it, and again once a day has passed since — they are as they were kept (P2-292). The list is
+not read at all without a favourite. `PickCrawler` takes the reader as optional, so that a crawler a test makes may lack it.
+The loop's decisions, to be overturned: (a) the number and the slug stay as they were starred — the Done when names the title and the difficulty
+alone; (b) the view writes nothing to the store — the rows alone change —, and a star clicked in that view keeps what its row shows (as before
+it, the starred problem going to the end). A slug the list holds twice takes its last entry: LeetCode's list holds a slug once, and no spec
+pins it.
+Specs: 7 in `src/test/unit/favourites.test.ts`, 9 in `leetcodeCrawler.network.test.ts` and 2 in the suite (`pickProblem.test.ts`: the real
+crawler over a store of the test's, read by a crawler of a later activation — the rows at the opening, once the text is cleared, after a star
+clicked twice, and Enter on the renamed row fetching it by its slug —; the kept list read once for a view that has a favourite and not at all
+without one). [executed] Red by 12 mutants, each restored: the title not taken → 5 specs, the difficulty → 4, a favourite found by its title →
+5, the whole list entry with its number → 1, no list kept not told apart → 2, the order reversed → 2; the kept list handed out itself → 1, the
+store not read → 3, a day-old list kept still → 2, a download started → 9; the view listing the favourites as kept → its suite spec alone, and
+the kept list read without a favourite → the spec of that alone. README's Favourites bullet and the tree's line of `favourites.ts`, CHANGELOG's
+"Fixed", two clauses of CLAUDE.md's Layout.
+`npm run check` exit 0 (1965/1965). `npm run test:ext` on 1.148.0 in this session: exit 1 in each of four runs (265 passing twice; 263 passing
+and 2 pending; 262 passing and 4 pending), INFRA-72's two `runExamples` specs failing every time — red on the clean tree before the change too
+(261 passing, 3 pending, the same two). With `PYTHONDONTWRITEBYTECODE=1` before the command: exit 0, 264 passing and 4 pending, and
+`npm run test:ext:floor` on 1.74.0: 265 passing, 3 pending, exit 0 — a reading of that item, not the gate. (2026-12-01)
+**Review (loop-reviewer): APPROVE**, no must-fix, three should-fix (all taken): a spec for the kept list not being read without a favourite, a
+claim no spec held; the JSDoc's "a list on its way is none" — the list kept so far is answered through a refresh too —; "until that list is
+downloaded" in README and CHANGELOG, which left out a list a day old. Follow-ups filed: P2-291, P2-292.
+
+### [ ] P2-291 · No spec holds the refreshed rows of the favourites on the list of "LeetCode: New Problem File" `S`
+**Why:** Found in the review of P2-122. Both commands show the same list (`pickProblem`), so New Problem File lists the favourites with the
+title and the difficulty the kept problem list holds for them too; only the list of Fetch Problem is held to it
+(`src/test/suite/pickProblem.test.ts`).
+**Done when:** a suite spec in `src/test/suite/newFile.test.ts` opens New Problem File's list with a favourite the kept list renames and reads
+its rows, as the spec of P2-122 does for Fetch Problem.
+
+### [!] P2-292 · A day after the list was fetched, the favourites are as they were starred until a search downloads the list again `S`
+**Why:** Found in the review of P2-122. The view reads what the crawler keeps and starts no download (P2-122's decision: the view is documented
+as instant, and a download on opening would show its wait). So once the kept list is a day old, the favourites show the titles and the
+difficulties they were starred with until the next search or refresh downloads the list again.
+**Done when:** a human decides — the rows stay so (this closes with the decision written), or the view starts the download when no list is kept
+and draws its rows again once it has landed (a spec on each side of the landing) —; built with a spec if so.
+**Blocked:** a human's decision — unblocked when it is written here. **Attempts:** 0
+
+### [ ] P2-295 · The prefix typed away: the rows of the search before are unmarked at once, for VS Code's filter to narrow `S`
+**Why:** Found in the review of P2-86. With the prefix kept ("m: two" to "m: two zzz") the rows of the search before stay listed until the
+next search answers (P2-86's decision). With the prefix typed away ("m: two" to "two") they need not be marked any more: the text left is an
+ordinary query, and VS Code's own filter would narrow the rows at once — those whose line matches stay, the others go — as it does for a
+search without the prefix. So Enter in the pause would take a row that matches the typed text, which P2-86's decision does not give. One
+line in `onDidChangeValue` (`src/pickProblem.ts`): `if (shown.alwaysShow && parseSearchQuery(value).difficulty === null)
+showProblems(shown.problems, false);` — the star's redraw reads `shown.alwaysShow`, so it keeps them unmarked. [read] Not measured.
+**Done when:** measured first on VS Code 1.148.0 and 1.74.0, on VS Code's own QuickPick: with that line in, "m: two" answered and "two"
+typed, `activeItems` read before the second search answers (the row stays: its line contains "two"), and "tw" typed too. If it is so,
+built with a spec on the test's list (the rows unmarked in the turn of the keystroke; marked still when the prefix stays), and README's
+paragraph of P2-86 and CHANGELOG say so. If VS Code does not narrow them at once, this closes with the reading.
+
+### [!] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
+**Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows
+are marked to stay listed (P2-86) — and, [read] when VS Code's filter hides every row of a search without the prefix ("two zzz" typed on),
+closes the list and fetches nothing (`isProblemRow` of no row). For a user who types on and presses Enter at once, three ways: as now;
+Enter does nothing until the search answers (the key is lost for the pause, or for as long as LeetCode takes); Enter waits for the search
+on its way and takes its first row.
+**Done when:** a human decides among the three — as now closes this with the decision written —; what is decided is built with a spec on
+the test's list and on VS Code's own QuickPick, and README says so.
+**Blocked:** a human's decision — unblocked when it is written here. **Attempts:** 0
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -4482,7 +4544,7 @@ the problems of that difficulty and what they look like, and where the placehold
 difficulty", it is shortened in `src/pickProblem.ts` and in the two specs that state it (`pickProblem.test.ts`, `newFile.test.ts`),
 and the CHANGELOG's line on it changes with it.
 
-### [ ] P2-86 · After a difficulty prefix is typed away, its rows stay listed for the pause too, and Enter fetches one of them `S`
+### [x] P2-86 · After a difficulty prefix is typed away, its rows stay listed for the pause too, and Enter fetches one of them `S`
 **Why:** From the review of P1-3. The rows of a search typed with a difficulty prefix are `alwaysShow` (P1-3): VS Code's own filter never
 hides them. `pickProblem` replaces the rows only when the next search answers, `searchDelay` after the last keystroke, and clears them at
 once for an empty input alone. So for that pause — 300 ms, about 50 by P2-54's decision — after "m: two" was answered and the user typed
@@ -4492,6 +4554,41 @@ P1-3 the same rows were filtered by VS Code during the pause: none of them conta
 empty (a line in `onDidChangeValue`, `src/pickProblem.ts`), or they stay for the pause and this is closed as README's business —, and either
 way a suite spec on the test's list types "m: two", answers it, types on, and states what the list holds before the second search answers.
 To decide with P2-49 and P2-54, which are about what the list shows while it waits.
+**Done:** this commit (lane search) — decided: the rows stay. From a keystroke to the answer of the search it starts, `pickProblem` sets
+the list waiting and leaves the rows as they were — the rule of every search —, and only an empty input clears them at once. So the rows
+of a prefixed search, made to stay listed whatever is typed (P1-3), are the list's while the text typed on no longer says so, and Enter
+takes the row the user sees focused. No code changed: a comment where the clearing would go (`onDidChangeValue`,
+`src/pickProblem.ts`) and a clause of `pickProblem`'s JSDoc. README (a paragraph under the table of the prefix), CHANGELOG (the
+difficulty filter's bullet), CLAUDE.md (Layout).
+**Decision (the loop's, to be overturned):** the other way of the Done when — the rows cleared the moment the value changes — was not
+taken. (1) It would blank the list after every keystroke of such a search, for the pause (300 ms today, about 50 by P2-54's decision),
+also where the rows match the text typed on ("m: tw" to "m: two"): VS Code's own filter keeps the matching rows of a search without the
+prefix listed. (2) Enter takes the row the list shows focused — for a search without the prefix that row always matches the typed text,
+VS Code's filter seeing to it; here it need not, which is the cost: Enter within the pause after the text moved away from the rows fetches
+a row of the search before, the one the user sees focused. (3) It is what every other row does already: the row of a failed search stays
+while a newer search is on its way. Not built here, and not the Done when's: the rows unmarked the moment the prefix is typed away, so
+that VS Code's filter narrows them at once (P2-295), an Enter that waits while a search is on its way (P2-296), and the rows narrowed by
+the new text during the pause as VS Code's filter narrows the others (the search's matching over the rows shown; a star clicked in the
+pause would then redraw the unnarrowed rows).
+Specs: 4 in `src/test/suite/pickProblem.test.ts`. On the test's list, "m: two" answered and "m: two zzz" typed: the rows as they were in
+the turn of the keystroke and while the second search is asked and unanswered, and Enter then fetching 167; the prefix typed away: as long,
+then the second answer replacing them with unmarked rows. On VS Code's own QuickPick: the control — the same row of a search without the
+prefix is left in the list by the command and hidden by VS Code before the newer search's answer, on 1.74.0 before that search is even
+asked and on 1.148.0 after it [executed 2026-12-01, one run on each] — and the marked row still listed under "m: two zzz", with the
+workbench's Enter fetching it. The Why's "Not measured" is that control. [executed, 1.148.0] Red by 4 mutants, each restored: no row
+marked (the three that read the marked rows, with four older specs), every row marked (the control, and the spec of the prefix typed away
+whose replacing rows are then marked, with nine older specs), the rows cleared on a value change — the way not taken — (all four, with
+the two older specs of the failure row), Enter fetching nothing while the list waits (the two that press Enter, alone).
+`npm run check` exit 0 (1965/1965). `npm run test:ext` on 1.148.0 in this session: exit 1 (266 passing, 4 pending), INFRA-72's two
+`runExamples` specs — red on the clean tree before the change too (262 passing, 4 pending); `npm run test:ext:floor` on 1.74.0: exit 1
+(267 passing, 3 pending), the same two. With `PYTHONDONTWRITEBYTECODE=1` before the command: 268 passing, 4 pending on 1.148.0 and 269
+passing, 3 pending on 1.74.0, each with the folder run, exit 0 — a reading of that item, not the gate. (2026-12-01; all four run again
+on 2026-12-02 after the review's fixes, the same counts and the four specs green each time)
+**Review (loop-reviewer): APPROVE**, no must-fix, five should-fix: four taken — the control reads `items` too, so the way not taken
+turns it red; the record's "wrong" and its reason (2), over-claimed (a focused row of a search without the prefix always matches the
+typed text); the JSDoc's "as every row does"; the ways not built filed (P2-295, P2-296) and a Notes under P2-49 —, one declined with the
+reason here: a sentinel row before the real list's "still listed" is read — that spec's `pause(200)` is the older spec's pattern, and a
+slow filter can only delay a pass, never fail it.
 
 ### [ ] P2-85 · A hand-written fixture gives Two Sum III the difficulty Medium; LeetCode's captured page says Easy `S`
 **Why:** Found while building P1-3, whose own list had it so too until a spec read the captured page `live-list-page-skip100.json`: 170 is
@@ -4603,6 +4700,8 @@ the time between the last keystroke and the rows.
 **Done when:** a human decides whether the pause stays — README ("Autocomplete is slow") and two specs of `src/test/suite/pickProblem.test.ts`
 state it —, gets shorter, or goes; what is decided is built with its specs, and README says so. To decide with P2-49 (what the list shows while
 the list downloads) and P1-3 (a difficulty filter, which would run in memory too).
+**Notes:** P2-86 (done) leaves the rows of a prefixed search on the list until the next search answers, so the shorter this pause is, the
+shorter they are stale.
 
 ### [ ] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
 **Why:** Left by P0-10e. Lane features' P1-10b (`8f34990`) was not integrated when P0-10e was built, and git reports a conflict for hunks that
@@ -4626,7 +4725,9 @@ search leaves one, or the placeholder — and it goes with the answer; a suite s
 README says so.
 **Notes:** For the integrator, two lines under items of other slices. P1-14 (no timeout): one unanswered page among the 42 keeps every search by
 number waiting. P1-7 (retry): a 429 on page *n* rejects every search waiting for the list, and each later pause in typing starts the download again
-from the first page — P2-47 asks a human whether 42 requests in a row draw one.
+from the first page — P2-47 asks a human whether 42 requests in a row draw one. P2-86 (done): the rows of the search before stay on the
+list while a newer one waits, so the row that says the list is downloading takes their place, as the row of a failed search does, or
+stands among them: this item's to say.
 
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.

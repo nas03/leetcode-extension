@@ -116,7 +116,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `LeetCode: New Problem File` with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone —
   alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
   either case. Every row shows its problem's difficulty, as before. The rows of such a search stay listed whatever you
-  type, as VS Code's own filter would hide them: no line of a problem contains the prefix.
+  type, as VS Code's own filter would hide them: no line of a problem contains the prefix. They stay until the next search
+  answers, and Enter before that fetches the one that has the focus.
 - **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
   LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
   LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
@@ -512,6 +513,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it
   matches. Zeros alone (`0`, `0000`) match no problem.
+- A favourite is listed as LeetCode lists it now, not only as it was when starred: before anything is typed, each favourite takes
+  the title and the difficulty that the problem list the extension keeps holds for it — a problem LeetCode renamed or gave
+  another difficulty. Until the extension keeps that list — it is downloaded by a search, and kept for a day — the favourite is as
+  it was starred; nothing is written to the favourites for it.
 - A failed fetch no longer always says "Problem … not found". The error message now names the cause: the problem is
   Premium-only (LeetCode's answer to it was reported as "not found"), it has no starter code in the language asked for, Python3
   by default (the message lists the languages LeetCode offers, when there are any, and how to ask for one), LeetCode could not be

@@ -154,8 +154,14 @@ goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a ti
 | `m:` | Every Medium problem, lowest number first: 0002 and 0008 among them |
 
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
-what you typed. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
+what you typed: as you type on, a row whose line no longer does is hidden at once, by VS Code's own filter, which waits for no
+search. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
 line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
+
+The list searches again once you stop typing. Until the new rows are in, the old ones stay and the list shows that it is busy. So
+after `m: two` was found, typing on to `m: two zzz` — or typing the prefix away — still shows the problems found for `m: two`, and
+Enter fetches the one that has the focus. Only when you delete all you typed does the list change at once: it shows your favourites
+again.
 
 ### Favourites
 
@@ -164,8 +170,10 @@ Click it to keep the problem as a favourite — the star fills — and click it 
 VS Code session to the next, for every workspace, and with Settings Sync on they follow you to your other machines.
 
 - **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
-  without asking LeetCode. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
-  you type.
+  without asking LeetCode. Each is shown with the title and the difficulty that the problem list the extension keeps holds for
+  it, so a problem LeetCode has renamed or given another difficulty is listed as it is now. Until the extension keeps that list —
+  it is downloaded by a search, and kept for a day —, a favourite is as it was when you starred it. Pick one as any other
+  problem. A favourite you unstar there stays listed, with an empty star, until you type.
 - **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
   most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
   other problems with lower numbers match. The row you starred stays where it is until the next search.
@@ -540,7 +548,7 @@ leetcode-extension/
 │   ├── extension.ts            # activate(): makes the one crawler and registers the commands
 │   ├── pickProblem.ts          # The list of the two commands that pick a problem; "LeetCode: Fetch Problem" then calls fetchAndInsert
 │   ├── pickedProblem.ts        # What a pick in the list hands over: the number, the title and LeetCode's slug
-│   ├── favourites.ts           # The problems starred in the list, as they are kept in globalState: read back, starred or unstarred, listed first
+│   ├── favourites.ts           # The problems starred in the list, as they are kept in globalState: read back, starred or unstarred, listed first, shown as LeetCode lists them
 │   ├── languageSetting.ts      # The setting leetcode.language, as a command reads it: the language a problem is written in
 │   ├── insertPosition.ts       # Where a fetched problem goes in a document: above the first line, or by the cursor, as the setting leetcode.insertPosition says; in the place of the description of the same problem, where there is one
 │   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it: at the top of the file, or where the cursor is; where the file holds the description of that problem, replaces it
