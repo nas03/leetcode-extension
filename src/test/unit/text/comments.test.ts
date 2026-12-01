@@ -384,6 +384,109 @@ describe('the comments of a problem, found in a document and written again in th
     expect(problemComments(written(slug), file(slug, {}, [], ['', `${prefix} mine`, 'x = my solution', '']))).toEqual({ start: 0, end: commentsOf(slug).length - 1 });
   });
 
+  // BACKLOG P2-91. A line comment has no line that closes it, and read to its last comment line its comments took a comment of the user's
+  // written right under the description with them. What tells that comment from the description's last lines is what the extension writes:
+  // where the document holds the comments of the problem fetched now, line for line, and comment lines under them, those are not the
+  // description's, and the comments end at the extension's last line. What stands under them — the blank line gone or kept, code or nothing —
+  // is not looked at. The second document ends without a line break: its last line is a comment line, and nothing follows it
+  const UNDER = [
+    ['a comment of the user\'s right under them, the blank line between gone', (prefix: string) => [`${prefix} mine`, 'x = my solution', '']],
+    ['comment lines of the user\'s right under them, the last line of a file that ends without a line break', (prefix: string) => [`${prefix} mine`, `${prefix} yours`]],
+    ['a comment of the user\'s right under them and the blank line under that', (prefix: string) => [`${prefix} mine`, '', 'x = my solution', '']],
+  ] as const;
+
+  it.each(LINE.flatMap(([slug, prefix]) => UNDER.map(([under, code]) => ({ slug, prefix, under, code }))))(
+    '$slug: ends its comments at their last line under $under', ({ slug, prefix, code }) => {
+      const comments = commentsOf(slug);
+      const document = [...comments, ...code(prefix)];
+
+      // The premise of what follows: the comments end with a comment line, and the line under it is one too
+      expect(comments[comments.length - 1].startsWith(prefix)).toBe(true);
+      expect(document[comments.length].startsWith(prefix)).toBe(true);
+
+      expect(problemComments(written(slug), document)).toEqual({ start: 0, end: comments.length - 1 });
+    });
+
+  // The comments the extension writes are looked for where the comments open, not at the document's first line
+  it.each(LINE)('%s: ends its comments at their last line under a shebang and a blank line, under a comment of the user\'s', (slug, prefix) => {
+    const comments = commentsOf(slug);
+    const start = 2;
+
+    expect(problemComments(written(slug), ['#!/usr/bin/env bash', '', ...comments, `${prefix} mine`, 'x = my solution', ''])).toEqual({ start, end: start + comments.length - 1 });
+  });
+
+  // The starters of the captured problem 175 (src/test/unit/responses/combine-two-tables.json) are comments — in the syntax of the
+  // description for MySQL and PostgreSQL. With the blank line between gone, LeetCode's starter line stands under the description as a
+  // comment line: it is not the description's either, and it is not written over
+  it.each([
+    { index: 0, slug: 'mysql' },
+    { index: 2, slug: 'postgresql' },
+  ])('$slug: the comment that LeetCode\'s starter is, right under the description with the blank line between gone, is not the description\'s', ({ index, slug }) => {
+    const question = sqlProblem.data.question;
+    const fetched = written(slug, {
+      title: question.title,
+      description: htmlToText(question.content, { keepExamples: false }),
+      codeSnippet: question.codeSnippets[index].code,
+      difficulty: question.difficulty,
+      problemNumber: 175,
+      topics: [],
+      url: 'https://leetcode.com/problems/combine-two-tables/',
+    });
+    const comments = formatProblemComments(fetched).split('\n');
+    const starter = question.codeSnippets[index].code.trimEnd();
+    const commentsStyle = LANGUAGES.find((language) => language.slug === slug)?.comments;
+
+    // The premise of what follows: the starter is a comment line of the description's syntax, under a blank line as the text is written
+    expect(commentsStyle?.kind === 'line' && starter.startsWith(commentsStyle.prefix)).toBe(true);
+    expect(lines(fetched).slice(comments.length, comments.length + 3)).toEqual(['', starter, '']);
+
+    expect(problemComments(fetched, [...comments, starter, ''])).toEqual({ start: 0, end: comments.length - 1 });
+  });
+
+  // The rule rests on the lines the extension writes for the problem fetched now. Where the comments in the document were written from
+  // another description — fetched with other settings, or before LeetCode changed it —, they are not those lines, and nothing tells a comment
+  // of the user's under them from the description's last lines: the comments are still read to their last comment line, as before P2-91.
+  // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-293)
+  const INTRO = 'Given an array of integers nums, return indices of the two numbers such that they add up to target.';
+  const EXAMPLE = 'Example:\n• Input: nums = [2,7,11,15], target = 9\n• Output: [0,1]';
+  /** `problem.description` with its examples, where LeetCode puts them: between the text and the constraints. */
+  const withExamples = `${INTRO}\n\n${EXAMPLE}\n\nConstraints:\n• 2 <= nums.length <= 10^4`;
+
+  it.each([
+    ['written with the examples kept, and fetched without them', { description: withExamples }, {}],
+    ['written without the examples, and fetched with them', {}, { description: withExamples }],
+  ] as const)('golang: KNOWN QUIRK: comments %s are read to their last comment line: a comment of the user\'s right under them goes with them', (_, writtenWith, fetchedWith) => {
+    const document = file('golang', writtenWith, [], ['// mine', 'x = my solution', '']);
+    const old = commentsOf('golang', writtenWith);
+    const fetched = commentsOf('golang', fetchedWith);
+
+    // The premise of what follows: the document does not hold the comments of the problem fetched now, line for line
+    expect(document.slice(0, fetched.length)).not.toEqual(fetched);
+
+    expect(problemComments(written('golang', fetchedWith), document)).toEqual({ start: 0, end: old.length });
+  });
+
+  // The other way round, the cost of the rule: a description that was longer and says the same up to its last line — fetched with the
+  // examples kept, where they end the description, and now without them — ends, as far as the rule can tell, where the fetched one does.
+  // The lines after it stay, with a comment of the user's among them or alone. KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-293)
+  /** `problem.description` with its examples after its constraints: the same lines, and more after them. */
+  const longer = `${problem.description}\n\n${EXAMPLE}`;
+  const LONGER = [
+    ['a comment of the user\'s under them, the blank line between gone', (prefix: string) => [`${prefix} mine`, 'x = my solution', '']],
+    ['nothing of the user\'s under them, the blank line as the text writes it', () => ['', 'x = my solution', '']],
+  ] as const;
+
+  it.each(LONGER)('golang: KNOWN QUIRK: comments written from a description that is the fetched one with more lines at its end end where the fetched one does, with %s', (_, code) => {
+    const document = file('golang', { description: longer }, [], code('//'));
+    const old = commentsOf('golang', { description: longer });
+
+    // The premise of what follows: the old comments are the fetched ones, line for line, and more lines after them
+    expect(old.slice(0, commentsOf('golang').length)).toEqual(commentsOf('golang'));
+    expect(old.length).toBeGreaterThan(commentsOf('golang').length);
+
+    expect(problemComments(written('golang'), document)).toEqual({ start: 0, end: commentsOf('golang').length - 1 });
+  });
+
   // Nothing else tells them apart: a docstring of the user's that carries the header, where the extension writes it, is taken for the extension's
   it('finds a docstring that copies the header, line for line', () => {
     expect(problemComments(written('python3'), ['r"""', 'Two Sum', 'LeetCode 1 - Difficulty: Easy', '"""', '', 'x = my solution', ''])).toEqual({ start: 0, end: 3 });

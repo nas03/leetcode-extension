@@ -107,6 +107,35 @@ const javaContent = [
 ].join('\n');
 
 /**
+ * `data` of an answer to the problem query with PostgreSQL's starter alone (BACKLOG P2-80): the same problem, as a command asked
+ * for PostgreSQL finds it. Not captured either.
+ */
+const postgresqlProblem = {
+    question: {
+        ...problem.question,
+        codeSnippets: [{ lang: 'PostgreSQL', langSlug: 'postgresql', code: '-- Write your PostgreSQL query statement below\n\nselect 1;' }],
+    },
+};
+
+/** The file the pick names when it is written in PostgreSQL (P2-80): a language that shares its extension says itself before it. */
+const postgresqlName = '118-pascals-triangle.postgresql.sql';
+
+/** What that file holds: the description in line comments, a blank line, the starter code (src/test/unit/text/comments.test.ts). */
+const postgresqlContent = [
+    "-- Pascal's Triangle",
+    '-- LeetCode 118 - Difficulty: Easy',
+    '-- Topics: Array, Dynamic Programming',
+    '-- URL: https://leetcode.com/problems/pascals-triangle/',
+    '--',
+    "-- Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+    '',
+    '-- Write your PostgreSQL query statement below',
+    '',
+    'select 1;',
+    '',
+].join('\n');
+
+/**
  * "Pascal's Triangle" as a problem the crawler resolved with — what the answer `problem` above builds —, for a crawler of the
  * test's. Python3 whatever language the command asked for: the answer is the test's, and what the command asked for is read off
  * the file's name.
@@ -437,23 +466,28 @@ suite('newProblemFile', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
-    // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-80). Languages that share an extension share a file — the four SQL dialects, Python3
-    // and Pandas —, and the command knows the extension alone. So a file made in one dialect is the problem's file for each of them:
-    // asked for in another, it is opened as it is, and the other dialect's starter is not to be had while it is there
-    test('a file made in one SQL dialect is opened for the problem asked for in another, and LeetCode is asked for nothing', async () => {
+    // BACKLOG P2-80. Up to it languages that share an extension shared a file — the four SQL dialects, Python3 and Pandas — and the
+    // command knew the extension alone: a file made in MySQL was opened for the problem asked for in PostgreSQL, with nothing asked of
+    // LeetCode, and PostgreSQL's starter was not to be had while the file was there. A KNOWN QUIRK then, flipped on purpose: since
+    // P2-80 such a language says itself in the name (`fileEnding`, src/text/languages.ts), so each of them has a file of its own
+    test('a file made in MySQL is left as it is: the problem asked for in PostgreSQL gets a file of its own, and LeetCode is asked for it', async () => {
         const folder = await emptyFolder();
-        const sqlFile = path.join(folder, '118-pascals-triangle.sql');
+        const mysqlFile = path.join(folder, '118-pascals-triangle.sql');
+        const postgresqlFile = path.join(folder, postgresqlName);
         const mysqlSolution = '# Write your MySQL query statement below\nselect 1;\n';
-        await writeFile(sqlFile, mysqlSolution);
+        await writeFile(mysqlFile, mysqlSolution);
         const shown = nothingShown();
         const requests: Request[] = [];
 
-        await newProblemFile(crawlerOn(requests, undefined, javaProblem), pick, { ...inFolder(folder, shown), languageSetting: () => 'postgresql' });
+        await newProblemFile(crawlerOn(requests, undefined, postgresqlProblem), pick, { ...inFolder(folder, shown), languageSetting: () => 'postgresql' });
 
-        assert.deepStrictEqual(requests, []);
-        assert.strictEqual(await readFile(sqlFile, 'utf8'), mysqlSolution);
-        assert.deepStrictEqual(showing(sqlFile), [mysqlSolution]);
-        assert.deepStrictEqual(shown.information, ['118-pascals-triangle.sql already exists: it was opened, not changed.']);
+        // LeetCode's answer offers PostgreSQL's starter alone, so the file holds PostgreSQL only because the command asked for PostgreSQL
+        assert.deepStrictEqual(requests.map((request) => request.variables), [{ titleSlug: 'pascals-triangle' }]);
+        assert.strictEqual(await readFile(postgresqlFile, 'utf8'), postgresqlContent);
+        assert.strictEqual(await readFile(mysqlFile, 'utf8'), mysqlSolution);
+        assert.deepStrictEqual((await readdir(folder)).sort(), ['118-pascals-triangle.postgresql.sql', '118-pascals-triangle.sql']);
+        assert.deepStrictEqual(showing(postgresqlFile), [postgresqlContent]);
+        assert.deepStrictEqual(shown.information, [`Created ${postgresqlName} with Pascal's Triangle (Easy).`]);
         assert.deepStrictEqual(shown.errors, []);
     });
 });

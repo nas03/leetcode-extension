@@ -102,10 +102,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `LeetCode: New Problem File` writes a file of its own and does not read it.
 - **Command `LeetCode: New Problem File`**: puts a problem into a file of its own and opens it. Pick the problem in the
   list `LeetCode: Fetch Problem` shows, with the same search. The file is named after the problem and its language (LeetCode's
-  number, its own slug and the extension of the language: `1-two-sum.py`, `1-two-sum.java`) and holds the same description and
+  number, its own slug and the extension of the language: `1-two-sum.py`, `1-two-sum.java`; a language that shares its extension
+  with another says itself before it, `175-combine-two-tables.postgresql.sql` — see "Changed") and holds the same description and
   starter code as an inserted problem, in the language `leetcode.language` names — Python3 at `auto`. A file that
-  exists already is opened and left as it is, never overwritten; languages that share an extension (the four SQL dialects,
-  Python3 and Pandas) share that file. It goes into the folder of the setting
+  exists already is opened and left as it is, never overwritten. It goes into the folder of the setting
   `leetcode.workspaceFolder`; with no folder (none open in VS Code and the setting not absolute) the command reports that and
   does nothing. No file needs to be open, and nothing is inserted into an editor.
 - **Command `LeetCode: Refresh Problem List`**: downloads LeetCode's problem list again, whatever the list kept for 24 hours
@@ -433,6 +433,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **An empty problem file is filled**: `LeetCode: New Problem File` fills an empty file (zero bytes) at the problem's path with the
   problem — "Filled the empty … with …" — instead of opening it empty; a file with content is still opened as it is, never written
   over. A folder with the file's name is no longer opened: the command names it in a message of its own.
+- **A problem file says which language it is in where another language shares its extension**: `LeetCode: New Problem File`
+  names the file of Pandas, MS SQL Server, PostgreSQL and Oracle with LeetCode's slug of the language before the extension
+  (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`); Python3's and MySQL's files keep the extension alone
+  (`1-two-sum.py`, `175-combine-two-tables.sql`), as every language's file did. So a file made in MySQL is no longer the file
+  the command opens for the problem in PostgreSQL, and the other dialect's starter is to be had.
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
   difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
 - **README's Troubleshooting names `LeetCode: Show Hints` in the row of `Error: ` and VS Code's message**, which the two link
@@ -509,6 +514,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
   was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
   fetch —, and the message is shown only when that is refused too.
+- In a language whose description is line comments (`//`, `--`, `#`), a comment written right under the description — the blank line
+  between them deleted or kept — is no longer replaced when the problem is fetched again into the same file: where the file holds
+  the description as the extension writes it, it ends at its last line. That comment is below the description now, so with
+  `leetcode.insertPosition` set to `cursor` and the cursor on it, the problem goes in above it as a second copy, as below any
+  description. A description that differs from the one fetched is still read to its last line that is a comment; where it is the
+  fetched one with more lines at its end, those lines now stay.
 - A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
   (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it

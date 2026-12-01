@@ -4506,12 +4506,57 @@ dated in the future (`isFresh`, P0-10c); the problem cache does not. Seldom met,
 more at most.
 **Done when:** an entry dated in the future is not served (a spec on a fake clock), as the problem list's is not.
 
-### [ ] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
+### [x] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
 **Why:** Found in the review of P1-4b. For a language whose description is a line comment (`#`, `//`), `problemComments` (`src/text/python.ts`)
 ends the block at the last line that starts with the prefix. The extension writes a blank line under it, but once the user removes that line and
 writes a comment of their own right under the description, a re-fetch counts that comment as the description's and replaces it.
 **Done when:** the block of a line comment ends where the description the extension wrote ends (e.g. at its own last line as `formatProblemComments`
 would write it, or at the blank line), and a spec shows a comment line of the user's right under it kept through a re-fetch.
+**Done (this commit, 2026-12-01):** `lineCommentsEnd` (`src/text/python.ts`): a line comment's block still ends at the last line that starts with
+the prefix — unless the document holds, from the line the comments open on, the comments the extension writes for the problem fetched now, line
+for line; then it ends at the extension's last line, and the comment lines under it are the user's. The Done when's first way, as it reads ("at
+its own last line as `formatProblemComments` would write it"); its second, "at the blank line", is what the code did already, and does nothing
+once that line is gone. The loop's decision, with what it costs — both are P2-293: (a) where the description in the file differs from the fetched
+one — other settings, LeetCode's change, a line the user edited —, nothing tells a comment of the user's from the description's last lines, and
+the block is read to the last comment line as before: the defect stays there; (b) a description that is the fetched one with more lines at its
+end loses its head alone, and the rest stays — fetched with `leetcode.keepExamples` on and then without, where the examples end the description.
+[executed 2026-12-01] The captured problem 175's is such a one: its description without the examples, 30 lines, is line for line the first 30
+of the description with them, 58. A blank line right under the comment lines was weighed and not built: it tells (b) from a comment of the user's
+under the description only where that comment has no blank line under it, and with one it is the same defect. Specs: in
+`src/test/unit/text/comments.test.ts` every language of line comments (11) under three documents (33), under a shebang and a blank line (11), the
+captured starter of problem 175 in MySQL and PostgreSQL (2), and four rows tagged KNOWN QUIRK for (a) and (b); one spec of the suite through the
+seam, in a Go file. README Quick Start, CHANGELOG "Fixed", a clause of CLAUDE.md's Layout. With `leetcode.insertPosition` at `cursor` and the
+cursor on that comment, the problem now goes in above it as a second copy, as below any description (the review's catch; the CHANGELOG says so).
+Mutants, the unit suite: the rule off (48 red), compared from the document's first line (11), no line-for-line match (13), the first five lines
+matched alone (13), a match that stops at the first line that differs (13), the run of comment lines never growing (13), no guard at the last line
+of a file that ends without a line break (11). The suite with the rule on, the floor included — before the review 265 passing and none pending
+on 1.148.0 and on 1.74.0, after it 261 passing and 4 pending on 1.148.0 and 262 and 3 on 1.74.0, a window without the desktop's focus skipping
+those —, INFRA-72's two failing on each run, `__pycache__` beside `two_sum.py` in each message; with the rule switched off, on 1.148.0 alone,
+the new spec was red too (262 passing, 3 failing). INFRA-72's two were red before any change of mine (262 passing, 2 pending, 2 failing on
+1.148.0). `PYTHONDONTWRITEBYTECODE=1` before the run, which other lanes' sessions say turns them green, was denied by this session's allowlist:
+not run. The infra lane took INFRA-72 by the skill's step 1 in a session that started the same minute — this one read the red as INFRA-41's and
+P2-82's sessions did, an item of another lane's, and went on —: its fix is `df07faa` on `autonomy-infra`, not in this lane's tree when this
+was committed, and it is what makes that leg green.
+
+### [ ] P2-293 · In a language of line comments a re-fetch still replaces a comment under a description that differs from the fetched one, and leaves the tail of one that was longer `M`
+**Why:** From P2-91, whose rule reads a comment of the user's right under the description as theirs only where the file holds the description
+as the extension writes it now, line for line. Where it does not — the description was fetched with other settings, changed on LeetCode, a
+line of it was edited, or the editor trimmed a trailing space on save —, the block is still read to its last comment line, and such a comment
+goes with it; and where the description in the file is the fetched one with more lines at its end, those lines stay: [executed 2026-12-01]
+problem 175's, fetched with `leetcode.keepExamples` on and then without. Both are pinned in `src/test/unit/text/comments.test.ts` (KNOWN QUIRK,
+four rows); the trimmed line by none. [executed 2026-12-01] Of the 21 captured questions of `src/test/unit/responses/` that have a
+description, none ends a line in a space or a tab with its examples removed; three do with them kept — problem 175 on 3 lines, Rotate Array on
+1, Second Highest Salary on 4.
+`htmlToText` leaves a trailing space where it stands (`src/text/html.ts`, its cleanup of whitespace), and a file saved with
+`files.trimTrailingWhitespace` on no longer holds that line as the extension writes it (the setting's default was not read; the review of
+P2-91 named the case). Comparing with the trailing whitespace off might do for it alone; not built.
+**Done when:** decided — built: `fetchProblem` hands on what tells the comments as they were written from a comment of the user's, both ways of
+`leetcode.keepExamples` from one answer of LeetCode (a capture is not needed: problem 175's is the fixture), and `problemComments` ends a line
+comment's block at the old comments' last line whichever way they were written — a line the editor trimmed on save among them —; or closed as
+README's business by a human —, and either way the four KNOWN QUIRK rows are flipped on purpose or say why they stay.
+**Notes:** `src/leetcodeCrawler.ts` is the core lane's file by the lanes' split and `src/text/python.ts` the text lane's: a human routes it.
+In no lane's list (`scripts/lanes.conf`) until one adds it. It sits where P2-91 sits, among the lines of the core inbox: the text lane has no
+inbox heading of its own in this file.
 
 ### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.
@@ -4598,7 +4643,7 @@ failure. Left as it is: not this item's to correct beyond its own spec.
 **Done when:** the fixture and the expected list of that spec say Easy for 170, and a line of that spec reads both difficulties from the
 captured page, as `src/test/unit/search/local.test.ts` does.
 
-### [ ] P2-80 · Languages that share an extension share a problem file: one made in MySQL is opened for PostgreSQL `S`
+### [x] P2-80 · Languages that share an extension share a problem file: one made in MySQL is opened for PostgreSQL `S`
 **Why:** Found while building P1-1f. A problem's own file is named by the extension of its language (`solutionFileName`), as that item's Done when has it
 (`1-two-sum.sql`) — and Python3 and Pandas share `py`, the four SQL dialects `sql`. So `LeetCode: New Problem File` finds one file for all of them: asked
 for PostgreSQL while the file was made under `mysql`, it opens that file, says `already exists: it was opened, not changed.` and asks LeetCode for
@@ -4609,6 +4654,40 @@ the file was made in, or README's sentence is the answer — and, for the first,
 KNOWN QUIRK is flipped on purpose. The decision also says what becomes of the files made before it, which keep the shorter name, and whether
 `solutionFileName` is to check the shape of an extension, which it takes as it is (from the review of P1-1f: its one source is the table, whose every
 extension `src/test/unit/problemFile.test.ts` names, so nothing can go wrong today).
+**Decision (loop, 2026-12-01; the Done when's first way):** the name tells the languages apart. `fileEnding(language)` (`src/text/languages.ts`) is
+what ends a problem file's name: the extension alone for a language that has it to itself and for the first of the languages that share one —
+Python3 `py`, MySQL `sql`: a file of that extension is what VS Code gives to it under `auto`, `python` and `sql` —, and LeetCode's slug of the
+language before the extension for every other of them: `1-two-sum.pythondata.py`, `175-combine-two-tables.mssql.sql`, `…​.postgresql.sql`,
+`…​.oraclesql.sql`. The command hands the seam that ending (`deps.fileEnding`, `fileExtension` until now) and `solutionFileName(number, slug,
+fileEnding)` takes it as it is; each language looks for its own file by that name alone. (a) Files made before it: a Python3 or MySQL file keeps
+its name and is still its language's file. A file made under Pandas, MS SQL Server, PostgreSQL or Oracle by a build before this has the shorter
+name, and the command no longer opens it for that language: it makes the file of the longer name beside it and leaves the old one as it is, never
+written over. On purpose — to open the shorter name for a language told apart would be this defect again whenever a Python3 or MySQL file is
+there —, and at little cost: the command and its names by language are in `[Unreleased]` (no "New Problem File" in a released section of the
+CHANGELOG), so only builds of the `autonomy` branches made such a file. (b) Not the second way: a message cannot say which language a file was
+made in, for the file does not record it (its header names the title, number, difficulty, topics and URL), and of what it does hold the comment
+syntax tells MS SQL Server, PostgreSQL and Oracle — all `--` — from none but one another. (c) Not the third: README's sentence alone describes a
+defect. (d) Not the slug for Python3 and MySQL too (`1-two-sum.python3.py`): it renames the file of the default language, which README's examples
+and the specs name. (e) The shape of an ending is not checked at run time, as the extension's was not: its one source is the table, through
+`fileEnding`, and a spec holds every row's ending to letters or digits with at most one dot. To overturn: say which way; the quirk's spec is in
+`git show 917e1b8:src/test/suite/newFile.test.ts`.
+**Done (this commit, 2026-12-02):** `fileEnding`; the seam's `fileEnding`; 15 unit specs — 12 of `fileEnding` in `languages.test.ts` (eight
+languages written out, no two languages one name, the extension alone only where VS Code gives such a file to the language, a copy of a row, the
+shape) and 3 of `solutionFileName` and the seam in `problemFile.test.ts`, whose table of nineteen names changed with four —; the KNOWN QUIRK of
+`src/test/suite/newFile.test.ts` flipped on purpose: a MySQL file is left as it is, the problem asked for in PostgreSQL gets
+`118-pascals-triangle.postgresql.sql` beside it and LeetCode is asked once. README "New Problem File"; CHANGELOG (the Added bullet's clause
+corrected in place, a bullet of "Changed"); CLAUDE.md (three clauses of Layout, one of Data flow). 335 raw lines over 10 files. [executed
+2026-12-01 and 2026-12-02] Red before the fix: 33 of the two unit files (`fileEnding is not a function`; the seam reading no ending). Mutants, each reverted to
+an empty unstaged diff: the ending the extension alone (11 red: seven of `fileEnding`, four names of the table); a row told the first of its
+extension by identity, not by its slug (1); the seam naming every file `py` (3); the command handing the seam the extension alone (an extension
+run on 1.148.0: the flipped spec red, 260 passing, 3 failing). Review: 4.3 min / 73k tokens / 17 tool uses, foreground: APPROVE, no must-fix, no
+should-fix, four follow-ups — one taken as a clause of `fileEnding`'s doc (a language whose extension no row of the table has gets the slug and
+the extension too, although none the command hands it is one), two as notes under P2-59 and P2-60 (the table's order decides file names; at
+`auto`, Fetch Problem in a file named for Pandas still writes Python3), one the merge's clean hunks. `npm run check` 2014 tests, before the
+review and after it. The suite with the change: 261 passing, 4 pending, 2 failing on 1.148.0 and 262 passing, 3 pending, 2 failing on 1.74.0,
+the same counts again after the review — INFRA-72's two in each, red before any change of mine too (261 passing, 4 pending, 2 failing on the
+clean tree); with `PYTHONDONTWRITEBYTECODE=1` before the run on 1.148.0, 263 passing, 4 pending, exit 0 — a reading, not the gate. INFRA-72's
+fix is `df07faa` on `autonomy-infra`, not in this lane's tree when this was committed.
 
 ### [ ] P2-59 · No capture shows the slug of any language but the five of problem 175 `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-two-sum.json` offers 19 languages (`lang`/`langSlug`): C++ cpp, Java java, Python3 python3, Python python, JavaScript javascript, TypeScript typescript, C# csharp, C c, Go golang, Kotlin kotlin, Swift swift, Rust rust, Ruby ruby, PHP php, Dart dart, Scala scala, Elixir elixir, Erlang erlang, Racket racket — Scala is back. The shell `live-word-frequency.json` offers `bash` (Bash) alone; the database `live-second-highest-salary.json` five. Left: `languages.test.ts` holds the table to them, and a decision for any language the table leaves out.
@@ -4621,6 +4700,9 @@ that language being reported as having none — never as a wrong insert.
 **Done when:** a human copies the answer of the problem query for an ordinary problem (Two Sum's `codeSnippets` hold most of the fourteen)
 and for a shell one into `src/test/unit/responses/`, and `languages.test.ts` holds every row of the table to them, as it holds the five;
 any language LeetCode offers that the table leaves out — Scala may be back — gets a decision.
+**Note (from P2-80, 2026-12-01):** the order of the table decides file names since that item — the first language of an extension keeps the name by
+the extension alone (`fileEnding`) —, so a language added there in Pandas' or in a SQL dialect's family goes after Python3 or MySQL; one put before
+either renames files, and `src/test/unit/text/languages.test.ts` and `src/test/unit/problemFile.test.ts` turn red on it.
 
 ### [ ] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
 **Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file
@@ -4629,6 +4711,9 @@ PostgreSQL alone, is then refused with `no-snippet`, although the file could hol
 **Done when:** a decision — the crawler takes the one language of the editor's family that LeetCode offers when the chosen one is missing, or
 the message alone tells how to name one in the setting (what P1-1c's message does) — and, for the first, a unit spec per family.
 Extensions give SQL files language ids of their own (`pgsql`, by one account): whether such an id names a row is part of the decision.
+**Note (from P2-80, 2026-12-01; read, not run):** a problem file made in Pandas or in a SQL dialect other than MySQL is named with the language
+since that item (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and `LeetCode: Fetch Problem` at `auto` in it still writes
+Python3 or MySQL, as VS Code gives such a file `python` or `sql` whatever its name says: one source more for the decision, if the name is to count.
 
 ### [ ] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
 **Why:** Found while placing P1-1a's bullet in `## [Unreleased]`. Under "Development", "Added `src/text/runnable.ts`" ends with "No setting

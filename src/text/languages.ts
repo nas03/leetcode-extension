@@ -61,6 +61,10 @@ export const PYTHON: ProblemLanguage = { slug: 'python3', name: 'Python3', edito
  *
  * Not among them: PHP — its starter is known to open with `<?php`, above which a comment is output, not a comment — and
  * Racket, Erlang and Elixir.
+ *
+ * The order tells the files of the languages that share an extension apart (BACKLOG P2-80, `fileEnding`): the first of them keeps
+ * the name by the extension alone, because a file of that extension is what VS Code gives to it under `auto` — `python` is Python3's
+ * and `sql` is MySQL's —, and every other says LeetCode's slug of itself before the extension.
  */
 export const LANGUAGES: readonly ProblemLanguage[] = [
   PYTHON,
@@ -142,4 +146,18 @@ export function unsupportedLanguageMessage(value: string): string {
  */
 export function isPython(language: ProblemLanguage): boolean {
   return language.comments.kind === 'docstring';
+}
+
+/**
+ * What ends the name of a file a problem is written in `language`, after LeetCode's number of the problem, its own slug and the dot
+ * (`solutionFileName`, src/problemFile.ts): the extension of the language when the language is the first of the table with that
+ * extension, alone among them or not; otherwise LeetCode's slug of the language and the extension (BACKLOG P2-80). So no two languages
+ * name one file: Python3's is `1-two-sum.py` and Pandas' `1-two-sum.pythondata.py`, MySQL's `175-combine-two-tables.sql` and
+ * PostgreSQL's `175-combine-two-tables.postgresql.sql`. Up to P2-80 a file was named by the extension alone, and the languages that
+ * share one shared a file: one made in MySQL was opened for PostgreSQL, and PostgreSQL's starter was not to be had while it was there.
+ */
+export function fileEnding(language: ProblemLanguage): string {
+  const first = LANGUAGES.find(row => row.fileExtension === language.fileExtension);
+  // By the slug and not by the row itself: a copy of a row is as much the language as the row is
+  return first?.slug === language.slug ? language.fileExtension : `${language.slug}.${language.fileExtension}`;
 }

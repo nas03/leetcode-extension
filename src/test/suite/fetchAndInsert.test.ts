@@ -865,6 +865,29 @@ suite('a problem fetched again into a document that holds its comments', () => {
         });
     }
 
+    // BACKLOG P2-91. A line comment has no line that closes it, and the comments were read to their last comment line: a comment the user
+    // writes right under the description, the blank line between them gone, went with them. Where the document holds the description as
+    // the extension writes it, the comments end at the extension's last line instead: they are replaced where they are, and the user's
+    // comment stays, with the code under it
+    test('in a go file: a comment of the user\'s right under the description, the blank line between them gone, stays through a fetch of the problem again', async () => {
+        const go: LeetCodeProblem = { ...problem, language: 'golang', codeSnippet: 'func inorderTraversal(root *TreeNode) []int {' };
+        const solution = ['func inorderTraversal(root *TreeNode) []int {', '\treturn nil', '}'];
+        // The document as the first fetch and the user leave it: the comments, the user's comment right under them, the solution
+        const before = [...commentsOf(go), '// mine', ...solution, ''];
+        const { document, editor } = await openDocument(before.join('\n'), 'go');
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, go));
+
+        // The premise of what follows: the line under the comments is the user's comment, in the syntax of the description
+        assert.strictEqual(before[commentsOf(go).length], '// mine');
+        // The comments replaced by the same lines, and nothing else touched: neither the comment nor the solution, and no second copy
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), before);
+        assert.deepStrictEqual(shown.fetched, [selection]);
+        assert.deepStrictEqual(shown.information, [replacedMessage]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
     // The setting and the cursor decide where the text would go. At `cursor` the comments are replaced when the cursor is in them or above them;
     // under them the problem goes in where the cursor is, as the setting says (P1-4a) — a second copy, with its starter. The document is the
     // Python file: eight lines of comments (0 to 7), a blank line, and the solution on lines 9 to 11

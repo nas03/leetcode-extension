@@ -2,7 +2,8 @@
 // is picked in the list of "LeetCode: Fetch Problem" (`pickProblem`, src/pickProblem.ts), one list for both commands.
 // The work is the seam's (`createProblemFile`, src/problemFile.ts); this module hands the seam VS Code's and Node's
 // functions: the folder of the setting `leetcode.workspaceFolder`, the disk, the editor, the progress and the messages —
-// and the extension of the file, that of the language the problem is written in. The language is the one the setting
+// and what ends the file's name: the extension of the language the problem is written in, or LeetCode's slug of the language
+// before it where another language shares the extension (`fileEnding`, src/text/languages.ts; BACKLOG P2-80). The language is the one the setting
 // `leetcode.language` names when the command runs, Python3 at `auto`: no editor is read, as nothing is inserted into one
 // (`problemLanguage`, src/text/languages.ts; BACKLOG P1-1f).
 // The list, the delay, the folder, the setting, the progress and the messages can be replaced through `deps`, so that a
@@ -14,7 +15,7 @@ import { languageSetting } from './languageSetting';
 import { createProblemFile, ProblemFileDeps, solutionFolderOfSetting } from './problemFile';
 import { fillEmptyFile, whatIsAt, writeNewFile } from './problemFileDisk';
 import { favouritesStore, pickProblem, PickCrawler, PickListDeps } from './pickProblem';
-import { LanguageChoice, problemLanguage, unsupportedLanguageMessage } from './text/languages';
+import { fileEnding, LanguageChoice, problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
 /**
  * What a test may replace: the folder, the setting that names the language, and what the command shows. The rest —
@@ -40,7 +41,7 @@ function chosenLanguage(reader: NewFileCommandDeps['languageSetting']): Language
  * Put `problem` — the one the user picked — into its own file and show it, as `createProblemFile` does it: in the
  * folder that `leetcode.workspaceFolder` names (by default one named `leetcode` in the workspace's first folder),
  * written to disk without writing over anything — in the language the setting `leetcode.language` names when this
- * runs, Python3 at `auto`, and named with the extension of that language. A setting that names no language the
+ * runs, Python3 at `auto`, and named by that language. A setting that names no language the
  * extension supports is reported, and nothing is looked for, fetched or written. Whatever else goes wrong, the seam's
  * messages say.
  */
@@ -64,7 +65,8 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
             vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'),
             (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath))),
         whatIsAt,
-        fileExtension: language.fileExtension,
+        // Not the extension alone where another language shares it: such a language's file says so in its name (BACKLOG P2-80)
+        fileEnding: fileEnding(language),
         writeFile: writeNewFile,
         fillEmptyFile,
         openFile: async path => { await vscode.window.showTextDocument(vscode.Uri.file(path)); },

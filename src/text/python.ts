@@ -203,6 +203,28 @@ export interface ProblemComments {
 const NUMBER_LINE = /^LeetCode (\d+) - Difficulty: /;
 
 /**
+ * The last line of the comments the extension wrote for a problem whose description is a line comment of `prefix`, where they open at `start`
+ * of `lines` — `written` being the comments the extension writes for that problem now (`commentLines`; BACKLOG P2-91).
+ *
+ * A line comment has no line that closes it, so its comments end at the last line that starts with the prefix — unless the document holds
+ * `written` from `start`, line for line. Then they end at the last of those lines, and the comment lines under them, if there are any, are not
+ * the description's: a comment of the user's right under the description stays through a fetch of the problem again, the blank line the
+ * extension writes between gone or kept. What stands under those lines is not looked at.
+ *
+ * Where the document does not hold `written` there — the comments were written from another description: fetched with other settings, or
+ * before LeetCode changed it, or edited since —, nothing tells a comment of the user's under them from the description's last lines, and the
+ * comments end where the prefix ends, as they did before P2-91 (BACKLOG P2-293). That costs the other way round: of a description that is the
+ * fetched one with more lines at its end, those lines stay as well.
+ */
+function lineCommentsEnd(lines: readonly string[], start: number, prefix: string, written: readonly string[]): number {
+  let end = start;
+  while (lines[end + 1]?.startsWith(prefix)) {
+    end += 1;
+  }
+  return written.every((line, index) => lines[start + index] === line) ? start + written.length - 1 : end;
+}
+
+/**
  * The line that opens the docstring a document of `lines` starts with: the first that is neither blank nor a comment — a shebang, an
  * encoding line, a comment or a blank line may stand above a docstring, as Python lets them. `-1` when the document has no such line.
  */
@@ -220,13 +242,16 @@ function docstringOpener(lines: readonly string[]): number {
  * there; `docstringUrl` reads it from the same line. What tells them from comments of the user's is the header, where the extension writes
  * it: the title on the line the comments open with — for a docstring and a block comment, the line after its opening one —, and under
  * the title the line that names the problem, with the number of `problem`. The comments end where their syntax does: a docstring at
- * its closing quotes, a block comment at the line its closer ends, a line comment at its last line that starts with the prefix.
+ * its closing quotes, a block comment at the line its closer ends, a line comment at its last line that starts with the prefix — or, where
+ * the document holds the comments the extension writes for the problem, line for line, with comment lines under them, at the extension's last
+ * line, and those under them are the user's (`lineCommentsEnd`; BACKLOG P2-91).
  *
  * So none is found under code, nor with the setting `leetcode.showHeader` off — then there is no header —, nor for another problem,
  * and comments of the user's are not mistaken for them unless they carry the header, line for line where the extension writes it.
  */
 export function problemComments(problem: LeetCodeProblem, lines: readonly string[]): ProblemComments | undefined {
-  const { comments } = languageBySlug(problem.language) ?? PYTHON;
+  const language = languageBySlug(problem.language) ?? PYTHON;
+  const { comments } = language;
   const { kind } = comments;
   // What may stand above the comments is skipped: blank lines; the shebang a text keeps on the first line of a file, which a starter
   // opens with; and, above a docstring, any comment, as Python lets them (`docstringOpener`)
@@ -245,11 +270,9 @@ export function problemComments(problem: LeetCodeProblem, lines: readonly string
   if (number === null || Number(number[1]) !== problem.problemNumber) {
     return undefined;
   }
-  let end = start;
+  let end: number;
   if (kind === 'line') {
-    while (lines[end + 1]?.startsWith(comments.prefix)) {
-      end += 1;
-    }
+    end = lineCommentsEnd(lines, start, comments.prefix, commentLines(problem, language));
   } else {
     const closes = kind === 'docstring' ? (line: string) => line.startsWith('"""') : (line: string) => line.trimEnd().endsWith(comments.close);
     end = lines.findIndex((line, index) => index > start && closes(line));
