@@ -6948,7 +6948,7 @@ line; P1-9c left the seam's module alone, as an item does with a module it does 
 **Done when:** one exported helper serves both modules, and neither module's behaviour changes: the specs of both pass as they are;
 `npm run check` and `npm run test:ext` exit 0.
 
-### [ ] P2-36 · The workspace half of the problem file's default folder has no spec `S`
+### [x] P2-36 · The workspace half of the problem file's default folder has no spec `S`
 **Why:** Review of P1-9d. `newProblemFile` (`src/newFile.ts`) reads the workspace folders for its default folder — with the setting
 unset, the file goes into the first workspace folder's `leetcode` — and no spec runs that line with a folder open: the test host opens
 no folder, and every other spec injects `folder`. A function that read no workspace folder stays green. A spec with
@@ -6964,6 +6964,17 @@ the folder as a positional argument and a `--user-data-dir` of its own, with a s
 spec. `src/test/runTest.ts` names one profile directory per project and version (`src/test/vscodeVersion.ts`), so a window state left
 by one run reaches the next; a fresh temporary directory per run would keep the suite hermetic — an INFRA item, if a human wants it.
 Until then the first line of the no-folder spec (`src/test/suite/newFile.test.ts`) is the guard, and it fails loudly.
+**Done:** this commit — `src/test/runTest.ts` starts the same VS Code a second time once the suite passed (`runInFolder`): a fresh
+temporary folder (its real path) as the positional argument and a fresh `--user-data-dir` under `os.tmpdir()`, both removed after; it
+tells the suite the folder through `workspaceFolderEnv` (`src/test/vscodeVersion.ts`), and `src/test/suite/index.ts` then runs
+`workspaceFolder.test.js` alone. That spec asserts the window's one folder is the launcher's, empty, with `leetcode.workspaceFolder` at
+`''`, runs `newProblemFile` with no `folder` dep and reads the file back from `<folder>/leetcode/118-pascals-triangle.py` and from its
+editor. [executed 2026-12-01, macOS] `npm run test:ext`: 236 passing, then 1 passing in the folder window (1.148.0); `npm run
+test:ext:floor` the same on 1.74.0. Mutants, each run once: `workspaceFolders` replaced by `[]` in `src/newFile.ts` turned the folder
+window red; the `runInFolder` line dropped turned a new unit spec in `src/test/unit/vscodeDownload.test.ts` red (it reads the two
+statements). Not measured: the folder window on a Linux runner (INFRA-9b). Review (loop-reviewer): APPROVE, no must-fix; should-fix
+taken: a comment on what the unit spec does not read; README's Development section left as it is (optional); follow-up, not filed: the
+launches pass no `--extensions-dir`, as before (2026-12-01)
 
 ### [ ] P2-37 · No spec runs a command's own message functions `S`
 **Why:** Review of P1-9d. Every suite spec of every seam hands over functions that record the messages (`fetchAndInsert`, the daily

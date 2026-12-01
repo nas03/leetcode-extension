@@ -16,6 +16,13 @@ export const floorSwitch = '--floor';
 export const expectedVersionEnv = 'LEETCODE_TEST_VSCODE_VERSION';
 
 /**
+ * The environment variable through which `runTest.ts` tells the suite of its second launch — the window with a folder open
+ * (BACKLOG P2-36) — which folder that is. Set, the suite runs `workspaceFolder.test.js` alone (`src/test/suite/index.ts`);
+ * unset in the first launch, which opens no folder.
+ */
+export const workspaceFolderEnv = 'LEETCODE_TEST_WORKSPACE_FOLDER';
+
+/**
  * The `version` to hand to `runTests`. Without `--floor` in `argv` it is `undefined`: @vscode/test-electron
  * then picks the newest stable VS Code that satisfies engines.vscode, i.e. the latest release. With it, it is
  * the oldest version that range admits (`^1.74.0` and `~1.74.0` → `1.74.0`): the VS Code the extension
