@@ -19,7 +19,7 @@ active file's language), in the comments of another language plus its starter (P
 | `npm test` | Vitest unit tests (`src/test/unit/**/*.test.ts`). |
 | `npm run lint` | ESLint 10 flat config. Exit 0. |
 | `npm run check` | compile + lint + unit tests. **The gate.** |
-| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. The download has a deadline of ten minutes, the floor run's too (`src/test/vscodeDownload.ts`): past it the run fails with a message and the archive it staged is removed. |
+| `npm run test:ext` | Extension tests in a downloaded VS Code via `@vscode/test-electron`. The download has a deadline of ten minutes, the floor run's too (`src/test/vscodeDownload.ts`): past it the run fails with a message and the archive it staged is removed. Once the suite passed, the launcher starts the same VS Code a second time, with a temporary folder open and a fresh profile of its own (both removed after), for the one spec that needs a folder, `src/test/suite/workspaceFolder.test.ts` (P2-36); the floor run does the same. |
 | `npm run test:ext:floor` | The same extension tests on the oldest VS Code `package.json` declares (`engines.vscode`, read from it at run time; 1.74.0 today): `node ./out/test/runTest.js --floor`. Outside `npm run check` — a second download (118 MB for 1.74.0) into `.vscode-test/` — and in CI, in a job of its own on Node 22 (INFRA-9a, INFRA-9b). Its result so far: it passed on macOS arm64 [executed 2026-11-30], and in CI on `ubuntu-latest` (Node 22): run 46397000907, on `autonomy` @ e165ef6 (2026-11-30), printed `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing` (INFRA-9b) — the suite's count on that day, which grows with the suite (INFRA-9a). |
 | `npx vsce ls` | Files that would ship in the VSIX: the five root files and `out/extension.js` (P2-1). `package.json`'s `"vsce": { "dependencies": false }` keeps vsce's package command from adding `node_modules`; `vsce ls` does not read it, and `node_modules/**` in `.vscodeignore` keeps its listing the same. |
 | `npm run package` | Build a `.vsix` locally (allowed); `-- --out "$TMPDIR/x.vsix"` leaves none in the worktree, which nothing allowlisted cleans. `npm run publish` is **human-only**. |
@@ -162,8 +162,10 @@ src/leetcodeApi.ts      HTTP seam: Transport (default axios), sendWithTimeout (e
                         GraphQL response types. Used by every request; the crawler never calls axios itself.
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
 src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints the VS Code and Node versions
-                        and fails a run on another version than the one the launcher asked for
-src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares
+                        and fails a run on another version than the one the launcher asked for; with `workspaceFolderEnv`
+                        set it runs `workspaceFolder.test.js` alone (P2-36)
+src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
+                        then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
 src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest
                         stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
                         for it (pure)
@@ -459,6 +461,10 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `onDidHide` 3 ms before `onDidChangeWindowState` with `focused: false`] (INFRA-43). So the suite's own lists set `ignoreFocusOut`
   (`ownQuickPick` in `pickProblem.test.ts`, `onVSCode` in `showHints.test.ts`) — except the spec of the focus leaving —, and a spec that runs a
   command's own list starts it again when it returned while the window lost the focus (`waitingForItsList` in `extension.test.ts`).
+- `vscode.window` is neither frozen nor sealed, and `showErrorMessage` on it is a writable data property [executed 2026-12-01, VS Code
+  1.148.0; the descriptor of `showInformationMessage` was not read — that an assignment to either takes is asserted on 1.148.0 and 1.74.0 by
+  the spec below]: a spec that assigns a recorder to it is called by the extension's modules, whose defaults look it up at call time.
+  `src/test/suite/defaultMessages.test.ts` does so for the commands' default messages (P2-37) and puts VS Code's own back in `teardown`.
 - `WorkspaceConfiguration.update()` writes a contributed setting only [executed 2026-11-29, VS Code 1.148.0]: a key `package.json`
   does not contribute is refused (`CodeExpectedError: … is not a registered configuration.`), so a suite spec that sets a setting
   needs it contributed first; reading an uncontributed key gives `undefined`. Not measured on the floor.

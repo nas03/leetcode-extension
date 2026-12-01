@@ -8,11 +8,11 @@
  * crashing test). The VS Code build is downloaded into ./.vscode-test on first use, under a deadline of its own
  * (src/test/vscodeDownload.ts).
  */
-import { readFileSync } from 'fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { downloadAndUnzipVSCode, runTests, TestOptions } from '@vscode/test-electron';
-import { expectedVersionEnv, profileDir, vscodeVersion } from './vscodeVersion';
+import { expectedVersionEnv, profileDir, vscodeVersion, workspaceFolderEnv } from './vscodeVersion';
 import { downloadVSCode } from './vscodeDownload';
 
 async function main(): Promise<void> {
@@ -54,10 +54,36 @@ async function main(): Promise<void> {
         // runTests downloads VS Code itself when it is given no executable, with no deadline for that.
         const vscodeExecutablePath = await downloadVSCode(() => downloadAndUnzipVSCode(options));
         await runTests({ ...options, vscodeExecutablePath });
+        await runInFolder({ ...options, vscodeExecutablePath });
         process.exit(0);
     } catch (err) {
         console.error('[test:ext] Extension test run FAILED:', err);
         process.exit(1);
+    }
+}
+
+/**
+ * The second launch (BACKLOG P2-36): the same VS Code with a folder open, for the one spec that needs one —
+ * `src/test/suite/workspaceFolder.test.ts`, which the suite runs alone when `workspaceFolderEnv` names the folder. The window
+ * of the first launch never gets a folder: one added while it runs is not told to the extension host reliably, and the
+ * profile the runs share opens it again next time (P1-9d). So the folder is given at start-up, as a positional argument,
+ * and the profile is a fresh one of this launch's own; both are temporary directories, removed when the launch is over.
+ */
+async function runInFolder(options: TestOptions & { vscodeExecutablePath: string }): Promise<void> {
+    // Its real path: on macOS the temporary directory is reached through a symlink, and VS Code is handed the path it names
+    const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'leetcode-ws-')));
+    // Short, under the system temp dir, as `profileDir` is: VS Code puts its sockets in it
+    const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'vscode-ws-'));
+    console.log(`[test:ext] the same VS Code with the folder ${folder} open, profile ${userDataDir}`);
+    try {
+        await runTests({
+            ...options,
+            extensionTestsEnv: { ...options.extensionTestsEnv, [workspaceFolderEnv]: folder },
+            launchArgs: [folder, `--user-data-dir=${userDataDir}`],
+        });
+    } finally {
+        rmSync(folder, { recursive: true, force: true });
+        rmSync(userDataDir, { recursive: true, force: true });
     }
 }
 
