@@ -25,7 +25,7 @@ active file's language), in the comments of another language plus its starter (P
 | `npm run package` | Build a `.vsix` locally (allowed); `-- --out "$TMPDIR/x.vsix"` leaves none in the worktree, which nothing allowlisted cleans. `npm run publish` is **human-only**. |
 | `node scripts/test/hook.test.js` | Table test for the push/publish guard hook. |
 | `node scripts/test/keybinding.test.js` | Starts the downloaded VS Code twice (real windows, about half a minute) and reads from VS Code's own keybinding log what a focused editor does with each chord in `package.json` — with VS Code's own keybindings and with the extension. It exits 1 when a check fails, controls included — e.g. when VS Code binds a chord's first key itself, when a chord it judges does not run its command, or when, with the extension, `cmd+d` / `ctrl+d` is no longer Add Selection To Next Find Match. Without the extension the first key is also pressed where VS Code's default bindings are at their narrowest — with the suggest widget and the find widget open, in snippet mode, in a Python file (`CONTEXTS` in the script) — and must be bound to nothing there; a state the probe does not get to fails the check. For an open widget the probe knows the state from VS Code's log — after the key, Escape is bound to the command that leaves it — not from the page, which a covered window does not render; which file is active and where the focus is, it reads from the page's attributes. It needs Node 22 or later (a global `WebSocket`), refuses a missing `out/extension.js`, fails after 30 s when a window stops answering instead of hanging and after ten minutes when VS Code's download has not finished (`DOWNLOAD_DEADLINE`; the archive it staged is removed), and on Ctrl+C ends its instances and removes their profiles; before its first check it switches on VS Code's keybinding log from the Command Palette — Enter only once the palette's first row is that command — and proves the log with a key: a start where no key is logged is reported as `AGAIN` and tried again, three attempts in all, and one that never gets there ends the run as not ready, with no check read; for a key it reads that key's own lines of the log, not those of a keystroke from the desktop logged after it; with the extension a chord counts as run only when the probe sees what its command shows (`SHOWN` in the script) — a QuickPick, for the two list commands; the message of the daily command, in a window with no editor and no code editor focused, where it reports before it asks LeetCode: brought about with `View: Close All Editors`, undone after the chord, and the last key is pressed only once the probe sees that state (the command contributes no chord yet, P1-13). A chord for any other command gets no further than its first key — its last key runs a command that may ask LeetCode, open a browser or write the clipboard — and is reported as `SKIP`, never `PASS`; a run that judges no chord fails. Not part of `npm run check`; CI runs it after the extension tests, the only run it gets on Linux; `src/test/unit/keybindingProbe.test.ts` tries its deadlines, its download's included, its refusals, its start, the palette's row and its reading of the log without a VS Code, holds `SHOWN` to commands the manifest contributes and `CONTEXTS` to its four states, a state not got to being no pass. |
-| `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`, then `xvfb-run -a node scripts/test/keybinding.test.js` (the keybinding probe, which reuses the VS Code build in `.vscode-test/`; its control key for "unbound" is `alt+l` on macOS, `ctrl+shift+alt+x` elsewhere — chosen from the defaults, unmeasured on Linux, INFRA-9b); a job of its own, `floor`, on Node 22 runs `npm ci`, `npm run compile` and `xvfb-run -a npm run test:ext:floor` (the same suite on the oldest VS Code the manifest declares; no failed step of the matrix jobs skips it; its Linux result is still to be read, INFRA-9b); each caches `.vscode-test/`, the floor under a key of its own; a job gives up after 30 minutes, and a newer push to the same ref cancels the run in progress. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally, and every workflow file for a job timeout and for the npm scripts it calls. |
+| `.github/workflows/ci.yml` | CI on every push, pull request and manual dispatch: Node 22 + 24 on `ubuntu-latest` — `npm ci`, `npm run check`, `xvfb-run -a npm run test:ext`, then `xvfb-run -a node scripts/test/keybinding.test.js` (the keybinding probe, which reuses the VS Code build in `.vscode-test/`; its control key for "unbound" is `alt+l` on macOS, `ctrl+shift+alt+x` on Linux (bound to nothing in CI on `ubuntu-latest`, INFRA-9b) and `alt+y` on Windows — no key with Ctrl+Alt, which is AltGr on several keyboard layouts there; chosen from the defaults (INFRA-52), unmeasured on Windows (INFRA-61, needs human)); a job of its own, `floor`, on Node 22 runs `npm ci`, `npm run compile` and `xvfb-run -a npm run test:ext:floor` (the same suite on the oldest VS Code the manifest declares; no failed step of the matrix jobs skips it; its Linux result is still to be read, INFRA-9b); each caches `.vscode-test/`, the floor under a key of its own; a job gives up after 30 minutes, and a newer push to the same ref cancels the run in progress. Only a human can push or read a run; `src/test/unit/ciWorkflow.test.ts` checks the file locally, and every workflow file for a job timeout and for the npm scripts it calls. |
 
 ## Layout
 
@@ -53,7 +53,8 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         Where the rule says so, the lines of the description the extension wrote for that problem are replaced by the
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b).
-                        The fetch is injected; progress and messages are too (they default to VS Code's).
+                        The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
+                        read of the document and the edit, for the suite alone: nothing awaits from it to the edit (P2-181).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
@@ -193,9 +194,11 @@ as the fetch, in the language the setting and the active document choose — rea
 command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
-the file that was active then — shown again first when another file was shown in its place meanwhile; a closed one is reported (P2-41). With no editor both show `noEditorMessage` before anything else runs — the pick command
-before its list opens, the daily command before its fetch —, and with a setting that names no language both show
-`unsupportedLanguageMessage` there, the missing file first; LeetCode is asked for nothing.
+the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
+the document is shown there, else in front of its own group and without taking the focus (P2-41, P2-180); a closed one is reported (P2-41).
+With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
+fetch —, and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked
+for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
 the problem comes from the same `fetchProblem` path, in the language the setting `leetcode.language` names — `problemLanguage(setting, undefined)`,
@@ -341,14 +344,34 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   of another type as written (`'true'` for a boolean), which is why that reader accepts only a boolean `true`. Not measured
   on the floor.
 - `TextEditor.edit` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: of two edits issued back to back on a document the second
-  resolves `false` and inserts nothing — how a spec gets a `false` (`src/test/suite/fetchAndInsert.test.ts`). A closed editor
-  makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
+  resolves `false` and inserts nothing — how a spec gets a `false` (`typedMeanwhile`, `src/test/suite/fetchAndInsert.test.ts`).
+  [executed 2026-12-01, both versions, 200 times on each] Every time. The seam's two "edit not applied" specs send such a pair — the
+  competing edit from `deps.beforeEdit`, the seam's step between the read of the document and the edit, where nothing awaits (P2-181);
+  up to P2-181 they started it from the progress report, before an `await` — and rest on no timing: [executed 2026-12-01] the seam's
+  edit was refused every time in 200 runs on each version, the competing edit's change event reaching the extension host 1.0 ms after
+  it at the earliest. [executed 2026-12-01, 1.148.0 unless a version is named, `src/fetchAndInsert.ts` changed by hand, 200 runs a
+  fact] With 25 ms put before the read, the specs as they were then saw the seam's edit applied every time and went red; as they are
+  now, refused every time and green. With one macrotask's hop before the read (`setImmediate`), as they were then: refused every time.
+  Of a wait put between the step and the edit they saw 25 ms — applied every time, the two specs red — and not one macrotask's hop
+  [both versions] — refused every time and green. A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
+  instance answers `TypeError: Cannot redefine property: edit`. A closed
+  editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
   its group: a `TextEditor` is editable only while it is among `visibleTextEditors`, whatever group. A file with mode 0o444
   takes the edit. `workbench.action.closeAllEditors` closes dirty untitled and file documents without a prompt, so a spec can
   reach "no active editor". The text of a closed document reads as `''` on 1.148.0, where a closed editor's selection reads as the
   document's start too, and as it was on 1.74.0 [executed 2026-11-30; `src/test/suite/fetchAndInsert.test.ts`, its spec of a closed
   editor at `cursor`]. Since P0-9c the pick command opens no list without
   an editor: both suites of `src/test/suite/pickProblem.test.ts` show an untitled document before each spec.
+- The focus is not `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: `showTextDocument(document, { viewColumn, preserveFocus: true })`
+  leaves the focus where it is — a key typed keeps going into the file of another group —, and `activeTextEditor` stays that file; shown over
+  the file of its own group that had the focus, no editor has it afterwards: a key typed goes into no file, while `activeTextEditor` names
+  the file shown again, exactly as when the focus is taken. A side of a diff editor is among `visibleTextEditors` too, the modified side
+  as `activeTextEditor`, and its tab is no `TabInputText` — so `editorShowing` inserts into that side since P2-180, where `hasTab`
+  alone called the document closed (BACKLOG P2-186; no run put a problem into a side). So a spec reads where keys go from VS Code's `type` command
+  (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in
+  `src/test/suite/fetchAndInsert.test.ts`, whose two specs of the focus skip themselves when a key typed into the file in front does not
+  arrive; `this.skip()` after an `await` is a pending spec to mocha 10). Not measured: the terminal and a QuickPick, where the seam's
+  `preserveFocus` (P2-180) is the API's promise alone.
 - VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
   `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing
   stays listed regardless of what is typed only with `alwaysShow: true` (`failureRow` in `src/pickProblem.ts`) [executed
@@ -364,12 +387,21 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
 - A QuickPick of the suite's own, driven by the workbench's commands [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both]:
   `workbench.action.closeQuickOpen` hides a shown list; `workbench.action.acceptSelectedQuickOpenItem` fires `onDidAccept` on a list
-  with no rows too, and another input UI shown hides the list. A move of the focus by `workbench.action.quickOpenSelectNext` asked a few
-  milliseconds after the focus last moved — after rows were replaced, after the move before — leaves it where it is: wait 150 ms before
-  each move, then wait for the change. `QuickPick.title` is in the typings of 1.74.0. `workbench.action.focusActiveEditorGroup` takes the
-  focus from a list only in a window with the desktop's focus (`vscode.window.state.focused`) [on 1.148.0: in the run that probed an unfocused
-  one the list stayed, as it did after `workbench.action.focusWindow`]; in every other such run the spec that needs the focus skipped itself
-  (`src/test/suite/showHints.test.ts`). On 1.148.0, text typed that some rows contain has VS Code list those rows first.
+  with no rows too, and another input UI shown hides the list. A move of the focus by `workbench.action.quickOpenSelectNext` is done
+  within a few milliseconds, and asked right after the move before it takes too: on a list with `ignoreFocusOut`, 100 of 100 moves in
+  each of three runs of 1.148.0 (one with the window focused, two without) and of two of 1.74.0 (both without), none later than 4 ms
+  [executed 2026-12-01, macOS arm64, a throwaway spec; BACKLOG INFRA-60]. So the suite's `moveFocus` waits for the change after a move
+  and nothing before it; a move that does not take fails its spec at 2 s. A new set of rows undoes a move (20 of 20 on each version):
+  asked at once after `items` is set, the move takes, and the new rows arrive and put the focus on their first — within 10 ms on
+  1.148.0, within a millisecond on 1.74.0. So a walk waits 150 ms once its rows are set (`listedLabels`, `listedRows`), a fixed wait
+  and no condition; after it, a walk's moves asked right after one another all took, 20 of 20 walks on each version, the slowest in 28 ms.
+  Asked at once after a list is shown, a move takes too: within 12 ms, save on 1.74.0, where it took over a second once in each of two
+  runs of 20 — against the suite's 2 s. `QuickPick.title` is in the typings of 1.74.0.
+  `workbench.action.focusActiveEditorGroup` takes the focus from a list only in a window with the desktop's focus
+  (`vscode.window.state.focused`) [on 1.148.0: in the run that probed an unfocused one the list stayed, as it did after
+  `workbench.action.focusWindow` — no command of 1.74.0: "command not found" [executed 2026-12-01]]; in every other such run the
+  spec that needs the focus skipped itself (`src/test/suite/showHints.test.ts`). On 1.148.0, text typed that some rows contain has
+  VS Code list those rows first.
 - VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus — another window taking it, another VS Code
   starting — and the hidden list then takes no command and no keystroke and fires no event [executed 2026-11-30, VS Code 1.148.0: the list's
   `onDidHide` 3 ms before `onDidChangeWindowState` with `focused: false`] (INFRA-43). So the suite's own lists set `ignoreFocusOut`

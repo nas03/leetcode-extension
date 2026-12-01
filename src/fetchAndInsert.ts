@@ -40,6 +40,13 @@ export interface FetchAndInsertDeps<TProblem = ProblemSelection> {
   showErrorMessage?(message: string): unknown;
   /** Default: `vscode.window.showInformationMessage`. */
   showInformationMessage?(message: string): unknown;
+  /**
+   * Runs between the seam's read of the document and its edit — the place is chosen, nothing is written yet. The seam awaits nothing of
+   * it: what it returns is dropped, and the edit follows in the same turn of the extension host. For the suite alone (BACKLOG P2-181): an
+   * edit of the document started here at once goes out before the seam's, and the seam's is then refused — it resolves `false` and inserts
+   * nothing [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. No command gives it.
+   */
+  beforeEdit?(): void;
 }
 
 /**
@@ -73,10 +80,11 @@ function hasTab(document: vscode.TextDocument): boolean {
 }
 
 /**
- * The editor to insert into once LeetCode has answered (BACKLOG P2-41): `editor` while it is visible; when another file was shown in
+ * The editor to insert into once LeetCode has answered (BACKLOG P2-41, P2-180): `editor` while it is visible; when another file was shown in
  * its group meanwhile — VS Code then calls the editor closed and refuses an edit to it, though its document is still open — the
- * editor that shows that document again, in front, in the group it was in; undefined when the document was closed, or when VS Code
- * does not show it again. Still open is both: `vscode.workspace.textDocuments` holds the document — it holds a hidden one and no
+ * editor that shows that document in another group, when one does; else the editor that shows it again, in front, in the group it was
+ * in, without taking the focus; undefined when the document was closed, or when VS Code does not show it again. Still open is both:
+ * `vscode.workspace.textDocuments` holds the document — it holds a hidden one and no
  * longer a closed untitled one [executed 2026-11-29, VS Code 1.74.0 and 1.148.0] — and a tab shows it. The tab is asked too because
  * VS Code may keep the document of a file on disk after its tab was closed, and such a file is not opened again.
  */
@@ -84,11 +92,20 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   if (vscode.window.visibleTextEditors.includes(editor)) {
     return editor;
   }
+  // Shown in another group meanwhile: that editor takes the problem, and nothing is brought to the front of the group it was in (P2-180)
+  const visibleElsewhere = vscode.window.visibleTextEditors.find((visible) => visible.document === editor.document);
+  if (visibleElsewhere !== undefined) {
+    return visibleElsewhere;
+  }
   if (!vscode.workspace.textDocuments.includes(editor.document) || !hasTab(editor.document)) {
     return undefined;
   }
+  // `preserveFocus`: the focus is not taken. Where it was put meanwhile — a file of another group, the terminal, a QuickPick —, keys typed
+  // go on going; put in the file of this group that is shown over, no editor has it afterwards [executed 2026-12-01, VS Code 1.74.0
+  // and 1.148.0] (P2-180)
   // `Thenable` has no `catch`
-  return vscode.window.showTextDocument(editor.document, editor.viewColumn).then((shown) => shown, () => undefined);
+  return vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: true })
+    .then((shown) => shown, () => undefined);
 }
 
 /**
@@ -99,8 +116,9 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * extension wrote for this problem already (`problemComments`, src/text/python.ts), the description takes their place
  * instead: the code under it stays, the starter is not written again, and the message says so (BACKLOG P1-4b). Which
  * language that is, is the fetch's: the command chose it before and asks the crawler for it. A missing editor is reported
- * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the editor's
- * document is shown again and takes the problem (`editorShowing`; BACKLOG P2-41). A failed fetch is reported as an error message,
+ * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
+ * editor that shows its document: the one in another group when the document is shown there, else the one that shows it again in its
+ * own group, in front and without taking the focus (`editorShowing`; BACKLOG P2-41, P2-180). A failed fetch is reported as an error message,
  * and so is a document closed meanwhile and an edit the editor does not take; nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
@@ -133,7 +151,8 @@ export async function fetchAndInsert<TProblem>(
       // success message would say otherwise. (`Thenable` has no `catch`.)
       const text = formatProblemContent(fetched);
 
-      // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41)
+      // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41), the focus not
+      // taken (P2-180)
       const target = await editorShowing(editor);
       if (target === undefined) {
         showErrorMessage(editRejectedMessage);
@@ -157,6 +176,9 @@ export async function fetchAndInsert<TProblem>(
           range: new vscode.Range(place.line, place.character, place.replacesThrough, lines[place.replacesThrough].length),
           text: formatProblemComments(fetched),
       };
+
+      // The suite's step between the read and the edit (P2-181). Nothing awaits from here to the edit, which follows in the same turn
+      deps.beforeEdit?.();
 
       const inserted = await target.edit((editBuilder) => {
         if (replacement === undefined) {

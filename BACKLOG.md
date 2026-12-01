@@ -3316,6 +3316,7 @@ Size: raw ≈ 560 — code 220 (`src/debugExamples.ts`, `src/text/debugConfigura
 and this file. Past the ~400 of rule 8, as P1-11e was: the specs drive each refusal and the folder's life, which the Done when asks for.
 
 ### [x] P1-12b · The command `LeetCode: Debug Examples` and the docs `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** Debug Examples stopped at a breakpoint in the solution, the Debug Console showed the `PASS`/`FAIL` lines, and Restart ran the examples again.
 **Why:** Last slice: the command in the Command Palette, its chord, and what the README and the CHANGELOG say of it.
 **Done when:**
 - `package.json` contributes `leetcode.debugExamples` (`"title": "Debug Examples", "category": "LeetCode"`) with one chord under `alt+cmd+j` / `ctrl+alt+j`,
@@ -3774,7 +3775,7 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
+### [x] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** never take the focus: when the file is visible in any group, insert into that visible editor; when it is open but not visible, show it with `preserveFocus: true` in its own column and insert there. Specs and README follow.
 **Why:** Review of P2-41. When the file a command ran in was switched away from, `editorShowing` (`src/fetchAndInsert.ts`) calls
 `showTextDocument(document, viewColumn)` without `preserveFocus`: the focus moves into that file, so keys typed meanwhile in another
@@ -3784,14 +3785,108 @@ file right after the seam was done; on 1.148.0 the file shown again [executed 20
 **Done when:** a human decides — keep it (focus follows the problem, as the decision of P2-41 reads), `preserveFocus: true`, and/or
 insert into an editor of the document already visible in another group — and a suite spec states it.
 **Notes:** needs human.
+**Done:** this commit — the decision, built. `editorShowing` (`src/fetchAndInsert.ts`), once the editor a command read is no longer visible,
+takes the editor that shows its document in another group, and shows the document again only when no group shows it:
+`showTextDocument(document, { viewColumn, preserveFocus: true })`. A closed document is reported, as since P2-41. Measured first with a
+throwaway spec, the same on 1.74.0 and 1.148.0: with another file in front of the file's own group, `activeTextEditor` names the file shown
+again whether the focus was taken or not, and with it not taken no editor has the focus — a key typed goes into no file; with the focus in
+another group it stays there. So `activeTextEditor` states the decision in one case alone, and the specs read where keys go, through VS
+Code's `type` command (`type`, in the suite file). Suite, `fetchAndInsert.test.ts`: the two P2-41 specs assert "in front of its group" by
+`visibleTextEditors` (up to now they asserted that the focus was taken); new: the focus in another group stays and keys keep going into its
+file; a key typed after the re-show goes into neither file of the test, with a control that keys still reach the window; the file shown in
+another group takes the problem there and that group is left as it is; at `cursor` the cursor is that editor's. `pickProblem.test.ts`: its
+P2-41 spec asserts the same by visibility. The two specs of keys are pending where a key typed into the file in front does not arrive —
+after `shown.errors` and the premise were read, so a fetch that failed on the way is red. Mutants, both at once, on both versions: without
+`preserveFocus` the two specs of keys go red; without the other group's editor the two specs of that group go red; nothing else. Gate:
+`npm run check` 1650 unit tests, `npm run test:ext` 222 passing, `npm run test:ext:floor` 222 passing, none pending in either run
+(2026-12-01). README (Quick Start 6, Troubleshooting), CHANGELOG, CLAUDE.md (Data flow, Gotchas). 190 + 35 raw lines in 6 files before
+this record, 275 in 7 with it, 164 of them in the suite: an `S` by its code (26 lines in `src/`). Review: CHANGES_REQUIRED, all taken — README, CHANGELOG and a
+comment said typing goes on in the file switched to, which is false in the file's own group; a premise that failed inside the fetch was
+pending, not red; the spec of the same group could pass in a window that lost the focus (now the control); the cursor of the other group's
+editor had no spec; `pickProblem.test.ts` still read `activeTextEditor` as the file with the focus. Not agreed: that the floor run left the
+two specs of keys pending — its listing shows both passed. Seen beside it: one floor run in three failed a spec of the cursor under the
+comments (P2-187). Deferred: P2-185, P2-186 — numbered 182 to 184 at the first commit: lane features took P2-182 on its branch while
+this ran, so the three were renumbered before the integration; ids are read on every lane branch again right before a commit.
 
-### [ ] P2-181 · Two "edit not applied" suite specs rest on a timing margin `S`
+### [x] P2-181 · Two "edit not applied" suite specs rest on a timing margin `S`
 **Why:** Review of P2-41. `fetchAndInsert.test.ts`'s "an edit the editor does not apply is reported…" and the replace variant start a
 competing `editor.edit` from the progress report and rely on its reply not having reached the extension host when the seam reads the
 text. P2-41 added an `await` (`editorShowing`) before that read: a microtask, while the reply comes over IPC, so both still pass on
 1.74.0 and 1.148.0; the margin is not measured.
 **Done when:** the two specs make the competing edit land between the seam's read and its edit by construction (e.g. a hook the seam
 offers for tests, or a `deps` step after the read), or a measurement shows the margin is not a flake source; `npm run test:ext` exits 0.
+**Done:** this commit — by construction, and measured. `beforeEdit?(): void` is a step of `FetchAndInsertDeps` (`src/fetchAndInsert.ts`) between the
+seam's read of the document and its edit: the place is chosen, nothing is written, and from it to the edit the seam awaits nothing — what the step
+returns is dropped. The two specs (`typedMeanwhile` in `src/test/suite/fetchAndInsert.test.ts`) start their competing edit there and do not wait for it —
+up to now they started it from the progress report, before `editorShowing`'s `await`. It is on its way for certain when the seam builds its own, which
+goes out after it in the same turn of the extension host: the seam's edit is refused — it resolves `false` and inserts nothing. No command gives the
+step: `PickProblemDeps` leaves it out, and the daily and refresh commands' deps pick their members. Nothing a user sees changed: no CHANGELOG entry.
+[executed 2026-12-01, throwaway specs of the suite since removed, 200 runs a fact; the seam changed by hand where a fact says so] As shipped, on
+1.74.0 and on 1.148.0: the seam's edit refused in 200 of 200, the competing edit's change event reaching the extension host 1.0 ms after it at the
+earliest (1.04 ms and 1.40 ms); two bare edits back to back, the second `false` and the first applied in 200 of 200 on each. The margin there was, on
+1.148.0, with the specs as they were: 25 ms put before the read — the seam's edit applied in 200 of 200, the two specs red; one macrotask's hop there —
+refused in 200 of 200. As shipped, on 1.148.0: the same 25 ms before the read — refused in 200 of 200, the two specs green; the seam not calling the
+step — the two specs red. The two specs do not see a wait put between the step and the edit so long as it is shorter than VS Code's answer's way back
+[inferred from the 1.0 ms; the hop itself was not timed]: one macrotask's hop there, on 1.74.0 and on 1.148.0 — refused in 200 of 200, the two specs
+green; 25 ms there, on 1.148.0 — applied in 200 of 200, the two specs red. So nothing timed is rested on while the seam awaits nothing there — read
+from its code, and held by no spec (P2-189). Not measured: a loaded machine and CI's runner (xvfb), Linux. Seen: a spec cannot wrap a `TextEditor`'s
+`edit` (`Cannot redefine property: edit`), so the facts were read from the change event and the outcome. Review: CHANGES_REQUIRED, all taken — a wait
+between the step and the edit was said to fail the specs, where one as short as a hop does not; a mechanism VS Code was not asked for; a fact without
+its version; two bullets of CLAUDE.md stating one fact. The reviewer's one red floor run of three, its title not kept, did not come back in four
+floor runs after it (P2-187). Deferred: P2-188 — a refused edit is reported, not tried again; P2-189 — no spec holds the
+seam to awaiting nothing between the step and the edit. CLAUDE.md (Layout, Gotchas).
+
+### [ ] P2-185 · Shown again without the focus, the file in front of its own group loses the focus: a key typed goes into no file `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the focus goes to the file shown again when it is shown over the file of its own group that had the focus — a key typed afterwards goes into the problem's file, as before P2-180. Everywhere else P2-180 stands: no focus taken. The spec "shown again while another file is in front of its own group" (`fetchAndInsert.test.ts`) states it; README Quick Start step 6 and the CHANGELOG with it.
+**Why:** Found building P2-180, whose decision is "never take the focus". In the file's own group that means: the other file, which had the
+focus, is shown over, and the file shown again is not focused — no editor has the focus afterwards, so keys go nowhere until a click
+[executed 2026-12-01, VS Code 1.74.0 and 1.148.0: a key typed after the seam went into no file]. Up to P2-180 they went into the file shown
+again, into its docstring. Not weighed: take the focus only when the file shown over is the one that had it.
+**Done when:** a human decides — as now, or the focus goes to the file shown again when it is shown over the focused file of its own group — and
+a suite spec states it (`fetchAndInsert.test.ts`, the spec "shown again while another file is in front of its own group").
+**Notes:** needs human. README's Quick Start step 6 and CHANGELOG say what happens now. Also not measured: whether keys reach the window in CI
+(xvfb) — there the two specs of keys may be always pending; read the first CI run (INFRA-1). And the terminal and a QuickPick, where
+`preserveFocus` is the API's promise alone.
+
+### [ ] P2-186 · A side of a diff editor is among `visibleTextEditors`: since P2-180 the seam inserts into it — a decision, and a spec `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the modified side of a diff editor counts as the file visible in another group: the edit lands in that file's document, which is what the user asked for, and the original side is another document (another URI), so it is never chosen. A suite spec puts a problem into such a side and reads the file; the README says it in one sentence.
+**Why:** From the review of P2-180, measured after it: with a diff editor showing a document, both its sides are in `vscode.window.visibleTextEditors`
+and the modified side is `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]; its tab is no `TabInputText`, which is why
+`hasTab` called such a document closed and P2-41 reported it. Since P2-180's other-group branch the seam inserts into that side instead, when
+the document is shown nowhere else; a diff tab hidden behind another file is still reported. Measured is the API's answer alone: no run put a
+problem into a side.
+**Done when:** a human decides whether a diff editor's side is "the file visible in another group"; a suite spec states it either way; the README
+says it.
+
+### [ ] P2-187 · On the floor, a spec of the cursor under the comments failed one run in three: not reproduced, its message not read `S`
+**Why:** Seen beside P2-180 (2026-12-01, VS Code 1.74.0): `fetchAndInsert.test.ts`'s "with the setting cursor: the cursor at the start of the
+blank line under them: the problem goes in above that line, a second copy" failed once with a deep-equal mismatch of two different lengths, and
+passed in the seven floor runs after it. The spec sets `editor.selection` right before the seam and never leaves the path of an editor that
+stays visible, so P2-180's lines are not its cause. Read from the lengths, not seen: the cursor was read where a new document's is, its start —
+a selection set from the extension host answered by an older one from VS Code.
+**Done when:** a floor run that fails it keeps its whole message (mine cut it: a filter written for one failure lost the next — end a gate's
+filter on the failing titles, or on `tail`); then the spec waits for its selection as VS Code reports it, or the record says what was seen.
+**Notes:** seen again beside P2-181 (2026-12-01, VS Code 1.74.0, its review): one of the reviewer's three floor runs was red with one spec, its title
+lost to a filter again; the four floor runs after it, with the failing titles kept, were green. Which spec failed is not known.
+
+### [ ] P2-188 · An edit refused because something was typed meanwhile is reported, not tried again `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** tried once more. When VS Code refuses the edit, the seam reads the document as it is then and inserts again — the place read anew, the comments replaced and the starter not written again by the same rules —; a second refusal is reported with today's message. The two specs of `typedMeanwhile` change to state the retry (one competing edit: the problem goes in; a competing edit before each attempt: the message), and the CHANGELOG says it.
+**Why:** Found closing P2-181. Its two specs pin what a user sees when a keystroke lands as the problem is inserted: VS Code refuses the seam's
+edit, and the message says the file "did not take it. Open that file and run the command again" — although that file is open, and the seam could
+run the insert again itself: read the document as it is then, and put the problem above what was typed. The window is the one between the seam's
+read and VS Code applying its edit [not measured: how long, and how often a keystroke lands in it].
+**Done when:** a human decides — tried once more on the document as it is then (the place read anew; the comments replaced, not the starter
+written again), or reported as now — and a suite spec states it (`typedMeanwhile` in `src/test/suite/fetchAndInsert.test.ts` starts a competing
+edit from `beforeEdit`; both specs assert the message today).
+**Notes:** needs human.
+
+### [ ] P2-189 · Nothing holds the seam to awaiting nothing between `beforeEdit` and its edit: a spec that reads the source `S`
+**Why:** From the review of P2-181, measured after it. Its two specs rest on no timing only while nothing awaits between the step and the edit: a
+wait put there is seen by them only once it is as long as VS Code's answer's way back (25 ms: the two specs red every time; one macrotask's hop, on
+1.74.0 and 1.148.0: green every time, the edit refused), so a hop put there later brings back a margin that no run shows — the hop against the
+round trip. A spec cannot read it at run time: it cannot wrap a `TextEditor`'s `edit` (`Cannot redefine property: edit`).
+**Done when:** a unit spec parses `src/fetchAndInsert.ts` with the TypeScript compiler, as `src/test/unit/readme.test.ts` does the sources, and
+fails on an `await` between the call of `deps.beforeEdit` and the call of `target.edit`; red by a mutant that puts one there.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
@@ -3847,7 +3942,8 @@ key, one pins the statement in `activate`, and a suite spec finds `setKeysForSyn
 difficulty it changed stays as it was until unstarred and starred again.
 **Done when:** the view takes the title and difficulty from the kept problem list when it holds the slug, with a suite spec.
 
-### [ ] P2-123 · The star seen by a human in VS Code's own QuickPick — needs human `S`
+### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
 **Why:** Found in the review of P1-6. The suite clicks the star of a list of its own: no API clicks a row's button in VS Code's
 QuickPick. That the button shows at the right of every row, that a click keeps the list open with the focus where it was, and
 that `star-full`/`star-empty` render, on 1.74.0 and on the newest VS Code, was not seen.
@@ -3904,7 +4000,8 @@ deadline aborts it; a spec shows the signal aborted at the deadline and not befo
 once (it was one). Since P2-98 a list download stopped by its 2-minute cap or by Cancel stops waiting for its request, which goes on
 in the same way, and the request's own deadline timer stays set until it fires.
 
-### [ ] P2-93 · The status-bar item, seen by a human: shown and hideable — needs human `S`
+### [x] P2-93 · The status-bar item, seen by a human: shown and hideable `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** the `LeetCode` item is at the left of the status bar after start-up with no command run; a click opens the problem list, its tooltip is `LeetCode: Fetch Problem`; the status bar's context menu lists `LeetCode` and unticking it hides the item — as README says.
 **Why:** Found in the review of P1-8b. No API reads whether a status-bar item is shown: the suite reads the item's text, tooltip
 and command from the object `activate` kept, and a mutation that drops `item.show()` is caught by no spec. README says the item
 sits at the left of the status bar and that a right-click on the status bar hides it (the item is named `LeetCode` for that menu) —
@@ -3928,7 +4025,8 @@ writes a comment of their own right under the description, a re-fetch counts tha
 **Done when:** the block of a line comment ends where the description the extension wrote ends (e.g. at its own last line as `formatProblemComments`
 would write it, or at the blank line), and a spec shows a comment line of the user's right under it kept through a re-fetch.
 
-### [ ] P2-89 · No one has seen a problem go in at the cursor in a real VS Code — needs human `S`
+### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.
 **Why:** Found while building P1-4a. With `leetcode.insertPosition` set to `cursor`, where the problem goes was measured through the extension host on
 real documents (`src/test/suite/fetchAndInsert.test.ts`): above the cursor's line, below it, on a new line below a last line. What a user then sees —
 the text appearing a line above or below the blinking cursor, a selection kept, two cursors listed — and where the view ends, the extension host
@@ -3946,7 +4044,8 @@ there must move up to the description afterwards. [read, not executed: no spec r
 **Done when:** decided — the cursor goes to the line after the problem, to the problem's first line, or stays —, a suite spec in
 `src/test/suite/fetchAndInsert.test.ts` reads `editor.selection` after the insert and states it for `top` and for `cursor`, and README says so if it moves.
 
-### [ ] P2-84 · No one has seen the list with a difficulty prefix typed, nor the new placeholder, in a real VS Code — needs human `S`
+### [x] P2-84 · No one has seen the list with a difficulty prefix typed, nor the new placeholder, in a real VS Code `S`
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `m:` typed the rows are Medium problems, `Difficulty: Medium` beside each; the placeholder was not cut in a narrow window, so it stays as it is.
 **Why:** Found while building P1-3. That the rows of a search typed with `m:` are listed on VS Code's own QuickPick was measured through the
 extension host, by walking the list (`listedLabels` in `src/test/suite/pickProblem.test.ts`), not by looking at it. What a row looks like
 then — `Difficulty: Medium` beside it while "m:" stands in the box, and no character of any row highlighted as a match, as no line
@@ -4485,19 +4584,132 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
+### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
 **Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
 asked a few milliseconds after the focus last moved leaves it where it is. INFRA-43 showed that a list hidden by the window's loss of focus
 takes no move at all, and its lists now keep open; whether the earlier measure saw that, or a real limit of VS Code's, is not known.
 **Done when:** on lists with `ignoreFocusOut`, moves asked right after one another are measured on 1.148.0 and 1.74.0 (a throwaway spec, 20
 walks each); the pause is kept with the measure cited, or removed with CLAUDE.md's sentence, and 8 consecutive runs are green.
+**Done:** this commit — the pause is gone from both `moveFocus`s: the helper asks for the move at once and waits for the change after it, as it
+did; CLAUDE.md's sentence says what was measured. **Measured** [executed 2026-12-01, macOS arm64; a throwaway spec at the end of
+`showHints.test.ts`, removed again before any run counted below; a QuickPick of the spec's own with `ignoreFocusOut` and five rows]:
+(1) Moves asked right after one another — the next as soon as the move before is seen —, 20 walks of five on each run: all took, 100 of 100 in
+each of three runs of 1.148.0 (the window with the desktop's focus in one, without in two) and of two of 1.74.0 (both without: a run with the
+focus was not got on it), each change seen by the time the command returned, at most 1.9, 1.2 and 3.7 ms after the ask on 1.148.0 and 3.9 and
+3.5 ms on 1.74.0, with never more than 0.1 ms between a change seen and the next ask. Two moves asked without waiting for the first to be seen
+moved two rows, 20 of 20 on each run. (2) The suite's own walk with the helper's pause gone — rows replaced, the walk's 150 ms, then five moves
+right after one another —: every move took, in 20 of 20 walks on each version (twice on 1.148.0, once on 1.74.0), the slowest in 28 ms.
+(3) A new set of rows undoes a move. Asked at once after `items` is set, the move took and was undone every time, 20 of 20 on each run:
+on 1.148.0 the focus was seen on the second row and, 2–10 ms after the ask, on the new rows' first; on 1.74.0 in the same millisecond, through
+a moment with no focused row. So the 150 ms a walk waits once its rows are set stays (`listedLabels`, `listedRows`), and its comment now says
+it is for that; where a spec walks right after the rows changed (`listedRows` after the last Enter of Show Hints) a move now comes 150 ms
+after the rows where 300 ms did, and VS Code's putting back of the focus was 10 ms at its latest here. (4) A move asked at once after a list
+is shown took too, 20 of 20 on each run: within 12 ms, save on 1.74.0, where the command returned after 1077 ms once (the 8th walk of one
+run) and 1241 ms once (the 17th of the other) — against the suite's 2 s; no spec asks a move that early.
+So of the claim the pause rested on (P1-10g's record, 2026-11-30) one half is a limit of VS Code's — the rows — and the other, a move lost
+after a move, did not come again on 500 moves: for it the known cause is INFRA-43's, a list hidden by the window's loss of focus, which had no
+`ignoreFocusOut` then. That this is what those two floor runs saw is a guess: nothing is left to tell. Not looked at: VS Code's source for any
+of the four, a window with the focus on 1.74.0, and Linux (CI has run for nobody: INFRA-1). By the way: `workbench.action.focusWindow` is no
+command of 1.74.0 — "command not found", from the throwaway's own ask for the focus, which failed its two floor runs and no spec of the suite.
+After the change: `npm run check` exit 0 (36 files, 1650 tests); 8 consecutive runs of `npm run test:ext` green on 1.148.0 — two with 217
+passing and 2 pending (the window without the desktop's focus), six with 219 passing and none pending —, their tests 10–11 s where the
+baseline's were 15; `npm run test:ext:floor` green on 1.74.0 (219 passing, none pending). The walks are the check on both: a move that does
+not take fails its spec as "the focus reaches row N: not within 2 s". Nothing skipped, no assertion, deadline or pause besides the helper's
+own changed. No user-facing change: no CHANGELOG entry, as INFRA-43's.
+**Review (loop-reviewer): APPROVE, no must-fix; its five should-fix are taken, all on wording.** The range "2–10 ms after the ask" was
+1.148.0's alone: CLAUDE.md says within 10 ms there and within a millisecond on 1.74.0. `moveFocus`'s comment said `listedLabels` "waits for"
+the rows' arrival, where it waits a fixed 150 ms: now said so. "Takes a few milliseconds" is "within a few milliseconds" (the middle ask on
+1.148.0 took 0.1–0.2 ms). "What undoes a move is a new set of rows" read as the one cause: "a new set of rows undoes a move" now, as this
+record hedges. Kept as written against its doubt: the slow asks after `show()` fell once in each of two runs of 20 — it could not see which
+run each fell in; each run's output named its own, the 8th walk of the first and the 17th of the second. Its two follow-ups need no item:
+1.74.0 with the window focused was not measured by the throwaway, and the suite's walks ran green in that state there (below); a move asked
+right after `show()` has a second of the suite's 2 s left on 1.74.0, said in CLAUDE.md with the 2 s named. The reviewer read the diff, every
+caller of the walks and this record; it ran `npm run check` (green) and `npm run test:ext` once (1.148.0, 219 passing, the window focused).
+After the review, its fixes being comments and prose alone: `npm run check` exit 0; `npm run test:ext` green on 1.148.0 (219 passing, none
+pending) and `npm run test:ext:floor` green on 1.74.0 (219 passing, none pending — the window had the focus there too, so the walks ran
+without the pause in that state on the floor as well).
+Size: 91 raw lines — BACKLOG.md 42, the two spec files 28, CLAUDE.md 21: `S` was the estimate.
+Follow-ups: none.
 
-### [ ] INFRA-52 · The probe's Windows control key, ctrl+shift+alt+x, may be AltGr on some layouts `S`
+### [x] INFRA-52 · The probe's Windows control key, ctrl+shift+alt+x, may be AltGr on some layouts `S`
 **Why:** Review of INFRA-9b. The control "an unbound key is seen" presses `ctrl+shift+alt+x` on Windows and Linux, chosen from
 VS Code's defaults and measured on neither. On Windows, Ctrl+Alt is AltGr on several keyboard layouts, so the key could type a
 character instead of reaching VS Code's keybinding resolution; CI runs on Linux alone, so nothing measures it there.
 **Done when:** the probe has run on Windows (by a human) and its control line is recorded here, or the Windows key is changed to
 one without Ctrl+Alt and pinned in `src/test/unit/keybindingProbe.test.ts`.
+**Done (2026-12-01):** the second branch — nobody here can run the probe on Windows. `unboundKey('win32')` is `['alt', 'y']`
+(`scripts/test/keybinding.test.js`): no Ctrl in it, so no Ctrl+Alt. macOS (`alt+l`) and Linux (`ctrl+shift+alt+x`, bound to nothing in CI's run
+46397000907) are as they were. **Chosen** [read 2026-12-01, through a throwaway spec, since the shell is refused `.vscode-test`]: in VS Code 1.148.0's
+and 1.74.0's `workbench.desktop.main.js` (the macOS builds in `.vscode-test`, which carry every platform's overrides) every number that is a
+keybinding's value — after `primary:`, `secondary:` or `chord:`: a literal, the arguments of a `KeyChord` call, an array or a conditional; 371 distinct
+numbers in 1.148.0 and 293 in 1.74.0 —, against the code of `alt+<letter>` and `alt+shift+<letter>` for every letter (a key's code is its modifiers,
+CtrlCmd 2048, Shift 1024, Alt 512, WinCtrl 256, or'd with its `KeyCode`, KeyA 31 to KeyZ 56); and the first key of each `key`, `win`, `linux` and
+`mac` of the built-in extensions' manifests (102 in 1.148.0, 93 in 1.74.0). Free on both sides, in both versions: `alt+b`, `alt+d`, `alt+e`, `alt+f`,
+`alt+g`, `alt+i`, `alt+j`, `alt+m`, `alt+o`, `alt+q`, `alt+s`, `alt+u`, `alt+v`, `alt+x`, `alt+y`; twenty `alt+shift+<letter>` keys (`b e g i j k l m n o
+p q s t u v w x y z`); and `ctrl+shift+q`. Every `ctrl+<letter>` and every other `ctrl+shift+<letter>` is bound, and 1.148.0 binds `alt+a`, `alt+n`
+and `alt+t`, which 1.74.0 leaves free. The same reading finds `alt+l` and `ctrl+d` bound and `ctrl+alt+j` and `ctrl+shift+alt+x` free, as CI measured
+them on Linux (runs 46393184545 and 46397000907). The code of `alt+y` is 567: in no keybinding's value of either file; its one other occurrence in
+1.148.0 is a localized string's number (`d(567,null)`) and its four in 1.74.0 are module ids of the bundle; no built-in extension names it. A binding by
+scan code the reading would not decode as a key, and neither file holds one in the forms a bundle takes: `scanCode:` followed by a number, a
+construction of a number and four booleans, and `ScanCode.KeyY` by name occur 0 times in each [read 2026-12-01, the same way].
+**Measured** [executed 2026-12-01, macOS arm64; a throwaway `app.resolve(unboundKey('win32'))` in the probe's first instance, removed again before any
+run counted below]: VS Code 1.148.0 and 1.74.0 log `Received  keydown event - modifiers: [alt], code: KeyY, keyCode: 89, key: y`, then `Resolving
+alt+[KeyY]`, then `No keybinding entries.`, and `unboundSeen` holds of it; each run's other checks passed.
+**Decisions (nobody to ask):** (1) `ctrl+shift+q`, the one `ctrl+shift+<letter>` that is free, was passed over: 25 of the 26 are bound, so that is
+where a new default lands, and the control would then fail on Windows, where nobody runs it, and say so wrongly. (2) Of the fifteen `alt+<letter>`
+keys, `alt+e`, `alt+f`, `alt+g`, `alt+s` and `alt+v` were passed over: their letters are those of the menu bar's titles (Edit, File, Go, Selection,
+View), and on Windows a mnemonic may open its menu and take the focus from the editor for the check after — not measured. Among the other ten `alt+y`
+was taken, for no reason the defaults give. (3) The spec holds the reason beside the key — `unboundKey('win32')` names at most one of `ctrl` and
+`alt`, whatever key it is pinned to —, and it comes after the first-key guard: a Windows key that is a chord's first key is caught there first.
+**Not verified:** Windows itself. That `alt+y` is bound to nothing there is read from the defaults, not measured; the first branch of Done when
+stays open for a human (INFRA-61). Whether AltGr ever reached the probe's keys was not looked at: it sends them through DevTools
+(`Input.dispatchKeyEvent`: a `rawKeyDown` and a `keyUp`, no character), not through the keyboard. The built-in extensions of a Windows build were not
+compared with the macOS build's. That a mnemonic opens its menu on Windows is not measured (decision 2).
+**After the change:** `npm run check` exit 0 (36 files, 1650 tests); `npm run test:ext` green on 1.148.0 (217 passing, 2 pending — the window without
+the desktop's focus); `node scripts/test/keybinding.test.js` on macOS, `all checks passed; 6 chord(s) not pressed to the end`: with the throwaway
+press in once on 1.148.0 and once on 1.74.0, and with the script as it was before the review, on 1.148.0 in seven runs — an eighth is under "Seen on
+the way"; the runs after the review are under Review.
+**Mutants** of `unboundKey('win32')`, each red in
+`src/test/unit/keybindingProbe.test.ts` alone (1 failed | 21 passed) and then undone, proved with `git diff`: `['ctrl', 'shift', 'x']` at the pin
+("expected [ 'ctrl', 'shift', 'x' ] to deeply equal [ 'alt', 'y' ]"); with the pin moved to it, `['ctrl', 'shift', 'alt', 'x']` at the line of the
+log ("expected false to be true") and, the log line moved too, at the Ctrl+Alt rule ("expected true to be false"); with the pin and the log line
+moved to it, `['ctrl', 'alt', 'j']` — the first key of the Windows/Linux chords — at the first-key guard, in the row of `win32` ("expected [
+'alt+ctrl+j', 'alt+cmd+j', …(16) ] to not include 'alt+ctrl+j'").
+**Seen on the way:** one of eight runs of the probe on macOS, with the script as it was before the review, printed 62 `PASS` lines, one short of a full
+pass's 63: the filter
+of that run kept the passes alone, so which check failed is not known. The other seven printed `all checks passed`. The key the macOS run presses is
+the same as before; INFRA-30 has the note. No user-facing change: no CHANGELOG entry.
+**Review (loop-reviewer): CHANGES_REQUIRED, one must-fix — taken.** INFRA-61's Done when asked for a line the probe does not print ("with the
+extension: Ctrl+D is still VS Code's own"): it now quotes the check's title and what it prints. Its three should-fix are taken too: INFRA-61's title
+said the three keys were measured on macOS and Linux alike, which holds of `ctrl+alt+j` alone — the title and the Why now say where each ran; the
+size count left the item's own title line out; CLAUDE.md's clause named INFRA-52 for what is INFRA-61's. Its follow-up on bindings by scan code is
+closed above by a reading of both files; its one on the menu bar's mnemonics is decision 2; its one on the lost `FAIL` is the filter named under
+INFRA-30. The reviewer ran `npm run check` (green) and the probe on macOS once (`all checks passed`); it read the bundles' facts from this record,
+as its shell is refused `.vscode-test` too. After the review, its change to the script being its comment alone: `npm run check` exit 0 (36 files,
+1650 tests); `npm run test:ext` green on 1.148.0 (217 passing, 2 pending); the probe `all checks passed` on 1.148.0 once more and, by a throwaway
+`version` in the download since removed, on 1.74.0 once.
+Size: 121 raw lines — BACKLOG.md 78, the script 21, the spec 20, CLAUDE.md 2: `S` was the estimate.
+Follow-ups: INFRA-61 (needs human), INFRA-62.
+
+### [ ] INFRA-61 · The keybinding probe has never run on Windows: `alt+y`, `ctrl+d`, `ctrl+k` and `ctrl+alt+j` are unmeasured there `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** no human Windows run. `.github/workflows/ci.yml` gets a job of its own on `windows-latest` (Node 22): `npm ci`, `npm run compile`, `node scripts/test/keybinding.test.js` (no xvfb), its `.vscode-test/` cached under a key of its own, a 30-minute timeout, needed by no other job; `ciWorkflow.test.ts` checks it. Done when the job is written and checked; its first result is read by the human after a push, as INFRA-9b's was.
+**Why:** The first branch of INFRA-52's Done when, left open when its second was built. CI runs the probe on Linux alone (INFRA-1). Since INFRA-52
+the control "an unbound key is seen" presses `alt+y` on Windows, chosen from the defaults [read 2026-12-01] and pressed on macOS alone; on Linux
+that control presses `ctrl+shift+alt+x`. The controls for a single key and for a chord press `ctrl+d` and `ctrl+k` on Windows and Linux and `cmd+d`
+and `cmd+k` on macOS: the first pair ran on Linux alone, the second on macOS alone. `ctrl+alt+j`, the first key of the Windows/Linux chord, ran on
+Linux and on macOS and never on Windows, nor with a keyboard layout that makes AltGr of Ctrl+Alt (P0-11b's "Needs human").
+**Done when:** a human has run `node scripts/test/keybinding.test.js` on Windows and recorded its lines here: the three controls — the unbound one
+should read `PASS  control: an unbound key is seen — alt+y is bound to nothing` —, every check that names `ctrl+alt+j`, and `with the extension: Add
+Selection To Next Find Match is still VS Code's own — ctrl+d runs editor.action.addSelectionToNextFindMatch`; a `FAIL` or an `Error:` line says
+what is to change, with INFRA-1's Notes on reading one. Should `alt+y` be bound there, INFRA-52's record lists what else is free and which letters
+to keep off: those of the menu bar's titles.
+
+### [ ] INFRA-62 · CLAUDE.md says twice that the floor suite has not run on Linux; INFRA-9b's record has its result `S`
+**Why:** Found in INFRA-52, in the CI row's sentence it changed. The row of `.github/workflows/ci.yml` ends what it says of the job `floor` with
+"its Linux result is still to be read, INFRA-9b", and the row of `npm run test:ext:floor` says "on a Linux runner it has not run yet (INFRA-9b)".
+INFRA-9b's Done (2026-11-30, CI run 46397000907 on `autonomy` @ e165ef6) has it: the job "Extension tests on the floor" (`ubuntu-latest`, Node 22)
+green, `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing`.
+**Done when:** both clauses say that run's result, with its count and the run's id; nothing else in the two rows changes.
 
 ### [ ] INFRA-50 · Four chords of P1-13a are pressed to their first key only `S`
 **Why:** The review of P1-13a. The probe's `SHOWN` names what three commands show; the chords of `leetcode.refreshProblemList`,
@@ -5725,6 +5937,10 @@ leetcode.fetchProblem" failed — the first two wrongly ending "and the status b
 is the first suspect, and whether a window that never is in front still takes the probe's keys was not measured; INFRA-25 found that a covered
 window renders nothing and logs every key —, or the probe sees, in the log's lines between the keys of a chord, a key it did not press and reports
 that line as disturbed by the desktop rather than as a `FAIL`. Either is measured on both VS Code versions and recorded here.
+**Seen (2026-12-01, in INFRA-52; not known to be a stray key):** one of eight runs of the probe on macOS, 1.148.0, on a tree that was clean but for
+that item's edits, printed 62 `PASS` lines — one short of a full pass's 63 — and the filter of that run kept the passes alone, so the failing
+check's line is lost; the seven others printed `all checks passed`. A run's filter should keep the failing lines —
+`grep -E "^FAIL|^Error|AGAIN|all checks|check\(s\) failed"` —: one that counts the passes alone says that a run was short, not of what.
 Not in `scripts/lanes.conf` until the integrator lists it.
 
 ### [ ] INFRA-31 · Two reports of the probe that no spec holds: the detail of a chord check, and which of two errors `resolve` raises for a key it cannot read `S`
@@ -5754,7 +5970,8 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` — needs human `S`
+### [ ] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
+**Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-rotate-array.json` and `live-examples-merge-sorted-array.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}` (Merge Sorted Array's params also carry `"implicitsizeparam": false`). So `metaData` names the argument to compare: this item is the loop's, by its Done when's first branch.
 **Why:** P2-96 decided that README's sentence is the last word for now (2026-12-01): no capture shows how LeetCode's `metaData` names the argument that a method returning `void` changes — remembered as an
 `output` with a `paramindex`, and the type of such a return as `void` itself —, and the loop is offline (CLAUDE.md, rule 9). So `exampleCases` (`src/text/exampleCases.ts`) refuses such a problem as a type it does
 not know, with what LeetCode wrote for the return as the detail (`void`), and `Rotate Array` (189) and `Merge Sorted Array` (88) are neither run by `LeetCode: Run Examples` nor debugged by `LeetCode: Debug Examples`.
@@ -5864,7 +6081,9 @@ type the extension cannot build), and the bullet no longer states `void` as Leet
 CHANGELOG and that spelling, in both its branches; its lines are rewrapped. Noted, not filed: the loop's selection skips `[!]` alone, so an item marked "needs human" in
 its title is passed over by reading it, as P2-87, P2-69 and P2-111 are; and P2-182 is in no lane list of `scripts/lanes.conf` (the integrator's to assign).
 
-### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes — needs human `S`
+### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** no more hands-on runs. What is left is the loop's: a suite spec in `src/test/suite/runExamples.test.ts` runs a real `python3` (where the machine has one, as P1-11e's does) on the runner written from each live capture — `live-examples-add-two-numbers.json`, `live-examples-binary-tree-maximum-path-sum.json`, `live-examples-lru-cache.json` — with a solution that passes and one that fails, or states the refusal for a kind it does not run; and a unit or suite spec has `python3` read the texts the specs of P1-11a to P1-11d say are Python's (`ast.literal_eval`, U+2028, a lone surrogate, the delete character among them). The item is done when both are green; "needs human" is gone.
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** part (2) on Two Sum — a correct solution: `PASS` per example and `3/3` in the Output channel "LeetCode: Run Examples"; a broken one: a `FAIL` line with what came back and what was expected. Left: Run Examples on a linked-list, a tree and a design problem, and part (3), Python reading the texts of the specs of P1-11a to P1-11d.
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** part (1) only — `fetchExamples`'s own query, HTTP 200, byte for byte in `src/test/unit/responses/live-examples-*.json`: `two-sum` (`exampleTestcases` `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`, one argument per line; `metaData` `name`/`params[{name,type}]`/`return{type,size}`/`manual`), `add-two-numbers` (`ListNode` params, `dealloc`), `binary-tree-maximum-path-sum` (`TreeNode`, a `null` inside the list), `lru-cache` (design: two lines — the calls and their argument lists; `metaData` with `classname`, `constructor`, `methods`, `systemdesign`), `meeting-rooms` (Premium: `content`, `exampleTestcases` and `metaData` all `null`). `metaData` is a JSON string whose line endings are CRLF in two of the four (`add-two-numbers`, `binary-tree-maximum-path-sum`) and LF in the others. Parts (2) and (3) — a real Run Examples and a Python reading the texts — are left for a human.
 **Why:** P1-11a to P1-11f. The runner of `LeetCode: Run Examples` is built on two fields that no capture under `src/test/unit/responses/` holds (`git grep` for either name,
 2026-11-30: none), and on Python that the loop cannot run (CLAUDE.md, rule 9). So the arguments the specs of P1-11a read are LeetCode's as remembered, and the texts its specs
@@ -5994,7 +6213,9 @@ with a plain `Error`, not a `LeetCodeError`, and a list with a hole passes `ever
 **Done when:** decided once for the three reads: either each rejects with a `LeetCodeError` for a body that cannot be read, with a spec apiece, or this item records that a body is JSON by
 contract and CLAUDE.md's convention says so.
 
-### [ ] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands — needs human `S`
+### [x] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** closed on what the human saw on the newest VS Code. The runs with no file open and with neither source are the suite's (`problemLink.test.ts`, recorders behind the same code path); 1.74.0 and an `openExternal` that resolves `false` are not looked at, and README's row of `Could not open the link in a browser` stays as it is.
+**Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** in a fetched problem's file, `Open Problem in Browser` opened the LeetCode page and `Copy Problem Link` put the URL on the clipboard and said so. Left: 1.74.0, the runs with no file open and with neither source, and what `openExternal` resolves `false` for.
 **Why:** Review of P1-10d. The suite of `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/test/suite/problemLink.test.ts`) replaces
 `vscode.env.openExternal` and `vscode.env.clipboard.writeText` with recorders: the real ones would open a page in the browser of the machine that runs the suite and
 write its clipboard. So the two defaults of `src/problemLink.ts` are read from the typings of 1.74.0 alone, and no run shows when `openExternal` resolves `false` for
@@ -6198,7 +6419,8 @@ row exit 0.
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id — needs human `S`
+### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id `S`
+**Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, the crawler's own queries, unauthenticated):** `src/test/unit/responses/live-binary-tree-inorder-traversal.json`, byte for byte: HTTP 200, a commented `TreeNode` in the python3 snippet, whose signature is now `def inorderTraversal(self, root: TreeNode | None) -> list[int]:` (PEP 604 and builtin generics: the file runs on Python 3.10 or later). The whole problem list, paged as `fetchProblemList` pages it: no `questionFrontendId` that is not a number among its 4128 entries — the `LCP` problems are not in it. **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the acceptance pass fetches this tree problem (its `TreeNode` uncommented); the non-numeric id is dropped from this item, as the list holds none — the crawler's handling of one stays what its unit specs say. "needs human" is gone.
 **Why:** Carried from P2-4's Notes. The acceptance pass (`src/test/suite/acceptance.test.ts`) runs on Two Sum alone. `handoff/`'s
 `r02-details-btit.json` (Binary Tree Inorder Traversal: a commented `TreeNode`) was not driven through it, and no capture holds a list entry
 with a non-numeric id (`LCP …`) — the loop is offline.

@@ -171,26 +171,30 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     await expect(cdp.send('Runtime.evaluate', { expression: '1' })).rejects.toThrow('the probe closed the DevTools connection');
   });
 
-  it('unboundKey: the control presses alt+l on macOS alone — on Linux it runs Toggle Find In Selection — and a key it binds fails the control', () => {
+  it('unboundKey: the control presses alt+l on macOS alone — on Linux it runs Toggle Find In Selection —, alt+y on Windows, where no key with Ctrl+Alt is pressed, and a key it binds fails the control', () => {
     // [executed 2026-11-30, CI on ubuntu-latest, VS Code 1.148.0] "FAIL control: an unbound key is seen — alt+l runs
-    // toggleFindInSelection": free on macOS, bound on Linux. Windows and Linux press ctrl+shift+alt+x, chosen from VS Code's
-    // defaults and not yet measured there (the script says how it was chosen).
+    // toggleFindInSelection": free on macOS, bound on Linux. Linux presses ctrl+shift+alt+x, bound to nothing in CI's next
+    // run. Windows presses alt+y: no key with Ctrl+Alt, which is AltGr on several of its keyboard layouts (INFRA-52). Both
+    // were chosen from VS Code's defaults; on Windows the key is not measured (the script says how it was chosen, and what is).
     expect(probe.unboundKey('darwin')).toEqual(['alt', 'l']);
-    for (const platform of ['linux', 'win32']) {
-      expect(probe.unboundKey(platform)).toEqual(['ctrl', 'shift', 'alt', 'x']);
-    }
-    // The probe can press either and find VS Code's line for it: modifiers in VS Code's order, ctrl, shift, alt.
+    expect(probe.unboundKey('linux')).toEqual(['ctrl', 'shift', 'alt', 'x']);
+    expect(probe.unboundKey('win32')).toEqual(['alt', 'y']);
+    // The probe can press each and find VS Code's line for it: modifiers in VS Code's order, ctrl, shift, alt.
     expect(probe.loggedKey(probe.unboundKey('darwin')).test('Received  keydown event - modifiers: [alt], code: KeyL, keyCode: 76')).toBe(true);
     expect(probe.loggedKey(probe.unboundKey('linux')).test('Received  keydown event - modifiers: [ctrl,shift,alt], code: KeyX, keyCode: 88')).toBe(true);
+    expect(probe.loggedKey(probe.unboundKey('win32')).test('Received  keydown event - modifiers: [alt], code: KeyY, keyCode: 89')).toBe(true);
     // A control on a key of this extension's own chords would measure that key twice and the probe's sight of "nothing" not at all.
     const { contributes } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { contributes: { keybindings: { key?: string; mac?: string }[] } };
     // Compared with their parts sorted: a manifest may name the modifiers in any order.
     const sorted = (parts: string[]) => [...parts].sort().join('+');
     const firstKeys = contributes.keybindings.flatMap(({ key, mac }) => [key, mac]).filter((chord): chord is string => !!chord).map((chord) => sorted(chord.split(' ')[0].split('+')));
     expect(firstKeys.length).toBeGreaterThan(0);
-    for (const platform of ['darwin', 'linux']) {
+    for (const platform of ['darwin', 'linux', 'win32']) {
       expect(firstKeys).not.toContain(sorted(probe.unboundKey(platform)));
     }
+    // On Windows a key with Ctrl+Alt may type a character instead of reaching VS Code's keybinding service: AltGr is
+    // Ctrl+Alt on several of its keyboard layouts. The control presses none there, whatever key it is pinned to.
+    expect(probe.unboundKey('win32').includes('ctrl') && probe.unboundKey('win32').includes('alt')).toBe(false);
     // The control passes on a key VS Code resolved to nothing alone: one that runs a command, as alt+l did on Linux, or that
     // starts a chord fails it.
     expect(probe.unboundSeen({ chord: false, command: null })).toBe(true);

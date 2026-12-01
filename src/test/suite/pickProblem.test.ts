@@ -213,11 +213,11 @@ function focusedLabel(pick: vscode.QuickPick<vscode.QuickPickItem>): string | un
 
 /**
  * The workbench's own "select next": the focus moves to the next listed row, and past the last back to the first. VS Code moves
- * it on its own time, and a move asked for a few milliseconds after the focus last moved leaves it where it is (CLAUDE.md,
- * Gotchas). So 150 ms are waited before each move, and the move is waited for after it. Resolves with the label the focus came to.
+ * it within a few milliseconds, and the move is waited for after it; before it nothing is waited: asked right after the move before, a
+ * move took every time on 1.148.0 and on 1.74.0 (BACKLOG INFRA-60; CLAUDE.md, Gotchas). A new set of rows arriving after a move undoes
+ * it; `listedLabels` waits 150 ms once its rows are set, before its first move. Resolves with the label the focus came to.
  */
 async function moveFocus(pick: vscode.QuickPick<vscode.QuickPickItem>, what: string): Promise<string | undefined> {
-    await pause(150);
     const before = focusedLabel(pick);
     await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
     await until(() => focusedLabel(pick) !== undefined && focusedLabel(pick) !== before, what);
@@ -225,9 +225,11 @@ async function moveFocus(pick: vscode.QuickPick<vscode.QuickPickItem>, what: str
 }
 
 /**
- * The labels of the rows as VS Code lists them, from the first of those the command set: once the focus has settled, it is moved
- * to that row, wherever VS Code lists it, and then from row to row as many times as there are rows. A row VS Code hides is never
- * reached, so the label before it comes round again in its place. The focus is left on the last row listed.
+ * The labels of the rows as VS Code lists them, from the first of those the command set. The 150 ms first are for the rows'
+ * arrival: a move asked at once after rows are set is undone by it, the focus being put on the new rows' first a few milliseconds
+ * on (BACKLOG INFRA-60). Once they have arrived, the focus is moved to that first row, wherever VS Code lists it, and then from
+ * row to row as many times as there are rows. A row VS Code hides is never reached, so the label before it comes round again in
+ * its place. The focus is left on the last row listed.
  */
 async function listedLabels(pick: vscode.QuickPick<vscode.QuickPickItem>): Promise<(string | undefined)[]> {
     await pause(150);
@@ -873,7 +875,9 @@ suite('LeetCode: Fetch Problem', () => {
 
         assert.strictEqual(first.getText(), formatProblemContent(pascalsTriangleProblem) + 'first\n');
         assert.strictEqual(second.getText(), 'second\n');
-        assert.strictEqual(vscode.window.activeTextEditor?.document, first);
+        // In front of its group again, with the focus or without it: the file shown again takes none (BACKLOG P2-180)
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === first));
+        assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === second));
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 
