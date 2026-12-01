@@ -132,22 +132,66 @@ function onVSCode(shown: Shown, progress: { on: boolean }, ignoreFocusOut = true
   return { deps, lists };
 }
 
-/** The state of a run, read while its list may still be open: whether it settled — with how many hints, or by rejecting. */
+/**
+ * For the `extra` of `revealing`, or spread over the `deps` of `onVSCode`: no progress of the spec's, so that the function runs its
+ * default — the progress notification VS Code shows itself (BACKLOG P2-274). `??` reads the `undefined` as none given.
+ */
+const progressOfVSCode: ShowHintsDeps = { withProgress: undefined };
+
+/** The options the function's default hands VS Code's `withProgress`: where the indicator is shown, its title, whether it can be cancelled. */
+interface ProgressCall {
+  location: unknown;
+  title: string | undefined;
+  cancellable: boolean | undefined;
+}
+
+/**
+ * Runs `body` with VS Code's own `withProgress` wrapped: `calls` gets the options of each call, and VS Code's own function runs the
+ * task. So a spec sees that the function's default asked for the indicator, and what came of the run under the one VS Code shows
+ * itself — without it, a default that ran the task with no indicator at all reads the same (BACKLOG P2-274, the review's). `vscode.window`
+ * takes the replacement, asserted here: it is neither frozen nor sealed (CLAUDE.md, Gotchas; `src/test/suite/defaultMessages.test.ts`
+ * does the same for the two message functions). VS Code's own is put back in a `finally`, and that checked.
+ */
+async function progressOfVSCodeCounted<T>(body: (calls: ProgressCall[]) => Promise<T>): Promise<T> {
+  const window = vscode.window as unknown as Record<'withProgress', unknown>;
+  const original = window.withProgress as (this: unknown, ...args: unknown[]) => Thenable<unknown>;
+  const calls: ProgressCall[] = [];
+  window.withProgress = function (this: unknown, ...args: unknown[]): Thenable<unknown> {
+    const [options] = args as [{ location: unknown; title?: string; cancellable?: boolean }];
+    calls.push({ location: options.location, title: options.title, cancellable: options.cancellable });
+    return original.apply(this, args);
+  };
+  try {
+    assert.notStrictEqual(window.withProgress, original, 'vscode.window.withProgress was replaced');
+    return await body(calls);
+  } finally {
+    window.withProgress = original;
+    assert.strictEqual(window.withProgress, original, 'vscode.window.withProgress is VS Code\'s own again');
+  }
+}
+
+/** A thrown value as text: an `Error` by its message, anything else as `String` prints it. */
+const textOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
+
+/** The state of a run, read while its list may still be open: whether it settled — with how many hints, or by rejecting, and with what. */
 interface Run {
   settled: boolean;
   revealed: number | undefined;
   rejected: boolean;
+  /** What the run rejected with, when it did. */
+  cause: unknown;
 }
 
 function track(run: Promise<number>): Run {
-  const state: Run = { settled: false, revealed: undefined, rejected: false };
+  const state: Run = { settled: false, revealed: undefined, rejected: false, cause: undefined };
   run.then(
     (revealed) => {
       state.revealed = revealed;
       state.settled = true;
     },
-    () => {
+    (cause: unknown) => {
       state.rejected = true;
+      state.cause = cause;
       state.settled = true;
     },
   );
@@ -179,7 +223,7 @@ function escape(): Thenable<unknown> {
  * made, and whether the run ended (BACKLOG P2-82).
  */
 function cameToNoList(shown: Shown, asked: Asked[], lists: readonly vscode.QuickPick<Row>[], state: Run): string {
-  const run = state.settled ? (state.rejected ? 'The run rejected.' : `The run resolved with ${state.revealed}.`) : 'The run is still pending.';
+  const run = state.settled ? (state.rejected ? `The run rejected: ${textOf(state.cause)}.` : `The run resolved with ${state.revealed}.`) : 'The run is still pending.';
   return `Shown: ${JSON.stringify(shown)}. Asked of LeetCode: ${JSON.stringify(asked)}. Lists made: ${lists.length}. ${run}`;
 }
 
@@ -215,10 +259,10 @@ async function enterUntil(pick: vscode.QuickPick<Row>, count: number): Promise<v
   }
 }
 
-/** Waits for the run to end, and states that it resolved — not rejected — with `revealed` hints. */
+/** Waits for the run to end, and states that it resolved — not rejected — with `revealed` hints; a rejection is named in the failure. */
 async function ended(state: Run, revealed: number): Promise<void> {
   await until(() => state.settled, 'the run ends');
-  assert.deepStrictEqual([state.rejected, state.revealed], [false, revealed]);
+  assert.deepStrictEqual([state.rejected, state.revealed], [false, revealed], state.rejected ? `the run rejected: ${textOf(state.cause)}` : undefined);
 }
 
 /** The label of the focused row; undefined when no row has the focus. */
@@ -640,18 +684,68 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     assert.deepStrictEqual(shown, { information: [], errors: [] });
   });
 
-  // The progress indicator is the one thing that makes `showHints` reject: a failed request it reports itself. A command that
-  // rejects tells the user nothing, so the command reports the cause and resolves
-  test('when the progress indicator rejects, the command reports the cause, opens no list and resolves with no hint revealed', async () => {
+  // What makes `showHints` reject is the progress indicator and the making of the list; a failed request it reports itself. With the
+  // defaults both are VS Code's own, which the two specs below run. A command that rejects tells the user nothing, so the command
+  // reports the cause as `Error: …` and resolves: README's row for a message of VS Code's names the command for it (BACKLOG P2-274).
+  // The progress indicator is asked before LeetCode is and the list after LeetCode answered: the task never ran under an indicator that
+  // rejects, so LeetCode was asked for nothing, where the list that cannot be made comes after one request. A rejection by a value
+  // that is not an `Error` is printed as `String` prints it (`causeOf`)
+  const rejections: readonly [what: string, rejecting: ShowHintsDeps, requests: number, message: string][] = [
+    ['the progress indicator rejects', { withProgress: async () => { throw new Error('The progress indicator is not available'); } }, 0, 'The progress indicator is not available'],
+    ['the progress indicator rejects by a value that is not an Error', { withProgress: () => Promise.reject('The progress indicator is not available') }, 0, 'The progress indicator is not available'],
+    ['the list cannot be made', { createQuickPick: () => { throw new Error('The list could not be made'); } }, 1, 'The list could not be made'],
+  ];
+  for (const [what, rejecting, requests, message] of rejections) {
+    test(`when ${what}, the command reports VS Code's message, opens no list and resolves with no hint revealed`, async () => {
+      const shown: Shown = { information: [], errors: [] };
+      const asked: Asked[] = [];
+      // One `progress` for the deps and for the crawler: what a request reads of the indicator while it is on its way is the deps'
+      const progress = { on: false };
+      const { deps, lists } = onVSCode(shown, progress);
+      const crawler = await crawlerRememberingTwoSum(hints, asked, progress);
+
+      assert.strictEqual(await showHintsCommand(crawler, { ...deps, ...rejecting }), 0);
+      assert.deepStrictEqual(shown, { information: [], errors: [`Error: ${message}`] });
+      // Under the progress indicator of these deps, which hands the task on, the one request was
+      assert.deepStrictEqual(asked, requests === 0 ? [] : [{ slug: 'two-sum', underProgress: true }]);
+      assert.deepStrictEqual(lists, []);
+    });
+  }
+
+  // BACKLOG P2-274. With the defaults, what can make `showHints` reject is VS Code's own. These two run the function under the
+  // progress notification VS Code shows itself — no `withProgress` is given (`progressOfVSCode`) —, on both paths a run takes once
+  // LeetCode is asked: a failed request, which the task reports itself, and hints, which the list reveals. Neither rejected [executed
+  // 2026-12-01 on VS Code 1.148.0 and 2026-12-02 on 1.74.0]. That it was VS Code's own indicator the default asked for is read
+  // (`progressOfVSCodeCounted`): one call, for the notification. The list is still one the spec made (`onVSCode`), kept open when
+  // the focus leaves it. What no run shows is that VS Code's notification cannot reject on a path no spec takes
+  test("under VS Code's own progress notification, a failed request is reported by the task and the run resolves: nothing is rejected and no list opens", async () => {
     const shown: Shown = { information: [], errors: [] };
     const asked: Asked[] = [];
     const { deps, lists } = onVSCode(shown, { on: false });
-    const crawler = await crawlerRememberingTwoSum(hints, asked, { on: false });
+    const crawler = await crawlerRememberingTwoSum(unreachable, asked, { on: false });
 
-    assert.strictEqual(await showHintsCommand(crawler, { ...deps, withProgress: async () => { throw new Error('The progress indicator is not available'); } }), 0);
-    assert.deepStrictEqual(shown, { information: [], errors: ['Error: The progress indicator is not available'] });
-    // The task never ran under it: LeetCode was asked for nothing, and no list was made
-    assert.deepStrictEqual(asked, []);
+    const calls = await progressOfVSCodeCounted(async (calls) => {
+      // The function itself, not the command: a rejection of the indicator's would come to the spec, where the command would report it
+      await ended(track(showHints(crawler, { ...deps, ...progressOfVSCode })), 0);
+      return calls;
+    });
+    assert.deepStrictEqual(calls, [{ location: vscode.ProgressLocation.Notification, title: 'Fetching hints from LeetCode...', cancellable: false }]);
+    assert.deepStrictEqual(shown, {
+      information: [],
+      errors: ['Error: Could not reach LeetCode (Network Error). Check your internet connection, then try again.'],
+    });
+    // LeetCode was asked — a failure that may pass is tried three times, so once or more
+    assert.deepStrictEqual([...new Set(asked.map((request) => request.slug))], ['two-sum']);
     assert.deepStrictEqual(lists, []);
+  });
+
+  test("under VS Code's own progress notification, the first hint is revealed in VS Code's list, and the run ends when the list is hidden", async () => {
+    const { pick, shown, state, calls } = await progressOfVSCodeCounted(async (calls) => ({ ...(await revealing(hints, progressOfVSCode)), calls }));
+
+    assert.deepStrictEqual(calls, [{ location: vscode.ProgressLocation.Notification, title: 'Fetching hints from LeetCode...', cancellable: false }]);
+    assert.deepStrictEqual(pick.items, firstHint);
+    await escape();
+    await ended(state, 1);
+    assert.deepStrictEqual(shown, { information: [], errors: [] });
   });
 });

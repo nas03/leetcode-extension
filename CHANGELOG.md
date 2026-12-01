@@ -414,6 +414,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   over. A folder with the file's name is no longer opened: the command names it in a message of its own.
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
   difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
+- **README's Troubleshooting names `LeetCode: Show Hints` in the row of `Error: ` and VS Code's message**, which the two link
+  commands had to themselves: should VS Code's progress notification or its list fail, the command reports that as `Error: ` with
+  VS Code's message, and the row says so now. No message changes. The command's tests run the function behind it under VS Code's
+  own progress notification for the first time: a failed request and a successful one both end without a rejection on VS Code
+  1.148.0 and 1.74.0 (P2-274).
 - When you switch to another file while LeetCode answers `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`, the file you
   ran the command in is shown again and takes the problem, instead of `Could not insert the problem`. Only a file closed meanwhile
   is reported.
