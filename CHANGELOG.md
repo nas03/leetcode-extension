@@ -568,6 +568,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A code block written as `<PRE>` (any case) is a code block, its spacing kept; before, only `<pre>` was. Inside a code block a
   doctype, a processing instruction such as `<?xml …?>` and a tag whose attributes follow one another without a space
   (`class="a"id="b"`) are removed again, as before the change that kept comparisons there.
+- A numeric reference written without its semicolon (`&#39`, `&#x27`) is decoded, as a browser decodes it; before, it stood in
+  the text as written.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,

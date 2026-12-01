@@ -101,8 +101,9 @@ function decodeName(name: string, semicolon: boolean, inAttribute: boolean, next
 }
 
 /**
- * Decode the HTML entities of `text`: numeric references in decimal or hex, and the named ones of the table, with their
- * semicolon; a legacy name without it too (`decodeName`; `inAttribute` for the value of an attribute, whose rule is narrower).
+ * Decode the HTML entities of `text`: numeric references in decimal or hex, with their semicolon or without it (P2-252: its
+ * digits run as far as they go), and the named ones of the table, with their semicolon; a legacy name without it too
+ * (`decodeName`; `inAttribute` for the value of an attribute, whose rule is narrower).
  * One pass, so the text an entity decodes to is not decoded again (`&amp;lt;` gives `&lt;`). As in a browser, a number that is
  * no character gives the replacement character, a reference from 128 to 159 the character of Windows-1252, and a name nobody
  * knows stays as written. Then, as P2-16 decided: a line break written as a reference (`&#13;`, `&#10;`) becomes LF like every
@@ -110,7 +111,7 @@ function decodeName(name: string, semicolon: boolean, inAttribute: boolean, next
  * show — the zero-width space and the marks after it, and the control characters but tab — is dropped, raw or as a reference.
  */
 function decodeEntities(text: string, inAttribute = false): string {
-  const reference = /&#(\d+);|&#[xX]([0-9a-fA-F]+);|&([a-zA-Z][a-zA-Z0-9]*)(;?)/g;
+  const reference = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&([a-zA-Z][a-zA-Z0-9]*)(;?)/g;
   const decoded = text.replace(reference, (entity, decimal, hex, name, semicolon, offset: number) => {
     if (name) {
       return decodeName(name, semicolon === ';', inAttribute, text[offset + entity.length]) ?? entity;

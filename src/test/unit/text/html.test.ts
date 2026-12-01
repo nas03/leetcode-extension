@@ -132,13 +132,35 @@ describe('htmlToText: entities', () => {
   it.each([
     ['an unknown name', '&foobar;'],
     ['a name that every object has as a property', '&constructor;'],
-    // A name without its semicolon is decoded since P2-16 when a browser decodes it (`&nbsp` was here): a number is not
-    ['a numeric reference without its semicolon', '&#39 &#x27'],
+    // A name without its semicolon is decoded since P2-16 when a browser decodes it (`&nbsp` was here), and a number since P2-252
     ['a name without its semicolon that is no legacy name', '&hellip &euro &Yuml'],
     ['a reference without a number', '&#; &#x;'],
+    ['a reference without a number, nor a semicolon', '&#xg &#a &#'],
     ['a bare ampersand', 'a & b'],
   ])('leaves %s as written', (_, html) => {
     expect(htmlToText(html)).toBe(html);
+  });
+
+  // P2-252, a human's decision: as in a browser, a numeric reference without its semicolon is decoded too. Its digits run as far as
+  // they go, so the character after them is the first that is no digit of its base
+  it.each([
+    ['in decimal', 'it&#39s', "it's"],
+    ['in hex', 'it&#x27s here', "it's here"],
+    ['in hex with a capital X', 'a &#X2192 b', 'a → b'],
+    ['at the end of the text', 'a&#33', 'a!'],
+    ['before a letter that is no hex digit', '&#x41g', 'Ag'],
+    ['whose hex digits take the letters after it', '&#x41bc', String.fromCodePoint(0x41bc)],
+    ['before a semicolon-less name', '&#65&amp', 'A&'],
+    ['in the Windows-1252 range', 'a&#150b', 'a–b'],
+    ['that is no character', 'a&#0b&#xD800-&#1114112c', 'a�b�-�c'],
+    ['inside a code block', '<pre>x&#61&#611</pre>', '    x=' + String.fromCodePoint(611)],
+    ['in the address of an image', '<img src="a.png?x=1&#38y=2">', '[image: a.png?x=1&y=2]'],
+  ])('decodes a numeric reference without its semicolon %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  it('takes the semicolon after the number with the reference, and only one', () => {
+    expect(htmlToText('&#39;;&#x27;s')).toBe("';'s");
   });
 
   // As in a browser: such a number is no character

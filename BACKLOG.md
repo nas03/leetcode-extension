@@ -4817,12 +4817,18 @@ purpose: `<!` before anything but `doctype` (`a<!b && c>d`), `<?` over two lines
 differs only after an unquoted value followed by a name (`x=1y=2`), which P2-17's unquoted value, without `=`, decides. Review:
 APPROVE; its should-fix (the wildcard `Map<?, ?>` was eaten; a stale lead comment) taken; its re-review APPROVE, no must-fix, its should-fix (this record's counts) taken (2026-12-01).
 
-### [ ] P2-252 · A numeric reference without its semicolon: a browser decodes it, `htmlToText` leaves it `S`
+### [x] P2-252 · A numeric reference without its semicolon: a browser decodes it, `htmlToText` leaves it `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** follow a browser — a numeric reference without its semicolon (`&#39`, `&#x27`) is decoded as a browser decodes it, as group (4) of P2-16 does for the legacy names; specs state it.
 **Why:** The review of P2-16. A browser decodes `&#39` and `&#x27` without their semicolon (to `'`); P2-16's decision names only the
 legacy names, and `src/test/unit/text/html.test.ts` pins the reference as written (row "a numeric reference without its semicolon").
 No captured answer under `src/test/unit/responses/` has one.
 **Done when:** a human decides whether `htmlToText` follows a browser here, and that row states the decision.
+**Done:** this commit — the decision: `decodeEntities` (`src/text/html.ts`) takes the semicolon of a decimal or hex reference as
+optional, its digits running as far as they go (`&#x41bc` is one reference); the Windows-1252, replacement-character and control
+rules of P2-16 apply as with a semicolon. The row that pinned `&#39 &#x27` as written is replaced by 11 rows "decodes a numeric
+reference without its semicolon …" in `src/test/unit/text/html.test.ts`, a row that one semicolon alone is taken, and a row that a
+reference without digits stays as written without its semicolon too. 11 rows red on the old code; 5 mutants red. Review: APPROVE,
+no must-fix; its should-fix (the no-digit row) taken (2026-12-01).
 
 ### [ ] P2-254 · The inline tag steps of `htmlToText` know the lowercase tags alone, and a self-closing block tag after `<li>` `S`
 **Why:** The review of P2-251 [read]. (1) The steps for `<code>`, `<sup>`, `<sub>`, `<strong>`, `<b>`, `<em>` and `<i>` in
