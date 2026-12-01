@@ -6976,7 +6976,7 @@ statements). Not measured: the folder window on a Linux runner (INFRA-9b). Revie
 taken: a comment on what the unit spec does not read; README's Development section left as it is (optional); follow-up, not filed: the
 launches pass no `--extensions-dir`, as before (2026-12-01)
 
-### [ ] P2-37 · No spec runs a command's own message functions `S`
+### [x] P2-37 · No spec runs a command's own message functions `S`
 **Why:** Review of P1-9d. Every suite spec of every seam hands over functions that record the messages (`fetchAndInsert`, the daily
 command, `pickAndFetchProblem`, `newProblemFile`), so their defaults — `vscode.window.showErrorMessage(message)` and
 `showInformationMessage(message)` — are never run by a test: the two swapped would turn nothing red. The defaults of `withProgress`
@@ -6984,6 +6984,24 @@ are run: the daily and the new-file specs leave the progress to VS Code.
 **Done when:** for each command one suite spec runs the seam with the default messages and says what makes it sure the right one was
 shown (the extension API reports nothing about a notification, and `vscode.window` may not be writable: measure first), or a human
 decides that a one-line default needs no spec and this item records that; `npm run test:ext` exits 0.
+**Done:** this commit — measured first with a throwaway spec [executed 2026-12-01, VS Code 1.148.0]: `vscode.window` is neither frozen
+nor sealed, `showErrorMessage` is a writable data property, and a recorder assigned to it received `newProblemFile`'s default message.
+`src/test/suite/defaultMessages.test.ts` replaces both functions of `vscode.window` in `setup` (asserting the replacement took) and puts
+VS Code's own back in `teardown` (asserted), and runs 21 cases with no message deps — every command: Fetch Problem (its own error default
+and the seam `fetchAndInsert`'s two), Fetch Daily Problem, New Problem File (the command's default and `newProblemFile`'s two), Refresh
+Problem List, Open Problem in Browser, Copy Problem Link, Show Hints, Run Examples and Debug Examples, the last three also through the
+wrappers' own default when the function rejects —, each asserting the exact list of `[kind, message]` shown. `npm run test:ext` exit 0
+(258 + 1 passing, 1.148.0); `npm run test:ext:floor` exit 0 (258 + 1, 1.74.0, whose run skips fewer specs). Mutants, run once each: every
+default of the nine modules swapped (error ↔ information) turned the 18 first cases red, and the three wrappers' defaults alone turned
+the three last red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken: the three wrapper defaults covered, the record
+written here, CLAUDE.md's Gotcha says which descriptor was read. Follow-up: P2-270 (2026-12-01)
+
+### [ ] P2-270 · A message shown by a module's own call of `vscode.window` would escape the default-message specs `S`
+**Why:** Review of P2-37. `src/test/suite/defaultMessages.test.ts` catches a swapped default because each command module shows its
+messages through one default per kind (`deps.showErrorMessage ?? …`). A message a module someday shows through a call of
+`vscode.window.showErrorMessage` / `showInformationMessage` of its own, outside such a default, would be run by no spec that reads its kind.
+**Done when:** a unit spec reads the sources under `src/` (specs left out) and fails on a call of `vscode.window.show*Message` that is not the
+right-hand side of a `deps.… ??` default; a mutant that adds such a call is red; `npm run check` exits 0.
 
 ### [ ] P2-38 · CLAUDE.md is past its own 200-line note `S`
 **Decision (human, 2026-11-30):** move the Gotchas section into a file of its own that CLAUDE.md points to; the 200-line note stays. Do not touch "Autonomy rules".

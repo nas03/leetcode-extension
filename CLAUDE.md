@@ -461,6 +461,10 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `onDidHide` 3 ms before `onDidChangeWindowState` with `focused: false`] (INFRA-43). So the suite's own lists set `ignoreFocusOut`
   (`ownQuickPick` in `pickProblem.test.ts`, `onVSCode` in `showHints.test.ts`) — except the spec of the focus leaving —, and a spec that runs a
   command's own list starts it again when it returned while the window lost the focus (`waitingForItsList` in `extension.test.ts`).
+- `vscode.window` is neither frozen nor sealed, and `showErrorMessage` on it is a writable data property [executed 2026-12-01, VS Code
+  1.148.0; the descriptor of `showInformationMessage` was not read — that an assignment to either takes is asserted on 1.148.0 and 1.74.0 by
+  the spec below]: a spec that assigns a recorder to it is called by the extension's modules, whose defaults look it up at call time.
+  `src/test/suite/defaultMessages.test.ts` does so for the commands' default messages (P2-37) and puts VS Code's own back in `teardown`.
 - `WorkspaceConfiguration.update()` writes a contributed setting only [executed 2026-11-29, VS Code 1.148.0]: a key `package.json`
   does not contribute is refused (`CodeExpectedError: … is not a registered configuration.`), so a suite spec that sets a setting
   needs it contributed first; reading an uncontributed key gives `undefined`. Not measured on the floor.
