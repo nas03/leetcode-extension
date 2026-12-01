@@ -4584,6 +4584,32 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
+**Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of
+`npm ci` in CLAUDE.md says of esbuild's postinstall "whether INFRA-32's decision covers it is P2-150, needs human" and of `@vscode/vsce-sign`'s "That the
+scripts are off is not what the tree does, and it is **not decided** (INFRA-37, needs human)". Both are `[x]` by a human's decision of 2026-11-30 — INFRA-37's:
+"let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence."; P2-150's: "esbuild's postinstall runs (it puts the
+platform binary in place; dev-only, not in the VSIX): INFRA-32/INFRA-37's "no `allowScripts` entry; the script runs" covers it. The pins already name it; closed." —
+and P2-150's Done when ends "and the `npm ci` row says so", which the row does not. CHANGELOG's `[Unreleased]` has the same age in one bullet: "two packages,
+`@vscode/vsce-sign` and `fsevents`" (the warning names three, esbuild since P2-1), "fails `npm run check` on an entry and on a third package with an install
+script" (the third has been named by `manifest.test.ts` since P2-1), and "The decision was to leave both scripts off, and that is open still (BACKLOG INFRA-37)".
+`autonomy` carries the row's clauses too [read 2026-12-01: `git grep -o -F` of each of "P2-150, needs human", "not decided" and "INFRA-37, needs human" on its
+CLAUDE.md: each of the three found]. README says nothing of the warning — the word "warn" is nowhere in it. A third place, written with the other two
+[INFRA-32's record: "the row, the spec's comment and the CHANGELOG bullet now quote "leave both scripts off" and say that the script's running is open (INFRA-37,
+needs human)"]: the comment of the spec "declares no allowScripts…" in `src/test/unit/manifest.test.ts` ends "The same decision says both scripts stay off. In the
+one install that was looked at, that npm had run the postinstall all the same — whether it is to run is open, and a human's to settle (INFRA-37): not this spec's
+to say." (found by the review of this item).
+**Done when:** the row's two clauses say the decisions — esbuild's postinstall runs, and so does `@vscode/vsce-sign`'s, both under "no `allowScripts` entry; the
+script runs" — and the row says "needs human" and "not decided" of neither; nothing else in the row changes: its sentence "Not looked at" stays, for none of the
+records of INFRA-32, INFRA-37, INFRA-1 and INFRA-9b holds any of its three [read 2026-12-01]. CHANGELOG's bullet names the three packages, the spec's third and the
+decisions, with no "open still", and stays under `[Unreleased]`. The spec's comment says the decision in place of "whether it is to run is open, and a human's to
+settle (INFRA-37)": a comment alone, its assertions untouched. No spec reads the row or the comment, and `readme.test.ts` reads CHANGELOG.md for command titles and
+setting names alone, so nothing is seen red: the evidence is the diff and the two records.
+**Notes:** INFRA-37's record asks three things "for the same sitting" as its decision — a CI run read for whether the npm of Node 22 on `ubuntu-latest` prints the
+warning, a line in README's Building block that says what to expect, and why npm marks `fsevents` `hasInstallScript` —; none is recorded as done — INFRA-32's record lists
+them under "Not verified". They are the integrator's to file or to close with a sentence. "Do not run
+`npm approve-scripts`" is INFRA-32's decision and stays.
+
 ### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
 **Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
 asked a few milliseconds after the focus last moved leaves it where it is. INFRA-43 showed that a list hidden by the window's loss of focus
@@ -4777,8 +4803,8 @@ green, `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing`.
 **No third place says so** [executed 2026-12-01: `git grep -n -i -E "not run yet|still to be read|has not run|have not run|never run|unrecorded|not yet measured"` over CLAUDE.md, README.md, CHANGELOG.md, `src`, `.github` and `scripts`]: the two clauses alone of the floor suite; the CI row's "its result there is still to be read, INFRA-61" is the Windows job's. INFRA-9b's own line "**Still open:** the floor's Linux result and the new control key's" stands under the Done paragraph that closes both: the record of the commit that wrote it, left as it is. README's CI paragraph makes no claim on the floor's result.
 **Held by no spec:** nothing under `src/test` reads CLAUDE.md's rows — its specs name the file in comments, and `manifest.test.ts` holds `.vscodeignore` to naming it —, so the evidence is the diff and INFRA-9b's record. No CHANGELOG entry: CLAUDE.md is not shipped (`npx vsce ls`) and nothing a user sees changed. After the change: `npm run check` exit 0 (36 files, 1696 tests); `npm run test:ext` green on 1.148.0 (225 passing, exit 0).
 **Review (loop-reviewer): APPROVE; no must-fix; its one should-fix, taken:** the CI row's clause now names the commit the run was on, as the other row's does, so each row is complete alone. No follow-ups: it checked each fact against INFRA-9b's paragraph — nothing in the clauses comes from the other run that record names, 46393184545, the mistake INFRA-61's review found in INFRA-63 — and searched the same files for a third stale place, and found none.
-Size: 12 raw lines — BACKLOG.md 8, CLAUDE.md 4. Follow-ups: none.
-**For the integrator:** the infra lane's list in `scripts/lanes.conf` ends at INFRA-62. INFRA-63, INFRA-65 and INFRA-66 are in this inbox and in no lane's list, so the lane's next Ready item by its list is INFRA-50 until a human adds them (the file is a guardrail, rule 7).
+Size: 12 raw lines — BACKLOG.md 8, CLAUDE.md 4. Follow-ups: none of its own; INFRA-67 was filed from the same session after this commit, on a second look at the `npm ci` row.
+**For the integrator:** the infra lane's list in `scripts/lanes.conf` ends at INFRA-62. INFRA-63, INFRA-65, INFRA-66 and INFRA-67 are in this inbox and in no lane's list, so the lane's next Ready item by its list is INFRA-50 until a human adds them (the file is a guardrail, rule 7).
 
 ### [ ] INFRA-63 · README's "Keyboard Shortcuts" still say the Windows/Linux chords, `Ctrl+D` there and `Ctrl+Alt+J` were not measured; CI measured them on Linux `S`
 **Why:** Found in INFRA-61, in the job it adds for Windows. README says "the Windows/Linux chords were not measured", of `Ctrl+D` "there this was not measured" and of
