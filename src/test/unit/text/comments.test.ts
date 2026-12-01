@@ -202,7 +202,8 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
     }
   });
 
-  // A kernel reads a shebang on the first line of a file alone (a Bash starter may open with one: BACKLOG P2-59)
+  // A kernel reads a shebang on the first line of a file alone. No capture shows a starter that opens with one: the captured Bash starter,
+  // Word Frequency's, opens with a comment (live-word-frequency.json; BACKLOG P2-59)
   it.each(LANGUAGES)('$name: keeps a shebang that the starter opens with on the first line of the file, above the description', (language) => {
     expect(lines(written(language.slug, { codeSnippet: `#!/usr/bin/env bash\n${problem.codeSnippet}` }))).toEqual(['#!/usr/bin/env bash', ...lines(written(language.slug))]);
   });

@@ -4689,7 +4689,7 @@ the same counts again after the review — INFRA-72's two in each, red before an
 clean tree); with `PYTHONDONTWRITEBYTECODE=1` before the run on 1.148.0, 263 passing, 4 pending, exit 0 — a reading, not the gate. INFRA-72's
 fix is `df07faa` on `autonomy-infra`, not in this lane's tree when this was committed.
 
-### [ ] P2-59 · No capture shows the slug of any language but the five of problem 175 `S`
+### [x] P2-59 · No capture shows the slug of any language but the five of problem 175 `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-two-sum.json` offers 19 languages (`lang`/`langSlug`): C++ cpp, Java java, Python3 python3, Python python, JavaScript javascript, TypeScript typescript, C# csharp, C c, Go golang, Kotlin kotlin, Swift swift, Rust rust, Ruby ruby, PHP php, Dart dart, Scala scala, Elixir elixir, Erlang erlang, Racket racket — Scala is back. The shell `live-word-frequency.json` offers `bash` (Bash) alone; the database `live-second-highest-salary.json` five. Left: `languages.test.ts` holds the table to them, and a decision for any language the table leaves out.
 **Why:** Found while building P1-1a. Its table names nineteen languages by the slug LeetCode's `codeSnippets` carries (`src/text/languages.ts`).
 Five — MySQL, MS SQL Server, PostgreSQL, Oracle and Pandas — are as `src/test/unit/responses/combine-two-tables.json` sends them, and a spec
@@ -4703,6 +4703,47 @@ any language LeetCode offers that the table leaves out — Scala may be back —
 **Note (from P2-80, 2026-12-01):** the order of the table decides file names since that item — the first language of an extension keeps the name by
 the extension alone (`fileEnding`) —, so a language added there in Pandas' or in a SQL dialect's family goes after Python3 or MySQL; one put before
 either renames files, and `src/test/unit/text/languages.test.ts` and `src/test/unit/problemFile.test.ts` turn red on it.
+**Decision (loop, 2026-12-02):** the six the captures offer and the table leaves out stay out; the table is still the nineteen of P1-1a. The
+captures name them, with their starters: `python` (Python), PHP, Scala — back, as the Done when foresaw —, Elixir, Erlang and Racket.
+(a) `python`: a second Python. VS Code gives a document of either the language `python`, which is Python3's row here (P1-1a's decision 2), so
+under `auto` the editor could not tell the two apart; only a setting naming `python` would ask for it (and a file of its own would be
+`1-two-sum.python.py`, `fileEnding`, P2-80). (b) PHP: the reason the table's comment gave up to now — its starter opens with `<?php`, above
+which a comment is output, not a comment (P1-1a's record says it too, from memory) — is not what the capture shows: the captured starter opens
+with `class Solution {` and the file holds no `<?php` [read 2026-12-02 in `live-two-sum.json`: `git grep -c -F "<?php"` names no line]. It is
+left out as the other four are. (c) All six: nothing asks for them, and a row is a user-visible change — the setting's list in `package.json`,
+README's and the message's, with a spec on the text `formatProblemContent` writes in it —, which no item asks for; the captures hold the name and
+the starter a row would be built from, and not the rest of a row — the languages VS Code gives its files, the extension and the comment syntax,
+which are the extension's to choose. To overturn: name the languages. No item is filed: one that asks for a language opens it.
+**Done (this commit, 2026-12-02):** `src/test/unit/text/languages.test.ts`: a table of the three captures — `live-two-sum.json` (19 languages,
+13 of the fourteen rows), `live-word-frequency.json` (Bash alone) and `live-second-highest-salary.json` (the five again) —, each counted first,
+then every language the table holds named as LeetCode did (`lang` by `langSlug`); and one spec holding the captures to offering every row of the
+table and no language it leaves out but the six, so each of the nineteen rows is held to a capture. The comment of `LANGUAGES`
+(`src/text/languages.ts`) says which capture holds which row, names the six and gives the decision; its claim about PHP's starter is gone. The
+comment of the shebang spec in `src/test/unit/text/comments.test.ts` cites the capture: no capture under `src/test/unit/responses/` shows a
+starter that opens with a shebang [executed 2026-12-02: `git grep -l -F 'code":"#!'` over it names no file]; Word Frequency's Bash starter
+opens with a comment. No row changes and nothing a user sees changes: no README, CHANGELOG or CLAUDE.md entry. 99 raw lines over 4 files.
+[executed 2026-12-02, macOS arm64]
+Green on the table as it was: the fourteen are as LeetCode sends them. Mutants in `src/text/languages.ts`, each reverted to an empty diff: Go
+named `Golang` (the table's spec red: `golang: expected 'Golang' to be 'Go'`); Ruby's slug `ruby2` (the spec of the six red: `ruby` among the
+left out; the table's spec stayed green, as it names rows alone); a row for Fortran, which no capture offers (red: `expected [ 'fortran' ] to
+deeply equal []`); a row for Scala (red: `scala` gone from the six). `npm run check` 2107 tests. `npm run test:ext` exit 0 on 1.148.0 with the
+change: 273 passing, 4 pending, the folder run 1 passing — the counts of the clean tree before any change, as the unit specs are not in the
+suite and of `src/text/languages.ts` a comment alone changed. The floor was not run. Review: 5.6 min / 86k tokens / 37 tool uses,
+foreground: APPROVE, no must-fix, three should-fix, all taken — the count of raw lines, the comment of the shebang spec, and a "Nothing uses
+the module yet" of the spec's header, stale since P1-1c —; two follow-ups: a clause of the decision on what else a row needs (taken), and
+P2-299, CLAUDE.md's "Network" convention (filed below).
+
+### [ ] P2-299 · CLAUDE.md's "Network" convention names `handoff/repro/` alone as the source of a captured response `S`
+**Why:** Found in the review of P2-59. The convention reads "A captured response a spec uses is copied byte for byte into
+`src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`)", and `handoff/` is to go once BACKLOG has
+consumed it. The `live-*.json` captures came otherwise: those of 2026-11-30 were made by a human with
+`.claude/loop/live-capture/capture.mjs`, unauthenticated, as the headers of `leetcodeCrawler.network.test.ts` and `languages.test.ts` say;
+those of 2026-12-01 (`live-examples-rotate-array.json`, `live-examples-merge-sorted-array.json`) are "captured from LeetCode" to the header
+of `examples.test.ts`, which names no source. A session proving a copy of one of them is told to look under `handoff/`, which the headers of
+the specs that read them do not name as their source; whether a copy is there was not looked at (the loop's shell cannot read the folder).
+**Done when:** the convention says that a capture made after 2026-11-28 is a human's — the loop is offline (rule 9) —, names the script
+where a spec's header names it, and asks each capture's header to name its source; the header of `examples.test.ts` does once a human says
+how its two of 2026-12-01 were made. An orphan beside P2-59, as the text lane has no inbox: the integrator routes it.
 
 ### [ ] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
 **Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file

@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import sqlProblem from '../responses/combine-two-tables.json';
+// Captured by a human on 2026-11-30, byte for byte (`.claude/loop/live-capture/capture.mjs`; BACKLOG P2-59)
+import secondHighestSalary from '../responses/live-second-highest-salary.json';
+import twoSum from '../responses/live-two-sum.json';
+import wordFrequency from '../responses/live-word-frequency.json';
 import {
   AUTO, fileEnding, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
 } from '../../../text/languages';
 
 // BACKLOG P1-1a. The languages a problem can be written in — one row of the table for each — and the choice between them: what
-// the setting `leetcode.language` says, with the language of the editor the problem goes into. Nothing uses the module yet, so
-// a row is pinned here as it was decided: five are held to a captured answer of LeetCode's, and the other fourteen have no
-// capture behind them (BACKLOG P2-59).
+// the setting `leetcode.language` says, with the language of the editor the problem goes into. A row is pinned here as it was
+// decided: every row's slug and name is held to a captured answer of LeetCode's — the five database languages to problem 175's
+// since P1-1a, the other fourteen to the captures of 2026-11-30 since BACKLOG P2-59.
+
+/** Every language the three captures offer, by the slug LeetCode names its starter by, each once. */
+function offeredByCaptures(): string[] {
+  return [...new Set([twoSum, wordFrequency, secondHighestSalary].flatMap(capture => capture.data.question.codeSnippets.map(snippet => snippet.langSlug)))].sort();
+}
 
 /** One row of the table as a line: its slug, its name, the languages of VS Code it takes (a dash for none), the extension of its files, and its comment syntax. */
 function row({ slug, name, editorLanguages, fileExtension, comments }: ProblemLanguage): string[] {
@@ -52,6 +61,32 @@ describe('LANGUAGES', () => {
     for (const { lang, langSlug } of snippets) {
       expect(languageBySlug(langSlug)?.name, langSlug).toBe(lang);
     }
+  });
+
+  // BACKLOG P2-59. The other fourteen, to the captures a human made on 2026-11-30: Two Sum's holds thirteen of them and Word Frequency's
+  // Bash; Second Highest Salary's names the five above again. [the capture, how many languages it offers]: a capture that lost one would
+  // make what follows prove nothing, so each is counted first. A language the table leaves out is not named here. The spec below holds
+  // that the captures offer every row of the table, and none it leaves out but the six of P2-59's decision: so every row is named by one
+  // of these three, and a seventh among them is red there
+  it.each([
+    ['live-two-sum.json', twoSum, 19],
+    ['live-word-frequency.json', wordFrequency, 1],
+    ['live-second-highest-salary.json', secondHighestSalary, 5],
+  ])('names each language %s offers as LeetCode did, as far as the table holds it', (_file, capture, count) => {
+    const snippets = capture.data.question.codeSnippets;
+    expect(snippets).toHaveLength(count);
+    for (const { lang, langSlug } of snippets) {
+      const language = languageBySlug(langSlug);
+      if (language !== undefined) expect(language.name, langSlug).toBe(lang);
+    }
+  });
+
+  it("has every row of it offered by a capture, which offers no language it leaves out but the six of P2-59's decision", () => {
+    const offered = offeredByCaptures();
+    // Python — a second Python, which the editor could not tell from Python3 —, PHP, Scala, Elixir, Erlang and Racket: nothing asks for
+    // them, and a row joins the table by an item of its own, with the setting's list and README's
+    expect(offered.filter(slug => languageBySlug(slug) === undefined)).toEqual(['elixir', 'erlang', 'php', 'python', 'racket', 'scala']);
+    expect(LANGUAGES.map(language => language.slug).filter(slug => !offered.includes(slug))).toEqual([]);
   });
 
   it('gives each language of VS Code to one row alone', () => {

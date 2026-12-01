@@ -55,12 +55,14 @@ export const PYTHON: ProblemLanguage = { slug: 'python3', name: 'Python3', edito
 /**
  * The languages the extension supports, in the order the setting `leetcode.language` and the messages list them.
  *
- * The slugs and the names of the five in the captured answer to problem 175 (`src/test/unit/responses/combine-two-tables.json`)
- * are LeetCode's. The other fourteen are written from what LeetCode is known to send, with no capture to hold them to (BACKLOG
- * P2-59): were one wrong, a problem LeetCode does offer in that language would be reported as having none.
+ * The slugs and the names are LeetCode's, each held to a captured answer of LeetCode's (`src/test/unit/text/languages.test.ts`): the
+ * five of problem 175 (`src/test/unit/responses/combine-two-tables.json`) since P1-1a, the other fourteen since BACKLOG P2-59, to the
+ * captures of 2026-11-30 beside it (`live-two-sum.json`, `live-word-frequency.json`). Up to P2-59 the fourteen were written from what
+ * LeetCode was known to send: were one wrong, a problem LeetCode does offer in that language would be reported as having none.
  *
- * Not among them: PHP — its starter is known to open with `<?php`, above which a comment is output, not a comment — and
- * Racket, Erlang and Elixir.
+ * Not among them, although those captures show LeetCode offering them: `python` — a second Python, which VS Code's `python` gives
+ * Python3's row here, so the editor could not tell the two apart —, PHP, Scala, Elixir, Erlang and Racket. P2-59's decision leaves
+ * them out: nothing asks for them, and a row joins the table by an item of its own, with the setting's list and README's.
  *
  * The order tells the files of the languages that share an extension apart (BACKLOG P2-80, `fileEnding`): the first of them keeps
  * the name by the extension alone, because a file of that extension is what VS Code gives to it under `auto` — `python` is Python3's
