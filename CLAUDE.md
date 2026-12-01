@@ -68,8 +68,9 @@ src/problemFile.ts      solutionFileName(number, slug, fileExtension) / solution
                         language's extension since P1-1f) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
                         writes it — every effect injected, none defaulted, the file's extension among them (P1-9; run by New Problem File, P1-9f) (pure)
-src/problemFileDisk.ts  fileExists / writeNewFile: the disk behind two of the seam's deps — a missing file is no
-                        failure, a new file is never written over one that is there (Node's `fs`, no `vscode`; P1-9c)
+src/problemFileDisk.ts  whatIsAt / writeNewFile / fillEmptyFile: the disk behind three of the seam's deps — a missing file is no
+                        failure, a new file is never written over one that is there, an empty one is filled by an append that
+                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33)
 src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem File" command — the language of the setting `leetcode.language`
                         reported when it names none, before the list opens; then pickProblem, then newProblemFile —;
                         newProblemFile(crawler, problem, deps): what runs on a pick — the language from `problemLanguage(setting, undefined)`:
@@ -211,7 +212,7 @@ With no editor both show `noEditorMessage` before anything else runs — the pic
 fetch —, and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked
 for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
-`leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `fileExists` / `writeNewFile` → `showTextDocument`;
+`leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `whatIsAt` / `writeNewFile` (an empty file: `fillEmptyFile`; a folder at the path: a message, P2-33) → `showTextDocument`;
 the problem comes from the same `fetchProblem` path, in the language the setting `leetcode.language` names — `problemLanguage(setting, undefined)`,
 since P1-1f: the file is named with that language's extension and LeetCode is asked for it; a value naming none is reported before the
 list opens, and by `newProblemFile` when it is given one. The command needs no editor: it reads none (P1-9f), so `auto` is Python3.

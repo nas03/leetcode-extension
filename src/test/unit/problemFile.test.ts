@@ -175,7 +175,7 @@ const solution = 'class Solution:\n    def generate(self, numRows: int) -> List[
 const alreadyExists = `${name} already exists: it was opened, not changed.`;
 
 /** One thing the seam asked of its `deps`, in order. */
-type Call = `exists ${string}` | 'fetch' | `write ${string}` | `open ${string}`;
+type Call = `exists ${string}` | 'fetch' | `write ${string}` | `fill ${string}` | `open ${string}`;
 
 /** What the seam asked to be shown. */
 interface Shown {
@@ -196,10 +196,13 @@ interface Fake {
   noFolder?: boolean;
   /** Files that exist already: absolute path → content. */
   files?: Map<string, string>;
+  /** Folders at a path (BACKLOG P2-33). */
+  folders?: string[];
   /** What the call rejects with. */
   fetch?: unknown;
   exists?: unknown;
   write?: unknown;
+  fill?: unknown;
   open?: unknown;
   /** A file that shows up at the path after the seam tested for it. */
   appeared?: string;
@@ -222,12 +225,16 @@ function fakeDeps(calls: Call[], shown: Shown, fake: Fake = {}): { deps: Problem
       folder: () => fake.noFolder ? undefined : folder,
       // Python's (`name` above): the specs of another extension say so
       fileExtension: 'py',
-      fileExists: async (path) => {
+      whatIsAt: async (path) => {
         calls.push(`exists ${path}`);
         if (fake.exists !== undefined) {
           throw fake.exists;
         }
-        return files.has(path);
+        if (fake.folders?.includes(path)) {
+          return 'folder';
+        }
+        const text = files.get(path);
+        return text === undefined ? 'nothing' : text === '' ? 'empty' : 'file';
       },
       fetchProblem: async (picked) => {
         calls.push('fetch');
@@ -247,6 +254,21 @@ function fakeDeps(calls: Call[], shown: Shown, fake: Fake = {}): { deps: Problem
         }
         if (fake.write !== undefined) {
           throw fake.write;
+        }
+        files.set(path, text);
+      },
+      // Into a file that holds nothing, else it rejects with EEXIST — the real one rejects with ENOENT for a file that is gone, which
+      // `fill` stands for here
+      fillEmptyFile: async (path, text) => {
+        calls.push(`fill ${path}`);
+        if (fake.appeared !== undefined) {
+          files.set(path, fake.appeared);
+        }
+        if (fake.fill !== undefined) {
+          throw fake.fill;
+        }
+        if (files.get(path) !== '') {
+          throw eexist();
         }
         files.set(path, text);
       },
@@ -334,6 +356,69 @@ describe('createProblemFile', () => {
     expect(shown.errors).toEqual([]);
   });
 
+  // BACKLOG P2-33, a human's decision: an empty file (zero bytes) is filled as a new one, never overwriting a byte; a file with any
+  // content is opened as it is (the spec above); a folder at the path is not opened, and is reported by a message that names the path
+  it('fills an empty file at the path as a new one: the problem is fetched and written into it, and the file opened', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, '']]) });
+
+    await createProblemFile(pick, deps);
+
+    expect(calls).toEqual([`exists ${file}`, 'fetch', `fill ${file}`, `open ${file}`]);
+    expect(shown.fetched).toEqual([pick]);
+    expect(files.get(file)).toBe(content);
+    expect(shown.progress).toEqual([
+      { increment: 0, message: 'Connecting to LeetCode...' },
+      { increment: 50, message: 'Problem fetched, creating the file...' },
+      { increment: 100, message: 'Done!' },
+    ]);
+    expect(shown.information).toEqual([`Filled the empty ${name} with Pascal's Triangle (Easy).`]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  it('opens an empty file that is no longer empty when the problem arrives, and does not write over what came into it', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const appeared = 'what the user typed into the empty file in the meantime';
+    const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, '']]), appeared });
+
+    await createProblemFile(pick, deps);
+
+    expect(calls).toEqual([`exists ${file}`, 'fetch', `fill ${file}`, `open ${file}`]);
+    expect(files.get(file)).toBe(appeared);
+    expect(shown.information).toEqual([alreadyExists]);
+    expect(shown.errors).toEqual([]);
+  });
+
+  it('a file of a single character is no empty file: it is opened as it is, and LeetCode is not asked', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, '\n']]) });
+
+    await createProblemFile(pick, deps);
+
+    expect(calls).toEqual([`exists ${file}`, `open ${file}`]);
+    expect(files.get(file)).toBe('\n');
+    expect(shown.information).toEqual([alreadyExists]);
+  });
+
+  it('reports a folder at the path by a message that names it: nothing is opened, fetched or written', async () => {
+    const calls: Call[] = [];
+    const shown = nothingShown();
+    const { deps, files } = fakeDeps(calls, shown, { folders: [file] });
+
+    await createProblemFile(pick, deps);
+
+    expect(calls).toEqual([`exists ${file}`]);
+    expect([...files]).toEqual([]);
+    expect(shown.progress).toEqual([]);
+    expect(shown.errors).toEqual([
+      `A folder is where the problem's file should go: ${file}. Rename or move the folder, then run the command again.`,
+    ]);
+    expect(shown.information).toEqual([]);
+  });
+
   it('with no folder to put the file in, reports that and asks for nothing', async () => {
     const calls: Call[] = [];
     const shown = nothingShown();
@@ -375,6 +460,8 @@ describe('createProblemFile', () => {
     ['the file cannot be looked for', { exists: new Error('stat failed') }, [`exists ${file}`], 'Error: stat failed', undefined],
     ['the existing file cannot be opened', { files: new Map([[file, solution]]), open: unshown }, [`exists ${file}`, `open ${file}`], 'Error: the document cannot be shown', solution],
     ['the file that appeared cannot be opened', { appeared: solution, open: unshown }, [`exists ${file}`, 'fetch', `write ${file}`, `open ${file}`], 'Error: the document cannot be shown', solution],
+    // BACKLOG P2-33: the empty file cannot be written into (gone meanwhile, no permission); it stays as it was
+    ['the empty file cannot be filled', { files: new Map([[file, '']]), fill: refused }, [`exists ${file}`, 'fetch', `fill ${file}`], `Error: ${refused.message}`, ''],
   ];
 
   it.each(failures)('reports it as "Error: <message>" and shows no success message when %s', async (_, fake, calls, message, onDisk) => {

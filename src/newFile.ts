@@ -12,7 +12,7 @@ import type { ProblemSelection } from './fetchAndInsert';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { languageSetting } from './languageSetting';
 import { createProblemFile, ProblemFileDeps, solutionFolderOfSetting } from './problemFile';
-import { fileExists, writeNewFile } from './problemFileDisk';
+import { fillEmptyFile, whatIsAt, writeNewFile } from './problemFileDisk';
 import { favouritesStore, pickProblem, PickCrawler, PickListDeps } from './pickProblem';
 import { LanguageChoice, problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
@@ -63,9 +63,10 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
         folder: deps.folder ?? (() => solutionFolderOfSetting(
             vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'),
             (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath))),
-        fileExists,
+        whatIsAt,
         fileExtension: language.fileExtension,
         writeFile: writeNewFile,
+        fillEmptyFile,
         openFile: async path => { await vscode.window.showTextDocument(vscode.Uri.file(path)); },
         withProgress: deps.withProgress ?? (task => vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Creating the problem file...', cancellable: false }, task)),
         showErrorMessage,
