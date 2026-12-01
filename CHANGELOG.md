@@ -155,6 +155,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   and in a job of its own, on Node 22, the extension tests again on the oldest VS Code the extension declares
   (`npm run test:ext:floor`); a third job, on Node 22 and Windows, runs the keybinding probe again, without a virtual display. A
   unit test checks the workflow file, because GitHub Actions cannot be run locally.
+- `src/test/unit/ciWorkflow.test.ts` holds every job of every workflow file to a checkout: the first step of each job that runs steps is
+  `actions/checkout`, at whatever version. Until now the step could be taken out of a job with the gate green, and the job failed on
+  GitHub alone — without the repository's files, `npm ci` finds no lockfile. A job that only calls a reusable workflow is not held
+  to it. No change to the extension's behaviour.
+- `src/test/unit/ciWorkflow.test.ts` no longer fails as a whole when a job of `ci.yml` is renamed or removed. Until then the file did not
+  load — one `TypeError`, `Tests no tests` — in place of every spec's verdict. The jobs `ci`, `floor` and `windows` are asked for in a
+  spec of their own, which is red by name; each spec that reads a missing job is skipped with that as its reason, and never passed.
+  No change to the extension's behaviour.
 - Added `src/leetcodeApi.ts`, the HTTP seam for LeetCode's GraphQL API: an injectable transport and a typed
   error for every kind of failure (not found, Premium-only, no Python3 starter code, network, timeout,
   rate limit, block, GraphQL error). `fetchProblem` and the search report these errors: see "Fixed".
