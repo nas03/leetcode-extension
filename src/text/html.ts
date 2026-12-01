@@ -65,14 +65,19 @@ function decodeEntities(text: string): string {
   return decoded.split(ZERO_WIDTH_SPACE).join('').replace(/\r\n?/g, '\n');
 }
 
+// A tag inside a code block: a name right after `<` (or `</`), then attributes alone — a name, with a value or without — and
+// `>` or `/>`. So `<strong>`, `<br/>` and `<span class="x">` are tags, while the comparison `a<b && c>d` is not: `&&` is no
+// attribute (P2-17). An HTML comment is removed too, as the pattern before P2-17 removed it
+const CODE_TAG = /<!--[\s\S]*?-->|<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][-\w:.]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/g;
+
 /**
- * A `<pre>` block as plain text: without its tags, its entities decoded, every line that is not blank indented by four
+ * A `<pre>` block as plain text: without its tags (`CODE_TAG`), its entities decoded, every line that is not blank indented by four
  * spaces.
  * The other lines are left as they are: the spacing of a code block is part of its content. Blank lines stay,
  * but never more than one in a row.
  */
 function codeBlock(code: string): string {
-  const lines = decodeEntities(code.replace(/<[^>]+>/g, '')).split('\n');
+  const lines = decodeEntities(code.replace(CODE_TAG, '')).split('\n');
   while (lines.length > 0 && lines[0].trim() === '') {
     lines.shift();
   }

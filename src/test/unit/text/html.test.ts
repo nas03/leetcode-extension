@@ -196,6 +196,29 @@ describe('htmlToText: code blocks', () => {
     expect(text).toBe('    nums = [1, 2], target = <= 10+');
   });
 
+  // P2-17: inside a code block only what reads as a tag is removed — a name right after `<`, then attributes alone
+  it.each([
+    ['a comparison of two names', '<pre>if (a<b && c>d) return;</pre>', '    if (a<b && c>d) return;'],
+    ['a comparison with spaces', '<pre>a < b and c > d</pre>', '    a < b and c > d'],
+    ['a comparison of a number', '<pre>x<1 || y>2</pre>', '    x<1 || y>2'],
+    ['a comparison beside a tag', '<pre><strong>a</strong><b || c>d</pre>', '    a<b || c>d'],
+    ['an operator of two characters', '<pre>a<=b>=c</pre>', '    a<=b>=c'],
+  ])('keeps %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  it.each([
+    ['<strong>', '<pre><strong>n</strong> = 1</pre>', '    n = 1'],
+    ['<b> and <i>', '<pre><b>n</b> = <i>1</i></pre>', '    n = 1'],
+    ['<br>, <br/> and <br />', '<pre>a<br>b<br/>c<br />d</pre>', '    abcd'],
+    ['<sup> and <sub>', '<pre>2<sup>31</sup> x<sub>i</sub></pre>', '    231 xi'],
+    ['a tag with attributes', '<pre><span class="x" data-a=\'1\' title=t hidden>n</span> = 1</pre>', '    n = 1'],
+    ['an uppercase tag', '<pre><STRONG>n</STRONG> = 1</pre>', '    n = 1'],
+    ['an HTML comment', '<pre>n<!-- a<b && c>d --> = 1</pre>', '    n = 1'],
+  ])('removes %s inside a code block', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
   it('drops a zero-width space inside a code block too', () => {
     expect(htmlToText('<pre>a' + String.fromCharCode(0x200b) + 'b&#8203;c</pre>')).toBe('    abc');
   });

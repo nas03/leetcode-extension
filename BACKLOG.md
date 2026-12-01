@@ -4718,13 +4718,20 @@ space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespa
 (4) follow a browser for the legacy names without a semicolon.
 **Attempts:** 0 — nothing for the loop to try; looked at on 2026-12-01 by an integrator's subagent, nothing built.
 
-### [ ] P2-17 · A comparison with `<` and `>` on one line inside a `<pre>` block loses its middle `S`
+### [x] P2-17 · A comparison with `<` and `>` on one line inside a `<pre>` block loses its middle `S`
 **Why:** Review of P0-7a; predates the loop (the old `<pre>` handler removed the same tags). `codeBlock` in `src/text/html.ts`
 removes every `/<[^>]+>/`, so `if (a<b && c>d) return;` inside a `<pre>` comes out as `if (ad) return;`. Rare on LeetCode,
 which writes `&lt;` and `&gt;` in code.
 **Done when:** inside a `<pre>` only tags are removed — the ones LeetCode uses there, such as `<strong>`, `<br>` and `<sup>` —
 and a comparison survives; a spec states it; `npm run check` and `npm run test:ext` exit 0. After P0-7b, which changes how
 `htmlToText` handles tags.
+**Done:** this commit — `codeBlock` removes `CODE_TAG` alone: a name right after `<` or `</`, then attributes alone (a name, with a
+quoted, unquoted or no value), then `>` or `/>` — and an HTML comment, as before. `if (a<b && c>d) return;`, `a < b and c > d`,
+`x<1 || y>2`, `a<=b>=c` and a comparison right after a tag are kept; `<strong>`, `<b>`, `<i>`, `<br>`, `<br/>`, `<br />`, `<sup>`,
+`<sub>`, a tag with attributes, an uppercase tag and a comment are removed (two tables in `src/test/unit/text/html.test.ts`). Nine
+mutants (the old pattern; no attributes, no comment, no `/` before `>` or after `<`, lowercase names, any attribute name, no quoted,
+no unquoted value) each turned a row red. Not covered, as a browser reads it too: `a<b and c>d` is still a tag `<b and c>`, and so is
+`List<Integer>`; LeetCode writes `&lt;` in code. Leftovers the review found are P2-250. Review: APPROVE, no must-fix (2026-12-01).
 
 ### [ ] P2-18 · Lists, tables and images: what P0-7b leaves out `S`
 **Why:** Found while doing P0-7b, each [executed] through a throwaway spec. (1) An image's `alt` text is not shown: `[image: …]` holds
@@ -4759,6 +4766,15 @@ step, which closes the hole for images only. [read] The same pattern shape holds
 Predates the loop. No captured answer under `src/test/unit/responses/` has one of these tags.
 **Done when:** every pattern ends its tag name (`<i(?:\s[^>]*)?>`, as the patterns P0-7b added do), and one spec per pattern uses a tag
 that shares its first letters.
+
+### [ ] P2-250 · Markup inside a `<pre>` that `CODE_TAG` does not read as a tag, and an uppercase `<PRE>` `S`
+**Why:** The review of P2-17 [read]. (1) `<!DOCTYPE …>` and `<?…?>` inside a `<pre>` are no longer removed since P2-17 (the old
+`/<[^>]+>/` removed them; an HTML comment still is). (2) `CODE_TAG` needs whitespace between two attributes, so
+`<span class="a"id="b">`, which a browser accepts, stays in the text. (3) The pattern of a code block, `/<pre[^>]*>…<\/pre>/`, knows
+the lowercase tag alone: an uppercase `<PRE>` is no code block, while `CODE_TAG` and the list patterns take every case. No captured
+answer under `src/test/unit/responses/` or `handoff/` has any of the three.
+**Done when:** each of the three is removed or taken as a code block, or a human decides to leave it, and a row in
+`src/test/unit/text/html.test.ts` states it.
 
 ### [ ] P2-21 · What the removal of the examples cannot tell apart `S`
 **Why:** Review of P0-8a, which knows the heading of a section by its form (up to five words and a colon; in HTML

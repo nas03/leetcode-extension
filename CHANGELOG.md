@@ -542,6 +542,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   no longer read as a problem number followed by a title: the search asks LeetCode for `3Sum`. Before, it asked for
   "Sum" and kept the problems whose number starts with 3 or — when there were none — every problem LeetCode found for
   "Sum". A title such as `24 Game` is read as before: as the number 24 and the title "Game".
+- A comparison written with `<` and `>` in a code block of a description keeps its middle: `if (a<b && c>d) return;` came out
+  as `if (ad) return;`, as if `<b && c>` were a tag. Inside a code block only what reads as a tag — a name right after `<`, then
+  attributes alone — is removed now.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,
