@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { axiosTransport, LeetCodeError, LeetCodeErrorKind, responseData, sendWithTimeout, transportError } from '../../leetcodeApi';
+import { axiosTransport, LeetCodeError, LeetCodeErrorKind, responseData, sendWithTimeout, Transport, TransportOptions, transportError } from '../../leetcodeApi';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 // handoff/repro/api-probe/responses/r10-daily.json — the body that came with HTTP 400 for an invalid query.
 import graphqlErrorsResponse from './responses/r10-daily.json';
@@ -57,6 +57,21 @@ describe('axiosTransport', () => {
       { headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, timeout: 15000 },
     );
   });
+
+  // BACKLOG P2-97: the signal sendWithTimeout aborts at the deadline is axios's, so that the request is given up with the wait for it
+  it('hands the signal it is given to axios', async () => {
+    post.mockResolvedValue({ data: {} });
+    const signal = new AbortController().signal;
+
+    await axiosTransport('query q { a }', {}, { timeoutMs: 15000, signal });
+
+    expect(post).toHaveBeenLastCalledWith(
+      'https://leetcode.com/graphql/',
+      { query: 'query q { a }', variables: {} },
+      { headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, timeout: 15000, signal },
+    );
+    expect(post.mock.lastCall?.[2]?.signal).toBe(signal);
+  });
 });
 
 // BACKLOG P1-14. The deadline itself, on fake timers; what the crawler does with it is in leetcodeCrawler.network.test.ts
@@ -84,6 +99,44 @@ describe('sendWithTimeout', () => {
     const failure = new Error('thrown');
 
     await expect(sendWithTimeout(() => { throw failure; }, 'query q { a }', {}, 2000)).rejects.toBe(failure);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // BACKLOG P2-97. The request given up at the deadline is aborted there, not left to go on in the background
+  it('aborts the signal it hands the transport at the deadline, and not a millisecond before', async () => {
+    const transport = vi.fn((_query: string, _variables: Record<string, unknown>, _options?: TransportOptions) => new Promise<unknown>(() => undefined));
+    const caught = sendWithTimeout(transport, 'query q { a }', {}, 2000).catch((error: unknown) => error);
+    const signal = transport.mock.calls[0][2]?.signal;
+
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(transport.mock.calls[0][2]?.timeoutMs).toBe(2000);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signal?.aborted).toBe(true);
+    expect(await caught).toMatchObject({ code: 'ECONNABORTED', message: 'timeout of 2000ms exceeded' });
+  });
+
+  // What axios rejects with once its signal is aborted (a cancellation) is not what the request is reported as: the deadline is
+  it('rejects with the deadline even when the transport rejects as its signal is aborted', async () => {
+    const cancelled = Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' });
+    const transport: Transport = (_query, _variables, options) => new Promise((_, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(cancelled));
+    });
+    const caught = sendWithTimeout(transport, 'query q { a }', {}, 2000).catch((error: unknown) => error);
+
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(await caught).toMatchObject({ code: 'ECONNABORTED', message: 'timeout of 2000ms exceeded' });
+  });
+
+  it('never aborts the signal of a request answered before the deadline', async () => {
+    const transport = vi.fn((_query: string, _variables: Record<string, unknown>, _options?: TransportOptions) => Promise.resolve<unknown>({ data: {} }));
+
+    await expect(sendWithTimeout(transport, 'query q { a }', {}, 2000)).resolves.toEqual({ data: {} });
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(transport.mock.calls[0][2]?.signal?.aborted).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

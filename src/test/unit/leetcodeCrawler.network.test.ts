@@ -2183,7 +2183,7 @@ describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
     await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
     await new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 3 }).fetchProblem(1, 'Two Sum', 'two-sum');
 
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000 }, { timeoutMs: 3000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000, signal: expect.any(AbortSignal) }, { timeoutMs: 3000, signal: expect.any(AbortSignal) }]);
   });
 
   // A retry (BACKLOG P1-7) is a request of its own: it takes the setting as it is when it is sent
@@ -2197,9 +2197,12 @@ describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
 
     await vi.advanceTimersByTimeAsync(2 * SECOND);
     await vi.advanceTimersByTimeAsync(7 * SECOND - 1);
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([2000, 7000].map((timeoutMs) => ({ timeoutMs, signal: expect.any(AbortSignal) })));
+    // BACKLOG P2-97: the request given up at its deadline is aborted, the one sent after it is not
+    expect(transport.mock.calls.map((call) => call[2]?.signal?.aborted)).toEqual([true, false]);
     await vi.advanceTimersByTimeAsync(1);
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }, { timeoutMs: 7000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([2000, 7000, 7000].map((timeoutMs) => ({ timeoutMs, signal: expect.any(AbortSignal) })));
+    expect(transport.mock.calls.map((call) => call[2]?.signal?.aborted)).toEqual([true, true, false]);
     expect(requestTimeoutSeconds).toHaveBeenCalledTimes(3);
   });
 

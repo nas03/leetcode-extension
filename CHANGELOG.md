@@ -69,8 +69,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   refusal (GraphQL `errors`, another HTTP error, an answer of an unexpected shape) is reported at once, as before. The pages of
   the list of all problems share two retries, so a failing LeetCode gets at most two requests more than the pages.
 - **Setting `leetcode.requestTimeoutSeconds`** (default `15`): every request to LeetCode now has a deadline. A request LeetCode
-  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time` — before, a connection
-  that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
+  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time`, and cancelled, so that it
+  does not go on in the background — before, a connection that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
   take (`0`, a negative number, more than `600`, a string) counts as `15`. It is read at each request, and each page of the problem list has
   its own deadline.
 - **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory

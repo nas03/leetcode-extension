@@ -3770,6 +3770,13 @@ the fix; (4) how long the job takes with and without the cache — 30 was chosen
 INFRA-12 is not in the infra line of `scripts/lanes.conf` (a guardrail, rule 7), like INFRA-7 to INFRA-11: add it there, or the loop never
 picks the item up.
 
+### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
+**Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
+problem list's 2-minute cap, Cancel) only stops waiting (`until` in `request`, `src/leetcodeCrawler.ts`): the page's request goes on until its
+own deadline aborts it — up to `leetcode.requestTimeoutSeconds` later, 600 s at most — and its timer stays set until then.
+**Done when:** a stopped download aborts the signal of the request on its way at the stop (e.g. `sendWithTimeout` takes a signal of the
+caller's and aborts its own with it), and clears that request's deadline timer; a spec shows the signal aborted at the stop and no timer left.
+
 ---
 
 ## Inbox — lane core
@@ -4480,7 +4487,7 @@ call waits for it, and is let go of at once, so a later call starts its own. Spe
 The search's QuickPick has no notification, so it has no Cancel (P2-161). 476 raw lines, over the ~400 budget (≈ 230 of them specs
 of the two halves, built together; recorded, not split, as one commit per item was asked) (2026-11-30).
 
-### [ ] P2-97 · A request given up at its deadline is not aborted `S`
+### [x] P2-97 · A request given up at its deadline is not aborted `S`
 **Why:** Found in the review of P1-14. `sendWithTimeout` (`src/leetcodeApi.ts`) stops waiting at the deadline, but the axios request
 it raced goes on: its socket and any download of its answer carry on in the background until axios's own `timeout` fires — which
 in Node's http adapter counts from the request's start [not measured], and does not cut a slow answer that has started arriving [not
@@ -4490,6 +4497,15 @@ deadline aborts it; a spec shows the signal aborted at the deadline and not befo
 **Notes:** since P1-7 a request given up at its deadline is tried again: up to three hung requests of one call can be in flight at
 once (it was one). Since P2-98 a list download stopped by its 2-minute cap or by Cancel stops waiting for its request, which goes on
 in the same way, and the request's own deadline timer stays set until it fires.
+**Done:** this commit — `TransportOptions` carries a `signal`; `sendWithTimeout` (`src/leetcodeApi.ts`) hands every request an
+`AbortController`'s signal and aborts it at the deadline, and `axiosTransport` passes it to axios as `signal`. The request still rejects
+with the deadline's `ECONNABORTED`, whatever the transport rejects with once aborted. Specs (`src/test/unit/leetcodeApi.test.ts`): the
+signal not aborted 1 ms before the deadline and aborted at it; one answered in time never aborted; a transport that rejects on the abort
+still reported as the deadline; the signal handed to axios's config. In `src/test/unit/leetcodeCrawler.network.test.ts`, a hung request
+is aborted when its retry is sent and the retry's signal is not. The order of the abort and the rejection inside the timer is held by
+nothing — a mutant that aborts first stays green: the transport's promise reaches the race through an `async` wrapper, later than the
+deadline's. That axios's Node adapter closes the socket on the abort was not measured (offline). A stopped list download (P2-98) still
+does not abort its request: P2-320 (2026-12-02).
 
 ### [x] P2-93 · The status-bar item, seen by a human: shown and hideable `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** the `LeetCode` item is at the left of the status bar after start-up with no command run; a click opens the problem list, its tooltip is `LeetCode: Fetch Problem`; the status bar's context menu lists `LeetCode` and unticking it hides the item — as README says.
