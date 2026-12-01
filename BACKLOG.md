@@ -3836,7 +3836,8 @@ its version; two bullets of CLAUDE.md stating one fact. The reviewer's one red f
 floor runs after it (P2-187). Deferred: P2-188 — a refused edit is reported, not tried again; P2-189 — no spec holds the
 seam to awaiting nothing between the step and the edit. CLAUDE.md (Layout, Gotchas).
 
-### [ ] P2-185 · Shown again without the focus, the file in front of its own group loses the focus: a key typed goes into no file — needs human `S`
+### [ ] P2-185 · Shown again without the focus, the file in front of its own group loses the focus: a key typed goes into no file `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the focus goes to the file shown again when it is shown over the file of its own group that had the focus — a key typed afterwards goes into the problem's file, as before P2-180. Everywhere else P2-180 stands: no focus taken. The spec "shown again while another file is in front of its own group" (`fetchAndInsert.test.ts`) states it; README Quick Start step 6 and the CHANGELOG with it.
 **Why:** Found building P2-180, whose decision is "never take the focus". In the file's own group that means: the other file, which had the
 focus, is shown over, and the file shown again is not focused — no editor has the focus afterwards, so keys go nowhere until a click
 [executed 2026-12-01, VS Code 1.74.0 and 1.148.0: a key typed after the seam went into no file]. Up to P2-180 they went into the file shown
@@ -4688,7 +4689,8 @@ as its shell is refused `.vscode-test` too. After the review, its change to the 
 Size: 121 raw lines — BACKLOG.md 78, the script 21, the spec 20, CLAUDE.md 2: `S` was the estimate.
 Follow-ups: INFRA-61 (needs human), INFRA-62.
 
-### [ ] INFRA-61 · The keybinding probe has never run on Windows: `alt+y`, `ctrl+d`, `ctrl+k` and `ctrl+alt+j` are unmeasured there — needs human `S`
+### [ ] INFRA-61 · The keybinding probe has never run on Windows: `alt+y`, `ctrl+d`, `ctrl+k` and `ctrl+alt+j` are unmeasured there `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** no human Windows run. `.github/workflows/ci.yml` gets a job of its own on `windows-latest` (Node 22): `npm ci`, `npm run compile`, `node scripts/test/keybinding.test.js` (no xvfb), its `.vscode-test/` cached under a key of its own, a 30-minute timeout, needed by no other job; `ciWorkflow.test.ts` checks it. Done when the job is written and checked; its first result is read by the human after a push, as INFRA-9b's was.
 **Why:** The first branch of INFRA-52's Done when, left open when its second was built. CI runs the probe on Linux alone (INFRA-1). Since INFRA-52
 the control "an unbound key is seen" presses `alt+y` on Windows, chosen from the defaults [read 2026-12-01] and pressed on macOS alone; on Linux
 that control presses `ctrl+shift+alt+x`. The controls for a single key and for a chord press `ctrl+d` and `ctrl+k` on Windows and Linux and `cmd+d`
@@ -5966,13 +5968,27 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module `S`
+### [ ] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
+**Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-rotate-array.json` and `live-examples-merge-sorted-array.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}` (Merge Sorted Array's params also carry `"implicitsizeparam": false`). So `metaData` names the argument to compare: this item is the loop's, by its Done when's first branch.
+**Why:** P2-96 decided that README's sentence is the last word for now (2026-12-01): no capture shows how LeetCode's `metaData` names the argument that a method returning `void` changes — remembered as an
+`output` with a `paramindex`, and the type of such a return as `void` itself —, and the loop is offline (CLAUDE.md, rule 9). So `exampleCases` (`src/text/exampleCases.ts`) refuses such a problem as a type it does
+not know, with what LeetCode wrote for the return as the detail (`void`), and `Rotate Array` (189) and `Merge Sorted Array` (88) are neither run by `LeetCode: Run Examples` nor debugged by `LeetCode: Debug Examples`.
+**Done when:** a human captures the answer to `fetchExamples`' query (`question(titleSlug:)` with `content`, `exampleTestcases` and `metaData`; the script of the captures of 2026-11-30) for one such problem, byte for
+byte under `src/test/unit/responses/`, and this item says what its `metaData` holds; README's "Not run" and the row of Run Examples in Troubleshooting are put right against the type LeetCode writes for the return, and
+the CHANGELOG with them. If `metaData` names the argument to compare after the call: `exampleCases` reads which (a spec on the capture), the runner (`src/text/runnerScript.ts`) calls the method and compares that
+argument with the example's `Output:`, a spec in `src/test/suite/runExamples.test.ts` runs a real `python3` on such a solution, and README and the CHANGELOG no longer say these problems are not run. If it names none:
+this item says so, and README's sentence stays.
+
+### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module — needs human `S`
 **Why:** Found by P2-99's review. The prelude P2-99 built is LeetCode's as remembered: no capture of LeetCode's Python 3 environment says which modules it
 star-imports. Known gaps: `SortedList`/`SortedDict`/`SortedSet` (the third-party `sortedcontainers`, which LeetCode provides) are missing, so a solution using
 them fails with a `NameError`; `bisect` is the module here, so a bare `bisect(a, x)` raises `TypeError: 'module' object is not callable`; `cache` and `pairwise`
 exist only on Python 3.9 and 3.10 or later. **Needs a human:** LeetCode's prelude from a source (its help page, or a probe run on LeetCode).
 **Done when:** the prelude follows the source, cited in a comment; `sortedcontainers` put in when it is installed (a guarded import, no runtime dependency of
 the extension) and, when it is not, a `NameError` for one of its names says so in the report; specs pin both.
+**Notes (2026-12-01, lane features):** all of it waits for the source. Whether LeetCode's prelude gives `sortedcontainers`' names bare (`SortedList` with no
+import) is part of what the source says; put in before that is known, the prelude could pass here what LeetCode refuses. It is marked in its title as needing
+a human, as P2-87 is; it was passed over for P2-96, the next item by file order that needs none (P2-87 lies between, and needs one too).
 
 ### [x] P2-110 · Run Examples on a file that names no problem runs the problem last fetched — wanted? `S`
 **Decision (human, 2026-11-30):** refuse: with no LeetCode docstring in the file, Run Examples says that no LeetCode problem was found in the file, and never falls back on the last fetched problem.
@@ -6039,12 +6055,29 @@ a list accepted → 2; `''` not special-cased → 1; paid-only only when the tes
 claim in a spec of its own. Follow-ups noted, not filed: the split on `\r?\n` (Decision 2); `exampleCases.test.ts` feeds the one text, a shape the crawler no
 longer hands over, which `exampleCases` still reads.
 
-### [ ] P2-96 · A problem that changes its argument in place (`void`, Rotate Array) is refused by Run Examples `S`
+### [x] P2-96 · A problem that changes its argument in place (`void`, Rotate Array) is refused by Run Examples `S`
 **Why:** Found by P1-11c's review. `exampleCases` refuses a return of `void` as a type it does not know: the expected output of such a problem is the
 argument after the call, which LeetCode's `metaData` is remembered to name (an `output` with a `paramindex`; not captured). Until then README (P1-11f)
 says, beside the design problems, that these cannot be run.
 **Done when:** decided whether to read the argument back after the call (P1-11c's record and P1-11d's script), with a capture of such a `metaData`; or
 README's sentence alone.
+
+**Done:** this commit — decided: README's sentence alone. README's "Run Examples" says in its "Not run" bullet that a problem whose method returns nothing and
+changes its argument in place (`void`, as `Rotate Array` does) is refused as a type the extension cannot build, for what it leaves in the argument is not compared, and that
+its message names the type LeetCode gives the return; Troubleshooting's row of that message names `void` among the types it cannot build; the entry of the command under
+Unreleased says so too. No code changed. The decision rests on what is on file: no capture shows how LeetCode's `metaData` names the argument to
+read back after the call, and a runner built on the remembered shape is what this item was filed against. Reading the argument back is P2-182, which waits for a
+human's capture; what LeetCode writes for such a return (`void`) is as remembered too, and the capture is to put README and the code right together if it differs.
+P1-11c's record keeps its pointer to this item as it wrote it (what becomes of such pointers is P2-78's). A row of the spec "examples that cannot be
+run: the reason, and Python is not started" (`src/test/suite/runExamples.test.ts`) pins the message the README sentence names: `The examples of "two-sum" cannot be
+run: it takes or returns a type the extension cannot build (void).` [mutant, run once] a `void` return refused as `none` instead of `type`: red there, 218 passing
+and 1 failing on 1.148.0, and in the unit row "a void return" (`exampleCases.test.ts`); restored (`git diff --stat`). `npm run check` exit 0 (1650/1650); `npm run
+test:ext` on VS Code 1.148.0: 219 passing, exit 0; `npx vsce ls` lists the six files. Not run: `npm run test:ext:floor` (the row uses what the rows beside it do).
+Debug Examples says the same through `REFUSALS`, which it shares; its README row reads "for the reasons of Run Examples' row above". (2026-12-01)
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix, taken:** the bullet and the Troubleshooting row say of such a problem what the code does (a
+type the extension cannot build), and the bullet no longer states `void` as LeetCode's spelling but as the type the message names; P2-182's Done when carries README, the
+CHANGELOG and that spelling, in both its branches; its lines are rewrapped. Noted, not filed: the loop's selection skips `[!]` alone, so an item marked "needs human" in
+its title is passed over by reading it, as P2-87, P2-69 and P2-111 are; and P2-182 is in no lane list of `scripts/lanes.conf` (the integrator's to assign).
 
 ### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** no more hands-on runs. What is left is the loop's: a suite spec in `src/test/suite/runExamples.test.ts` runs a real `python3` (where the machine has one, as P1-11e's does) on the runner written from each live capture — `live-examples-add-two-numbers.json`, `live-examples-binary-tree-maximum-path-sum.json`, `live-examples-lru-cache.json` — with a solution that passes and one that fails, or states the refusal for a kind it does not run; and a unit or suite spec has `python3` read the texts the specs of P1-11a to P1-11d say are Python's (`ast.literal_eval`, U+2028, a lone surrogate, the delete character among them). The item is done when both are green; "needs human" is gone.
@@ -6062,11 +6095,49 @@ VS Code on a problem of each kind, with a solution that passes and one that fail
 (`ast.literal_eval`, and the script of P1-11d; a line separator U+2028, a lone surrogate and the delete character among the texts); and this item says what the answers showed. What differs from what P1-11b's Notes remember is put right in the code and the specs.
 **Notes:** The spec of P1-11e that starts a real `python3` runs where the machine has one: a CI runner does, a developer's machine may not.
 
-### [ ] P2-88 · The examples of a design problem are not run by `LeetCode: Run Examples` `S`
-**Why:** P1-11. Its Done when names `Solution` and "the method from `metaData`": a problem whose class is another (`MinStack`, `LRUCache`, a serializer) is run by a list of method
-names and their arguments, not by one call. P1-11c is to refuse such a problem by a reason of its own and P1-11f's README is to say so; nothing past that is decided.
-**Done when:** decided, and written here: the runner calls the methods an example names, in order, on one instance (`MinStack`'s `push`, then `getMin`), with specs in the pure module
-of P1-11c and in the suite of P1-11e — or the README's sentence is the last word on it, and this item says why.
+### [x] P2-88a · A design problem's examples are read call by call: `designCases` `M`
+**Why:** P2-88, split in place after the fact (2026-12-01): the whole of it came to 761 raw lines in one session, past the loop's ~400, and was cut along the seam of what is pure and what runs. P1-11. Its Done
+when named `Solution` and "the method from `metaData`": a problem whose class is another (`MinStack`, `LRUCache`, a serializer) is run by a list of method names and their arguments, not by one call. P1-11c refused such a
+problem by a reason of its own; since then the capture of LRU Cache (P2-87) shows LeetCode's shape: `metaData` with `classname`, `constructor.params` and `methods`, each a plain problem's method; the test cases in pairs, a
+list of the calls and one of as many argument lists; what each call returned on the line under a line `Output`.
+**Done when:** `designCases` (`src/text/exampleCases.ts`, pure) reads a design problem as the capture shows it — per example its calls in order, the first the class's, which makes the instance: each method, its arguments as Python
+expressions by the types of `metaData`, what it returns, and the output expected; the class's call and a method LeetCode says returns nothing (`void`) are compared with nothing —, and refuses by a reason of its own what it cannot
+read, each reason with a spec row; the reading of a plain problem (`exampleCases`) is unchanged, and a design problem is still refused there; a mutant per check. Nothing user-facing changes: no README row, no CHANGELOG entry.
+
+**Done:** this commit — `designCases(source)` (`src/text/exampleCases.ts`) resolves with `{ kind: 'design', className, examples }`: per example its calls in order as `DesignCall`s — the method
+(the class's first), its arguments by name, `returns` (the helper of the runner, or `undefined` where nothing is compared: the class's call and a method LeetCode says returns nothing, `void`) and `expected` (`None` for
+those) —, or with a refusal by the reasons a plain problem has. `designOutputs(text)` reads the list under a line `Output`. The two readings share `metaDataObject`, `isDesign`, `lowered`, `readParams`, `readMethod` and
+`signature`; `readMetaData` and `exampleCases` behave as before (same refusals, order and details: the reviewer compared them with `HEAD`). Decisions: (1) the calls and their arguments come from `exampleTestcases`, as a
+plain problem's arguments do, in pairs — a list of the calls, then one of as many argument lists —, the one shape captured; any other is refused, so a layout no capture holds is not mis-run. (2) A type that no method can
+build refuses the whole problem, called by an example or not. (3) Arguments go by name, as for a plain problem (P1-11c's decision: a renamed parameter fails here and passes on LeetCode). (4) A method named as its class is
+refused `metaData` — the review's must-fix: its calls would be built on the constructor's parameters. (5) `methods: []` is read: a class no example calls a method of. Specs: 41 tests new in
+`exampleCases.test.ts` — LRU Cache as captured (10 calls), `designOutputs` on two captures, four problems as remembered (Min Stack with a second example written here, BST Iterator, Logger, Codec), a refusal table of 32
+rows. [mutants, each restored with `git restore --worktree` and an empty `git diff --stat`] 26 in eight batches, each red where predicted and each row by its own check: detection; `constructor`, `methods`, two names
+alike and a name that is the class's; a class name that is no Python name; a method's return type (three rows, two of a plain problem); an unknown type refused (three); `void` as returning nothing (22); `none`; a line
+alone; a literal line; the pair of equal lists; an output a literal and a list of as many (three); a value per parameter; the class first, a method listed, arguments a list; an argument's type; `null` where nothing is
+returned (two); one output per example; a list of nodes as a return (two); `Output`'s line itself (22); no line after `Output`; the quotes of a code span. `npm run check` exit 0 (1691/1691); `npm run test:ext` on VS Code
+1.148.0: 217 passing, 2 pending, exit 0, before the review's fixes and after them. Not run: `npm run test:ext:floor` (pure code; nothing new reaches the extension host). 397 raw lines of code and specs (262 + 135): past
+~400 with this record, an `S` by its first estimate — the estimate was not counted against the diff before the build, which is what let P2-88 grow to 761.
+**Review (loop-reviewer): CHANGES_REQUIRED, then taken:** its one must-fix (a method named as its class took the class's parameters: refused in `readDesign`, a row and a mutant) and its should-fix — the empty output
+where no line follows `Output` had no row that a mutant could fail (one, and a mutant); `lowered` now builds on no prototype, so an absent `constructor` does not read as `Object`'s; the Javadoc of `designCases` says
+what is refused and in its order; four rows more (a plain problem, no class name, a method's parameter of an unknown type, calls that are no list); the spec's header names its fourth capture. Noted, not filed:
+`lowered` keeps the last of two keys that differ in case alone; `void` is matched in lower case alone, as for a plain problem; CLAUDE.md's Layout names the two new functions in this commit. (2026-12-01)
+
+### [ ] P2-88b · The examples of a design problem are run by `LeetCode: Run Examples`, on one instance per example `M`
+**Why:** P2-88's decision, taken with P2-88a: the runner calls the methods an example names, in order, on one instance (`MinStack`'s `push`, then `getMin`) — the branch of P2-88's Done when that needs no human, for the capture of P2-87
+shows the shape. The reading is P2-88a's; nothing writes or runs its calls, and README still says a design problem is not run.
+**Done when:** `exampleCases` resolves with what `designCases` reads for a design problem (`kind: 'design'`), and the refusal `design` is gone with its message; `runnerScript` writes, for a design problem, a script that makes the class of
+each example by its first call and calls the rest on it in order: a failure names the call (`FAIL example 1, call 4 (get): got 2, expected 1`) and ends the example, a method that raises likewise, and what a method LeetCode says returns nothing is not
+looked at; both commands run it; specs in `runnerScript.test.ts` and in the suites of both commands — a real `python3` on LRU Cache as captured and on a design problem of two examples —; README ("Run Examples", its Troubleshooting rows)
+and the CHANGELOG say so; `npm run check` and `npm run test:ext` exit 0.
+**Notes (2026-12-01, lane features):** built in the session that split P2-88, and not reviewed: the one commit on `wip/P2-88b`, above P2-88a's. It holds this slice whole — `runnerScript.ts` and its spec, both suites, `runExamples.ts`,
+README and the CHANGELOG — and, in the three files P2-88a touched, the deltas made on top of P2-88a as committed, its review fixes included. To take it up: `git restore --source=wip/P2-88b -- src README.md CHANGELOG.md`
+(`BACKLOG.md` is not in it), then the gate and a review, as for any item. What it decides, for its review to confirm: the refusal `design` goes (a design problem LeetCode describes otherwise is refused by the reasons any problem has, and
+`metaData`'s message says "or of the class of a design problem"); the script of a plain problem does not change by a character — its loop moved into a constant of its own, the design one beside it —; a failed call ends its example, and
+the calls after it are not made. [executed on the whole of P2-88, before the split] `npm run check` 1685/1685; `npm run test:ext` 221 passing on 1.148.0: a real `python3` on LRU Cache as the crawler read the capture (`PASS example 1`,
+`1/1 examples passed`; `FAIL example 1, call 4 (get): got 0, expected 1`, the calls after it not made; `raised KeyError: 1`; `has no class LRUCache`) and on Min Stack of two examples (`PASS example 1`, `PASS example 2`). Not known
+until a capture: how LeetCode sends the test cases of a design problem of two examples (pairs in a row is as remembered), and whether its runners call a method's arguments by position. Passed over for P2-88, as needing a human:
+P2-111, P2-87.
 
 ### [ ] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
 **Why:** [executed 2026-11-30, VS Code 1.148.0] With every hint of three revealed in the list of `showHints` and "the" typed, VS Code listed the three rows that contain it

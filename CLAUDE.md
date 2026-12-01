@@ -135,7 +135,10 @@ src/text/literal.ts      Literal: a value as LeetCode writes it in an example �
                         writes it (pure; P1-11a; nothing uses it yet — the script of "LeetCode: Run Examples" is written from it, P1-11c, P1-11d)
 src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves with, read into one record per example — the method, each argument as a
                         Python expression by its type in `metaData` (`list_node([…])`, `tree_node([…])` for a node), what it returns, the expected
-                        output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript)
+                        output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript);
+                        designCases(source): a design problem's examples as their calls in order, the first the class's, which makes the instance — read from
+                        `metaData` as captured (`classname`, `constructor.params`, `methods`) and from the test cases in pairs —, or a refusal (pure;
+                        P2-88a: nothing runs them until P2-88b); designOutputs(text): the lists under lines `Output`
 src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the runner — imports the file as `leetcode_solution`, the node helpers,
                         LeetCode's prelude of names (P2-99), PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d)
 src/runExamples.ts      runExamples(crawler, deps): the "Run Examples" command — the active saved Python file, the problem of its `URL:` line

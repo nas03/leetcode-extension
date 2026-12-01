@@ -1,7 +1,8 @@
 // Each example of a problem as the runner of "LeetCode: Run Examples" takes it (BACKLOG P1-11c): the method's name, the arguments of each example as Python
 // expressions in the order of `metaData`, what the method returns, and the expected output as Python writes it. Read from what the crawler's `fetchExamples`
 // resolves with (BACKLOG P1-11b): the test cases give the arguments, `metaData` their types, the `Output:` lines of the description what comes back. The script
-// of the runner is written from it (BACKLOG P1-11d). Pure: no I/O, no `vscode` import.
+// of the runner is written from it (BACKLOG P1-11d). A design problem, whose examples make a class and call its methods, is read call by call (`designCases`, BACKLOG P2-88a).
+// Pure: no I/O, no `vscode` import.
 import { Literal, parseLiteral, pythonLiteral } from './literal';
 
 /** What `fetchExamples` resolves with, as far as this module reads it. */
@@ -28,6 +29,16 @@ export interface ExampleCase {
   readonly expected: string;
 }
 
+/**
+ * One call of an example of a design problem (BACKLOG P2-88), a class LeetCode's calls make and call: the method called — of an example's first call the class, which makes the
+ * instance —, and what the script compares: nothing for a call whose return is compared with nothing, the class's and a method LeetCode says returns nothing (`void`), whose
+ * `expected` is `None`.
+ */
+export interface DesignCall extends ExampleCase {
+  readonly method: string;
+  readonly returns: Returned | undefined;
+}
+
 /** Why the examples of a problem cannot be run, by a reason of its own; `detail` names what was refused, where one thing was. */
 export type Refusal =
   | 'metaData' // no JSON object with a `name`, its `params` (each a `name` and a `type`) and a `return` type
@@ -42,6 +53,14 @@ export type Refusal =
 export type ExampleCases =
   | { readonly kind: 'cases'; readonly method: string; readonly returns: Returned; readonly examples: readonly ExampleCase[] }
   | { readonly kind: 'refused'; readonly reason: Refusal; readonly detail?: string };
+
+/**
+ * The examples of a design problem as the runner takes them (BACKLOG P2-88a) — the class its calls make, and per example its calls in order, the first making the instance —, or the
+ * reason they cannot be run, by the reasons of any problem's.
+ */
+export type DesignCases =
+  | { readonly kind: 'design'; readonly className: string; readonly examples: readonly (readonly DesignCall[])[] }
+  | Extract<ExampleCases, { readonly kind: 'refused' }>;
 
 /** The type of a parameter as the runner writes its value: a value as it is, a node by the helper that builds it, or a list of either. */
 type ParameterType =
@@ -130,44 +149,150 @@ export function exampleOutputs(text: string): string[] {
   return text.split('\n').map(line => line.trim()).filter(line => OUTPUT.test(line)).map(line => line.replace(OUTPUT, '').trim());
 }
 
+/**
+ * The output of each example of a design problem's description (P2-88): it states no `Output:` line — what each call returned stands on the line under a line `Output` alone
+ * (`live-examples-lru-cache.json`) —, in the order of the text, an empty string where no line follows.
+ */
+export function designOutputs(text: string): string[] {
+  const lines = text.split('\n').map(line => line.trim());
+  return lines.flatMap((line, index) => /^output$/i.test(line) ? [lines[index + 1] ?? ''] : []);
+}
+
 /** A parameter of `metaData` as read: its name and its type as written. */
 interface Parameter {
   name: string;
   type: string;
 }
 
-/** What `metaData` says of the method, or `'design'`, or `undefined` when it is not a JSON object with a name, its parameters and a return type. */
-function readMetaData(text: string): { name: string; params: Parameter[]; returns: string } | 'design' | undefined {
-  let value: unknown;
+/** A method of `metaData` as read: its name, its parameters and the type of its return. */
+interface Method {
+  name: string;
+  params: Parameter[];
+  returns: string;
+}
+
+/** What `metaData` says of a design problem: the class LeetCode's calls make, what its constructor takes, and its methods. */
+interface DesignMeta {
+  className: string;
+  constructor: Parameter[];
+  methods: Method[];
+}
+
+/** What a call names — of a plain problem the method; of a design problem the class, whose call makes the instance, or one of its methods —, as its arguments are built and its return compared. */
+interface Callee {
+  readonly name: string;
+  readonly params: readonly Parameter[];
+  readonly types: readonly ParameterType[];
+  /** `undefined` for a call whose return is compared with nothing */
+  readonly returned: ParameterType | undefined;
+}
+
+/** A type of a parameter or of the return that is not known, as `metaData` wrote it. */
+interface UnknownType {
+  readonly unknown: string;
+}
+
+/** The object `metaData` is the text of, or `undefined` when it is no JSON object. */
+function metaDataObject(text: string): Record<string, unknown> | undefined {
   try {
-    value = JSON.parse(text);
+    const value: unknown = JSON.parse(text);
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
   } catch {
     return undefined;
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+}
+
+/**
+ * The fields of an object by their names in lower case — LeetCode writes `classname`, the backlog `className` —, on no prototype: an absent field reads as `undefined`, not as `Object`'s own
+ * (`constructor`). None of a value that is no object.
+ */
+const lowered = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null ? Object.setPrototypeOf(Object.fromEntries(Object.entries(value).map(([key, field]) => [key.toLowerCase(), field])), null) : {};
+
+/**
+ * A design problem's `metaData`: a class LeetCode's calls make (`classname`) — spelled `className` and `systemDesign` in the backlog, `classname` and `systemdesign` in LeetCode's answer
+ * (`live-examples-lru-cache.json`): either is one.
+ */
+function isDesign(fields: Record<string, unknown>): boolean {
+  const { classname, systemdesign } = lowered(fields);
+  return classname !== undefined || systemdesign === true;
+}
+
+/** The parameters of a method of `metaData`, or `undefined` unless each is an object with a name Python takes and a type, no name twice. */
+function readParams(value: unknown): Parameter[] | undefined {
+  if (!Array.isArray(value)) {
     return undefined;
   }
-  const fields = value as Record<string, unknown>;
-  // Spelled `className` and `systemDesign` in the backlog, `classname` and `systemdesign` in LeetCode's answer (`live-examples-lru-cache.json`): either is one
-  if (Object.keys(fields).some(key => key.toLowerCase() === 'classname' || (key.toLowerCase() === 'systemdesign' && fields[key] === true))) {
+  const read = value.map((param: unknown) => (typeof param === 'object' && param !== null ? param as Record<string, unknown> : {}));
+  const names = read.map(param => param.name);
+  return read.every(param => isName(param.name) && typeof param.type === 'string') && new Set(names).size === names.length ? read as unknown as Parameter[] : undefined;
+}
+
+/** What an object of `metaData` says of a method — of a plain problem the root, of a design problem one of its `methods` —, or `undefined` unless it has a name Python takes, its parameters and a return type. */
+function readMethod(object: unknown): Method | undefined {
+  if (typeof object !== 'object' || object === null) {
+    return undefined;
+  }
+  const { name, params, return: returned } = object as Record<string, unknown>;
+  const type = typeof returned === 'object' && returned !== null ? (returned as Record<string, unknown>).type : undefined;
+  const read = readParams(params);
+  return isName(name) && read !== undefined && typeof type === 'string' ? { name, params: read, returns: type } : undefined;
+}
+
+/** What `metaData` says of the method, `'design'` for a design problem's (P2-88), or `undefined` when it is no JSON object with a name, its parameters — at least one — and a return type. */
+function readMetaData(text: string): Method | 'design' | undefined {
+  const fields = metaDataObject(text);
+  if (fields === undefined) {
+    return undefined;
+  }
+  if (isDesign(fields)) {
     return 'design';
   }
-  const { name, params, return: returned } = fields;
-  const returns = typeof returned === 'object' && returned !== null ? (returned as Record<string, unknown>).type : undefined;
-  if (!isName(name) || !Array.isArray(params) || params.length === 0 || typeof returns !== 'string') {
+  const method = readMethod(fields);
+  return method === undefined || method.params.length === 0 ? undefined : method;
+}
+
+/**
+ * What `metaData` says of a design problem, or `undefined` when it is not one the runner reads: a class Python takes by name; the parameters of its constructor, as a method's are read; its
+ * methods, each as a plain problem's method — no two named alike, nor as the class: a call finds what it names by it.
+ */
+function readDesign(text: string): DesignMeta | undefined {
+  const parsed = metaDataObject(text);
+  if (parsed === undefined) {
     return undefined;
   }
-  const read = params.map((param: unknown) => (typeof param === 'object' && param !== null ? param as Record<string, unknown> : {}));
-  const names = read.map(param => param.name);
-  if (!read.every(param => isName(param.name) && typeof param.type === 'string') || new Set(names).size !== names.length) {
+  const fields = lowered(parsed);
+  const built = readParams(lowered(fields.constructor).params);
+  const read = Array.isArray(fields.methods) ? fields.methods.map((method: unknown) => readMethod(method)) : undefined;
+  if (built === undefined || read === undefined || !read.every((method): method is Method => method !== undefined) || new Set([fields.classname, ...read.map(method => method.name)]).size !== read.length + 1) {
     return undefined;
   }
-  return { name, params: read as unknown as Parameter[], returns };
+  return isName(fields.classname) ? { className: fields.classname, constructor: built, methods: read } : undefined;
+}
+
+/**
+ * What a call of `name` takes and returns as the runner knows the types of, or the type not known: of a parameter, or of the return — a list of nodes among those, which no helper
+ * turns back. Without `returns`: a call whose return is compared with nothing.
+ */
+function signature(name: string, params: readonly Parameter[], returns: string): Callee & { readonly returned: ParameterType } | UnknownType;
+function signature(name: string, params: readonly Parameter[], returns: string | undefined): Callee | UnknownType;
+function signature(name: string, params: readonly Parameter[], returns: string | undefined): Callee | UnknownType {
+  const types = params.map(param => parameterType(param.type));
+  const unknown = params.find((_param, index) => types[index] === undefined);
+  if (unknown !== undefined) {
+    return { unknown: unknown.type };
+  }
+  const callee = { name, params, types: types as ParameterType[] };
+  if (returns === undefined) {
+    return { ...callee, returned: undefined };
+  }
+  const returned = parameterType(returns);
+  return returned === undefined || returned.kind === 'list' ? { unknown: returns } : { ...callee, returned };
 }
 
 /**
  * Each example of `source` as the runner takes it, in order, or the reason it cannot be run — the first that holds of: a `metaData` that is a design problem's;
- * one that is no JSON object with a `name`, its `params` and a `return` type; a type of a parameter or of the return that is not known (`parameterType`; a
+ * one that is no JSON object with a `name`, its `params` and a `return` type; a type of a parameter or of the return that is not known (`signature`; a
  * return that is a list of nodes, or `void`, among them); no test case; a count of test cases that is not a multiple of the parameters; an argument that is
  * no literal; one that is not of its type; not one output per example; an output that is no literal, or not of the return type. Each line of the test cases is one argument — the
  * arguments of an example one after another, in the order of the parameters —, a blank line none.
@@ -180,15 +305,11 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
   if (meta === undefined) {
     return { kind: 'refused', reason: 'metaData' };
   }
-  const types = meta.params.map(param => parameterType(param.type));
-  const unknown = meta.params.find((_param, index) => types[index] === undefined);
-  if (unknown !== undefined) {
-    return { kind: 'refused', reason: 'type', detail: unknown.type };
+  const typed = signature(meta.name, meta.params, meta.returns);
+  if ('unknown' in typed) {
+    return { kind: 'refused', reason: 'type', detail: typed.unknown };
   }
-  const returnType = parameterType(meta.returns);
-  if (returnType === undefined || returnType.kind === 'list') {
-    return { kind: 'refused', reason: 'type', detail: meta.returns };
-  }
+  const { types, returned: returnType } = typed;
   const lines = source.testcases.flatMap(testcase => testcase.split('\n')).filter(line => line.trim() !== '');
   if (lines.length === 0) {
     return { kind: 'refused', reason: 'none' };
@@ -204,7 +325,7 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
       if (literal === undefined) {
         return { kind: 'refused', reason: 'literal', detail: lines[at + index] };
       }
-      const written = expression(types[index] as ParameterType, literal);
+      const written = expression(types[index], literal);
       if (written === undefined) {
         return { kind: 'refused', reason: 'mismatch', detail: `${param.name} = ${lines[at + index]}` };
       }
@@ -230,4 +351,93 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
   }
   const returns: Returned = returnType.kind === 'node' ? returnType.helper : 'value';
   return { kind: 'cases', method: meta.name, returns, examples: examples.map((args, index) => ({ arguments: args, expected: expected[index] })) };
+}
+
+/**
+ * Each example of a design problem — one whose `metaData` `readMetaData` knows for a design problem's — as the runner takes it: its calls in order, the first making the instance. Or the
+ * reason it cannot be run; the first that holds of: a `metaData` that names no class Python takes, that has no `constructor` or no list of `methods`, or that names two of its calls alike
+ * (`readDesign`); a type of a parameter or of a return, of the constructor or of any method, that is not known (`signature`; `void` is one that returns nothing); no test case; a line alone;
+ * test cases that are no literal, or no list of the calls and one of as many argument lists; no output for an example, or one too many (`designOutputs`); an output that is no literal, or
+ * not one per call; a call that names another class than `metaData` or a method it does not list; one with not a value per parameter; an argument not of its type; an output stated where
+ * nothing is returned, or not of the method's return type. Each example is two lines of the test cases, a list of the calls and one of their arguments, as captured
+ * (`live-examples-lru-cache.json`).
+ */
+export function designCases(source: ExamplesSource): DesignCases {
+  const meta = readDesign(source.metaData);
+  if (meta === undefined) {
+    return { kind: 'refused', reason: 'metaData' };
+  }
+  // The class first, as the call that makes the instance: what the constructor takes, and a return nothing is compared with — so the return of a method LeetCode says returns nothing (`void`)
+  const callees: Callee[] = [];
+  for (const [name, params, returns] of [[meta.className, meta.constructor, undefined], ...meta.methods.map(method => [method.name, method.params, method.returns])] as [string, Parameter[], string | undefined][]) {
+    const typed = signature(name, params, returns === 'void' ? undefined : returns);
+    if ('unknown' in typed) {
+      return { kind: 'refused', reason: 'type', detail: typed.unknown };
+    }
+    callees.push(typed);
+  }
+  const lines = source.testcases.flatMap(testcase => testcase.split('\n')).filter(line => line.trim() !== '');
+  if (lines.length === 0) {
+    return { kind: 'refused', reason: 'none' };
+  }
+  if (lines.length % 2 !== 0) {
+    return { kind: 'refused', reason: 'count' };
+  }
+  const outputs = designOutputs(source.description);
+  const examples: DesignCall[][] = [];
+  for (let at = 0; at < lines.length; at += 2) {
+    // Each example: a line of the calls, then one of their arguments, as many
+    const calls = parseLiteral(lines[at]);
+    const args = parseLiteral(lines[at + 1]);
+    if (calls === undefined || args === undefined) {
+      return { kind: 'refused', reason: 'literal', detail: calls === undefined ? lines[at] : lines[at + 1] };
+    }
+    if (calls.kind !== 'list' || args.kind !== 'list' || calls.items.length !== args.items.length) {
+      return { kind: 'refused', reason: 'count' };
+    }
+    const stated = outputs[at / 2];
+    const output = stated === undefined ? undefined : parseLiteral(unquoted(stated));
+    if (stated !== undefined && output === undefined) {
+      return { kind: 'refused', reason: 'literal', detail: stated };
+    }
+    if (output?.kind !== 'list' || output.items.length !== calls.items.length) {
+      return { kind: 'refused', reason: 'outputs' };
+    }
+    const example: DesignCall[] = [];
+    for (const [index, call] of calls.items.entries()) {
+      // Call 1 names the class and makes the instance; each next one a method of `metaData`
+      const callee = index === 0 ? callees[0] : callees.find(callee => call.kind === 'string' && callee.name === call.value);
+      const values = args.items[index];
+      if (call.kind !== 'string' || callee === undefined || callee.name !== call.value || values.kind !== 'list') {
+        return { kind: 'refused', reason: 'mismatch', detail: `call ${index + 1}: ${pythonLiteral(call)}` };
+      }
+      if (values.items.length !== callee.params.length) {
+        return { kind: 'refused', reason: 'count' };
+      }
+      const built: { name: string; expression: string }[] = [];
+      for (const [position, param] of callee.params.entries()) {
+        const written = expression(callee.types[position], values.items[position]);
+        if (written === undefined) {
+          return { kind: 'refused', reason: 'mismatch', detail: `call ${index + 1} (${callee.name}): ${param.name} = ${pythonLiteral(values.items[position])}` };
+        }
+        built.push({ name: param.name, expression: written });
+      }
+      // What the call of the class brings back, and what a method LeetCode says returns nothing, is compared with nothing: the output stated is `null`
+      const expected = output.items[index];
+      if (callee.returned === undefined ? expected.kind !== 'null' : expression(callee.returned, expected) === undefined) {
+        return { kind: 'refused', reason: 'mismatch', detail: `call ${index + 1} (${callee.name}): ${pythonLiteral(expected)}` };
+      }
+      example.push({
+        method: callee.name,
+        arguments: built,
+        returns: callee.returned?.kind === 'node' ? callee.returned.helper : callee.returned === undefined ? undefined : 'value',
+        expected: callee.returned === undefined ? 'None' : pythonLiteral(expected),
+      });
+    }
+    examples.push(example);
+  }
+  if (outputs.length !== examples.length) {
+    return { kind: 'refused', reason: 'outputs' };
+  }
+  return { kind: 'design', className: meta.className, examples };
 }

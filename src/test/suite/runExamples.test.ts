@@ -152,9 +152,13 @@ suite('runExamples (P1-11e)', () => {
     assert.strictEqual(await runExamples(fakeCrawler(design, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
     const typed = { ...twoSumExamples, metaData: twoSumExamples.metaData.replace('"integer"', '"Node"') };
     assert.strictEqual(await runExamples(fakeCrawler(typed, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
+    // A method that returns nothing changes its argument in place: not run, and the message names `void`, as README says (P2-96)
+    const inPlace = JSON.stringify({ name: 'twoSum', params: [{ name: 'nums', type: 'integer[]' }, { name: 'target', type: 'integer' }], return: { type: 'void' } });
+    assert.strictEqual(await runExamples(fakeCrawler({ ...twoSumExamples, metaData: inPlace }, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
     assert.deepStrictEqual(messages, [
       'The examples of "two-sum" cannot be run: it is a design problem, whose examples call a class of their own, not Solution.',
       'The examples of "two-sum" cannot be run: it takes or returns a type the extension cannot build (Node).',
+      'The examples of "two-sum" cannot be run: it takes or returns a type the extension cannot build (void).',
     ]);
     assert.deepStrictEqual(started, []);
   });
