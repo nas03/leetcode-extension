@@ -5013,7 +5013,18 @@ semantics, not run; whether a `python -m venv` leaves anything to compile on a f
 **Done when:** a human says whether README's sentence is to cover an interpreter's own start-up. If so: both starts set the variable, each with a
 spec, and README says so. If not: this closes with that sentence, and README's says "the runner", as it does since INFRA-72.
 
-### [ ] INFRA-110 · A second distinct first key in a state of CONTEXTS or VIEWS is pressed where the probe did not get to `S`
+### [ ] INFRA-76 · A state's check lines print after all its first keys were pressed: when a later key's read throws, those of the keys before it are lost `S`
+**Why:** The review of INFRA-110. `reachAndPress` presses every distinct first key of a state before the loop that judges them runs;
+up to INFRA-110 each chord's check printed right after the key it read. A `resolve` that throws (`unresolvedKeyError`: a log VS Code
+changed, or a key that did not reach its keybinding service) ends the run with that error, and the lines of the keys before it —
+those of that state, in a run that got that far — are no longer printed. Diagnostics alone, and with two first keys alone: the
+manifest has one, whose check lines printed after its key before too. Read from the code, not run.
+**Done when:** each key's check lines print once its key was read — `reachAndPress` takes what judges a key and calls it per key —;
+a spec holds that a `press` which throws on the second key has printed the first key's check first; `npm run check` is green and
+a run with two first keys on both versions ends as INFRA-110's did: `all checks passed`.
+**Notes:** the file is the infra lane's. Until listed in `scripts/lanes.conf` the lane cannot take it.
+
+### [x] INFRA-110 · A second distinct first key in a state of CONTEXTS or VIEWS is pressed where the probe did not get to `S`
 **Why:** Found in INFRA-24 [executed 2026-12-01, macOS, 1.148.0 and 1.74.0, a throwaway manifest with a chord on `alt+cmd+u` beside the
 `alt+cmd+j` ones]. Without the extension `context.reach` runs once per distinct first key and `context.undo` once per state: "a Python file
 open" reached by `View: Open Next Editor` twice leaves `probe.py` and goes back, and the Explorer's list, cleared by Escape after the first key,
@@ -5023,6 +5034,55 @@ that throwaway chord (`when: "false"`, 1.148.0, during INFRA-31) it left `probe.
 of CONTEXTS probe.txt is not the active tab", before the chords were pressed.
 **Done when:** every distinct first key is pressed in the state reached anew — undone after each key, or reached in a way that holds twice —;
 a run with two first keys passes in all states on both versions; a spec holds the order of reach, key and undo without a VS Code.
+**Done (this commit, 2026-12-02; measured 2026-12-01 unless a line says otherwise):** `reachAndPress(app, context, keys, press)` in
+`scripts/test/keybinding.test.js` — for each distinct first key the state is reached, the key pressed through `press`, and the state
+undone after it where it has an `undo` — is what both passes go through now: without the extension in CONTEXTS and in VIEWS, with it in
+CONTEXTS; the undo each loop ran once per state is gone. For the Explorer the other way of the Done when: its `reach` presses `down`
+after "File: Focus on Files Explorer", and `KEYS` gains `down`. CLAUDE.md's row (two clauses, and its "about 55 s" now "about a minute"
+with this session's 62 s) and a Development bullet of CHANGELOG. No change to what the extension does.
+**Reproduced first** [executed 2026-12-01, macOS arm64; the script as it was, a tenth chord in `package.json` for the run alone —
+`alt+cmd+u cmd+e` for Run Examples, `when: "!terminalFocus"`, undone by `git restore -- package.json`]: on 1.148.0 without the
+extension `alt+cmd+u` failed in two states, "a Python file open" ("the probe did not get there": the page did not see probe.py
+active — "View: Open Next Editor" had gone back to probe.txt) and the Explorer ("Escape is bound to nothing"); with it the
+Python-file check failed and the run ended on "after the states of CONTEXTS probe.txt is not the active tab", before any chord was
+pressed. As the Why says. Not run on the floor before the change.
+**Measured** [the same day, both versions, a throwaway in the script]: after the first key's Escape ran `list.clear` the Explorer's
+list kept the focus and no row of it was focused; "File: Focus on Files Explorer" again gave none the focus, nor the focus given to
+an editor first; with `down` pressed after the command the first row (probe.py) had the focus and Escape ran `list.clear` again.
+What `down` does where the command had focused a row itself — the active file's, on the first reach — was read after the review
+[executed 2026-12-02, macOS arm64, both versions, a throwaway in the script]: that row keeps the focus, the active tab stays
+probe.txt and no tab changes, so no file is previewed; on the second reach the first row has the focus. The palette lists
+"File: Reveal Active File in Explorer View" for that text on both: not used.
+**After the change** [executed 2026-12-01, macOS arm64, the tenth chord in the manifest; the floor through a throwaway
+`version: '1.74.0'`; both throwaways gone after (`git diff --stat`, no `THROWAWAY` in the diff)]: `all checks passed; 3 chord(s)
+not pressed to the end` on 1.148.0 (82 s) and on 1.74.0 (84 s): `alt+cmd+u` in every state of both passes, in probe.py and in a
+list with a focused row. As committed — one first key — on 1.148.0: `all checks passed; 2 chord(s) not pressed to the end`, three
+runs (62 s, 62 s, 61 s); with the `down` dropped for one run of its own, 61 s and every check green too: the 54 s in CLAUDE.md's
+row is INFRA-51's session's, not this change's. The floor was not run with the committed manifest: its first reach is the two-key
+run's first.
+**Spec:** `reachAndPress: …` in `src/test/unit/keybindingProbe.test.ts` — the script's own Python-file state: reached, pressed,
+undone, for each of two keys; its suggest-widget state reached again for each, nothing undone; no key, nothing reached nor undone;
+and, read from the script's text, the helper called twice and nowhere else a state reached for a key or undone
+(`= await reachAndPress(app, context, firstKeys(chords),` twice, `context.reach(app)` once, `.undo(app)` once) — a loop of main
+cannot run without a VS Code, and one written in other words gets past. The VIEWS spec holds the Explorer's `down` after its command
+and before the Output panel's. Red before the change, both. Five mutants after, each red on the one spec meant for it — the undo once
+after the loop, the reach once before it, the `down` dropped, an undo put back into a loop of main, a loop of main that reaches and
+presses without the helper — and each reverted (the work staged first: an empty unstaged diff).
+**Review (loop-reviewer): APPROVE; no must-fix; its one should-fix, taken:** the bracket over the reproduction named both
+versions for two claims, of which one — the undo leaving probe.py the active tab — was read on 1.148.0 alone, with the extension;
+each clause names its run now. Of four follow-ups two were taken: the text pin held the helper's order but not that main's two
+loops call it (a third count, and the fifth mutant), and what `down` does on the first reach was "not read" and is read above.
+One is INFRA-76. One was the row's "about 54 s", answered by the run with the key dropped and written into the row.
+**Gate:** `npm run check` exit 0 (41 files, 1952 tests — one more than the baseline's 1951); `npm run test:ext` exit 0 on
+1.148.0 (262 passing, 4 pending before the review; 263 passing, 3 pending on the final tree; the run in the folder: 1 passing);
+`npx vsce ls` lists the five root files and `out/extension.js`. The probe as committed on 1.148.0, four runs: `all checks
+passed; 2 chord(s) not pressed to the end` (62 s, 62 s, 61 s, 61 s — the last on the final tree). The floor suite was not run:
+no file of the suite or of the extension changed.
+Size: 209 raw lines — `scripts/test/keybinding.test.js` 75, `src/test/unit/keybindingProbe.test.ts` 63, BACKLOG.md 62, CHANGELOG.md 7, CLAUDE.md 2.
+**Follow-ups:** INFRA-76, filed in this inbox above — an orphan until listed; the next free INFRA id is 77 (76 on none of the
+sixteen other refs). **For the human:** CI's probe step is the first run of this on Linux, and `down` was measured on macOS
+alone: read it. A Linux build where it gives no row the focus fails the Explorer's checks as "the probe did not get there" —
+never a pass. **Next for the lane by file order among its items:** INFRA-71, then INFRA-70, INFRA-68.
 
 ### [x] INFRA-72 · Run Examples leaves a `__pycache__` folder beside the solution where Python writes bytecode — README says nothing is written into the project —, and two specs of the suite are red in one session on this machine `S`
 **Why:** Found in the iteration that resumed INFRA-41, which kept out of it: one item per iteration. [executed 2026-12-01, macOS arm64, VS Code

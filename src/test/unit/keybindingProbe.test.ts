@@ -114,6 +114,14 @@ interface Probe {
   TERMINAL: ProbeState;
   /** The chords' first keys, each distinct key once, as the probe presses them. */
   firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
+  /** Presses the chords' distinct first `keys` in the state `context` — each through `press` —, each in the state reached for it alone
+   * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. */
+  reachAndPress<R extends { label: string }>(
+    app: unknown,
+    context: ProbeState,
+    keys: string[][],
+    press: (key: string[]) => Promise<R>,
+  ): Promise<Map<string, R>>;
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
     context: { leftThrough?: string; atIs?: string },
@@ -454,6 +462,52 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.startedIn(python, { ...key, leftBy: null, at: false }).ok).toBe(false);
   });
 
+  it('reachAndPress: each distinct first key is pressed in a state reached for it alone and, where the state has an undo, undone after it — reached once for every key, it is not there for the second (INFRA-110)', async () => {
+    const [suggest, , , python] = probe.CONTEXTS;
+    const keys = [['alt', 'cmd', 'j'], ['alt', 'cmd', 'u']];
+    // [executed 2026-12-01, macOS, a manifest with a chord on alt+cmd+u] With one reach for every key and one undo for the state,
+    // "View: Open Next Editor" went back from probe.py to probe.txt on the second reach — the key was pressed in the probe's own file
+    // [1.148.0 in both passes; 1.74.0 without the extension, INFRA-24] —, and the undo left probe.py the active tab for the states
+    // after [1.148.0 with the extension: INFRA-27's error]. A file is left by a command: reach, key, undo, for each.
+    const calls: string[] = [];
+    const app = { runCommand: vi.fn(async (title: string) => { calls.push(title); }) };
+    const press = async (key: string[]) => {
+      const label = key.join('+');
+      calls.push(`key ${label}`);
+      return { label };
+    };
+    const firsts = await probe.reachAndPress(app, python, keys, press);
+    expect(calls).toEqual([
+      'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor',
+      'View: Open Next Editor', 'key alt+cmd+u', 'View: Open Previous Editor',
+    ]);
+    expect([...firsts]).toEqual([['alt+cmd+j', { label: 'alt+cmd+j' }], ['alt+cmd+u', { label: 'alt+cmd+u' }]]);
+    // A state the key's own Escape leaves is reached again for the next key, and nothing is undone: reached once for both, the second was
+    // pressed in an editor whose widget the first key's Escape had closed.
+    calls.length = 0;
+    const editor = {
+      focus: vi.fn(async () => { calls.push('focus'); }),
+      text: vi.fn(async (text: string) => { calls.push(`text ${text}`); }),
+      press: vi.fn(async (key: string[]) => { calls.push(`press ${key.join('+')}`); }),
+    };
+    await probe.reachAndPress(editor, suggest, keys, press);
+    expect(calls).toEqual([
+      'focus', 'text probesnip', 'press ctrl+space', 'key alt+cmd+j',
+      'focus', 'text probesnip', 'press ctrl+space', 'key alt+cmd+u',
+    ]);
+    // With no key to press, the state is neither reached nor undone.
+    calls.length = 0;
+    expect((await probe.reachAndPress(app, python, [], press)).size).toBe(0);
+    expect(calls).toEqual([]);
+    // Both passes of the probe go through it. Read from its text — the loops of main start a VS Code —: the helper called twice, and
+    // nowhere else a state reached for a key or undone. A loop written in other words than these gets past, and the probe with the
+    // manifest's one first key cannot tell: only a run with two shows it.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/= await reachAndPress\(app, context, firstKeys\(chords\),/g)).toHaveLength(2);
+    expect(text.match(/context\.reach\(app\)/g)).toHaveLength(1);
+    expect(text.match(/\.undo\(app\)/g)).toHaveLength(1);
+  });
+
   it('statusBarSaid: a chord the status bar did not show is said as such, with what may have done it and neither as the cause — never "and the status bar says so" (INFRA-31)', () => {
     expect(probe.statusBarSaid({ chord: true, chordMessage: true })).toBe(', and the status bar says so');
     // [executed 2026-11-30, macOS, 1.148.0, INFRA-4's throwaway] An ArrowRight between the keys ended the chord: the log saw it start, the
@@ -512,10 +566,17 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     }
     // Each place is reached by the command that gives it the focus: the titles VS Code's palette lists first for them
     // [executed 2026-12-01, macOS, VS Code 1.74.0 and 1.148.0].
-    const app = { runCommand: vi.fn(async (_title: string) => {}), inPage: vi.fn() };
+    const app = { runCommand: vi.fn(async (_title: string) => {}), inPage: vi.fn(), press: vi.fn(async () => {}) };
     await explorer.reach(app);
     await output.reach(app);
     expect(app.runCommand.mock.calls.map(([title]) => title)).toEqual(['File: Focus on Files Explorer', 'Output: Focus on Output View']);
+    // In the Explorer the command alone leaves no row focused once the first key's Escape has cleared the list (list.clear) — the list
+    // keeps the focus, and the command, run again, gives no row the focus [executed 2026-12-01, macOS, both versions] —, so Escape
+    // was bound to nothing after the second key. A key of VS Code's own after the command gives a row the focus: from none, `down`
+    // focused the first row, and Escape ran list.clear again.
+    expect(app.press.mock.calls).toEqual([[['down']]]);
+    expect(app.press.mock.invocationCallOrder[0]).toBeGreaterThan(app.runCommand.mock.invocationCallOrder[0]);
+    expect(app.press.mock.invocationCallOrder[0]).toBeLessThan(app.runCommand.mock.invocationCallOrder[1]);
     // The terminal opens in a moment of its own. Its reach runs the command first, then asks the page for xterm's element of keys
     // until it is there, and answers only then.
     let there = false;

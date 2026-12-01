@@ -76,8 +76,9 @@ const { downloadAndUnzipVSCode } = require('@vscode/test-electron');
 const REPO = path.join(__dirname, '..', '..');
 const MAC = process.platform === 'darwin';
 const MODIFIERS = { alt: 1, ctrl: 2, cmd: 4, shift: 8 }; // DevTools protocol modifier bits
-// key name → [key, code, virtual key code]. `space` is pressed with ctrl only: VS Code's own Trigger Suggest.
-const KEYS = { escape: ['Escape', 'Escape', 27], f1: ['F1', 'F1', 112], enter: ['Enter', 'Enter', 13], space: [' ', 'Space', 32] };
+// key name → [key, code, virtual key code]. `space` is pressed with ctrl only: VS Code's own Trigger Suggest; `down` in the file tree of
+// the Explorer, which gives a row the focus (VIEWS).
+const KEYS = { escape: ['Escape', 'Escape', 27], f1: ['F1', 'F1', 112], enter: ['Enter', 'Enter', 13], space: [' ', 'Space', 32], down: ['ArrowDown', 'ArrowDown', 40] };
 for (let code = 65; code < 91; code++) {
   KEYS[String.fromCharCode(code + 32)] = [String.fromCharCode(code + 32), `Key${String.fromCharCode(code)}`, code];
 }
@@ -395,10 +396,10 @@ const SNIPPET = { prefix: 'probesnip', body: ['alpha ${1:second} beta $2 gamma']
 /**
  * States of an editor in which VS Code binds keys it binds nowhere else: a default binding's `when` clause is at its
  * narrowest there. Without the extension each chord's first key is pressed in each and must be bound to nothing.
- * `reach(app)` brings the state about and `undo(app)` leaves it for the states after; `focus` is the expression run before
- * the key, as in `resolve`. The state is seen by `leftThrough`, the context key in the `when` clause of the binding Escape
- * resolves to right after the key — one that leaves the state —, by `at`, an expression of the page that is true there, read
- * right after the key, with `atIs`, that in words, or by both.
+ * `reach(app)` brings the state about, once for every distinct first key, and `undo(app)` leaves it after each key (`reachAndPress`);
+ * `focus` is the expression run before the key, as in `resolve`. The state is seen by `leftThrough`, the context key in the `when` clause
+ * of the binding Escape resolves to right after the key — one that leaves the state —, by `at`, an expression of the page that is true
+ * there, read right after the key, with `atIs`, that in words, or by both.
  *
  * [executed 2026-11-30, macOS, VS Code 1.74.0 and 1.148.0, without the extension] Escape after a key pressed in each state:
  * `closeFindWidget, when: editorFocus && findWidgetVisible` (1.74.0 adds `&& !isComposing`), `hideSuggestWidget, when:
@@ -459,12 +460,20 @@ const CONTEXTS = [
  * [executed 2026-12-01, macOS, VS Code 1.74.0 and 1.148.0, without the extension] alt+cmd+j: `No keybinding entries` in both.
  * After "File: Focus on Files Explorer" the tree's list has the focus, and Escape runs `list.clear, when: listFocus &&
  * listHasSelectionOrFocus && !inputFocus` (1.148.0 adds `&& !treestickyScrollFocused`); after "Output: Focus on Output View" the
- * Output editor has it, and Escape is bound to nothing there.
+ * Output editor has it, and Escape is bound to nothing there. That clearing leaves the list its focus and no row of it focused, and
+ * "File: Focus on Files Explorer" again gives no row the focus — nor the focus given to an editor first [executed 2026-12-01, macOS,
+ * both versions, a manifest of two first keys] —: for the second key Escape was bound to nothing. So `down` is pressed after the
+ * command: from no row focused it gave the first row the focus, and Escape ran `list.clear` again (INFRA-110). Where the command
+ * had focused a row itself — the active file's, on the first reach — `down` leaves that row the focus, opens no file and changes
+ * none [executed 2026-12-02, macOS, both versions: probe.txt active and no tab changed after each reach].
  */
 const VIEWS = [
   {
     is: 'the file tree of the Explorer focused',
-    reach: (app) => app.runCommand('File: Focus on Files Explorer'),
+    reach: async (app) => {
+      await app.runCommand('File: Focus on Files Explorer');
+      await app.press(['down']); // a row gets the focus: the command alone gives none once Escape has cleared the list
+    },
     focus: FOCUS_EXPLORER,
     leftThrough: 'listFocus',
     at: FOCUS_IS_INSIDE('.explorer-folders-view'),
@@ -508,6 +517,29 @@ const TERMINAL = {
  * [["cmd", "d"]] alone.
  */
 const firstKeys = (chords) => [...new Set(chords.map(({ keys }) => keys[0].join('+')))].map((key) => key.split('+'));
+
+/**
+ * Presses the chords' distinct first `keys` in the state `context`, each through `press` — which gives what VS Code did with it —,
+ * each in the state reached for it alone and, where the state has an `undo`, the state undone after it. Gives what `press` reported
+ * of each key, by its label.
+ *
+ * [executed 2026-12-01, macOS, a manifest with a chord on alt+cmd+u beside those on alt+cmd+j] With one `reach` for every key and
+ * one `undo` for the state, "View: Open Next Editor" went back from probe.py to probe.txt on the second reach — the second key was
+ * pressed in the probe's own file [1.148.0 in both passes; 1.74.0 without the extension, INFRA-24] —, and that `undo` left probe.py
+ * the active tab for the states after [1.148.0 with the extension: INFRA-27's error]. A state that the key's own Escape leaves is
+ * reached again as it was; the Explorer's reach gives a row the focus every time (VIEWS).
+ */
+async function reachAndPress(app, context, keys, press) {
+  const firsts = new Map(); // each key's label → what `press` reported of it
+  for (const key of keys) {
+    await context.reach(app);
+    firsts.set(key.join('+'), await press(key));
+    if (context.undo) {
+      await context.undo(app);
+    }
+  }
+  return firsts;
+}
 
 /** Whether a `when` clause has the context key `key` as itself: not negated with `!`, nor as part of a longer name. */
 const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when ?? '');
@@ -1043,24 +1075,17 @@ async function main() {
     }
     // The same keys where VS Code's default bindings are at their narrowest (CONTEXTS), and with the focus outside every editor
     // where the chords apply too (VIEWS): once per distinct first key in each state, which Escape leaves, so the state is reached
-    // again for the next key. A state the probe did not get to fails its check like a key VS Code binds: read in an editor that
-    // was not in that state, a key is free for the wrong reason.
+    // anew for every key and, where the state has an undo, left after it (`reachAndPress`). A state the probe did not get to fails
+    // its check like a key VS Code binds: read in an editor that was not in that state, a key is free for the wrong reason.
     console.log(`without the extension, in ${CONTEXTS.length} more states of the editor and with the focus in ${VIEWS.length} places outside it:`);
     for (const context of [...CONTEXTS, ...VIEWS]) {
-      const firsts = new Map(); // each distinct first key → what VS Code did with it in this state
+      const firsts = await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }));
       for (const { command, keys } of chords) {
         const label = keys[0].join('+');
-        if (!firsts.has(label)) {
-          await context.reach(app);
-          firsts.set(label, await app.resolve(keys[0], { focus: context.focus, at: context.at }));
-        }
         const first = firsts.get(label);
         const { there, said } = seenIn(context, first);
         const free = first.command === null && !first.chord;
         check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`);
-      }
-      if (context.undo) {
-        await context.undo(app);
       }
     }
     // A terminal is where the chords do not start, so VS Code keeps whatever it binds the key to there: the first key is pressed
@@ -1088,17 +1113,15 @@ async function main() {
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`);
     // The first keys in the states of CONTEXTS (INFRA-27): VS Code binds keys of its own there, and the chords hold no `when` a state
     // makes false — `editorTextFocus` or `!terminalFocus` —, so each first key must start a chord there too. The state is seen as it
-    // is without the extension, by the Escape after the one that ends the chord, and by the page.
+    // is without the extension, by the Escape after the one that ends the chord, and by the page. Each key in the state reached for
+    // it alone (`reachAndPress`): where the state has an undo it is left after each key, and the probe's file is the active tab
+    // again when the states are done.
     console.log(`with the extension, in ${CONTEXTS.length} more states of the editor:`);
     for (const context of CONTEXTS) {
-      for (const key of firstKeys(chords)) {
-        await context.reach(app);
-        const first = await app.resolve(key, { focus: context.focus, at: context.at });
+      const firsts = await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }));
+      for (const first of firsts.values()) {
         const { ok, detail } = startedIn(context, first);
         check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail);
-      }
-      if (context.undo) {
-        await context.undo(app);
       }
     }
     // The prefix typed and the snippet inserted left the probe's file changed: "View: Close All Editors", which the chords with a
@@ -1228,5 +1251,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError };
 }

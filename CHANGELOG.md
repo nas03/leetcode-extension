@@ -398,6 +398,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the chord of `LeetCode: Refresh Problem List` is judged on the message that LeetCode cannot be reached. Still pressed to their
   first key alone: the chords of `LeetCode: Run Examples` and `LeetCode: Debug Examples`. Measured on macOS with VS Code 1.148.0
   and 1.74.0. No change to the extension's behaviour.
+- The keybinding probe (`node scripts/test/keybinding.test.js`) presses each distinct first key in a state reached for it alone, and
+  leaves the state after the key where the state has an undo. It reached each state once for every key and undid it once: with two
+  first keys — which only a manifest for that run had, as the one committed has one — the second was pressed in the probe's own file
+  where "a Python file open" was asked for, and in the Explorer, whose list the first key's Escape had cleared, for the command that
+  focuses it gives no row the focus again. A key of VS Code's own, `down`, is pressed after that command. A unit spec holds the order
+  of reach, key and undo. Measured on macOS with VS Code 1.148.0 and 1.74.0: with two first keys every check passes on both. No
+  change to the extension's behaviour.
 - The keybinding probe (`node scripts/test/keybinding.test.js`) presses each chord's first key in three more places of the window,
   without the extension: with the file tree of the Explorer and with the Output panel focused — where six of the chords apply too, by
   `when: !terminalFocus` —, and in a terminal. In the Explorer and in the panel the key must be bound to nothing, as in the editor
