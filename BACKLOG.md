@@ -4697,7 +4697,7 @@ function of the setting, the document's lines and the cursor. The `top` case is 
 encoding line are read in that branch, and its unit specs are `src/test/unit/insertPosition.test.ts`'s. The seam needs no change. That the docstring
 is still the module's first statement below them is what `docstringUrl` reads already (it skips comment lines to find the docstring).
 
-### [ ] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
+### [!] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
 **Why:** Found while doing P0-7a and in its review, left out of both. (1) A numeric reference from 128 to 159 is a control
 character in Unicode; a browser shows the Windows-1252 character instead (`&#150;` is an en dash, `&#128;` a euro sign).
 `decodeEntities` keeps the control character. (2) Only `&nbsp;` becomes a plain space: `&#160;` and `&#xA0;` become U+00A0, and
@@ -4710,6 +4710,13 @@ U+2028, U+2029) are copied into the docstring. (4) A browser also decodes the le
 contains one of these.
 **Done when:** a human decides per group — follow a browser, turn the character into a plain space or a line break, or leave
 it — and a spec states the decision for each; `npm run check` and `npm run test:ext` exit 0.
+**Blocked:** a human's decision per group, which the Done when asks for and which the loop must not take — unblocked when a
+human has written here, for each of the four groups, one of: follow a browser, a plain space (or a line break), or leave it.
+A proposal to decide on, not a decision: (1) follow a browser — the Windows-1252 character for `&#128;`–`&#159;`; (2) every
+space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespace cleanup, `&zwnj;`, `&zwj;`, `&lrm;` and
+`&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped;
+(4) follow a browser for the legacy names without a semicolon.
+**Attempts:** 0 — nothing for the loop to try; looked at on 2026-12-01 by an integrator's subagent, nothing built.
 
 ### [ ] P2-17 · A comparison with `<` and `>` on one line inside a `<pre>` block loses its middle `S`
 **Why:** Review of P0-7a; predates the loop (the old `<pre>` handler removed the same tags). `codeBlock` in `src/text/html.ts`
