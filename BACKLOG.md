@@ -7216,7 +7216,7 @@ false and an async `pick(text, label)` that waits for its rows; a change to `Pro
 **Done when:** `TypedList` extends `FakeList` (`src/test/suite/fakeList.ts`) and keeps only what differs, its specs passing as they are; or a
 reason it cannot is recorded here; `npm run check` and `npm run test:ext` exit 0.
 
-### [ ] P2-46 · No capture of the problem query's answer with `topicTags` `S`
+### [x] P2-46 · No capture of the problem query's answer with `topicTags` `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `topicTags` is served: every one of twelve `question(titleSlug:)` answers is HTTP 200 with `topicTags` a list of `{ name }` — `live-*.json` in `src/test/unit/responses/`, byte for byte. The Premium-only `live-meeting-rooms.json` (252) answers `content: null`, `codeSnippets: null` and its topics (`Array`, `Sorting`, `Quicksort`), not `null`; the database `live-second-highest-salary.json` and the shell `live-word-frequency.json` carry theirs (`Database`, `Shell`). Left: a spec that uses them.
 **Why:** P1-10a. Since P1-10a the crawler's query asks LeetCode for `topicTags { name }` as well, and no capture under `src/test/` holds
 that query's answer with the field: the three captured answers are answers to the query as it was. The loop is offline (CLAUDE.md, rule 9) and
@@ -7230,6 +7230,14 @@ here whether a Premium-only problem and one without a Python3 snippet answer wit
 before any release — and, if P1-10b is built by then, the `Topics:` line of the header with it; the `URL:` line needs nothing from LeetCode. Or it
 answers HTTP 200 with `topicTags` of another shape (the review of P1-10a): `topicNames` (`src/leetcodeCrawler.ts`) is changed to what LeetCode
 sends, with its specs, before P1-10b builds on it. Either way this item records the date of the answer.
+**Done:** this commit — the first case: the human's captures of 2026-11-30 (the **Captured** line above) answer HTTP 200 with `topicTags` a
+list of `{ name }`, already byte for byte in `src/test/unit/responses/`. `src/test/unit/leetcodeCrawler.network.test.ts` now answers the
+crawler's `fetchProblem` with five of them: Two Sum and LRU Cache (Python3), Second Highest Salary (MySQL) and Word Frequency (Bash) resolve
+with the names of their `topicTags` in LeetCode's order, each capture's list asserted as the fixture's claim; the Premium-only Meeting Rooms
+(252) answers `content: null`, `codeSnippets: null` and topics `Array, Sorting, Quicksort`, not `null`, and rejects as `paid-only`; Second
+Highest Salary, asked for in Python3 — which it does not offer —, answers its topics (`Database`, not `null`) and rejects as `no-snippet`.
+The comment of `topicNames` says so. `npm run check` exit 0; `npm run test:ext` exit 0. Mutant, run once: `topicNames` reversing the order
+turned the two rows of several topics red (and three older specs). Answered 2026-11-30; recorded 2026-12-01
 
 ### [ ] P2-50 · A reader of a setting that a merge drops from the crawler's literal is missed by the gate `S`
 **Why:** P1-10b's review. `src/test/unit/settings.test.ts` pins the one crawler `activate` makes by its whole literal

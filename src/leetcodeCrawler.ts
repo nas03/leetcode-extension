@@ -118,9 +118,10 @@ function unsupportedLanguageError(language: string): LeetCodeError {
 /**
  * The names of a question's `topicTags`, in LeetCode's order: none for null, as for an empty list. Throws a
  * LeetCodeError when LeetCode sent anything else — a list it is not, an entry without a name, no field at all.
- * Checked apart from `hasLeetCodeShape`, and only once the problem can be inserted: the captured answers to
- * the query as it was (src/test/unit/responses/) carry no `topicTags`, and a Premium-only problem or one
- * without a Python3 snippet keeps the kind of its own error.
+ * Checked apart from `hasLeetCodeShape`, and only once the problem can be inserted: the answers captured to
+ * the query before P1-10a (src/test/unit/responses/) carry no `topicTags`, and a Premium-only problem or one
+ * without a Python3 snippet keeps the kind of its own error. LeetCode serves the field, a list of `{ name }`,
+ * for those too (the `live-*.json` captures of 2026-11-30, BACKLOG P2-46).
  */
 function topicNames(topicTags: unknown, problemName: string, problemNumber: number): string[] {
   if (topicTags === null) {

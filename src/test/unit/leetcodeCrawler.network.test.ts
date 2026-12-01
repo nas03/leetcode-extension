@@ -12,6 +12,13 @@ import { graphqlResponse, noWait, questionListFixture, RawQuestion, treeSnippet,
 import paidOnlyResponse from './responses/r07-details-paid-missing-ranges.json';
 import graphqlErrorsResponse from './responses/r10-daily.json';
 import sqlProblemResponse from './responses/combine-two-tables.json';
+// Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte: answers to the
+// problem query as the crawler sends it since P1-10a, `topicTags { name }` asked (BACKLOG P2-46)
+import twoSumCapture from './responses/live-two-sum.json';
+import lruCacheCapture from './responses/live-lru-cache.json';
+import meetingRoomsCapture from './responses/live-meeting-rooms.json';
+import secondHighestSalaryCapture from './responses/live-second-highest-salary.json';
+import wordFrequencyCapture from './responses/live-word-frequency.json';
 
 // axios is a CommonJS package consumed via a default import. Vitest replaces
 // the module for every importer (including src/leetcodeApi.ts) and the
@@ -2606,5 +2613,45 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
 
     await expect(crawler.fetchProblemList()).resolves.toHaveLength(150);
     expect(transport).toHaveBeenCalledTimes(2);
+  });
+});
+
+// BACKLOG P2-46. The captures imported at the top are the transport's answers here: the topics are LeetCode's, in LeetCode's order. The
+// Premium-only problem and the ones without a Python3 starter carry their topics too — a list, not `null` — and keep the kind of their
+// own error.
+describe('the problem query as LeetCode answered it, with topicTags (captured 2026-11-30)', () => {
+  /** A crawler whose transport answers every request with `capture`. */
+  const crawlerAnswering = (capture: unknown): LeetCodeCrawler =>
+    new LeetCodeCrawler({ transport: (async () => capture) as unknown as Transport, wait: noWait });
+
+  it.each([
+    ['Two Sum', twoSumCapture, 1, 'two-sum', 'python3', ['Array', 'Hash Table']],
+    ['LRU Cache', lruCacheCapture, 146, 'lru-cache', 'python3', ['Hash Table', 'Linked List', 'Design', 'Doubly-Linked List']],
+    // No Python3 starter: asked in a language LeetCode offers, the topics come with it
+    ['Second Highest Salary', secondHighestSalaryCapture, 176, 'second-highest-salary', 'mysql', ['Database']],
+    ['Word Frequency', wordFrequencyCapture, 192, 'word-frequency', 'bash', ['Shell']],
+  ] as const)('%s: the topics are the names of topicTags', async (title, capture, number, slug, language, topics) => {
+    // The fixture's claim: the capture holds the field, a list of entries with a string name
+    expect(capture.data.question.topicTags.map((tag: { name: string }) => tag.name)).toEqual(topics);
+
+    const problem = await crawlerAnswering(capture).fetchProblem(number, title, slug, language);
+
+    expect(problem.topics).toEqual(topics);
+    expect(problem.title).toBe(title);
+  });
+
+  it('a Premium-only problem is served with its topics, and rejects as paid-only', async () => {
+    const question = meetingRoomsCapture.data.question as { content: unknown; codeSnippets: unknown; topicTags: { name: string }[] };
+    expect([question.content, question.codeSnippets]).toEqual([null, null]);
+    expect(question.topicTags.map((tag) => tag.name)).toEqual(['Array', 'Sorting', 'Quicksort']);
+
+    await expect(crawlerAnswering(meetingRoomsCapture).fetchProblem(252, 'Meeting Rooms', 'meeting-rooms')).rejects.toMatchObject({ kind: 'paid-only' });
+  });
+
+  it('a problem without a Python3 starter, asked for in Python3, rejects as no-snippet: its topics are a list all the same', async () => {
+    expect(secondHighestSalaryCapture.data.question.topicTags).toEqual([{ name: 'Database' }]);
+
+    await expect(crawlerAnswering(secondHighestSalaryCapture).fetchProblem(176, 'Second Highest Salary', 'second-highest-salary'))
+      .rejects.toMatchObject({ kind: 'no-snippet' });
   });
 });
