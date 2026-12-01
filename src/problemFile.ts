@@ -61,6 +61,14 @@ export function solutionFolderOfSetting(setting: unknown, workspaceFolders: read
   return solutionFolder(typeof setting === 'string' ? setting : '', workspaceFolders);
 }
 
+/** What `whatIsAt` finds at a path (BACKLOG P2-33). */
+export type PathKind = 'nothing' | 'empty' | 'file' | 'folder';
+
+/** Shown when a folder is where the problem's file should go (BACKLOG P2-33): it is not opened. */
+function folderInTheWayMessage(file: string): string {
+  return `A folder is where the problem's file should go: ${file}. Rename or move the folder, then run the command again.`;
+}
+
 /** What a problem must tell to have its file named: LeetCode's number and LeetCode's own slug. */
 export interface ProblemFileIdentity {
   problemNumber: number;
@@ -86,8 +94,11 @@ export interface ProblemFileDeps<TProblem> {
    * whatever language it was written in. Never checked: the slug is made safe for a path, the extension is not.
    */
   fileExtension: string;
-  /** Resolves with true when something — a file or a folder — is at `path`. */
-  fileExists(path: string): Promise<boolean>;
+  /**
+   * What is at `path`: nothing, an empty file (zero bytes), a file with content, or a folder (BACKLOG P2-33). Nothing at
+   * the path is no failure.
+   */
+  whatIsAt(path: string): Promise<PathKind>;
   /**
    * Writes `content` to a new file at `path`, creating the folder when it does not exist. It must not overwrite:
    * when something is at `path` already, it rejects with an error whose `code` is `'EEXIST'` — and with that
@@ -95,6 +106,11 @@ export interface ProblemFileDeps<TProblem> {
    * folder is created arrives without it.
    */
   writeFile(path: string, content: string): Promise<void>;
+  /**
+   * Writes `content` into the empty file at `path` without writing over a byte (BACKLOG P2-33): when the file holds something
+   * by now, it rejects with an error whose `code` is `'EEXIST'`, which the seam takes as it takes that of `writeFile`.
+   */
+  fillEmptyFile(path: string, content: string): Promise<void>;
   /** Shows the file at `path` in an editor. */
   openFile(path: string): Promise<unknown>;
   /** Runs `task` under a progress indicator and settles when it is done. */
@@ -111,13 +127,14 @@ function hasCode(error: unknown, code: string): boolean {
 /**
  * Put `problem` — the one the user picked — into its own file and show the file: the folder is the one
  * `deps.folder()` names, and the file is `solutionFileName` of the problem, with the extension `deps.fileExtension`
- * gives. A file that exists already is opened and left as it is, without asking LeetCode. Otherwise the problem is
- * fetched, written to a new file as a picked one is inserted (the description in the comments of its language and the
- * starter code), and the file is opened.
+ * gives. A file with content is opened and left as it is, without asking LeetCode; a folder at the path is reported by a
+ * message that names it, and nothing is opened (BACKLOG P2-33). Otherwise the problem is fetched, written — to a new file, or
+ * into the empty file that is there, without writing over a byte — as a picked one is inserted (the description in the comments
+ * of its language and the starter code), and the file is opened.
  *
  * Without a folder there is an error message and no request. A failed fetch, write or open is reported as
- * `Error: <message>` — after a failed fetch or write nothing is on disk, after a failed open the new file stays
- * as it was written. A file that turns up between the test and the write is no failure: it is opened like an
+ * `Error: <message>` — after a failed fetch or write nothing new is on disk (an empty file stays empty, unless a write
+ * into it stopped part-way, as on a full disk), after a failed open the new file stays as it was written. A file that turns up between the test and the write is no failure: it is opened like an
  * existing one, not written over. Whatever fails — a dependency that throws included — is reported; the seam
  * does not reject.
  */
@@ -140,20 +157,27 @@ export async function createProblemFile<TProblem extends ProblemFileIdentity>(
       deps.showInformationMessage(`${name} already exists: it was opened, not changed.`);
     };
 
-    // Asked before LeetCode is: a file that exists already is opened without a request
-    if (await deps.fileExists(file)) {
+    // Asked before LeetCode is: a file with content is opened without a request, and a folder is reported, not opened. An empty
+    // file is filled as a new one (BACKLOG P2-33, a human's decision)
+    const found = await deps.whatIsAt(file);
+    if (found === 'folder') {
+      deps.showErrorMessage(folderInTheWayMessage(file));
+      return;
+    }
+    if (found === 'file') {
       await openExisting();
       return;
     }
+    const empty = found === 'empty';
 
     await deps.withProgress(async (progress) => {
       progress.report({ increment: 0, message: 'Connecting to LeetCode...' });
       const fetched = await deps.fetchProblem(problem);
       progress.report({ increment: 50, message: 'Problem fetched, creating the file...' });
       try {
-        await deps.writeFile(file, formatProblemContent(fetched));
+        await (empty ? deps.fillEmptyFile : deps.writeFile)(file, formatProblemContent(fetched));
       } catch (error) {
-        // Something is at the path since the test above, a request ago
+        // Something is at the path since the test above, a request ago — or, in the empty file, something was written
         if (!hasCode(error, 'EEXIST')) {
           throw error;
         }
@@ -162,7 +186,7 @@ export async function createProblemFile<TProblem extends ProblemFileIdentity>(
       }
       await deps.openFile(file);
       progress.report({ increment: 100, message: 'Done!' });
-      deps.showInformationMessage(`Created ${name} with ${fetched.title} (${fetched.difficulty}).`);
+      deps.showInformationMessage(`${empty ? `Filled the empty ${name}` : `Created ${name}`} with ${fetched.title} (${fetched.difficulty}).`);
     });
   } catch (error) {
     deps.showErrorMessage(`Error: ${error instanceof Error ? error.message : String(error)}`);

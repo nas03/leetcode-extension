@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fileExists, writeNewFile } from '../../problemFileDisk';
+import { fillEmptyFile, whatIsAt, writeNewFile } from '../../problemFileDisk';
 
-// BACKLOG P1-9c: the disk behind two of the seam's deps (`fileExists` and `writeFile`, src/problemFile.ts). The seam's
+// BACKLOG P1-9c: the disk behind three of the seam's deps (`whatIsAt`, `writeFile` and, since P2-33, `fillEmptyFile`, src/problemFile.ts). The seam's
 // own specs prove how it answers what its deps report, on fakes; these run Node's file system in a folder of their own
 // under the system's temporary directory, removed after each spec. POSIX paths: the specs run on macOS and Linux.
 
@@ -20,33 +20,70 @@ describe('the disk behind a problem file', () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  describe('fileExists', () => {
-    it('is true for a file and for a folder', async () => {
+  describe('whatIsAt', () => {
+    // BACKLOG P2-33: the seam fills an empty file, opens one with content and reports a folder
+    it('tells an empty file, a file with content and a folder apart', async () => {
       await mkdir(join(root, 'leetcode'));
-      await writeFile(file(), 'x = 1\n');
+      await writeFile(file(), '');
+      expect(await whatIsAt(file())).toBe('empty');
+      await writeFile(file(), '\n');
+      expect(await whatIsAt(file())).toBe('file');
+      expect(await whatIsAt(join(root, 'leetcode'))).toBe('folder');
+    });
 
-      expect(await fileExists(file())).toBe(true);
-      expect(await fileExists(join(root, 'leetcode'))).toBe(true);
+    // Zero bytes, and no regular file: filled, a device would be written to and a pipe with no reader would block the open
+    it('is a file, not an empty one, for a link to a device of zero bytes', async () => {
+      await mkdir(join(root, 'leetcode'));
+      await symlink('/dev/null', file());
+
+      expect(await whatIsAt(file())).toBe('file');
     });
 
     // The usual case the first time a problem is picked. The seam reports every rejection of this dep, so a missing file
     // must not be one
-    it('is false when nothing is at the path, whether its folder exists or not', async () => {
-      expect(await fileExists(file())).toBe(false);
+    it('is nothing when nothing is at the path, whether its folder exists or not', async () => {
+      expect(await whatIsAt(file())).toBe('nothing');
       await mkdir(join(root, 'leetcode'));
-      expect(await fileExists(file())).toBe(false);
+      expect(await whatIsAt(file())).toBe('nothing');
     });
 
     // [executed] Node's `stat` rejects with ENOTDIR here
-    it('is false, not a rejection, when a folder on the way to the path is a regular file', async () => {
+    it('is nothing, not a rejection, when a folder on the way to the path is a regular file', async () => {
       await writeFile(join(root, 'leetcode'), 'not a folder');
 
-      expect(await fileExists(file())).toBe(false);
+      expect(await whatIsAt(file())).toBe('nothing');
     });
 
     it('rejects with the error for any other failure', async () => {
       // A name of 300 characters is longer than a file system takes: ENAMETOOLONG, neither ENOENT nor ENOTDIR
-      await expect(fileExists(join(root, 'a'.repeat(300)))).rejects.toMatchObject({ code: 'ENAMETOOLONG' });
+      await expect(whatIsAt(join(root, 'a'.repeat(300)))).rejects.toMatchObject({ code: 'ENAMETOOLONG' });
+    });
+  });
+
+  describe('fillEmptyFile', () => {
+    it('writes into an empty file', async () => {
+      await mkdir(join(root, 'leetcode'));
+      await writeFile(file(), '');
+
+      await fillEmptyFile(file(), 'x = 1\n');
+
+      expect(await readFile(file(), 'utf8')).toBe('x = 1\n');
+    });
+
+    // The seam takes EEXIST as "something is in the file now", and opens it instead of reporting
+    it('does not write over a byte: into a file that holds something it rejects with EEXIST, and the file keeps what it had', async () => {
+      await mkdir(join(root, 'leetcode'));
+      await writeFile(file(), 'x');
+
+      await expect(fillEmptyFile(file(), 'x = 1\n')).rejects.toMatchObject({ code: 'EEXIST' });
+      expect(await readFile(file(), 'utf8')).toBe('x');
+    });
+
+    it('makes no file where there is none: it rejects with ENOENT', async () => {
+      await mkdir(join(root, 'leetcode'));
+
+      await expect(fillEmptyFile(file(), 'x = 1\n')).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(readFile(file())).rejects.toMatchObject({ code: 'ENOENT' });
     });
   });
 

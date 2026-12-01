@@ -403,6 +403,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   three, and starts no chord in a terminal. A run takes about ten seconds more than before. No change to the extension's behaviour.
 
 ### Changed
+- **An empty problem file is filled**: `LeetCode: New Problem File` fills an empty file (zero bytes) at the problem's path with the
+  problem — "Filled the empty … with …" — instead of opening it empty; a file with content is still opened as it is, never written
+  over. A folder with the file's name is no longer opened: the command names it in a message of its own.
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
   difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
 - When you switch to another file while LeetCode answers `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`, the file you

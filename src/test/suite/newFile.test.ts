@@ -236,6 +236,38 @@ suite('newProblemFile', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
+    // BACKLOG P2-33, a human's decision: an empty file is filled as a new one; a folder at the path is reported, not opened
+    test('fills an empty file at the path with the problem, and shows it', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, name);
+        await writeFile(file, '');
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await newProblemFile(crawlerOn(requests), pick, inFolder(folder, shown));
+
+        assert.strictEqual(requests.length, 1);
+        assert.strictEqual(await readFile(file, 'utf8'), content);
+        assert.deepStrictEqual(showing(file), [content]);
+        assert.deepStrictEqual(shown.information, [`Filled the empty ${name} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    test('reports a folder at the path by a message that names it, and opens and asks for nothing', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, name);
+        await mkdir(file);
+        const shown = nothingShown();
+        const requests: Request[] = [];
+
+        await newProblemFile(crawlerOn(requests), pick, inFolder(folder, shown));
+
+        assert.deepStrictEqual(requests, []);
+        assert.deepStrictEqual(shown.errors, [`A folder is where the problem's file should go: ${file}. Rename or move the folder, then run the command again.`]);
+        assert.deepStrictEqual(shown.information, []);
+        assert.deepStrictEqual(await readdir(file), []);
+    });
+
     test('opens a file that appears while LeetCode is asked, and does not write over it', async () => {
         // The file was not there when the command looked; a second run of the command, or the user, makes it during the request
         const folder = await emptyFolder();

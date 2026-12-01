@@ -6978,7 +6978,7 @@ problem), or a human decides the lookup is cached after all and a spec states th
 (the problem from its cache entry), and a run after the challenge changed fetches the new one. A lookup memoized on the crawler fails both
 (mutation run once); no code changed (2026-11-30)
 
-### [ ] P2-33 · A file that exists but is empty is opened empty, not filled `S`
+### [x] P2-33 · A file that exists but is empty is opened empty, not filled `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** an empty file (zero bytes) at the problem's path is filled as a new one — fetched and written, never overwriting a byte; a file with any content stays as it is and is opened. A folder at the path is not opened: the command reports it in a message of its own that names the path. A spec in `src/test/unit/problemFile.test.ts` states each.
 **Why:** Found while doing P1-9b. `createProblemFile` (`src/problemFile.ts`) treats whatever is at the problem's path alike: it is
 opened and left as it is, and LeetCode is not asked. A file that exists but holds nothing — made by hand to start on the problem,
@@ -6994,6 +6994,19 @@ with the command (P1-9f).
 **Attempts:** 1 (2026-12-01, an integrator's subagent) — not built: the Done when waits on a human's decision (leave an empty file as
 it is, or fill it as a new one; and whether a folder at the path counts as existing), and none is written here, in CLAUDE.md or in
 `scripts/lanes.conf`. **Needs human:** write the decision under this heading; the spec and the change are then `S`.
+**Done:** this commit — as the decision says. The seam's dep `fileExists` became `whatIsAt` (`nothing`, `empty`, `file`, `folder`;
+on disk a regular file of zero bytes alone is `empty` — a link to `/dev/null` is a `file`), and `fillEmptyFile` is new: it opens the file
+to append and creates none, rejects with `EEXIST` when it holds something by then (the seam then opens it as an existing one), else
+writes; a byte written between its look and its write comes before the problem, not under it. A folder at the path is reported as "A
+folder is where the problem's file should go: <path>. Rename or move the folder, then run the command again." and nothing is opened or
+fetched; a filled file says "Filled the empty <name> with <title> (<difficulty>)." Specs: five in `src/test/unit/problemFile.test.ts`
+(empty filled, empty that got content meanwhile, one character is no empty file, a folder reported, a fill that fails), the disk's in
+`src/test/unit/problemFileDisk.test.ts`, two suite specs on the real disk and editor (`src/test/suite/newFile.test.ts`). README's text
+and Troubleshooting rows, CHANGELOG. `npm run check` exit 0 (1817); `npm run test:ext` exit 0 (258 + 1, 1.148.0). Mutants, each run
+once and red: empty opened as a file, folder not reported, empty written by `writeFile`, message without the path, fill without the
+size check, fill with `O_CREAT`, `whatIsAt` never `empty`, `whatIsAt` without `isFile`. Review (loop-reviewer): APPROVE, no must-fix;
+should-fix taken: `isFile` (a device or a pipe of zero bytes is no empty file), the seam's docstring on a failed fill, the fake's
+comment. Follow-up: P2-271 (2026-12-01)
 
 ### [ ] P2-34 · Two private copies of "does this error carry this code" `S`
 **Why:** Review of P1-9c. `failsWith` (`src/problemFileDisk.ts`) repeats `hasCode` (`src/problemFile.ts`), the seam's own, line for
@@ -7048,6 +7061,14 @@ wrappers' own default when the function rejects —, each asserting the exact li
 default of the nine modules swapped (error ↔ information) turned the 18 first cases red, and the three wrappers' defaults alone turned
 the three last red. Review (loop-reviewer): APPROVE, no must-fix; should-fix taken: the three wrapper defaults covered, the record
 written here, CLAUDE.md's Gotcha says which descriptor was read. Follow-up: P2-270 (2026-12-01)
+
+### [ ] P2-271 · An empty problem file open with unsaved edits is filled under them `S`
+**Why:** Review of P2-33. `LeetCode: New Problem File` fills an empty file on disk (`fillEmptyFile`, `src/problemFileDisk.ts`); when that
+file is open in VS Code with unsaved edits, the disk changes under a dirty buffer: the editor shows the buffer, and a save meets VS Code's
+"file is newer" conflict, where the problem text can be overwritten. And in the narrow window between `fillEmptyFile`'s look and its
+write, bytes written by someone else come first and the message still says "Filled the empty …".
+**Done when:** the suite measures what VS Code does with a dirty empty document whose file is filled, and a human decides the behaviour
+(e.g. treat a dirty open document as not empty and open it as it is); a spec states it; `npm run check` and `npm run test:ext` exit 0.
 
 ### [ ] P2-270 · A message shown by a module's own call of `vscode.window` would escape the default-message specs `S`
 **Why:** Review of P2-37. `src/test/suite/defaultMessages.test.ts` catches a swapped default because each command module shows its
