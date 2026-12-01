@@ -577,9 +577,16 @@ describe('README.md', () => {
     for (const piece of ['No problem found to show hints for', 'No hints to show', 'Error: ']) {
       expect(rows.some((row) => row.includes(`\`${piece}\``)), `a row for a message containing "${piece}"`).toBe(true);
     }
-    const errorRow = rows.find((row) => row.includes('`Error: `')) ?? '';
-    expect(errorRow).toContain('`LeetCode has no problem "…"`');
-    expect(errorRow).toContain("`LeetCode's answer about the hints of`");
+    // Two rows carry `Error: `, each read by what else it names: the row with the two messages of P1-10e, and the row the two link
+    // commands have for a message of VS Code's own — `showHints` rejects when VS Code's progress notification or its list does, and
+    // the command reports that as `Error: …` too (BACKLOG P2-274)
+    const errorRows = rows.filter((row) => row.includes('`Error: `'));
+    expect(errorRows).toHaveLength(2);
+    const leetCodeRow = errorRows.find((row) => row.includes('`LeetCode has no problem "…"`')) ?? '';
+    expect(leetCodeRow).toContain("`LeetCode's answer about the hints of`");
+    // The command in the column of the message, where `troubleshootingPieces` reads and a reader scans for it
+    const vsCodeRow = errorRows.find((row) => row.includes("VS Code's message"))?.split('|')[1] ?? '';
+    expect(vsCodeRow, "the message of the row for `Error: ` and then VS Code's message").toContain(title);
   });
 
   it('names the oldest VS Code package.json declares support for', () => {

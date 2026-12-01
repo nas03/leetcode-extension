@@ -7146,13 +7146,100 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-274 · A rejection of VS Code's own in `LeetCode: Show Hints` is shown as `Error: ` with a message of VS Code's, which no row of README's Troubleshooting names — the two link commands have one `S`
+### [!] P2-294 · INFRA-72 is the infra lane's `df07faa` (2026-12-01, 23:32), not yet on `autonomy`: a tree that lacks it is red on the two `runExamples` specs where Python writes bytecode — that is no item to build again; the features lane's own version is parked on `wip/INFRA-72-features` — needs the integrator `S`
+**Why:** The session of the features lane that began on 2026-12-01 at 23:02 took INFRA-72 by the skill's step 1: its baseline's `npm run test:ext` was red on a
+clean tree on exactly the item's two specs (three runs: 260 to 262 passing, 2 to 4 pending, 2 failing), although `scripts/lanes.conf` lists the id for features. It
+built the item, ran its gate on both versions and its review, and was taking the review's one must-fix when the infra lane committed the item as `df07faa` on
+`autonomy-infra` (23:32), by the same step. The lane's tip was in step with `autonomy` when the session began; at its end it lacks 17 commits of it (`git log
+HEAD..autonomy`), and `df07faa` is not among them yet. Two implementations in the same seven files — the runner's script, the two suite specs, the unit spec of the
+script's text, README, CHANGELOG, CLAUDE.md, BACKLOG — would meet as conflicts at the integration, so the features lane's is not committed on `autonomy-features`: it
+is `a639b21` on `wip/INFRA-72-features`, on `b4171a1`, and its record is that commit's message.
+**How the two differ** [read from both diffs; neither was run against the other]: (1) The flag is the first statement of `load()` in `df07faa`, after the script's
+imports of the standard library and before `prelude()` — `sortedcontainers` with it — and the file; it stands right after `import sys` in the parked version, before
+every other import of the script. What `load()`'s placement leaves to Python is the bytecode of the standard library's imports, written beside them, and only where the
+cached file is missing or stale — inside the project only when the interpreter's own folders are, which is INFRA-75's question. The file's bytecode, that of
+`sortedcontainers` and that of a module beside the file which it imports are written by neither version. (2) The two suite specs: in `df07faa` each body runs inside
+`bytecodeByDefault(body)`, which takes the two variables out of the extension host's environment for the body and puts them back; in the parked version each spec sets
+both itself (`bytecodeTurnedOff`), starts Python through `startPythonWritingBytecode` and has the solution print, as it is imported, what its Python saw of the two
+(`bytecode None None`), asserting that line, the folder, and that both are back after the run. The review of the parked version made a must-fix of the first half of the
+Done when's clause — the two taken out of the environment of the run was held by no standing assertion, since with the flag in the script no reading of the folder shows
+a variable that leaked, and a helper that took nothing out stayed green —; taken, with two mutants. Whether the specs of `df07faa` stand that mutant was not run; read,
+they do not: its wrapper takes the variables out and nothing shows that it did, as in the first draft of the parked version. (3) In the suite neither reaches an
+interpreter that writes none with nothing set — INFRA-73, filed by `df07faa` —; the unit spec of each has a control and skips itself. A session's `PYTHONFLAGS=-B` has
+the same effect on the two specs of either version, as INFRA-73's causes do [read]. (4) `df07faa` adds its real `python3` to `pythonReads.test.ts`; the parked version's is a file
+of its own, with a row per variable for why each is taken out.
+**Done when:** `df07faa` is on `autonomy` and the lane has it, and the integrator has said which of two ways: the parked version's two specs are rebuilt on it — the
+printed line and the spec's own setting of the two variables, from `a639b21` —, filed as an item of its own and built once the files are no longer another lane's
+commit; or the branch `wip/INFRA-72-features` is deleted as superseded. This item closes with either way. It is in no lane's list until a human adds it.
+**Blocked:** two implementations of one item — unblocked when `df07faa` is on `autonomy` and a human has said which way. **Attempts:** 1, the features lane's; the
+infra lane's is `df07faa`.
+**For the next iteration of this lane:** until the lane has `df07faa`, its baseline is red on the two titles where Python writes bytecode. That is the tree's lacking a
+commit, not an item to build: pass to the lane's next item and say so in the commit body. `git log --oneline HEAD..autonomy-infra` names what the lane lacks of that lane.
+**Proposed for a human** — the skill is the loop's, and is not changed here: its step 1 makes "restore green" the item of every lane whose baseline is red on the same specs,
+and two lanes took this one in one evening. Before an iteration builds what a red baseline names, and again before its commit, `git log --oneline --all --grep "<the item's
+id>" -5` says whether another lane has committed it: one command, which this session ran only for an id it was about to take, and not for the item itself.
+
+### [x] P2-274 · A rejection of VS Code's own in `LeetCode: Show Hints` is shown as `Error: ` with a message of VS Code's, which no row of README's Troubleshooting names — the two link commands have one `S`
 **Why:** The Notes of P2-82, an item of their own now that P2-82 is done. `showHintsCommand` (`src/showHints.ts`) reports every rejection of `showHints` as `Error: <message>`. A failed request
 the function reports itself, with a message of LeetCode's that README names; should VS Code's own progress notification reject, or the making of the list throw, what is shown is VS Code's message.
 README's Troubleshooting has a row for such a message under the two link commands alone ("`Error: ` and then VS Code's message, from one of the two link commands") and none under Show Hints.
 Not reached in any run, and not measured: whether the progress notification of VS Code's own can reject at all.
 **Done when:** Decided, and written here: README's row names `LeetCode: Show Hints` too, and a spec of the suite runs the command with a `withProgress` and a `createQuickPick` that reject, reading
 the message shown —; or this item records, measured on both versions, that the defaults of VS Code reject nowhere, and P1-10h's record says so instead of pointing at the Notes of P2-82.
+**Done:** this commit — the first way, the loop's decision. README's row of `Error: ` and VS Code's message names `LeetCode: Show Hints`
+beside the two link commands, with its cause and what to do added; the spec of the suite that ran the command under a progress indicator
+that rejects is a table of three rows since — the indicator rejecting, by an `Error` and by a value that is not one, and the list that
+cannot be made —, each reading the message shown. No source changes: `showHintsCommand` has reported a rejection of VS Code's as
+`Error: <message>` since P1-10h (2026-12-02).
+**Why the first way:** the second asks for a measurement that no run can make — "the defaults of VS Code reject nowhere" is not seen by
+the runs that did not reject. What was measured [executed 2026-12-01 on VS Code 1.148.0, 2026-12-02 on 1.74.0; the same on both]:
+(1) under VS Code's own progress notification — no `withProgress` given — `showHints` resolved with 0 on a failed request, which the
+task reports itself, and revealed the first hint of a successful one: two specs of the suite since, the first to run the function with
+that default. (2) Under a mutant that throws the failed request out of the task instead of reporting it, VS Code's own `withProgress`
+handed the rejection on and `showHints` rejected with it: the indicator rejects where its task does. The task catches the failure of
+`fetchHints`; with the defaults what is left is a rejection of VS Code's own inside `withProgress` and a `createQuickPick` that
+throws, and neither was brought about in any run — read from the source, not shown. So the code can show the message and the row
+names the command; a reader who sees it is told to try again. To overturn: drop the clause from the row, and this record's (1) and
+(2) stand as the second way.
+**Specs:** `src/test/suite/showHints.test.ts` — the table reads, for each row, the message shown, that no list was made, and that
+the command resolved with 0; LeetCode was asked for nothing under an indicator that rejects and once, under the indicator, where
+the list cannot be made. A rejection by a value that is not an `Error` is printed as `String` prints it (`causeOf`'s other branch,
+which no spec held). The two of the notification call the function and not the command, for the command reports a rejection as it
+reports a task's failure, the same text (`progressOfVSCode`: `withProgress` given as `undefined`, which `??` reads as none given;
+the list is still one `onVSCode` made, kept open when the focus leaves it). For them VS Code's own `withProgress` is wrapped
+(`progressOfVSCodeCounted`, as `defaultMessages.test.ts` swaps the two message functions): the default asked for it once, for the
+notification, under its title, not cancellable — the review's should-fix: without the count a default that ran the task with no
+indicator at all read the same —. A run that rejects is named with its cause since (`track`, `ended`, `cameToNoList`).
+`src/test/unit/readme.test.ts`: two rows naming the command carry `Error: `, each read by what else it names — the count of two is a
+pin on purpose: a third names its messages here —, and the command stands in the column of the message of the row of VS Code's,
+not in another cell.
+**Mutants**, each reverted (`git diff --stat` empty for the source after each), on 1.148.0: the command's catch showing nothing —
+260 passing, 4 pending, 6 failing: the three rows and the case of the command in `defaultMessages.test.ts`, with INFRA-72's two;
+`causeOf` printing nothing for a value that is not an `Error` — 263 passing, 3 failing: that row alone, with INFRA-72's two; the task
+throwing the failed request out — 261 passing, 5 failing: the two rows of a failed request of the table above, the spec of the
+notification's failed request, with INFRA-72's two; the same mutant on 1.74.0 — 262 passing, 5 failing, the same titles. After the
+review, on the final specs: the default running the task with no indicator (the review's) — 264 passing, 4 failing on 1.148.0: the
+two of the notification (`[]` where one call is expected), with INFRA-72's two; the task throwing the failed request out again — on
+1.74.0 265 passing, 5 failing, on 1.148.0 the same three of Show Hints: the notification's names the cause since ("the run rejected:
+Could not reach LeetCode (Network Error). …"). README's row without the command's name: the readme spec red before the row changed,
+"expected [ Array(1) ] to have a length of 2 but got 1".
+**Gate on the final tree:** `npm run check` 1949 tests; `npm run test:ext` 268 passing, none pending, 2 failing — INFRA-72's two in
+`runExamples` (the baseline before this change: 260, 4, 2, the same two), for the tree lacks `df07faa`, the infra lane's commit
+(P2-294): an item of another lane's, passed over as its record says; with `PYTHONDONTWRITEBYTECODE=1` 270 passing, exit 0; the floor
+266 passing, 2 pending, 2 failing — the same two —, and with the variable 270 passing, exit 0. After those runs the CHANGELOG's bullet
+moved and this record was written and wrapped; `npm run check` ran again on the tree as committed, and the newest VS Code's suite
+with the variable ran after the bullet moved: 267 passing, 3 pending, exit 0 — no file the suite reads changed after it. `npx vsce ls
+--no-dependencies`: the six files. The suite's counts move with the window's focus from run to run; each run sums to 270.
+**Review (loop-reviewer): APPROVE; no must-fix; three should-fix, all taken** — the two specs of the notification could not tell
+VS Code's `withProgress` from no indicator (the wrapper and its count, mutant above); CHANGELOG's "run it" named the command where
+the specs run the function; the readme spec was satisfied by the command's title in any cell of the row. Three follow-ups: `ended`
+naming a rejection's cause, taken; the pin of two rows, deliberate (above); for the integrator — `autonomy` has filed P2-290 for the
+text lane, whose row of README's Troubleshooting (`No problem found to show hints for`) is the line under the one this change
+edits: the two conflict at a merge when both are built, whichever lands second.
+**Next for the lane by file order among its items:** P2-196 (it changes the runner's script, `src/text/runnerScript.ts`, which
+`df07faa` changes too: best taken once the lane has that commit), then P2-193 (the human's captures are in its record; what is left
+is a suite spec with a real `python3` on each and README's "In place" saying "as captured"), P2-195, P2-83; by the order of the
+lane's list: P2-83. Size: raw 200 over 5 files.
 
 ### [!] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
 **Why:** Found while P2-111 was built [2026-12-01]. This machine's `python3` (3.10.20) cannot import `sortedcontainers`, so the branch of the runner that gives `SortedList`, `SortedDict` and
@@ -7499,6 +7586,8 @@ own QuickPick is measured first, then held. `revealing()` fails with what was sh
 **Notes:** Each line is beyond the Done when of P1-10g, which is why they were left; the count of the mutants is in its record. From the review of P1-10h, not reached in
 any run: should `showHints` reject by any other way — the progress indicator of VS Code's own, or the list that cannot be made —, the command shows `Error: ` with a message
 of VS Code's, which no row of the README's Troubleshooting names; the two link commands have a row for VS Code's message. The task reports a failed request itself.
+P2-274 has that row name this command since (2026-12-02), and it measures VS Code's own indicator: it hands on a rejection where
+its task does, which this task never does.
 **Done:** this commit — four specs of the suite and the helper; `src/showHints.ts` is not touched, and nothing a user sees changes (2026-12-01).
 **Measured first** [executed 2026-12-01, VS Code 1.148.0 and 1.74.0, in throwaway specs since removed; the same on both]: (1) A QuickPick VS Code makes with
 nothing set has `matchOnDescription` and `matchOnDetail` on; the function's list reads off for both. (2) `matchOnDescription` is a filter, not an order: on the rows of
