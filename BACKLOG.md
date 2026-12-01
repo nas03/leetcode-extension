@@ -6938,6 +6938,9 @@ message alone; what the editor says of a folder is not measured.
 **Done when:** a human decides — leave it, or fill an empty file (nothing in it) as a new one — and a spec in
 `src/test/unit/problemFile.test.ts` states the decision; `npm run check` and `npm run test:ext` exit 0. It becomes reachable
 with the command (P1-9f).
+**Attempts:** 1 (2026-12-01, an integrator's subagent) — not built: the Done when waits on a human's decision (leave an empty file as
+it is, or fill it as a new one; and whether a folder at the path counts as existing), and none is written here, in CLAUDE.md or in
+`scripts/lanes.conf`. **Needs human:** write the decision under this heading; the spec and the change are then `S`.
 
 ### [ ] P2-34 · Two private copies of "does this error carry this code" `S`
 **Why:** Review of P1-9c. `failsWith` (`src/problemFileDisk.ts`) repeats `hasCode` (`src/problemFile.ts`), the seam's own, line for
