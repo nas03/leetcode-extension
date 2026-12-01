@@ -3776,6 +3776,25 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
+**Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
+is around the edit. A block that ends between the two calls waits there, with no `await` expression in the source. [executed 2026-12-02, Node
+v24.18.0; a throwaway in `src/test/unit/fetchAndInsert.source.test.ts`, since removed] Four sources, each a step that queues a microtask, a block
+holding a declaration, then the edit, transpiled by TypeScript 5.9.3's `transpileModule` to ES2022 and run. `await using` of a resource whose
+`Symbol.asyncDispose` awaits: step, body, dispose start, the step's microtask, dispose end, edit. `await using` of a resource with a sync
+`Symbol.dispose` alone: step, body, dispose, the step's microtask, edit. The function waited between the two calls both times — on the disposal's
+promise, and the second time on what was not read. `using` (sync) of the same: step, body, dispose, edit, the step's microtask; no declaration:
+step, body, body, edit, the step's microtask. `readSeam` answers `{ awaited: [] }` for a seam that holds it: it collects `await` expressions and
+`for await` statements, and an `await using` is a `VariableStatement` whose declaration list carries `NodeFlags.AwaitUsing` (6; `Using` is 4, and a
+plain `using` shares its bit — the compiler tells them apart as `(flags & NodeFlags.BlockScoped) === NodeFlags.AwaitUsing`) [read in the typings
+and the compiler's JavaScript, not run]. Implausible in this seam — nothing there opens a resource —, and the class of P2-205.
+**Done when:** the reading counts an `await using` declaration by the end of the block that holds it, when that end lies between the two calls;
+rows of the table say so — a block ending between; a block around the edit; the declaration in the body of the seam's loop, whose end comes
+after the edit —, and a mutant of the reading that leaves it out turns the first row red.
+**Notes:** free. Not measured: what esbuild makes of the statement at `--target=node16`, the floor's Node (v16.14.2), a runtime that has it
+natively, `for (await using … of …)`, and a `yield` — a generator is no `Thenable`, so the seam's function is none. Of the Done when's three
+rows the first was run above; the other two are reasoned — say so when it is built.
+
 ### [ ] P2-289 · A floor run with the window focused ended `3 failing` once: the third failing title was not read — needs human `S`
 **Why:** Seen in the iteration of P2-206 and not read whole. [executed 2026-12-01, VS Code 1.74.0] The floor run that carried the corrected
 first form of P2-206's probe — second of the suite's files (`src/test/suite/index.ts`), about 35 s long, the window with the desktop's focus
@@ -3850,7 +3869,7 @@ opposite of the readings) and six should-fix (all taken: the competing-edit runs
 what the alone cells hold, the promise's settling when read 2 s later, how the first form's bug was found, P2-204's list of what it did
 not measure).
 
-### [ ] P2-205 · A `for await` put between the step and the edit waits, and the spec that reads the source does not see it `S`
+### [x] P2-205 · A `for await` put between the step and the edit waits, and the spec that reads the source does not see it `S`
 **Why:** From the review of P2-189, read there and not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) collects `await` expressions
 alone, and a `for await (… of …)` statement carries its `await` as a modifier of the statement, not as an expression of its own: put between
 `deps.beforeEdit?.()` and `target.edit(…)`, it waits for its iterator's first answer before the edit, and the reading answers that nothing is
@@ -3859,6 +3878,29 @@ end of the block, after the edit. Implausible in this seam — nothing there ite
 **Done when:** a `for await` put between the two calls is counted by the reading — by its `await` modifier, where an expression's is —, a row of
 the spec's table says so, and a mutant of the reading that leaves it out turns that row red.
 **Notes:** free. `awaitsEvaluatedIn` and the shape of what it collects (an `await` expression has an operand; a `for await` statement is its own).
+**Done:** this commit — the reading counts a `for await` statement, by its `await` modifier. `awaitsEvaluatedIn` collects an `await` expression or a
+`for await` (`Wait`), and what either waits for is its `expression`: an `await`'s operand, a `for await`'s iterable, both evaluated before the wait.
+Seven rows of the table: a `for await` put between, the edit after it and, in another row, in its body; a plain `for (… of …)` loop put between,
+which waits for nothing — the row that holds "by its `await` modifier", the review's one must-fix: without it every `for…of` could be collected —;
+its iterable calling the step and its body holding the edit; around the step with the edit after the loop — the answer it waits for next comes
+between the two; built here, beyond the Done when's "put between", for without that clause the reading answered nothing there —; the seam's own
+loop made a `for await`, and both calls in the iterable of a `for await`, read as nothing. [executed 2026-12-02, `npm test --
+src/test/unit/fetchAndInsert.source.test.ts`] Before the reading was changed the four counted rows were red — 4 failed, 19 passed; the row of the
+iterable had the edit after the loop then, and was given its body the edit after —, and with it they pass (23 passed, 24 with the plain loop's
+row). Eight mutants of the reading, one a clause, on the rows as they are, each red by the rows foreseen and no other: the `for await` left out of
+the collection — the Done when's — turned the four counted rows; every `for…of` collected, the modifier not read, the plain loop's row; the
+iterable not read for the step, the row of the iterable; the edit sought in the whole statement, the two rows whose body holds the edit; the loop
+around the step not counted, its row; that loop counted with no edit after it, the row of the seam's loop — as by a mutant that counts every
+`for await` of the flow —; the edit not sought in the iterable, the row of both calls in it. The mutant that makes the loop around the step count
+for nothing had a first form that did not load (one bracket too many: `Tests no tests`), and was run again right. CLAUDE.md: the Layout row of
+the seam and the Gotcha. No CHANGELOG entry: nothing a user sees changed. The floor was not run (no suite file, no source). 147 raw lines over 3 files by
+`git diff --numstat` (43 and 1, 7 and 2, 79 and 15).
+Discovery: P2-297 — an `await using` in a block that ends between the two calls waits there, and this reading answers nothing: the Why above
+says it gives its object up after the edit, which holds of a block around the edit alone. Sized `S`: above its hundred lines by the rows and the
+clause beyond the Done when. Review: CHANGES_REQUIRED, one must-fix (taken: no row held "by its `await` modifier" — a plain `for…of` put between
+was in no source of the table; the row and its mutant are the eighth), four follow-ups (two taken: the JSDoc says a loop may leave by `break` at
+the step and still be counted, and P2-297's Notes say which of its rows were run; two left: the type `Wait` admits a plain `for…of`, which the
+collection alone keeps out — moot, the reviewer wrote, with the row —, and INFRA-72's red leg, not this change's).
 
 ### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter — needs human `S`
 **Why:** From the review of P2-188, read there and not run. The second attempt applies the same rules to the document as it is then. In a file that

@@ -55,7 +55,8 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         message says so (P1-4b).
                         The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
                         read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188) —
-                        read from the source by a unit spec, which fails on an `await` between the two calls (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
+                        read from the source by a unit spec, which fails on an `await` between the two calls — a `for await` statement too, by its `await` modifier (P2-205) —
+                        (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
                         it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188);
@@ -398,7 +399,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   2026-12-01, 1.148.0, one extension run under a mutant] One macrotask's hop there left the whole suite green — 235 passing and 4 pending, as
   on the clean tree. No run has shown a hop. So since P2-189 a unit spec parses `src/fetchAndInsert.ts` and fails on an `await` between the
   step's call and the edit's, the step awaited included (`src/test/unit/fetchAndInsert.source.test.ts`; a reading of no call is not green
-  either; a `for await` there is not seen yet, BACKLOG P2-205).
+  either). Since P2-205 the reading counts a `for await` statement there too, by its `await` modifier: put between the two calls, with the edit
+  in its body too; with the step in its iterable, or in its body and the edit after the loop. It counts nothing when the edit is in its
+  iterable — called as the iterable is made, before the loop's first wait —, nor when it is the loop around the two, as the seam's own `for`
+  is. Not seen: an `await using` in a block that ends between the two calls, which waits there [executed 2026-12-02, TypeScript 5.9.3's emit
+  run on Node v24.18.0] — BACKLOG P2-297.
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in

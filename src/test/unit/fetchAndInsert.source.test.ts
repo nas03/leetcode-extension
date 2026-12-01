@@ -11,7 +11,10 @@ import { describe, expect, it } from 'vitest';
 // macrotask's hop had them green (CLAUDE.md, Gotchas). No spec reads it at run time, for a `TextEditor`'s `edit` cannot be wrapped; so
 // the source is read here, as `readme.test.ts` reads the sources of the messages.
 
-/** An `await` the reading found between the two calls: the line of the source it is on, one-based, and its expression as typed — without the statement's semicolon, and with runs of whitespace made one space. */
+/**
+ * A wait the reading found between the two calls: the line of the source it is on, one-based, and what waits as typed — an `await` and its
+ * operand, without the statement's semicolon; a `for await` statement, its body included — with runs of whitespace made one space.
+ */
 interface AwaitFound {
   line: number;
   text: string;
@@ -46,19 +49,26 @@ function flowOf(node: ts.Node, source: ts.SourceFile): ts.Node {
   return source;
 }
 
-/** The `await`s evaluated where `flow` is — in `flow` itself, and not in a function of its own inside it, which is another flow —, in the order of the text. */
-function awaitsEvaluatedIn(flow: ts.Node): ts.AwaitExpression[] {
-  const awaits: ts.AwaitExpression[] = [];
+/**
+ * What makes a function wait where it is evaluated (BACKLOG P2-205): an `await` expression, or a `for await` statement, whose `await` is a
+ * modifier of the statement and not an expression of its own — it waits for each of its iterator's answers, for the first before its body
+ * runs. Both have an `expression`, evaluated before the wait: what an `await` waits for the answer of, and the iterable of a `for await`.
+ */
+type Wait = ts.AwaitExpression | ts.ForOfStatement;
+
+/** The waits evaluated where `flow` is — in `flow` itself, and not in a function of its own inside it, which is another flow —, in the order of the text. */
+function awaitsEvaluatedIn(flow: ts.Node): Wait[] {
+  const waits: Wait[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isAwaitExpression(node)) {
-      awaits.push(node);
+    if (ts.isAwaitExpression(node) || (ts.isForOfStatement(node) && node.awaitModifier !== undefined)) {
+      waits.push(node);
     }
     if (!ts.isFunctionLike(node)) {
       ts.forEachChild(node, visit);
     }
   };
   ts.forEachChild(flow, visit);
-  return awaits;
+  return waits;
 }
 
 /**
@@ -67,7 +77,12 @@ function awaitsEvaluatedIn(flow: ts.Node): ts.AwaitExpression[] {
  * it, and the edit follows in its turn), and so does an argument of the edit's (it is evaluated before the edit is called). What is not
  * between: an `await` that runs elsewhere, as one in the edit's callback does once the edit was called; one evaluated before the step was
  * called — before it, or among its arguments — or after the edit; and the `await` the edit's own call is wrapped in, which is the edit's.
- * A source is not read that does not hold one call of each, in one function and the step first: its reading says so, for a reading of
+ * A `for await` statement (BACKLOG P2-205) is a wait where its `await` is: it counts put after the step and before the edit, as an `await`
+ * there does — with the edit in its body too —, and with the step in its iterable, or in its body and the edit after the loop. It counts
+ * not when the edit is in its iterable, called as the iterable is made, before its first answer is awaited; nor when it is the loop
+ * around the two, as the seam's is: each attempt calls the edit in the step's turn. A loop counted with the edit after it may leave by `break`
+ * at the step and await nothing more: what may wait is counted, as an `await` under an `if` is. A source is not read that does not hold one call of
+ * each, in one function and the step first: its reading says so, for a reading of
  * nothing would be green and say nothing.
  */
 function readSeam(text: string, file: string): Reading {
@@ -90,13 +105,18 @@ function readSeam(text: string, file: string): Reading {
     return { unreadable: `${file} calls target.edit before deps.beforeEdit` };
   }
   const startOf = (node: ts.Node): number => node.getStart(source);
-  // Whether what `awaited` awaits is, or holds, the call
-  const awaitsCall = (awaited: ts.AwaitExpression, call: ts.CallExpression): boolean =>
+  // Whether what `awaited` waits for is, or holds, the call: both are evaluated before the wait
+  const awaitsCall = (awaited: Wait, call: ts.CallExpression): boolean =>
     startOf(awaited.expression) <= startOf(call) && call.getEnd() <= awaited.expression.getEnd();
+  // A `for await` that holds the step, the edit after the loop: the answer it waits for next comes between the two
+  const loopAroundStep = (loop: ts.ForOfStatement): boolean =>
+    startOf(loop) <= startOf(step) && step.getEnd() <= loop.getEnd() && edit.getStart(source) >= loop.getEnd();
   const awaited = awaitsEvaluatedIn(flowOf(step, source)).filter((each) =>
     // After the step was called and before the edit's call ends — an await among the edit's arguments is evaluated before the edit is
-    // called —, or the step awaited
-    ((startOf(each) >= step.getEnd() && startOf(each) < edit.getEnd()) || awaitsCall(each, step))
+    // called —; the step among what is waited for, awaited or called as the iterable of a `for await` is made; or a `for await` around
+    // the step, the edit after it
+    ((startOf(each) >= step.getEnd() && startOf(each) < edit.getEnd()) || awaitsCall(each, step)
+      || (ts.isForOfStatement(each) && loopAroundStep(each)))
     && !awaitsCall(each, edit))
     .map((each) => ({
       line: source.getLineAndCharacterOfPosition(each.getStart(source)).line + 1,
@@ -110,12 +130,12 @@ const EDIT = 'await target.edit(builder).then((applied) => applied, () => false)
 
 /**
  * A seam in little, with the shape of the seam's loop (BACKLOG P2-188): in a function, a loop of two attempts that reads the document,
- * calls the step, does what `between` holds and calls the edit.
+ * calls the step, does what `between` holds and calls the edit — in the loop of `loop`, the seam's own by default.
  */
-function inLittle(between: string[], step = STEP, edit = EDIT): string {
+function inLittle(between: string[], step = STEP, edit = EDIT, loop = '  for (let attempt = 0; attempt < 2; attempt++) {'): string {
   return [
     'async function insert(deps, editor) {',
-    '  for (let attempt = 0; attempt < 2; attempt++) {',
+    loop,
     '    const target = await shown(editor);',
     '    const lines = read(target);',
     `    ${step}`,
@@ -125,6 +145,15 @@ function inLittle(between: string[], step = STEP, edit = EDIT): string {
     '  }',
     '}',
   ].join('\n');
+}
+
+/**
+ * A seam in little whose one loop is a `for await` over `iterable` (BACKLOG P2-205): in a function, the loop runs the lines of `body` for
+ * each of its answers, then what `after` holds.
+ */
+function awaitingInLittle(iterable: string, body: string[], after: string[] = [EDIT]): string {
+  return ['async function insert(deps, editor) {', `  for await (const each of ${iterable}) {`, ...body.map((line) => `    ${line}`), '  }', ...after, '}']
+    .join('\n');
 }
 
 /** Seams in little and what each is read as: what the reading counts, what it leaves alone, and the sources it does not read. */
@@ -143,6 +172,41 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
     name: 'counts a hop put between, in a block of its own',
     source: inLittle(['    if (settling) {', '      await hop();', '    }']),
     reading: { awaited: [{ line: 7, text: 'await hop()' }] },
+  },
+  {
+    name: 'counts a `for await` put between, a statement of its own: it waits for its iterator\'s first answer before the edit',
+    source: inLittle(['    for await (const each of settling) {', '      collect(each);', '    }']),
+    reading: { awaited: [{ line: 6, text: 'for await (const each of settling) { collect(each); }' }] },
+  },
+  {
+    name: 'counts nothing of a plain `for (const each of settling)` loop put between: it waits for nothing — a `for await` is known by its `await` modifier',
+    source: inLittle(['    for (const each of settling) {', '      collect(each);', '    }']),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for await` put between whose body holds the edit: the edit waits for its iterator\'s first answer',
+    source: inLittle([], STEP, 'for await (const target of targets(editor)) {\n      target.edit(builder);\n    }'),
+    reading: { awaited: [{ line: 6, text: 'for await (const target of targets(editor)) { target.edit(builder); }' }] },
+  },
+  {
+    name: 'counts a `for await` whose iterable calls the step and whose body holds the edit: the step is called as the iterable is made, and the edit waits for its first answer',
+    source: awaitingInLittle('(deps.beforeEdit?.(), settling)', ['target.edit(builder);'], []),
+    reading: { awaited: [{ line: 2, text: 'for await (const each of (deps.beforeEdit?.(), settling)) { target.edit(builder); }' }] },
+  },
+  {
+    name: 'counts a `for await` around the step, the edit after the loop: the answer it waits for next is awaited between the two',
+    source: awaitingInLittle('settling', ['deps.beforeEdit?.();']),
+    reading: { awaited: [{ line: 2, text: 'for await (const each of settling) { deps.beforeEdit?.(); }' }] },
+  },
+  {
+    name: 'counts nothing of a `for await` around the two, as the seam\'s loop would be: in an attempt the step is called after its answer, and the edit in the step\'s turn',
+    source: inLittle([], STEP, EDIT, '  for await (const attempt of attempts(editor)) {'),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing when the step and the edit are among the iterable of a `for await`: both are called as it is made, before its first answer is awaited',
+    source: awaitingInLittle('(deps.beforeEdit?.(), target.edit(builder), settling)', ['collect(each);'], []),
+    reading: { awaited: [] },
   },
   {
     name: 'counts the step awaited: the seam drops its result, and the edit follows in its turn',
