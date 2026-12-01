@@ -359,12 +359,21 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
 - A QuickPick of the suite's own, driven by the workbench's commands [executed 2026-11-30, VS Code 1.148.0 and 1.74.0; the same on both]:
   `workbench.action.closeQuickOpen` hides a shown list; `workbench.action.acceptSelectedQuickOpenItem` fires `onDidAccept` on a list
-  with no rows too, and another input UI shown hides the list. A move of the focus by `workbench.action.quickOpenSelectNext` asked a few
-  milliseconds after the focus last moved — after rows were replaced, after the move before — leaves it where it is: wait 150 ms before
-  each move, then wait for the change. `QuickPick.title` is in the typings of 1.74.0. `workbench.action.focusActiveEditorGroup` takes the
-  focus from a list only in a window with the desktop's focus (`vscode.window.state.focused`) [on 1.148.0: in the run that probed an unfocused
-  one the list stayed, as it did after `workbench.action.focusWindow`]; in every other such run the spec that needs the focus skipped itself
-  (`src/test/suite/showHints.test.ts`). On 1.148.0, text typed that some rows contain has VS Code list those rows first.
+  with no rows too, and another input UI shown hides the list. A move of the focus by `workbench.action.quickOpenSelectNext` is done
+  within a few milliseconds, and asked right after the move before it takes too: on a list with `ignoreFocusOut`, 100 of 100 moves in
+  each of three runs of 1.148.0 (one with the window focused, two without) and of two of 1.74.0 (both without), none later than 4 ms
+  [executed 2026-12-01, macOS arm64, a throwaway spec; BACKLOG INFRA-60]. So the suite's `moveFocus` waits for the change after a move
+  and nothing before it; a move that does not take fails its spec at 2 s. A new set of rows undoes a move (20 of 20 on each version):
+  asked at once after `items` is set, the move takes, and the new rows arrive and put the focus on their first — within 10 ms on
+  1.148.0, within a millisecond on 1.74.0. So a walk waits 150 ms once its rows are set (`listedLabels`, `listedRows`), a fixed wait
+  and no condition; after it, a walk's moves asked right after one another all took, 20 of 20 walks on each version, the slowest in 28 ms.
+  Asked at once after a list is shown, a move takes too: within 12 ms, save on 1.74.0, where it took over a second once in each of two
+  runs of 20 — against the suite's 2 s. `QuickPick.title` is in the typings of 1.74.0.
+  `workbench.action.focusActiveEditorGroup` takes the focus from a list only in a window with the desktop's focus
+  (`vscode.window.state.focused`) [on 1.148.0: in the run that probed an unfocused one the list stayed, as it did after
+  `workbench.action.focusWindow` — no command of 1.74.0: "command not found" [executed 2026-12-01]]; in every other such run the
+  spec that needs the focus skipped itself (`src/test/suite/showHints.test.ts`). On 1.148.0, text typed that some rows contain has
+  VS Code list those rows first.
 - VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus — another window taking it, another VS Code
   starting — and the hidden list then takes no command and no keystroke and fires no event [executed 2026-11-30, VS Code 1.148.0: the list's
   `onDidHide` 3 ms before `onDidChangeWindowState` with `focused: false`] (INFRA-43). So the suite's own lists set `ignoreFocusOut`

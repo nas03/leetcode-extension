@@ -4485,12 +4485,52 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
+### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
 **Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
 asked a few milliseconds after the focus last moved leaves it where it is. INFRA-43 showed that a list hidden by the window's loss of focus
 takes no move at all, and its lists now keep open; whether the earlier measure saw that, or a real limit of VS Code's, is not known.
 **Done when:** on lists with `ignoreFocusOut`, moves asked right after one another are measured on 1.148.0 and 1.74.0 (a throwaway spec, 20
 walks each); the pause is kept with the measure cited, or removed with CLAUDE.md's sentence, and 8 consecutive runs are green.
+**Done:** this commit — the pause is gone from both `moveFocus`s: the helper asks for the move at once and waits for the change after it, as it
+did; CLAUDE.md's sentence says what was measured. **Measured** [executed 2026-12-01, macOS arm64; a throwaway spec at the end of
+`showHints.test.ts`, removed again before any run counted below; a QuickPick of the spec's own with `ignoreFocusOut` and five rows]:
+(1) Moves asked right after one another — the next as soon as the move before is seen —, 20 walks of five on each run: all took, 100 of 100 in
+each of three runs of 1.148.0 (the window with the desktop's focus in one, without in two) and of two of 1.74.0 (both without: a run with the
+focus was not got on it), each change seen by the time the command returned, at most 1.9, 1.2 and 3.7 ms after the ask on 1.148.0 and 3.9 and
+3.5 ms on 1.74.0, with never more than 0.1 ms between a change seen and the next ask. Two moves asked without waiting for the first to be seen
+moved two rows, 20 of 20 on each run. (2) The suite's own walk with the helper's pause gone — rows replaced, the walk's 150 ms, then five moves
+right after one another —: every move took, in 20 of 20 walks on each version (twice on 1.148.0, once on 1.74.0), the slowest in 28 ms.
+(3) A new set of rows undoes a move. Asked at once after `items` is set, the move took and was undone every time, 20 of 20 on each run:
+on 1.148.0 the focus was seen on the second row and, 2–10 ms after the ask, on the new rows' first; on 1.74.0 in the same millisecond, through
+a moment with no focused row. So the 150 ms a walk waits once its rows are set stays (`listedLabels`, `listedRows`), and its comment now says
+it is for that; where a spec walks right after the rows changed (`listedRows` after the last Enter of Show Hints) a move now comes 150 ms
+after the rows where 300 ms did, and VS Code's putting back of the focus was 10 ms at its latest here. (4) A move asked at once after a list
+is shown took too, 20 of 20 on each run: within 12 ms, save on 1.74.0, where the command returned after 1077 ms once (the 8th walk of one
+run) and 1241 ms once (the 17th of the other) — against the suite's 2 s; no spec asks a move that early.
+So of the claim the pause rested on (P1-10g's record, 2026-11-30) one half is a limit of VS Code's — the rows — and the other, a move lost
+after a move, did not come again on 500 moves: for it the known cause is INFRA-43's, a list hidden by the window's loss of focus, which had no
+`ignoreFocusOut` then. That this is what those two floor runs saw is a guess: nothing is left to tell. Not looked at: VS Code's source for any
+of the four, a window with the focus on 1.74.0, and Linux (CI has run for nobody: INFRA-1). By the way: `workbench.action.focusWindow` is no
+command of 1.74.0 — "command not found", from the throwaway's own ask for the focus, which failed its two floor runs and no spec of the suite.
+After the change: `npm run check` exit 0 (36 files, 1650 tests); 8 consecutive runs of `npm run test:ext` green on 1.148.0 — two with 217
+passing and 2 pending (the window without the desktop's focus), six with 219 passing and none pending —, their tests 10–11 s where the
+baseline's were 15; `npm run test:ext:floor` green on 1.74.0 (219 passing, none pending). The walks are the check on both: a move that does
+not take fails its spec as "the focus reaches row N: not within 2 s". Nothing skipped, no assertion, deadline or pause besides the helper's
+own changed. No user-facing change: no CHANGELOG entry, as INFRA-43's.
+**Review (loop-reviewer): APPROVE, no must-fix; its five should-fix are taken, all on wording.** The range "2–10 ms after the ask" was
+1.148.0's alone: CLAUDE.md says within 10 ms there and within a millisecond on 1.74.0. `moveFocus`'s comment said `listedLabels` "waits for"
+the rows' arrival, where it waits a fixed 150 ms: now said so. "Takes a few milliseconds" is "within a few milliseconds" (the middle ask on
+1.148.0 took 0.1–0.2 ms). "What undoes a move is a new set of rows" read as the one cause: "a new set of rows undoes a move" now, as this
+record hedges. Kept as written against its doubt: the slow asks after `show()` fell once in each of two runs of 20 — it could not see which
+run each fell in; each run's output named its own, the 8th walk of the first and the 17th of the second. Its two follow-ups need no item:
+1.74.0 with the window focused was not measured by the throwaway, and the suite's walks ran green in that state there (below); a move asked
+right after `show()` has a second of the suite's 2 s left on 1.74.0, said in CLAUDE.md with the 2 s named. The reviewer read the diff, every
+caller of the walks and this record; it ran `npm run check` (green) and `npm run test:ext` once (1.148.0, 219 passing, the window focused).
+After the review, its fixes being comments and prose alone: `npm run check` exit 0; `npm run test:ext` green on 1.148.0 (219 passing, none
+pending) and `npm run test:ext:floor` green on 1.74.0 (219 passing, none pending — the window had the focus there too, so the walks ran
+without the pause in that state on the floor as well).
+Size: 91 raw lines — BACKLOG.md 42, the two spec files 28, CLAUDE.md 21: `S` was the estimate.
+Follow-ups: none.
 
 ### [ ] INFRA-52 · The probe's Windows control key, ctrl+shift+alt+x, may be AltGr on some layouts `S`
 **Why:** Review of INFRA-9b. The control "an unbound key is seen" presses `ctrl+shift+alt+x` on Windows and Linux, chosen from
