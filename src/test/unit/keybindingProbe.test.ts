@@ -81,6 +81,10 @@ interface Probe {
   ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[] }>;
   /** The detail of the check "runs" for a chord `pressChord` stopped. */
   unstartedDetail(unstarted: string, unpressed: string[]): string;
+  /** An expression of the workbench page, true while an editor is open in the editor area. */
+  EDITOR_OPEN: string;
+  /** An expression of the workbench page, true once the instance shows the file `name` it was started with. */
+  LAUNCHED(name: string): string;
   /** The keys of a chord the probe presses with the extension: all of them for a command of SHOWN, the first key alone for any other. */
   pressedKeys(command: string, keys: string[][]): string[][];
   /** The key of the control "an unbound key is seen" on `platform` (`process.platform`): one VS Code binds to nothing by default. */
@@ -742,6 +746,50 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(read(probe.paletteLists(toggle), palette(undefined))).toBe(false);
     expect(read(probe.paletteLists('Toggle Keyboard Shortcuts Troubleshooting'), palette(toggle))).toBe(false);
     expect(read(probe.paletteLists('View: Open Next Editor'), palette('View: Open Next Editor in Group'))).toBe(false);
+  });
+
+  it('the launch: waits for the file in the editor area — its tab active and its code editor there to take a key — not for a drawn line, which a covered window has none of and the panels have with no file (INFRA-25)', () => {
+    // The page as the measures found it [executed 2026-12-01, macOS arm64, VS Code 1.74.0 and 1.148.0]: each selector the page answers,
+    // by the parts the probe's expressions ask for; the active tab by its label.
+    const page = (parts: string[], tab?: string): Pick<Page, 'querySelector'> => ({
+      querySelector: (selector) => {
+        if (selector === '.editor-group-container.active .tab.active') {
+          return tab === undefined ? null : { getAttribute: (name: string) => (name === 'aria-label' ? tab : null) };
+        }
+        return selector.split(', ').some((asked) => parts.some((part) => asked === part)) ? {} : null;
+      },
+    });
+    const group = '.editor-group-container:not(.empty)';
+    const native = '.editor-group-container.active .editor-instance .monaco-editor .native-edit-context';
+    const textarea = '.editor-group-container.active .editor-instance .monaco-editor textarea.inputarea';
+    const line = '.monaco-editor .view-line'; // the selector the launch waited for until INFRA-25
+    const launches = {
+      // 1.148.0, visible: lines drawn in the file's editor and in the panels' four code editors.
+      'VS Code 1.148.0, the window visible': page([group, native, line, '.editor-group-container .monaco-editor .view-line'], 'probe.txt'),
+      // 1.148.0, covered: the file's editor draws no line, the panels' editors still have one.
+      'VS Code 1.148.0, the window covered': page([group, native, line], 'probe.txt'),
+      // 1.74.0, covered: one code editor in the page, the file's, and no line drawn at all — where the old wait ran out.
+      'VS Code 1.74.0, the window covered': page([group, textarea], 'probe.txt'),
+    };
+    for (const [is, shown] of Object.entries(launches)) {
+      expect([is, read(probe.LAUNCHED('probe.txt'), shown)]).toEqual([is, true]);
+      expect(read(probe.EDITOR_OPEN, shown)).toBe(true);
+    }
+    expect(read(`!!document.querySelector(${JSON.stringify(line)})`, launches['VS Code 1.74.0, the window covered'])).toBe(false);
+    // "View: Close All Editors" on both versions: a line drawn in a panel, no editor in the editor area — no file shown, as the
+    // old wait would have had it.
+    const noFile = page([line]);
+    expect(read(`!!document.querySelector(${JSON.stringify(line)})`, noFile)).toBe(true);
+    expect(read(probe.LAUNCHED('probe.txt'), noFile)).toBe(false);
+    expect(read(probe.EDITOR_OPEN, noFile)).toBe(false);
+    // Another file's tab active, or the file's tab with no code editor of it to take a key: not the file the probe started with.
+    expect(read(probe.LAUNCHED('probe.txt'), page([group, native, line], 'probe.py'))).toBe(false);
+    expect(read(probe.LAUNCHED('probe.txt'), page([group, line], 'probe.txt'))).toBe(false);
+    // Nor a tab and a code editor where the editor groups say none is open: the state of INFRA-19 is read first.
+    expect(read(probe.LAUNCHED('probe.txt'), page([native, line], 'probe.txt'))).toBe(false);
+    // A code editor of a panel is not the file's: only the active group's counts.
+    expect(read(probe.LAUNCHED('probe.txt'), page([group, '.monaco-editor .native-edit-context'], 'probe.txt'))).toBe(false);
+    expect(probe.LAUNCHED('probe.txt')).not.toContain('view-line');
   });
 
   it('removeProfile: removes the profile of an ended instance', () =>

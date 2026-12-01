@@ -6393,7 +6393,7 @@ leetcode.copyProblemLink … the probe sees its message" PASS on each version. `
 pressed …", on each version; no Open File dialog came. The same runs found INFRA-110 (a second distinct first key in a context) and showed
 INFRA-31's "and the status bar says so" on a FAIL line of a key that started nothing. The committed manifest: all checks passed on 1.148.0.
 
-### [ ] INFRA-25 · The probe's launch check passes without the file: `.monaco-editor .view-line` `S`
+### [x] INFRA-25 · The probe's launch check passes without the file: `.monaco-editor .view-line` `S`
 **Why:** INFRA-19. `launch` waits for `.monaco-editor .view-line` to prove that the file it started VS Code with is shown. On 1.148.0 that selector
 is still found with no file open — the page holds four code editors, one of a panel and three of the chat's; which of them has the line was not looked
 at — and after a reopen, with the window hidden, an open file renders no line at all; what the check gives on a window that is covered at launch
@@ -6407,6 +6407,20 @@ wherever only a frame updates it: the status bar kept `Ln 1, Col 1`, a typed lin
 side by side, the Default Keybindings editor showed its find match nowhere and an inserted snippet no tab stop. What a key or a command
 toggles stayed right — the tabs, the find widget's `visible` — and so did the log. At launch the focus is on the Output panel's code
 editor, on both versions.
+**Done:** this commit — `launch` waits for `LAUNCHED(name)`: an editor open in the editor area (`EDITOR_OPEN`, INFRA-19's), its active tab
+labelled with the file's name, and the file's own focus target in the active group (`FILE_FOCUS_TARGET`: `.native-edit-context` or
+`textarea.inputarea` under `.editor-group-container.active .editor-instance .monaco-editor`). A spec in `keybindingProbe.test.ts` evaluates
+`LAUNCHED` and `EDITOR_OPEN` on the pages measured below; five mutants (no tab, any code editor's target, the old `.view-line` or'ed in, no
+`textarea.inputarea`, no `EDITOR_OPEN`) each turn it red. **Measured** [executed 2026-12-01, macOS arm64; a throwaway `console.log` of the page's facts after the
+launch wait and after `View: Close All Editors`, removed again; four runs on 1.148.0, six on 1.74.0]: 1.148.0, four launches visible and two
+covered by chance (`visibilityState` `hidden`), two more hidden on purpose (a throwaway `osascript` that sets the started process's `visible`
+to false before the wait): every launch `LAUNCHED` true; hidden, no `.view-line` in an editor group, while `.monaco-editor .view-line` was still
+found (four code editors in the page). 1.74.0: eleven launches visible, none covered by chance; one hidden on purpose: `LAUNCHED` true and **no
+`.view-line` anywhere** (one code editor in the page) — the old wait would have run out there and failed the start. After `View: Close All
+Editors` (40 reads): `LAUNCHED` false every time; `.monaco-editor .view-line` true in 32 — all 16 on 1.148.0 and 16 of 24 on 1.74.0 (8
+visible, 8 hidden) — and false in 8, all on 1.74.0 with the window hidden (the two runs hidden by `osascript` or with Finder activated meanwhile).
+The active tab's label was the bare name `probe.txt` at every launch on both versions, the instance with the folder and `probe.py` included
+(ten of them): `ACTIVE_TAB` had been measured for `probe.py` alone (INFRA-3). Every run: all checks passed.
 
 ### [ ] INFRA-26 · The notebook editor: a state the probe never reached, where VS Code binds a key next to the chord's `S`
 **Why:** INFRA-3's lead. VS Code binds `ctrl+alt+j` to `notebook.cell.joinBelow` when `notebookEditorFocused` — on macOS ⌃⌥J, on Windows

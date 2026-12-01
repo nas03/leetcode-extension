@@ -294,6 +294,14 @@ const NO_EDITOR_FOCUS = `document.activeElement?.blur()`;
 const FOCUS_FIND = `[...document.querySelectorAll('.find-widget input, .find-widget textarea, .find-widget .native-edit-context')][0]?.focus()`;
 // True while the active tab is the file `name`: both versions label a tab with its file name [executed 2026-11-30, 1.74.0 and 1.148.0].
 const ACTIVE_TAB = (name) => `document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') === ${JSON.stringify(name)}`;
+// Where the code editor of the active editor group takes the focus of a key — not a code editor of a panel or of the chat, which
+// FOCUS_EDITOR may find too —: a native edit context in 1.148.0, a hidden textarea in 1.74.0. Both are in the page while the
+// window is covered, when no line of the file is drawn (INFRA-25).
+const FILE_FOCUS_TARGET = ['.native-edit-context', 'textarea.inputarea'].map((target) => `.editor-group-container.active .editor-instance .monaco-editor ${target}`).join(', ');
+// True once the instance shows the file `name` it was started with: an editor open in the editor area (EDITOR_OPEN), its active tab
+// that file, and the file's code editor there to take a key. Not `.monaco-editor .view-line`, which VS Code 1.148.0 has in its panels
+// with no file open, and which an open file has none of while the window is covered (INFRA-25).
+const LAUNCHED = (name) => `(${EDITOR_OPEN}) && (${ACTIVE_TAB(name)}) && !!document.querySelector(${JSON.stringify(FILE_FOCUS_TARGET)})`;
 // True while what has the focus lies inside what `selector` matches.
 const FOCUS_IS_INSIDE = (selector) => `!!document.activeElement?.closest(${JSON.stringify(selector)})`;
 // Where a key is pressed with the focus outside every editor (VIEWS and TERMINAL below): the list of the Explorer's file tree; the
@@ -819,7 +827,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
     }
     return result.value;
   };
-  if (!(await guarded(() => waitFor(() => evaluate("!!document.querySelector('.monaco-editor .view-line')"), 30_000)))) {
+  if (!(await guarded(() => waitFor(() => evaluate(LAUNCHED(path.basename(file))), 30_000)))) {
     await instance.close();
     throw new Error(`VS Code ${version} did not show the file it was started with.\n${output.slice(-2000)}`);
   }
@@ -1148,5 +1156,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED };
 }
