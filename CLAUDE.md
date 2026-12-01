@@ -55,7 +55,8 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         message says so (P1-4b).
                         The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
                         read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188) —
-                        read from the source by a unit spec, which fails on an `await` between the two calls (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
+                        read from the source by a unit spec, which fails on an `await` between the two calls — a `for await` statement too, by its `await` modifier (P2-205) —
+                        (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
                         it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188);
@@ -398,7 +399,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   2026-12-01, 1.148.0, one extension run under a mutant] One macrotask's hop there left the whole suite green — 235 passing and 4 pending, as
   on the clean tree. No run has shown a hop. So since P2-189 a unit spec parses `src/fetchAndInsert.ts` and fails on an `await` between the
   step's call and the edit's, the step awaited included (`src/test/unit/fetchAndInsert.source.test.ts`; a reading of no call is not green
-  either; a `for await` there is not seen yet, BACKLOG P2-205).
+  either). Since P2-205 the reading counts a `for await` statement there too, by its `await` modifier: put between the two calls, with the edit
+  in its body too; with the step in its iterable, or in its body and the edit after the loop. It counts nothing when the edit is in its
+  iterable — called as the iterable is made, before the loop's first wait —, nor when it is the loop around the two, as the seam's own `for`
+  is. Not seen: an `await using` in a block that ends between the two calls, which waits there [executed 2026-12-02, TypeScript 5.9.3's emit
+  run on Node v24.18.0] — BACKLOG P2-297.
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
@@ -419,9 +424,16 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   was, the message is shown, and the other file stays in front. So no spec of the suite holds the seam to looking for the file again on
   its second attempt (`editorShowing`, in the loop), for a spec cannot rest on which version's outcome comes: a unit spec with `vscode`
   mocked holds it (`src/test/unit/fetchAndInsert.test.ts`, P2-204), its fake resolving an edit `false` whose document changed since it
-  was read, and rejecting one by an editor not among the visible editors. Seen on
-  1.74.0 alone, not read: with no competing edit the promise of that `showTextDocument` had not settled 2 s after its editor was shown
-  (400 of 400); with one it settled within 50 ms of the step (397 of 400; BACKLOG P2-206). Not measured: CI's runner.
+  was read, and rejecting one by an editor not among the visible editors. The promise of that show settles as its editor is shown
+  [executed 2026-12-01, both versions; a throwaway spec since removed: BACKLOG P2-206]: with no competing edit 0 to 0.2 ms after the
+  event that lists the file on 1.74.0 and 0.3 to 8.1 ms after it on 1.148.0, with a competing edit 0 to 0.8 and 0.7 to 10 ms — 150 runs
+  of each on 1.74.0 and 300 on 1.148.0, the promise's handlers attached in the step's turn —; with the promise left alone, the file was
+  shown in as many on each and had settled when a handler was attached 2 s later. What P2-204's probe read — unsettled 2 s after its
+  editor was shown, on 1.74.0 alone — is not confirmed. A `closeAllEditors` started in the step itself, right after the show, has the
+  promise reject on 1.74.0 — `Could NOT open editor for "…" because another editor opened in the meantime.` —, 40 of 40; on 1.148.0 the
+  close is done first and the show lands after it and stays open, 40 of 40. Started as the seam is done, the show on its way, the close
+  leaves the promise settling in 40 of 40 on each. `editorShowing` maps a rejection to `undefined`, as a closed file. Not measured:
+  CI's runner; 1.148.0 with the window focused; a close racing the show of a file on disk.
 - The focus is not `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: `showTextDocument(document, { viewColumn, preserveFocus: true })`
   leaves the focus where it is — a key typed keeps going into the file of another group —, and `activeTextEditor` stays that file; shown over
   the file of its own group that had the focus, no editor has it afterwards: a key typed goes into no file, while `activeTextEditor` names
