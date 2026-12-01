@@ -116,8 +116,9 @@ describe('htmlToText: entities', () => {
     ['letterlike symbols', '&fnof;&image;&weierp;&real;&trade;&alefsym;', 'ƒℑ℘ℜ™ℵ'],
     ['Latin extended-B and modifier letters', '&OElig;&oelig;&Scaron;&scaron;&Yuml;&circ;&tilde;', 'ŒœŠšŸˆ˜'],
     ['arrows', '&larr;&uarr;&rarr;&darr;&harr;&crarr;&lArr;&uArr;&rArr;&dArr;&hArr;', '←↑→↓↔↵⇐⇑⇒⇓⇔'],
-    // Wrapped in letters: the cleanup trims spaces from the ends of the text
-    ['spaces and marks', 'x&ensp;&emsp;&thinsp;&zwnj;&zwj;&lrm;&rlm;x', 'x' + String.fromCodePoint(0x2002, 0x2003, 0x2009, 0x200c, 0x200d, 0x200e, 0x200f) + 'x'],
+    // Wrapped in letters: the cleanup trims spaces from the ends of the text. Since P2-16 the spaces are plain ones, which the
+    // cleanup collapses, and the marks are dropped (`htmlToText: characters a browser shows differently`)
+    ['spaces and marks', 'x&ensp;&emsp;&thinsp;&zwnj;&zwj;&lrm;&rlm;x', 'x x'],
     ['mathematical operators', '&forall;&part;&exist;&empty;&nabla;&isin;&notin;&ni;&prod;&sum;&minus;&lowast;&radic;&prop;&infin;&ang;&and;&or;&cap;&cup;&int;&there4;&sim;&cong;&asymp;&ne;&equiv;&le;&ge;&sub;&sup;&nsub;&sube;&supe;&oplus;&otimes;&perp;&sdot;', '∀∂∃∅∇∈∉∋∏∑−∗√∝∞∠∧∨∩∪∫∴∼≅≈!=≡<=>=⊂⊃⊄⊆⊇⊕⊗⊥⋅'],
     ['technical symbols and shapes', '&lceil;&rceil;&lfloor;&rfloor;&lang;&rang;&loz;&spades;&clubs;&hearts;&diams;', '⌈⌉⌊⌋⟨⟩◊♠♣♥♦'],
   ])('decodes the %s of that set', (_, html, text) => {
@@ -131,7 +132,9 @@ describe('htmlToText: entities', () => {
   it.each([
     ['an unknown name', '&foobar;'],
     ['a name that every object has as a property', '&constructor;'],
-    ['a reference without its semicolon', '&#39 &nbsp'],
+    // A name without its semicolon is decoded since P2-16 when a browser decodes it (`&nbsp` was here): a number is not
+    ['a numeric reference without its semicolon', '&#39 &#x27'],
+    ['a name without its semicolon that is no legacy name', '&hellip &euro &Yuml'],
     ['a reference without a number', '&#; &#x;'],
     ['a bare ampersand', 'a & b'],
   ])('leaves %s as written', (_, html) => {
@@ -145,6 +148,126 @@ describe('htmlToText: entities', () => {
     ['one beyond the last code point', '&#x110000;'],
   ])('decodes a reference to %s as the replacement character', (_, html) => {
     expect(htmlToText(html)).toBe('�');
+  });
+});
+
+// P2-16, a human's decision per group: (1) a reference from 128 to 159 is the Windows-1252 character a browser shows; (2) a
+// space-like character is a plain space, and the invisible marks are dropped as the zero-width space is; (3) U+2028 and U+2029
+// end a line, and every other control character but tab is dropped; (4) a legacy name without its semicolon is decoded
+describe('htmlToText: characters a browser shows differently', () => {
+  const char = (code: number): string => String.fromCodePoint(code);
+
+  // The oracle is the WHATWG Windows-1252 decoder of Node: where it gives a C1 control character (129, 141, 143, 144, 157),
+  // group (3) drops it
+  const windows1252 = new TextDecoder('windows-1252');
+  const codes128to159 = Array.from({ length: 32 }, (_, index) => 128 + index);
+  it.each(codes128to159)('decodes &#%i; as the Windows-1252 character a browser shows', (code) => {
+    const shown = windows1252.decode(Uint8Array.of(code));
+    const expected = shown.codePointAt(0)! < 0xa0 ? '' : shown;
+    expect(htmlToText(`x&#${code};x`)).toBe(`x${expected}x`);
+    expect(htmlToText(`x&#x${code.toString(16)};x`)).toBe(`x${expected}x`);
+  });
+
+  it('holds the oracle to the characters it is meant to give', () => {
+    expect([128, 133, 150, 153, 159].map(code => windows1252.decode(Uint8Array.of(code))).join('')).toBe('€…–™Ÿ');
+    expect(htmlToText('a&#150;b&#128;')).toBe('a–b€');
+  });
+
+  it('leaves a character beside that range as Unicode has it', () => {
+    expect(htmlToText('x&#127;&#160;&#161;x')).toBe('x ¡x');
+  });
+
+  const spaces = [0xa0, ...Array.from({ length: 11 }, (_, index) => 0x2000 + index)];
+  it.each(spaces.map(code => [code.toString(16).toUpperCase().padStart(4, '0'), code] as const))('turns U+%s, raw or as a reference, into a plain space', (_, code) => {
+    expect(htmlToText(`a${char(code)}b`)).toBe('a b');
+    expect(htmlToText(`a&#${code};b`)).toBe('a b');
+  });
+
+  it('turns the named space-like characters into plain spaces, which the cleanup collapses', () => {
+    expect(htmlToText('a&ensp;b&emsp;c&thinsp;d&#xA0;&#160;e')).toBe('a b c d e');
+  });
+
+  it('leaves a blank line for a paragraph that holds only space-like characters', () => {
+    expect(htmlToText('<p>one.</p>\n<p>&ensp;&#xA0;</p>\n<p>two.</p>')).toBe('one.\n\ntwo.');
+  });
+
+  it('keeps the space-like characters of a code block as plain spaces, its spacing kept', () => {
+    expect(htmlToText('<pre>a&#160;&#160;b' + char(0x2003) + 'c</pre>')).toBe('    a  b c');
+  });
+
+  it('leaves a space-like character outside the range the decision names as it is', () => {
+    expect(htmlToText('a' + char(0x202f) + 'b')).toBe('a' + char(0x202f) + 'b');
+  });
+
+  it.each([
+    ['&zwnj;', 0x200c], ['&zwj;', 0x200d], ['&lrm;', 0x200e], ['&rlm;', 0x200f],
+  ])('drops %s, named, raw or as a reference', (name, code) => {
+    expect(htmlToText(`a${name}b`)).toBe('ab');
+    expect(htmlToText(`a${char(code)}b`)).toBe('ab');
+    expect(htmlToText(`a&#x${code.toString(16)};b`)).toBe('ab');
+  });
+
+  it.each([
+    ['U+2028', 0x2028], ['U+2029', 0x2029],
+  ])('ends a line at %s, raw or as a reference', (_, code) => {
+    expect(htmlToText(`a${char(code)}b`)).toBe('a\nb');
+    expect(htmlToText(`a&#${code};b`)).toBe('a\nb');
+    expect(htmlToText(`<pre>a${char(code)}b</pre>`)).toBe('    a\n    b');
+  });
+
+  const controls = [0x01, 0x08, 0x0b, 0x0c, 0x0e, 0x1b, 0x1f, 0x7f, 0x80, 0x85, 0x9f];
+  it.each(controls)('drops the control character %i, raw, as a reference too when it is no Windows-1252 one', (code) => {
+    expect(htmlToText(`a${char(code)}b`)).toBe('ab');
+    expect(htmlToText(`<pre>a${char(code)}b</pre>`)).toBe('    ab');
+    if (code < 0x80) {
+      expect(htmlToText(`a&#${code};b`)).toBe('ab');
+    }
+  });
+
+  it('keeps a tab: the cleanup makes it a space outside a code block, and a code block keeps it', () => {
+    expect(htmlToText('a\tb')).toBe('a b');
+    expect(htmlToText('<pre>a\tb&#9;c</pre>')).toBe('    a\tb\tc');
+  });
+
+  it.each([
+    ['&amp', 'a &amp b', 'a & b'],
+    ['&lt and &gt', '1 &lt 2 &gt 0', '1 < 2 > 0'],
+    ['&quot', '&quotx&quot', '"x"'],
+    ['&nbsp', 'a&nbspb', 'a b'],
+    ['&copy and &reg', '&copy &reg', '© ®'],
+    ['a Latin-1 letter', '&eacute&Ntilde&yuml', 'éÑÿ'],
+    ['the uppercase names', '&AMP &LT &GT &QUOT &COPY &REG', '& < > " © ®'],
+    ['a legacy name before letters or digits', '&copy2024 &ampx', '©2024 &x'],
+    ['a legacy name at the start of a longer name', '&notin &copyright &part', '¬in ©right &part'],
+  ])('decodes %s without its semicolon, as a browser does', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  // With its semicolon a name is decoded whole or not at all: the legacy rule is for names without one. So an HTML5 name the
+  // table of HTML 4.01 lacks stays as written, not cut after its legacy start (`&parallel;` is no paragraph sign and `llel;`)
+  it.each([
+    ['an HTML5 name that starts with a legacy name', '&parallel; &ltimes; &gtrsim; &notni; &copysr; &timesb;'],
+    ['an unknown name that starts with a legacy name', '&notit;'],
+  ])('leaves %s with its semicolon as written', (_, html) => {
+    expect(htmlToText(html)).toBe(html);
+  });
+
+  // The address of an image is the value of an attribute, where a browser decodes a legacy name without its semicolon only
+  // as a whole name, and not before `=`
+  it.each([
+    ['a query whose names are legacy names', '<img src="a.png?x=1&copy=2&para=3&not=4">', '[image: a.png?x=1&copy=2&para=3&not=4]'],
+    ['a legacy name before letters', '<img src="a.png?a&ampx=1&hellip">', '[image: a.png?a&ampx=1&hellip]'],
+    ['a whole legacy name, and references with their semicolon', '<img src="a.png?x=&lt&amp;y=&para;&#38;">', '[image: a.png?x=<&y=¶&]'],
+    ['an ampersand the decoding gives', '<img src="a.png?q=&amp;lt;">', '[image: a.png?q=&lt;]'],
+    ['a comparison the decoding gives', '<img src="a&lt;b&gt;c">', '[image: a<b>c]'],
+    ['a less-than sign, the text after it kept', '<img src="x?q=&lt;1"><p>Next paragraph</p>', '[image: x?q=<1]\nNext paragraph'],
+  ])('decodes the address of an image by the rule of an attribute: %s', (_, html, text) => {
+    expect(htmlToText(html)).toBe(text);
+  });
+
+  it('still decodes the whole name when it has its semicolon, and the uppercase names with it too', () => {
+    expect(htmlToText('&notin; &part; &copy;')).toBe('∉ ∂ ©');
+    expect(htmlToText('&AMP;&LT;&GT;&QUOT;&COPY;&REG;')).toBe('&<>"©®');
   });
 });
 

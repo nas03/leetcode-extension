@@ -554,6 +554,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A tag whose name starts like one the description's conversion knows is no longer taken for it: `<picture>` and `<progress>`
   started a line as `<p>` does, `<preview>` started a code block, and `<codex>`, `<super>` or `<subject>` took the quotes, `^` or
   `_` of `<code>`, `<sup>` or `<sub>` meant for a later tag.
+- Characters of a description a browser shows differently are written as it shows them. A reference from `&#128;` to `&#159;`
+  is the Windows-1252 character (`&#150;` an en dash, `&#128;` a euro sign), not an invisible control character. A no-break or
+  other space-like character (`&#160;`, `&ensp;`, `&emsp;`, `&thinsp;`, U+2000–U+200A) is a plain space, so a paragraph of them
+  leaves a blank line; `&zwnj;`, `&zwj;`, `&lrm;` and `&rlm;` are dropped, as the zero-width space was. U+2028 and U+2029 end a
+  line, and the other control characters but tab are dropped instead of being copied into the docstring. A name written without
+  its semicolon is decoded when it is one of the legacy names a browser decodes so (`&amp`, `&nbsp`, `&copy2024`) — in the address
+  of an image only as a whole name and not before `=`, so `?a=1&copy=2` stays as written —, and `&AMP;`, `&LT;`, `&GT;`, `&QUOT;`,
+  `&COPY;` and `&REG;` are decoded too.
 
 ### Removed
 - The retry of a failed fetch with a slug derived from the problem title. The search already passes LeetCode's own slug,
