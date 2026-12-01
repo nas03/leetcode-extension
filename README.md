@@ -388,6 +388,41 @@ class Solution:
 
 ```
 
+In another language — a `.java` file at the default of `leetcode.language`, or the setting set to `java` — the description goes
+into that language's comments, above the starter code LeetCode gives for it. The same problem in Java (a unit test compares this
+block with the code too):
+
+```java
+/*
+Two Sum
+LeetCode 1 - Difficulty: Easy
+Topics: Array, Hash Table
+URL: https://leetcode.com/problems/two-sum/
+
+Given an array of integers 'nums' and an integer 'target', return indices of the two numbers such that they add up to 'target'.
+
+You may assume that each input would have exactly one solution, and you may not use the same element twice.
+
+You can return the answer in any order.
+
+Constraints:
+
+• '2 <= nums.length <= 10^4'
+
+• '-10^9 <= nums[i] <= 10^9'
+
+• Only one valid answer exists.
+
+Follow-up: Can you come up with an algorithm that is less than 'O(n^2)' time complexity?
+*/
+
+class Solution {
+    public int[] twoSum(int[] nums, int target) {
+
+    }
+}
+```
+
 For tree and linked-list problems, LeetCode's starter code also carries a class definition, as comments; the
 extension uncomments it:
 
@@ -437,10 +472,10 @@ numbers and a nested list its indentation, each row of a table stands on its own
 ### ✨ Key Features Shown:
 - **Header**: the title, LeetCode's number and difficulty, the topics and the URL on LeetCode. `Topics:` is left out
   for a problem LeetCode files under no topic
-- **Clean docstring**: The description as a docstring, without the Examples section
+- **Clean docstring**: The description as a docstring, without the Examples section — in Java, a block comment
 - **Plain text, not Markdown**: list items as `•` bullets, inline code in quotes (`'nums'`), superscripts as `^`
-- **Starter code**: LeetCode's Python3 template follows the docstring; for trees and linked lists its class
-  definition is uncommented
+- **Starter code**: LeetCode's Python3 template follows the docstring — its Java template the Java comment; for trees
+  and linked lists the class definition of the Python3 template is uncommented
 
 ## 🎯 Why This Extension?
 

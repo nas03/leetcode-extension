@@ -43,11 +43,16 @@ const manifest = JSON.parse(read('package.json')) as Manifest;
 const lines = (text: string): string => text.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
 const readme = lines(read('README.md'));
 
-// The text between the fences of the n-th fenced `python` block of the README; a block ends with a newline.
-function pythonBlock(n: number): string {
-  const blocks = [...readme.matchAll(/```python\n([\s\S]*?)```/g)].map((match) => match[1]);
-  expect(blocks[n], `python block ${n} of README.md`).toBeDefined();
+// The text between the fences of the n-th fenced block of the README in `language`; a block ends with a newline.
+function fencedBlock(language: string, n: number): string {
+  const blocks = [...readme.matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map((match) => match[1]);
+  expect(blocks[n], `${language} block ${n} of README.md`).toBeDefined();
   return blocks[n];
+}
+
+// The n-th fenced `python` block of the README.
+function pythonBlock(n: number): string {
+  return fencedBlock('python', n);
 }
 
 // A keybinding of `package.json` as the README spells a chord: `alt+cmd+j cmd+l` → `Option+Cmd+J Cmd+L`.
@@ -866,6 +871,16 @@ describe('README.md', () => {
     const inserted = lines(formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum')));
 
     expect(pythonBlock(0)).toBe(inserted);
+  });
+
+  // BACKLOG P2-75. Since P1-1d a problem is written in the comments of another language too, and the demo showed Python3's alone: a reader
+  // could not see what a Java file gets. The block is the same fetch of Two Sum in Java, from the starter fixtures.ts keeps for it
+  it('shows as its java block the text the extension inserts for Two Sum in Java (BACKLOG P2-75)', async () => {
+    const crawler = new LeetCodeCrawler({ transport: async () => ({ data: { question: twoSumQuestion } }) });
+    const inserted = lines(formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum', 'java')));
+
+    expect(inserted, 'the description in a block comment, above the Java starter').toMatch(/^\/\*\nTwo Sum\n[\s\S]*\n\*\/\n\nclass Solution \{\n/);
+    expect(fencedBlock('java', 0)).toBe(inserted);
   });
 
   it('shows the uncommented TreeNode definition as the extension writes it', () => {

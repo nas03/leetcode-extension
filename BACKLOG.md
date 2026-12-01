@@ -4875,13 +4875,16 @@ call of a method alone, and a Pandas starter's `def` stands in no class (`src/te
 **Done when:** a decision — Pandas is left out of the setting, and the spec flips on purpose; or its examples become calls of its function, which
 needs what a table's input becomes in Python, a `DataFrame` LeetCode does not write; README's row of the setting says which.
 
-### [ ] P2-75 · The README shows no file in a language other than Python3 `S`
+### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
 alone: its demo, which `readme.test.ts` holds to the code, is Python3's. A reader cannot see what a Java or a Go file looks like before they
 set `leetcode.language`.
 **Done when:** the README's demo shows one problem in another language, say Two Sum in Java from the starter `src/test/unit/fixtures.ts`
 keeps, as a block `readme.test.ts` holds to `formatProblemContent` of the same fetch (a `java` block: the count of `python` blocks, which
 the spec numbers, stays as it is).
+**Done:** this commit — README's Demo shows Two Sum in Java below the Python3 demo, a `java` block of the text `formatProblemContent` builds
+for `fetchProblem(1, 'Two Sum', 'two-sum', 'java')` on the fixture's Java starter; `readme.test.ts` compares the two (`fencedBlock`, which
+`pythonBlock` now calls: the `python` blocks keep their numbers) (2026-12-01)
 
 ### [x] P2-76 · The marketplace's description and the README's first lines name Python3 alone `S`
 **Decision (human, 2026-11-30):** name all languages: the description and README's opening say the extension writes the starter code in any language LeetCode offers — the file's language by default, Python3 otherwise, or the one `leetcode.language` names.
