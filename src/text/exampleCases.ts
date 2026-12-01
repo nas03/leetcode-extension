@@ -2,6 +2,7 @@
 // expressions in the order of `metaData`, what the method returns, and the expected output as Python writes it. Read from what the crawler's `fetchExamples`
 // resolves with (BACKLOG P1-11b): the test cases give the arguments, `metaData` their types, the `Output:` lines of the description what comes back. The script
 // of the runner is written from it (BACKLOG P1-11d). A design problem, whose examples make a class and call its methods, is read call by call (`designCases`, BACKLOG P2-88a) and run (P2-88b).
+// A method that returns nothing changes an argument in place, the one `metaData` names: that argument after the call is what an example's output states (BACKLOG P2-182).
 // Pure: no I/O, no `vscode` import.
 import { Literal, parseLiteral, pythonLiteral } from './literal';
 
@@ -18,7 +19,7 @@ export interface ExamplesSource {
   readonly metaData: string;
 }
 
-/** What a method returns, by the helper of the runner that turns it back into LeetCode's list: none for a value, which is compared as it is. */
+/** What is compared with an example's output — what a method returns, or, of one that returns nothing, the argument it changes —, by the helper of the runner that turns it back into LeetCode's list: none for a value, which is compared as it is. */
 export type Returned = 'value' | 'list_node' | 'tree_node';
 
 /** One example as the runner calls the method on it. */
@@ -42,7 +43,7 @@ export interface DesignCall extends ExampleCase {
 /** Why the examples of a problem cannot be run, by a reason of its own — of a design problem too; `detail` names what was refused, where one thing was. */
 export type Refusal =
   | 'metaData' // no JSON object with a `name`, its `params` (each a `name` and a `type`) and a `return` type; of a design problem: no class of its own, no constructor parameters, no methods
-  | 'type' // a type of a parameter or of the return this module does not know — of a design problem, of its constructor or of any of its methods
+  | 'type' // a type of a parameter or of the return this module does not know — the argument a method that returns nothing changes is read as the return —; of a design problem, of its constructor or of any of its methods
   | 'none' // no test case at all
   | 'count' // a count of test cases that is not a multiple of the parameters; of a design problem: no pairs of a list of calls and one of as many argument lists, or a call with not one value per parameter
   | 'literal' // an argument or an output that is no literal (P1-11a)
@@ -60,9 +61,12 @@ export type DesignCases =
   | { readonly kind: 'design'; readonly className: string; readonly examples: readonly (readonly DesignCall[])[] }
   | Refused;
 
-/** The examples of a problem as the runner takes them: a method's (`cases`), a design problem's (`design`, P2-88b), or why they cannot be run. */
+/**
+ * The examples of a problem as the runner takes them: a method's (`cases`), a design problem's (`design`, P2-88b), or why they cannot be run. Of a method that returns nothing and changes an
+ * argument in place, `changed` is that argument's name: the runner calls the method and compares the argument with the output after the call (P2-182).
+ */
 export type ExampleCases =
-  | { readonly kind: 'cases'; readonly method: string; readonly returns: Returned; readonly examples: readonly ExampleCase[] }
+  | { readonly kind: 'cases'; readonly method: string; readonly returns: Returned; readonly examples: readonly ExampleCase[]; readonly changed?: string }
   | DesignCases;
 
 /** The type of a parameter as the runner writes its value: a value as it is, a node by the helper that builds it, or a list of either. */
@@ -242,8 +246,11 @@ function readMethod(object: unknown): Method | undefined {
   return isName(name) && read !== undefined && typeof type === 'string' ? { name, params: read, returns: type } : undefined;
 }
 
-/** What `metaData` says of the method, `'design'` for a design problem's (P2-88), or `undefined` when it is no JSON object with a name, its parameters — at least one — and a return type. */
-function readMetaData(text: string): Method | 'design' | undefined {
+/**
+ * What `metaData` says of the method, `'design'` for a design problem's (P2-88), or `undefined` when it is no JSON object with a name, its parameters — at least one — and a return type. Of a
+ * method that returns nothing (`void`), `outputParameter` is the parameter its output is read from, when `output` names one (`outputParameter`); else `undefined`.
+ */
+function readMetaData(text: string): (Method & { readonly outputParameter: number | undefined }) | 'design' | undefined {
   const fields = metaDataObject(text);
   if (fields === undefined) {
     return undefined;
@@ -252,7 +259,17 @@ function readMetaData(text: string): Method | 'design' | undefined {
     return 'design';
   }
   const method = readMethod(fields);
-  return method === undefined || method.params.length === 0 ? undefined : method;
+  return method === undefined || method.params.length === 0 ? undefined : { ...method, outputParameter: method.returns === 'void' ? outputParameter(fields.output, method.params.length) : undefined };
+}
+
+/**
+ * The parameter whose value after the call is what an example's output states, as `metaData` names it for a method that returns nothing — `output`, an object whose `paramindex` is the
+ * parameter's index, as captured (`"return": {"type": "void"}, "output": {"paramindex": 0}` in `live-examples-rotate-array.json`; BACKLOG P2-182) —, or `undefined` when it names none: no
+ * `output`, or an index that is no whole number of a parameter.
+ */
+function outputParameter(output: unknown, count: number): number | undefined {
+  const index = typeof output === 'object' && output !== null ? (output as Record<string, unknown>).paramindex : undefined;
+  return typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < count ? index : undefined;
 }
 
 /**
@@ -296,9 +313,12 @@ function signature(name: string, params: readonly Parameter[], returns: string |
 /**
  * Each example of `source` as the runner takes it, in order — of a design problem its calls (`designCases`, P2-88b) —, or the reason it cannot be run — the first
  * that holds of: a `metaData` that is no JSON object with a `name`, its `params` and a `return` type; a type of a parameter or of the return that is not known (`signature`; a
- * return that is a list of nodes, or `void`, among them); no test case; a count of test cases that is not a multiple of the parameters; an argument that is
+ * return that is a list of nodes among them, and a `void` return for which `output` names no parameter); no test case; a count of test cases that is not a multiple of the parameters; an argument that is
  * no literal; one that is not of its type; not one output per example; an output that is no literal, or not of the return type. Each line of the test cases is one argument — the
  * arguments of an example one after another, in the order of the parameters —, a blank line none.
+ *
+ * A method that returns nothing (`void`) changes an argument in place, the parameter its `output` names (`readMetaData`): as the runner is concerned, the method returns that argument's type — its
+ * value after the call is what the output states —, and `changed` is the argument's name (P2-182). With no such parameter, the `void` return is a type not known.
  */
 export function exampleCases(source: ExamplesSource): ExampleCases {
   const meta = readMetaData(source.metaData);
@@ -308,7 +328,7 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
   if (meta === undefined) {
     return { kind: 'refused', reason: 'metaData' };
   }
-  const typed = signature(meta.name, meta.params, meta.returns);
+  const typed = signature(meta.name, meta.params, meta.outputParameter === undefined ? meta.returns : meta.params[meta.outputParameter].type);
   if ('unknown' in typed) {
     return { kind: 'refused', reason: 'type', detail: typed.unknown };
   }
@@ -346,14 +366,20 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
     if (literal === undefined) {
       return { kind: 'refused', reason: 'literal', detail: output };
     }
-    // Of the return type as an argument would be: what the method returns is turned back into LeetCode's list, and compared with this
+    // Of the compared type as an argument would be: what the method returns — or the argument it changes, when it returns nothing — is turned back into LeetCode's list, and compared with this
     if (expression(returnType, literal) === undefined) {
       return { kind: 'refused', reason: 'mismatch', detail: `Output: ${output}` };
     }
     expected.push(pythonLiteral(literal));
   }
   const returns: Returned = returnType.kind === 'node' ? returnType.helper : 'value';
-  return { kind: 'cases', method: meta.name, returns, examples: examples.map((args, index) => ({ arguments: args, expected: expected[index] })) };
+  return {
+    kind: 'cases',
+    method: meta.name,
+    returns,
+    examples: examples.map((args, index) => ({ arguments: args, expected: expected[index] })),
+    ...(meta.outputParameter === undefined ? {} : { changed: meta.params[meta.outputParameter].name }),
+  };
 }
 
 /**

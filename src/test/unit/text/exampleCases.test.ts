@@ -7,13 +7,16 @@ import findMedian from '../responses/live-find-median-from-data-stream.json';
 import lruCache from '../responses/live-examples-lru-cache.json';
 import twoSumExamples from '../responses/live-examples-two-sum.json';
 import mergeKLists from '../responses/live-merge-k-sorted-lists.json';
+import mergeSortedArray from '../responses/live-examples-merge-sorted-array.json';
 import minWindow from '../responses/live-minimum-window-substring.json';
 import numberOf1Bits from '../responses/live-number-of-1-bits.json';
+import rotateArray from '../responses/live-examples-rotate-array.json';
 import twoSum from '../responses/live-two-sum.json';
 
 // BACKLOG P1-11c: each example as the runner of "LeetCode: Run Examples" takes it. Everything is LeetCode's as captured on 2026-11-30
 // (src/test/unit/responses/, the descriptions as `htmlToText` writes them with their examples kept): the answers to `fetchExamples`' own query for Two Sum, Add
-// Two Numbers, Binary Tree Maximum Path Sum and LRU Cache (`live-examples-*.json`) whole; for Merge k Sorted Lists, Minimum Window Substring, Number of 1
+// Two Numbers, Binary Tree Maximum Path Sum and LRU Cache (`live-examples-*.json`) whole — and, captured on 2026-12-01 for a method that returns nothing, Rotate
+// Array and Merge Sorted Array (P2-182) —; for Merge k Sorted Lists, Minimum Window Substring, Number of 1
 // Bits and Find Median from Data Stream the description alone (`live-*.json`), their test cases and `metaData` as remembered (P2-87). LeetCode sends `exampleTestcases` as one text, which the
 // crawler hands over line by line (P2-95; `examples.test.ts` feeds its result to `exampleCases`): it stands here as the one text of `testcases`.
 
@@ -33,11 +36,22 @@ function meta(name: string, params: [string, string][], returns: string): string
 
 const twoSumSource = captured(twoSumExamples);
 
-/** The examples of a problem, as `exampleCases` resolves with them: per example, its arguments as `name=expression` and its expected output. */
-function cases(result: ExampleCases): { method: string; returns: string; examples: [string[], string][] } | ExampleCases {
+/**
+ * The examples of a problem, as `exampleCases` resolves with them: per example, its arguments as `name=expression` and its expected output — and, of a method that returns nothing, the
+ * argument it changes (P2-182).
+ */
+function cases(result: ExampleCases): { method: string; returns: string; changed?: string; examples: [string[], string][] } | ExampleCases {
   return result.kind === 'cases'
-    ? { method: result.method, returns: result.returns, examples: result.examples.map(example => [example.arguments.map(arg => `${arg.name}=${arg.expression}`), example.expected] as [string[], string]) }
+    ? {
+      method: result.method, returns: result.returns, changed: result.changed,
+      examples: result.examples.map(example => [example.arguments.map(arg => `${arg.name}=${arg.expression}`), example.expected] as [string[], string]),
+    }
     : result;
+}
+
+/** The `metaData` of a method that returns nothing, as LeetCode writes it for Rotate Array (`live-examples-rotate-array.json`): `output` names, by `paramindex`, the argument its output is read from. */
+function inPlace(name: string, params: [string, string][], paramindex: unknown): string {
+  return JSON.stringify({ name, params: params.map(([param, type]) => ({ name: param, type })), return: { type: 'void' }, output: { paramindex } });
 }
 
 /** A call of a design problem's example as the specs write it: its method, its arguments as `name=expression`, what returns (nothing: compared with nothing) and the output expected. */
@@ -66,6 +80,8 @@ describe('exampleOutputs', () => {
     ['live-number-of-1-bits.json (spans of its own)', numberOf1Bits, ['3', '1', '30']],
     ['live-minimum-window-substring.json', minWindow, ['"BANC"', '"a"', '""']],
     ['live-examples-lru-cache.json (a design problem: a line Output without its colon)', lruCache, []],
+    ['live-examples-rotate-array.json (a method that returns nothing)', rotateArray, ['[5,6,7,1,2,3,4]', '[3,99,-1,-100]']],
+    ['live-examples-merge-sorted-array.json (a method that returns nothing)', mergeSortedArray, ['[1,2,2,3,5,6]', '[1]', '[1]']],
   ])('reads the Output: lines of %s', (_capture, capture, outputs) => {
     expect(exampleOutputs(text(capture))).toEqual(outputs);
   });
@@ -144,6 +160,20 @@ describe('exampleCases', () => {
     }, {
       method: 'hammingWeight', returns: 'value', examples: [[['n=11'], '3'], [['n=128'], '1'], [['n=2147483645'], '30']],
     }],
+    // BACKLOG P2-182: a method that returns nothing changes an argument in place — the one `metaData` names (`changed`) is what the `Output:` states, after the call
+    ['Rotate Array (a method that returns nothing: the argument it changes, as LeetCode names it)', captured(rotateArray), {
+      method: 'rotate', returns: 'value', changed: 'nums', examples: [
+        [['nums=[1, 2, 3, 4, 5, 6, 7]', 'k=3'], '[5, 6, 7, 1, 2, 3, 4]'],
+        [['nums=[-1, -100, 3, 99]', 'k=2'], '[3, 99, -1, -100]'],
+      ],
+    }],
+    ['Merge Sorted Array (a method that returns nothing, of four parameters; `metaData` with CRLF line endings)', captured(mergeSortedArray), {
+      method: 'merge', returns: 'value', changed: 'nums1', examples: [
+        [['nums1=[1, 2, 3, 0, 0, 0]', 'm=3', 'nums2=[2, 5, 6]', 'n=3'], '[1, 2, 2, 3, 5, 6]'],
+        [['nums1=[1]', 'm=1', 'nums2=[]', 'n=0'], '[1]'],
+        [['nums1=[0]', 'm=0', 'nums2=[1]', 'n=1'], '[1]'],
+      ],
+    }],
   ])('reads each example of %s, in order', (_problem, source, expected) => {
     expect(cases(exampleCases(source))).toEqual(expected);
   });
@@ -206,7 +236,17 @@ describe('exampleCases', () => {
     ['type', 'a parameter of a type not known', { metaData: meta('cloneGraph', [['node', 'Node']], 'Node') }, 'Node'],
     ['type', 'a list of a type not known', { metaData: meta('f', [['x', 'list<Node>']], 'integer') }, 'list<Node>'],
     ['type', 'a return of a type not known', { metaData: meta('f', [['x', 'integer']], 'Node') }, 'Node'],
-    ['type', 'a void return', { metaData: meta('rotate', [['x', 'integer']], 'void') }, 'void'],
+    // A method that returns nothing is run by the argument `metaData` names (P2-182): one for which it names none — no `output`, or an index that is no parameter's — stays refused, as it was
+    ['type', 'a void return for which metaData names no argument', { metaData: meta('rotate', [['x', 'integer']], 'void') }, 'void'],
+    ['type', 'a void return whose output names no index', { metaData: inPlace('twoSum', [['nums', 'integer[]'], ['target', 'integer']], undefined) }, 'void'],
+    ['type', 'a void return whose output names its argument by a text', { metaData: inPlace('twoSum', [['nums', 'integer[]'], ['target', 'integer']], '0') }, 'void'],
+    ['type', 'a void return whose output names its argument by a number that is not an integer', { metaData: inPlace('twoSum', [['nums', 'integer[]'], ['target', 'integer']], 0.5) }, 'void'],
+    ['type', 'a void return whose output names its argument by a negative number', { metaData: inPlace('twoSum', [['nums', 'integer[]'], ['target', 'integer']], -1) }, 'void'],
+    ['type', 'a void return whose output names its argument by the index of no parameter', { metaData: inPlace('twoSum', [['nums', 'integer[]'], ['target', 'integer']], 2) }, 'void'],
+    // `void` is matched in lower case alone, as a method of a design problem's is
+    ['type', 'a return written `Void`, with an output that names an argument', { metaData: inPlace('rotate', [['x', 'integer']], 0).replace('"void"', '"Void"') }, 'Void'],
+    ['type', 'a void return whose argument is of a type not known', { metaData: inPlace('twoSum', [['node', 'Node'], ['target', 'integer']], 0) }, 'Node'],
+    ['type', 'a void return whose argument is a list of nodes', { metaData: inPlace('twoSum', [['lists', 'ListNode[]'], ['target', 'integer']], 0) }, 'ListNode[]'],
     ['type', 'a return that is a list of nodes', { metaData: meta('f', [['x', 'integer']], 'ListNode[]') }, 'ListNode[]'],
     ['none', 'no test case', { testcases: [] }],
     ['none', 'test cases of blank lines alone', { testcases: ['', '\n \n'] }],
@@ -220,6 +260,8 @@ describe('exampleCases', () => {
     ['outputs', 'an Output: line too many', { description: `${twoSumSource.description}\nOutput: 1` }],
     ['literal', 'an output that is no literal', { description: twoSumSource.description.replace("Output: '[1,2]'", 'Output: [1,2] (any order)') }, '[1,2] (any order)'],
     ['mismatch', 'an output not of the return type', { description: twoSumSource.description.replace("Output: '[1,2]'", 'Output: 1') }, 'Output: 1'],
+    // The argument `output` names is the one whose type the output must be of: here the second parameter, an integer, where Two Sum's outputs are lists
+    ['mismatch', 'an output not of the type of the argument a void method changes', { metaData: inPlace('twoSum', [['nums', 'integer[]'], ['target', 'integer']], 1) }, "Output: '[0,1]'"],
     ['literal', 'an output that is empty', { description: twoSumSource.description.replace("Output: '[1,2]'", 'Output:') }, ''],
   ])('refuses by %s: %s', (reason, _what, change, detail?: string) => {
     const result = exampleCases({ ...twoSumSource, ...change });
@@ -232,6 +274,33 @@ describe('exampleCases', () => {
   ])('refuses an argument of type %s given as %s by mismatch', (type, given) => {
     expect(exampleCases({ description: 'Output: 1', testcases: [given], metaData: meta('f', [['x', type]], 'integer') }))
       .toEqual({ kind: 'refused', reason: 'mismatch', detail: `x = ${given}` });
+  });
+
+  // BACKLOG P2-182: the captures' claim — a method that returns nothing names, by `output.paramindex`, the argument its output is read from; the problems whose methods return
+  // something hold no `output`
+  it('the captured metaData of a method that returns nothing: `return` void, and `output` the index of the argument', () => {
+    expect([rotateArray, mergeSortedArray].map(capture => JSON.parse(capture.data.question.metaData))).toMatchObject([
+      { name: 'rotate', params: [{ name: 'nums', type: 'integer[]' }, { name: 'k', type: 'integer' }], return: { type: 'void' }, output: { paramindex: 0 } },
+      { name: 'merge', params: [{ name: 'nums1', type: 'integer[]' }, { name: 'm', type: 'integer' }, { name: 'nums2', type: 'integer[]' }, { name: 'n', type: 'integer' }], return: { type: 'void' }, output: { paramindex: 0 } },
+    ]);
+    expect([twoSumExamples, addTwoNumbers, maxPathSum].map(capture => 'output' in JSON.parse(capture.data.question.metaData))).toEqual([false, false, false]);
+  });
+
+  // The argument `output` names is read as a return is. The captures hold an `integer[]` alone: the other types are written here, by the rule of those — a node by the helper of its type
+  const read: [string, [string, string][], number, string, string, ReturnType<typeof cases>][] = [
+    ['the second parameter, an integer', [['x', 'integer'], ['y', 'integer']], 1, '1\n2', 'Output: 5', { method: 'f', returns: 'value', changed: 'y', examples: [[['x=1', 'y=2'], '5']] }],
+    ['a list of lists', [['grid', 'integer[][]']], 0, '[[1,2],[3]]', 'Output: [[3,2],[1]]', { method: 'f', returns: 'value', changed: 'grid', examples: [[['grid=[[1, 2], [3]]'], '[[3, 2], [1]]']] }],
+    ['a linked list, turned back by the helper of its type', [['head', 'ListNode']], 0, '[1,2]', 'Output: [1,2]', { method: 'f', returns: 'list_node', changed: 'head', examples: [[['head=list_node([1, 2])'], '[1, 2]']] }],
+    ['a tree, turned back by the helper of its type', [['root', 'TreeNode']], 0, '[1,null,2]', 'Output: [1,null,2]', { method: 'f', returns: 'tree_node', changed: 'root', examples: [[['root=tree_node([1, None, 2])'], '[1, None, 2]']] }],
+  ];
+  it.each(read)('reads the argument a method that returns nothing changes, by the index `output` names: %s', (_what, params, paramindex, testcases, description, expected) => {
+    expect(cases(exampleCases({ description, testcases: [testcases], metaData: inPlace('f', params, paramindex) }))).toEqual(expected);
+  });
+
+  it('reads no `output` beside a return of a type known: what the method returns is compared, as before', () => {
+    const metaData = JSON.stringify({ ...JSON.parse(twoSumExamples.data.question.metaData), output: { paramindex: 0 } });
+    expect(cases(exampleCases({ ...twoSumSource, metaData }))).toEqual(cases(exampleCases(twoSumSource)));
+    expect(exampleCases({ ...twoSumSource, metaData })).not.toHaveProperty('changed');
   });
 
   // Changed on purpose (P2-88b): this spec pinned the refusal `design`, which is gone — a design problem is read by `designCases` and run

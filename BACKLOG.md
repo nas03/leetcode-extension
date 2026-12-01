@@ -6230,7 +6230,35 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
+### [ ] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
+**Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with
+`json.dumps(…, ensure_ascii=False)`, which keeps a lone surrogate as it is, and the report's file is opened as UTF-8. On examples holding the line separator U+2028, a lone surrogate and the delete
+character, with a solution that returns its argument and an `x`: the first FAIL was written (`FAIL example 1: got " x", expected " "`); at the second, `report(line)` raised `UnicodeEncodeError:
+'utf-8' codec can't encode character '\ud800' in position 21: surrogates not allowed`; the thread of the run ended there, the third example did not run, and Python ended with exit code 1. By reading
+`src/runExamples.ts`, not run: the outcome is `failed`, and the channel shows that first FAIL, then the traceback under `--- error output ---`. A PASS of such an example is written (P2-87's spec).
+LeetCode would have to serve the escape of an unpaired surrogate for a file to reach this; no capture does.
+**Done when:** a FAIL line is written for such an example and the examples after it run: the report's stream is opened with `errors="backslashreplace"`, or `as_text` writes a lone surrogate by its code
+as `ensure_ascii` would — the smaller of the two, chosen when taken —, with a spec in `src/test/unit/text/pythonReads.test.ts` that runs the runner on a failing example holding one and reads its FAIL
+line and the count; `npm run check` exits 0.
+
+### [ ] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place — needs human `S`
+**Why:** Found by the review of P2-182. The runner compares the argument `metaData` names as a return is compared — a node by the helper of its type — and the captures (`live-examples-rotate-array.json`,
+`live-examples-merge-sorted-array.json`) hold an `integer[]` at that index alone. So a `void` method over a `ListNode` or a `TreeNode` (Reorder List, 143; Flatten Binary Tree to Linked List, 114, as remembered) is run by the rule of
+those and by no capture of its own: whether LeetCode reads the list back from the same object is not shown. README's "In place" says so.
+**Done when:** a human captures `fetchExamples`' answer for one such problem of each kind, byte for byte under `src/test/unit/responses/`; a real `python3` runs a solution that passes on each, in
+`src/test/suite/runExamples.test.ts`; if LeetCode reads the argument back otherwise, `exampleCases` is changed to what the capture shows; README's sentence then says "as captured".
+
+### [ ] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be — needs human `S`
+**Why:** Found by the review of P2-182. Since P2-182 `output.paramindex` is read beside a return written `void` alone; beside any other return the return alone is compared, as before — and no capture holds the two
+together. A problem that states two outputs in one `Output:` line (Remove Duplicates from Sorted Array, 26: `Output: 2, nums = [1,2,_]`, as remembered) is refused today as `literal`.
+**Done when:** a human captures `fetchExamples`' answer for such a problem under `src/test/unit/responses/`, and this item says what its `metaData` and its examples hold; from the capture, `exampleCases` refuses such a
+`metaData` on purpose or compares what LeetCode compares, with a spec on the capture and README put right.
+
+### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
+**Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
+**Done when:** one helper under `src/test/suite/`, not a spec file, reads a capture by name and makes a crawler on it; the three use it; `npm run check` and `npm run test:ext` exit 0. As P2-44's, it may be the integrator's to assign.
+
+### [x] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-rotate-array.json` and `live-examples-merge-sorted-array.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}` (Merge Sorted Array's params also carry `"implicitsizeparam": false`). So `metaData` names the argument to compare: this item is the loop's, by its Done when's first branch.
 **Why:** P2-96 decided that README's sentence is the last word for now (2026-12-01): no capture shows how LeetCode's `metaData` names the argument that a method returning `void` changes — remembered as an
 `output` with a `paramindex`, and the type of such a return as `void` itself —, and the loop is offline (CLAUDE.md, rule 9). So `exampleCases` (`src/text/exampleCases.ts`) refuses such a problem as a type it does
@@ -6240,6 +6268,23 @@ byte under `src/test/unit/responses/`, and this item says what its `metaData` ho
 the CHANGELOG with them. If `metaData` names the argument to compare after the call: `exampleCases` reads which (a spec on the capture), the runner (`src/text/runnerScript.ts`) calls the method and compares that
 argument with the example's `Output:`, a spec in `src/test/suite/runExamples.test.ts` runs a real `python3` on such a solution, and README and the CHANGELOG no longer say these problems are not run. If it names none:
 this item says so, and README's sentence stays.
+**Done:** this commit — the first branch: `metaData` names the argument, and `exampleCases` reads which. For a plain problem whose `return.type` is `void`, `readMetaData` returns the parameter its `output.paramindex` names
+(`outputParameter`: a whole number of a parameter, else none); `exampleCases` hands `signature` that parameter's type in the place of the return's — each `Output:` is checked against it, and `returns` is the helper of its type — and
+resolves with `changed`, the argument's name. A `void` return whose `output` names no parameter is refused as before, `type` with `void`. The runner (`src/text/runnerScript.ts`) has a third loop, `IN_PLACE`, beside `PLAIN` — one loop
+by a template, the method called on `args = arguments()` and `got = globals()[RETURNS](args[CHANGED])` —; the script of a problem whose method returns something is the same by a character (the old spec pins it whole and is green
+unchanged). Both commands run it with no change of their own. README ("In place" beside "Not run", one Troubleshooting row), the CHANGELOG's entry of Run Examples and CLAUDE.md's Layout say so. Decisions: (1) `output` is read
+beside a return written `void` alone, in lower case as a design problem's method is matched; beside another return it is not read, and the return is compared. (2) The argument is read as a return is: a value as it is, a node by the helper
+of its type, a list of nodes refused as `type`. The captures hold an `integer[]` at that index alone, so the node case rests on the rule (P2-193; README says it was not checked against LeetCode). Specs: `exampleCases.test.ts` the two
+captures whole (2 and 3 examples), their claim, eight `type` rows beside the one relabelled and one of `mismatch`, and four of the index read (a second parameter, a list of lists, a linked list, a tree); `runnerScript.test.ts` Rotate
+Array's script, head and loop, with what surrounds the loop equal to a returning problem's; `examples.test.ts` the crawler handing the two captures over; `runExamples.test.ts` a real `python3` on Rotate Array as captured (2/2; a
+solution that rebinds the name and returns the list: `FAIL example 1: got [1,2,3,4,5,6,7], expected [5,6,7,1,2,3,4]`, 0/2) and on Merge Sorted Array (3/3); `debugExamples.test.ts` Rotate Array through `debugExamples`, the same script.
+[mutants, each reverted, an empty `git diff` against the index] the named argument never read → 13 unit specs red; the index replaced by 0 → 5; read beside any return, and `Void` in capitals → 2; `IN_PLACE` never chosen → 2; no
+`CHANGED` line → 2; the return compared in place of the argument → 1; both commands refusing such a problem → the suite 225 passing, 3 failing (its three new specs), exit 1. `npm run check` exit 0 (1718/1718); `npm run test:ext` on VS Code
+1.148.0: 228 passing, exit 0; `npx vsce ls` lists the six files. Not run: `npm run test:ext:floor` (the three suite specs use what the rows beside them do). Follow-ups: P2-193, P2-194, P2-195 (filed first as P2-190 to P2-192, which lane core took in `b4ab177` in the minutes between this commit's reading of the ids and its own; renumbered, the commit
+amended). Noted, not filed: `output.paramindex`
+naming a scalar is compared as it is — Python cannot change it in place, so a solution fails there and never passes wrongly, and no capture shows such a problem. (2026-12-01)
+**Review (loop-reviewer): APPROVE, no must-fix; its four should-fix are taken:** the `helpers` doc and the `type` refusal's comment name the third loop and the changed argument; README says the node case was not checked against
+LeetCode, and P2-193 is filed; the floor run is said to be not run.
 
 ### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** do not wait for a source. The prelude stays the remembered one, with a comment that says so and names LeetCode's help page on its language environments as the source to check; `sortedcontainers` is put in now, guarded (`SortedList`, `SortedDict`, `SortedSet` imported when the package is installed, nothing when it is not), and when it is missing a `NameError` for one of those names gets a line in the report saying `pip install sortedcontainers`; `bisect` stays the module (`bisect.bisect_left` and a bare `bisect_left` both work), and a bare `bisect(a, x)` is noted in README as not supported. Specs pin both branches of the guard. "needs human" is gone.
@@ -6342,7 +6387,7 @@ type the extension cannot build), and the bullet no longer states `void` as Leet
 CHANGELOG and that spelling, in both its branches; its lines are rewrapped. Noted, not filed: the loop's selection skips `[!]` alone, so an item marked "needs human" in
 its title is passed over by reading it, as P2-87, P2-69 and P2-111 are; and P2-182 is in no lane list of `scripts/lanes.conf` (the integrator's to assign).
 
-### [ ] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes `S`
+### [x] P2-87 · No capture shows LeetCode's `exampleTestcases` and `metaData`, and no Python has run what P1-11 writes `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** no more hands-on runs. What is left is the loop's: a suite spec in `src/test/suite/runExamples.test.ts` runs a real `python3` (where the machine has one, as P1-11e's does) on the runner written from each live capture — `live-examples-add-two-numbers.json`, `live-examples-binary-tree-maximum-path-sum.json`, `live-examples-lru-cache.json` — with a solution that passes and one that fails, or states the refusal for a kind it does not run; and a unit or suite spec has `python3` read the texts the specs of P1-11a to P1-11d say are Python's (`ast.literal_eval`, U+2028, a lone surrogate, the delete character among them). The item is done when both are green; "needs human" is gone.
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** part (2) on Two Sum — a correct solution: `PASS` per example and `3/3` in the Output channel "LeetCode: Run Examples"; a broken one: a `FAIL` line with what came back and what was expected. Left: Run Examples on a linked-list, a tree and a design problem, and part (3), Python reading the texts of the specs of P1-11a to P1-11d.
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** part (1) only — `fetchExamples`'s own query, HTTP 200, byte for byte in `src/test/unit/responses/live-examples-*.json`: `two-sum` (`exampleTestcases` `"[2,7,11,15]\n9\n[3,2,4]\n6\n[3,3]\n6"`, one argument per line; `metaData` `name`/`params[{name,type}]`/`return{type,size}`/`manual`), `add-two-numbers` (`ListNode` params, `dealloc`), `binary-tree-maximum-path-sum` (`TreeNode`, a `null` inside the list), `lru-cache` (design: two lines — the calls and their argument lists; `metaData` with `classname`, `constructor`, `methods`, `systemdesign`), `meeting-rooms` (Premium: `content`, `exampleTestcases` and `metaData` all `null`). `metaData` is a JSON string whose line endings are CRLF in two of the four (`add-two-numbers`, `binary-tree-maximum-path-sum`) and LF in the others. Parts (2) and (3) — a real Run Examples and a Python reading the texts — are left for a human.
@@ -6357,6 +6402,32 @@ of linked lists, one of trees and a design problem, copies each byte for byte in
 VS Code on a problem of each kind, with a solution that passes and one that fails; (3) has Python read the texts that the specs of P1-11a to P1-11d say are Python's
 (`ast.literal_eval`, and the script of P1-11d; a line separator U+2028, a lone surrogate and the delete character among the texts); and this item says what the answers showed. What differs from what P1-11b's Notes remember is put right in the code and the specs.
 **Notes:** The spec of P1-11e that starts a real `python3` runs where the machine has one: a CI runner does, a developer's machine may not.
+**Done:** this commit — as the human decided, both parts with a real `python3` (3.10.20 on this machine; where the machine has one, as P1-11e's spec runs). (1) Two specs in `src/test/suite/runExamples.test.ts`
+on the runner written from the captures. Add Two Numbers: the lists built by `list_node` and the return read back by `list_node_values` — a solution that passes (`PASS example 1` to `3`, `3/3 examples
+passed`); one that drops the carry of a digit's sum (`FAIL example 1: got [7,0,7], expected [7,0,8]`, `PASS example 2`, `FAIL example 3: got [8,8,8,8,9,9,9], expected [8,9,9,9,0,0,0,1]`, `1/3 examples
+passed`); one that returns a list where a linked list is expected (`FAIL example 1: raised AttributeError: 'list' object has no attribute 'val'`, for each example, `0/3 examples passed`). Binary Tree
+Maximum Path Sum: the tree built by `tree_node` from a list with `null`s, the return a value — a solution that passes (`2/2`) and one that takes every path through the root, which the captured
+description says a path need not (`PASS example 1`, `FAIL example 2: got 34, expected 42`, `1/2 examples passed`). LRU Cache as captured is run by the spec of P2-88b in the same file (a pass, a failure
+that names its call, a call that raises, no class), so each of the three captures has a solution that passes and one that fails. No kind is refused: the two nodes are built by their helpers, and a design
+problem is run since P2-88b. (2) A unit spec, `src/test/unit/text/pythonReads.test.ts` — 16 tests, skipped where `python3` cannot be started —: `ast.literal_eval` reads thirteen texts `pythonLiteral`
+writes, and Python reports what it read by code points: the line separator U+2028, the delete character, a character outside the BMP and one outside ASCII, each as it is between the quotes; a lone surrogate
+by `\ud800`; a control character below a space by its code; the short escapes; the quote and the backslash; `2.00000` as the float `2.0`, `9007199254740993` as the integer by its digits and `1e-7` as
+`1e-07`; a list; `True`. The `SOLUTION_PATH` line of the runner reads back as each of the five paths of P1-11d's spec (a Windows path, a quote, a line break, a character beyond ASCII). And the runner's
+script runs on a solution that returns its argument over examples holding the line separator, the lone surrogate, the delete character, a character outside the BMP and one outside ASCII: five `PASS` lines,
+and what the solution printed says each argument came as the value the extension holds. What a PASS alone does not say — an argument and an output misread alike would pass too — a second run says: with
+another output expected, each of the four values UTF-8 can hold fails by a line that names what came back and what was expected, each as the extension wrote it (the line separator between the quotes, for one).
+So nothing differs from what the specs say: Python reads each text as the same value. The headers of `literal.test.ts` and `runnerScript.test.ts` say which spec runs Python (the first still said that no
+capture holds `exampleTestcases`), and that of the suite's file no longer says "once". The `--version` a spec starts `python3` with to know whether it can, in both files, gives up after 5 s. [mutants, each
+reverted, an empty `git diff` against the index] `pythonString` writing a path between quotes with no escape → the path test red (Python: `SyntaxError: (unicode error) 'unicodeescape' codec can't decode
+bytes`); the loop calling the method with no argument → the run red; `same` returning True → the second run's test alone red; in one run, `list_node_values` putting each value first and `tree_node`
+building a missing node as a node → the suite 228 passing, 2 failing (the two new specs), exit 1. `npm run check` exit 0 (1734/1734); `npm run test:ext` on VS Code 1.148.0: 230 passing, exit 0, and after the
+review's fixes to the suite's file — two comments and a timeout — 226 passing and 4 pending, exit 0, in three runs: the specs that skip themselves when the test window has not the desktop's focus, two of
+`fetchAndInsert.test.ts` and two of `showHints.test.ts`, no file of this commit's. Not run: `npm run test:ext:floor` (the two suite specs use what the rows beside them do; the unit spec reaches no
+extension host). Follow-up: P2-196. (2026-12-01)
+**Review (loop-reviewer): APPROVE, no must-fix; its should-fix, taken:** a second run whose FAIL lines pin the comparison (a PASS alone holds for two texts misread alike); a comment's count of the dropped
+carry put right; the two `--version` calls given a timeout. Not taken, with evidence: to tick P2-87's line of the manual checklist under P2-4 — on `autonomy` the lines of P2-123, P2-93, P2-89, P2-84 and
+P2-69, each closed after a hands-on run, are unticked too; the checklist is a Done record's, and whether such a record is rewritten is P2-78's (the integrator's). Noted, not filed: the Notes of P1-11b
+still say that no capture holds `exampleTestcases`, the same question.
 
 ### [x] P2-88a · A design problem's examples are read call by call: `designCases` `M`
 **Why:** P2-88, split in place after the fact (2026-12-01): the whole of it came to 761 raw lines in one session, past the loop's ~400, and was cut along the seam of what is pure and what runs. P1-11. Its Done
