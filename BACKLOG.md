@@ -3802,7 +3802,7 @@ exempt unnoticed. A top-level `const` holding a mutable object, a `var` and a de
 **Done when:** the reading follows calls within a module and across `src/` modules to the accessors it finds, the exemption names the
 functions it covers rather than the variable, and a row of the spec's own text shows each; or a human decides the gaps are fine.
 
-### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human `S`
+### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human — needs human `S`
 **Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
 `$tsc-watch` matcher (`.vscode/tasks.json`, F5's `preLaunchTask`) should end on "Found N errors. Watching for file changes." as it did on
 `tsc -watch` — read in TypeScript 5.9's source and seen in a run outside VS Code, never in a task's terminal. The bundle is run through

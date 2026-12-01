@@ -4,6 +4,26 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ## [Unreleased]
 
+### Highlights
+
+- **Every language LeetCode offers, not Python alone**: the problem goes into your file as comments of its language, above
+  LeetCode's starter code for it — the language of the file by default, or the one the setting `leetcode.language` names.
+- **New commands**: `LeetCode: Fetch Daily Problem`, `LeetCode: New Problem File`, `LeetCode: Refresh Problem List`,
+  `LeetCode: Open Problem in Browser`, `LeetCode: Copy Problem Link`, `LeetCode: Show Hints`, `LeetCode: Run Examples` and
+  `LeetCode: Debug Examples` (Python).
+- **A faster, fuller search**: every search runs over LeetCode's whole problem list, kept for a day, by number, title or
+  both, with `e:`, `m:` or `h:` in front for a difficulty; problems can be starred as favourites.
+- **Fetching again updates in place**: a problem fetched again into a file that holds its description replaces the
+  description and keeps your code.
+- **Honest errors and retries**: a failure says what went wrong, a passing failure is retried, and every request has a
+  deadline (`leetcode.requestTimeoutSeconds`).
+- **New default shortcut, `Option+Cmd+J Cmd+L` / `Ctrl+Alt+J Ctrl+L`**: the old one took `Cmd+D` (Add Selection To Next
+  Find Match) away from every editor. Every command has a chord of its own that starts the same way.
+- **A status-bar item, `LeetCode`**, and settings to keep the examples, drop the header, insert at the cursor, make Python
+  starter code runnable and pick a folder for problem files.
+
+The full list follows.
+
 ### Added
 - **Cancel on `LeetCode: Refresh Problem List`**: its progress notification has a Cancel button, which stops the download of the
   problem list — no page more is asked for, nothing of it is kept, the list kept before stays — and shows no message. A search
