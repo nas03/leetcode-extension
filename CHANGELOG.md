@@ -430,6 +430,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   behaviour.
 - The keybinding probe prints the checks of each first key as soon as that key was read, in each state: a later key whose read
   fails no longer takes the checks of the keys before it with it (INFRA-76). No change to the extension's behaviour.
+- A suite spec holds the list of `LeetCode: New Problem File` to the favourites' rows of P2-122: a favourite is listed with the title
+  and the difficulty the kept problem list holds for it, before anything is typed, as on the list of `LeetCode: Fetch Problem` (P2-291).
+  No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they

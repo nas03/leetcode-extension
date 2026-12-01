@@ -14,6 +14,7 @@ import * as vscode from 'vscode';
 import type { ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
+import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
 import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler } from '../../pickProblem';
 import { FakeList } from './fakeList';
@@ -652,6 +653,55 @@ suite('LeetCode: New Problem File', () => {
             { increment: 100, message: 'Done!' },
         ]);
         assert.strictEqual(list.disposed, 1);
+    });
+
+    // BACKLOG P2-291. Both commands show the same list (`pickProblem`), so New Problem File lists the favourites with the title and the
+    // difficulty the kept problem list holds for their slugs (P2-122) — held for Fetch Problem in pickProblem.test.ts, and here for this
+    // command: a favourite starred under a title and a difficulty LeetCode has changed since, and one the list does not hold
+    test('before anything is typed, a favourite is listed with the title and the difficulty the kept problem list holds, and its pick makes its file', async () => {
+        const requests: Request[] = [];
+        const crawler = asked(requests);
+        // The list kept, as a search or an earlier activation leaves it: one page, Pascal's Triangle capitalised and Easy
+        assert.strictEqual((await crawler.fetchProblemList()).length, 1);
+        // Starred on a day LeetCode wrote the title in lower case and called it Medium; the second is in no list of LeetCode's
+        const starred = [
+            { questionId: '118', title: "Pascal's triangle", titleSlug: 'pascals-triangle', difficulty: 'Medium' },
+            { questionId: '230', title: 'Kth Smallest Element in a BST', titleSlug: 'kth-smallest-element-in-a-bst', difficulty: 'Medium' },
+        ];
+        const writes: unknown[] = [];
+        const favourites: FavouritesStore = {
+            get: <T>(key: string): T | undefined => (key === FAVOURITES_STORE_KEY ? starred as T : undefined),
+            update: async (_key, value) => { writes.push(value); },
+        };
+        const list = new FakeList();
+        const shown = nothingShown();
+        const run = pickAndNewProblemFile(crawler, {
+            ...recording(shown),
+            createQuickPick: () => list,
+            searchDelay: 0,
+            favourites,
+            withProgress: (task) => task({ report: (value) => { shown.progress.push(value); } }),
+        });
+
+        // As the list holds the first, as it was starred the second; LeetCode asked for nothing more than the list's page
+        assert.deepStrictEqual(list.items.map((item) => `${item.label} | ${item.description}`), [
+            "0118. Pascal's Triangle | Difficulty: Easy",
+            '0230. Kth Smallest Element in a BST | Difficulty: Medium',
+        ]);
+        // Each with a full star: both are favourites
+        assert.deepStrictEqual(list.items.map((item) => item.buttons?.[0]?.tooltip), ['Remove from favourites', 'Remove from favourites']);
+        assert.strictEqual(requests.length, 1);
+        assert.deepStrictEqual(writes, []);
+
+        // Its pick makes the file of the problem LeetCode knows by that slug
+        list.pick(list.items[0]);
+        await run;
+        assert.strictEqual(requests.length, 2);
+        assert.deepStrictEqual(requests[1].variables, { titleSlug: 'pascals-triangle' });
+        assert.strictEqual(await readFile(path.join(folder, name), 'utf8'), content);
+        assert.deepStrictEqual(shown.information, [`Created ${name} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+        assert.deepStrictEqual(writes, []);
     });
 
     test('needs no file to be open, as nothing is inserted into an editor: with none, its list opens and the file is made', async () => {

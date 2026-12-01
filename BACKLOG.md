@@ -4396,12 +4396,19 @@ and 2 pending; 262 passing and 4 pending), INFRA-72's two `runExamples` specs fa
 claim no spec held; the JSDoc's "a list on its way is none" — the list kept so far is answered through a refresh too —; "until that list is
 downloaded" in README and CHANGELOG, which left out a list a day old. Follow-ups filed: P2-291, P2-292.
 
-### [ ] P2-291 · No spec holds the refreshed rows of the favourites on the list of "LeetCode: New Problem File" `S`
+### [x] P2-291 · No spec holds the refreshed rows of the favourites on the list of "LeetCode: New Problem File" `S`
 **Why:** Found in the review of P2-122. Both commands show the same list (`pickProblem`), so New Problem File lists the favourites with the
 title and the difficulty the kept problem list holds for them too; only the list of Fetch Problem is held to it
 (`src/test/suite/pickProblem.test.ts`).
 **Done when:** a suite spec in `src/test/suite/newFile.test.ts` opens New Problem File's list with a favourite the kept list renames and reads
 its rows, as the spec of P2-122 does for Fetch Problem.
+**Done (this commit, 2026-12-02):** a spec of the suite `LeetCode: New Problem File` (`src/test/suite/newFile.test.ts`) runs
+`pickAndNewProblemFile` on a real crawler whose list is kept and a favourites store of its own: "Pascal's triangle", starred as Medium, is
+listed as the list holds it — `0118. Pascal's Triangle`, Easy —, a favourite the list lacks as it was starred, each with a full star,
+LeetCode asked for the list's page alone and nothing written to the store; its pick makes `118-pascals-triangle.py` by LeetCode's slug.
+Mutant: `src/newFile.ts` handing `pickProblem` a crawler without `keptProblemList` — this spec red alone (274 passing, 1 failing).
+`npm run check` and `npm run test:ext` green (275 passing, 3 pending). Not held here: the rows again after a search is cleared, which
+the list shares with Fetch Problem's (P2-122's spec).
 
 ### [x] P2-292 · A day after the list was fetched, the favourites are as they were starred until a search downloads the list again `S`
 **Why:** Found in the review of P2-122. The view reads what the crawler keeps and starts no download (P2-122's decision: the view is documented
