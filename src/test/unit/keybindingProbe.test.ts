@@ -138,12 +138,14 @@ interface Probe {
   /** The chords' first keys, each distinct key once, as the probe presses them. */
   firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
   /** Presses the chords' distinct first `keys` in the state `context` — each through `press` —, each in the state reached for it alone
-   * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. */
+   * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. `judge` is called with each
+   * key's label and report as soon as its key was read, before the next key is pressed (INFRA-76). */
   reachAndPress<R extends { label: string }>(
     app: unknown,
     context: ProbeState,
     keys: string[][],
     press: (key: string[]) => Promise<R>,
+    judge?: (label: string, first: R) => void,
   ): Promise<Map<string, R>>;
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
@@ -695,9 +697,35 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // nowhere else a state reached for a key or undone. A loop written in other words than these gets past, and the probe with the
     // manifest's one first key cannot tell: only a run with two shows it.
     const text = readFileSync(script, 'utf8');
-    expect(text.match(/= await reachAndPress\(app, context, firstKeys\(chords\),/g)).toHaveLength(2);
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\(chords\),/g)).toHaveLength(2);
     expect(text.match(/context\.reach\(app\)/g)).toHaveLength(1);
     expect(text.match(/\.undo\(app\)/g)).toHaveLength(1);
+  });
+
+  it('reachAndPress: each key is judged as soon as it was read — a press that throws on the second key has had the first judged already, and both passes judge through it (INFRA-76)', async () => {
+    const python = probe.CONTEXTS[3];
+    const keys = [['alt', 'cmd', 'j'], ['alt', 'cmd', 'u']];
+    const calls: string[] = [];
+    const app = { runCommand: vi.fn(async (title: string) => { calls.push(title); }) };
+    const press = async (key: string[]) => {
+      const label = key.join('+');
+      if (label === 'alt+cmd+u') {
+        // As `resolve` does when the log names no line of the key (unresolvedKeyError).
+        throw new Error(`${label} was not resolved`);
+      }
+      calls.push(`key ${label}`);
+      return { label };
+    };
+    const judge = (label: string, first: { label: string }) => { calls.push(`judged ${label} as ${first.label}`); };
+    await expect(probe.reachAndPress(app, python, keys, press, judge)).rejects.toThrow('alt+cmd+u was not resolved');
+    expect(calls).toEqual([
+      'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor', 'judged alt+cmd+j as alt+cmd+j',
+      'View: Open Next Editor',
+    ]);
+    // Both passes hand the helper what judges a key, and nothing reads its map afterwards to check: read from the probe's text.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\(chords\), \(key\) => app\.resolve\(key, \{ focus: context\.focus, at: context\.at \}\), \(label, first\) => \{/g)).toHaveLength(2);
+    expect(text).not.toMatch(/const firsts = await reachAndPress/);
   });
 
   it('statusBarSaid: a chord the status bar did not show is said as such, with what may have done it and neither as the cause — never "and the status bar says so" (INFRA-31)', () => {

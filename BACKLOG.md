@@ -4491,12 +4491,19 @@ and 2 pending; 262 passing and 4 pending), INFRA-72's two `runExamples` specs fa
 claim no spec held; the JSDoc's "a list on its way is none" — the list kept so far is answered through a refresh too —; "until that list is
 downloaded" in README and CHANGELOG, which left out a list a day old. Follow-ups filed: P2-291, P2-292.
 
-### [ ] P2-291 · No spec holds the refreshed rows of the favourites on the list of "LeetCode: New Problem File" `S`
+### [x] P2-291 · No spec holds the refreshed rows of the favourites on the list of "LeetCode: New Problem File" `S`
 **Why:** Found in the review of P2-122. Both commands show the same list (`pickProblem`), so New Problem File lists the favourites with the
 title and the difficulty the kept problem list holds for them too; only the list of Fetch Problem is held to it
 (`src/test/suite/pickProblem.test.ts`).
 **Done when:** a suite spec in `src/test/suite/newFile.test.ts` opens New Problem File's list with a favourite the kept list renames and reads
 its rows, as the spec of P2-122 does for Fetch Problem.
+**Done (this commit, 2026-12-02):** a spec of the suite `LeetCode: New Problem File` (`src/test/suite/newFile.test.ts`) runs
+`pickAndNewProblemFile` on a real crawler whose list is kept and a favourites store of its own: "Pascal's triangle", starred as Medium, is
+listed as the list holds it — `0118. Pascal's Triangle`, Easy —, a favourite the list lacks as it was starred, each with a full star,
+LeetCode asked for the list's page alone and nothing written to the store; its pick makes `118-pascals-triangle.py` by LeetCode's slug.
+Mutant: `src/newFile.ts` handing `pickProblem` a crawler without `keptProblemList` — this spec red alone (274 passing, 1 failing).
+`npm run check` and `npm run test:ext` green (275 passing, 3 pending). Not held here: the rows again after a search is cleared, which
+the list shares with Fetch Problem's (P2-122's spec).
 
 ### [x] P2-292 · A day after the list was fetched, the favourites are as they were starred until a search downloads the list again `S`
 **Why:** Found in the review of P2-122. The view reads what the crawler keeps and starts no download (P2-122's decision: the view is documented
@@ -4506,7 +4513,7 @@ difficulties they were starred with until the next search or refresh downloads t
 and draws its rows again once it has landed (a spec on each side of the landing) —; built with a spec if so.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the rows stay as starred until the next search or refresh downloads the list. A problem's title and difficulty almost never change, and the view stays instant, as P2-122 decided. Closed with no code.
 
-### [ ] P2-295 · The prefix typed away: the rows of the search before are unmarked at once, for VS Code's filter to narrow `S`
+### [x] P2-295 · The prefix typed away: the rows of the search before are unmarked at once, for VS Code's filter to narrow `S`
 **Why:** Found in the review of P2-86. With the prefix kept ("m: two" to "m: two zzz") the rows of the search before stay listed until the
 next search answers (P2-86's decision). With the prefix typed away ("m: two" to "two") they need not be marked any more: the text left is an
 ordinary query, and VS Code's own filter would narrow the rows at once — those whose line matches stay, the others go — as it does for a
@@ -4517,6 +4524,26 @@ showProblems(shown.problems, false);` — the star's redraw reads `shown.alwaysS
 typed, `activeItems` read before the second search answers (the row stays: its line contains "two"), and "tw" typed too. If it is so,
 built with a spec on the test's list (the rows unmarked in the turn of the keystroke; marked still when the prefix stays), and README's
 paragraph of P2-86 and CHANGELOG say so. If VS Code does not narrow them at once, this closes with the reading.
+**Done (this commit, 2026-12-02):** the line in `onDidChangeValue` of `src/pickProblem.ts`, as the Why gives it. Measured on VS Code's own
+QuickPick [executed 2026-12-02, macOS arm64, 1.148.0 by `npm run test:ext` and 1.74.0 by `npm run test:ext:floor`, a spec of the suite
+`LeetCode: Fetch Problem, on VS Code's own QuickPick`]: `m: two` answered with Two Sum II and Keys and Rooms, both listed — "select next"
+moves the focus to the second, the control —; `two` typed, the second search asked and unanswered, the rows unmarked and after 200 ms the
+focus on Two Sum II, "select next" leaving it there — Keys and Rooms hidden —; `tw` typed, the same; Enter fetches Two Sum II. So VS Code
+narrows them before the newer search answers, and the spec is kept. The fake-list spec of P2-86 for the prefix typed away now reads the rows
+unmarked in the turn of the keystroke and while the search is on its way; P2-86's spec of `m: two zzz` holds them marked while the prefix
+stays. Mutants: the line removed — both specs of the prefix typed away red; the condition on the prefix dropped — P2-86's two specs red.
+README's paragraph of P2-86 and the Unreleased CHANGELOG entry of the difficulty filter say so.
+Review: no must-fix; README gained that a prefix typed away to text no row matches leaves the list empty until the new rows are in,
+and Enter there closes it (P2-296's way, decided "as now"). Follow-up: P2-340.
+
+### [ ] P2-340 · No spec holds a star clicked after the prefix was typed away, nor where the focus goes as the rows are unmarked `S`
+**Why:** Found in the review of P2-295. Once the prefix is typed away the rows are drawn again unmarked (`showProblems(shown.problems,
+false)`); a click on a star before the newer search answers redraws them from `shown`, whose `alwaysShow` is then false, so they should
+stay unmarked [read, not run]. And the unmarking sets `items` anew, which may move the focus and the scroll to the first row, where the
+star's redraw keeps both (`keepScrollPosition`, the focused row given back). Neither is held or measured.
+**Done when:** a fake-list spec: `m: two` answered, `two` typed, a star clicked — the rows stay unmarked; and on VS Code's own QuickPick
+on 1.148.0 and 1.74.0, the focus on the second of two matching rows before `m: ` is typed away read after: kept, or moved to the first —
+recorded, and kept by the code if a human decides so.
 
 ### [x] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
 **Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows
@@ -4664,7 +4691,7 @@ not run. The infra lane took INFRA-72 by the skill's step 1 in a session that st
 P2-82's sessions did, an item of another lane's, and went on —: its fix is `df07faa` on `autonomy-infra`, not in this lane's tree when this
 was committed, and it is what makes that leg green.
 
-### [ ] P2-293 · In a language of line comments a re-fetch still replaces a comment under a description that differs from the fetched one, and leaves the tail of one that was longer `M`
+### [x] P2-293 · In a language of line comments a re-fetch still replaces a comment under a description that differs from the fetched one, and leaves the tail of one that was longer `M`
 **Why:** From P2-91, whose rule reads a comment of the user's right under the description as theirs only where the file holds the description
 as the extension writes it now, line for line. Where it does not — the description was fetched with other settings, changed on LeetCode, a
 line of it was edited, or the editor trimmed a trailing space on save —, the block is still read to its last comment line, and such a comment
@@ -4683,6 +4710,32 @@ README's business by a human —, and either way the four KNOWN QUIRK rows are f
 **Notes:** `src/leetcodeCrawler.ts` is the core lane's file by the lanes' split and `src/text/python.ts` the text lane's: a human routes it.
 In no lane's list (`scripts/lanes.conf`) until one adds it. It sits where P2-91 sits, among the lines of the core inbox: the text lane has no
 inbox heading of its own in this file.
+**Done (this commit, 2026-12-02; the first way of the Done when, "built", as the item offers no other a session can take):** `fetchProblem`
+hands on `descriptions` — `htmlToText` of the one answer with the examples kept and removed, whichever way the setting went — on the problem
+(optional on `LeetCodeProblem`: a problem the crawler did not build has none, and is read as before). `problemComments` reads a line comment's
+block against the comments of `description` and of each of `descriptions` (`lineCommentsEnd`): held line for line, the whitespace at a line's
+end left out on both sides, it ends at the last line of the longest one held; held by none, at the last comment line, as before P2-91. The four
+KNOWN QUIRK rows of `src/test/unit/text/comments.test.ts` are flipped on purpose — a comment of the user's under comments written the other way
+stays; a longer description's tail goes —, and one KNOWN QUIRK row stays, saying why: a description that none of the fetch's is (LeetCode changed
+it, or it was edited) is read to its last comment line, as no answer holds it as it was. New: problem 175 (the capture) written in MySQL with the
+examples kept, saved trimmed — three lines lose a space —, fetched without them: ends at its last line, `# mine` under it stays; a crawler spec,
+both ways of the setting, holds `descriptions` from one request. Mutants: `trimEnd` dropped (the trimmed spec red), `descriptions` not read (five
+red), `Math.min` for `Math.max` (three red), the crawler handing on `description` alone (four red). README's paragraph of the re-fetch and the
+CHANGELOG Fixed entry of P2-91 say so. Review (no must-fix): a description whose examples end it holds the one without them as its first
+lines, so the kept one changed in its examples since and fetched with them again was ended at the shorter one's last line, its examples left
+under the new comments — taken: where the document goes on as a longer one does for a line after the held ones and parts from it further
+down, the block is read to its last comment line (`longerChanged`); a spec of problem 175 holds that and, as its control, a comment of the
+user's right under the shorter one staying; both mutants of the rule red. Follow-up: P2-341. `npm run check` (2115 tests) and
+`npm run test:ext` green.
+
+### [ ] P2-341 · A description changed in the first line past a shorter one it holds is ended there, and a blank comment of the user's is read as the description's `S`
+**Why:** From the review of P2-293. `lineCommentsEnd` takes the longest of the fetch's descriptions the document holds, unless the document goes
+on as a longer one does for the next line and parts from it further down (P2-293). Where the longer one — problem 175 with its examples kept —
+was changed in that very next line, nothing tells it from a comment of the user's under the shorter one: it is ended at the shorter one's last
+line, and the rest of its examples stays under the new comments. And lines are compared with the whitespace at their ends left out, so a
+user's `# ` (a blank comment) reads as the description's blank comment line `#`; no spec states either. [read, not run]
+**Done when:** a spec pins each — as KNOWN QUIRK rows, or flipped by a rule a human decides (e.g. a user's comment is told by a text that is
+no line of any of the fetch's descriptions).
 
 ### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.
@@ -5588,7 +5641,7 @@ semantics, not run; whether a `python -m venv` leaves anything to compile on a f
 spec, and README says so. If not: this closes with that sentence, and README's says "the runner", as it does since INFRA-72.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** README's sentence does not cover an interpreter's own start-up, and it says "the runner", as it does since INFRA-72. pip compiles a virtual environment's packages when it installs them, so its start-up has little or nothing left to write. Closed with no code.
 
-### [ ] INFRA-76 · A state's check lines print after all its first keys were pressed: when a later key's read throws, those of the keys before it are lost `S`
+### [x] INFRA-76 · A state's check lines print after all its first keys were pressed: when a later key's read throws, those of the keys before it are lost `S`
 **Why:** The review of INFRA-110. `reachAndPress` presses every distinct first key of a state before the loop that judges them runs;
 up to INFRA-110 each chord's check printed right after the key it read. A `resolve` that throws (`unresolvedKeyError`: a log VS Code
 changed, or a key that did not reach its keybinding service) ends the run with that error, and the lines of the keys before it —
@@ -5598,6 +5651,14 @@ manifest has one, whose check lines printed after its key before too. Read from 
 a spec holds that a `press` which throws on the second key has printed the first key's check first; `npm run check` is green and
 a run with two first keys on both versions ends as INFRA-110's did: `all checks passed`.
 **Notes:** the file is the infra lane's. Until listed in `scripts/lanes.conf` the lane cannot take it.
+**Done (this commit, 2026-12-02):** `reachAndPress(app, context, keys, press, judge)` calls `judge(label, first)` for each key once its
+key was read and the state left (after the `undo`, so a judge that threw would not leave the state behind), before the next reach; both
+passes of `scripts/test/keybinding.test.js` judge through it, and nothing reads the returned map afterwards (the unit spec alone does).
+A spec of `src/test/unit/keybindingProbe.test.ts` has `press` throw on the second key and reads the first key judged before the reject,
+and holds both passes to the call; two mutants red (the judge after the loop; the pass with the extension reverted to its loop over the
+map). [executed 2026-12-02, macOS arm64] With a throwaway tenth chord `alt+cmd+u cmd+e` (`when: "!terminalFocus"`, restored after):
+`all checks passed; 3 chord(s) not pressed to the end` on 1.148.0 and with `--floor` on 1.74.0; the committed manifest on 1.148.0:
+`all checks passed; 2 chord(s) not pressed to the end`. CLAUDE.md's row and a Development bullet of CHANGELOG.
 
 ### [x] INFRA-110 · A second distinct first key in a state of CONTEXTS or VIEWS is pressed where the probe did not get to `S`
 **Why:** Found in INFRA-24 [executed 2026-12-01, macOS, 1.148.0 and 1.74.0, a throwaway manifest with a chord on `alt+cmd+u` beside the

@@ -127,10 +127,10 @@ add the line for your platform (only the Mac line was measured):
 **Run it again for the same problem** and the description is replaced, not put in twice: the code under it stays as it is,
 and the starter code is not written again. The description is known by the header it starts with (`leetcode.showHeader`), which
 names the problem by its number. In a language whose description is line comments (`//`, `--`, `#`), the description ends at its
-last line where the file holds it as the extension writes it now: a comment of yours right under it — the blank line between
-them deleted or kept — is left alone. A description that differs from the one fetched — written with other settings, edited
-since, or changed on LeetCode — is read to its last line that is a comment, so a comment of yours right under it goes with it;
-where it is the fetched one with more lines at its end, those lines stay. With the header off, or for another problem, nothing is replaced:
+last line where the file holds it as the extension writes it — now, or with `leetcode.keepExamples` the other way, spaces at the
+ends of its lines trimmed on save or not: a comment of yours right under it — the blank line between them deleted or kept — is
+left alone. A description that differs otherwise from the one fetched — edited since, or changed on LeetCode — is read to its last
+line that is a comment, so a comment of yours right under it goes with it. With the header off, or for another problem, nothing is replaced:
 the problem goes in as described above, beside what the file has. With `leetcode.insertPosition` set to `cursor`, the description is replaced
 when the cursor is in it or above it; below it, the problem goes in where the cursor is, as a second copy.
 
@@ -163,9 +163,11 @@ search. Every row of a search that starts with `e:`, `m:` or `h:` is an exceptio
 line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
 
 The list searches again once you stop typing. Until the new rows are in, the old ones stay and the list shows that it is busy. So
-after `m: two` was found, typing on to `m: two zzz` — or typing the prefix away — still shows the problems found for `m: two`, and
-Enter fetches the one that has the focus. Only when you delete all you typed does the list change at once: it shows your favourites
-again.
+after `m: two` was found, typing on to `m: two zzz` still shows the problems found for `m: two`, and Enter fetches the one that
+has the focus. Type the prefix away — `two` — and those rows stay too, but no longer whatever you type: VS Code's filter narrows
+them at once to the ones whose line matches, as for any search without the prefix — when none does, the list is empty until the
+new rows are in, and Enter there closes it. Only when you delete all you typed does the list change at once: it shows your
+favourites again.
 
 ### Favourites
 

@@ -2,6 +2,7 @@ import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
 import { cacheTtlMinutesOf, LeetCodeCrawler, ListCancellation, PROBLEM_LIST_DEADLINE_MS, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
+import { htmlToText } from '../../text/html';
 import { LANGUAGES } from '../../text/languages';
 import { graphqlResponse, noWait, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -155,8 +156,32 @@ describe('fetchProblem', () => {
       showHeader: true,
       // Python3, the language asked for when none is (BACKLOG P1-1c; the specs of the language are at the end of this file)
       language: 'python3',
+      // The description both ways of `leetcode.keepExamples`, from this one answer (BACKLOG P2-293): the spec after the next
+      descriptions: [expect.stringContaining('Example 1'), problem.description],
     });
     expect(problem.description).not.toContain('Example 1');
+  });
+
+  // BACKLOG P2-293. What tells the comments of an earlier fetch from a comment of the user's under them (`problemComments`): the description
+  // both ways of the setting, from the one answer, whichever way this fetch went. Problem 175, whose examples end its description, and three of
+  // whose lines end in a space with them kept (src/test/unit/text/comments.test.ts reads a document of it)
+  it.each([true, false])('hands on the description both ways of leetcode.keepExamples from one answer, the setting %s', async (keepExamples) => {
+    // The capture predates `topicTags`, which the query has asked for since BACKLOG P1-10a: none, as `sqlQuestion` below gives it
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: { ...sqlProblemResponse.data.question, topicTags: null } }).data);
+    const crawler = new LeetCodeCrawler({ transport, keepExamples: () => keepExamples });
+
+    const problem = await crawler.fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'mysql');
+
+    const content = sqlProblemResponse.data.question.content;
+    const kept = htmlToText(content, { keepExamples: true });
+    const removed = htmlToText(content, { keepExamples: false });
+    // The premise: the two differ, and one is the other with more lines at its end
+    expect(kept).not.toBe(removed);
+    expect(kept.startsWith(removed)).toBe(true);
+    expect(problem.descriptions).toEqual([kept, removed]);
+    expect(problem.description).toBe(keepExamples ? kept : removed);
+    // One request for both
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 
   // BACKLOG P1-10a. The topics and the URL are handed on with the problem; the header shows them since BACKLOG P1-10b

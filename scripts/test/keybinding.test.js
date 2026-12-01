@@ -625,14 +625,23 @@ const firstKeys = (chords) => [...new Set(chords.map(({ keys }) => keys[0].join(
  * pressed in the probe's own file [1.148.0 in both passes; 1.74.0 without the extension, INFRA-24] —, and that `undo` left probe.py
  * the active tab for the states after [1.148.0 with the extension: INFRA-27's error]. A state that the key's own Escape leaves is
  * reached again as it was; the Explorer's reach gives a row the focus every time (VIEWS).
+ *
+ * `judge(label, first)`, when given, is called with each key's report as soon as its key was read and the state left, before the next
+ * key is pressed (INFRA-76): its check lines print then, so a later key whose read throws — `unresolvedKeyError` — no longer takes
+ * those of the keys before it with it. The probe's passes judge through it; the map returned is read by the unit spec alone.
  */
-async function reachAndPress(app, context, keys, press) {
+async function reachAndPress(app, context, keys, press, judge) {
   const firsts = new Map(); // each key's label → what `press` reported of it
   for (const key of keys) {
     const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
-    firsts.set(key.join('+'), { ...(await press(key)), reached });
+    const label = key.join('+');
+    const first = { ...(await press(key)), reached };
+    firsts.set(label, first);
     if (context.undo) {
       await context.undo(app);
+    }
+    if (judge) {
+      judge(label, first);
     }
   }
   return firsts;
@@ -1296,14 +1305,14 @@ async function main() {
     // its check like a key VS Code binds: read in an editor that was not in that state, a key is free for the wrong reason.
     console.log(`without the extension, in ${CONTEXTS.length} more states of the editor and with the focus in ${VIEWS.length} places outside it:`);
     for (const context of [...CONTEXTS, ...VIEWS]) {
-      const firsts = await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }));
-      for (const { command, keys } of chords) {
-        const label = keys[0].join('+');
-        const first = firsts.get(label);
-        const { there, said } = seenIn(context, first);
-        const free = first.command === null && !first.chord;
-        check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
-      }
+      // Each key judged as soon as it was read (INFRA-76): the chords it is the first key of.
+      await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {
+        for (const { command } of chords.filter(({ keys }) => keys[0].join('+') === label)) {
+          const { there, said } = seenIn(context, first);
+          const free = first.command === null && !first.chord;
+          check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
+        }
+      });
     }
     // A terminal is where the chords do not start, so VS Code keeps whatever it binds the key to there: the first key is pressed
     // once per distinct key and what it did is reported. The state must be reached — a key read elsewhere is no report —; its
@@ -1335,11 +1344,11 @@ async function main() {
     // again when the states are done.
     console.log(`with the extension, in ${CONTEXTS.length} more states of the editor:`);
     for (const context of CONTEXTS) {
-      const firsts = await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }));
-      for (const first of firsts.values()) {
+      // Each key judged as soon as it was read (INFRA-76).
+      await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {
         const { ok, detail } = startedIn(context, first);
         check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail, [first]);
-      }
+      });
     }
     // The prefix typed and the snippet inserted left the probe's file changed: "View: Close All Editors", which the chords with a
     // state run, would ask whether to save it and close nothing.

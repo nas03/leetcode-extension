@@ -141,7 +141,8 @@ The full list follows.
   alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
   either case. Every row shows its problem's difficulty, as before. The rows of such a search stay listed whatever you
   type, as VS Code's own filter would hide them: no line of a problem contains the prefix. They stay until the next search
-  answers, and Enter before that fetches the one that has the focus.
+  answers, and Enter before that fetches the one that has the focus. Typed away, the prefix no longer keeps them: what is left
+  is an ordinary search, and VS Code's filter narrows them at once to those whose line matches it.
 - **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
   LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
   LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
@@ -470,6 +471,11 @@ The full list follows.
   `PYTHONPYCACHEPREFIX` out of its environment, whatever VS Code or the test runner was started with: before, with one of them
   set, they passed while the runner still wrote the folder. A second unit spec pins the runner's line. No change to the extension's
   behaviour.
+- The keybinding probe prints the checks of each first key as soon as that key was read, in each state: a later key whose read
+  fails no longer takes the checks of the keys before it with it (INFRA-76). No change to the extension's behaviour.
+- A suite spec holds the list of `LeetCode: New Problem File` to the favourites' rows of P2-122: a favourite is listed with the title
+  and the difficulty the kept problem list holds for it, before anything is typed, as on the list of `LeetCode: Fetch Problem` (P2-291).
+  No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
@@ -576,8 +582,10 @@ The full list follows.
   between them deleted or kept — is no longer replaced when the problem is fetched again into the same file: where the file holds
   the description as the extension writes it, it ends at its last line. That comment is below the description now, so with
   `leetcode.insertPosition` set to `cursor` and the cursor on it, the problem goes in above it as a second copy, as below any
-  description. A description that differs from the one fetched is still read to its last line that is a comment; where it is the
-  fetched one with more lines at its end, those lines now stay.
+  description. That holds too for a description written with `leetcode.keepExamples` the other way — its examples kept, or
+  removed — and for one whose spaces at the ends of lines the editor trimmed on save: it ends at its own last line, and of one that
+  had the examples at its end those lines go too. A description that differs otherwise from the one fetched (edited since, or changed
+  on LeetCode) is still read to its last line that is a comment.
 - A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
   (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it

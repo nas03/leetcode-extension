@@ -35,6 +35,13 @@ export interface LeetCodeProblem {
    * `fetchProblem` was asked for (BACKLOG P1-1c), Python3 when none was.
    */
   language: string;
+  /**
+   * Every description the extension may have written for the problem from this answer of LeetCode's: the text `htmlToText` makes of its
+   * content with the examples kept and with them removed — both ways of the setting `leetcode.keepExamples`, whichever this fetch used
+   * (BACKLOG P2-293). What tells the comments of an earlier fetch in a document from a comment of the user's right under them, for a
+   * language of line comments (`problemComments`). Absent on a problem `fetchProblem` did not build: only `description` is then known.
+   */
+  descriptions?: readonly string[];
 }
 
 export interface LeetCodeProblemInfo {
@@ -635,7 +642,9 @@ export class LeetCodeCrawler {
       url: problemUrl(problemSlug),
       showHeader: showHeader,
       // The language asked for, whose row's comments the description follows (formatProblemContent)
-      language
+      language,
+      // Both ways of `leetcode.keepExamples` from this one answer: what an earlier fetch with the other may have written (BACKLOG P2-293)
+      descriptions: keepExamples ? [description, htmlToText(content, { keepExamples: false })] : [htmlToText(content, { keepExamples: true }), description],
     };
 
     // Store in cache
