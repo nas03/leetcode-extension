@@ -5346,12 +5346,59 @@ not run. `npm run check`: 1958 tests passed, 9 more than before. `npm run test:e
 and after it (262, 2, 2, twice; after the review 260, 4, 2) on INFRA-72's two `runExamples` specs alone — `out/test/suite/runExamples.test.js:298` and `:506` as
 compiled —, the features lane's item: the loop's decision to commit on that leg, as INFRA-41's and P2-82's were, in the commit body.
 
-### [ ] INFRA-66 · A job renamed in `ci.yml` makes `ciWorkflow.test.ts` a file that does not load: twenty-five specs become "no tests" `S`
+### [x] INFRA-66 · A job renamed in `ci.yml` makes `ciWorkflow.test.ts` a file that does not load: twenty-five specs become "no tests" `S`
 **Why:** The review of INFRA-61. The spec reads `workflow.jobs.ci.steps`, `.floor.steps` and `.windows.steps` where the file loads, so a job renamed or removed ends the file
 before a test runs (`Tests no tests`): red, as INFRA-61's record shows without its job, but one error in place of each spec's own verdict, and what the others would have said
 is lost.
 **Done when:** the jobs are looked up in a spec of their own that fails by name when one is missing, and a spec that reads a missing job's steps is skipped with its reason —
 never passed —; seen red on a job renamed, the rest reported as skipped and not as passed.
+**Done:** this commit — `src/test/unit/ciWorkflow.test.ts` loads whatever jobs `ci.yml` names: no job is read where the file loads (the three are `Partial<Jobs>` there). A
+spec of its own, `names the jobs the specs below read — ci, floor and windows —, each by its name`, is red by name when one is missing, and each of the twelve specs that
+read a job's steps is declared through `reads(…names)`, whose body is typed by those names, and which skips it with `ci.yml names no job "windows"` as its reason
+(vitest's `context.skip(note)`): skipped, never passed on a job that is not there. The file's 26 specs now, 25 and the spec of the names. [executed 2026-12-01, macOS arm64,
+vitest 5.1.2; every run below is this session's, and those after the review are on the file as committed] The Why first, reproduced — `windows` renamed to `win` with the
+spec file as it was: `Tests no tests`, `TypeError: Cannot read properties of undefined (reading 'steps')` at `ciWorkflow.test.ts:84:33`. After the change, one job renamed
+at a time and the workflow restored after each (`npx vitest run --reporter=default src/test/unit/ciWorkflow.test.ts`): `windows` — `Tests 1 failed | 21 passed | 4 skipped
+(26)`, the red one saying `ci.yml names no job "windows"; the file names ci, floor, win: expected [ 'windows' ] to deeply equal []`, the four skipped the specs that read
+`windows`, each printed `↓` with `[ci.yml names no job "windows"]` after its title; `floor` — `1 failed | 20 passed | 5 skipped`, five skipped; `ci` — `1 failed | 15 passed |
+10 skipped`, ten. Two shapes of a broken file, each red by name with its readers skipped: `floor` left with nothing under it (`null` to the parser, its body under another
+name) — `4 failed | 17 passed | 5 skipped`: the names spec, and the three specs of the describe of the workflow files, each by its own `TypeError` on the `null` job; the
+`jobs` key renamed — `4 failed | 10 passed | 12 skipped`, the twelve readers skipped with the jobs each declares, `the file names :` in the message. The gate with
+`windows` renamed (`npm run check`): `Test Files 1 failed | 40 passed (41)`, `Tests 1 failed | 1954 passed | 4 skipped (1959)`. A job cut out of the file whole was not run:
+to the spec it reads as one renamed, its name absent.
+**Decision (the loop's, 2026-12-01; for a human to ratify when the commit is reviewed):** two guards the Done when does not ask for, because a skipped spec fails nothing
+— vitest exits 0 with specs skipped. (1) The spec of the names asks for every job a reader declares (`declared`), not for a list of its own. [mutant, `windows` renamed]
+with that spec asking for nothing, `npm test` is green — `Test Files 41 passed (41)`, `Tests 1955 passed | 4 skipped (1959)` — on four specs that never ran. (2) An
+`afterAll` of the describe accounts for every reader that starts: it reached its body, or was skipped for a job that was missing. [mutants, the workflow as committed] a
+reader that skips always (`missing.length >= 0`) — `14 passed | 12 skipped`, the names spec green among them, and red by the `afterAll` alone: `neither ran nor was
+skipped for a job missing from ci.yml: expected [ …(12) ] to deeply equal []`, the twelve titles listed, `Test Files 1 failed (1)`; three readers skipped by another path
+(a `context.skip(…)` of their own, titles starting `gives`) — `23 passed | 3 skipped`, the same message with the three titles. One clause each, and each red by its mutant.
+**The reading under mutants:** the skip's condition (`> 1`, `windows` renamed) — `5 failed | 21 passed`, none skipped: the four readers fail each with its own `TypeError`
+(`'runs-on'`, `'steps'`, `'timeout-minutes'`, and `'steps'` in `npmScripts`), which is what the skip replaces, and the `afterAll` stays green; `absent` inverted, the
+workflow as committed — `1 failed | 13 passed | 12 skipped`, red through the names spec alone (`ci.yml names no job "ci", "floor", "windows"; the file names ci, floor,
+windows`), the `afterAll` green: a wrong reading of missing is the names spec's to catch; a reader reading a job it does not declare (`reads('windows')` over the body
+that reads `floor`) — `npm run compile`: `ciWorkflow.test.ts(340,75): error TS2339: Property 'floor' does not exist on type 'Pick<Jobs, "windows">'`. Each mutant was undone
+by an inverse edit, with the `git diff --numstat` of the real work after it: the spec file at 122 and 46, the workflow at 2 and 0, its two lines of comment. Not run: a
+run with `-t` or `--testNamePattern` that leaves the names spec out — with a job renamed the readers are skipped and vitest exits 0 (read, the reviewer's finding): the
+gate runs unfiltered, and `.only`, `--shuffle` and `--shard` break nothing, `declared` being filled where the file is collected. Declined, with its reason: a list of the
+names as a constant, the type read from it (`JOB_NAMES`, the reviewer's follow-up) — it asks for a job no reader declares any more, which `declared` does not; nothing is
+lost by that, as nothing reads it. Left: the title of the names spec lists the three by hand. Vitest's reporters [read, its `defaults.B1FCaFfh.js`: `reporters: [isAgent ?
+"minimal" : "default", …]`]: in a session like this one, an agent's, the `minimal` reporter is the default and prints a file's counts (`26 tests | 1 failed | 4 skipped`)
+and its red specs alone; the `default` reporter, which a terminal outside an agent's session and CI (`GITHUB_ACTIONS`) get, lists every spec of a file with a red one, the
+skipped with their reason. Documents: the CI row of CLAUDE.md, the comment at the top of `ci.yml`, the spec file's own header and a bullet of CHANGELOG's Development,
+after the one of INFRA-65. No source and no file of the suite changed; README needed nothing; the floor was not run. `npx vsce ls`: the six files. `npm run check`: 1959
+tests passed, one more than before. `npm run test:ext` was red before the change (260 passing, 4 pending, 2 failing) and after it (the same; five runs, the counts
+read in four and the two titles in the last) on INFRA-72's two `runExamples` specs alone — done on `autonomy-infra` at `df07faa` (23:32), which this tree lacks: not
+an item to build here, and the loop's decision to commit on that leg, as INFRA-65's, INFRA-41's and P2-82's were, in the commit body.
+**Review (loop-reviewer): APPROVE; no must-fix; its three should-fix, all taken:** the `afterAll` could fire on one mutation alone, a skip with nothing missing pushed
+from inside the `if` — it accounts for every reader that starts now, and a skip by another path is red by it (the second mutant of Decision (2)); the body was handed
+all three jobs whatever its names — its parameter is `Pick<Jobs, Names[number]>`, and a reader that reads an undeclared job does not compile (the `TS2339` above); a job
+left as `null`, and a file with no `jobs`, fell back to the shared `TypeError` — `absent` reads both now (the two shapes above). Its follow-ups: a list of the names as a
+constant (declined, above); `-t` leaving the names spec out (written above, not run); an `async` body not awaited by the wrapper (taken: the wrapper returns what the
+body returns); the title of the names spec lists the three by hand (left). The runs before the review were on the earlier file, those after it on the file as committed:
+the same counts each time.
+Size: 225 raw lines — `src/test/unit/ciWorkflow.test.ts` 168, BACKLOG.md 49, CHANGELOG.md 4, `ci.yml` 2, CLAUDE.md 2. Follow-ups filed: none; the human's is the
+ratification of the two guards.
 
 ### [x] INFRA-50 · Four chords of P1-13a are pressed to their first key only `S`
 **Why:** The review of P1-13a. The probe's `SHOWN` names what three commands show; the chords of `leetcode.refreshProblemList`,

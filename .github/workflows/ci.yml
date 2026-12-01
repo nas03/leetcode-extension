@@ -5,6 +5,8 @@
 # src/test/unit/ciWorkflow.test.ts parses this file, so it must stay valid YAML and only call npm scripts
 # that exist in package.json. It reads every workflow file for both, for the timeout each job must declare, and for a checkout
 # (actions/checkout) as the first step of each job that runs steps: without it, npm ci finds no lockfile there.
+# The spec reads the jobs ci, floor and windows of this file by name: a job renamed or removed here is red there, by name, and
+# the specs that read it are skipped until the spec names it again (Jobs in ciWorkflow.test.ts, and the names given to its reads).
 name: CI
 
 on:
