@@ -1,11 +1,12 @@
 // The script of the runner of "LeetCode: Run Examples" (BACKLOG P1-11d): the Python that imports the user's file, calls the method of `Solution` on each
-// example `exampleCases` read (BACKLOG P1-11c) and says, for each, whether what came back is what was expected. The function behind the command writes it to a
+// example `exampleCases` read (BACKLOG P1-11c) — and, for a design problem, makes the class of each example by its first call and calls the rest of its
+// methods on it (BACKLOG P2-88) — and says, for each, whether what came back is what was expected. The function behind the command writes it to a
 // file and starts Python on it (BACKLOG P1-11e). Pure: no I/O, no `vscode` import. The Python is pinned by its text alone: nothing here runs it.
-import { ExampleCases, Returned } from './exampleCases';
+import { DesignCall, ExampleCases, Returned } from './exampleCases';
 import { pythonLiteral } from './literal';
 
-/** What `exampleCases` resolves with for a problem whose examples can be run. */
-export type RunnableCases = Extract<ExampleCases, { kind: 'cases' }>;
+/** What `exampleCases` resolves with for a problem whose examples can be run: a method's, or a design problem's. */
+export type RunnableCases = Extract<ExampleCases, { kind: 'cases' | 'design' }>;
 
 /** The module name the user's file is imported under: not `__main__`, so a main block of the file (`if __name__ == "__main__":`) runs nothing on import. */
 export const SOLUTION_MODULE = 'leetcode_solution';
@@ -18,16 +19,16 @@ const AS_LEETCODE: Readonly<Record<Returned, string>> = {
 };
 
 /**
- * The part of the script that is the same for every problem: LeetCode's two node classes, the builders `exampleCases` writes an argument with (`list_node`,
- * `tree_node`), the two that turn a node back into LeetCode's list, the comparison, and the run. A float is compared with a tolerance of 1e-5, as an output of
- * a `double` is stated rounded (`2.00000`); a boolean is equal to a boolean alone. Each example gets a `Solution` of its own and its arguments built anew, so
- * that one example's changes do not reach the next. A method that raises — `SystemExit` of an `exit()` among it — or a comparison that raises is a FAIL with
- * the last line of its traceback, and the next example runs. The run is in a thread with a large stack and a high recursion limit: LeetCode's tests reach
+ * The part of the script that is the same for every problem, around the class its calls name and the loop of `run` of its kind (`PLAIN`, `DESIGN`): LeetCode's two node classes,
+ * the builders `exampleCases` writes an argument with (`list_node`, `tree_node`), the two that turn a node back into LeetCode's list, the comparison, and the run. A float is
+ * compared with a tolerance of 1e-5, as an output of a `double` is stated rounded (`2.00000`); a boolean is equal to a boolean alone. Each example gets an instance of its own
+ * and its arguments built anew, so that one example's changes do not reach the next. A call that raises — `SystemExit` of an `exit()` among it — or a comparison that raises is
+ * a FAIL with the last line of its traceback, and the next example runs. The run is in a thread with a large stack and a high recursion limit: LeetCode's tests reach
  * deeper than Python's default of 1000 calls. The report goes to the file the first argument names, else to the error output: what the user's code prints
  * goes to the output, apart from it (what it writes to the error output does not, so the function behind the command names a file, P1-11e). The exit code
  * is 0 when every example passed, else 1.
  */
-const HELPERS = `import builtins
+const helpers = (className: string, run: string): string => `import builtins
 import importlib
 import importlib.machinery
 import importlib.util
@@ -183,26 +184,11 @@ def run(report):
     except (Exception, SystemExit) as error:
         report(f"ERROR the file {SOLUTION_PATH} could not be imported: {last_line(error)}")
         return False
-    solution = getattr(module, "Solution", None)
+    solution = getattr(module, "${className}", None)
     if not isinstance(solution, type):
-        report(f"ERROR the file {SOLUTION_PATH} has no class Solution")
+        report(f"ERROR the file {SOLUTION_PATH} has no class ${className}")
         return False
-    passed = 0
-    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):
-        # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit
-        # would end the thread without a word
-        try:
-            got = globals()[RETURNS](getattr(solution(), METHOD)(**arguments()))
-            if same(got, expected):
-                line = f"PASS example {number}"
-                passed += 1
-            else:
-                line = f"FAIL example {number}: got {as_text(got)}, expected {as_text(expected)}"
-        except (Exception, SystemExit) as error:
-            line = f"FAIL example {number}: raised {last_line(error)}"
-        report(line)
-    report(f"{passed}/{len(EXAMPLES)} examples passed")
-    return passed == len(EXAMPLES)
+${run}
 
 
 def main():
@@ -228,30 +214,114 @@ if __name__ == "__main__":
     main()
 `;
 
+/** What the script says of itself in its first lines, and the loop of `run` once the class is found: per example a line, then the count. */
+interface Part {
+  readonly comments: readonly string[];
+  readonly run: string;
+}
+
+/** Of a problem whose examples call one method: a new `Solution` for each. */
+const PLAIN: Part = {
+  comments: [
+    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+    '# Solution on each example of the problem, and reports PASS or FAIL for each to the file its first argument names, else to the error output.',
+  ],
+  run: `    passed = 0
+    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):
+        # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit
+        # would end the thread without a word
+        try:
+            got = globals()[RETURNS](getattr(solution(), METHOD)(**arguments()))
+            if same(got, expected):
+                line = f"PASS example {number}"
+                passed += 1
+            else:
+                line = f"FAIL example {number}: got {as_text(got)}, expected {as_text(expected)}"
+        except (Exception, SystemExit) as error:
+            line = f"FAIL example {number}: raised {last_line(error)}"
+        report(line)
+    report(f"{passed}/{len(EXAMPLES)} examples passed")
+    return passed == len(EXAMPLES)`,
+};
+
+/**
+ * Of a design problem (BACKLOG P2-88): each example a list of calls — the method, the helper that turns its return back or `None`, a function that builds its arguments by
+ * name, and the expected output —, made in order on an instance that the first call, the class's, makes.
+ */
+const DESIGN: Part = {
+  comments: [
+    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, makes the class of',
+    '# each example by its first call, calls the methods it names on it in order, and reports PASS or FAIL for each example to the file its first',
+    '# argument names, else to the error output.',
+  ],
+  run: `    passed = 0
+    for number, calls in enumerate(EXAMPLES, start=1):
+        # Each example gets an instance of its own, made by its first call, and its arguments built anew, so that one example's changes do not reach the next
+        instance = None
+        line = f"PASS example {number}"
+        failed = False
+        for at, (method, returns, arguments, expected) in enumerate(calls, start=1):
+            # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit
+            # would end the thread without a word. A failed call ends its example: the calls after it are not made
+            try:
+                if at == 1:
+                    instance = solution(**arguments())
+                elif returns is None:
+                    # A method LeetCode says returns nothing: what it returns is not looked at
+                    getattr(instance, method)(**arguments())
+                else:
+                    got = globals()[returns](getattr(instance, method)(**arguments()))
+                    if not same(got, expected):
+                        line = f"FAIL example {number}, call {at} ({method}): got {as_text(got)}, expected {as_text(expected)}"
+                        failed = True
+                        break
+            except (Exception, SystemExit) as error:
+                line = f"FAIL example {number}, call {at} ({method}): raised {last_line(error)}"
+                failed = True
+                break
+        if not failed:
+            passed += 1
+        report(line)
+    report(f"{passed}/{len(EXAMPLES)} examples passed")
+    return passed == len(EXAMPLES)`,
+};
+
 /** The Python text of a string: as `pythonLiteral` writes one (P1-11a), whatever characters it holds. */
 const pythonString = (value: string): string => pythonLiteral({ kind: 'string', value });
 
+/** The arguments of a call as Python writes them for a call by name: `nums=[2, 7, 11, 15], target=9`. */
+const named = (call: Pick<DesignCall, 'arguments'>): string => call.arguments.map(arg => `${arg.name}=${arg.expression}`).join(', ');
+
+/** The problem's own part of the script: what names the calls, and per example what builds its arguments by name and the output expected. */
+function own(cases: RunnableCases): string[] {
+  if (cases.kind === 'cases') {
+    return [
+      `METHOD = ${pythonString(cases.method)}`,
+      `RETURNS = ${pythonString(AS_LEETCODE[cases.returns])}`,
+      'EXAMPLES = [',
+      ...cases.examples.map(example => `    (lambda: dict(${named(example)}), ${example.expected}),`),
+      ']',
+    ];
+  }
+  return ['EXAMPLES = [', ...cases.examples.flatMap(example => [
+    '    [',
+    ...example.map(call => `        (${pythonString(call.method)}, ${call.returns === undefined ? 'None' : pythonString(AS_LEETCODE[call.returns])}, lambda: dict(${named(call)}), ${call.expected}),`),
+    '    ],',
+  ]), ']'];
+}
+
 /**
- * The text of the runner's script for `cases`, the examples of a problem, and the user's file at `solutionPath`: the problem's own part — the path, the
- * module name, the method, the name of the helper that turns its return back into LeetCode's list, and per example a function that builds its arguments by
- * name and the expected output — above the part every problem shares (`HELPERS`).
+ * The text of the runner's script for `cases`, the examples of a problem, and the user's file at `solutionPath`: the problem's own part (`own`) — the path and
+ * the module name besides — above the part every problem shares (`helpers`), which names the class its calls do: `Solution`, or a design problem's.
  */
 export function runnerScript(cases: RunnableCases, solutionPath: string): string {
-  const examples = cases.examples.map(example => {
-    const args = example.arguments.map(arg => `${arg.name}=${arg.expression}`).join(', ');
-    return `    (lambda: dict(${args}), ${example.expected}),`;
-  });
+  const part = cases.kind === 'design' ? DESIGN : PLAIN;
   return [
-    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
-    '# Solution on each example of the problem, and reports PASS or FAIL for each to the file its first argument names, else to the error output.',
+    ...part.comments,
     `SOLUTION_PATH = ${pythonString(solutionPath)}`,
     `SOLUTION_MODULE = ${pythonString(SOLUTION_MODULE)}`,
-    `METHOD = ${pythonString(cases.method)}`,
-    `RETURNS = ${pythonString(AS_LEETCODE[cases.returns])}`,
-    'EXAMPLES = [',
-    ...examples,
-    ']',
+    ...own(cases),
     '',
-    HELPERS,
+    helpers(cases.kind === 'design' ? cases.className : 'Solution', part.run),
   ].join('\n');
 }

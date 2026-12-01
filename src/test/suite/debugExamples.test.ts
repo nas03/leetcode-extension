@@ -10,6 +10,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { DebugCrawler, debugExamples, debugExamplesCommand, DebugExamplesDeps, INSTALL_PYTHON, removeDebugFolder, removeDebugFolderNow } from '../../debugExamples';
 import type { RunEditor } from '../../runExamples';
+import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeExamples } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
 import type { PythonLaunchConfiguration } from '../../text/debugConfiguration';
@@ -102,7 +103,7 @@ suite('debugExamples (P1-12a)', () => {
     });
     // Run Examples' runner, as it writes it for the file of the editor and the examples of the problem
     const cases = exampleCases(twoSumExamples);
-    if (cases.kind !== 'cases') {
+    if (cases.kind === 'refused') {
       assert.fail(`Two Sum's examples refused: ${cases.reason}`);
     }
     assert.strictEqual(script, runnerScript(cases, solution()));
@@ -119,6 +120,23 @@ suite('debugExamples (P1-12a)', () => {
     removeDebugFolderNow();
     assert.deepStrictEqual(folders(), []);
     await removeDebugFolder();
+  });
+
+  // BACKLOG P2-88b: a design problem is debugged as it is run — the runner of its calls, made on one instance per example
+  test('debugs a design problem, LRU Cache as LeetCode answered it: the runner of its calls, as Run Examples writes it', async () => {
+    const crawler = new LeetCodeCrawler({ transport: async () =>
+      JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../src/test/unit/responses/live-examples-lru-cache.json'), 'utf8')) });
+    const file = path.join(parent, 'lru_cache.py');
+    const header = 'r"""\n146. LRU Cache\nURL: https://leetcode.com/problems/lru-cache/\n"""\n';
+    assert.strictEqual(await debugExamples(crawler, deps(editorOf(header + 'class LRUCache: ...\n', file))), 'started');
+    assert.deepStrictEqual(messages, []);
+    assert.strictEqual(started.length, 1);
+    assert.strictEqual(started[0].configuration.name, 'LeetCode: Debug Examples (lru-cache)');
+    const cases = exampleCases(await crawler.fetchExamples('lru-cache'));
+    if (cases.kind !== 'design') {
+      assert.fail(`LRU Cache's examples not read as a design problem's: ${cases.kind}`);
+    }
+    assert.strictEqual(started[0].script, runnerScript(cases, file));
   });
 
   test('names the debugger type python for an older Python extension without ms-python.debugpy', async () => {
@@ -201,11 +219,12 @@ suite('debugExamples (P1-12a)', () => {
     const editor = editorOf(twoSumHeader, solution());
     const failed = new LeetCodeError('network', 'Could not reach LeetCode.');
     assert.strictEqual(await debugExamples(fakeCrawler(failed, asked), deps(editor)), 'fetch-failed');
-    const design = { ...twoSumExamples, metaData: JSON.stringify({ classname: 'LRUCache', systemdesign: true, constructor: { params: [] }, methods: [] }) };
+    // Changed on purpose (P2-88): the row pinned the refusal of every design problem; a design problem is debugged since, and this one's `metaData` names a class and nothing else
+    const design = { ...twoSumExamples, metaData: JSON.stringify({ classname: 'LRUCache', systemdesign: true }) };
     assert.strictEqual(await debugExamples(fakeCrawler(design, asked), deps(editor)), 'refused');
     assert.deepStrictEqual(messages, [
       'Error: Could not reach LeetCode.',
-      'The examples of "two-sum" cannot be debugged: it is a design problem, whose examples call a class of their own, not Solution.',
+      'The examples of "two-sum" cannot be debugged: LeetCode\'s description of its method, or of the class of a design problem, is not one the extension reads.',
     ]);
     assert.deepStrictEqual([started, folders()], [[], []]);
   });

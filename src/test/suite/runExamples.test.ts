@@ -10,9 +10,28 @@ import type Mocha from 'mocha';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { ExamplesCrawler, interpreterOf, PythonRun, pythonInterpreter, RunEditor, runExamples, runExamplesCommand, RunExamplesDeps, RunOutput } from '../../runExamples';
-import type { LeetCodeCrawler, LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
+import { ExamplesCrawler, interpreterOf, PythonRun, pythonInterpreter, RunEditor, runExamples, runExamplesCommand, RunExamplesDeps, RunOutcome, RunOutput } from '../../runExamples';
+import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
+
+/** LeetCode as far as `fetchExamples` asks of it, answering with the capture of LRU Cache's examples (`live-examples-lru-cache.json`, read as the acceptance pass reads its captures). */
+const lruCacheCrawler = (): LeetCodeCrawler => new LeetCodeCrawler({ transport: async () =>
+  JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../src/test/unit/responses/live-examples-lru-cache.json'), 'utf8')) });
+
+/** Min Stack's examples as remembered, for no capture holds them (BACKLOG P2-87): the first is LeetCode's, the second is written here, so that each example makes its own instance. */
+const minStackExamples: LeetCodeExamples = {
+  description: 'Example 1:\n\nInput\n["MinStack","push","push","push","getMin","pop","top","getMin"]\n[[],[-2],[0],[-3],[],[],[],[]]\nOutput\n[null,null,null,null,-3,null,0,-2]\n\n'
+    + 'Example 2:\n\nInput\n["MinStack","push","push","getMin","top"]\n[[],[1],[-1],[],[]]\nOutput\n[null,null,null,-1,-1]',
+  testcases: ['["MinStack","push","push","push","getMin","pop","top","getMin"]', '[[],[-2],[0],[-3],[],[],[],[]]', '["MinStack","push","push","getMin","top"]', '[[],[1],[-1],[],[]]'],
+  metaData: JSON.stringify({
+    classname: 'MinStack', systemdesign: true, constructor: { params: [] },
+    methods: [
+      { name: 'push', params: [{ name: 'val', type: 'integer' }], return: { type: 'void' } }, { name: 'pop', params: [], return: { type: 'void' } },
+      { name: 'top', params: [], return: { type: 'integer' } }, { name: 'getMin', params: [], return: { type: 'integer' } },
+    ],
+  }),
+};
 
 /** Two Sum's examples as `fetchExamples` resolves with them for LeetCode's answer (`live-examples-two-sum.json`, its `Output:` lines and test cases). */
 const twoSumExamples: LeetCodeExamples = {
@@ -148,7 +167,8 @@ suite('runExamples (P1-11e)', () => {
   });
 
   test('examples that cannot be run: the reason, and Python is not started', async () => {
-    const design = { ...twoSumExamples, metaData: JSON.stringify({ classname: 'LRUCache', systemdesign: true, constructor: { params: [] }, methods: [] }) };
+    // Changed on purpose (P2-88): the first row pinned the refusal of every design problem; a design problem is run since, and this one's `metaData` names a class and nothing else
+    const design = { ...twoSumExamples, metaData: JSON.stringify({ classname: 'LRUCache', systemdesign: true }) };
     assert.strictEqual(await runExamples(fakeCrawler(design, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
     const typed = { ...twoSumExamples, metaData: twoSumExamples.metaData.replace('"integer"', '"Node"') };
     assert.strictEqual(await runExamples(fakeCrawler(typed, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
@@ -156,7 +176,7 @@ suite('runExamples (P1-11e)', () => {
     const inPlace = JSON.stringify({ name: 'twoSum', params: [{ name: 'nums', type: 'integer[]' }, { name: 'target', type: 'integer' }], return: { type: 'void' } });
     assert.strictEqual(await runExamples(fakeCrawler({ ...twoSumExamples, metaData: inPlace }, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
     assert.deepStrictEqual(messages, [
-      'The examples of "two-sum" cannot be run: it is a design problem, whose examples call a class of their own, not Solution.',
+      'The examples of "two-sum" cannot be run: LeetCode\'s description of its method, or of the class of a design problem, is not one the extension reads.',
       'The examples of "two-sum" cannot be run: it takes or returns a type the extension cannot build (Node).',
       'The examples of "two-sum" cannot be run: it takes or returns a type the extension cannot build (void).',
     ]);
@@ -303,6 +323,56 @@ suite('runExamples (P1-11e)', () => {
       activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()), withProgress: (_title, task) => task(),
       showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output,
     }), 'passed', output.lines.join('\n'));
+  });
+
+  /** Deps that start a real `python3` on the saved Python file at `fileName`, as the other specs' fakes do not. */
+  function real(fileName: string): RunExamplesDeps {
+    return {
+      activeEditor: () => editorOf(fs.readFileSync(fileName, 'utf8'), fileName),
+      withProgress: (_title, task) => task(),
+      showErrorMessage: (message) => { messages.push(message); },
+      folder: () => parent, interpreter: () => 'python3', output: () => output,
+    };
+  }
+
+  // BACKLOG P2-88: the calls of each example of a design problem run in order on one instance, which the first call makes
+  test('a real python3 on a design problem, LRU Cache as LeetCode answered it: the calls run in order; a failure names its call and ends the example; a call that raises; no class of the problem', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'lru_cache.py');
+    const header = 'r"""\n146. LRU Cache\nURL: https://leetcode.com/problems/lru-cache/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(lruCacheCrawler(), real(file)); };
+    assert.strictEqual(await run('class LRUCache:\n    def __init__(self, capacity):\n        self.capacity, self.values, self.order = capacity, {}, []\n\n'
+      + '    def get(self, key):\n        print("get", key)\n        if key not in self.values:\n            return -1\n        self.order.remove(key)\n        self.order.append(key)\n        return self.values[key]\n\n'
+      + '    def put(self, key, value):\n        print("put", key)\n        self.order.append(key)\n        self.values[key] = value\n        if len(self.values) > self.capacity:\n            del self.values[self.order.pop(0)]\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1, 3), ['PASS example 1', '1/1 examples passed']);
+    assert.deepStrictEqual(output.lines.slice(4), ['put 1', 'put 2', 'get 1', 'put 3', 'get 2', 'put 4', 'get 1', 'get 3', 'get 4']);
+    // Call 4 fails: the calls after it are not made, as what the solution printed says
+    assert.strictEqual(await run('class LRUCache:\n    def __init__(self, capacity):\n        pass\n\n    def get(self, key):\n        print("get", key)\n        return 0\n\n'
+      + '    def put(self, key, value):\n        print("put", key)\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), ['FAIL example 1, call 4 (get): got 0, expected 1', '0/1 examples passed', '--- printed by the solution ---', 'put 1', 'put 2', 'get 1']);
+    assert.strictEqual(await run('class LRUCache:\n    def __init__(self, capacity):\n        pass\n\n    def get(self, key):\n        return -1\n\n    def put(self, key, value):\n        raise KeyError(key)\n'), 'failed');
+    assert.strictEqual(output.lines[1], 'FAIL example 1, call 2 (put): raised KeyError: 1');
+    assert.strictEqual(await run('class Solution:\n    pass\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [`ERROR the file ${file} has no class LRUCache`]);
+    assert.deepStrictEqual(messages, []);
+  });
+
+  test('a real python3 on a design problem of two examples: each makes its own instance, as the second\'s pass says (P2-88)', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'min_stack.py');
+    fs.writeFileSync(file, 'r"""\n155. Min Stack\nURL: https://leetcode.com/problems/min-stack/\n"""\nclass MinStack:\n'
+      + '    def __init__(self):\n        self.items, self.least = [], []\n\n    def push(self, val):\n        self.items.append(val)\n        self.least.append(min(val, self.least[-1]) if self.least else val)\n\n'
+      + '    def pop(self):\n        self.least.pop()\n        return self.items.pop()\n\n    def top(self):\n        return self.items[-1]\n\n    def getMin(self):\n        return self.least[-1]\n');
+    assert.strictEqual(await runExamples(fakeCrawler(minStackExamples, asked), real(file)), 'passed', output.lines.join('\n'));
+    // pop returns what it popped, as many write it: a method LeetCode says returns nothing is not compared with the None of its output
+    // The first example leaves [-2, 0] in its instance: made on it, the second example's getMin would give -2 where -1 is expected
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', '2/2 examples passed']);
   });
 
   test('a real python3 whose solution prints more than is kept: the first 100000 characters, and a line that says so', async function (this: Mocha.Context) {

@@ -6125,7 +6125,7 @@ where no line follows `Output` had no row that a mutant could fail (one, and a m
 what is refused and in its order; four rows more (a plain problem, no class name, a method's parameter of an unknown type, calls that are no list); the spec's header names its fourth capture. Noted, not filed:
 `lowered` keeps the last of two keys that differ in case alone; `void` is matched in lower case alone, as for a plain problem; CLAUDE.md's Layout names the two new functions in this commit. (2026-12-01)
 
-### [ ] P2-88b · The examples of a design problem are run by `LeetCode: Run Examples`, on one instance per example `M`
+### [x] P2-88b · The examples of a design problem are run by `LeetCode: Run Examples`, on one instance per example `M`
 **Why:** P2-88's decision, taken with P2-88a: the runner calls the methods an example names, in order, on one instance (`MinStack`'s `push`, then `getMin`) — the branch of P2-88's Done when that needs no human, for the capture of P2-87
 shows the shape. The reading is P2-88a's; nothing writes or runs its calls, and README still says a design problem is not run.
 **Done when:** `exampleCases` resolves with what `designCases` reads for a design problem (`kind: 'design'`), and the refusal `design` is gone with its message; `runnerScript` writes, for a design problem, a script that makes the class of
@@ -6140,6 +6140,23 @@ the calls after it are not made. [executed on the whole of P2-88, before the spl
 `1/1 examples passed`; `FAIL example 1, call 4 (get): got 0, expected 1`, the calls after it not made; `raised KeyError: 1`; `has no class LRUCache`) and on Min Stack of two examples (`PASS example 1`, `PASS example 2`). Not known
 until a capture: how LeetCode sends the test cases of a design problem of two examples (pairs in a row is as remembered), and whether its runners call a method's arguments by position. Passed over for P2-88, as needing a human:
 P2-111, P2-87.
+
+**Done:** this commit — taken up from the WIP left uncommitted on `wip/P2-88b` (the session hit its cap); the deltas to `exampleCases.ts` and its spec that the WIP's restore had
+missed were redone from `wip/P2-88-full` (`f625a19`), keeping P2-88a's review fixes. `exampleCases` resolves with `designCases(source)` for a design problem (`ExampleCases` now holds
+`DesignCases`), and the refusal `design` is gone with its message: `REFUSALS.metaData` reads "LeetCode's description of its method, or of the class of a design problem, is not one the
+extension reads". `runnerScript` writes a design problem's script from the part every problem shares (`helpers(className, run)`) and its own loop (`DESIGN`): the class of each example
+made by its first call, the rest called on it in order, a call that fails or raises named (`FAIL example 1, call 4 (get): got 0, expected 1`) and ending its example, a `void` method's
+return not looked at. A plain problem's script is unchanged by a character (its loop is `PLAIN.run`; the old specs pin it whole). Specs: `runnerScript.test.ts` two (EXAMPLES rows, the
+class looked up, the loop); `exampleCases.test.ts` the three `design` rows moved back to the reasons they now get, and LRU Cache as captured resolving with what `designCases` reads;
+`examples.test.ts` one example of ten calls; Run Examples' suite a real `python3` on LRU Cache as captured (pass, FAIL at call 4 with the calls after it not made — what the solution
+printed shows it —, `raised KeyError: 1`, `has no class LRUCache`) and on Min Stack of two examples, whose `pop` returns what it popped; Debug Examples' suite LRU Cache as captured
+through `debugExamples`, its script Run Examples' runner. README ("Run Examples", two Troubleshooting rows), the CHANGELOG and CLAUDE.md's Layout say so. [mutant] `debugExamples`
+refusing a design problem: the new Debug Examples spec alone red, restored (empty `git diff --stat`). `npm run check` exit 0 (1693/1693); `npm run test:ext` on VS Code 1.148.0: 220
+passing, 2 pending, exit 0, the three design specs run. Not run: `npm run test:ext:floor`. 343 + 89 raw lines of code, specs and docs, CLAUDE.md included, before this record (past ~400 with it).
+**Review (loop-reviewer): CHANGES_REQUIRED, then taken:** its must-fix — nothing in Debug Examples' suite showed a design problem getting through (a refusal added there stayed green):
+the spec above, and its mutant. Its should-fix: no real run had a `void` method return something (Min Stack's `pop` now does); CLAUDE.md's Layout still said nothing runs `designCases`.
+Confirmed: the plain script byte for byte, a failed call ends its example, `className` reaches Python only after `isName`. Follow-ups, not filed: arguments go by name (P2-88a
+decision 3; whether LeetCode calls by position is unknown), and the layout of a design problem's two examples is as remembered — both P2-87's to capture. (2026-12-01)
 
 ### [ ] P2-81 · Text typed into the list of hints that some rows contain has VS Code reorder the rows `S`
 **Why:** [executed 2026-11-30, VS Code 1.148.0] With every hint of three revealed in the list of `showHints` and "the" typed, VS Code listed the three rows that contain it
