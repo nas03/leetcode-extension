@@ -443,19 +443,22 @@ describe('the comments of a problem, found in a document and written again in th
     expect(problemComments(fetched, [...comments, starter, ''])).toEqual({ start: 0, end: comments.length - 1 });
   });
 
-  // The rule rests on the lines the extension writes for the problem fetched now. Where the comments in the document were written from
-  // another description — fetched with other settings, or before LeetCode changed it —, they are not those lines, and nothing tells a comment
-  // of the user's under them from the description's last lines: the comments are still read to their last comment line, as before P2-91.
-  // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-293)
+  // The rule rests on the lines the extension writes for the problem fetched now — and, since BACKLOG P2-293, on those of every description
+  // the fetch hands on (`descriptions`: both ways of `leetcode.keepExamples`, from one answer). Comments written with the setting the other
+  // way are those lines too: a comment of the user's right under them stays. Up to P2-293 they were read to their last comment line, and
+  // such a comment went with them (KNOWN QUIRK, flipped on purpose)
   const INTRO = 'Given an array of integers nums, return indices of the two numbers such that they add up to target.';
   const EXAMPLE = 'Example:\n• Input: nums = [2,7,11,15], target = 9\n• Output: [0,1]';
   /** `problem.description` with its examples, where LeetCode puts them: between the text and the constraints. */
   const withExamples = `${INTRO}\n\n${EXAMPLE}\n\nConstraints:\n• 2 <= nums.length <= 10^4`;
 
+  /** Both ways of the setting, as `fetchProblem` hands them on: the examples kept, and removed (`problem.description`). */
+  const descriptions = [withExamples, problem.description];
+
   it.each([
     ['written with the examples kept, and fetched without them', { description: withExamples }, {}],
     ['written without the examples, and fetched with them', {}, { description: withExamples }],
-  ] as const)('golang: KNOWN QUIRK: comments %s are read to their last comment line: a comment of the user\'s right under them goes with them', (_, writtenWith, fetchedWith) => {
+  ] as const)('golang: comments %s end at their last line: a comment of the user\'s right under them is not theirs (P2-293)', (_, writtenWith, fetchedWith) => {
     const document = file('golang', writtenWith, [], ['// mine', 'x = my solution', '']);
     const old = commentsOf('golang', writtenWith);
     const fetched = commentsOf('golang', fetchedWith);
@@ -463,12 +466,24 @@ describe('the comments of a problem, found in a document and written again in th
     // The premise of what follows: the document does not hold the comments of the problem fetched now, line for line
     expect(document.slice(0, fetched.length)).not.toEqual(fetched);
 
-    expect(problemComments(written('golang', fetchedWith), document)).toEqual({ start: 0, end: old.length });
+    expect(problemComments(written('golang', { ...fetchedWith, descriptions }), document)).toEqual({ start: 0, end: old.length - 1 });
   });
 
-  // The other way round, the cost of the rule: a description that was longer and says the same up to its last line — fetched with the
-  // examples kept, where they end the description, and now without them — ends, as far as the rule can tell, where the fetched one does.
-  // The lines after it stay, with a comment of the user's among them or alone. KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-293)
+  // Where the document holds the comments of no description the fetch handed on — LeetCode changed it since, or a line was edited —, nothing
+  // tells a comment of the user's under them from the description's last lines: read to the last comment line, as before P2-91. KNOWN QUIRK
+  // (pinned, not endorsed; BACKLOG P2-293: no answer of LeetCode's holds the description as it was)
+  it('golang: KNOWN QUIRK: comments of a description that none of the fetch\'s is are read to their last comment line: a comment of the user\'s under them goes with them', () => {
+    const changed = { description: `${INTRO} Changed since.` };
+    const document = file('golang', changed, [], ['// mine', 'x = my solution', '']);
+    const old = commentsOf('golang', changed);
+
+    expect(problemComments(written('golang', { descriptions }), document)).toEqual({ start: 0, end: old.length });
+  });
+
+  // The other way round: a description that was longer and says the same up to its last line — fetched with the examples kept, where they
+  // end the description, and now without them — ends where it does, the longest of the descriptions the document holds: its lines go, and a
+  // comment of the user's under them stays. Up to P2-293 it ended where the fetched one does, and those lines stayed (KNOWN QUIRK, flipped
+  // on purpose)
   /** `problem.description` with its examples after its constraints: the same lines, and more after them. */
   const longer = `${problem.description}\n\n${EXAMPLE}`;
   const LONGER = [
@@ -476,7 +491,7 @@ describe('the comments of a problem, found in a document and written again in th
     ['nothing of the user\'s under them, the blank line as the text writes it', () => ['', 'x = my solution', '']],
   ] as const;
 
-  it.each(LONGER)('golang: KNOWN QUIRK: comments written from a description that is the fetched one with more lines at its end end where the fetched one does, with %s', (_, code) => {
+  it.each(LONGER)('golang: comments written from a description that is the fetched one with more lines at its end end where it does, with %s (P2-293)', (_, code) => {
     const document = file('golang', { description: longer }, [], code('//'));
     const old = commentsOf('golang', { description: longer });
 
@@ -484,7 +499,64 @@ describe('the comments of a problem, found in a document and written again in th
     expect(old.slice(0, commentsOf('golang').length)).toEqual(commentsOf('golang'));
     expect(old.length).toBeGreaterThan(commentsOf('golang').length);
 
-    expect(problemComments(written('golang'), document)).toEqual({ start: 0, end: commentsOf('golang').length - 1 });
+    expect(problemComments(written('golang', { descriptions: [longer, problem.description] }), document)).toEqual({ start: 0, end: old.length - 1 });
+  });
+
+  // BACKLOG P2-293. A line the editor trimmed on save (`files.trimTrailingWhitespace`) is still the extension's. Problem 175 (the capture)
+  // with its examples kept ends three lines in a space; written so in MySQL, the file saved trimmed, then fetched without the examples: the
+  // comments end at their last line, and a comment of the user's right under them stays
+  it('mysql: comments of problem 175 written with the examples kept and trimmed on save end at their last line, fetched without them', () => {
+    const question = sqlProblem.data.question;
+    const asFetched = (keepExamples: boolean): LeetCodeProblem => written('mysql', {
+      title: question.title,
+      description: htmlToText(question.content, { keepExamples }),
+      descriptions: [htmlToText(question.content, { keepExamples: true }), htmlToText(question.content, { keepExamples: false })],
+      codeSnippet: question.codeSnippets[0].code,
+      difficulty: question.difficulty,
+      problemNumber: 175,
+      topics: [],
+      url: 'https://leetcode.com/problems/combine-two-tables/',
+    });
+    const old = formatProblemComments(asFetched(true)).split('\n');
+    const saved = old.map((line) => line.trimEnd());
+    // The premise of what follows: the save trimmed lines — three, as the item counted —, and the comment under them is one too
+    expect(old.filter((line, index) => line !== saved[index])).toHaveLength(3);
+    expect(LANGUAGES.find((language) => language.slug === 'mysql')?.comments).toMatchObject({ kind: 'line', prefix: '#' });
+
+    expect(problemComments(asFetched(false), [...saved, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: old.length - 1 });
+  });
+
+  // Problem 175's description without its examples is the one with them, cut short (src/test/unit/leetcodeCrawler.network.test.ts). Written
+  // with the examples kept, one of their lines changed since — edited, or changed on LeetCode —, and fetched with them again: the document
+  // holds the shorter one line for line, and goes on as the longer one does before it parts from it. That is the longer one, and it is read
+  // to its last comment line: ended at the shorter one's last line, its examples would stay under the new comments as a second copy
+  it('mysql: comments of problem 175 written with the examples kept and changed in them since are read to their last comment line', () => {
+    const question = sqlProblem.data.question;
+    const kept = htmlToText(question.content, { keepExamples: true });
+    const removed = htmlToText(question.content, { keepExamples: false });
+    const fetched = written('mysql', {
+      title: question.title,
+      description: kept,
+      descriptions: [kept, removed],
+      codeSnippet: question.codeSnippets[0].code,
+      difficulty: question.difficulty,
+      problemNumber: 175,
+      topics: [],
+      url: 'https://leetcode.com/problems/combine-two-tables/',
+    });
+    const old = formatProblemComments(fetched).split('\n');
+    const shorter = formatProblemComments({ ...fetched, description: removed }).split('\n');
+    // An example's line, two lines past the shorter one's end, changed
+    const changed = old.map((line, index) => (index === shorter.length + 2 ? `${line} (changed)` : line));
+    // The premise: the shorter one ends where the examples begin, and the line changed is one of theirs
+    expect(old.slice(0, shorter.length)).toEqual(shorter);
+    expect(changed[shorter.length + 2]).not.toBe(old[shorter.length + 2]);
+
+    expect(problemComments(fetched, [...changed, '', 'SELECT 1;', ''])).toEqual({ start: 0, end: old.length - 1 });
+    // The control: written without the examples, a comment of the user's right under them — the document parts from the longer one at
+    // once —, and fetched with them: the shorter one, and the comment stays
+    expect(old[shorter.length]).not.toBe('# mine');
+    expect(problemComments(fetched, [...shorter, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: shorter.length - 1 });
   });
 
   // Nothing else tells them apart: a docstring of the user's that carries the header, where the extension writes it, is taken for the extension's

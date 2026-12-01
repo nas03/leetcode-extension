@@ -532,8 +532,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   between them deleted or kept — is no longer replaced when the problem is fetched again into the same file: where the file holds
   the description as the extension writes it, it ends at its last line. That comment is below the description now, so with
   `leetcode.insertPosition` set to `cursor` and the cursor on it, the problem goes in above it as a second copy, as below any
-  description. A description that differs from the one fetched is still read to its last line that is a comment; where it is the
-  fetched one with more lines at its end, those lines now stay.
+  description. That holds too for a description written with `leetcode.keepExamples` the other way — its examples kept, or
+  removed — and for one whose spaces at the ends of lines the editor trimmed on save: it ends at its own last line, and of one that
+  had the examples at its end those lines go too. A description that differs otherwise from the one fetched (edited since, or changed
+  on LeetCode) is still read to its last line that is a comment.
 - A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
   (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it

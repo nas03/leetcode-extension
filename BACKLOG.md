@@ -4568,7 +4568,7 @@ not run. The infra lane took INFRA-72 by the skill's step 1 in a session that st
 P2-82's sessions did, an item of another lane's, and went on —: its fix is `df07faa` on `autonomy-infra`, not in this lane's tree when this
 was committed, and it is what makes that leg green.
 
-### [ ] P2-293 · In a language of line comments a re-fetch still replaces a comment under a description that differs from the fetched one, and leaves the tail of one that was longer `M`
+### [x] P2-293 · In a language of line comments a re-fetch still replaces a comment under a description that differs from the fetched one, and leaves the tail of one that was longer `M`
 **Why:** From P2-91, whose rule reads a comment of the user's right under the description as theirs only where the file holds the description
 as the extension writes it now, line for line. Where it does not — the description was fetched with other settings, changed on LeetCode, a
 line of it was edited, or the editor trimmed a trailing space on save —, the block is still read to its last comment line, and such a comment
@@ -4587,6 +4587,32 @@ README's business by a human —, and either way the four KNOWN QUIRK rows are f
 **Notes:** `src/leetcodeCrawler.ts` is the core lane's file by the lanes' split and `src/text/python.ts` the text lane's: a human routes it.
 In no lane's list (`scripts/lanes.conf`) until one adds it. It sits where P2-91 sits, among the lines of the core inbox: the text lane has no
 inbox heading of its own in this file.
+**Done (this commit, 2026-12-02; the first way of the Done when, "built", as the item offers no other a session can take):** `fetchProblem`
+hands on `descriptions` — `htmlToText` of the one answer with the examples kept and removed, whichever way the setting went — on the problem
+(optional on `LeetCodeProblem`: a problem the crawler did not build has none, and is read as before). `problemComments` reads a line comment's
+block against the comments of `description` and of each of `descriptions` (`lineCommentsEnd`): held line for line, the whitespace at a line's
+end left out on both sides, it ends at the last line of the longest one held; held by none, at the last comment line, as before P2-91. The four
+KNOWN QUIRK rows of `src/test/unit/text/comments.test.ts` are flipped on purpose — a comment of the user's under comments written the other way
+stays; a longer description's tail goes —, and one KNOWN QUIRK row stays, saying why: a description that none of the fetch's is (LeetCode changed
+it, or it was edited) is read to its last comment line, as no answer holds it as it was. New: problem 175 (the capture) written in MySQL with the
+examples kept, saved trimmed — three lines lose a space —, fetched without them: ends at its last line, `# mine` under it stays; a crawler spec,
+both ways of the setting, holds `descriptions` from one request. Mutants: `trimEnd` dropped (the trimmed spec red), `descriptions` not read (five
+red), `Math.min` for `Math.max` (three red), the crawler handing on `description` alone (four red). README's paragraph of the re-fetch and the
+CHANGELOG Fixed entry of P2-91 say so. Review (no must-fix): a description whose examples end it holds the one without them as its first
+lines, so the kept one changed in its examples since and fetched with them again was ended at the shorter one's last line, its examples left
+under the new comments — taken: where the document goes on as a longer one does for a line after the held ones and parts from it further
+down, the block is read to its last comment line (`longerChanged`); a spec of problem 175 holds that and, as its control, a comment of the
+user's right under the shorter one staying; both mutants of the rule red. Follow-up: P2-341. `npm run check` (2115 tests) and
+`npm run test:ext` green.
+
+### [ ] P2-341 · A description changed in the first line past a shorter one it holds is ended there, and a blank comment of the user's is read as the description's `S`
+**Why:** From the review of P2-293. `lineCommentsEnd` takes the longest of the fetch's descriptions the document holds, unless the document goes
+on as a longer one does for the next line and parts from it further down (P2-293). Where the longer one — problem 175 with its examples kept —
+was changed in that very next line, nothing tells it from a comment of the user's under the shorter one: it is ended at the shorter one's last
+line, and the rest of its examples stays under the new comments. And lines are compared with the whitespace at their ends left out, so a
+user's `# ` (a blank comment) reads as the description's blank comment line `#`; no spec states either. [read, not run]
+**Done when:** a spec pins each — as KNOWN QUIRK rows, or flipped by a rule a human decides (e.g. a user's comment is told by a text that is
+no line of any of the fetch's descriptions).
 
 ### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.
