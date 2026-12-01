@@ -5362,7 +5362,7 @@ semantics, not run; whether a `python -m venv` leaves anything to compile on a f
 spec, and README says so. If not: this closes with that sentence, and README's says "the runner", as it does since INFRA-72.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** README's sentence does not cover an interpreter's own start-up, and it says "the runner", as it does since INFRA-72. pip compiles a virtual environment's packages when it installs them, so its start-up has little or nothing left to write. Closed with no code.
 
-### [ ] INFRA-76 · A state's check lines print after all its first keys were pressed: when a later key's read throws, those of the keys before it are lost `S`
+### [x] INFRA-76 · A state's check lines print after all its first keys were pressed: when a later key's read throws, those of the keys before it are lost `S`
 **Why:** The review of INFRA-110. `reachAndPress` presses every distinct first key of a state before the loop that judges them runs;
 up to INFRA-110 each chord's check printed right after the key it read. A `resolve` that throws (`unresolvedKeyError`: a log VS Code
 changed, or a key that did not reach its keybinding service) ends the run with that error, and the lines of the keys before it —
@@ -5372,6 +5372,14 @@ manifest has one, whose check lines printed after its key before too. Read from 
 a spec holds that a `press` which throws on the second key has printed the first key's check first; `npm run check` is green and
 a run with two first keys on both versions ends as INFRA-110's did: `all checks passed`.
 **Notes:** the file is the infra lane's. Until listed in `scripts/lanes.conf` the lane cannot take it.
+**Done (this commit, 2026-12-02):** `reachAndPress(app, context, keys, press, judge)` calls `judge(label, first)` for each key once its
+key was read and the state left (after the `undo`, so a judge that threw would not leave the state behind), before the next reach; both
+passes of `scripts/test/keybinding.test.js` judge through it, and nothing reads the returned map afterwards (the unit spec alone does).
+A spec of `src/test/unit/keybindingProbe.test.ts` has `press` throw on the second key and reads the first key judged before the reject,
+and holds both passes to the call; two mutants red (the judge after the loop; the pass with the extension reverted to its loop over the
+map). [executed 2026-12-02, macOS arm64] With a throwaway tenth chord `alt+cmd+u cmd+e` (`when: "!terminalFocus"`, restored after):
+`all checks passed; 3 chord(s) not pressed to the end` on 1.148.0 and with `--floor` on 1.74.0; the committed manifest on 1.148.0:
+`all checks passed; 2 chord(s) not pressed to the end`. CLAUDE.md's row and a Development bullet of CHANGELOG.
 
 ### [x] INFRA-110 · A second distinct first key in a state of CONTEXTS or VIEWS is pressed where the probe did not get to `S`
 **Why:** Found in INFRA-24 [executed 2026-12-01, macOS, 1.148.0 and 1.74.0, a throwaway manifest with a chord on `alt+cmd+u` beside the

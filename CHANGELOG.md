@@ -428,6 +428,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `PYTHONPYCACHEPREFIX` out of its environment, whatever VS Code or the test runner was started with: before, with one of them
   set, they passed while the runner still wrote the folder. A second unit spec pins the runner's line. No change to the extension's
   behaviour.
+- The keybinding probe prints the checks of each first key as soon as that key was read, in each state: a later key whose read
+  fails no longer takes the checks of the keys before it with it (INFRA-76). No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
