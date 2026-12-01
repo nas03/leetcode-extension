@@ -81,6 +81,11 @@ interface Probe {
   ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[] }>;
   /** The detail of the check "runs" for a chord `pressChord` stopped. */
   unstartedDetail(unstarted: string, unpressed: string[]): string;
+  /** With the extension, whether a chord's first key pressed in a context started the chord there — log, status bar and state —, and the detail. */
+  startedIn(
+    context: { leftThrough?: string; atIs?: string },
+    first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null },
+  ): { ok: boolean; detail: string };
   /** An expression of the workbench page, true while an editor is open in the editor area. */
   EDITOR_OPEN: string;
   /** An expression of the workbench page, true once the instance shows the file `name` it was started with. */
@@ -417,6 +422,32 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A file is no widget, which Escape leaves: the page says which tab is active and that its editor has the focus.
     expect(probe.seenIn(python, { leftBy: null, at: true })).toEqual({ there: true, said: '; probe.py is the active tab and its editor has the focus' });
     expect(probe.seenIn(python, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+  });
+
+  it('startedIn: with the extension a first key pressed in a state of CONTEXTS passes only when the log and the status bar saw the chord and the probe got to the state (INFRA-27)', () => {
+    const [, find, , python] = probe.CONTEXTS;
+    // [executed 2026-12-01, macOS, 1.74.0 and 1.148.0] alt+cmd+j with the find input focused: a chord; the Escape that ended it was bound to
+    // nothing, the one after it closed the widget.
+    const key = { label: 'alt+cmd+j', chord: true, command: null, chordMessage: true, at: true };
+    const closed = { command: 'closeFindWidget', when: 'editorFocus && findWidgetVisible' };
+    expect(probe.startedIn(find, { ...key, leftBy: closed })).toEqual({
+      ok: true,
+      detail: 'alt+cmd+j waits for the rest of the chord, and the status bar says so; Escape then left through "closeFindWidget, when: editorFocus && findWidgetVisible"; the find input has the focus',
+    });
+    // No chord in the log, or none in the status bar: no pass, and the detail says which.
+    expect(probe.startedIn(find, { ...key, chord: false, leftBy: closed }).ok).toBe(false);
+    expect(probe.startedIn(find, { ...key, chordMessage: false, leftBy: closed })).toEqual({
+      ok: false,
+      detail: 'alt+cmd+j waits for the rest of the chord, but the status bar does not show it; Escape then left through "closeFindWidget, when: editorFocus && findWidgetVisible"; the find input has the focus',
+    });
+    // The Escape read for the state was the one that ended the chord — bound to nothing —: the state is not seen, no pass.
+    expect(probe.startedIn(find, { ...key, leftBy: { command: null, when: null } })).toEqual({
+      ok: false,
+      detail: 'alt+cmd+j waits for the rest of the chord, and the status bar says so — the probe did not get there: Escape is bound to nothing',
+    });
+    // A file is seen by the page alone.
+    expect(probe.startedIn(python, { ...key, leftBy: null }).ok).toBe(true);
+    expect(probe.startedIn(python, { ...key, leftBy: null, at: false }).ok).toBe(false);
   });
 
   it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {

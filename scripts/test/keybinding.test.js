@@ -21,14 +21,15 @@
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
 // editor, in each state of CONTEXTS below and in each place of VIEWS —; when it reaches a terminal, where no chord starts, and
-// reports what VS Code did with the first key there; and, with the extension, each chord starts, no chord starts in a terminal,
+// reports what VS Code did with the first key there; and, with the extension, each chord starts — in a plain editor and in each state of CONTEXTS —, no chord starts in a terminal,
 // each chord whose command the probe can see the effect of runs its command, and Cmd+D / Ctrl+D is still VS Code's own Add
 // Selection To Next Find Match. VS Code gives an extension's chord priority over its own binding for the same first key, so a
 // first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
 //
 // VS Code binds most keys by the `when` clause of the binding, in some states of an editor alone. CONTEXTS names the states
 // asked for — the suggest widget and the find widget open, snippet mode, a file of another language —, and without the
-// extension each chord's first key is pressed in each. A state is brought about through keys and commands of VS Code's own.
+// extension each chord's first key is pressed in each, and with it each first key must start its chord in each (INFRA-27): there the
+// Escape read for the state is the one after another that ends the chord. A state is brought about through keys and commands of VS Code's own.
 // That a widget was open the probe knows from VS Code's log rather than from the page: right after the key, Escape is bound
 // to the command that leaves it, whose `when` clause the log prints — a window that is covered renders no edit (INFRA-25).
 // Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
@@ -537,6 +538,16 @@ function seenIn(context, first) {
 }
 
 /**
+ * With the extension, whether `first` — what `resolve` reports of a chord's first key pressed in `context` — started the chord there:
+ * VS Code's log and its status bar saw the chord, and the probe got to the state (seenIn); and the check's detail (INFRA-27).
+ */
+function startedIn(context, first) {
+  const { there, said } = seenIn(context, first);
+  const status = first.chordMessage ? ', and the status bar says so' : ', but the status bar does not show it';
+  return { ok: !!(first.chord && first.chordMessage && there), detail: `${first.label} ${outcome(first)}${status}${said}` };
+}
+
+/**
  * The keys of a chord the probe presses with the extension. All of them for a command of SHOWN, whose effect it waits for
  * on the last. The first key alone for any other command: the last runs the command, which may open a browser, write the
  * clipboard or start a program on the machine, and VS Code's log would not say whether it ran; a key before it would complete a
@@ -887,7 +898,8 @@ async function launch(executable, version, extension, { contexts = false, env = 
     },
     /**
      * Presses one key (["cmd", "d"]) where `focus` puts the focus — the editor's by default — and reports what VS Code did with it. Escape then leaves chord mode
-     * and closes widgets, unless `stay` is set (the key starts a chord that is completed next). With `until` set, an
+     * — a first Escape, when the key started a chord, and one more that closes widgets —, unless `stay` is set (the key starts a
+     * chord that is completed next). With `until` set, an
      * expression that is true once the key's command has shown what it does, the probe waits for it and reports it as
      * `shown`: the command's first run is an extension's first activation, which a slow machine takes longer than the pause below.
      * With `onlyIf` set, the key is not pressed until that expression is true, and is reported as `notReady` when it never
@@ -920,6 +932,15 @@ async function launch(executable, version, extension, { contexts = false, env = 
       const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'} })`);
       let leftBy = null; // what Escape resolved to: a binding whose `when` clause names the state the key was pressed in
       if (!stay) {
+        if (logged?.chord) {
+          // A key that started a chord: VS Code takes the next key as the chord's second, which it consumes and runs nothing for
+          // (INFRA-27). So a first Escape ends the chord, and the one after it is the one read for the state.
+          const inChord = cdp.consoleLines().length;
+          await app.press(['escape']);
+          // Waited for, not read: the Escape below is read from its own line, whenever this one's is logged.
+          await waitFor(() => resolution(cdp.consoleLines().slice(inChord), ['escape']), 2000);
+          await sleep(400);
+        }
         const soFar = cdp.consoleLines().length;
         await app.press(['escape']);
         leftBy = (await waitFor(() => resolution(cdp.consoleLines().slice(soFar), ['escape']), 2000)) ?? null;
@@ -1037,12 +1058,39 @@ async function main() {
   // The port of the proxy that refuses the instance's requests (refusingProxy): one that was free as it was taken, so nothing
   // listens on it. The message of the refresh command names it.
   const refusedPort = await freePort();
-  app = await launch(executable, version, REPO, { env: refusingProxy(refusedPort), notPort: refusedPort });
+  // With the files, the snippet and the folder of CONTEXTS too: the first keys are pressed in those states with the extension.
+  app = await launch(executable, version, REPO, { contexts: true, env: refusingProxy(refusedPort), notPort: refusedPort });
   let skipped = 0; // chords not pressed to the end: the probe cannot see what their commands show
   try {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`);
+    // The first keys in the states of CONTEXTS (INFRA-27): VS Code binds keys of its own there, and the chords hold no `when` a state
+    // makes false — `editorTextFocus` or `!terminalFocus` —, so each first key must start a chord there too. The state is seen as it
+    // is without the extension, by the Escape after the one that ends the chord, and by the page.
+    console.log(`with the extension, in ${CONTEXTS.length} more states of the editor:`);
+    for (const context of CONTEXTS) {
+      for (const key of firstKeys(chords)) {
+        await context.reach(app);
+        const first = await app.resolve(key, { focus: context.focus, at: context.at });
+        const { ok, detail } = startedIn(context, first);
+        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail);
+      }
+      if (context.undo) {
+        await context.undo(app);
+      }
+    }
+    // The prefix typed and the snippet inserted left the probe's file changed: "View: Close All Editors", which the chords with a
+    // state run, would ask whether to save it and close nothing.
+    // Reverted is the active editor's file, so that must be the probe's; and the tab says once it is no longer changed.
+    if (!(await app.inPage(ACTIVE_TAB('probe.txt')))) {
+      throw new Error('after the states of CONTEXTS probe.txt is not the active tab: "File: Revert File" would revert another file, and "View: Close All Editors" would ask to save probe.txt');
+    }
+    await app.focus(FOCUS_EDITOR);
+    await app.runCommand('File: Revert File');
+    if (!(await waitFor(() => app.inPage(`!document.querySelector('.editor-group-container .tab.dirty')`)))) {
+      throw new Error('"File: Revert File" left a file changed: "View: Close All Editors" would ask to save it and close nothing');
+    }
     // A chord skipped is not failed, so a run in which every chord is would pass on first keys alone.
     const judged = chords.filter(({ command, keys }) => pressedKeys(command, keys).length === keys.length).length;
     check(judged > 0, 'with the extension: at least one chord is pressed to the end', judged ? `the probe sees what the command of ${judged} of ${chords.length} chords shows` : 'the probe sees what the command of none shows: without this check the run would pass on first keys alone. Add what a command shows to SHOWN in this script');
@@ -1097,7 +1145,10 @@ async function main() {
       if (state) {
         await app.runCommand(state.undo);
         // Every chord after this one is pressed with that file focused.
-        check(await waitFor(app.editorOpen), "with the extension: the probe's file is open again", `after "${state.undo}"`);
+        const open = await waitFor(app.editorOpen);
+        // The instance opened probe.py beside probe.txt (CONTEXTS): which of the two came back is said, not held.
+        const tab = await app.inPage(`document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') ?? 'none'`);
+        check(open, "with the extension: the probe's file is open again", `after "${state.undo}", the active tab ${tab}`);
       }
     }
     // A terminal, last: no chord starts there — `when: !terminalFocus` on six chords and `editorTextFocus` on the rest. Only the
@@ -1156,5 +1207,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn };
 }

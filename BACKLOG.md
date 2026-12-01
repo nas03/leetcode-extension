@@ -6431,12 +6431,29 @@ was false. How a probe gives a notebook cell the focus was not looked for.
 **Done when:** a context of `CONTEXTS` opens a notebook, proves the state from the log — on macOS `ctrl+alt+j` then resolves to
 `notebook.cell.joinBelow` — presses each chord's first key there and sees it bound to nothing; a spec holds the context without a VS Code.
 
-### [ ] INFRA-27 · With the extension, each chord is started in a plain editor alone `S`
+### [x] INFRA-27 · With the extension, each chord is started in a plain editor alone `S`
 **Why:** INFRA-3 presses in four more states without the extension only, as its Done-when asked. With the extension a chord has no `when`,
 so it should start wherever its first key is pressed — but whether it does with the find widget's input focused, where VS Code binds keys
 of its own (`findInputFocussed`), in snippet mode or in a Python file was not measured.
 **Done when:** with the extension each chord's first key is pressed in each context of `CONTEXTS` too and starts the chord, the state seen
 as it is without the extension; what 1.74.0 and 1.148.0 do is recorded here.
+**Done:** this commit — the instance with the extension is started with the files, snippet and folder of CONTEXTS (`contexts: true`), and right
+after its Cmd+D check each distinct first key is pressed in each context — reached anew, undone after — and must start a chord there:
+`startedIn(context, first)` passes on the log's chord, the status bar's message and `seenIn`. `resolve` presses one Escape more after a key
+that started a chord: VS Code takes the first as the chord's second key, consumes it and runs nothing, so the state is read from the Escape
+after it. "File: Revert File" then undoes what the suggest and snippet states typed into `probe.txt`: changed, "View: Close All Editors" asks
+to save and closes nothing — the first run failed the four chords with a state that way. A spec holds `startedIn`; three mutants (no log
+chord, no status bar, no state) each turn it red. **Measured** [executed 2026-12-01, macOS arm64; 1.74.0 by a throwaway `version` in the download
+call]: on both, `alt+cmd+j` waits for the rest of the chord, and the status bar says so, in all four: with the suggest widget open (Escape then
+`hideSuggestWidget, when: suggestWidgetVisible && textInputFocus`), the find widget open with its input focused (`closeFindWidget, when:
+editorFocus && findWidgetVisible`, 1.74.0 `… && !isComposing`), snippet mode (`leaveSnippet`, `inSnippetMode && textInputFocus`; 1.74.0
+`editorTextFocus && inSnippetMode`) and `probe.py` active with its editor focused; every check passed, 94 `PASS` on each. Without the extra
+Escape (a throwaway on 1.148.0) the three widget states failed "the probe did not get there: Escape is bound to nothing" — the chord's end.
+After the review: the revert runs only with `probe.txt` the active tab, and the probe then waits for no `.tab.dirty` in the editor groups —
+either fails the run with an error that names the cause; with the revert taken out (a throwaway on 1.148.0) the run ended on that error, so the
+class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" brought back `probe.txt` as the active tab after each of the four
+chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
+pressed in `probe.txt` as before.
 
 ### [ ] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
 **Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —
