@@ -1,6 +1,7 @@
 /**
  * The list the commands' seam `pickProblem` works on in the suite, made by the test instead of VS Code's QuickPick (BACKLOG P2-44):
- * what the command sets, and what the test can make the user do with it. One list for `pickProblem.test.ts` and `newFile.test.ts`.
+ * what the command sets, and what the test can make the user do with it. One list for `pickProblem.test.ts`, `newFile.test.ts` and, as
+ * the base of its `TypedList`, `acceptance.test.ts` (BACKLOG P2-273).
  * A module of its own, not a spec file, so that `src/test/suite/index.ts` does not load it: a spec file imported by another would
  * have mocha register its suites twice.
  */
@@ -17,8 +18,8 @@ export class FakeList implements ProblemList {
     selectedItems: readonly vscode.QuickPickItem[] = [];
     shown = 0;
     disposed = 0;
-    private readonly typed: ((value: string) => void)[] = [];
-    private readonly accepted: (() => void)[] = [];
+    protected readonly typed: ((value: string) => void)[] = [];
+    protected readonly accepted: (() => void)[] = [];
     private readonly hidden: (() => void)[] = [];
 
     show(): void {

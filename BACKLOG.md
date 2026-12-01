@@ -8272,11 +8272,18 @@ assertion changed; `index.ts` does not load the helper. `npm run check` exit 0 (
 once: `pick()` with no row selecting nothing turned 10 specs red, 4 of "LeetCode: Fetch Problem" and 6 of "LeetCode: New Problem File".
 Review (loop-reviewer): APPROVE, no must-fix. Follow-up: P2-273 (2026-12-01)
 
-### [ ] P2-273 · A third list of the test's own in the acceptance suite `S`
+### [x] P2-273 · A third list of the test's own in the acceptance suite `S`
 **Why:** Review of P2-44. `TypedList` (`src/test/suite/acceptance.test.ts`) implements `ProblemList` too, with a boolean `shown`, `matchOn*`
 false and an async `pick(text, label)` that waits for its rows; a change to `ProblemList` still breaks two classes.
 **Done when:** `TypedList` extends `FakeList` (`src/test/suite/fakeList.ts`) and keeps only what differs, its specs passing as they are; or a
 reason it cannot is recorded here; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `TypedList` (`src/test/suite/acceptance.test.ts`) extends `FakeList` and keeps one method, `typeAndPick(text,
+label)`: it waits for the list shown and listened to, types through `type`, waits for the row, presses Enter on it with `pick(row)` and
+closes the list with `escape()`. Renamed from `pick`, which `FakeList` has with another, synchronous signature; its two specs changed in
+that name alone. `FakeList`'s `typed` and `accepted` are `protected` for the wait. Its old `matchOn*` started at `false`, `FakeList`'s at
+`true`: `pickProblem` sets both to `false` itself. `npm run check` exit 0 (2122); `npm run test:ext` exit 0 (276 + 1, 3 pending). Mutant,
+run once: `FakeList.type` doing nothing turned 45 red, the acceptance specs of both list commands among them. Review (loop-reviewer):
+APPROVE; should-fix taken (the import's place, the comment on `matchOn*`) (2026-12-02)
 
 ### [x] P2-46 · No capture of the problem query's answer with `topicTags` `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `topicTags` is served: every one of twelve `question(titleSlug:)` answers is HTTP 200 with `topicTags` a list of `{ name }` — `live-*.json` in `src/test/unit/responses/`, byte for byte. The Premium-only `live-meeting-rooms.json` (252) answers `content: null`, `codeSnippets: null` and its topics (`Array`, `Sorting`, `Quicksort`), not `null`; the database `live-second-highest-salary.json` and the shell `live-word-frequency.json` carry theirs (`Database`, `Shell`). Left: a spec that uses them.

@@ -433,6 +433,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the spec. No change to the extension's behaviour.
 - A unit spec holds every default message function of a command to a case of the extension suite that runs it: a new
   default without a case is red. No change to the extension's behaviour.
+- The acceptance pass of the extension suite drives the problem list through the suite's one list of its own, not a third
+  copy. No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they

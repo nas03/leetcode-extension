@@ -19,11 +19,12 @@ import { debugExamples, removeDebugFolder } from '../../debugExamples';
 import type { Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
-import { pickAndFetchProblem, ProblemList } from '../../pickProblem';
+import { pickAndFetchProblem } from '../../pickProblem';
 import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
 import { refreshProblemList } from '../../refreshList';
 import { runExamples, RunOutput } from '../../runExamples';
 import { HintList, showHints } from '../../showHints';
+import { FakeList } from './fakeList';
 
 /** The repository, from `out/test/suite`. */
 const root = path.resolve(__dirname, '../../..');
@@ -59,32 +60,20 @@ function leetCode(asked: string[]): Transport {
   };
 }
 
-/** The problem list of the two list commands: the test types into it and presses Enter. */
-class TypedList implements ProblemList {
-  placeholder: string | undefined = '';
-  matchOnDescription = false;
-  matchOnDetail = false;
-  busy = false;
-  items: readonly vscode.QuickPickItem[] = [];
-  selectedItems: readonly vscode.QuickPickItem[] = [];
-  private readonly typed: ((value: string) => unknown)[] = [];
-  private readonly accepted: (() => unknown)[] = [];
-  private readonly hidden: (() => unknown)[] = [];
-  shown = false;
-  show(): void { this.shown = true; }
-  dispose(): void { /* nothing to dispose */ }
-  onDidChangeValue(listener: (value: string) => unknown): vscode.Disposable { this.typed.push(listener); return new vscode.Disposable(() => undefined); }
-  onDidAccept(listener: () => unknown): vscode.Disposable { this.accepted.push(listener); return new vscode.Disposable(() => undefined); }
-  onDidHide(listener: () => unknown): vscode.Disposable { this.hidden.push(listener); return new vscode.Disposable(() => undefined); }
-  /** Types `text`, waits for a row whose label holds `label`, and presses Enter on it. */
-  async pick(text: string, label: string): Promise<void> {
+/**
+ * The problem list of the two list commands: the suite's own list (`FakeList`, BACKLOG P2-44), which the test types into and presses
+ * Enter on as a user does, waiting for each step (BACKLOG P2-273). Its own list started `matchOnDescription` and `matchOnDetail` at
+ * `false`, `FakeList` starts them at `true`: no matter, for `pickProblem` sets both to `false` before it shows the list.
+ */
+class TypedList extends FakeList {
+  /** Types `text`, waits for a row whose label holds `label`, presses Enter on it, and the list closes. */
+  async typeAndPick(text: string, label: string): Promise<void> {
     // Typed once the command shows the list and listens to it, whatever it does before
-    await until(() => this.shown && this.typed.length > 0 && this.accepted.length > 0, 'the problem list, shown and listened to');
-    this.typed.forEach((listener) => listener(text));
+    await until(() => this.shown > 0 && this.typed.length > 0 && this.accepted.length > 0, 'the problem list, shown and listened to');
+    this.type(text);
     await until(() => this.items.some((row) => row.label.includes(label)), `a row "${label}" for "${text}"`);
-    this.selectedItems = this.items.filter((row) => row.label.includes(label)).slice(0, 1);
-    this.accepted.forEach((listener) => listener());
-    this.hidden.forEach((listener) => listener());
+    this.pick(this.items.find((row) => row.label.includes(label)));
+    this.escape();
   }
 }
 
@@ -166,7 +155,7 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
     const list = new TypedList();
     const run = pickAndFetchProblem(crawler, { ...shown, createQuickPick: () => list, searchDelay: 0, languageSetting: () => 'auto', insertPositionSetting: () => 'top' });
-    await list.pick('two sum', 'Two Sum');
+    await list.typeAndPick('two sum', 'Two Sum');
     await run;
     return editor;
   }
@@ -210,7 +199,7 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
     await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', problems, vscode.ConfigurationTarget.Global);
     const list = new TypedList();
     const run = pickAndNewProblemFile(crawler, { ...shown, createQuickPick: () => list, searchDelay: 0, languageSetting: () => 'auto' });
-    await list.pick('1', 'Two Sum');
+    await list.typeAndPick('1', 'Two Sum');
     await run;
     assert.deepStrictEqual(errors, []);
     const file = path.join(problems, '1-two-sum.py');
