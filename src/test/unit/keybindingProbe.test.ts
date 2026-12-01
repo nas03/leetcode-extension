@@ -73,6 +73,14 @@ interface Probe {
   CLEAR_ALERTS: string;
   /** What the probe adds to the environment of the instance with the extension: the proxy that refuses every request, by the port. */
   refusingProxy(port: number): Record<string, string>;
+  /** Presses a chord's keys in turn through `press`, and stops after a key before the last that started no chord: what each pressed key
+   * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it. */
+  pressChord<R extends { label: string; chord?: boolean }>(
+    keys: string[][],
+    press: (key: string[], last: boolean) => Promise<R>,
+  ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[] }>;
+  /** The detail of the check "runs" for a chord `pressChord` stopped. */
+  unstartedDetail(unstarted: string, unpressed: string[]): string;
   /** The keys of a chord the probe presses with the extension: all of them for a command of SHOWN, the first key alone for any other. */
   pressedKeys(command: string, keys: string[][]): string[][];
   /** The key of the control "an unbound key is seen" on `platform` (`process.platform`): one VS Code binds to nothing by default. */
@@ -505,6 +513,43 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.pressedKeys('probe.nothing', keys)).toEqual([['alt', 'cmd', 'j']]);
     // A key before the last would run nothing itself, but it completes a shorter chord that starts the same way.
     expect(probe.pressedKeys('probe.nothing', three)).toEqual([['alt', 'cmd', 'j']]);
+  });
+
+  it('pressChord: a key before the last that starts no chord ends the chord there — the key after it is never pressed, and the detail names the key that started nothing (INFRA-24)', async () => {
+    const chord = (...keys: string[]) => keys.map((key) => key.split('+'));
+    // What VS Code's log saw of each key, by its label: true when it started (or went on with) a chord.
+    const pressing = (starts: Record<string, boolean>) => {
+      const pressed: string[] = [];
+      const press = async (key: string[], last: boolean) => {
+        const label = key.join('+');
+        pressed.push(`${label}${last ? ' (last)' : ''}`);
+        return { label, chord: starts[label] ?? false };
+      };
+      return { pressed, press };
+    };
+    // A chord that starts: every key pressed, the last as the last.
+    const started = pressing({ 'alt+cmd+j': true });
+    const whole = await probe.pressChord(chord('alt+cmd+j', 'cmd+o'), started.press);
+    expect(started.pressed).toEqual(['alt+cmd+j', 'cmd+o (last)']);
+    expect([whole.results.map(({ label }) => label), whole.unstarted, whole.unpressed]).toEqual([['alt+cmd+j', 'cmd+o'], null, []]);
+    // Its first key started nothing: cmd+o alone would run Open File, so it is not pressed.
+    const none = pressing({});
+    const stopped = await probe.pressChord(chord('alt+cmd+j', 'cmd+o'), none.press);
+    expect(none.pressed).toEqual(['alt+cmd+j']);
+    expect([stopped.results.map(({ label }) => label), stopped.unstarted, stopped.unpressed]).toEqual([['alt+cmd+j'], 'alt+cmd+j', ['cmd+o']]);
+    // A longer chord stops at the key that did not go on with it, wherever that is.
+    const second = pressing({ 'ctrl+k': true });
+    const longer = await probe.pressChord(chord('ctrl+k', 'ctrl+y', 'ctrl+z'), second.press);
+    expect(second.pressed).toEqual(['ctrl+k', 'ctrl+y']);
+    expect([longer.unstarted, longer.unpressed]).toEqual(['ctrl+y', ['ctrl+z']]);
+    // The last key's own outcome is not a chord: it ends nothing early. A chord of one key is its last.
+    const single = pressing({});
+    expect((await probe.pressChord(chord('alt+cmd+j'), single.press)).unstarted).toBeNull();
+    expect(single.pressed).toEqual(['alt+cmd+j (last)']);
+    // The FAIL line says which key started nothing and which were left unpressed.
+    expect(probe.unstartedDetail('alt+cmd+j', ['cmd+o'])).toBe(
+      "not pressed to the end: VS Code's log saw alt+cmd+j start no chord, so cmd+o was not pressed — outside a chord it runs whatever VS Code binds it to there",
+    );
   });
 
   it('SHOWN: names the commands the probe can see the effect of — commands package.json contributes — and says what it sees of each; every chord is pressed to the end but those of two commands', () => {

@@ -49,7 +49,8 @@
 // pressed in that state, and the probe sees of it the message VS Code shows. The state is brought about before the chord and
 // undone after it (SHOWN), and the key that runs the command is pressed only once the probe sees the state — pressed
 // elsewhere, that key would run a command that asks LeetCode. A when clause that is false in that state keeps the chord from
-// starting: the probe fails the chord and says so.
+// starting: the probe fails the chord and says so. Whatever the state, a key of a chord that starts no chord ends it there: the
+// keys after it are not pressed — alone, outside a chord, they would run what VS Code binds them to (pressChord).
 //
 // The refresh command asks LeetCode whenever it runs. So the instance with the extension is started with a proxy that refuses every
 // request (refusingProxy): every request the extension makes, HTTP or HTTPS, goes to a port of 127.0.0.1 that nothing listens on, so
@@ -537,6 +538,29 @@ function seenIn(context, first) {
 function pressedKeys(command, keys) {
   return SHOWN[command] ? keys : keys.slice(0, 1);
 }
+
+/**
+ * Presses the keys of a chord one after the other — `press(key, last)` presses one and gives what `resolve` reports of it —, and
+ * stops after a key before the last that VS Code's log saw start no chord (INFRA-24): outside a chord the next key is a key of its
+ * own, which runs whatever VS Code binds it to where it is pressed — `cmd+o` Open File, `cmd+c` Copy. Gives what each pressed key
+ * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it.
+ */
+async function pressChord(keys, press) {
+  const results = [];
+  for (const [index, key] of keys.entries()) {
+    const last = index === keys.length - 1;
+    const result = await press(key, last);
+    results.push(result);
+    if (!last && !result.chord) {
+      return { results, unstarted: result.label, unpressed: keys.slice(index + 1).map((rest) => rest.join('+')) };
+    }
+  }
+  return { results, unstarted: null, unpressed: [] };
+}
+
+/** The detail of the check "runs" for a chord `pressChord` stopped: the key that started nothing, and what was not pressed after it. */
+const unstartedDetail = (unstarted, unpressed) =>
+  `not pressed to the end: VS Code's log saw ${unstarted} start no chord, so ${unpressed.join(' ')} was not pressed — outside a chord it runs whatever VS Code binds it to there`;
 
 /** The chords package.json contributes, as VS Code reads them here: 'cmd+d cmd+l' → { command, keys: [['cmd', 'd'], ['cmd', 'l']] }. */
 function contributedChords() {
@@ -1026,17 +1050,19 @@ async function main() {
         await app.inPage(CLEAR_ALERTS);
         await app.runCommand(state.reach);
       }
-      const results = [];
-      for (const [index, key] of pressed.entries()) {
-        const lastKey = index === pressed.length - 1; // for a chord pressed to the end, the key that runs the command
-        results.push(await app.resolve(key, {
-          stay: !lastKey,
-          until: lastKey ? seen : undefined,
-          // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
-          // with a state is pressed with no editor focused: FOCUS_EDITOR would give its keys to a panel's code editor.
-          onlyIf: lastKey ? state?.ready : undefined,
-          focus: state ? NO_EDITOR_FOCUS : FOCUS_EDITOR,
-        }));
+      // lastKey: for a chord pressed to the end, the key that runs the command. A key before it that starts no chord ends the
+      // chord there (pressChord).
+      const { results, unstarted, unpressed } = await pressChord(pressed, (key, lastKey) => app.resolve(key, {
+        stay: !lastKey,
+        until: lastKey ? seen : undefined,
+        // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
+        // with a state is pressed with no editor focused: FOCUS_EDITOR would give its keys to a panel's code editor.
+        onlyIf: lastKey ? state?.ready : undefined,
+        focus: state ? NO_EDITOR_FOCUS : FOCUS_EDITOR,
+      }));
+      if (unstarted) {
+        await app.press(['escape']); // the key that started nothing was pressed to stay: whatever it opened is closed
+        await sleep(400); // as after resolve's own Escape: the palette of state.undo comes next
       }
       const first = results[0];
       // Neither VS Code's log nor its status bar saw the first key start a chord.
@@ -1054,10 +1080,12 @@ async function main() {
       // only what the command shows tells that this build's did.
       const notSeen = `, but the probe does not see ${shown.what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it`;
       const onlyThere = 'The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode';
-      const detail = last.notReady
-        ? `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}. ${onlyThere}`
-        : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeen}`;
-      check(!last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail);
+      const detail = unstarted
+        ? unstartedDetail(unstarted, unpressed)
+        : last.notReady
+          ? `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}. ${onlyThere}`
+          : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeen}`;
+      check(!unstarted && !last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail);
       if (state) {
         await app.runCommand(state.undo);
         // Every chord after this one is pressed with that file focused.
@@ -1120,5 +1148,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy };
+  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail };
 }

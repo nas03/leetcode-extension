@@ -4828,6 +4828,15 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-110 · A second distinct first key in a state of CONTEXTS or VIEWS is pressed where the probe did not get to `S`
+**Why:** Found in INFRA-24 [executed 2026-12-01, macOS, 1.148.0 and 1.74.0, a throwaway manifest with a chord on `alt+cmd+u` beside the
+`alt+cmd+j` ones]. Without the extension `context.reach` runs once per distinct first key and `context.undo` once per state: "a Python file
+open" reached by `View: Open Next Editor` twice leaves `probe.py` and goes back, and the Explorer's list, cleared by Escape after the first key,
+has no focused row for `list.clear` after the second reach. Both checks of `alt+cmd+u` failed "the probe did not get there" while the key was free.
+The committed manifest has one first key, so no run of it shows this.
+**Done when:** every distinct first key is pressed in the state reached anew — undone after each key, or reached in a way that holds twice —;
+a run with two first keys passes in all states on both versions; a spec holds the order of reach, key and undo without a VS Code.
+
 ### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
 **Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
 `when: !terminalFocus` "work wherever the focus is but in a terminal". Since INFRA-51 the probe measures without the extension that
@@ -6359,7 +6368,7 @@ not, this closes with that decision. Not in `scripts/lanes.conf` until then.
 admits), a spec holds the probe to it without a VS Code, CLAUDE.md's row names it, and what it prints on the floor with the manifest as committed is
 recorded here. Not in `scripts/lanes.conf` until the integrator lists it.
 
-### [ ] INFRA-24 · Two edges of a chord with a state in the keybinding probe `S`
+### [x] INFRA-24 · Two edges of a chord with a state in the keybinding probe `S`
 **Why:** Review of INFRA-19. (1) The message a chord's command shows stays up for 40 s and more, and `ready` is false while it is: a second chord for
 the same command is reported as not pressed — safe, and not what a manifest with two chords for a command deserves. (2) When the first key of a
 chord started no chord, the probe presses the last key alone — since INFRA-17, for every chord it judges; with a state, with no editor focused. A
@@ -6371,6 +6380,18 @@ second key, and its FAIL line says which key did not start it; a spec holds each
 Clear All Notifications` was measured on both versions to leave what VS Code announced [executed 2026-12-01, macOS]. What remains of (1) is its
 proof with two chords for one command. (2) weighs more since INFRA-50: outside a chord, the last keys of O, C and I are `cmd+o` (Open File), `cmd+c`
 and `cmd+i`.
+**Done:** this commit — (2) `pressChord(keys, press)` in the script presses a chord's keys in turn and stops after a key before the last that
+VS Code's log saw start no chord; the probe then presses Escape, and the "runs" check fails with `unstartedDetail`: "not pressed to the end:
+VS Code's log saw <key> start no chord, so <rest> was not pressed — outside a chord it runs whatever VS Code binds it to there" (the
+runs below printed "<key> started no chord, so …": the review asked for the log to be named, as the status bar is not read there). A spec in
+`keybindingProbe.test.ts` holds it (two keys, three keys stopped at the second, one key, the text); two mutants — no stop, a stop on the last key
+too — each turn it red. (1) needed no code since INFRA-50's `CLEAR_ALERTS`. **Measured** [executed 2026-12-01, macOS arm64, 1.148.0 and 1.74.0 —
+the second by a throwaway `version: '1.74.0'` in the download call —; a throwaway `package.json` with two more chords, both removed again]:
+`alt+cmd+j cmd+u` for `leetcode.copyProblemLink`, beside its own `alt+cmd+j cmd+c`: both "starts with a chord" and both "runs
+leetcode.copyProblemLink … the probe sees its message" PASS on each version. `alt+cmd+u cmd+o` for `leetcode.openProblemInBrowser` with
+`when: "false"`: "starts with a chord" FAIL and "runs" FAIL with "not pressed to the end: alt+cmd+u started no chord, so cmd+o was not
+pressed …", on each version; no Open File dialog came. The same runs found INFRA-110 (a second distinct first key in a context) and showed
+INFRA-31's "and the status bar says so" on a FAIL line of a key that started nothing. The committed manifest: all checks passed on 1.148.0.
 
 ### [ ] INFRA-25 · The probe's launch check passes without the file: `.monaco-editor .view-line` `S`
 **Why:** INFRA-19. `launch` waits for `.monaco-editor .view-line` to prove that the file it started VS Code with is shown. On 1.148.0 that selector
