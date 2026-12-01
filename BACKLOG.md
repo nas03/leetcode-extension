@@ -4915,7 +4915,8 @@ P2-251 does not, so `<li><div/>one</li>` keeps its marker on a line of its own. 
 **Done when:** the inline steps take any case and the list-item step a self-closing tag, and a row in
 `src/test/unit/text/html.test.ts` states each.
 
-### [!] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
+### [x] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** close it. No captured answer and no file of `handoff/` uses a name `htmlToText` does not decode (the scan of 168 files in the Attempts line), and WHATWG's whole table is a data file of about 2,230 names for no case seen. Should an HTML5 name turn up in a capture, it is a new item for that name.
 **Why:** The review of P2-16. `NAMED_ENTITIES` in `src/text/html.ts` holds HTML 4.01's names (with `apos` and, since P2-16, six
 uppercase legacy ones); WHATWG's table has about 2,200. `&parallel;`, `&lE;` or `&NotEqual;` stay as written where a browser shows a
 character. No captured answer under `src/test/unit/responses/` has one; which names LeetCode writes is not known.
