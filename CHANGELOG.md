@@ -71,8 +71,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   refusal (GraphQL `errors`, another HTTP error, an answer of an unexpected shape) is reported at once, as before. The pages of
   the list of all problems share two retries, so a failing LeetCode gets at most two requests more than the pages.
 - **Setting `leetcode.requestTimeoutSeconds`** (default `15`): every request to LeetCode now has a deadline. A request LeetCode
-  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time` — before, a connection
-  that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
+  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time`, and cancelled, so that it
+  does not go on in the background — before, a connection that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
   take (`0`, a negative number, more than `600`, a string) counts as `15`. It is read at each request, and each page of the problem list has
   its own deadline.
 - **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory
@@ -150,6 +150,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   each package against the hash in the file. No installed version changed.
 
 ### Development
+- `npm run watch` (VS Code's default build task, which F5 runs first) bundles `out/extension.js` again after every compilation, before
+  it reports the compilation done: until now tsc's watch left its unbundled file in place of the bundle at every save, so F5 did not
+  run what ships and the suite's bundle spec failed. It is `scripts/watch.js`, TypeScript's watch with the `bundle` script (BACKLOG
+  P2-153). No change to the extension's behaviour.
+- A unit spec, `src/test/unit/suiteImports.test.ts`, fails on an extension spec that imports a function reading the state `activate`
+  keeps in a module other than `src/extension.ts`: VS Code runs the bundle, whose copy of that state the module's own file does not
+  see (BACKLOG P2-152). No change to the extension's behaviour.
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
@@ -229,7 +236,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `src/text/runnable.ts` gained `exampleInputs(text)` and `sampleCalls(code, inputs)`: the calls of a file made runnable. The first reads
   the input of each example from the description, as LeetCode states it (`nums = [2,7,11,15], target = 9`); the second makes each a call of
   the starter's method — `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none, where the input reads no other way (a design
-  problem's, or an integer with leading zeros). No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.
+  problem's, or an integer with leading zeros). The setting `leetcode.makeRunnable` asks for them (see "Added").
 - Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
   number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
   number last). Every search uses it (see "Changed").
@@ -508,10 +515,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the topics LeetCode files the problem under, and `URL: …`, where LeetCode shows it. A problem LeetCode files under
   no topic has no `Topics:` line. The whole header can be switched off: see the setting `leetcode.showHeader` under
   "Added". The same goes for the file `LeetCode: New Problem File` creates.
-- Searches and fetched problems are cached for 5 minutes for as long as the extension is active, not only while
-  the list is open — for fetched problems to this day, and for searches until the search ran over the kept problem list (see the
-  next bullet). Before, the extension made a new cache for each run of `LeetCode: Fetch Problem`, so closing and reopening the
-  list asked LeetCode again for the same search, and `LeetCode: Fetch Daily Problem` had a cache of its own.
+- Fetched problems are cached for 5 minutes (by default: see the setting `leetcode.cacheTtlMinutes` under "Added") for as long
+  as the extension is active, not only while the list is open. Before, the extension made a new cache for each run of
+  `LeetCode: Fetch Problem`, so a problem fetched again after the list was closed and reopened was asked of LeetCode again.
 - **Every search runs over LeetCode's whole problem list**, which the extension keeps for 24 hours: no search asks LeetCode for
   itself. By number, every problem whose number starts with what you typed is found, up to the newest ones. Before, the extension
   asked LeetCode for a few windows of its list on every search, so a prefix such as `41` never listed the problems above number
@@ -533,6 +539,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A `FAIL` line of `LeetCode: Run Examples` that holds a character the report's file cannot encode — a lone surrogate in what came
   back, in what was expected or in the last line of a traceback — is written with that character as its code, as Python's
   `backslashreplace` writes it; before, the run ended at that line with a traceback and the examples after it did not run.
+- A problem fetched before the computer's clock was put back is asked of LeetCode again, as the problem list is: until now it was
+  served from memory for as long as the clock stood behind the time it was fetched at, on top of the minutes of
+  `leetcode.cacheTtlMinutes`.
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
   bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
   as README says.

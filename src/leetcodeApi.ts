@@ -3,9 +3,13 @@ import axios from 'axios';
 /** LeetCode's public GraphQL endpoint: every request is one unauthenticated JSON POST. */
 export const GRAPHQL_URL = 'https://leetcode.com/graphql/';
 
-/** What the caller asks of one request: `timeoutMs`, the milliseconds after which it is given up (BACKLOG P1-14). */
+/**
+ * What the caller asks of one request: `timeoutMs`, the milliseconds after which it is given up (BACKLOG P1-14), and `signal`,
+ * aborted when the caller gives it up — at the deadline, by `sendWithTimeout` (BACKLOG P2-97).
+ */
 export interface TransportOptions {
 	timeoutMs?: number;
+	signal?: AbortSignal;
 }
 
 /**
@@ -14,14 +18,18 @@ export interface TransportOptions {
  */
 export type Transport = (query: string, variables: Record<string, unknown>, options?: TransportOptions) => Promise<unknown>;
 
-/** The default transport. With `timeoutMs`, axios gives the request up after that long (`ECONNABORTED`). */
+/**
+ * The default transport. With `timeoutMs`, axios gives the request up after that long (`ECONNABORTED`); with `signal`, as soon
+ * as the signal is aborted (BACKLOG P2-97).
+ */
 export const axiosTransport: Transport = async (query, variables, options) => {
 	const response = await axios.post(GRAPHQL_URL, { query, variables }, {
 		headers: {
 			'Content-Type': 'application/json',
 			'User-Agent': 'Mozilla/5.0'
 		},
-		...(options?.timeoutMs === undefined ? {} : { timeout: options.timeoutMs })
+		...(options?.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
+		...(options?.signal === undefined ? {} : { signal: options.signal })
 	});
 	return response.data;
 };
@@ -30,17 +38,21 @@ export const axiosTransport: Transport = async (query, variables, options) => {
  * Sends one request through `transport` with a deadline of `timeoutMs` (BACKLOG P1-14). The transport is told the deadline
  * (axios gives the request up at it); a transport that has not settled by then — one that ignores it — is given up all the
  * same: the request rejects with what axios rejects with at its own timeout, `ECONNABORTED` "timeout of Nms exceeded",
- * which `transportError` reports as `timeout`. The timer is cleared as soon as the transport settles.
+ * which `transportError` reports as `timeout`. The timer is cleared as soon as the transport settles. At the deadline the
+ * transport's `signal` is aborted too, so that the request given up does not go on in the background; the request rejects
+ * with the deadline all the same, whatever the transport rejects with once aborted (BACKLOG P2-97).
  */
 export function sendWithTimeout(transport: Transport, query: string, variables: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	const abort = new AbortController();
 	const deadline = new Promise<never>((_, reject) => {
 		timer = setTimeout(() => {
 			reject(Object.assign(new Error(`timeout of ${timeoutMs}ms exceeded`), { code: 'ECONNABORTED' }));
+			abort.abort();
 		}, timeoutMs);
 	});
 	// A transport that throws instead of returning a promise rejects too, as an async call would
-	const sent = (async () => transport(query, variables, { timeoutMs }))();
+	const sent = (async () => transport(query, variables, { timeoutMs, signal: abort.signal }))();
 	return Promise.race([sent, deadline]).finally(() => clearTimeout(timer));
 }
 

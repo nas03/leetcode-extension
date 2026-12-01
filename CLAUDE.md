@@ -102,7 +102,7 @@ src/search/local.ts     searchProblemList(problems, query, limit): the search ov
                         a difficulty prefix — `e:`, `m:`, `h:`, which `parseSearchQuery` reads as `difficulty` before the number
                         and the title (P1-3) — narrows every form to the problems LeetCode gives that difficulty)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchHints, fetchExamples, searchProblems and fetchProblemList
-                        (each through the seam), in-memory caches (problems: `leetcode.cacheTtlMinutes`, 5 min by default, P1-8a); `lastFetchedProblem()`: the problem `fetchProblem` last
+                        (each through the seam), one 5-minute cache, of fetched problems (`leetcode.cacheTtlMinutes`, 5 min by default, P1-8a); `lastFetchedProblem()`: the problem `fetchProblem` last
                         resolved with, from its cache too (P1-10c); `keepExamples`, `showHeader` and `makeRunnable`, readers of
                         `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` given at construction, are read at
                         every fetch and key the problem cache, as does the language `fetchProblem(number, name, titleSlug, language)` is
@@ -115,8 +115,8 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c)
                         — the store is asked at every call, by `fetchProblemList` and `keptProblemList` alike, and its list is taken, and kept in memory, when it was
                         fetched later than the one in memory: another window's refresh, each window having a crawler of its own (P2-57; whether one window
-                        sees what another stored was not run — two windows are beyond the suite, which opens one; README says so) —; a search by number takes it (P0-10d)
-                        — and so does every other search since P0-10e, through `searchProblemList`: no search asks LeetCode for itself or keeps results, and the 5-minute cache holds fetched problems alone
+                        sees what another stored was not run — two windows are beyond the suite, which opens one; README says so) —; every search takes it, through `searchProblemList`
+                        (by number since P0-10d, every other form since P0-10e): no search asks LeetCode for itself or keeps results
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
                         `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
                         LeetCode asked for nothing, no download started (P2-122);
@@ -335,6 +335,10 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   than `src/extension.ts` is not seen through that module's `out/*.js` — the suite's `favouritesStore()` from
   `out/pickProblem.js` answered `undefined`. The suite reads such state through an export of `src/extension.ts` (it re-exports
   `favouritesStore`). Seams the suite drives with deps of its own (`fetchAndInsert`, `pickProblem`, a crawler) are unaffected.
+  Since P2-152 `src/test/unit/suiteImports.test.ts` fails on a suite import of an exported function that names a module's
+  top-level `let`, from any module but `extension` (by name or default, `import * as`, a re-export, `require` or `import()`;
+  no call is followed, P2-321); a `let` that is no
+  activation's state — the suite sets and reads it through its own copy alone — is named with why in its `NOT_ACTIVATION_STATE`.
 - `@vscode/vsce` is on 4.x (4.1.1 since P2-40; it needs Node 22 or later). It finds the files by walking the folder and
   filtering with `.vscodeignore` and its own defaults — nothing reads `.gitignore` [read, its `out/package.js`] — and counts
   a folder that is a symlink as one file. `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane
@@ -343,8 +347,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - `out/` keeps the output of a source that was removed or parked, and no allowlisted command deletes a file (`npx tsc -b --clean` left
   it; observed 2026-11-29 with `out/newFile.js` after the P1-9c step parked the source of P1-9d, `src/newFile.ts`). Since P2-1 nothing of
   `out/` ships but `out/extension.js`, which every `npm run compile` writes anew; `manifest.test.ts` compares vsce's own listing with
-  the six files. `npm run watch` (tsc alone; VS Code's default build task) writes tsc's unbundled `out/extension.js` over the bundle
-  at a save: it runs from `node_modules`, but the suite's bundle spec fails on it until `npm run compile` runs again.
+  the six files. `npm run watch` (VS Code's default build task, F5's `preLaunchTask`) is `scripts/watch.js` since P2-153: tsc's watch,
+  with `npm run bundle` run when a compilation is done and before TypeScript's "Found N errors. Watching for file changes." is printed
+  — the line the task's `$tsc-watch` matcher ends on —, so the bundle is over tsc's unbundled `out/extension.js` after every save
+  [executed 2026-12-02, macOS: an edit of `src/extension.ts` under the watch left the bundle; `npx tsc -p ./` alone left none].
+  `npx tsc -p ./` or a plain `tsc -watch` still writes the unbundled file, and the suite's bundle spec fails on it until `npm run compile`.
 - LeetCode API: `limit` silently capped at **100**; `total` ≈ 4124 with ids > 4100; paid-only
   problems return `content: null, codeSnippets: null`; SQL problems have no python3 snippet;
   malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; a query for an unknown

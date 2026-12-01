@@ -472,11 +472,13 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Check if cache entry is still valid: younger than the minutes `leetcode.cacheTtlMinutes` sets at this call
+   * Check if cache entry is still valid: younger than the minutes `leetcode.cacheTtlMinutes` sets at this call. One dated in
+   * the future is not: the clock was put back after it was cached, as `isFresh` has it of the problem list (BACKLOG P2-92).
    */
   private isCacheValid<T>(entry: CacheEntry<T> | undefined): boolean {
     if (!entry) return false;
-    return Date.now() - entry.timestamp < this.cacheTtlMinutes() * 60 * 1000;
+    const age = Date.now() - entry.timestamp;
+    return age >= 0 && age < this.cacheTtlMinutes() * 60 * 1000;
   }
 
   /**

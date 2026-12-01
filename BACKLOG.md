@@ -3793,6 +3793,31 @@ not when it is the loop around the two; rows of the table say so, and a mutant t
 5.9.3's emit of it once, as P2-297's Why did, to confirm where it waits.
 **Notes:** free.
 
+### [ ] P2-321 · The spec of the suite's copies follows no call, and exempts a whole variable `S`
+**Why:** Found in the review of P2-152. `src/test/unit/suiteImports.test.ts` counts an exported function as an accessor of activation state
+only when its own text names a module's top-level `let`: one that reaches it through another function (`registerFetchProblem` in
+`src/pickProblem.ts` reads `favouritesStore()`, the registration of `src/newFile.ts` too) is not counted, so a suite import of it passes.
+And `NOT_ACTIVATION_STATE` exempts `keptFolder` whole: a getter of it added later — say, to read what the registered command kept — would be
+exempt unnoticed. A top-level `const` holding a mutable object, a `var` and a destructured `let` are not counted either.
+**Done when:** the reading follows calls within a module and across `src/` modules to the accessors it finds, the exemption names the
+functions it covers rather than the variable, and a row of the spec's own text shows each; or a human decides the gaps are fine.
+
+### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human `S`
+**Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
+`$tsc-watch` matcher (`.vscode/tasks.json`, F5's `preLaunchTask`) should end on "Found N errors. Watching for file changes." as it did on
+`tsc -watch` — read in TypeScript 5.9's source and seen in a run outside VS Code, never in a task's terminal. The bundle is run through
+`execSync('npm run bundle --silent')`, a shell: on Windows `cmd.exe`, which should find `npm.cmd`, never run.
+**Done when:** a human has pressed F5 in this repo's VS Code window once — the Extension Development Host starts with no "waiting for
+preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save under it — and `npm run watch` has run once on Windows (the
+job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
+
+### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
+**Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
+problem list's 2-minute cap, Cancel) only stops waiting (`until` in `request`, `src/leetcodeCrawler.ts`): the page's request goes on until its
+own deadline aborts it — up to `leetcode.requestTimeoutSeconds` later, 600 s at most — and its timer stays set until then.
+**Done when:** a stopped download aborts the signal of the request on its way at the stop (e.g. `sendWithTimeout` takes a signal of the
+caller's and aborts its own with it), and clears that request's deadline timer; a spec shows the signal aborted at the stop and no timer left.
+
 ---
 
 ## Inbox — lane core
@@ -4565,7 +4590,7 @@ call waits for it, and is let go of at once, so a later call starts its own. Spe
 The search's QuickPick has no notification, so it has no Cancel (P2-161). 476 raw lines, over the ~400 budget (≈ 230 of them specs
 of the two halves, built together; recorded, not split, as one commit per item was asked) (2026-11-30).
 
-### [ ] P2-97 · A request given up at its deadline is not aborted `S`
+### [x] P2-97 · A request given up at its deadline is not aborted `S`
 **Why:** Found in the review of P1-14. `sendWithTimeout` (`src/leetcodeApi.ts`) stops waiting at the deadline, but the axios request
 it raced goes on: its socket and any download of its answer carry on in the background until axios's own `timeout` fires — which
 in Node's http adapter counts from the request's start [not measured], and does not cut a slow answer that has started arriving [not
@@ -4575,6 +4600,15 @@ deadline aborts it; a spec shows the signal aborted at the deadline and not befo
 **Notes:** since P1-7 a request given up at its deadline is tried again: up to three hung requests of one call can be in flight at
 once (it was one). Since P2-98 a list download stopped by its 2-minute cap or by Cancel stops waiting for its request, which goes on
 in the same way, and the request's own deadline timer stays set until it fires.
+**Done:** this commit — `TransportOptions` carries a `signal`; `sendWithTimeout` (`src/leetcodeApi.ts`) hands every request an
+`AbortController`'s signal and aborts it at the deadline, and `axiosTransport` passes it to axios as `signal`. The request still rejects
+with the deadline's `ECONNABORTED`, whatever the transport rejects with once aborted. Specs (`src/test/unit/leetcodeApi.test.ts`): the
+signal not aborted 1 ms before the deadline and aborted at it; one answered in time never aborted; a transport that rejects on the abort
+still reported as the deadline; the signal handed to axios's config. In `src/test/unit/leetcodeCrawler.network.test.ts`, a hung request
+is aborted when its retry is sent and the retry's signal is not. The order of the abort and the rejection inside the timer is held by
+nothing — a mutant that aborts first stays green: the transport's promise reaches the race through an `async` wrapper, later than the
+deadline's. That axios's Node adapter closes the socket on the abort was not measured (offline). A stopped list download (P2-98) still
+does not abort its request: P2-320 (2026-12-02).
 
 ### [x] P2-93 · The status-bar item, seen by a human: shown and hideable `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** the `LeetCode` item is at the left of the status bar after start-up with no command run; a click opens the problem list, its tooltip is `LeetCode: Fetch Problem`; the status bar's context menu lists `LeetCode` and unticking it hides the item — as README says.
@@ -4587,12 +4621,16 @@ start-up (`onStartupFinished`), which loads axios and makes the crawler — no r
 command run, a click opens the Fetch LeetCode Problem list, the status bar's context menu lists `LeetCode` and hides it. README is
 corrected where it says otherwise.
 
-### [ ] P2-92 · A cached problem is served for as long as the clock stays put back `S`
+### [x] P2-92 · A cached problem is served for as long as the clock stays put back `S`
 **Why:** Found in the review of P1-8a. `isCacheValid` (`src/leetcodeCrawler.ts`) serves an entry whose age is below the setting's
 minutes, and an age below 0 — the clock was put back after the problem was cached — is below any. The problem list refuses a list
 dated in the future (`isFresh`, P0-10c); the problem cache does not. Seldom met, and an hour put back serves a problem for an hour
 more at most.
 **Done when:** an entry dated in the future is not served (a spec on a fake clock), as the problem list's is not.
+**Done:** this commit — `isCacheValid` (`src/leetcodeCrawler.ts`) serves an entry whose age is 0 or more and below the setting's minutes,
+as `isFresh` does the list's. Three rows of the spec of `leetcode.cacheTtlMinutes` (`src/test/unit/leetcodeCrawler.network.test.ts`), on a
+fake clock: cached a millisecond and a minute in the future, asked for again (red before the fix); asked for at the millisecond it was
+cached, served (the mutant `age > 0` turns it red, with seven other specs of the cache) (2026-12-02).
 
 ### [x] P2-91 · A re-fetch in a line-comment language swallows the user's comment lines right under the description `S`
 **Why:** Found in the review of P1-4b. For a language whose description is a line comment (`#`, `//`), `problemComments` (`src/text/python.ts`)
@@ -4825,11 +4863,14 @@ Extensions give SQL files language ids of their own (`pgsql`, by one account): w
 since that item (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and `LeetCode: Fetch Problem` at `auto` in it still writes
 Python3 or MySQL, as VS Code gives such a file `python` or `sql` whatever its name says: one source more for the decision, if the name is to count.
 
-### [ ] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
+### [x] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
 **Why:** Found while placing P1-1a's bullet in `## [Unreleased]`. Under "Development", "Added `src/text/runnable.ts`" ends with "No setting
 asks for it yet (BACKLOG P1-5c). No change to the extension's behaviour." and says it again on the line after — so in lane features' own commit
 `0769466`, not in the integration.
 **Done when:** the second sentence is gone. Not fixed in P1-1a, which does not touch that bullet: lane features' P1-5b and P1-5c rewrite it.
+**Done:** this commit — the doubled sentence had gone with P1-5c (`b7b4bd0`), which rewrote the end of P1-5a's bullet; the bullet of P1-5b
+that follows it still said "No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.", stale since
+P1-5c: it now says the setting `leetcode.makeRunnable` asks for them, as P1-5a's does (2026-12-02).
 
 ### [ ] P2-66 · A starter that ends with a newline leaves a blank line at the end of the file `S`
 **Why:** Found while building P1-1b. `formatProblemContent` writes the starter as LeetCode sent it and one newline after it. All four SQL starters
@@ -4944,7 +4985,7 @@ the list downloads) and P1-3 (a difficulty filter, which would run in memory too
 **Notes:** P2-86 (done) leaves the rows of a prefixed search on the list until the next search answers, so the shorter this pause is, the
 shorter they are stale.
 
-### [ ] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
+### [x] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
 **Why:** Left by P0-10e. Lane features' P1-10b (`8f34990`) was not integrated when P0-10e was built, and git reports a conflict for hunks that
 touch — two edits with no unchanged line between them. So (1) the CHANGELOG bullet under "Changed" keeps its first line, "Searches and fetched
 problems are cached for 5 minutes …": P1-10b inserts a bullet right above it, and from its second line on it says that the searches' half is
@@ -4954,6 +4995,9 @@ one is left.
 **Done when:** once P1-10b is on `autonomy`, the CHANGELOG bullet opens with "Fetched problems are cached for 5 minutes …" and no longer tells
 the searches' half; CLAUDE.md's crawler entry says what every search does in one place and names the one 5-minute cache.
 **Notes:** First numbered P2-51, the id that lane features' `ff97366` gave an item of its own meanwhile: renumbered before the integration.
+**Done:** this commit — P1-10b (`8f34990`) is on `autonomy`. The CHANGELOG bullet under "Changed" opens with "Fetched problems are cached for
+5 minutes (by default: see the setting `leetcode.cacheTtlMinutes` …)" and says nothing of searches; CLAUDE.md's crawler entry names "one 5-minute
+cache, of fetched problems" and says once that every search takes the kept list, through `searchProblemList` (2026-12-02).
 
 ### [ ] P2-49 · While the problem list downloads, the list shows neither a problem nor a word `S`
 **Why:** Found in the review of P0-10d. The first search by number of a day downloads the problem list — about 42 requests, one after the other
@@ -8782,7 +8826,7 @@ of CLAUDE.md now list esbuild as the third, as they say to.
 no function of ours; the source map is not shipped (`**/*.map`).
 **Done when:** a human chooses readable or smaller; if smaller, `--minify` in `npm run bundle`, the manifest spec and the CHANGELOG.
 
-### [ ] P2-152 · A module-level state the suite reads from its own `out/*.js` is the wrong copy since the bundle `S`
+### [x] P2-152 · A module-level state the suite reads from its own `out/*.js` is the wrong copy since the bundle `S`
 **Why:** P2-1 (review follow-up): VS Code runs the bundle, the suite imports tsc's per-module files. `favouritesStore()` read from
 `out/pickProblem.js` answered `undefined` until it was read through `src/extension.ts`. Today the module-level `let`s set at activation
 are `globalStateOf`, `statusBarItemOf` (read through `extension`), `favouritesOfActivation` (re-exported) and `runExamples`'
@@ -8790,13 +8834,37 @@ are `globalStateOf`, `statusBarItemOf` (read through `extension`), `favouritesOf
 the wrong copy, silently.
 **Done when:** a unit spec fails on a suite import of a module-level accessor of activation state from any module but `extension`,
 or the suite is bundled with the extension so that there is one copy.
+**Done:** this commit — the first way. `src/test/unit/suiteImports.test.ts` parses every source under `src/` (outside `src/test/`) as
+TypeScript, finds each exported function, constant or class whose text names a top-level `let` of its module — exported by a modifier,
+an export list or `export default` —, and fails on a file of `src/test/suite/` (its subfolders too) that takes one from any module but
+`extension`: by name (renamed too), by default, by `import * as`, by a re-export (`export { … } from`, `export *`), by `require`,
+`import x = require` or `import()`; a type-only import is not counted.
+Found today: `useFavourites` and `favouritesStore` (`favouritesOfActivation`), `registerRunExamples` (`outputOfVSCode`), and, of
+`keptFolder`, `debugExamples`, `removeDebugFolder` and `removeDebugFolderNow` — that `let` is named in `NOT_ACTIVATION_STATE` with why
+(the suite starts and removes its sessions through its own copy), and a name there that no module declares fails. The loop's decision:
+a function reached only through another (`runExamples` → `outputChannel` → `outputOfVSCode`) is not followed, and a top-level `const`
+holding a mutable object is not counted. Mutants: `favouritesStore` added to an import of `defaultMessages.test.ts` — red, naming it;
+the table's module misnamed — red, naming the four imports of `debugExamples`; the re-export and `export default` branches dropped — five
+rows red. What is not followed is P2-321 (2026-12-02).
 
-### [ ] P2-153 · `npm run watch` writes tsc's unbundled `out/extension.js` over the bundle `S`
+### [x] P2-153 · `npm run watch` writes tsc's unbundled `out/extension.js` over the bundle `S`
 **Why:** P2-1: `watch` is `tsc -watch -p ./`, VS Code's default build task (`.vscode/tasks.json`, F5's `preLaunchTask`). A save
 rewrites `out/extension.js` unbundled: F5 still runs (from `node_modules`), but the suite's bundle spec fails if `npm run test:ext`
 runs while it watches, and F5 no longer runs what ships.
 **Done when:** watch bundles too (e.g. esbuild's `--watch` beside tsc's), or a human decides the gap is fine; `.vscode/**` is
 protected, so a change to the task needs a human.
+**Done:** this commit — the first way, with no change to `.vscode/**`: the task runs the npm script `watch`, which is now
+`node ./scripts/watch.js` — TypeScript's watch API (`createWatchCompilerHost`, its own diagnostic and status reporters, so the task's
+`$tsc-watch` matcher reads the same lines), whose status reporter runs `npm run bundle` when a compilation is done (codes 6193, 6194)
+and before it prints that; a failed bundle is told on stderr and the line is printed all the same. No new dependency. Specs
+(`src/test/unit/watch.test.ts`): the script named by `watch`; the two codes, as TypeScript's runtime table names them; bundle then
+report on each, report alone on 6031 and 6032 (the mutant that reports first: two rows red); the arguments handed on; a failed bundle;
+the host `watchHost` builds over the real TypeScript — the root's tsconfig.json, and a status reporter that bundles on 6194 and not on 6031
+(the mutant that passes TypeScript's reporter unwrapped: red).
+[executed 2026-12-02, macOS arm64] `npm run watch` for real: the first compilation printed esbuild's lines, then "Found 1 error" (a type
+error of the new spec's own, fixed under the watch) and "Found 0 errors"; after an edit of `src/extension.ts` `out/extension.js` was
+rewritten and held axios (81 matches of `node_modules/axios`); `npx tsc -p ./` alone then left 0. Not seen: F5 in a VS Code window,
+the matcher ending on the line there, and Windows — P2-322 (2026-12-02).
 
 ---
 

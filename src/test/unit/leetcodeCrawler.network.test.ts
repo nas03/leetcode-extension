@@ -2187,6 +2187,11 @@ describe('the setting leetcode.cacheTtlMinutes', () => {
     ['with a reader of 10, a problem is asked for again after 10 minutes', () => 10, 10 * MINUTE, 2],
     ['with a reader of 0.5, a problem is asked for again after 30 seconds', () => 0.5, MINUTE / 2, 2],
     ['with a reader of 0, a problem is never served from the cache, not even at once', () => 0, 0, 2],
+    // BACKLOG P2-92: an entry dated in the future — the clock was put back after it was cached — is not served, as the problem
+    // list's is not (`isFresh`); one asked for at the very millisecond it was cached is
+    ['with no reader, a problem is served from the cache at once', undefined, 0, 1],
+    ['with no reader, a problem cached a millisecond in the future is asked for again', undefined, -1, 2],
+    ['with a reader of 10, a problem cached a minute in the future is asked for again', () => 10, -MINUTE, 2],
   ])('%s', async (_title, reader, age, requests) => {
     expect(await requestsFor(age, reader)).toBe(requests);
   });
@@ -2310,7 +2315,7 @@ describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
     await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
     await new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 3 }).fetchProblem(1, 'Two Sum', 'two-sum');
 
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000 }, { timeoutMs: 3000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000, signal: expect.any(AbortSignal) }, { timeoutMs: 3000, signal: expect.any(AbortSignal) }]);
   });
 
   // A retry (BACKLOG P1-7) is a request of its own: it takes the setting as it is when it is sent
@@ -2324,9 +2329,12 @@ describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
 
     await vi.advanceTimersByTimeAsync(2 * SECOND);
     await vi.advanceTimersByTimeAsync(7 * SECOND - 1);
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([2000, 7000].map((timeoutMs) => ({ timeoutMs, signal: expect.any(AbortSignal) })));
+    // BACKLOG P2-97: the request given up at its deadline is aborted, the one sent after it is not
+    expect(transport.mock.calls.map((call) => call[2]?.signal?.aborted)).toEqual([true, false]);
     await vi.advanceTimersByTimeAsync(1);
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }, { timeoutMs: 7000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([2000, 7000, 7000].map((timeoutMs) => ({ timeoutMs, signal: expect.any(AbortSignal) })));
+    expect(transport.mock.calls.map((call) => call[2]?.signal?.aborted)).toEqual([true, true, false]);
     expect(requestTimeoutSeconds).toHaveBeenCalledTimes(3);
   });
 
