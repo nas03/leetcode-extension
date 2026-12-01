@@ -32,7 +32,8 @@ active file's language), in the comments of another language plus its starter (P
 ```
 src/extension.ts        activate(): one crawler for every command; keepExamples() reads `leetcode.keepExamples`, showHeader() `leetcode.showHeader`, makeRunnable() `leetcode.makeRunnable` (P1-5c); cacheTtlMinutes() `leetcode.cacheTtlMinutes` (P1-8a); globalState(): the activation's `globalState`, kept for the suite, which VS Code gives no context (P0-10c)
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch Problem", which New Problem File shows too — the rows of a search
-                        typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3); before anything is typed the
+                        typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3), until the next search answers —
+                        Enter before that fetches the focused row (P2-86, the loop's decision) —; before anything is typed the
                         favourites are listed with the title and the difficulty the kept problem list holds for each slug
                         (`favouritesAsListed`, `src/favourites.ts`; the crawler's `keptProblemList()`, P2-122), as they were kept
                         where it does not hold it;
