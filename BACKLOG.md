@@ -7543,9 +7543,18 @@ commit, not an item to build: pass to the lane's next item and say so in the com
 and two lanes took this one in one evening. Before an iteration builds what a red baseline names, and again before its commit, `git log --oneline --all --grep "<the item's
 id>" -5` says whether another lane has committed it: one command, which this session ran only for an id it was about to take, and not for the item itself.
 
-### [ ] P2-303 · The two `runExamples` specs of INFRA-72 do not show that the bytecode variables were taken out of the run's environment `S`
+### [x] P2-303 · The two `runExamples` specs of INFRA-72 do not show that the bytecode variables were taken out of the run's environment `S`
 **Why:** Decided under P2-294. In `df07faa` each spec runs inside `bytecodeByDefault(body)`, which takes `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX` out of the extension host's environment; with the flag in the runner's script, no reading of the folder shows a variable that leaked, so a wrapper that took nothing out stays green. The parked version (`a639b21` on `wip/INFRA-72-features`) had the solution print what its Python saw of the two (`bytecode None None`) and asserted that line, with two mutants.
 **Done when:** the two specs assert what the solution's Python saw of the two variables, on `df07faa`'s wrapper; a mutant of the wrapper that takes nothing out turns them red (run once, written in the record); the gate is green on both versions. Then `wip/INFRA-72-features` may be deleted by a human.
+**Done:** this commit — on `df07faa`'s wrapper, as decided under P2-294: the solution of each of the two specs of
+`src/test/suite/runExamples.test.ts` prints, as it is imported, what its Python saw of the two (`printsWhatItSaw`, from `a639b21`), and each
+asserts `bytecode None None` among the solution's prints. Around `bytecodeByDefault` a new `withBytecodeVariablesSet` sets both in the
+extension host's environment (`1`, and a folder under the test's), so the wrapper has something to take out whatever the host was started
+with, asserts after it that the wrapper put both back, and restores what the host had. The spec of the time limit gives Python 3 s, not 1.5 s:
+its line needs Python started and the solution imported within the limit (the review). `npm run check` exit 0 (2122); `npm run test:ext`
+exit 0 (280 + 1, 2 pending); `npm run test:ext:floor` exit 0 (280 + 1, 2 pending, VS Code 1.74.0, before the 3 s). Mutant, run once on
+1.148.0: the wrapper's `delete` made a no-op turned both red, each on its printed line (`bytecode 1 <folder>/bytecode`, not `bytecode None
+None`). Review (loop-reviewer): APPROVE; should-fix taken (the 3 s). `wip/INFRA-72-features` may now be deleted by a human (2026-12-02)
 
 ### [x] P2-274 · A rejection of VS Code's own in `LeetCode: Show Hints` is shown as `Error: ` with a message of VS Code's, which no row of README's Troubleshooting names — the two link commands have one `S`
 **Why:** The Notes of P2-82, an item of their own now that P2-82 is done. `showHintsCommand` (`src/showHints.ts`) reports every rejection of `showHints` as `Error: <message>`. A failed request

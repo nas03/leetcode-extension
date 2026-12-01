@@ -437,6 +437,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   copy. No change to the extension's behaviour.
 - A spec of the extension suite that starts a command again when the window lost the desktop's focus now prints a
   `[LIST-RETRY]` line for each retry and counts them in its failure. No change to the extension's behaviour.
+- The two specs of the extension suite that hold the folder of a solution after `LeetCode: Run Examples` now read what the
+  solution's Python saw of `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, set by the specs themselves: a run that still had
+  one is red. No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
