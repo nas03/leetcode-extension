@@ -25,16 +25,16 @@
 
 ---
 
-A powerful Cursor/VS Code extension that automatically fetches LeetCode problem descriptions and Python3 starter code, then inserts them directly into your editor as clean, readable docstrings.
+A powerful Cursor/VS Code extension that automatically fetches LeetCode problem descriptions and starter code, then inserts them directly into your editor as clean, readable comments — a docstring in Python. It writes in 19 of the languages LeetCode offers: the language of your file by default, Python3 otherwise, or the one the setting `leetcode.language` names.
 
 ## ✨ Features
 
 | Feature | Description |
 |---------|-------------|
 | 🔍 **Smart Autocomplete** | Type the start of a problem number and see its matches, lowest number first (e.g., "8" → 8, 80, 81, 82, ...), from LeetCode's whole problem list, the newest problems included. At most 10 problems are listed, so type more digits to narrow it down |
-| 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings |
+| 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings, or as the comments of another language when the file's language or the setting `leetcode.language` chooses one (see [Settings](#settings)) |
 | 🧭 **Topics and Link** | The docstring's header names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
-| 💻 **Starter Code** | Automatically includes the default Python3 code template |
+| 💻 **Starter Code** | Automatically includes LeetCode's code template in the language of the file — Python3 otherwise —, or in the one the setting `leetcode.language` names |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | ⭐ **Favourites** | Click the star of a problem in the list of `LeetCode: Fetch Problem` or `LeetCode: New Problem File` to keep it as a favourite: the favourites are listed before you type, and first among the problems a search finds (see [Favourites](#favourites)) |
 | 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory. Start with `e:`, `m:` or `h:` to search the Easy, Medium or Hard problems alone |

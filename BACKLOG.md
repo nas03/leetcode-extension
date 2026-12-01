@@ -4883,7 +4883,7 @@ set `leetcode.language`.
 keeps, as a block `readme.test.ts` holds to `formatProblemContent` of the same fetch (a `java` block: the count of `python` blocks, which
 the spec numbers, stays as it is).
 
-### [ ] P2-76 · The marketplace's description and the README's first lines name Python3 alone `S`
+### [x] P2-76 · The marketplace's description and the README's first lines name Python3 alone `S`
 **Decision (human, 2026-11-30):** name all languages: the description and README's opening say the extension writes the starter code in any language LeetCode offers — the file's language by default, Python3 otherwise, or the one `leetcode.language` names.
 **Why:** Filed by P1-1d. `package.json`'s `description` ("… and default Python3 code into your editor") is the text of the marketplace's
 listing, and the README's opening sentence and two feature rows ("Clean Docstrings", "Starter Code") say Python3 docstrings and the Python3
@@ -4891,6 +4891,10 @@ template, as if there were no other language. Each is true by default and silent
 change, and what it is to name is a decision.
 **Done when:** a human says what the description names: the other languages, or Python3 alone. The description follows, and the README's
 opening sentence and the two rows say that another language comes with `leetcode.language`.
+**Done:** this commit — `package.json`'s description and README's opening sentence say the extension writes in 19 of the languages LeetCode
+offers: the language of the file by default, Python3 otherwise, or the one `leetcode.language` names; the rows "Clean Docstrings" and "Starter
+Code" name the setting. `readme.test.ts` holds both texts to `LANGUAGES.length` and to what `problemLanguage` does at the default, and the two
+rows to the setting. The diagram's "(Python3 by default)" is INFRA-44's, left as it is (2026-12-01)
 
 ### [ ] P2-77 · README's "Problem Link" section: a file written in another language is not among the cases where no address is read `S`
 **Why:** Filed by P1-1e (its review). Since P1-1d `Fetch LeetCode Problem`, and since P1-1e `LeetCode: Fetch Daily Problem`, write a problem in

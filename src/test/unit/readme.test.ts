@@ -7,7 +7,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { parseSearchQuery } from '../../search/query';
-import { problemLanguage } from '../../text/languages';
+import { LANGUAGES, problemLanguage } from '../../text/languages';
 import { formatProblemContent, uncommentClassDefinitions } from '../../text/python';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -23,6 +23,7 @@ vi.mock('vscode', () => ({ window: {}, commands: {} }));
 // lists (INFRA-7) and to the numbers it states for the search (INFRA-35).
 
 interface Manifest {
+  description: string;
   engines: { vscode: string };
   contributes: {
     commands: { command: string; title: string; category: string }[];
@@ -828,6 +829,35 @@ describe('README.md', () => {
     expect(atDefault('python'), 'the language the setting\'s default chooses for a Python file').toBe('python3');
     expect(atDefault('java'), 'the language the setting\'s default chooses for a Java file: the file decides').toBe('java');
     expect(atDefault(undefined), 'the language the setting\'s default chooses without an editor').toBe('python3');
+  });
+
+  // BACKLOG P2-76. Up to it the marketplace's description, the README's opening sentence and the rows "Clean Docstrings" and "Starter Code"
+  // named Python3 alone, as if the extension wrote no other language. A human's decision (2026-11-30): both texts name every language — the
+  // file's by default, Python3 otherwise, or the one `leetcode.language` names —, and the two rows say another language comes with the setting.
+  it('names in the marketplace description and in its opening every language the extension writes, and how one is chosen (BACKLOG P2-76)', () => {
+    const opening = readme.split('\n').find((line) => line.startsWith('A powerful Cursor/VS Code extension')) ?? '';
+    expect(opening, 'the README\'s opening sentence').not.toBe('');
+    for (const [name, text] of [['package.json\'s description', manifest.description], ['the README\'s opening', opening]]) {
+      // As many languages as the extension writes in (src/text/languages.ts), and how the one written is chosen
+      expect(text, name).toContain(`in ${LANGUAGES.length} of the languages LeetCode offers`);
+      expect(text, name).toContain('the language of your file by default, Python3 otherwise, or the one the setting');
+      expect(text, name).toMatch(/the setting `?leetcode\.language`? names/);
+      expect(text, name).not.toMatch(/default Python3|Python3 starter code/);
+    }
+    // And so the default chooses: the file's language, Python3 for a file in none of them and without an editor
+    const language = manifest.contributes.configuration?.properties['leetcode.language'] as { default?: unknown } | undefined;
+    const atDefault = (editorLanguage: string | undefined): string => {
+      const chosen = problemLanguage(language?.default, editorLanguage);
+      return 'language' in chosen ? chosen.language.slug : chosen.unsupported;
+    };
+    expect([atDefault('go'), atDefault('plaintext'), atDefault(undefined)]).toEqual(['golang', 'python3', 'python3']);
+
+    const features = table('| Feature | Description |');
+    for (const title of ['Clean Docstrings', 'Starter Code']) {
+      const row = features.find((line) => line.includes(`**${title}**`));
+      expect(row, `the features row "${title}"`).toBeDefined();
+      expect(row, title).toContain('the setting `leetcode.language`');
+    }
   });
 
   it('shows as its demo the text the extension inserts for Two Sum', async () => {

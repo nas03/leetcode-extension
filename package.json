@@ -1,7 +1,7 @@
 {
 	"name": "leetcode-problem-fetcher",
 	"displayName": "LeetCode Problem Fetcher",
-	"description": "Automatically fetch LeetCode problem descriptions and default Python3 code into your editor",
+	"description": "Fetch LeetCode problem descriptions and starter code into your editor, in 19 of the languages LeetCode offers: the language of your file by default, Python3 otherwise, or the one the setting leetcode.language names",
 	"version": "1.0.4",
 	"publisher": "nas03",
 	"author": {
