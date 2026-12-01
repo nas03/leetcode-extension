@@ -46,7 +46,8 @@ export interface ProblemList {
  * language (`pickAndFetchProblem` alone), and what the fetch command shows once a problem is picked and where it puts the problem
  * (`insertPositionSetting`). Each has a default of VS Code's own.
  */
-export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem'> & {
+// `beforeEdit` stays out: it is the seam's step for the suite (BACKLOG P2-181), which no command gives
+export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem' | 'beforeEdit'> & {
   /** Makes the list the user types into. Default: `vscode.window.createQuickPick()`. */
   createQuickPick?(): ProblemList;
   /** How long, in milliseconds, the command waits after a keystroke before it searches. Default: 300. */

@@ -105,6 +105,27 @@ function fetching(shown: Shown, fetched: LeetCodeProblem): FetchAndInsertDeps {
 }
 
 /**
+ * `deps` with the seam's step between its read of the document and its edit (`beforeEdit`) starting another edit of `editor` at once and
+ * not waiting for it: another change to the document is on its way as the seam inserts — a keystroke, say. Measured in VS Code 1.74.0
+ * and 1.148.0, the second of two such edits resolves `false` and inserts nothing, and the first is applied. Started after the read, the
+ * edit is on its way for certain when the seam builds its own; from this step to the edit the seam awaits nothing, as its comment by the
+ * call says. [executed 2026-12-01] In 200 runs on each of 1.74.0 and 1.148.0 the seam's edit was refused every time, the competing
+ * edit's change event reaching the extension host 1.0 ms after it at the earliest: nothing VS Code sent back was read before the seam's
+ * edit went out. So no timing is rested on, and what the seam awaits before its read is of no concern to the spec. [executed 2026-12-01,
+ * 1.148.0, `src/fetchAndInsert.ts` changed by hand] With 25 ms put before the read, the two specs went red while they started the edit
+ * from the progress report, as they did up to P2-181, and stayed green as they are now. A hop is not seen: one macrotask's hop put between
+ * this step and the edit [1.74.0 and 1.148.0] left the edit refused every time and the specs green, where 25 ms there [1.148.0] had it
+ * applied every time and the two specs red — so that nothing awaits there is read from the seam, and no spec holds it (P2-189)
+ * (BACKLOG P2-181).
+ */
+function typedMeanwhile(deps: FetchAndInsertDeps, editor: vscode.TextEditor): FetchAndInsertDeps {
+    deps.beforeEdit = () => {
+        void editor.edit((editBuilder) => editBuilder.insert(new vscode.Position(0, 0), 'typed meanwhile\n'));
+    };
+    return deps;
+}
+
+/**
  * The problem as lines: the lines the seam's text holds. The text ends with a line break, which leaves an empty line behind when
  * it is split — not one of the problem's, so it is taken off: where the text goes among lines that go on, none is added.
  */
@@ -198,20 +219,8 @@ suite('fetchAndInsert', () => {
     test('an edit the editor does not apply is reported, and no success message is shown', async () => {
         const { document, editor } = await openDocument();
         const shown = nothingShown();
-        const deps = fakeDeps(shown);
-        deps.withProgress = (task) => task({
-            report: (value) => {
-                shown.progress.push(value);
-                // Another change to the document is on its way as the seam inserts — a keystroke, say. It is
-                // applied first, and the seam's edit then finds other text than it was built for. Measured in
-                // VS Code 1.74.0 and 1.148.0: the second of two such edits resolves `false` and inserts nothing
-                if (value.message === 'Problem fetched, inserting into editor...') {
-                    void editor.edit((editBuilder) => editBuilder.insert(new vscode.Position(0, 0), 'typed meanwhile\n'));
-                }
-            },
-        });
 
-        await fetchAndInsert(editor, selection, deps);
+        await fetchAndInsert(editor, selection, typedMeanwhile(fakeDeps(shown), editor));
 
         assert.strictEqual(document.getText(), 'typed meanwhile\nx = 1\n');
         assert.deepStrictEqual(shown.errors, [editRejected]);
@@ -774,21 +783,12 @@ suite('a problem fetched again into a document that holds its comments', () => {
     });
 
     // An edit that replaces is refused as an insert is: of two edits issued back to back the second resolves `false` (measured in VS Code 1.74.0
-    // and 1.148.0, the first suite's spec)
+    // and 1.148.0, `typedMeanwhile` in the first suite)
     test('an edit that would replace them and is not taken is reported, and the comments stay as they are', async () => {
         const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
         const shown = nothingShown();
-        const deps = fetching(shown, again);
-        deps.withProgress = (task) => task({
-            report: (value) => {
-                shown.progress.push(value);
-                if (value.message === 'Problem fetched, inserting into editor...') {
-                    void editor.edit((editBuilder) => editBuilder.insert(new vscode.Position(0, 0), 'typed meanwhile\n'));
-                }
-            },
-        });
 
-        await fetchAndInsert(editor, selection, deps);
+        await fetchAndInsert(editor, selection, typedMeanwhile(fetching(shown, again), editor));
 
         // The comments as they were, under what was typed meanwhile: nothing of the new description is in the document
         assert.strictEqual(document.getText(), `typed meanwhile\n${fileHolding(problem).join('\n')}`);

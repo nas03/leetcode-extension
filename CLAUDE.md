@@ -53,7 +53,8 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         Where the rule says so, the lines of the description the extension wrote for that problem are replaced by the
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b).
-                        The fetch is injected; progress and messages are too (they default to VS Code's).
+                        The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
+                        read of the document and the edit, for the suite alone: nothing awaits from it to the edit (P2-181).
                         The editor is given up front: none is reported before anything is fetched, and an
                         edit the editor does not take is an error (P0-9c)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
@@ -338,8 +339,18 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   of another type as written (`'true'` for a boolean), which is why that reader accepts only a boolean `true`. Not measured
   on the floor.
 - `TextEditor.edit` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: of two edits issued back to back on a document the second
-  resolves `false` and inserts nothing — how a spec gets a `false` (`src/test/suite/fetchAndInsert.test.ts`). A closed editor
-  makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
+  resolves `false` and inserts nothing — how a spec gets a `false` (`typedMeanwhile`, `src/test/suite/fetchAndInsert.test.ts`).
+  [executed 2026-12-01, both versions, 200 times on each] Every time. The seam's two "edit not applied" specs send such a pair — the
+  competing edit from `deps.beforeEdit`, the seam's step between the read of the document and the edit, where nothing awaits (P2-181);
+  up to P2-181 they started it from the progress report, before an `await` — and rest on no timing: [executed 2026-12-01] the seam's
+  edit was refused every time in 200 runs on each version, the competing edit's change event reaching the extension host 1.0 ms after
+  it at the earliest. [executed 2026-12-01, 1.148.0 unless a version is named, `src/fetchAndInsert.ts` changed by hand, 200 runs a
+  fact] With 25 ms put before the read, the specs as they were then saw the seam's edit applied every time and went red; as they are
+  now, refused every time and green. With one macrotask's hop before the read (`setImmediate`), as they were then: refused every time.
+  Of a wait put between the step and the edit they saw 25 ms — applied every time, the two specs red — and not one macrotask's hop
+  [both versions] — refused every time and green. A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
+  instance answers `TypeError: Cannot redefine property: edit`. A closed
+  editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
   its group: a `TextEditor` is editable only while it is among `visibleTextEditors`, whatever group. A file with mode 0o444
   takes the edit. `workbench.action.closeAllEditors` closes dirty untitled and file documents without a prompt, so a spec can
   reach "no active editor". The text of a closed document reads as `''` on 1.148.0, where a closed editor's selection reads as the

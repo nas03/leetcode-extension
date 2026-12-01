@@ -40,6 +40,13 @@ export interface FetchAndInsertDeps<TProblem = ProblemSelection> {
   showErrorMessage?(message: string): unknown;
   /** Default: `vscode.window.showInformationMessage`. */
   showInformationMessage?(message: string): unknown;
+  /**
+   * Runs between the seam's read of the document and its edit — the place is chosen, nothing is written yet. The seam awaits nothing of
+   * it: what it returns is dropped, and the edit follows in the same turn of the extension host. For the suite alone (BACKLOG P2-181): an
+   * edit of the document started here at once goes out before the seam's, and the seam's is then refused — it resolves `false` and inserts
+   * nothing [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. No command gives it.
+   */
+  beforeEdit?(): void;
 }
 
 /**
@@ -169,6 +176,9 @@ export async function fetchAndInsert<TProblem>(
           range: new vscode.Range(place.line, place.character, place.replacesThrough, lines[place.replacesThrough].length),
           text: formatProblemComments(fetched),
       };
+
+      // The suite's step between the read and the edit (P2-181). Nothing awaits from here to the edit, which follows in the same turn
+      deps.beforeEdit?.();
 
       const inserted = await target.edit((editBuilder) => {
         if (replacement === undefined) {
