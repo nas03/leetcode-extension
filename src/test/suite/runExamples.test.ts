@@ -455,6 +455,54 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed']);
   });
 
+  // BACKLOG P2-193: the same where the argument changed in place is a linked list — Reorder List as LeetCode answered it: the list is read back from the nodes given, after the call
+  test('a real python3 on a problem whose method returns nothing and changes a linked list, Reorder List as LeetCode answered it: the list is read back after the call; a new list returned in its place fails', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'reorder_list.py');
+    const header = 'r"""\n143. Reorder List\nURL: https://leetcode.com/problems/reorder-list/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('reorder-list'), real(file)); };
+    // The second half reversed and the two halves woven: the nodes given are linked anew, none made
+    assert.strictEqual(await run('class Solution:\n    def reorderList(self, head: ListNode) -> None:\n        slow = fast = head\n        while fast.next and fast.next.next:\n'
+      + '            slow, fast = slow.next, fast.next.next\n        tail, slow.next = slow.next, None\n        previous = None\n        while tail:\n'
+      + '            tail.next, previous, tail = previous, tail, tail.next\n        first, second = head, previous\n        while second:\n'
+      + '            first.next, second.next, first, second = second, first.next, first.next, second.next\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', '2/2 examples passed']);
+    // A chain of new nodes returned, the nodes given left as they were: what is read back is the list given, as LeetCode names the parameter it does
+    // — what the method returned is not looked at
+    assert.strictEqual(await run('class Solution:\n    def reorderList(self, head):\n        return ListNode(1, ListNode(4, ListNode(2, ListNode(3))))\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [1,2,3,4], expected [1,4,2,3]', 'FAIL example 2: got [1,2,3,4,5], expected [1,5,2,4,3]', '0/2 examples passed',
+    ]);
+    assert.deepStrictEqual(messages, []);
+  });
+
+  // BACKLOG P2-193: … and a tree — Flatten Binary Tree to Linked List as LeetCode answered it: the tree is read back after the call, a child that is missing as null
+  test('a real python3 on a problem whose method returns nothing and changes a tree, Flatten Binary Tree to Linked List as LeetCode answered it: the tree is read back after the call; one left as it was fails', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'flatten.py');
+    const header = 'r"""\n114. Flatten Binary Tree to Linked List\nURL: https://leetcode.com/problems/flatten-binary-tree-to-linked-list/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('flatten-binary-tree-to-linked-list'), real(file)); };
+    // Each subtree flattened by its own call, its left chain moved under its root on the right and the right subtree hung on at its end
+    assert.strictEqual(await run('class Solution:\n    def flatten(self, root: TreeNode) -> None:\n        if root is None:\n            return\n'
+      + '        self.flatten(root.left)\n        self.flatten(root.right)\n        right = root.right\n        root.right = root.left\n'
+      + '        root.left = None\n        node = root\n        while node.right:\n            node = node.right\n        node.right = right\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed']);
+    // A chain of new nodes returned, right for the first example, the tree given left as it was: what is read back is the tree given. The empty tree and the
+    // one node are flattened by doing nothing — the first example alone tells
+    assert.strictEqual(await run('class Solution:\n    def flatten(self, root):\n        chain = None\n        for value in reversed([1, 2, 3, 4, 5, 6]):\n'
+      + '            chain = TreeNode(value, None, chain)\n        return chain\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [1,2,5,3,4,null,6], expected [1,null,2,null,3,null,4,null,5,null,6]', 'PASS example 2', 'PASS example 3', '2/3 examples passed',
+    ]);
+    assert.deepStrictEqual(messages, []);
+  });
+
   // BACKLOG P2-87: the runner written from a captured answer for a problem of linked lists — the lists are built by their helper, and the return is read back by its own
   test('a real python3 on a problem of linked lists, Add Two Numbers as LeetCode answered it: the lists are built and the return read back; a solution that passes, and one that fails', async function (this: Mocha.Context) {
     if (!hasPython3) {

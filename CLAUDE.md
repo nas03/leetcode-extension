@@ -152,7 +152,7 @@ src/text/literal.ts      Literal: a value as LeetCode writes it in an example �
 src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves with, read into one record per example — the method, each argument as a
                         Python expression by its type in `metaData` (`list_node([…])`, `tree_node([…])` for a node), what it returns, the expected
                         output —, or a refusal by a reason of its own; of a method that returns nothing (`void`), the argument `metaData`'s
-                        `output.paramindex` names is what is compared, after the call (`changed`; P2-182); exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript);
+                        `output.paramindex` names is what is compared, after the call (`changed`; P2-182; a linked list and a tree as captured, P2-193); exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript);
                         designCases(source): a design problem's examples as their calls in order, the first the class's, which makes the instance — read from
                         `metaData` as captured (`classname`, `constructor.params`, `methods`) and from the test cases in pairs —, or a refusal (pure;
                         P2-88a; `exampleCases` resolves with it for a design problem since P2-88b); designOutputs(text): the lists under lines `Output`

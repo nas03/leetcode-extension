@@ -274,8 +274,9 @@ of the traceback, and the next example runs. A file with unsaved changes is save
 - **In place.** A method that returns nothing and changes an argument in place (`void`, as `Rotate Array` and `Merge
   Sorted Array` do) is run too: the method is called, and the argument LeetCode names for the problem is compared with the
   `Output:` of the example after the call — what the method returned is not looked at. A linked list or a tree changed in
-  place is turned back into LeetCode's list, as one that is returned is; that case has not been checked against LeetCode's
-  own answer for such a problem yet, so report a `FAIL` that LeetCode does not give.
+  place is turned back into LeetCode's list, as one that is returned is — read back from the nodes it was built from, not from
+  what the method returned. That is as LeetCode's answer is captured for `Reorder List` and `Flatten Binary Tree to Linked
+  List`.
 - **Not run:** the examples of a problem whose types the extension cannot build, and of a problem whose description does not
   state one output per example — of a design problem, one output per call: a message says which. Among the types is a
   method that returns nothing where LeetCode names no argument it changes: its message names the type LeetCode gives the

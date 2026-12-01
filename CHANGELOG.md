@@ -28,7 +28,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   are run too: each example makes a new instance by its first call and calls the rest of its methods in order; a failure
   names the call. So are the examples of a problem whose method returns nothing and changes an argument in place (`void`, as
   `Rotate Array` and `Merge Sorted Array` do): the method is called, and the argument LeetCode names is compared with the
-  example's output after the call. README's "Run Examples" and Troubleshooting say more.
+  example's output after the call — a linked list or a tree too (`Reorder List`, `Flatten Binary Tree to Linked List`):
+  LeetCode's captured answers for the two name the argument as the output, and it is read back from the nodes it was built
+  from. README's "Run Examples" and Troubleshooting say more.
 - **Command `LeetCode: Debug Examples`** (`Option+Cmd+J Cmd+G` / `Ctrl+Alt+J Ctrl+G` in the editor): runs the same examples
   under the Python extension's debugger, so a breakpoint in the solution stops them; the report goes to the Debug Console. The
   configuration is the command's own (nothing is written to `.vscode/launch.json`), and the interpreter is the one the Python
