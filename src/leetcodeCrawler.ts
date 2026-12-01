@@ -1,7 +1,7 @@
 import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, MAX_RETRIES, responseData, retryDelayMs, sendWithTimeout, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
-import { isPython, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './text/languages';
+import { isPython, LANGUAGES, languageBySlug, languageToWrite, ProblemLanguage, PYTHON } from './text/languages';
 import { uncommentClassDefinitions } from './text/python';
 import { exampleInputs, runnableCode, sampleCalls } from './text/runnable';
 
@@ -32,7 +32,9 @@ export interface LeetCodeProblem {
   /**
    * The language the problem is written in — that of its starter code and of the comments `formatProblemContent` writes its
    * header and description in: LeetCode's `langSlug`, the key of a row of `LANGUAGES` (`src/text/languages.ts`). The language
-   * `fetchProblem` was asked for (BACKLOG P1-1c), Python3 when none was.
+   * `fetchProblem` was asked for (BACKLOG P1-1c), Python3 when none was; or, LeetCode offering no starter in it and exactly one
+   * in a language that shares its file, that one — Pandas for Python3, a SQL dialect for MySQL, and never from a language only
+   * the setting names (BACKLOG P2-60, `languageToWrite`).
    */
   language: string;
 }
@@ -92,7 +94,9 @@ function unexpectedShapeError(problemName: string, problemNumber: number): LeetC
  * language and, when LeetCode offers others, those. It says how to ask for one LeetCode offers: the slugs — what the setting
  * `leetcode.language` takes — of those this extension supports; and when there is none, that there is none. It is the same for every
  * language, Python3 included: since BACKLOG P1-1d a command asks for Python3 when the setting is `auto` and the file is in no other
- * language, and setting it is then what gets the user a language LeetCode offers.
+ * language, and setting it is then what gets the user a language LeetCode offers. Since BACKLOG P2-60 it is not raised when exactly one
+ * language that shares the file of `language` has a starter and `language` is one a file's language names (`languageToWrite`): that
+ * one is written in instead.
  */
 function noSnippetError(title: string, questionId: string, language: ProblemLanguage, snippets: CodeSnippet[]): LeetCodeError {
   const offered = snippets.map(snippet => snippet.lang).join(', ');
@@ -533,7 +537,10 @@ export class LeetCodeCrawler {
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
    * @param language Optional: the language to fetch the problem in, the slug of a row of `LANGUAGES`
    *   (`src/text/languages.ts`; BACKLOG P1-1c) — LeetCode's `langSlug`, the name of the starter picked. Python3 when
-   *   none is given. It is the problem's `language`: that of its starter and of the comments of its description.
+   *   none is given. It is the problem's `language`: that of its starter and of the comments of its description —
+   *   unless LeetCode has no starter in it and exactly one in a language that shares its file, which is written instead
+   *   (BACKLOG P2-60, `languageToWrite`: Pandas for Python3, a SQL dialect for MySQL; never from a language only the
+   *   setting names). The cache holds the problem under the language asked for.
    *   A Python starter alone (Python3's, Pandas') has its class definitions uncommented and is made runnable; another
    *   language's stands as LeetCode sent it.
    * @throws LeetCodeError For every failure: not-found, paid-only, no-snippet, unsupported-language, or a failed
@@ -606,7 +613,15 @@ export class LeetCodeCrawler {
 
     // Find the starter code of the language asked for: the snippet LeetCode names by its slug (BACKLOG P1-1c)
     const snippets = codeSnippets ?? [];
-    const starter = snippets.find(snippet => snippet.langSlug === language);
+    let starter = snippets.find(snippet => snippet.langSlug === language);
+
+    // None in the language asked for: when exactly one language that shares its file has one — Pandas for Python3, a SQL dialect for
+    // MySQL —, the problem is written in that one instead, and the file holds it (BACKLOG P2-60, `languageToWrite`); the starter of no
+    // other language is. `row` when LeetCode has none to give: then the language asked for is reported, as before
+    const written = starter === undefined ? languageToWrite(row, snippets.map(snippet => snippet.langSlug)) ?? row : row;
+    if (starter === undefined && written.slug !== language) {
+      starter = snippets.find(snippet => snippet.langSlug === written.slug);
+    }
 
     if (!starter) {
       throw noSnippetError(question.title, question.questionId, row, snippets);
@@ -619,7 +634,7 @@ export class LeetCodeCrawler {
     const description = htmlToText(content, { keepExamples });
 
     // Uncomment class definitions (TreeNode, ListNode, etc.): LeetCode ships them as comments in a Python starter alone
-    const python = isPython(row);
+    const python = isPython(written);
     const processedCode = python ? uncommentClassDefinitions(starter.code) : starter.code;
 
     const result: LeetCodeProblem = {
@@ -632,8 +647,9 @@ export class LeetCodeCrawler {
       topics: topics,
       url: problemUrl(problemSlug),
       showHeader: showHeader,
-      // The language asked for, whose row's comments the description follows (formatProblemContent)
-      language
+      // The language the problem is written in, whose row's comments the description follows (formatProblemContent): the one asked
+      // for, or the one of its file that LeetCode offers (BACKLOG P2-60)
+      language: written.slug
     };
 
     // Store in cache

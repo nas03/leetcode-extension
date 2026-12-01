@@ -108,7 +108,10 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         every fetch and key the problem cache, as does the language `fetchProblem(number, name, titleSlug, language)` is
                         asked for (P1-1c: a row of `LANGUAGES` by LeetCode's `langSlug`, Python3 when none is given — its starter is the
                         problem's; `no-snippet` names how to ask for one LeetCode offers, and a slug outside the table is
-                        `unsupported-language`, before LeetCode is asked; `fetchDailyProblem(language)` hands it on) — with the last
+                        `unsupported-language`, before LeetCode is asked; `fetchDailyProblem(language)` hands it on; with no starter in the language
+                        asked for and one in a single language sharing its file, that one is written in instead — Pandas for Python3, a SQL dialect for
+                        MySQL, never from a language only the setting names —, by `languageToWrite` since P2-60: the problem's `language` says which, and
+                        the cache holds it under the one asked for) — with the last
                         on, a problem whose starter is Python's (Python3, Pandas: `isPython`, as `uncommentClassDefinitions` is) has its
                         `codeSnippet` made runnable by `runnableStarter`, a function of this module over `runnableCode`,
                         `sampleCalls` and `exampleInputs` of `src/text/runnable.ts` (P1-5c); fetchProblemList
@@ -128,7 +131,10 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
                         one the setting `leetcode.language` and the editor's language choose (pure; P1-1a; each row's comment syntax is `formatProblemContent`'s since P1-1b;
                         `isPython(language)`: Python3's and Pandas' rows alone, whose starter code is Python (P1-1c); `problemLanguage` chooses the language of `LeetCode: Fetch Problem` since P1-1d;
                         `fileEnding(language)`: what ends the name of a problem file written in it — the extension, or, for a language that shares one with another and is not
-                        the first of them in the table, LeetCode's slug of the language before it, so that no two languages name one file (P2-80))
+                        the first of them in the table, LeetCode's slug of the language before it, so that no two languages name one file (P2-80);
+                        `languageToWrite(language, offeredSlugs)`: the language a problem is written in — the one asked for when LeetCode offers it; else, from
+                        Python3 or MySQL, the rows VS Code names a `.py` and a `.sql` file by, the one language sharing the file that LeetCode offers, and none
+                        when LeetCode offers none or two of them (P2-60))
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
@@ -202,7 +208,7 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 QuickPick input → debounce → `searchProblems(query)` (every form — number, title, "number. title", each behind a difficulty prefix `e:`/`m:`/`h:` too since P1-3 — over the problem
 list that `fetchProblemList` keeps for 24 h, by `searchProblemList`, which reads the query with `parseSearchQuery`; no request per search) → user picks → `fetchAndInsert` →
-`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `LeetCode: Fetch Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` passes the language it chose the same way (P1-1e); `New Problem File` passes the language the setting names since P1-1f — Python3 at `auto`, as it reads no editor — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
+`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `LeetCode: Fetch Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` passes the language it chose the same way (P1-1e); `New Problem File` passes the language the setting names since P1-1f — Python3 at `auto`, as it reads no editor —; LeetCode offering no starter in that language and one in a single language sharing its file, the problem comes in that one instead — Pandas for Python3, a SQL dialect for MySQL (P2-60, `languageToWrite`) — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` — under `leetcode.makeRunnable` (P1-5c) the starter is then made runnable:
 `runnableCode` of it, with LF line endings, and of `sampleCalls` over `exampleInputs` of the description converted with its

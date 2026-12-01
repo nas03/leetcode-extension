@@ -129,7 +129,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * (`insertion`, src/insertPosition.ts): above the first line, or by the cursor. Where the document holds the comments the
  * extension wrote for this problem already (`problemComments`, src/text/python.ts), the description takes their place
  * instead: the code under it stays, the starter is not written again, and the message says so (BACKLOG P1-4b). Which
- * language that is, is the fetch's: the command chose it before and asks the crawler for it. A missing editor is reported
+ * language that is, is the fetch's: the command chose one before and asks the crawler for it — and the problem comes in it, or,
+ * LeetCode having no starter in it, in the one language sharing the file that LeetCode offers (BACKLOG P2-60). A missing editor is reported
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there — as the modified side of a diff editor too, in
  * that group or in the file's own (P2-186) —, else the one that shows it again in its

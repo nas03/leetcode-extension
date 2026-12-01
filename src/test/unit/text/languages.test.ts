@@ -5,7 +5,7 @@ import secondHighestSalary from '../responses/live-second-highest-salary.json';
 import twoSum from '../responses/live-two-sum.json';
 import wordFrequency from '../responses/live-word-frequency.json';
 import {
-  AUTO, fileEnding, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
+  AUTO, fileEnding, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, languageToWrite, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
 } from '../../../text/languages';
 
 // BACKLOG P1-1a. The languages a problem can be written in — one row of the table for each — and the choice between them: what
@@ -27,6 +27,15 @@ function row({ slug, name, editorLanguages, fileExtension, comments }: ProblemLa
 /** The slug of the language a choice hands on, or `unsupported: ` and the value of the setting. */
 function chosen(choice: LanguageChoice): string {
   return 'language' in choice ? choice.language.slug : `unsupported: ${choice.unsupported}`;
+}
+
+/** The row of the table LeetCode names by `slug`: a slug the table does not hold fails the spec that names one. */
+function rowOf(slug: string): ProblemLanguage {
+  const language = languageBySlug(slug);
+  if (language === undefined) {
+    throw new Error(`LANGUAGES holds no language LeetCode names ${slug}`);
+  }
+  return language;
 }
 
 describe('LANGUAGES', () => {
@@ -216,10 +225,11 @@ describe('fileEnding', () => {
     expect(LANGUAGES.filter(language => fileEnding(language) !== language.fileExtension).map(language => language.slug)).toEqual(['pythondata', 'mssql', 'postgresql', 'oraclesql']);
   });
 
-  it('keeps the extension alone only for the language VS Code gives a file of that extension to: under auto that file is never written in another of them', () => {
+  it('keeps the extension alone only for the language VS Code gives a file of that extension to: under auto that file asks for no other of them', () => {
     // The first of the languages that share an extension is the one whose `editorLanguages` VS Code names such a file by — `python`
     // is Python3's and `sql` is MySQL's —, and every other of them is given no document of VS Code's. Were a later one to take such a
-    // document, a file named by the extension alone would be two languages' under `auto` again
+    // document, a file named by the extension alone would be two languages' under `auto` again. What such a file is written in when
+    // LeetCode has no starter in the language it asks for is `languageToWrite`'s below (BACKLOG P2-60)
     for (const language of LANGUAGES) {
       const sharing = LANGUAGES.filter(row => row.fileExtension === language.fileExtension);
       const byExtensionAlone = fileEnding(language) === language.fileExtension;
@@ -238,6 +248,59 @@ describe('fileEnding', () => {
     for (const language of LANGUAGES) {
       expect(fileEnding(language), language.slug).toMatch(/^[a-z0-9]+(\.[a-z0-9]+)?$/);
     }
+  });
+});
+
+// BACKLOG P2-60. The language a problem is written in, from the language asked for and those LeetCode offers a starter in. Under `auto` a
+// `python` file asks for Python3 and a `sql` file for MySQL, and a problem LeetCode offered in Pandas alone or in one SQL dialect that was
+// not MySQL was refused as `no-snippet`, although the file could hold it. Up to P2-60 nothing here answered: the crawler took the language
+// asked for or none. What the crawler does with it is in src/test/unit/leetcodeCrawler.network.test.ts (the specs named P2-60)
+describe('languageToWrite', () => {
+  // [the language asked for, the slugs LeetCode offers, the slug of the language written in]. Asked for and offered: that one, whatever
+  // else LeetCode offers. Not offered, and exactly one language that shares its file is: that one, since the file holds it — Pandas shares
+  // Python3's `.py`, MS SQL Server, PostgreSQL and Oracle share MySQL's `.sql`
+  it.each([
+    ['python3', ['python3', 'java'], 'python3'],
+    ['python3', ['pythondata'], 'pythondata'],
+    ['python3', ['java', 'pythondata'], 'pythondata'],
+    ['mysql', ['postgresql'], 'postgresql'],
+    ['mysql', ['mssql', 'java'], 'mssql'],
+    ['mysql', ['oraclesql'], 'oraclesql'],
+    ['mysql', ['mysql', 'postgresql', 'pythondata'], 'mysql'],
+    ['java', ['java'], 'java'],
+  ])('asked for %j with LeetCode offering %j, writes in %j', (slug, offered, written) => {
+    expect(languageToWrite(rowOf(slug), offered)?.slug).toBe(written);
+  });
+
+  // [the case, the language asked for, the slugs LeetCode offers]. None of them shares the file of the language asked for, or two do —
+  // which of two is nobody's choice —, or the setting alone can name the language asked for: named, it is not swapped for another
+  it.each([
+    ['nothing at all', 'mysql', []],
+    ['nothing at all', 'python3', []],
+    ['no language the table holds', 'python3', ['php', 'python', 'scala']],
+    ['two languages of its file', 'mysql', ['mssql', 'postgresql']],
+    ['three languages of its file', 'mysql', ['mssql', 'postgresql', 'oraclesql']],
+    // Two Sum: LeetCode offers Python3 and no Pandas
+    ['a language only the setting names', 'pythondata', ['python3', 'java']],
+    ['a language only the setting names', 'postgresql', ['mysql']],
+    // Java has its file to itself: none shares it to be taken
+    ['a language with a file of its own', 'java', ['cpp', 'python3', 'mysql', 'pythondata']],
+  ])('writes in none with %s: asked for %j with LeetCode offering %j', (_case, slug, offered) => {
+    expect(languageToWrite(rowOf(slug), offered)).toBeUndefined();
+  });
+
+  // The same as `fileEnding`: a copy of a row is as much the language as the row is
+  it('reads a row by its slug and its file, not by its place in memory: a copy of Python3\'s row is Python3, and gives Pandas as the table holds it', () => {
+    expect(languageToWrite({ ...PYTHON }, ['python3', 'java'])).toEqual({ ...PYTHON });
+    expect(languageToWrite({ ...PYTHON }, ['pythondata'])).toBe(rowOf('pythondata'));
+  });
+
+  // What the two tables above rest on: every language that shares its file with another is reached from one row alone — the row whose
+  // `editorLanguages` VS Code names such a file by, the first of them —
+  it('takes another language from Python3 and MySQL alone, of the rows that share a file with one', () => {
+    // Every other language of its file offered alone: the table has none to give for a language that has its file to itself
+    const takenFrom = LANGUAGES.filter(language => LANGUAGES.some(other => other.slug !== language.slug && other.fileExtension === language.fileExtension && languageToWrite(language, [other.slug]) === other));
+    expect(takenFrom.map(language => language.slug)).toEqual(['python3', 'mysql']);
   });
 });
 

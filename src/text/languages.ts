@@ -3,7 +3,8 @@
 // its comments — and the choice between them: what the setting `leetcode.language` says, with the language of the editor the
 // problem goes into. Pure: no I/O, no `vscode` import.
 // `formatProblemContent` (`src/text/python.ts`) writes a problem's description in the comments of its row (P1-1b), and the crawler
-// fetches the starter code of the language it is asked for (P1-1c). `LeetCode: Fetch Problem` reads the setting when the command
+// fetches the starter code of the language it is asked for (P1-1c) — or, LeetCode offering none in it, in the one language sharing its
+// file that LeetCode offers, from a row a file's language names (`languageToWrite`, BACKLOG P2-60). `LeetCode: Fetch Problem` reads the setting when the command
 // runs, chooses with `problemLanguage` and hands the crawler the language it chose (P1-1d), and so does `Fetch Daily Problem`
 // (P1-1e); so does `New Problem File`, asked with no editor, so that `auto` is Python3 there (P1-1f).
 
@@ -162,4 +163,28 @@ export function fileEnding(language: ProblemLanguage): string {
   const first = LANGUAGES.find(row => row.fileExtension === language.fileExtension);
   // By the slug and not by the row itself: a copy of a row is as much the language as the row is
   return first?.slug === language.slug ? language.fileExtension : `${language.slug}.${language.fileExtension}`;
+}
+
+/**
+ * The language a problem is written in, from the language asked for (`language`, a row of the table) and the languages LeetCode offers a
+ * starter in (`offered`: LeetCode's `langSlug`s) — BACKLOG P2-60. The language asked for when it is among them. Otherwise, from a language
+ * that VS Code names a file by (`editorLanguages`: Python3 for a `python` file and MySQL for a `sql` file, which is what `auto` asks for
+ * there), the one other language that shares its file extension when LeetCode offers exactly one — Pandas for Python3; MS SQL Server,
+ * PostgreSQL or Oracle for MySQL —, since the file holds that one as well and nobody chose among them. Otherwise undefined: two or more of
+ * the file's languages offered is nobody's choice either, and the crawler reports the language asked for.
+ *
+ * A language only the setting can name — Pandas and three of the four SQL dialects, which VS Code gives no file — is never swapped for
+ * another: it was named. The crawler cannot tell a setting that names Python3 or MySQL from `auto`, which asks for them for their files:
+ * both are served alike.
+ */
+export function languageToWrite(language: ProblemLanguage, offered: readonly string[]): ProblemLanguage | undefined {
+  if (offered.includes(language.slug)) {
+    return language;
+  }
+  if (language.editorLanguages.length === 0) {
+    return undefined;
+  }
+  // By the slug and not by the row itself, as `fileEnding` reads it: a copy of a row is as much the language as the row is
+  const ofSameFile = LANGUAGES.filter(row => row.fileExtension === language.fileExtension && row.slug !== language.slug && offered.includes(row.slug));
+  return ofSameFile.length === 1 ? ofSameFile[0] : undefined;
 }
