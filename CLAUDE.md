@@ -137,9 +137,11 @@ src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves wi
                         output —, or a refusal by a reason of its own; exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript);
                         designCases(source): a design problem's examples as their calls in order, the first the class's, which makes the instance — read from
                         `metaData` as captured (`classname`, `constructor.params`, `methods`) and from the test cases in pairs —, or a refusal (pure;
-                        P2-88a: nothing runs them until P2-88b); designOutputs(text): the lists under lines `Output`
+                        P2-88a; `exampleCases` resolves with it for a design problem since P2-88b); designOutputs(text): the lists under lines `Output`
 src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the runner — imports the file as `leetcode_solution`, the node helpers,
-                        LeetCode's prelude of names (P2-99), PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d)
+                        LeetCode's prelude of names (P2-99), PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d);
+                        of a design problem: the class each example's first call makes, the rest called on it in order, a failed or raising call
+                        named (`FAIL example 1, call 4 (get): …`) and ending its example, a `void` method's return not looked at (P2-88b)
 src/runExamples.ts      runExamples(crawler, deps): the "Run Examples" command — the active saved Python file, the problem of its `URL:` line
                         alone (P2-110), `fetchExamples` → `exampleCases` → `runnerScript` in a `mkdtemp` folder of `os.tmpdir()` (removed after),
                         Python (`interpreterOf` python.defaultInterpreterPath, else python3) on it with a report file, killed at 10 s; the report

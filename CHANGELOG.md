@@ -22,9 +22,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   back into them; a float is compared within 1e-5; LeetCode's usual names (`List`, `deque`, `Counter`, `heappush`, `inf`,
   `lru_cache`…) need no import. Python alone: the interpreter of `python.defaultInterpreterPath`, else `python3`, stopped
   after 10 seconds; a file with changes is saved first; the script runs from the system's temporary folder, so nothing is
-  written into your project. The examples of a design problem are not run, nor those of a problem whose method changes
-  its argument in place and returns nothing (`void`, as `Rotate Array` does). README's "Run Examples" and Troubleshooting
-  say more.
+  written into your project. The examples of a design problem (`LRUCache`, `MinStack`: a class the examples make and call)
+  are run too: each example makes a new instance by its first call and calls the rest of its methods in order; a failure
+  names the call. Not run: the examples of a problem whose method changes its argument in place and returns nothing
+  (`void`, as `Rotate Array` does). README's "Run Examples" and Troubleshooting say more.
 - **Command `LeetCode: Debug Examples`** (`Option+Cmd+J Cmd+G` / `Ctrl+Alt+J Ctrl+G` in the editor): runs the same examples
   under the Python extension's debugger, so a breakpoint in the solution stops them; the report goes to the Debug Console. The
   configuration is the command's own (nothing is written to `.vscode/launch.json`), and the interpreter is the one the Python

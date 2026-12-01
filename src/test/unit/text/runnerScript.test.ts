@@ -4,6 +4,7 @@ import { exampleCases } from '../../../text/exampleCases';
 import { RunnableCases, runnerScript, SOLUTION_MODULE } from '../../../text/runnerScript';
 import addTwoNumbers from '../responses/live-examples-add-two-numbers.json';
 import maxPathSum from '../responses/live-examples-binary-tree-maximum-path-sum.json';
+import lruCache from '../responses/live-examples-lru-cache.json';
 import twoSum from '../responses/live-examples-two-sum.json';
 
 // BACKLOG P1-11d: the script of the runner of "LeetCode: Run Examples". Its Python is pinned by its text: the unit specs run no Python (P1-11e's suite starts a
@@ -14,7 +15,7 @@ import twoSum from '../responses/live-examples-two-sum.json';
 function captured(capture: { data: { question: { content: string; exampleTestcases: string; metaData: string } } }): RunnableCases {
   const { content, exampleTestcases, metaData } = capture.data.question;
   const cases = exampleCases({ description: htmlToText(content, { keepExamples: true }), testcases: exampleTestcases.split('\n'), metaData });
-  if (cases.kind !== 'cases') {
+  if (cases.kind === 'refused') {
     throw new Error(`not runnable: ${cases.reason}`);
   }
   return cases;
@@ -31,6 +32,8 @@ function block(text: string, first: string, last: string): string {
 }
 
 const twoSumScript = runnerScript(captured(twoSum), '/home/ada/leetcode/1.two-sum.py');
+/** The script of a design problem as captured (BACKLOG P2-88). */
+const lruScript = runnerScript(captured(lruCache), '/s.py');
 
 describe('runnerScript', () => {
   it("starts with the problem's own part: the path, the module name, the method, the helper of its return, and each example", () => {
@@ -263,6 +266,84 @@ describe('runnerScript', () => {
       '        report(f"ERROR the file {SOLUTION_PATH} has no class Solution")',
       '        return False',
       '    passed = 0',
+    ].join('\n'));
+  });
+
+  // BACKLOG P2-88: a design problem's examples call the methods they name, in order, on one instance that the first call makes
+  it('of a design problem: says what it does, names no method of its own, and lists each example as its calls — the method, the helper of its return or None, its arguments, the output expected — the class\'s first', () => {
+    const lines = lruScript.split('\n');
+    expect(lines.slice(0, 3)).toEqual([
+      '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, makes the class of',
+      '# each example by its first call, calls the methods it names on it in order, and reports PASS or FAIL for each example to the file its first',
+      '# argument names, else to the error output.',
+    ]);
+    expect(lines.slice(5, 11)).toEqual([
+      'EXAMPLES = [',
+      '    [',
+      '        ("LRUCache", None, lambda: dict(capacity=2), None),',
+      '        ("put", None, lambda: dict(key=1, value=1), None),',
+      '        ("put", None, lambda: dict(key=2, value=2), None),',
+      '        ("get", "as_returned", lambda: dict(key=1), 1),',
+    ]);
+    expect(lines.slice(15, 19)).toEqual([
+      '        ("get", "as_returned", lambda: dict(key=3), 3),',
+      '        ("get", "as_returned", lambda: dict(key=4), 4),',
+      '    ],',
+      ']',
+    ]);
+    expect(lines.filter(line => /^(METHOD|RETURNS) =/.test(line))).toEqual([]);
+    // A method that returns a node: by the helper that turns it back
+    const codec: RunnableCases = { kind: 'design', className: 'Codec', examples: [[{ method: 'Codec', arguments: [], returns: undefined, expected: 'None' },
+      { method: 'deserialize', arguments: [{ name: 'data', expression: '"[1,2,3]"' }], returns: 'tree_node', expected: '[1, 2, 3]' }]] };
+    expect(runnerScript(codec, '/s.py').split('\n').slice(5, 9)).toEqual([
+      'EXAMPLES = [', '    [', '        ("Codec", None, lambda: dict(), None),', '        ("deserialize", "tree_node_values", lambda: dict(data="[1,2,3]"), [1, 2, 3]),',
+    ]);
+  });
+
+  it('of a design problem: looks for the class its calls make, and runs the calls of each example on one instance, in order, to the first that fails', () => {
+    expect(block(lruScript, 'def run(report):', '    passed = 0')).toBe([
+      'def run(report):',
+      '    try:',
+      '        module = load()',
+      '    except (Exception, SystemExit) as error:',
+      '        report(f"ERROR the file {SOLUTION_PATH} could not be imported: {last_line(error)}")',
+      '        return False',
+      '    solution = getattr(module, "LRUCache", None)',
+      '    if not isinstance(solution, type):',
+      '        report(f"ERROR the file {SOLUTION_PATH} has no class LRUCache")',
+      '        return False',
+      '    passed = 0',
+    ].join('\n'));
+    expect(block(lruScript, '    for number, calls in enumerate(EXAMPLES, start=1):', '    return passed == len(EXAMPLES)')).toBe([
+      '    for number, calls in enumerate(EXAMPLES, start=1):',
+      '        # Each example gets an instance of its own, made by its first call, and its arguments built anew, so that one example\'s changes do not reach the next',
+      '        instance = None',
+      '        line = f"PASS example {number}"',
+      '        failed = False',
+      '        for at, (method, returns, arguments, expected) in enumerate(calls, start=1):',
+      '            # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example\'s FAIL. And exit(): its SystemExit',
+      '            # would end the thread without a word. A failed call ends its example: the calls after it are not made',
+      '            try:',
+      '                if at == 1:',
+      '                    instance = solution(**arguments())',
+      '                elif returns is None:',
+      '                    # A method LeetCode says returns nothing: what it returns is not looked at',
+      '                    getattr(instance, method)(**arguments())',
+      '                else:',
+      '                    got = globals()[returns](getattr(instance, method)(**arguments()))',
+      '                    if not same(got, expected):',
+      '                        line = f"FAIL example {number}, call {at} ({method}): got {as_text(got)}, expected {as_text(expected)}"',
+      '                        failed = True',
+      '                        break',
+      '            except (Exception, SystemExit) as error:',
+      '                line = f"FAIL example {number}, call {at} ({method}): raised {last_line(error)}"',
+      '                failed = True',
+      '                break',
+      '        if not failed:',
+      '            passed += 1',
+      '        report(line)',
+      '    report(f"{passed}/{len(EXAMPLES)} examples passed")',
+      '    return passed == len(EXAMPLES)',
     ].join('\n'));
   });
 

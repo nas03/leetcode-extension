@@ -1,7 +1,7 @@
 // Each example of a problem as the runner of "LeetCode: Run Examples" takes it (BACKLOG P1-11c): the method's name, the arguments of each example as Python
 // expressions in the order of `metaData`, what the method returns, and the expected output as Python writes it. Read from what the crawler's `fetchExamples`
 // resolves with (BACKLOG P1-11b): the test cases give the arguments, `metaData` their types, the `Output:` lines of the description what comes back. The script
-// of the runner is written from it (BACKLOG P1-11d). A design problem, whose examples make a class and call its methods, is read call by call (`designCases`, BACKLOG P2-88a).
+// of the runner is written from it (BACKLOG P1-11d). A design problem, whose examples make a class and call its methods, is read call by call (`designCases`, BACKLOG P2-88a) and run (P2-88b).
 // Pure: no I/O, no `vscode` import.
 import { Literal, parseLiteral, pythonLiteral } from './literal';
 
@@ -39,20 +39,18 @@ export interface DesignCall extends ExampleCase {
   readonly returns: Returned | undefined;
 }
 
-/** Why the examples of a problem cannot be run, by a reason of its own; `detail` names what was refused, where one thing was. */
+/** Why the examples of a problem cannot be run, by a reason of its own — of a design problem too; `detail` names what was refused, where one thing was. */
 export type Refusal =
-  | 'metaData' // no JSON object with a `name`, its `params` (each a `name` and a `type`) and a `return` type
-  | 'design' // a design problem: a class LeetCode's calls make and call, not `Solution` (`className`, `systemDesign`; P2-88)
-  | 'type' // a type of a parameter or of the return this module does not know
+  | 'metaData' // no JSON object with a `name`, its `params` (each a `name` and a `type`) and a `return` type; of a design problem: no class of its own, no constructor parameters, no methods
+  | 'type' // a type of a parameter or of the return this module does not know — of a design problem, of its constructor or of any of its methods
   | 'none' // no test case at all
-  | 'count' // a count of test cases that is not a multiple of the parameters
+  | 'count' // a count of test cases that is not a multiple of the parameters; of a design problem: no pairs of a list of calls and one of as many argument lists, or a call with not one value per parameter
   | 'literal' // an argument or an output that is no literal (P1-11a)
-  | 'mismatch' // an argument or an output whose value is not what its type says
-  | 'outputs'; // not one `Output:` line per example
+  | 'mismatch' // an argument or an output whose value is not what its type says; of a design problem: a call that names another class, a method `metaData` does not list, or an output where nothing is returned
+  | 'outputs'; // not one `Output:` line per example; of a design problem: not one line `Output` per example, nor one output in it per call
 
-export type ExampleCases =
-  | { readonly kind: 'cases'; readonly method: string; readonly returns: Returned; readonly examples: readonly ExampleCase[] }
-  | { readonly kind: 'refused'; readonly reason: Refusal; readonly detail?: string };
+/** A problem whose examples cannot be run, and why. */
+type Refused = { readonly kind: 'refused'; readonly reason: Refusal; readonly detail?: string };
 
 /**
  * The examples of a design problem as the runner takes them (BACKLOG P2-88a) — the class its calls make, and per example its calls in order, the first making the instance —, or the
@@ -60,7 +58,12 @@ export type ExampleCases =
  */
 export type DesignCases =
   | { readonly kind: 'design'; readonly className: string; readonly examples: readonly (readonly DesignCall[])[] }
-  | Extract<ExampleCases, { readonly kind: 'refused' }>;
+  | Refused;
+
+/** The examples of a problem as the runner takes them: a method's (`cases`), a design problem's (`design`, P2-88b), or why they cannot be run. */
+export type ExampleCases =
+  | { readonly kind: 'cases'; readonly method: string; readonly returns: Returned; readonly examples: readonly ExampleCase[] }
+  | DesignCases;
 
 /** The type of a parameter as the runner writes its value: a value as it is, a node by the helper that builds it, or a list of either. */
 type ParameterType =
@@ -291,8 +294,8 @@ function signature(name: string, params: readonly Parameter[], returns: string |
 }
 
 /**
- * Each example of `source` as the runner takes it, in order, or the reason it cannot be run — the first that holds of: a `metaData` that is a design problem's;
- * one that is no JSON object with a `name`, its `params` and a `return` type; a type of a parameter or of the return that is not known (`signature`; a
+ * Each example of `source` as the runner takes it, in order — of a design problem its calls (`designCases`, P2-88b) —, or the reason it cannot be run — the first
+ * that holds of: a `metaData` that is no JSON object with a `name`, its `params` and a `return` type; a type of a parameter or of the return that is not known (`signature`; a
  * return that is a list of nodes, or `void`, among them); no test case; a count of test cases that is not a multiple of the parameters; an argument that is
  * no literal; one that is not of its type; not one output per example; an output that is no literal, or not of the return type. Each line of the test cases is one argument — the
  * arguments of an example one after another, in the order of the parameters —, a blank line none.
@@ -300,7 +303,7 @@ function signature(name: string, params: readonly Parameter[], returns: string |
 export function exampleCases(source: ExamplesSource): ExampleCases {
   const meta = readMetaData(source.metaData);
   if (meta === 'design') {
-    return { kind: 'refused', reason: 'design' };
+    return designCases(source);
   }
   if (meta === undefined) {
     return { kind: 'refused', reason: 'metaData' };

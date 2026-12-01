@@ -198,9 +198,11 @@ describe('exampleCases', () => {
     ['metaData', 'a parameter named twice', { metaData: meta('f', [['x', 'integer'], ['x', 'integer']], 'integer') }],
     ['metaData', 'no return', { metaData: JSON.stringify({ name: 'f', params: [{ name: 'x', type: 'integer' }] }) }],
     ['metaData', 'a return without a type', { metaData: JSON.stringify({ name: 'f', params: [{ name: 'x', type: 'integer' }], return: {} }) }],
-    ['design', 'className', { metaData: JSON.stringify({ className: 'LRUCache', name: 'f', params: [{ name: 'x', type: 'integer' }], return: { type: 'integer' } }) }],
-    ['design', 'classname, as remembered of LeetCode', { metaData: JSON.stringify({ classname: 'LRUCache', constructor: { params: [] }, methods: [] }) }],
-    ['design', 'systemDesign', { metaData: JSON.stringify({ systemDesign: true, name: 'f', params: [{ name: 'x', type: 'integer' }], return: { type: 'integer' } }) }],
+    // A design problem's `metaData` by the backlog's spellings and LeetCode's (P2-88b) is read as a design problem's, not as a plain method's — read so, each would be refused by `outputs`
+    // but the second, by `metaData`
+    ['metaData', 'a design problem by its class name alone, spelled as in the backlog', { metaData: JSON.stringify({ className: 'LRUCache', name: 'f', params: [{ name: 'x', type: 'integer' }], return: { type: 'integer' } }) }],
+    ['count', 'a design problem with a constructor and no methods, spelled as in LeetCode\'s answer: the test cases are Two Sum\'s, not its calls', { metaData: JSON.stringify({ classname: 'LRUCache', constructor: { params: [] }, methods: [] }) }],
+    ['metaData', 'a design problem by its mark alone, spelled as in the backlog', { metaData: JSON.stringify({ systemDesign: true, name: 'f', params: [{ name: 'x', type: 'integer' }], return: { type: 'integer' } }) }],
     ['type', 'a parameter of a type not known', { metaData: meta('cloneGraph', [['node', 'Node']], 'Node') }, 'Node'],
     ['type', 'a list of a type not known', { metaData: meta('f', [['x', 'list<Node>']], 'integer') }, 'list<Node>'],
     ['type', 'a return of a type not known', { metaData: meta('f', [['x', 'integer']], 'Node') }, 'Node'],
@@ -232,9 +234,11 @@ describe('exampleCases', () => {
       .toEqual({ kind: 'refused', reason: 'mismatch', detail: `x = ${given}` });
   });
 
-  it('refuses a design problem as captured — LRU Cache: a `metaData` with `classname`, `params` and `return`, no Output: line — by design, before anything else', () => {
+  // Changed on purpose (P2-88b): this spec pinned the refusal `design`, which is gone — a design problem is read by `designCases` and run
+  it('hands a design problem as captured — LRU Cache — to `designCases`: what it reads, `exampleCases` resolves with', () => {
     expect(JSON.parse(lruCache.data.question.metaData)).toMatchObject({ classname: 'LRUCache', systemdesign: true, params: [{}, {}], return: { type: 'list<String>' } });
-    expect(exampleCases(captured(lruCache))).toEqual({ kind: 'refused', reason: 'design' });
+    expect(exampleCases(captured(lruCache))).toEqual(designCases(captured(lruCache)));
+    expect(exampleCases(captured(lruCache)).kind).toBe('design');
   });
 
   // BACKLOG P2-88a: a design problem, whose examples make a class and call its methods, as `designCases` reads it. LRU Cache is LeetCode's as captured; the others are as remembered,

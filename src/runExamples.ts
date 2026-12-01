@@ -72,8 +72,7 @@ const noProblemMessage = 'No LeetCode problem found in the active file: it does 
 
 /** Why the examples of a problem cannot be run, by the reason `exampleCases` gave. Debug Examples (src/debugExamples.ts) says the same. */
 export const REFUSALS: Readonly<Record<Refusal, string>> = {
-  metaData: 'LeetCode\'s description of its method is not one the extension reads',
-  design: 'it is a design problem, whose examples call a class of their own, not Solution',
+  metaData: 'LeetCode\'s description of its method, or of the class of a design problem, is not one the extension reads',
   type: 'it takes or returns a type the extension cannot build',
   none: 'LeetCode lists no example for it',
   count: 'LeetCode\'s examples do not give every parameter a value',

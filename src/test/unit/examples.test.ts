@@ -147,7 +147,7 @@ describe('fetchExamples', () => {
   });
 
   // BACKLOG P2-95: what the crawler hands over is what `exampleCases` (P1-11c) reads — every captured problem that is no design problem gives one record per
-  // example, and the design problem is refused by its own reason, not by the shape of its test cases
+  // example, and the design problem is read by its calls, as any other
   it.each([
     ['two-sum', twoSumResponse, 3],
     ['add-two-numbers', addTwoNumbersResponse, 3],
@@ -160,11 +160,13 @@ describe('fetchExamples', () => {
     expect(cases.kind === 'cases' ? cases.examples.length : 0).toBe(count);
   });
 
-  it('hands `exampleCases` the captured design problem, which it refuses as one', async () => {
+  // Changed on purpose (P2-88): this spec pinned the refusal of a design problem, which is run since
+  it('hands `exampleCases` the captured design problem, which it reads as one: one example of ten calls', async () => {
     const resolved = await new LeetCodeCrawler({ transport: leetCode([], lruCacheResponse) }).fetchExamples('lru-cache');
+    const cases = exampleCases(resolved);
 
     expect(resolved.testcases).toHaveLength(2);
-    expect(exampleCases(resolved)).toEqual({ kind: 'refused', reason: 'design' });
+    expect(cases.kind === 'design' ? cases.examples.map(example => example.length) : cases).toEqual([10]);
   });
 
   it('keeps the examples in the description whatever the reader of `leetcode.keepExamples` says', async () => {
