@@ -3,6 +3,7 @@ import { htmlToText } from '../../../text/html';
 import { designCases, designOutputs, DesignCases, ExampleCases, ExamplesSource, exampleCases, exampleOutputs, Returned } from '../../../text/exampleCases';
 import addTwoNumbers from '../responses/live-examples-add-two-numbers.json';
 import maxPathSum from '../responses/live-examples-binary-tree-maximum-path-sum.json';
+import flatten from '../responses/live-examples-flatten-binary-tree-to-linked-list.json';
 import findMedian from '../responses/live-find-median-from-data-stream.json';
 import lruCache from '../responses/live-examples-lru-cache.json';
 import twoSumExamples from '../responses/live-examples-two-sum.json';
@@ -10,15 +11,17 @@ import mergeKLists from '../responses/live-merge-k-sorted-lists.json';
 import mergeSortedArray from '../responses/live-examples-merge-sorted-array.json';
 import minWindow from '../responses/live-minimum-window-substring.json';
 import numberOf1Bits from '../responses/live-number-of-1-bits.json';
+import reorderList from '../responses/live-examples-reorder-list.json';
 import rotateArray from '../responses/live-examples-rotate-array.json';
 import twoSum from '../responses/live-two-sum.json';
 
 // BACKLOG P1-11c: each example as the runner of "LeetCode: Run Examples" takes it. Everything is LeetCode's as captured on 2026-11-30
 // (src/test/unit/responses/, the descriptions as `htmlToText` writes them with their examples kept): the answers to `fetchExamples`' own query for Two Sum, Add
 // Two Numbers, Binary Tree Maximum Path Sum and LRU Cache (`live-examples-*.json`) whole — and, captured on 2026-12-01 for a method that returns nothing, Rotate
-// Array and Merge Sorted Array (P2-182) —; for Merge k Sorted Lists, Minimum Window Substring, Number of 1
-// Bits and Find Median from Data Stream the description alone (`live-*.json`), their test cases and `metaData` as remembered (P2-87). LeetCode sends `exampleTestcases` as one text, which the
-// crawler hands over line by line (P2-95; `examples.test.ts` feeds its result to `exampleCases`): it stands here as the one text of `testcases`.
+// Array and Merge Sorted Array (P2-182), and for such a method over a linked list and over a tree, Reorder List and Flatten Binary Tree to Linked List (P2-193) —;
+// for Merge k Sorted Lists, Minimum Window Substring, Number of 1 Bits and Find Median from Data Stream the description alone (`live-*.json`), their test
+// cases and `metaData` as remembered (P2-87). LeetCode sends `exampleTestcases` as one text, which the crawler hands over line by line (P2-95;
+// `examples.test.ts` feeds its result to `exampleCases`): it stands here as the one text of `testcases`.
 
 /** A captured answer to `fetchExamples`' query, as the source `exampleCases` reads: the description as text, the test cases as their one text. */
 function captured(capture: { data: { question: { content: string; exampleTestcases: string; metaData: string } } }): ExamplesSource {
@@ -82,6 +85,8 @@ describe('exampleOutputs', () => {
     ['live-examples-lru-cache.json (a design problem: a line Output without its colon)', lruCache, []],
     ['live-examples-rotate-array.json (a method that returns nothing)', rotateArray, ['[5,6,7,1,2,3,4]', '[3,99,-1,-100]']],
     ['live-examples-merge-sorted-array.json (a method that returns nothing)', mergeSortedArray, ['[1,2,2,3,5,6]', '[1]', '[1]']],
+    ['live-examples-reorder-list.json (a method that returns nothing over a linked list)', reorderList, ['[1,4,2,3]', '[1,5,2,4,3]']],
+    ['live-examples-flatten-binary-tree-to-linked-list.json (a method that returns nothing over a tree)', flatten, ['[1,null,2,null,3,null,4,null,5,null,6]', '[]', '[0]']],
   ])('reads the Output: lines of %s', (_capture, capture, outputs) => {
     expect(exampleOutputs(text(capture))).toEqual(outputs);
   });
@@ -172,6 +177,20 @@ describe('exampleCases', () => {
         [['nums1=[1, 2, 3, 0, 0, 0]', 'm=3', 'nums2=[2, 5, 6]', 'n=3'], '[1, 2, 2, 3, 5, 6]'],
         [['nums1=[1]', 'm=1', 'nums2=[]', 'n=0'], '[1]'],
         [['nums1=[0]', 'm=0', 'nums2=[1]', 'n=1'], '[1]'],
+      ],
+    }],
+    // BACKLOG P2-193: such a method over a linked list and over a tree — the argument is a node, built by the helper of its type and named by `changed`, as LeetCode answered it
+    ['Reorder List (a method that returns nothing over a linked list, as captured)', captured(reorderList), {
+      method: 'reorderList', returns: 'list_node', changed: 'head', examples: [
+        [['head=list_node([1, 2, 3, 4])'], '[1, 4, 2, 3]'],
+        [['head=list_node([1, 2, 3, 4, 5])'], '[1, 5, 2, 4, 3]'],
+      ],
+    }],
+    ['Flatten Binary Tree to Linked List (a method that returns nothing over a tree, as captured)', captured(flatten), {
+      method: 'flatten', returns: 'tree_node', changed: 'root', examples: [
+        [['root=tree_node([1, 2, 5, 3, 4, None, 6])'], '[1, None, 2, None, 3, None, 4, None, 5, None, 6]'],
+        [['root=tree_node([])'], '[]'],
+        [['root=tree_node([0])'], '[0]'],
       ],
     }],
   ])('reads each example of %s, in order', (_problem, source, expected) => {
@@ -279,14 +298,18 @@ describe('exampleCases', () => {
   // BACKLOG P2-182: the captures' claim — a method that returns nothing names, by `output.paramindex`, the argument its output is read from; the problems whose methods return
   // something hold no `output`
   it('the captured metaData of a method that returns nothing: `return` void, and `output` the index of the argument', () => {
-    expect([rotateArray, mergeSortedArray].map(capture => JSON.parse(capture.data.question.metaData))).toMatchObject([
+    expect([rotateArray, mergeSortedArray, reorderList, flatten].map(capture => JSON.parse(capture.data.question.metaData))).toMatchObject([
       { name: 'rotate', params: [{ name: 'nums', type: 'integer[]' }, { name: 'k', type: 'integer' }], return: { type: 'void' }, output: { paramindex: 0 } },
       { name: 'merge', params: [{ name: 'nums1', type: 'integer[]' }, { name: 'm', type: 'integer' }, { name: 'nums2', type: 'integer[]' }, { name: 'n', type: 'integer' }], return: { type: 'void' }, output: { paramindex: 0 } },
+      // Over a linked list and over a tree (P2-193): the same shape, the argument a node
+      { name: 'reorderList', params: [{ name: 'head', type: 'ListNode' }], return: { type: 'void' }, output: { paramindex: 0 } },
+      { name: 'flatten', params: [{ name: 'root', type: 'TreeNode' }], return: { type: 'void' }, output: { paramindex: 0 } },
     ]);
     expect([twoSumExamples, addTwoNumbers, maxPathSum].map(capture => 'output' in JSON.parse(capture.data.question.metaData))).toEqual([false, false, false]);
   });
 
-  // The argument `output` names is read as a return is. The captures hold an `integer[]` alone: the other types are written here, by the rule of those — a node by the helper of its type
+  // The argument `output` names is read as a return is. The captures hold an `integer[]`, a `ListNode` and a `TreeNode` (P2-182, P2-193): the other types
+  // are written here, by the rule of those — a node by the helper of its type, which the table above holds to the captures
   const read: [string, [string, string][], number, string, string, ReturnType<typeof cases>][] = [
     ['the second parameter, an integer', [['x', 'integer'], ['y', 'integer']], 1, '1\n2', 'Output: 5', { method: 'f', returns: 'value', changed: 'y', examples: [[['x=1', 'y=2'], '5']] }],
     ['a list of lists', [['grid', 'integer[][]']], 0, '[[1,2],[3]]', 'Output: [[3,2],[1]]', { method: 'f', returns: 'value', changed: 'grid', examples: [[['grid=[[1, 2], [3]]'], '[[3, 2], [1]]']] }],

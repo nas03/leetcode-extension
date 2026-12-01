@@ -152,7 +152,7 @@ src/text/literal.ts      Literal: a value as LeetCode writes it in an example �
 src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves with, read into one record per example — the method, each argument as a
                         Python expression by its type in `metaData` (`list_node([…])`, `tree_node([…])` for a node), what it returns, the expected
                         output —, or a refusal by a reason of its own; of a method that returns nothing (`void`), the argument `metaData`'s
-                        `output.paramindex` names is what is compared, after the call (`changed`; P2-182); exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript);
+                        `output.paramindex` names is what is compared, after the call (`changed`; P2-182; a linked list and a tree as captured, P2-193); exampleOutputs(text): the `Output:` lines (pure; P1-11c; used by runnerScript);
                         designCases(source): a design problem's examples as their calls in order, the first the class's, which makes the instance — read from
                         `metaData` as captured (`classname`, `constructor.params`, `methods`) and from the test cases in pairs —, or a refusal (pure;
                         P2-88a; `exampleCases` resolves with it for a design problem since P2-88b); designOutputs(text): the lists under lines `Output`
@@ -161,6 +161,9 @@ src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the r
                         import the package, else a `NameError` for one of them ends with `pip install sortedcontainers`, P2-111; `bisect` the module),
                         PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d); `load()` sets `sys.dont_write_bytecode` first, so
                         no `__pycache__` folder is left beside the solution where Python writes bytecode — Debug Examples runs the same script (INFRA-72);
+                        the report's file is opened with `errors="backslashreplace"`: a line holding a lone surrogate — in what came back, in what was
+                        expected, in the last line of a traceback — is written by its code and the examples after it run, where before the run's thread
+                        ended at it (P2-196, run by `src/test/unit/text/pythonReads.test.ts`);
                         of a design problem: the class each example's first call makes, the rest called on it in order, a failed or raising call
                         named (`FAIL example 1, call 4 (get): …`) and ending its example, a `void` method's return not looked at (P2-88b);
                         of a method that returns nothing and changes an argument: the method called, that argument compared after the call (P2-182)

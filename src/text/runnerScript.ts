@@ -28,7 +28,10 @@ const AS_LEETCODE: Readonly<Record<Returned, string>> = {
  * given when the interpreter that runs the examples can import it, and not when it cannot: the line of a `NameError` for one of them then ends with `pip install
  * sortedcontainers` (BACKLOG P2-111). The run is in a thread with a large stack and a high recursion limit: LeetCode's tests reach deeper than Python's default of
  * 1000 calls. The report goes to the file the first argument names, else to the error output: what the user's code prints goes to the output, apart from it (what it
- * writes to the error output does not, so the function behind the command names a file, P1-11e). The exit code is 0 when every example passed, else 1.
+ * writes to the error output does not, so the function behind the command names a file, P1-11e). The file is opened with `errors="backslashreplace"`: a character UTF-8
+ * cannot hold — a lone surrogate in what came back, in what was expected or in the last line of a traceback — is written by its code, so that the line is written and the
+ * examples after it run; with the file strict, the report of that line raised, the thread of the run ended there and the examples after it did not (BACKLOG P2-196).
+ * The exit code is 0 when every example passed, else 1.
  */
 const helpers = (className: string, run: string): string => `import builtins
 import importlib
@@ -214,7 +217,7 @@ ${run}
 
 
 def main():
-    stream = open(sys.argv[1], "w", encoding="utf-8") if len(sys.argv) > 1 else sys.stderr
+    stream = open(sys.argv[1], "w", encoding="utf-8", errors="backslashreplace") if len(sys.argv) > 1 else sys.stderr
 
     def report(line):
         stream.write(line + "\\n")

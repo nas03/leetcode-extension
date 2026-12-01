@@ -7757,7 +7757,7 @@ ran its half of a missing package alone. Whether the real package behaves as the
 installs the package before them, and a run is read.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** CI installs the package: a step `pip install sortedcontainers` (or `python3 -m pip install --user sortedcontainers`) before `npm run check` in each job of `.github/workflows/ci.yml` that runs the specs, held by `src/test/unit/ciWorkflow.test.ts`. A lane builds the step (tooling); reading the run that took the `passed` half stays a human's, and this item closes once that run is read.
 
-### [ ] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
+### [x] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
 **Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with
 `json.dumps(…, ensure_ascii=False)`, which keeps a lone surrogate as it is, and the report's file is opened as UTF-8. On examples holding the line separator U+2028, a lone surrogate and the delete
 character, with a solution that returns its argument and an `x`: the first FAIL was written (`FAIL example 1: got " x", expected " "`); at the second, `report(line)` raised `UnicodeEncodeError:
@@ -7767,14 +7767,60 @@ LeetCode would have to serve the escape of an unpaired surrogate for a file to r
 **Done when:** a FAIL line is written for such an example and the examples after it run: the report's stream is opened with `errors="backslashreplace"`, or `as_text` writes a lone surrogate by its code
 as `ensure_ascii` would — the smaller of the two, chosen when taken —, with a spec in `src/test/unit/text/pythonReads.test.ts` that runs the runner on a failing example holding one and reads its FAIL
 line and the count; `npm run check` exits 0.
+**Done:** this commit — the stream's way, the smaller of the two: the report's file is opened with `errors="backslashreplace"`,
+one argument on one line of `src/text/runnerScript.ts`, where the way of `as_text` is a function of its own. Two specs in
+`src/test/unit/text/pythonReads.test.ts`, red before the change with the traceback of the record at `report(line)`
+[executed 2026-12-02, python3 3.10.20, macOS]: the record's three examples — the line separator, the lone surrogate and the
+delete character — against an output with an `x` more: three FAIL lines are written, the surrogate as a backslash, `u` and
+`d800`, and `0/3 examples passed`; and a method that raises a `ValueError` whose argument is the surrogate: its line is
+written by its code too, and the example after it runs — what tells the two ways apart: with the escape in `as_text` alone and
+the file strict, that spec is red and the first green; with neither, both are red, and the spec that pins the text of `main`.
+Found on the way [executed, the same runs]: the second spec was first written with a `KeyError` and was green on the tree before
+the change — the message of a `KeyError` is the `repr` of its argument, which escapes a surrogate already, so its line held
+none; a `ValueError`'s message is its argument as it is. Beyond the change [executed 2026-12-02, a throwaway run]: the script
+with no argument — as Debug Examples starts it (`src/text/debugConfiguration.ts`) —, the report goes to the error output, which
+held the same lines, the character so by Python's own handler: the change does nothing there, and not run under debugpy.
+README is unchanged: it already says that the next example runs. CLAUDE.md's row of the runner says the handler (2026-12-02).
 
-### [ ] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place `S`
+### [x] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture4.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-reorder-list.json` and `live-examples-flatten-binary-tree-to-linked-list.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}`, the argument a `ListNode` (`head`) and a `TreeNode` (`root`): the shape of the captures of P2-182, so the runner's rule holds as built. `exampleTestcases`: `[1,2,3,4]\n[1,2,3,4,5]` and `[1,2,5,3,4,null,6]\n[]\n[0]`. What is left is the loop's: the suite spec with a real `python3` on each, and README's "In place" saying "as captured".
 **Why:** Found by the review of P2-182. The runner compares the argument `metaData` names as a return is compared — a node by the helper of its type — and the captures (`live-examples-rotate-array.json`,
 `live-examples-merge-sorted-array.json`) hold an `integer[]` at that index alone. So a `void` method over a `ListNode` or a `TreeNode` (Reorder List, 143; Flatten Binary Tree to Linked List, 114, as remembered) is run by the rule of
 those and by no capture of its own: whether LeetCode reads the list back from the same object is not shown. README's "In place" says so.
 **Done when:** a human captures `fetchExamples`' answer for one such problem of each kind, byte for byte under `src/test/unit/responses/`; a real `python3` runs a solution that passes on each, in
 `src/test/suite/runExamples.test.ts`; if LeetCode reads the argument back otherwise, `exampleCases` is changed to what the capture shows; README's sentence then says "as captured".
+**Done:** this commit — the loop's part, on the captures. `exampleCases` is unchanged: it reads each as it reads P2-182's — the argument LeetCode
+names by `output.paramindex` is the one compared — built by the helper of its type — and named by `changed`; two rows of the table of
+`src/test/unit/text/exampleCases.test.ts` hold it (`head`, `root`), its table of `exampleOutputs` and its spec of the captured `metaData` the two
+captures; four rows of `src/test/unit/examples.test.ts`, the crawler's hand-over. Two specs of the suite (`src/test/suite/runExamples.test.ts`), each
+with a real `python3`: a solution that relinks the nodes given passes on each capture — Reorder List, `2/2 examples passed`; Flatten Binary Tree to
+Linked List, `3/3 examples passed` —; one that returns a chain of new nodes — right for the tree's first example — in place of the list or the tree
+given fails: `FAIL example 1: got [1,2,3,4], expected [1,4,2,3]`; `FAIL example 1: got [1,2,5,3,4,null,6],
+expected [1,null,2,null,3,null,4,null,5,null,6]` — what is read back is the argument, from the nodes it was built from. The empty tree and the
+one node are flattened by doing nothing, so that run ends `2/3 examples passed`: of a tree, the first example alone tells. The tree's form is
+LeetCode's as captured: a child missing is `null`, and the two missing under the last node are not written. README's "In place" says it is as
+captured, and no longer asks for a `FAIL` LeetCode does not give to be reported; CHANGELOG's bullet of Run Examples names the two problems,
+changed in place as the feature is unreleased; one clause of CLAUDE.md.
+**Mutants**, each reverted to an empty unstaged diff [executed 2026-12-02, VS Code 1.148.0, python3 3.10.20, macOS]: in `exampleCases` a node
+refused as the type compared — 16 red in the two unit files, the six new rows among them, P2-182's rows green; the runner's in-place loop
+comparing what the method returned — 271 passing, 4 pending, 4 failing: the four in-place specs of the suite; a return that is not `None` compared
+and the argument otherwise — three red by title, Merge Sorted Array's alone green: Rotate Array; Reorder List, `PASS example 1` where the chain
+returned is right; Flatten, the same —; the tree read back with the two missing children under its last node kept — 274 passing, 4 pending,
+1 failing: the Flatten spec alone, `got [1,null,2,null,3,null,4,null,5,null,6,null,null]`: LeetCode's form of a tree's answer is held, as
+behaviour, by that spec alone — the text is pinned by `src/test/unit/text/runnerScript.test.ts`, 1 red there under that mutant. A fifth, with a
+`//` comment typed into the Python of the script, was no mutant: a `SyntaxError` made every spec with a real `python3` red; redone with `#`.
+**Review (loop-reviewer): APPROVE; no must-fix; three should-fix, all taken** — "held by that spec alone" said more than the suite shows, the
+helper's text being pinned by a unit spec (the sentence above); CHANGELOG's "as LeetCode's captured answers for the two have it" hung on the captures
+the runner's way of reading a node back, where they show the argument named as the output and no more; the Flatten spec's failing solution returned a
+list no one writes for `flatten` — a chain of new nodes since, right for the first example. No follow-up filed: that the captures come from
+`.claude/loop/live-capture/` and not `handoff/repro/` is P2-299's point, the text lane's.
+**Gate on the final tree:** `npm run check` 2113 tests; `npm run test:ext` 275 passing, 4 pending, exit 0 on 1.148.0, the folder run 1 passing.
+The floor was not run: no source changed, and the two new specs do what their neighbours of P2-182 and P2-87 do.
+**Found on the way [executed 2026-12-02, VS Code 1.148.0, python3; a throwaway case of the Flatten spec, since removed]:** a solution that links the
+chain on the right and leaves the left pointers as they were ends `FAIL example 1: raised ValueError: the tree returned has a cycle`: a FAIL where
+one is due; the word is not — the method returns nothing. Filed as P2-302.
+**Next for the lane by file order among its items:** P2-195 (maybe the integrator's to assign, as P2-44's), then P2-83; by the lane's list: P2-83.
+Size: raw 148 over 7 files.
 
 ### [ ] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be `S`
 **Why:** Found by the review of P2-182. Since P2-182 `output.paramindex` is read beside a return written `void` alone; beside any other return the return alone is compared, as before — and no capture holds the two
@@ -8501,6 +8547,31 @@ host's window with another window, which the launcher then waits on. **Needs hum
 host's window during a run (start a second VS Code) and see whether the command's own list is hidden and `waitingForItsList` retries; the
 loop can then close this. Review (loop-reviewer) of a first draft that closed it: CHANGES_REQUIRED (the cause stated as found); taken by
 leaving the item open. Follow-up: P2-275.
+
+### [ ] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
+**Why:** Found by the review of P2-196. Debug Examples starts the runner with no argument (`src/text/debugConfiguration.ts`),
+so its report goes to the error output, which P2-196 did not change. [executed 2026-12-02, python3 3.10.20, macOS, a throwaway run] A plain
+interpreter wrote the same lines there, the surrogate by its code, by Python's own handler for `sys.stderr`. Under debugpy the stream is the
+debugger's [read, not run]: with the redirection of the output on, the reviewer read `sys.stderr` to be a wrapper of pydevd's — whether it
+encodes strictly is not known, and if it does, a FAIL line holding a lone surrogate ends the run under the debugger alone, as it did in the
+report's file before P2-196. What the plain interpreter does is held by no spec: the throwaway run is gone.
+**Done when:** a run under the Python extension's debugger of a solution that fails an example holding a lone surrogate shows its FAIL
+line in the Debug Console and the example after it run — or shows the run ending, and it no longer does —; and a spec in
+`src/test/unit/text/pythonReads.test.ts` runs the runner with no argument and reads from the error output the lines the specs of P2-196
+read from the file.
+
+### [ ] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
+**Why:** Found while P2-193 was built. `list_node_values` and `tree_node_values` in the runner's script (`src/text/runnerScript.ts`) raise
+`ValueError("the linked list returned has a cycle")` and `… the tree returned has a cycle …` for a node reached twice, written for a return; since
+P2-182 the same helpers read the argument a method that returns nothing changes. [executed 2026-12-02, python3 3.10.20, macOS, VS Code 1.148.0; a
+throwaway case of the suite's Flatten spec, since removed] On Flatten Binary Tree to Linked List
+(`live-examples-flatten-binary-tree-to-linked-list.json`), a solution that links the chain in pre-order on `right` and leaves the `left` pointers as
+they were ends `FAIL example 1: raised ValueError: the tree returned has a cycle`, `PASS example 2`, `PASS example 3`, `2/3 examples passed`.
+The example is a FAIL, as it should be — that LeetCode's judge reads such a tree with a node twice is remembered, not run —; the message names a
+return the method does not make. Not run: a list of the kind, by `list_node_values`. README names neither message.
+**Done when:** a helper's message says what is read back without `returned` — `the linked list has a cycle`, `the tree has a cycle` —; both lines
+pinned by `src/test/unit/text/runnerScript.test.ts` with them; a spec with a real `python3` reads the FAIL line of a tree left so, on the capture of
+P2-193; `npm run check` and `npm run test:ext` exit 0.
 
 ---
 

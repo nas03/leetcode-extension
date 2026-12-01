@@ -471,7 +471,7 @@ describe('runnerScript', () => {
   it('writes the report to the file the first argument names, else to the error output, in a thread with a large stack and a high recursion limit', () => {
     expect(block(twoSumScript, 'def main():', '    main()')).toBe([
       'def main():',
-      '    stream = open(sys.argv[1], "w", encoding="utf-8") if len(sys.argv) > 1 else sys.stderr',
+      '    stream = open(sys.argv[1], "w", encoding="utf-8", errors="backslashreplace") if len(sys.argv) > 1 else sys.stderr',
       '',
       '    def report(line):',
       '        stream.write(line + "\\n")',

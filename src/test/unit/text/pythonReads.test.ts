@@ -53,6 +53,9 @@ const deleted = String.fromCharCode(0x7f);
 const face = String.fromCodePoint(0x1F600);
 const accented = 'caf' + String.fromCharCode(0xe9);
 
+/** How the report writes a character its file cannot hold (BACKLOG P2-196): by its code — a backslash, `u` and four digits of hex —, the text `pythonLiteral` writes for a lone surrogate in the script. The backslash is made, not typed (CLAUDE.md, Gotchas). */
+const byCode = (point: number): string => `${String.fromCharCode(0x5c)}u${point.toString(16).padStart(4, '0')}`;
+
 /** A text as Python reads it: its kind, the literal it is written for, the text `pythonLiteral` writes, and what Python reads it as. */
 type Row = readonly [string, Literal, string, unknown];
 
@@ -93,16 +96,20 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
   /** The texts of the examples: each of the characters in question, and one outside ASCII. */
   const values = [lineSeparator, loneSurrogate, deleted, face, accented];
 
+  /** The solutions the runner is given, each with one method of an argument `text`: one that returns its argument and prints the code points of its characters, and one that raises a `ValueError` with it — whose message is the argument as it is, where a `KeyError`'s is the `repr` of its, which escapes a lone surrogate already. */
+  const RETURNING = 'class Solution:\n    def identity(self, text):\n        print([ord(char) for char in text])\n        return text\n';
+  const RAISING = 'class Solution:\n    def identity(self, text):\n        raise ValueError(text)\n';
+
   /**
-   * The runner's script, started as the command starts it (src/runExamples.ts), on a solution that returns its argument and prints the code points of its characters: one
-   * example per text of `texts`, whose expected output is what `expected` gives. How Python ended, and what it wrote to the report and to its output.
+   * The runner's script, started as the command starts it (src/runExamples.ts), on the solution `code` gives (`RETURNING` by default): one example per text of `texts`, whose expected
+   * output is what `expected` gives. How Python ended, and what it wrote to the report and to its output.
    */
-  function runRunner(texts: readonly string[], expected: (value: string) => string): { status: number | null; stderr: string; stdout: string; reported: string } {
+  function runRunner(texts: readonly string[], expected: (value: string) => string, code: string = RETURNING): { status: number | null; stderr: string; stdout: string; reported: string } {
     const folder = mkdtempSync(join(tmpdir(), 'leetcode-python-reads-'));
     try {
       const solution = join(folder, 'solution.py');
       const report = join(folder, 'report.txt');
-      writeFileSync(solution, 'class Solution:\n    def identity(self, text):\n        print([ord(char) for char in text])\n        return text\n');
+      writeFileSync(solution, code);
       const cases: RunnableCases = {
         kind: 'cases', method: 'identity', returns: 'value',
         examples: texts.map(value => ({ arguments: [{ name: 'text', expression: pythonLiteral(string(value)) }], expected: pythonLiteral(string(expected(value))) })),
@@ -124,7 +131,7 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
   });
 
   // What a PASS alone does not say: an argument and an output misread alike would pass too. Another output fails every example, and the line names what came back and what
-  // was expected, each as the extension wrote it. A lone surrogate is left out here: its FAIL line cannot be written (BACKLOG P2-196)
+  // was expected, each as the extension wrote it. A lone surrogate is left out here: by its code its FAIL line is written, in the two specs after this one (BACKLOG P2-196)
   it('compares what comes back with the output: another output fails every example, and the line names both', () => {
     const encodable = values.filter(value => value !== loneSurrogate);
     const run = runRunner(encodable, value => value + 'x');
@@ -132,6 +139,30 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
     expect(run.reported.split('\n')).toEqual([
       ...encodable.map((value, at) => `FAIL example ${at + 1}: got "${value}", expected "${value}x"`), `0/${encodable.length} examples passed`, '',
     ]);
+  });
+
+  // BACKLOG P2-196. The report's file is UTF-8, which cannot hold a lone surrogate. With the file opened strictly — as it was — the FAIL line of the example holding one was built,
+  // for `as_text` keeps the character as it is, and raised in `report`, outside the try of the example: the thread of the run ended there with a traceback on the error output, the
+  // examples after it did not run and Python ended with exit code 1. The file is opened with `errors="backslashreplace"`: a character it cannot hold is written by its code. The
+  // examples are those of the record: the line separator, the lone surrogate and the delete character
+  it('writes the FAIL line of an example holding a lone surrogate by its code, and the examples after it run (P2-196)', () => {
+    const texts = [lineSeparator, loneSurrogate, deleted];
+    const run = runRunner(texts, value => value + 'x');
+    expect([run.status, run.stderr], run.stdout).toEqual([1, '']);
+    expect(run.reported.split('\n')).toEqual([
+      `FAIL example 1: got "${lineSeparator}", expected "${lineSeparator}x"`,
+      `FAIL example 2: got "${byCode(0xd800)}", expected "${byCode(0xd800)}x"`,
+      `FAIL example 3: got "${deleted}", expected "${deleted}x"`,
+      `0/${texts.length} examples passed`, '',
+    ]);
+  });
+
+  // The handler is the stream's, not `as_text`'s alone: of the two ways the Done when names the stream's was taken, and this is what tells them apart — the last line of a traceback
+  // holds the character too, and by its code it is written. With the escape in `as_text` alone this line ended the run
+  it('writes by its code a lone surrogate in the last line of the traceback of a method that raises too, and the example after it runs (P2-196)', () => {
+    const run = runRunner([loneSurrogate, 'a'], value => value, RAISING);
+    expect([run.status, run.stderr], run.stdout).toEqual([1, '']);
+    expect(run.reported.split('\n')).toEqual([`FAIL example 1: raised ValueError: ${byCode(0xd800)}`, 'FAIL example 2: raised ValueError: a', '0/2 examples passed', '']);
   });
 });
 

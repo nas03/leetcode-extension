@@ -10,14 +10,18 @@ import { graphqlResponse, noWait, questionListFixture, twoSumQuestion } from './
 //     live-examples-meeting-rooms.json (2026-11-30, HTTP 200): answers to this very query — `exampleTestcases` one string, an argument per line;
 //     `metaData` a string, CRLF in two of them; all three fields null for the Premium-only Meeting Rooms
 //   live-examples-rotate-array.json, live-examples-merge-sorted-array.json (2026-12-01, HTTP 200): the same query for two problems whose method returns nothing (BACKLOG P2-182)
+//   live-examples-reorder-list.json, live-examples-flatten-binary-tree-to-linked-list.json (2026-12-01, HTTP 200): the same query for two such problems, over a
+//     linked list and over a tree (BACKLOG P2-193)
 //   r10-daily.json (2026-11-28, HTTP 400): LeetCode's refusal of a query that asked for a field it does not serve on that query. Read here
 //     as what a refusal of the examples' two fields would come back as
 import addTwoNumbersResponse from './responses/live-examples-add-two-numbers.json';
 import dailyRefusedResponse from './responses/r10-daily.json';
+import flattenResponse from './responses/live-examples-flatten-binary-tree-to-linked-list.json';
 import lruCacheResponse from './responses/live-examples-lru-cache.json';
 import maxPathSumResponse from './responses/live-examples-binary-tree-maximum-path-sum.json';
 import meetingRoomsResponse from './responses/live-examples-meeting-rooms.json';
 import mergeSortedArrayResponse from './responses/live-examples-merge-sorted-array.json';
+import reorderListResponse from './responses/live-examples-reorder-list.json';
 import rotateArrayResponse from './responses/live-examples-rotate-array.json';
 import twoSumResponse from './responses/live-examples-two-sum.json';
 
@@ -158,6 +162,9 @@ describe('fetchExamples', () => {
     // A method that returns nothing, as captured (P2-182): its argument is what is compared
     ['rotate-array', rotateArrayResponse, 2],
     ['merge-sorted-array', mergeSortedArrayResponse, 3],
+    // The same, over a linked list and over a tree (P2-193)
+    ['reorder-list', reorderListResponse, 2],
+    ['flatten-binary-tree-to-linked-list', flattenResponse, 3],
   ])('hands `exampleCases` the captured %s in the shape it reads', async (slug, body, count) => {
     const resolved = await new LeetCodeCrawler({ transport: leetCode([], body) }).fetchExamples(slug);
 
@@ -170,6 +177,8 @@ describe('fetchExamples', () => {
   it.each([
     ['rotate-array', rotateArrayResponse, 'rotate', 'nums'],
     ['merge-sorted-array', mergeSortedArrayResponse, 'merge', 'nums1'],
+    ['reorder-list', reorderListResponse, 'reorderList', 'head'],
+    ['flatten-binary-tree-to-linked-list', flattenResponse, 'flatten', 'root'],
   ])('hands `exampleCases` the captured %s, whose method returns nothing: the argument it changes, by name', async (slug, body, method, changed) => {
     const cases = exampleCases(await new LeetCodeCrawler({ transport: leetCode([], body) }).fetchExamples(slug));
 
