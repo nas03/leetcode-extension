@@ -214,9 +214,11 @@ a page that is not answered ends with that message, not with `LeetCode did not a
 `LeetCode: Open Problem in Browser` opens a problem's page on LeetCode in your browser, and `LeetCode: Copy Problem Link`
 puts the page's address on the clipboard and says which address it copied. Neither asks LeetCode. The address is the
 `URL:` line of the docstring at the top of the active file — the docstring `LeetCode: Fetch Problem`, `LeetCode: Fetch
-Daily Problem` and `LeetCode: New Problem File` write (see the demo below); a docstring that stands under imports is not
-read. When the active file gives none — `leetcode.showHeader` is off, another file is active, no file is open —, the
-address is that of the problem the extension fetched last since VS Code loaded it. With neither, the command says so
+Daily Problem` and `LeetCode: New Problem File` write in Python (see the demo below); a docstring that stands under imports
+is not read. When the active file gives none — `leetcode.showHeader` is off, the file was written in another language's
+comments (a Java file, say: only a Python docstring is read so far), another file is active, no file is open —, the
+address is that of the problem the extension fetched last since VS Code loaded it: the file's own problem only when it was
+the last one fetched, otherwise another one's. With neither, the command says so
 (see "Troubleshooting"). Their shortcuts: `Option+Cmd+J Cmd+O` / `Ctrl+Alt+J Ctrl+O` opens, `Option+Cmd+J Cmd+C` /
 `Ctrl+Alt+J Ctrl+C` copies.
 

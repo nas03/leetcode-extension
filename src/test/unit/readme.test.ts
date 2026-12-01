@@ -8,7 +8,7 @@ import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { parseSearchQuery } from '../../search/query';
 import { LANGUAGES, problemLanguage } from '../../text/languages';
-import { formatProblemContent, uncommentClassDefinitions } from '../../text/python';
+import { docstringUrl, formatProblemContent, uncommentClassDefinitions } from '../../text/python';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none, and to register the command. Neither runs
@@ -881,6 +881,25 @@ describe('README.md', () => {
 
     expect(inserted, 'the description in a block comment, above the Java starter').toMatch(/^\/\*\nTwo Sum\n[\s\S]*\n\*\/\n\nclass Solution \{\n/);
     expect(fencedBlock('java', 0)).toBe(inserted);
+  });
+
+  // BACKLOG P2-77. The link commands read the `URL:` line of a Python docstring alone (`docstringUrl`), and since P1-1d a problem is written
+  // in another language's comments too: such a file gives no address, and the commands fall back on the problem fetched last — another
+  // problem, when another was fetched since. The section "Problem Link" names that case and what the fallback gives. When P2-67 has the
+  // reader find the line in every comment syntax, the first expectation fails, and the section is to say so
+  it('says in "Problem Link" that a file written in another language gives no address, and what the fallback then gives (BACKLOG P2-77)', async () => {
+    const crawler = new LeetCodeCrawler({ transport: async () => ({ data: { question: twoSumQuestion } }) });
+    const python = formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum'));
+    const java = formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum', 'java'));
+    expect(docstringUrl(python), 'the address of the Python file').toBe('https://leetcode.com/problems/two-sum/');
+    expect(docstringUrl(java), 'the address of the Java file, with the same header').toBeUndefined();
+
+    // Read as one line, wherever the paragraph is wrapped
+    const section = readme.slice(readme.indexOf('### Problem Link'), readme.indexOf('### Show Hints')).replace(/\n/g, ' ');
+    expect(section.length).toBeGreaterThan(0);
+    const cases = /When the active file gives none — (.*?) —, the address is/.exec(section)?.[1] ?? '';
+    expect(cases, 'the cases where the active file gives no address').toContain("the file was written in another language's comments");
+    expect(section).toContain("the file's own problem only when it was the last one fetched, otherwise another one's");
   });
 
   it('shows the uncommented TreeNode definition as the extension writes it', () => {

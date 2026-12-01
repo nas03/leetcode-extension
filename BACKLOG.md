@@ -4899,13 +4899,26 @@ offers: the language of the file by default, Python3 otherwise, or the one `leet
 Code" name the setting. `readme.test.ts` holds both texts to `LANGUAGES.length` and to what `problemLanguage` does at the default, and the two
 rows to the setting. The diagram's "(Python3 by default)" is INFRA-44's, left as it is (2026-12-01)
 
-### [ ] P2-77 · README's "Problem Link" section: a file written in another language is not among the cases where no address is read `S`
+### [x] P2-77 · README's "Problem Link" section: a file written in another language is not among the cases where no address is read `S`
 **Why:** Filed by P1-1e (its review). Since P1-1d `Fetch LeetCode Problem`, and since P1-1e `LeetCode: Fetch Daily Problem`, write a problem in
 the comments of another language, where there is no docstring. `docstringUrl` reads a Python docstring alone (P2-67), so the two link commands fall
 back on the last problem fetched. README's section says the address is the `URL:` line of the docstring the commands write, and lists the cases
 where none is found without this one: the user is not told that such a file gives the link of another problem.
 **Done when:** the section says that a file written in another language gives no address to read — until P2-67 — among the cases of the fallback,
 and what the fallback then gives. Best built with P2-67, whose fix changes the sentence again.
+**Done:** this commit — the section's cases of the fallback name a file written in another language's comments ("only a Python docstring is read
+so far"), and say what the fallback then gives: the file's own problem only when it was the last one fetched, otherwise another one's.
+`readme.test.ts` holds both sentences, and pins that `docstringUrl` finds the Python Two Sum's address and none in the Java one, so P2-67's fix
+turns the spec red until the section changes with it. Show Hints' section has the same gap: P2-290 (2026-12-01)
+
+### [ ] P2-290 · README's "Show Hints": a file written in another language is not among the cases where no problem is read `S`
+**Why:** Filed by P2-77. `LeetCode: Show Hints` finds its problem as the link commands do — `problemSlug` of `docstringUrl`, which reads a Python
+docstring alone (P2-67) — so in a file written in another language's comments it falls back on the problem fetched last, the hints of another
+problem when another was fetched since. P2-77 wrote that case into "Problem Link"; the section "Show Hints" lists its cases (`leetcode.showHeader`
+off, another file active, no file open) without it.
+**Done when:** the section says, as "Problem Link" does, that such a file names no problem — until P2-67 — and which problem's hints the
+fallback then shows, held by a spec as P2-77's is; and the Troubleshooting rows `No problem link found` and `No problem found to show
+hints for` name such a file among their causes (the review of P2-77). Best built with P2-67.
 
 ---
 
