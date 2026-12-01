@@ -4811,6 +4811,7 @@ answer under `src/test/unit/responses/` or `handoff/` has any of the three.
 `src/test/unit/text/html.test.ts` states it.
 
 ### [ ] P2-252 · A numeric reference without its semicolon: a browser decodes it, `htmlToText` leaves it `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** follow a browser — a numeric reference without its semicolon (`&#39`, `&#x27`) is decoded as a browser decodes it, as group (4) of P2-16 does for the legacy names; specs state it.
 **Why:** The review of P2-16. A browser decodes `&#39` and `&#x27` without their semicolon (to `'`); P2-16's decision names only the
 legacy names, and `src/test/unit/text/html.test.ts` pins the reference as written (row "a numeric reference without its semicolon").
 No captured answer under `src/test/unit/responses/` has one.
@@ -7090,6 +7091,7 @@ the three last red. Review (loop-reviewer): APPROVE, no must-fix; should-fix tak
 written here, CLAUDE.md's Gotcha says which descriptor was read. Follow-up: P2-270 (2026-12-01)
 
 ### [ ] P2-271 · An empty problem file open with unsaved edits is filled under them `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** an empty problem file that is open in VS Code with unsaved edits is not filled: it is shown and reported as an existing file, nothing written to disk. The race between the check and the write stays as it is (the fill only appends); the message is not changed for it. A suite spec states the first.
 **Why:** Review of P2-33. `LeetCode: New Problem File` fills an empty file on disk (`fillEmptyFile`, `src/problemFileDisk.ts`); when that
 file is open in VS Code with unsaved edits, the disk changes under a dirty buffer: the editor shows the buffer, and a save meets VS Code's
 "file is newer" conflict, where the problem text can be overwritten. And in the narrow window between `fillEmptyFile`'s look and its
@@ -7114,6 +7116,7 @@ Mutants, each red once and reverted: `deps.showInformationMessage ??` dropped in
 spacing) and the default's name. Follow-up: P2-272 (2026-12-01)
 
 ### [ ] P2-272 · No spec holds each message default to a spec of the suite that runs it `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** hold each message default to a case: a unit spec reads every `deps.… ??` default of a message function in the sources and fails when `src/test/suite/defaultMessages.test.ts` names no case for its module and function.
 **Why:** Review of P2-270. The unit spec proves that every message of `vscode.window` is shown through a `deps.… ??` default; that the
 suite's `src/test/suite/defaultMessages.test.ts` runs each of those defaults is held by hand alone — a new default without a case there
 stays green. And other UI calls of `vscode.window` (`createQuickPick`, `showTextDocument`) are called outside any default by design.
