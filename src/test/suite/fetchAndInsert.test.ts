@@ -139,6 +139,41 @@ function type(text: string): Thenable<unknown> {
     return vscode.commands.executeCommand('type', { text });
 }
 
+/**
+ * The column of the group that shows `document` as the modified side of a diff editor — the side with the changes —; `undefined` when
+ * no diff editor has the document as that side. A diff's tab is a `TabInputTextDiff`, not the `TabInputText` of a text editor's tab
+ * (BACKLOG P2-186). Which tab is in front is not read here: `diffInFront`.
+ */
+function diffGroupColumn(document: vscode.TextDocument): vscode.ViewColumn | undefined {
+    const uri = document.uri.toString();
+    const group = vscode.window.tabGroups.all.find((candidate) => candidate.tabs.some((tab) =>
+        tab.input instanceof vscode.TabInputTextDiff && tab.input.modified.toString() === uri));
+    return group?.viewColumn;
+}
+
+/**
+ * Whether `original` and `modified` are shown as the two sides of a diff editor, and as nothing else: the diff is in front of its
+ * group. The sides are among VS Code's visible editors, each with `viewColumn` `undefined` [executed 2026-12-01, VS Code 1.74.0 and
+ * 1.148.0], so whether a diff is in front is read from them and not from the tab model: on 1.74.0, right after a file's own tab was
+ * shown over the diff, `tab.isActive` still named the diff, where the visible editors were that tab's editor alone.
+ */
+function diffInFront(original: vscode.TextDocument, modified: vscode.TextDocument): boolean {
+    const sides = vscode.window.visibleTextEditors.filter((visible) => visible.document === original || visible.document === modified);
+    return sides.length === 2 && sides.every((side) => side.viewColumn === undefined);
+}
+
+function pause(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Resolves once `ready()` holds. Fails the test when it still does not 2 s later. */
+async function until(ready: () => boolean, what: string): Promise<void> {
+    for (let i = 0; i < 400 && !ready(); i++) {
+        await pause(5);
+    }
+    assert.ok(ready(), `${what}: not within 2 s`);
+}
+
 suite('fetchAndInsert', () => {
     // No dirty untitled editor is left open for later tests.
     teardown(async () => {
@@ -242,9 +277,9 @@ suite('fetchAndInsert', () => {
     });
 
     // BACKLOG P2-41 (decided by a human, 2026-11-30). Up to it this spec said the opposite: the file switched away from took nothing,
-    // and that was reported. Changed on purpose, under that decision. Since P2-180 (a human's decision of the same day) the file shown again
-    // takes the problem without taking the focus: up to it this spec also asserted that `activeTextEditor` was that file, which then held
-    // the focus. In front of its group is what is asserted now
+    // and that was reported. Changed on purpose, under that decision. Since P2-180 (a human's decision of the same day) this spec asserts
+    // no more of the focus than that the file is in front of its group: up to it it also asserted that `activeTextEditor` was that file,
+    // which then held the focus. Where keys go afterwards is the two specs of P2-180 and P2-185 further down to state
     test('an editor switched away from while LeetCode answered is shown again in front of its group and takes the problem; the file shown in its place does not', async () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
@@ -293,7 +328,7 @@ suite('fetchAndInsert', () => {
     // BACKLOG P2-180 (decided by a human, 2026-11-30): never take the focus. Up to it the file shown again took it, so keys typed meanwhile
     // in another group — or in the terminal, a QuickPick — went into it. Where keys go is read from where VS Code's `type` command writes
     // them: into the editor that has the focus. That needs a window keys reach; in one they do not the spec skips itself rather than pass
-    // without looking
+    // without looking. P2-185 (2026-12-01) excepts one case, the focus in a file of the group shown into: the spec after the next one
     test('shown again while the focus is in another group: the focus stays there, and keys keep going into the file that has it', function (this: Mocha.Context) {
         return (async () => {
             const { document, editor } = await openDocument();
@@ -333,14 +368,18 @@ suite('fetchAndInsert', () => {
         })();
     });
 
-    // The same with the other file in front of the file's own group: the file shown again is in front there and is not focused, and the
-    // file that had the focus is no longer in front — so a key typed afterwards goes into no file of this test [executed 2026-12-01,
-    // VS Code 1.74.0 and 1.148.0]. That is VS Code's consequence of not focusing the file shown over the focused one, pinned here as the
-    // proof that the focus was not taken — behaviour nobody chose (BACKLOG P2-185). Skips itself where keys do not reach the window, as
-    // the spec above does
-    test('shown again while another file is in front of its own group: a key typed afterwards goes into neither file', function (this: Mocha.Context) {
+    // BACKLOG P2-185 (decided by a human, 2026-12-01): shown again over the file of its own group that has the focus, the file shown again
+    // takes the focus — a key typed afterwards goes into the file with the problem, as before P2-180. Up to P2-180 it always took it; under
+    // P2-180 it took it never, and this spec said the opposite: the file that had the focus was shown over, and no editor had the focus
+    // afterwards [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. The two cases — the focus in a file of this group, the focus in a file
+    // of another group (the spec above) — the seam tells apart by VS Code's active editor: a file of this group here, which does not say
+    // whether it has the focus [executed 2026-12-01, both versions: named as well with the focus in the terminal or in a QuickPick, so
+    // there the focus is taken too — BACKLOG P2-190]. Where keys go is read from where VS Code's `type` command writes them, as in the
+    // spec above, and the spec skips itself where keys do not reach the window
+    test('shown again over the focused file of its own group: the file shown again takes the focus, and a key typed afterwards goes into it', function (this: Mocha.Context) {
         return (async () => {
             const { document, editor } = await openDocument();
+            const column = editor.viewColumn;
             const shown = nothingShown();
             const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
             let keysArrive = false;
@@ -358,14 +397,17 @@ suite('fetchAndInsert', () => {
             }
             await type('*');
 
-            // The problem is in, and the key typed after it is in neither file: the file shown again did not take the focus
-            assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+            // The key typed after the problem is in the file shown again, which took the focus — alone: with it taken off, the file is as
+            // an insert leaves it —, and the file that had the focus got nothing more
+            const withKey = document.getText();
+            assert.ok(withKey.includes('*'), 'the key typed after the problem went into the file shown again');
+            assert.strictEqual(withKey.replace('*', ''), [...problemLines, 'x = 1', ''].join('\n'));
             assert.strictEqual(other.getText(), '#other\n');
-            // The control: keys still reach this window. Shown again, the other file has the focus, and the next key goes into it — so the
-            // one before went into no file for the lack of a focused editor, not of the window's focus
-            await vscode.window.showTextDocument(other);
-            await type('+');
-            assert.notStrictEqual(other.getText(), '#other\n', 'a key typed into the file in front arrives');
+            // In front of its own group, over the file that had the focus
+            assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
         })();
     });
 
@@ -396,6 +438,98 @@ suite('fetchAndInsert', () => {
         // The focus stays where it was put meanwhile
         assert.strictEqual(vscode.window.activeTextEditor?.document, other);
         assert.deepStrictEqual(shown.errors, []);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+    });
+
+    // BACKLOG P2-186 (decided by a human, 2026-12-01): the modified side of a diff editor counts as the file being shown. With a diff
+    // editor open, both its sides are among VS Code's visible editors, each with `viewColumn` `undefined`, the modified one is the active
+    // editor, and the tab is a diff's, not a text editor's [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. So, since P2-180's branch of
+    // another group, the problem goes into that side — the file's own document, which is what the command was run for — and never into
+    // the diff's other side, another document. Up to P2-180 `hasTab` alone called such a file closed, and that was reported; no run had
+    // put a problem into a side. The diff is opened by VS Code's own command `vscode.diff`, in the group that is active: here a second
+    // one, opened meanwhile
+    test('shown as the modified side of a diff editor in another group meanwhile: the file takes the problem there, the diff\'s other side does not, and neither group changes what it shows', async () => {
+        const { document, editor } = await openDocument();
+        const column = editor.viewColumn;
+        const shown = nothingShown();
+        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+        const spare = await vscode.workspace.openTextDocument({ language: 'python', content: 'spare\n' });
+        const original = await vscode.workspace.openTextDocument({ language: 'python', content: 'original\n' });
+        let secondColumn: vscode.ViewColumn | undefined;
+
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+            // Another file in front of the file's group, and a second group, where the diff opens: the file as the side with the changes
+            await vscode.window.showTextDocument(other);
+            secondColumn = (await vscode.window.showTextDocument(spare, vscode.ViewColumn.Beside)).viewColumn;
+            await vscode.commands.executeCommand('vscode.diff', original.uri, document.uri, 'the file');
+            // The command's answer does not promise that VS Code's report of the window has reached the extension host: the diff is waited for
+            await until(() => diffInFront(original, document), 'the diff is in front');
+            // The premises: the editor read is hidden; the file is shown once, as the diff's modified side — in a second group, in
+            // front there, the active editor — and as no text editor of its own
+            assert.ok(!vscode.window.visibleTextEditors.includes(editor), 'the editor read is hidden');
+            assert.notStrictEqual(secondColumn, column, 'the diff is in a second group');
+            const sides = vscode.window.visibleTextEditors.filter((visible) => visible.document === document);
+            assert.deepStrictEqual(sides.map((side) => side.viewColumn), [undefined], 'the file is shown as a side of the diff alone');
+            assert.strictEqual(diffGroupColumn(document), secondColumn, 'the diff is in the second group');
+            assert.strictEqual(vscode.window.activeTextEditor?.document, document, 'the diff\'s modified side is the active editor');
+        }));
+
+        // Read first, so that a premise that failed inside the fetch is red as itself: the seam reports its message as `Error: …`
+        assert.deepStrictEqual(shown.errors, []);
+        assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+        // The diff's other side is another document, and got nothing
+        assert.strictEqual(original.getText(), 'original\n');
+        assert.strictEqual(other.getText(), 'other\n');
+        // The group the command ran in still shows the other file: nothing was brought to the front of it. The diff is still in front
+        // of the second group — the file as its side, and as no text editor of its own —, and the active editor is still the diff's
+        // side: all the API says of where the focus is (BACKLOG P2-180)
+        assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === other && visible.viewColumn === column), 'the first group shows the other file');
+        assert.strictEqual(diffGroupColumn(document), secondColumn, 'the diff is still in the second group');
+        assert.ok(diffInFront(original, document), 'the diff is still in front of the second group');
+        assert.deepStrictEqual(
+            vscode.window.visibleTextEditors.filter((visible) => visible.document === document).map((side) => side.viewColumn),
+            [undefined],
+            'the file is shown as the diff\'s side alone');
+        assert.strictEqual(vscode.window.activeTextEditor?.document, document);
+        assert.strictEqual(vscode.window.activeTextEditor?.viewColumn, undefined);
+        assert.deepStrictEqual(shown.fetched, [selection]);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+    });
+
+    // The same with the diff over the file's own group, where `vscode.diff` opens one when that group is the active one: the branch is
+    // the same, the group not being asked [executed 2026-12-01, both versions]. The decision names another group; its reason — the edit
+    // lands in the file's document, which is what the command was run for — holds here too (BACKLOG P2-198 lays it before a human). With
+    // a side made not to count, the file's own tab is shown over the diff [executed 2026-12-01, both versions, the seam changed by
+    // hand] — by the seam's rule without taking the focus, as a side's `viewColumn` is `undefined` and the active editor does not read as
+    // a file of that group (read, not run)
+    test('shown as the modified side of a diff editor over the file\'s own group meanwhile: the file takes the problem there, and the diff\'s other side does not', async () => {
+        const { document, editor } = await openDocument();
+        const column = editor.viewColumn;
+        const shown = nothingShown();
+        const original = await vscode.workspace.openTextDocument({ language: 'python', content: 'original\n' });
+
+        await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+            // A diff in front of the file's group, over the file's own tab: the file as the side with the changes
+            await vscode.commands.executeCommand('vscode.diff', original.uri, document.uri, 'the file');
+            // As in the spec above: the diff is waited for
+            await until(() => diffInFront(original, document), 'the diff is in front');
+            // The premises: the editor read is hidden; the diff is in front of the group, the file as its modified side
+            assert.ok(!vscode.window.visibleTextEditors.includes(editor), 'the editor read is hidden');
+            assert.strictEqual(diffGroupColumn(document), column, 'the diff is in the group the command ran in');
+            assert.strictEqual(vscode.window.activeTextEditor?.document, document, 'the file is the diff\'s modified side');
+        }));
+
+        // Read first, as in the spec above
+        assert.deepStrictEqual(shown.errors, []);
+        assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+        assert.strictEqual(original.getText(), 'original\n');
+        // The diff is still in front of the group, the file as its side alone: the file's own tab, behind it, was not brought to the
+        // front
+        assert.ok(diffInFront(original, document), 'the diff is still in front');
+        assert.deepStrictEqual(
+            vscode.window.visibleTextEditors.filter((visible) => visible.document === document).map((side) => side.viewColumn),
+            [undefined],
+            'the file is shown as the diff\'s side alone');
         assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
     });
 

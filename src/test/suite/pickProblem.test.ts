@@ -875,7 +875,8 @@ suite('LeetCode: Fetch Problem', () => {
 
         assert.strictEqual(first.getText(), formatProblemContent(pascalsTriangleProblem) + 'first\n');
         assert.strictEqual(second.getText(), 'second\n');
-        // In front of its group again, with the focus or without it: the file shown again takes none (BACKLOG P2-180)
+        // In front of its group again, over the file shown in its place. Where the focus goes then — into the file shown again, when the
+        // file shown in its place had it (P2-185) — is `fetchAndInsert.test.ts`'s to state (BACKLOG P2-180, P2-185)
         assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === first));
         assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === second));
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);

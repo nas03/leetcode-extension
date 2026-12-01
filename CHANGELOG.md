@@ -387,9 +387,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - When you switch to another file while LeetCode answers `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`, the file you
   ran the command in is shown again and takes the problem, instead of `Could not insert the problem`. Only a file closed meanwhile
   is reported.
-- A file shown again that way does not take the focus: what you type in a file of another group, the terminal or a QuickPick keeps
-  going there. With the file you switched to in the same group, it is shown over and no editor has the focus afterwards. And when
-  the file is shown in another group meanwhile, the problem goes in there, and no group changes what it shows.
+- A file shown again that way takes the focus only when it is shown over the file you switched to in its own group and that
+  file had the focus: what you type next goes into the problem's file. With the focus in a file of another group it is not
+  taken: what you type there keeps going there. (A focus moved on from that file to the terminal or a QuickPick meanwhile is not
+  told apart: the file shown again takes it there too.) And when the file is shown in another group meanwhile, the problem
+  goes in there, and no group changes what it shows.
+- The modified side of a diff editor counts as the file being shown: shown there meanwhile — in another group, or over the file's
+  own group —, the file takes the problem there, and the diff's other side is left alone.
 - Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
   request … and returned no data` (an HTTP error with a JSON body but no GraphQL errors) and `LeetCode did not return data, but
   an error page or an empty body` now end with `Try again later.`
