@@ -41,10 +41,11 @@ export interface FetchAndInsertDeps<TProblem = ProblemSelection> {
   /** Default: `vscode.window.showInformationMessage`. */
   showInformationMessage?(message: string): unknown;
   /**
-   * Runs between the seam's read of the document and its edit — the place is chosen, nothing is written yet. The seam awaits nothing of
-   * it: what it returns is dropped, and the edit follows in the same turn of the extension host. For the suite alone (BACKLOG P2-181): an
-   * edit of the document started here at once goes out before the seam's, and the seam's is then refused — it resolves `false` and inserts
-   * nothing [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. No command gives it.
+   * Runs between the seam's read of the document and its edit — the place is chosen, nothing is written yet —, before each of the seam's
+   * two attempts (BACKLOG P2-188). The seam awaits nothing of it: what it returns is dropped, and the edit follows in the same turn of
+   * the extension host. For the suite alone (BACKLOG P2-181): an edit of the document started here at once goes out before the seam's,
+   * and the seam's is then refused — it resolves `false` and inserts nothing, and the seam reads the document again for its second
+   * attempt [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. No command gives it.
    */
   beforeEdit?(): void;
 }
@@ -67,8 +68,9 @@ export function insertPositionSetting(): unknown {
 export const noEditorMessage = 'No active editor found. Please open a file first.';
 
 /**
- * Shown when the editor did not take the problem, although LeetCode gave it — its document was closed meanwhile, or changed as
- * the edit was made. It names the editor as the commands read it: the file that was active when the command ran.
+ * Shown when the editor did not take the problem, although LeetCode gave it — its document was closed meanwhile, or changed before
+ * each of the seam's two edits (BACKLOG P2-188: a first refusal is tried once more). It names the editor as the commands read it: the
+ * file that was active when the command ran.
  */
 const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
 
@@ -132,8 +134,9 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * editor that shows its document: the one in another group when the document is shown there — as the modified side of a diff editor too, in
  * that group or in the file's own (P2-186) —, else the one that shows it again in its
  * own group, in front: with the focus when VS Code's active editor is a file of that group, otherwise without taking it (`editorShowing`;
- * BACKLOG P2-41, P2-180, P2-185). A failed fetch is reported as an error message,
- * and so is a document closed meanwhile and an edit the editor does not take; nothing is inserted then.
+ * BACKLOG P2-41, P2-180, P2-185). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
+ * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188). A failed fetch is reported as an error message,
+ * and so is a document closed meanwhile and an edit refused twice; nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -165,51 +168,61 @@ export async function fetchAndInsert<TProblem>(
       // success message would say otherwise. (`Thenable` has no `catch`.)
       const text = formatProblemContent(fetched);
 
-      // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41): with the focus
-      // when VS Code's active editor is a file of its own group — from the terminal and a QuickPick too, then (P2-190) —, else without
-      // taking it (P2-180, P2-185)
-      const target = await editorShowing(editor);
-      if (target === undefined) {
-        showErrorMessage(editRejectedMessage);
-        return;
-      }
-
-      // The setting and the place are read here, once LeetCode has answered and not when the command ran: the text goes by the
-      // cursor the user sees then, wherever it was moved to meanwhile, and by the document as it is then. The editor itself was read
-      // before (P0-9c)
-      const { document, selection } = target;
-      const lines = documentLines(document.getText());
-      const place = insertion(
-          insertPosition((deps.insertPositionSetting ?? insertPositionSetting)()),
-          lines,
-          selection.active,
-          // The comments the extension wrote for this problem at the start of the document, when it holds them: where the text would
-          // go there, they are replaced and the starter is not written again (P1-4b)
-          problemComments(fetched, lines));
-      // The edit that replaces them, built before the edit is made as the text was: the new comments, from the block's first line to its last
-      const replacement = place.replacesThrough === undefined ? undefined : {
-          range: new vscode.Range(place.line, place.character, place.replacesThrough, lines[place.replacesThrough].length),
-          text: formatProblemComments(fetched),
-      };
-
-      // The suite's step between the read and the edit (P2-181). Nothing awaits from here to the edit, which follows in the same turn
-      deps.beforeEdit?.();
-
-      const inserted = await target.edit((editBuilder) => {
-        if (replacement === undefined) {
-            editBuilder.insert(new vscode.Position(place.line, place.character), (place.lineBreakBefore ? '\n' : '') + text);
-        } else {
-            editBuilder.replace(replacement.range, replacement.text);
+      // Two attempts (BACKLOG P2-188, a human's decision). VS Code refuses an edit built on a document changed since it was read —
+      // something typed between the seam's read and its edit —: it resolves `false` and inserts nothing. The seam then tries once more,
+      // on the document as it is then: the file is looked for again, the place is read anew, and the comments are replaced and the starter
+      // not written again by the same rules. A second refusal is reported, as a file that is gone is.
+      let outcome: 'inserted' | 'replaced' | 'refused' = 'refused';
+      for (let attempt = 0; attempt < 2 && outcome === 'refused'; attempt++) {
+        // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41): with the focus
+        // when VS Code's active editor is a file of its own group — from the terminal and a QuickPick too, then (P2-190) —, else without
+        // taking it (P2-180, P2-185)
+        const target = await editorShowing(editor);
+        if (target === undefined) {
+          break;
         }
-      }).then((applied) => applied, () => false);
-      if (!inserted) {
+
+        // The setting and the place are read here, once LeetCode has answered and not when the command ran: the text goes by the
+        // cursor the user sees then, wherever it was moved to meanwhile, and by the document as it is then — on the second attempt as it
+        // is by then. The editor itself was read before (P0-9c)
+        const { document, selection } = target;
+        const lines = documentLines(document.getText());
+        const place = insertion(
+            insertPosition((deps.insertPositionSetting ?? insertPositionSetting)()),
+            lines,
+            selection.active,
+            // The comments the extension wrote for this problem at the start of the document, when it holds them: where the text would
+            // go there, they are replaced and the starter is not written again (P1-4b)
+            problemComments(fetched, lines));
+        // The edit that replaces them, built before the edit is made as the text was: the new comments, from the block's first line to its last
+        const replacement = place.replacesThrough === undefined ? undefined : {
+            range: new vscode.Range(place.line, place.character, place.replacesThrough, lines[place.replacesThrough].length),
+            text: formatProblemComments(fetched),
+        };
+
+        // The suite's step between the read and the edit (P2-181), before each attempt. Nothing awaits from here to the edit, which
+        // follows in the same turn
+        deps.beforeEdit?.();
+
+        const inserted = await target.edit((editBuilder) => {
+            if (replacement === undefined) {
+                editBuilder.insert(new vscode.Position(place.line, place.character), (place.lineBreakBefore ? '\n' : '') + text);
+            } else {
+                editBuilder.replace(replacement.range, replacement.text);
+            }
+        }).then((applied) => applied, () => false);
+        if (inserted) {
+            outcome = replacement === undefined ? 'inserted' : 'replaced';
+        }
+      }
+      if (outcome === 'refused') {
         showErrorMessage(editRejectedMessage);
         return;
       }
 
       progress.report({ increment: 100, message: 'Done!' });
 
-      showInformationMessage(replacement === undefined
+      showInformationMessage(outcome === 'inserted'
           ? `Successfully fetched problem: ${fetched.title} (${fetched.difficulty})`
           : `Replaced the description of ${fetched.title} (${fetched.difficulty}). The code below it is unchanged, and the starter code was not written again.`);
     } catch (error) {

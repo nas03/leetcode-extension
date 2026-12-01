@@ -54,9 +54,10 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b).
                         The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
-                        read of the document and the edit, for the suite alone: nothing awaits from it to the edit (P2-181).
+                        read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188).
                         The editor is given up front: none is reported before anything is fetched, and an
-                        edit the editor does not take is an error (P0-9c)
+                        edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
+                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting
                         `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e)
@@ -190,7 +191,8 @@ examples kept (`src/text/runnable.ts`) →
 says (`insertion`, `src/insertPosition.ts`): at (0,0) by default (`top`), or by the cursor in whole lines (`cursor`) — the setting and the
 cursor are read once LeetCode has answered (P1-4a). The same lines are read for the description of that problem (`problemComments`):
 where the text would go there, those lines are replaced by the problem's new comments, the code under them stays and the starter
-is not written again (P1-4b).
+is not written again (P1-4b). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke — is tried
+once more on the document as it is then: the file is looked for again, the place is read anew, and a second refusal is reported (P2-188).
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem(language)` to `fetchAndInsert`
 as the fetch, in the language the setting and the active document choose — read when the command runs, as the pick
 command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
@@ -361,15 +363,23 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   on the floor.
 - `TextEditor.edit` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: of two edits issued back to back on a document the second
   resolves `false` and inserts nothing — how a spec gets a `false` (`typedMeanwhile`, `src/test/suite/fetchAndInsert.test.ts`).
-  [executed 2026-12-01, both versions, 200 times on each] Every time. The seam's two "edit not applied" specs send such a pair — the
+  [executed 2026-12-01, both versions, 200 times on each] Every time. The specs of the refused edit send such a pair — the
   competing edit from `deps.beforeEdit`, the seam's step between the read of the document and the edit, where nothing awaits (P2-181);
   up to P2-181 they started it from the progress report, before an `await` — and rest on no timing: [executed 2026-12-01] the seam's
   edit was refused every time in 200 runs on each version, the competing edit's change event reaching the extension host 1.0 ms after
-  it at the earliest. [executed 2026-12-01, 1.148.0 unless a version is named, `src/fetchAndInsert.ts` changed by hand, 200 runs a
+  it at the earliest. Since P2-188 the seam tries a refused edit once more on the document as it is then, and its five specs of that
+  each send a pair before the first attempt — two of them one before each attempt, reading the message of a second refusal —:
+  [executed 2026-12-01, both versions, four of the five in a loop of 200 runs each] the first edit refused every time, and at the step
+  before the second the document as the extension host reads it holding what was typed, the problem in on that attempt every time. The cursor
+  after an edit that inserted a line at (0,0), where it was: (1,0) at that step, 200 of 200 on each version — VS Code moved it with the
+  inserted line. [executed 2026-12-01, 1.148.0 unless a version is named, `src/fetchAndInsert.ts` changed by hand, 200 runs a
   fact] With 25 ms put before the read, the specs as they were then saw the seam's edit applied every time and went red; as they are
-  now, refused every time and green. With one macrotask's hop before the read (`setImmediate`), as they were then: refused every time.
+  now, refused every time and green [with the specs of P2-188 too: 1.148.0, one run, the first edit refused and all five green]. With one
+  macrotask's hop before the read (`setImmediate`), as they were then: refused every time.
   Of a wait put between the step and the edit they saw 25 ms — applied every time, the two specs red — and not one macrotask's hop
-  [both versions] — refused every time and green. A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
+  [both versions] — refused every time and green. [executed 2026-12-01, 1.148.0, one run, with the specs of P2-188] The same 25 ms there
+  turns three red now: the two of a second refusal, and the one of the cursor, whose text then went by the cursor as it was.
+  A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
   its group: a `TextEditor` is editable only while it is among `visibleTextEditors`, whatever group. A file with mode 0o444
