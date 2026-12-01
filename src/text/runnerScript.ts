@@ -1,7 +1,8 @@
 // The script of the runner of "LeetCode: Run Examples" (BACKLOG P1-11d): the Python that imports the user's file, calls the method of `Solution` on each
 // example `exampleCases` read (BACKLOG P1-11c) — and, for a design problem, makes the class of each example by its first call and calls the rest of its
-// methods on it (BACKLOG P2-88) — and says, for each, whether what came back is what was expected. The function behind the command writes it to a
-// file and starts Python on it (BACKLOG P1-11e). Pure: no I/O, no `vscode` import. The Python is pinned by its text alone: nothing here runs it.
+// methods on it (BACKLOG P2-88), and a method that returns nothing is judged by the argument it changes, after the call (BACKLOG P2-182) — and says, for
+// each, whether what came back is what was expected. The function behind the command writes it to a file and starts Python on it (BACKLOG P1-11e). Pure:
+// no I/O, no `vscode` import. The Python is pinned by its text alone: nothing here runs it.
 import { DesignCall, ExampleCases, Returned } from './exampleCases';
 import { pythonLiteral } from './literal';
 
@@ -19,7 +20,7 @@ const AS_LEETCODE: Readonly<Record<Returned, string>> = {
 };
 
 /**
- * The part of the script that is the same for every problem, around the class its calls name and the loop of `run` of its kind (`PLAIN`, `DESIGN`): LeetCode's two node classes,
+ * The part of the script that is the same for every problem, around the class its calls name and the loop of `run` of its kind (`PLAIN`, `IN_PLACE`, `DESIGN`): LeetCode's two node classes,
  * the builders `exampleCases` writes an argument with (`list_node`, `tree_node`), the two that turn a node back into LeetCode's list, the comparison, and the run. A float is
  * compared with a tolerance of 1e-5, as an output of a `double` is stated rounded (`2.00000`); a boolean is equal to a boolean alone. Each example gets an instance of its own
  * and its arguments built anew, so that one example's changes do not reach the next. A call that raises — `SystemExit` of an `exit()` among it — or a comparison that raises is
@@ -220,18 +221,16 @@ interface Part {
   readonly run: string;
 }
 
-/** Of a problem whose examples call one method: a new `Solution` for each. */
-const PLAIN: Part = {
-  comments: [
-    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
-    '# Solution on each example of the problem, and reports PASS or FAIL for each to the file its first argument names, else to the error output.',
-  ],
-  run: `    passed = 0
+/**
+ * The loop of `run` for a problem whose examples call one method, with `got` as its step that obtains what is compared with the output: per example that step in a `try`, then a line for a
+ * pass, for a fail and for a method that raises; the count at the end.
+ */
+const loop = (got: string): string => `    passed = 0
     for number, (arguments, expected) in enumerate(EXAMPLES, start=1):
         # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit
         # would end the thread without a word
         try:
-            got = globals()[RETURNS](getattr(solution(), METHOD)(**arguments()))
+${got}
             if same(got, expected):
                 line = f"PASS example {number}"
                 passed += 1
@@ -241,7 +240,31 @@ const PLAIN: Part = {
             line = f"FAIL example {number}: raised {last_line(error)}"
         report(line)
     report(f"{passed}/{len(EXAMPLES)} examples passed")
-    return passed == len(EXAMPLES)`,
+    return passed == len(EXAMPLES)`;
+
+/** Of a problem whose examples call one method: a new `Solution` for each, and what the method returns compared with the output. */
+const PLAIN: Part = {
+  comments: [
+    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+    '# Solution on each example of the problem, and reports PASS or FAIL for each to the file its first argument names, else to the error output.',
+  ],
+  run: loop('            got = globals()[RETURNS](getattr(solution(), METHOD)(**arguments()))'),
+};
+
+/**
+ * Of a problem whose method returns nothing and changes an argument in place (BACKLOG P2-182): a new `Solution` for each too; the method is called, and the argument `metaData` names
+ * (`CHANGED`) is compared with the output after the call, turned back as a return would be (`RETURNS`). What the method returned is not looked at.
+ */
+const IN_PLACE: Part = {
+  comments: [
+    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+    '# Solution on each example of the problem, which returns nothing and changes an argument in place, and reports PASS or FAIL for each to the',
+    '# file its first argument names, else to the error output: what is compared is the argument after the call.',
+  ],
+  run: loop(`            # A method that returns nothing changes an argument in place: what is compared is that argument after the call
+            args = arguments()
+            getattr(solution(), METHOD)(**args)
+            got = globals()[RETURNS](args[CHANGED])`),
 };
 
 /**
@@ -292,12 +315,13 @@ const pythonString = (value: string): string => pythonLiteral({ kind: 'string', 
 /** The arguments of a call as Python writes them for a call by name: `nums=[2, 7, 11, 15], target=9`. */
 const named = (call: Pick<DesignCall, 'arguments'>): string => call.arguments.map(arg => `${arg.name}=${arg.expression}`).join(', ');
 
-/** The problem's own part of the script: what names the calls, and per example what builds its arguments by name and the output expected. */
+/** The problem's own part of the script: what names the calls — the method, the helper of what is compared, and of a method that returns nothing the argument it changes —, and per example what builds its arguments by name and the output expected. */
 function own(cases: RunnableCases): string[] {
   if (cases.kind === 'cases') {
     return [
       `METHOD = ${pythonString(cases.method)}`,
       `RETURNS = ${pythonString(AS_LEETCODE[cases.returns])}`,
+      ...(cases.changed === undefined ? [] : [`CHANGED = ${pythonString(cases.changed)}`]),
       'EXAMPLES = [',
       ...cases.examples.map(example => `    (lambda: dict(${named(example)}), ${example.expected}),`),
       ']',
@@ -315,7 +339,7 @@ function own(cases: RunnableCases): string[] {
  * the module name besides — above the part every problem shares (`helpers`), which names the class its calls do: `Solution`, or a design problem's.
  */
 export function runnerScript(cases: RunnableCases, solutionPath: string): string {
-  const part = cases.kind === 'design' ? DESIGN : PLAIN;
+  const part = cases.kind === 'design' ? DESIGN : cases.changed === undefined ? PLAIN : IN_PLACE;
   return [
     ...part.comments,
     `SOLUTION_PATH = ${pythonString(solutionPath)}`,

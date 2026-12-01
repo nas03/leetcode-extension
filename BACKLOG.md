@@ -5970,7 +5970,24 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
+### [ ] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place — needs human `S`
+**Why:** Found by the review of P2-182. The runner compares the argument `metaData` names as a return is compared — a node by the helper of its type — and the captures (`live-examples-rotate-array.json`,
+`live-examples-merge-sorted-array.json`) hold an `integer[]` at that index alone. So a `void` method over a `ListNode` or a `TreeNode` (Reorder List, 143; Flatten Binary Tree to Linked List, 114, as remembered) is run by the rule of
+those and by no capture of its own: whether LeetCode reads the list back from the same object is not shown. README's "In place" says so.
+**Done when:** a human captures `fetchExamples`' answer for one such problem of each kind, byte for byte under `src/test/unit/responses/`; a real `python3` runs a solution that passes on each, in
+`src/test/suite/runExamples.test.ts`; if LeetCode reads the argument back otherwise, `exampleCases` is changed to what the capture shows; README's sentence then says "as captured".
+
+### [ ] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be — needs human `S`
+**Why:** Found by the review of P2-182. Since P2-182 `output.paramindex` is read beside a return written `void` alone; beside any other return the return alone is compared, as before — and no capture holds the two
+together. A problem that states two outputs in one `Output:` line (Remove Duplicates from Sorted Array, 26: `Output: 2, nums = [1,2,_]`, as remembered) is refused today as `literal`.
+**Done when:** a human captures `fetchExamples`' answer for such a problem under `src/test/unit/responses/`, and this item says what its `metaData` and its examples hold; from the capture, `exampleCases` refuses such a
+`metaData` on purpose or compares what LeetCode compares, with a spec on the capture and README put right.
+
+### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
+**Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
+**Done when:** one helper under `src/test/suite/`, not a spec file, reads a capture by name and makes a crawler on it; the three use it; `npm run check` and `npm run test:ext` exit 0. As P2-44's, it may be the integrator's to assign.
+
+### [x] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-rotate-array.json` and `live-examples-merge-sorted-array.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}` (Merge Sorted Array's params also carry `"implicitsizeparam": false`). So `metaData` names the argument to compare: this item is the loop's, by its Done when's first branch.
 **Why:** P2-96 decided that README's sentence is the last word for now (2026-12-01): no capture shows how LeetCode's `metaData` names the argument that a method returning `void` changes — remembered as an
 `output` with a `paramindex`, and the type of such a return as `void` itself —, and the loop is offline (CLAUDE.md, rule 9). So `exampleCases` (`src/text/exampleCases.ts`) refuses such a problem as a type it does
@@ -5980,6 +5997,23 @@ byte under `src/test/unit/responses/`, and this item says what its `metaData` ho
 the CHANGELOG with them. If `metaData` names the argument to compare after the call: `exampleCases` reads which (a spec on the capture), the runner (`src/text/runnerScript.ts`) calls the method and compares that
 argument with the example's `Output:`, a spec in `src/test/suite/runExamples.test.ts` runs a real `python3` on such a solution, and README and the CHANGELOG no longer say these problems are not run. If it names none:
 this item says so, and README's sentence stays.
+**Done:** this commit — the first branch: `metaData` names the argument, and `exampleCases` reads which. For a plain problem whose `return.type` is `void`, `readMetaData` returns the parameter its `output.paramindex` names
+(`outputParameter`: a whole number of a parameter, else none); `exampleCases` hands `signature` that parameter's type in the place of the return's — each `Output:` is checked against it, and `returns` is the helper of its type — and
+resolves with `changed`, the argument's name. A `void` return whose `output` names no parameter is refused as before, `type` with `void`. The runner (`src/text/runnerScript.ts`) has a third loop, `IN_PLACE`, beside `PLAIN` — one loop
+by a template, the method called on `args = arguments()` and `got = globals()[RETURNS](args[CHANGED])` —; the script of a problem whose method returns something is the same by a character (the old spec pins it whole and is green
+unchanged). Both commands run it with no change of their own. README ("In place" beside "Not run", one Troubleshooting row), the CHANGELOG's entry of Run Examples and CLAUDE.md's Layout say so. Decisions: (1) `output` is read
+beside a return written `void` alone, in lower case as a design problem's method is matched; beside another return it is not read, and the return is compared. (2) The argument is read as a return is: a value as it is, a node by the helper
+of its type, a list of nodes refused as `type`. The captures hold an `integer[]` at that index alone, so the node case rests on the rule (P2-193; README says it was not checked against LeetCode). Specs: `exampleCases.test.ts` the two
+captures whole (2 and 3 examples), their claim, eight `type` rows beside the one relabelled and one of `mismatch`, and four of the index read (a second parameter, a list of lists, a linked list, a tree); `runnerScript.test.ts` Rotate
+Array's script, head and loop, with what surrounds the loop equal to a returning problem's; `examples.test.ts` the crawler handing the two captures over; `runExamples.test.ts` a real `python3` on Rotate Array as captured (2/2; a
+solution that rebinds the name and returns the list: `FAIL example 1: got [1,2,3,4,5,6,7], expected [5,6,7,1,2,3,4]`, 0/2) and on Merge Sorted Array (3/3); `debugExamples.test.ts` Rotate Array through `debugExamples`, the same script.
+[mutants, each reverted, an empty `git diff` against the index] the named argument never read → 13 unit specs red; the index replaced by 0 → 5; read beside any return, and `Void` in capitals → 2; `IN_PLACE` never chosen → 2; no
+`CHANGED` line → 2; the return compared in place of the argument → 1; both commands refusing such a problem → the suite 225 passing, 3 failing (its three new specs), exit 1. `npm run check` exit 0 (1718/1718); `npm run test:ext` on VS Code
+1.148.0: 228 passing, exit 0; `npx vsce ls` lists the six files. Not run: `npm run test:ext:floor` (the three suite specs use what the rows beside them do). Follow-ups: P2-193, P2-194, P2-195 (filed first as P2-190 to P2-192, which lane core took in `b4ab177` in the minutes between this commit's reading of the ids and its own; renumbered, the commit
+amended). Noted, not filed: `output.paramindex`
+naming a scalar is compared as it is — Python cannot change it in place, so a solution fails there and never passes wrongly, and no capture shows such a problem. (2026-12-01)
+**Review (loop-reviewer): APPROVE, no must-fix; its four should-fix are taken:** the `helpers` doc and the `type` refusal's comment name the third loop and the changed argument; README says the node case was not checked against
+LeetCode, and P2-193 is filed; the floor run is said to be not run.
 
 ### [ ] P2-111 · The runner's prelude against LeetCode's own: `sortedcontainers`, and which names are the function or the module — needs human `S`
 **Why:** Found by P2-99's review. The prelude P2-99 built is LeetCode's as remembered: no capture of LeetCode's Python 3 environment says which modules it

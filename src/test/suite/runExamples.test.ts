@@ -15,9 +15,9 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
 
-/** LeetCode as far as `fetchExamples` asks of it, answering with the capture of LRU Cache's examples (`live-examples-lru-cache.json`, read as the acceptance pass reads its captures). */
-const lruCacheCrawler = (): LeetCodeCrawler => new LeetCodeCrawler({ transport: async () =>
-  JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../src/test/unit/responses/live-examples-lru-cache.json'), 'utf8')) });
+/** LeetCode as far as `fetchExamples` asks of it, answering with the capture of a problem's examples (`live-examples-<slug>.json`, read as the acceptance pass reads its captures). */
+const capturedCrawler = (slug: string): LeetCodeCrawler => new LeetCodeCrawler({ transport: async () =>
+  JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../src/test/unit/responses/live-examples-${slug}.json`), 'utf8')) });
 
 /** Min Stack's examples as remembered, for no capture holds them (BACKLOG P2-87): the first is LeetCode's, the second is written here, so that each example makes its own instance. */
 const minStackExamples: LeetCodeExamples = {
@@ -172,7 +172,7 @@ suite('runExamples (P1-11e)', () => {
     assert.strictEqual(await runExamples(fakeCrawler(design, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
     const typed = { ...twoSumExamples, metaData: twoSumExamples.metaData.replace('"integer"', '"Node"') };
     assert.strictEqual(await runExamples(fakeCrawler(typed, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
-    // A method that returns nothing changes its argument in place: not run, and the message names `void`, as README says (P2-96)
+    // A method that returns nothing for which LeetCode names no argument it changes (P2-182 reads the one it names): not run, and the message names `void`, as README says (P2-96)
     const inPlace = JSON.stringify({ name: 'twoSum', params: [{ name: 'nums', type: 'integer[]' }, { name: 'target', type: 'integer' }], return: { type: 'void' } });
     assert.strictEqual(await runExamples(fakeCrawler({ ...twoSumExamples, metaData: inPlace }, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'refused');
     assert.deepStrictEqual(messages, [
@@ -343,7 +343,7 @@ suite('runExamples (P1-11e)', () => {
     this.timeout(20_000);
     const file = path.join(parent, 'lru_cache.py');
     const header = 'r"""\n146. LRU Cache\nURL: https://leetcode.com/problems/lru-cache/\n"""\n';
-    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(lruCacheCrawler(), real(file)); };
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('lru-cache'), real(file)); };
     assert.strictEqual(await run('class LRUCache:\n    def __init__(self, capacity):\n        self.capacity, self.values, self.order = capacity, {}, []\n\n'
       + '    def get(self, key):\n        print("get", key)\n        if key not in self.values:\n            return -1\n        self.order.remove(key)\n        self.order.append(key)\n        return self.values[key]\n\n'
       + '    def put(self, key, value):\n        print("put", key)\n        self.order.append(key)\n        self.values[key] = value\n        if len(self.values) > self.capacity:\n            del self.values[self.order.pop(0)]\n'), 'passed', output.lines.join('\n'));
@@ -373,6 +373,43 @@ suite('runExamples (P1-11e)', () => {
     // pop returns what it popped, as many write it: a method LeetCode says returns nothing is not compared with the None of its output
     // The first example leaves [-2, 0] in its instance: made on it, the second example's getMin would give -2 where -1 is expected
     assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', '2/2 examples passed']);
+  });
+
+  // BACKLOG P2-182: a method that returns nothing and changes an argument in place — LeetCode's `metaData` names the argument, and the runner compares it after the call
+  test('a real python3 on a problem whose method returns nothing, Rotate Array as LeetCode answered it: the argument is compared after the call; one that leaves it alone fails', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'rotate_array.py');
+    const header = 'r"""\n189. Rotate Array\nURL: https://leetcode.com/problems/rotate-array/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('rotate-array'), real(file)); };
+    assert.strictEqual(await run('class Solution:\n    def rotate(self, nums: List[int], k: int) -> None:\n        print("given", nums)\n'
+      + '        k %= len(nums)\n        nums[:] = nums[len(nums) - k:] + nums[:len(nums) - k]\n'), 'passed', output.lines.join('\n'));
+    // Each example's argument is built anew, as what the solution printed says: the first example's turn does not reach the second
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'PASS example 1', 'PASS example 2', '2/2 examples passed', '--- printed by the solution ---', 'given [1, 2, 3, 4, 5, 6, 7]', 'given [-1, -100, 3, 99]',
+    ]);
+    // Rebinding the name leaves the argument as it was, as LeetCode refuses it: what the method returned instead is not looked at
+    assert.strictEqual(await run('class Solution:\n    def rotate(self, nums: List[int], k: int) -> None:\n        nums = nums[len(nums) - k:] + nums[:len(nums) - k]\n'
+      + '        return nums\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [1,2,3,4,5,6,7], expected [5,6,7,1,2,3,4]', 'FAIL example 2: got [-1,-100,3,99], expected [3,99,-1,-100]', '0/2 examples passed',
+    ]);
+    assert.deepStrictEqual(messages, []);
+  });
+
+  test('a real python3 on a problem whose method returns nothing and takes four parameters, Merge Sorted Array as LeetCode answered it: the argument LeetCode names is the one compared', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'merge_sorted_array.py');
+    fs.writeFileSync(file, 'r"""\n88. Merge Sorted Array\nURL: https://leetcode.com/problems/merge-sorted-array/\n"""\nclass Solution:\n'
+      + '    def merge(self, nums1: List[int], m: int, nums2: List[int], n: int) -> None:\n        while m and n:\n            if nums1[m - 1] > nums2[n - 1]:\n'
+      + '                nums1[m + n - 1] = nums1[m - 1]\n                m -= 1\n            else:\n                nums1[m + n - 1] = nums2[n - 1]\n                n -= 1\n        nums1[:n] = nums2[:n]\n');
+    assert.strictEqual(await runExamples(capturedCrawler('merge-sorted-array'), real(file)), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed']);
   });
 
   test('a real python3 whose solution prints more than is kept: the first 100000 characters, and a line that says so', async function (this: Mocha.Context) {

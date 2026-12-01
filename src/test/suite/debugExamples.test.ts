@@ -88,6 +88,10 @@ suite('debugExamples (P1-12a)', () => {
   const solution = (): string => path.join(parent, 'two_sum.py');
   const folders = (): string[] => fs.readdirSync(parent).filter((name) => name.startsWith('leetcode-debug-'));
 
+  /** LeetCode as far as `fetchExamples` asks of it, answering with the capture of a problem's examples (`live-examples-<slug>.json`). */
+  const capturedCrawler = (slug: string): LeetCodeCrawler => new LeetCodeCrawler({ transport: async () =>
+    JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../src/test/unit/responses/live-examples-${slug}.json`), 'utf8')) });
+
   test('hands VS Code an inline debugpy configuration of the runner, in the folder of the file, and keeps the script until the next run', async () => {
     const crawler = fakeCrawler(twoSumExamples, asked);
     assert.strictEqual(await debugExamples(crawler, deps(editorOf(twoSumHeader + 'class Solution: ...\n', solution()))), 'started');
@@ -137,6 +141,23 @@ suite('debugExamples (P1-12a)', () => {
       assert.fail(`LRU Cache's examples not read as a design problem's: ${cases.kind}`);
     }
     assert.strictEqual(started[0].script, runnerScript(cases, file));
+  });
+
+  // BACKLOG P2-182: a method that returns nothing and changes an argument in place is debugged as it is run — the runner that compares the argument after the call
+  test('debugs a problem whose method returns nothing, Rotate Array as LeetCode answered it: the runner that compares the argument after the call', async () => {
+    const crawler = capturedCrawler('rotate-array');
+    const file = path.join(parent, 'rotate_array.py');
+    const header = 'r"""\n189. Rotate Array\nURL: https://leetcode.com/problems/rotate-array/\n"""\n';
+    assert.strictEqual(await debugExamples(crawler, deps(editorOf(header + 'class Solution: ...\n', file))), 'started');
+    assert.deepStrictEqual(messages, []);
+    assert.strictEqual(started.length, 1);
+    assert.strictEqual(started[0].configuration.name, 'LeetCode: Debug Examples (rotate-array)');
+    const cases = exampleCases(await crawler.fetchExamples('rotate-array'));
+    if (cases.kind !== 'cases' || cases.changed !== 'nums') {
+      assert.fail(`Rotate Array's examples not read as those of a method that returns nothing: ${cases.kind}`);
+    }
+    assert.strictEqual(started[0].script, runnerScript(cases, file));
+    assert.ok(started[0].script.includes('\nCHANGED = "nums"\n'), started[0].script.slice(0, 600));
   });
 
   test('names the debugger type python for an older Python extension without ms-python.debugpy', async () => {

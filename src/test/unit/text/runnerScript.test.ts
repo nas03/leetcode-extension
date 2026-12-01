@@ -5,11 +5,12 @@ import { RunnableCases, runnerScript, SOLUTION_MODULE } from '../../../text/runn
 import addTwoNumbers from '../responses/live-examples-add-two-numbers.json';
 import maxPathSum from '../responses/live-examples-binary-tree-maximum-path-sum.json';
 import lruCache from '../responses/live-examples-lru-cache.json';
+import rotateArray from '../responses/live-examples-rotate-array.json';
 import twoSum from '../responses/live-examples-two-sum.json';
 
 // BACKLOG P1-11d: the script of the runner of "LeetCode: Run Examples". Its Python is pinned by its text: the unit specs run no Python (P1-11e's suite starts a
-// real one). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query),
-// their test cases line by line as the crawler hands them over (P2-95).
+// real one). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query)
+// — and on 2026-12-01 for a method that returns nothing (P2-182) —, their test cases line by line as the crawler hands them over (P2-95).
 
 /** The examples `exampleCases` reads from a captured answer to `fetchExamples`' query, which must be runnable. */
 function captured(capture: { data: { question: { content: string; exampleTestcases: string; metaData: string } } }): RunnableCases {
@@ -251,6 +252,63 @@ describe('runnerScript', () => {
     ].join('\n'));
     // The last line of a traceback: the exception's type and message (`ZeroDivisionError: division by zero`)
     expect(twoSumScript).toContain('def last_line(error):\n    return traceback.format_exception_only(type(error), error)[-1].strip()\n');
+  });
+
+  // BACKLOG P2-182: a method that returns nothing changes an argument in place — the runner calls it, then compares that argument after the call with the output
+  it('of a problem whose method returns nothing, as LeetCode answered Rotate Array: names the argument it changes, and its loop calls the method, then compares that argument', () => {
+    const script = runnerScript(captured(rotateArray), '/s.py');
+    const lines = script.split('\n');
+    expect(lines.slice(0, 12)).toEqual([
+      '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+      '# Solution on each example of the problem, which returns nothing and changes an argument in place, and reports PASS or FAIL for each to the',
+      '# file its first argument names, else to the error output: what is compared is the argument after the call.',
+      'SOLUTION_PATH = "/s.py"',
+      'SOLUTION_MODULE = "leetcode_solution"',
+      'METHOD = "rotate"',
+      'RETURNS = "as_returned"',
+      'CHANGED = "nums"',
+      'EXAMPLES = [',
+      '    (lambda: dict(nums=[1, 2, 3, 4, 5, 6, 7], k=3), [5, 6, 7, 1, 2, 3, 4]),',
+      '    (lambda: dict(nums=[-1, -100, 3, 99], k=2), [3, 99, -1, -100]),',
+      ']',
+    ]);
+    expect(block(script, '    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):', '    return passed == len(EXAMPLES)')).toEqual([
+      '    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):',
+      "        # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit",
+      '        # would end the thread without a word',
+      '        try:',
+      '            # A method that returns nothing changes an argument in place: what is compared is that argument after the call',
+      '            args = arguments()',
+      '            getattr(solution(), METHOD)(**args)',
+      '            got = globals()[RETURNS](args[CHANGED])',
+      '            if same(got, expected):',
+      '                line = f"PASS example {number}"',
+      '                passed += 1',
+      '            else:',
+      '                line = f"FAIL example {number}: got {as_text(got)}, expected {as_text(expected)}"',
+      '        except (Exception, SystemExit) as error:',
+      '            line = f"FAIL example {number}: raised {last_line(error)}"',
+      '        report(line)',
+      '    report(f"{passed}/{len(EXAMPLES)} examples passed")',
+      '    return passed == len(EXAMPLES)',
+    ].join('\n'));
+    // Around its loop, what a method that returns something has: the head of `run`, and all that follows the loop
+    const head = (text: string): string => text.slice(text.indexOf('def run(report):'), text.indexOf('    passed = 0'));
+    const tail = (text: string): string => text.slice(text.indexOf('    return passed == len(EXAMPLES)'));
+    expect([head(script), tail(script)]).toEqual([head(twoSumScript), tail(twoSumScript)]);
+    // A method that returns something names no argument
+    expect(lines.filter(line => /^(METHOD|RETURNS|CHANGED) =/.test(line))).toEqual(['METHOD = "rotate"', 'RETURNS = "as_returned"', 'CHANGED = "nums"']);
+    expect(twoSumScript).not.toContain('CHANGED');
+  });
+
+  it('of a problem whose method returns nothing and changes a linked list: the helper of the argument\'s type turns it back after the call', () => {
+    const list: RunnableCases = {
+      kind: 'cases', method: 'reorderList', returns: 'list_node', changed: 'head',
+      examples: [{ arguments: [{ name: 'head', expression: 'list_node([1, 2, 3, 4])' }], expected: '[1, 4, 2, 3]' }],
+    };
+    // The problem's own part: from the method to the examples
+    const lines = runnerScript(list, '/s.py').split('\n');
+    expect(lines.slice(lines.findIndex(line => line.startsWith('METHOD = ')), lines.indexOf('EXAMPLES = ['))).toEqual(['METHOD = "reorderList"', 'RETURNS = "list_node_values"', 'CHANGED = "head"']);
   });
 
   it('reports a file that cannot be imported, or has no class Solution, and runs no example', () => {
