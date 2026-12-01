@@ -76,6 +76,10 @@ when `package.json`, `.vscodeignore` or files at the repo root changed: `npx vsc
 test/dev/loop files · user-facing behaviour has evidence (a test through the command seam, or the
 exact output you observed).
 
+A red extension run is read whole: write it to a file and read it through a pipe that ends in `tail -N` with N large
+for a red run, or in a `grep` on every failing title with lines enough after each — never `head`, never a filter
+written around the title of one failure (CLAUDE.md, Gotchas).
+
 ## 6. Independent review
 
 Launch the `loop-reviewer` subagent in the foreground (`run_in_background: false`; fallback: `general-purpose` with the same brief). Give it the

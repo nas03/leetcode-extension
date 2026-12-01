@@ -3821,7 +3821,8 @@ without, a rate that proves nothing either way); what the suite does under load 
 another group every 2 ms failed 29 specs, and was not read: P2-187's record); and whether P2-199's tabs for unshown untitled documents are
 the same thing seen another way.
 
-### [ ] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole — needs human `S`
+### [x] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the sentence is added to the skill's step 5 as proposed (`.claude/skills/iterate/SKILL.md`, by the integrator in an interactive session); this item is closed.
 **Why:** P2-187's Done when asked that a floor run which fails its spec keeps the whole message, and twice one was cut by a filter written
 around another failure. Met by a Gotcha in CLAUDE.md alone, which an iteration reads when it will. The place each iteration reads before it
 runs its gate is the skill (`.claude/skills/iterate/SKILL.md`, a guardrail under rule 7): its steps 1 and 5 name `npm run test:ext` and no
@@ -5081,7 +5082,8 @@ on macOS only": the same. On Windows the keys are unmeasured until the job `wind
 job `windows` has run; INFRA-9b's record is the source of each line, and nothing is written as measured that no record holds. The Windows lines follow when a human has
 written that job's result into INFRA-61's record.
 
-### [ ] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided — needs human `S`
+### [ ] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided `S`
+**Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the job `windows` of `ci.yml` also runs `npm run check` and `npm run test:ext` (no xvfb), before the probe; the specs that skip themselves on `win32` stay as they are. `ciWorkflow.test.ts` and CLAUDE.md's CI row say so. Its first result is read by the human after a push.
 **Why:** The job `windows` of INFRA-61 runs the keybinding probe alone on `windows-latest`: its decision names three commands, the probe's. `npm run check` and `npm run test:ext`
 have never run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone — although the extension writes files and folders (`src/problemFileDisk.ts`) and starts a
 debugger (`src/debugExamples.ts`) for users on Windows too, and three specs of what is named when a removal fails skip themselves on `win32`
@@ -6485,6 +6487,7 @@ as `ensure_ascii` would — the smaller of the two, chosen when taken —, with 
 line and the count; `npm run check` exits 0.
 
 ### [ ] P2-193 · No capture shows a method that returns nothing and changes a linked list or a tree in place — needs human `S`
+**Capture (2026-12-01):** `.claude/loop/live-capture/capture4.mjs` asks `fetchExamples`' query for Reorder List (143) and Flatten Binary Tree to Linked List (114); the human runs it.
 **Why:** Found by the review of P2-182. The runner compares the argument `metaData` names as a return is compared — a node by the helper of its type — and the captures (`live-examples-rotate-array.json`,
 `live-examples-merge-sorted-array.json`) hold an `integer[]` at that index alone. So a `void` method over a `ListNode` or a `TreeNode` (Reorder List, 143; Flatten Binary Tree to Linked List, 114, as remembered) is run by the rule of
 those and by no capture of its own: whether LeetCode reads the list back from the same object is not shown. README's "In place" says so.
