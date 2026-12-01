@@ -5328,6 +5328,18 @@ hints for` name such a file among their causes (the review of P2-77). Best built
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
+**Why:** The review of INFRA-71. The catch-all takes a number as read from what a reader's spec read in the run (`READERS`,
+`src/test/unit/readme.test.ts`), and the specs of the five readers are declared before it and run in the file's order: in `npm run check` that
+is right. Alone — `npm test -- src/test/unit/readme.test.ts -t "every number the README states"`: `1 failed | 32 skipped`, INFRA-71's record —
+it is red on the fifteen numbers, each with its reader named and "not run before this spec": a true account, and a red to explain each time. A
+reader whose spec is declared after the catch-all would be red in the gate the same way.
+**Done when:** the catch-all alone is green on a tree whose specs pass in order, and INFRA-71's mutants (1) to (3) are red as they are; or a
+human says the red alone is right, and this closes with that sentence.
+**Notes:** vitest's `describe` gives back the suite it collected and `it` its test: asking the suite covers a spec that is not declared. A
+spec declared and not yet run is told from one that reads nothing only by running it, and a catch-all that runs it makes INFRA-71's mutant
+(2) green. Not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
 **Why:** The review of INFRA-72. `bytecodeByDefault` (`src/test/suite/runExamples.test.ts`) takes `PYTHONDONTWRITEBYTECODE` and
 `PYTHONPYCACHEPREFIX` out of the two runs; an interpreter that writes none with nothing set — an installation of its own, a `pyvenv.cfg`, a
@@ -5499,10 +5511,50 @@ runner 3, README 3, the CHANGELOG 8, CLAUDE.md 9.
 **Notes:** the files are the features lane's (P1-11d, P1-11e, P1-12a). Until this is done the tip of `autonomy-infra` is red on `npm run test:ext`
 in a session like the one that found it (INFRA-41's record says why it was committed so).
 
-### [ ] INFRA-71 · A reader whose spec is deleted goes on counting: the catch-all of INFRA-41 takes a number as read when a pattern of `STATED_IN` covers it, and asks for no spec behind the pattern `S`
+### [x] INFRA-71 · A reader whose spec is deleted goes on counting: the catch-all of INFRA-41 takes a number as read when a pattern of `STATED_IN` covers it, and asks for no spec behind the pattern `S`
 **Why:** The review of INFRA-41. `STATED_IN` holds the five readers' patterns, and five `it`s use them and hold the code to what they read; nothing ties the two. Delete the `it` of the download, or empty its body, and the catch-all still counts the README's four "2 minutes" as read: `npm run check` is green with that number held to nothing — the state INFRA-35 was about. The record of INFRA-41 says so under "Not verified" [read, not run].
 **Done when:** a reader is one thing in the spec — its pattern and the spec that holds the code to what it reads —, and the catch-all takes a number as read only when both are there: with the download's spec deleted in a mutant, the catch-all is red on the README's four "2 minutes", naming the lines and the reader that has no spec; seen so red, and restored.
 **Notes:** how a spec can see the `it`s of its file — vitest's `describe` gives back a suite — was not looked for.
+**Done:** this commit — a reader is one thing in `src/test/unit/readme.test.ts`: `READERS`, a table at the module's top level whose five
+entries each hold `pattern`, `title` and `holds`, the body of the spec. The five specs are run from it, in its order, under INFRA-35's
+`describe` — `it(reader.title, () => reader.holds(() => numberStated(reader)))` —; the download's spec moved there from INFRA-41's
+`describe`, whose `afterEach` went with it. `numberStated(reader)` keeps the matches it read on the reader (`read`), and the catch-all
+takes a number as read from `read` alone: a reader whose spec did not read in the run is not among it, and a number its phrasing covers
+is red with the reader named — `… and no reader reads it. The reader download reads this phrasing, but its spec read nothing in this
+run: deleted, emptied, or not run before this spec.` The control that the list sees what the readers find runs over every phrasing, of
+the readers whose specs read and of the others alike. The Notes' question stayed unlooked-for: the catch-all asks the reader, not the runner.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2; `npm test -- src/test/unit/readme.test.ts`, the file alone, one mutant at a time, each
+restored by an inverse edit and the restore proved by a `git diff --numstat` on which the staged spec was unchanged] The Why first, on the
+tree as found: the download's `it` deleted by hand — 28 lines —, `32 passed`, the four "2 minutes" counted as read. After the change:
+(1) the Done when's — the download's `holds` deleted from the table, its `pattern` and `title` left —: `2 failed | 31 passed`; its own
+spec with `TypeError: reader.holds is not a function`, and the catch-all on the README's four — `README.md:220`, `:221`, `:337`, `:678`,
+each `states "2 minutes"`, the sentence quoted and the reader `download` named.
+(2) Its spec not registered — the loop told to skip `READERS.download`, the nearest to the Why's mutant in a table —: `1 failed | 31 passed`
+(32 tests: none for the download), the catch-all red on the same four lines and no other spec. (3) The Why's second, its body emptied —
+`holds: async () => undefined` —: `1 failed | 32 passed`, the download's own spec green and the catch-all red on the four. (4) The message's
+other way, a number no phrasing covers, in the README alone — a bullet "A search waits 0.3 s" under "Autocomplete is slow" —: `1 failed | 32
+passed`, `README.md:728 states "0.3 s" in "- A search waits 0.3 s …" — … no reader reads it. Give it a reader that holds the code to it — a
+phrasing and a spec in READERS, as the download of the problem list has —, or name it in NO_CODE of this spec as no code's.`
+`npm run check` exit 0 (41 files, 2103 tests — as before the change: five specs moved, none added or lost), before the mutants, after
+them, and after the review's fixes; `npm run test:ext` exit 0 on 1.148.0 (273 passing, 4 pending; the folder run 1 passing — as on the
+clean tree before the change), run after the change and before the review's fixes — of the spec, its comments and one message; no file of the
+suite and no source; `npx vsce ls` lists the six files of every release. (1) to (3) ran again on the file as committed, the same each.
+(5) After the review, its mutant — the download's body made `async (stated) => { stated(); }`, its reading kept and nothing asserted —:
+`33 passed`. So the catch-all holds a spec to its reading, not to what it asserts: a body that reads and asserts nothing passes, and its
+reader counts; what the five assert is held by the mutants of INFRA-35's and INFRA-41's records. For that reason the loop does not read for
+the body — it would make (3) green. [executed, the same day] Run alone by its title (`npm test -- src/test/unit/readme.test.ts -t "every
+number the README states"`), the catch-all is `1 failed | 32 skipped`: red on each of the fifteen numbers, its reader named and "not run
+before this spec" — the specs run in the file's order, and `vitest.config.mts` sets no shuffle. INFRA-115, new at the top of this inbox, is
+that red.
+**Review (loop-reviewer): APPROVE, no must-fix; its one should-fix is taken — "emptied" in CLAUDE.md said more than "no longer reads its
+number" — and so are two of its three follow-ups: the control's message, which named a reader where a phrasing is read, and a note on `read`,
+set before the reading's own checks. The third is filed as INFRA-115.** The reviewer ran `npm test -- src/test/unit/readme.test.ts`, `npm run
+check` and `npx vsce ls`, and read the rest; the mutants, the run by title and `npm run test:ext` are this record's runs.
+**Not verified:** the floor — no file of the suite and no source changed. A body that reads its number and asserts nothing is green, as (5)
+says: no spec holds another to what it asserts.
+Size: 367 raw lines — BACKLOG.md 57 (this record, the note under INFRA-70 and INFRA-115), CHANGELOG.md 5, CLAUDE.md 10, the spec 295 — 332
+before the review's fixes, counted by `git diff --numstat` after the record's last edit.
+Follow-ups: INFRA-115.
 
 ### [ ] INFRA-70 · The README states four numbers in seconds that are the code's, and the download's deadline as a bare `120`: INFRA-41's list has no `seconds`, so each is read by nothing `M`
 **Why:** Found in INFRA-41, whose list of units is `ms`, `s`, `problems`, `hours`, `minutes`: a number with another unit is, as its spec says, the
@@ -5522,6 +5574,9 @@ in `src/test/unit/leetcodeCrawler.network.test.ts` — and the README's nobody's
 **Notes:** the Done when of INFRA-40 names three other numbers — `10000`, `50 characters`, `ten minutes` —: no unit of the list, and this item
 does not take them. A number with no unit at all — the Settings table's `15`, the `120` — needs a reader that knows its place, as the diagram's
 `"8"` has.
+**Note (from INFRA-71, 2026-12-02):** a reader is an entry of `READERS` in `src/test/unit/readme.test.ts` — `pattern`, `title`, `holds` —,
+and its spec is run from the table; "one phrasing more in `STATED_IN.download`" is a pattern on `READERS.download`, and each reader this
+item adds is an entry with its spec. The catch-all counts a reader only from what its spec read in the run.
 
 ### [!] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 — needs human `S`
 **Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting

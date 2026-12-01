@@ -561,9 +561,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   fifth number, how long the download of the problem list is given (2 minutes, in four places), is read the same way since
   INFRA-41 — under fake timers, a download LeetCode never answers has not ended one millisecond short of the README's
   minutes and has at them —; and since INFRA-41 every number the README states with one of their units — `ms`, `s`,
-  `problems`, `hours`, `minutes` — must lie inside a reader's match (`STATED_IN` in the spec: the patterns the readers
-  share) or inside a name of the spec's `NO_CODE` table ("2-3 minutes per problem": no code's), so a sentence stating one
-  otherwise — "A search waits 0.3 s" — is red, naming the line and what to do; a number with another unit
+  `problems`, `hours`, `minutes` — must lie inside a reader's match or inside a name of the spec's `NO_CODE` table
+  ("2-3 minutes per problem": no code's), so a sentence stating one otherwise — "A search waits 0.3 s" — is red, naming
+  the line and what to do. A reader is one thing since INFRA-71 (`READERS` in the spec: its pattern and the spec that
+  holds the code to what it reads, the specs run from the table), and a number is read only from what a reader's spec
+  read in the run — a pattern alone counted before —: a spec deleted, or one that no longer reads its number, leaves
+  its reader's numbers red, the reader named; what it asserts is not read — a body that reads and asserts nothing
+  passes (INFRA-71's record); a number with another unit
   — "10 results", "10 seconds" — or with none is read by nothing. The diagram of "How It
   Works" is read box by box (INFRA-42): its four titles in order — `User Input`, `Problem List`, `LeetCode API`, `Format &
   Insert` — and, under each box, the text that starts in its width, in one column and cut from the next box's by more than one

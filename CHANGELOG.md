@@ -249,6 +249,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   could state the same number otherwise with the gate green. Two numbers no reader read have one now: the limit in the
   Favourites section, and the 2 minutes the download of the problem list is given, held to the code as the others are. No
   change to the extension's behaviour.
+- `src/test/unit/readme.test.ts` counts a number of the README as read only from what a reader's spec read in the run. A
+  reader is one thing now — its phrasing and the spec that holds the code to it, in one table, `READERS`, from which the
+  specs are run. Until now the list of every number took a reader's phrasing for its spec, so a spec deleted, or
+  emptied, left its number held to nothing with the gate green (BACKLOG INFRA-71). No change to the extension's
+  behaviour.
 - The diagram in the README's "How It Works" is drawn again. It had three boxes — "User Input", "LeetCode API" and "Format & Insert" —
   with the search under the first and "Fetch Problem Description + Python3 Code" under the second: no stage for the search of its own,
   and the starter always Python3's. The search now has a box of its own, "Problem List (kept for 24 hours)", before LeetCode's: every
