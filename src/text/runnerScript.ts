@@ -181,6 +181,9 @@ def prelude():
 
 
 def load():
+    # Nothing is written beside the file, into the user's project: an interpreter that writes bytecode would put a __pycache__ folder there for the file, and
+    # for what it imports (BACKLOG INFRA-72)
+    sys.dont_write_bytecode = True
     # Before the file's folder goes on sys.path: a heapq.py or random.py beside the solution is not the prelude's
     names = prelude()
     sys.path.insert(0, os.path.dirname(os.path.abspath(SOLUTION_PATH)))

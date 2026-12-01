@@ -1,5 +1,5 @@
 import { spawnSync } from 'child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
@@ -132,5 +132,40 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
     expect(run.reported.split('\n')).toEqual([
       ...encodable.map((value, at) => `FAIL example ${at + 1}: got "${value}", expected "${value}x"`), `0/${encodable.length} examples passed`, '',
     ]);
+  });
+});
+
+// BACKLOG INFRA-72. README says that nothing is written into the project; importing the file is where an interpreter that writes bytecode put a __pycache__ folder
+// beside it. The two variables named below have an interpreter write none, or write it elsewhere than beside a file it imports: the control and the runner both start
+// without them, whatever this process was given. The control imports the file as Python does when nothing is set — where even that writes none, the line of the
+// runner could be dropped and the spec would pass, so there it says so by skipping itself
+describe.skipIf(!hasPython3)('the runner writes nothing beside the solution (INFRA-72)', () => {
+  it('where the interpreter writes bytecode: no __pycache__ folder is left beside the solution', ({ skip }) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+    ['PYTHONDONTWRITEBYTECODE', 'PYTHONPYCACHEPREFIX'].forEach((name) => { delete env[name]; });
+    const folder = mkdtempSync(join(tmpdir(), 'leetcode-python-bytecode-'));
+    try {
+      const solution = join(folder, 'solution.py');
+      const report = join(folder, 'report.txt');
+      const cache = join(folder, '__pycache__');
+      writeFileSync(solution, 'class Solution:\n    def answer(self):\n        return 42\n');
+      // The folder is put on sys.path by the control itself: with PYTHONSAFEPATH set, -c adds none
+      const control = spawnSync('python3', ['-c', 'import sys; sys.path.insert(0, ""); import solution'], { cwd: folder, encoding: 'utf8', timeout: 20_000, env });
+      expect([control.status, control.stderr]).toEqual([0, '']);
+      if (!existsSync(cache)) {
+        skip();
+        return;
+      }
+      // A cache left there would be read by the runner's import, and would say nothing of what the runner writes
+      rmSync(cache, { recursive: true, force: true });
+      const cases: RunnableCases = { kind: 'cases', method: 'answer', returns: 'value', examples: [{ arguments: [], expected: pythonLiteral(number('42')) }] };
+      writeFileSync(join(folder, 'runner.py'), runnerScript(cases, solution));
+      const run = spawnSync('python3', [join(folder, 'runner.py'), report], { cwd: folder, encoding: 'utf8', timeout: 20_000, env });
+      expect([run.status, run.stderr], run.stdout).toEqual([0, '']);
+      expect(readFileSync(report, 'utf8').split('\n')).toEqual(['PASS example 1', '1/1 examples passed', '']);
+      expect(readdirSync(folder).sort()).toEqual(['report.txt', 'runner.py', 'solution.py']);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

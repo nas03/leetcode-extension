@@ -81,6 +81,28 @@ function recordingOutput(): RunOutput & { lines: string[]; shown: boolean; clear
 /** Whether `python3` can be started on this machine. */
 const hasPython3 = spawnSync('python3', ['--version'], { timeout: 5000 }).status === 0;
 
+/**
+ * `body` run with Python writing bytecode as it does by default, whatever the extension host was started with (BACKLOG INFRA-72): the two variables that have
+ * an interpreter write none, or write it elsewhere than beside a file it imports, are out of the environment of a process the body starts, and are put back
+ * after it as they were — also when it throws. A spec that holds the folder of a solution to what it held is a proof only so.
+ */
+async function bytecodeByDefault(body: () => Promise<void>): Promise<void> {
+  const names = ['PYTHONDONTWRITEBYTECODE', 'PYTHONPYCACHEPREFIX'];
+  const held = names.map((name) => [name, process.env[name]] as const);
+  names.forEach((name) => { delete process.env[name]; });
+  try {
+    await body();
+  } finally {
+    held.forEach(([name, value]) => {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    });
+  }
+}
+
 suite('runExamples (P1-11e)', () => {
   let parent: string;
   let messages: string[];
@@ -273,27 +295,30 @@ suite('runExamples (P1-11e)', () => {
       this.skip();
     }
     this.timeout(20_000);
-    fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n`
-      + '        print("called", target)\n        if target == 6 and nums == [3, 3]:\n            return [1, 0]\n'
-      + '        seen = {}\n        for i, n in enumerate(nums):\n            if target - n in seen:\n                return [seen[target - n], i]\n            seen[n] = i\n');
-    const real: RunExamplesDeps = {
-      activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()),
-      withProgress: (_title, task) => task(),
-      showErrorMessage: (message) => { messages.push(message); },
-      folder: () => parent,
-      interpreter: () => 'python3',
-      output: () => output,
-    };
-    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked), real), 'failed');
-    assert.deepStrictEqual(output.lines, [
-      `Examples of "two-sum" on ${solution()}, with python3:`,
-      'PASS example 1', 'PASS example 2', 'FAIL example 3: got [1,0], expected [0,1]', '2/3 examples passed',
-      '--- printed by the solution ---', 'called 9', 'called 6', 'called 6',
-    ]);
-    assert.deepStrictEqual(fs.readdirSync(parent), ['two_sum.py']);
-    const missing = await runExamples(fakeCrawler(twoSumExamples, asked), { ...real, interpreter: () => path.join(parent, 'no-python') });
-    assert.strictEqual(missing, 'not-run');
-    assert.match(output.lines[1], /^Python could not be started \(.*no-python\): spawn .*ENOENT\./);
+    // The folder of the solution is read after the run (INFRA-72)
+    await bytecodeByDefault(async () => {
+      fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n`
+        + '        print("called", target)\n        if target == 6 and nums == [3, 3]:\n            return [1, 0]\n'
+        + '        seen = {}\n        for i, n in enumerate(nums):\n            if target - n in seen:\n                return [seen[target - n], i]\n            seen[n] = i\n');
+      const real: RunExamplesDeps = {
+        activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()),
+        withProgress: (_title, task) => task(),
+        showErrorMessage: (message) => { messages.push(message); },
+        folder: () => parent,
+        interpreter: () => 'python3',
+        output: () => output,
+      };
+      assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked), real), 'failed');
+      assert.deepStrictEqual(output.lines, [
+        `Examples of "two-sum" on ${solution()}, with python3:`,
+        'PASS example 1', 'PASS example 2', 'FAIL example 3: got [1,0], expected [0,1]', '2/3 examples passed',
+        '--- printed by the solution ---', 'called 9', 'called 6', 'called 6',
+      ]);
+      assert.deepStrictEqual(fs.readdirSync(parent), ['two_sum.py']);
+      const missing = await runExamples(fakeCrawler(twoSumExamples, asked), { ...real, interpreter: () => path.join(parent, 'no-python') });
+      assert.strictEqual(missing, 'not-run');
+      assert.match(output.lines[1], /^Python could not be started \(.*no-python\): spawn .*ENOENT\./);
+    });
   });
 
   test('a real python3: a solution that uses LeetCode\'s prelude without importing it runs (P2-99)', async function (this: Mocha.Context) {
@@ -502,13 +527,16 @@ suite('runExamples (P1-11e)', () => {
       this.skip();
     }
     this.timeout(20_000);
-    fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums, target):\n        while True:\n            pass\n`);
-    const outcome = await runExamples(fakeCrawler(twoSumExamples, asked), {
-      activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()), withProgress: (_title, task) => task(),
-      showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output, timeLimitMs: 1500,
+    // The folder of the solution is read after the run (INFRA-72)
+    await bytecodeByDefault(async () => {
+      fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums, target):\n        while True:\n            pass\n`);
+      const outcome = await runExamples(fakeCrawler(twoSumExamples, asked), {
+        activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()), withProgress: (_title, task) => task(),
+        showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output, timeLimitMs: 1500,
+      });
+      assert.strictEqual(outcome, 'not-run');
+      assert.deepStrictEqual(output.lines.slice(1), ['Python was stopped after 1.5 seconds: the examples did not finish in time.']);
+      assert.deepStrictEqual(fs.readdirSync(parent), ['two_sum.py']);
     });
-    assert.strictEqual(outcome, 'not-run');
-    assert.deepStrictEqual(output.lines.slice(1), ['Python was stopped after 1.5 seconds: the examples did not finish in time.']);
-    assert.deepStrictEqual(fs.readdirSync(parent), ['two_sum.py']);
   });
 });

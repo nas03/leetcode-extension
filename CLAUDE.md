@@ -148,7 +148,8 @@ src/text/exampleCases.ts  exampleCases(source): what `fetchExamples` resolves wi
 src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the runner — imports the file as `leetcode_solution`, the node helpers,
                         LeetCode's prelude of names (P2-99: as remembered, not captured — the names of `sortedcontainers` too when the interpreter can
                         import the package, else a `NameError` for one of them ends with `pip install sortedcontainers`, P2-111; `bisect` the module),
-                        PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d);
+                        PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d); `load()` sets `sys.dont_write_bytecode` first, so
+                        no `__pycache__` folder is left beside the solution where Python writes bytecode — Debug Examples runs the same script (INFRA-72);
                         of a design problem: the class each example's first call makes, the rest called on it in order, a failed or raising call
                         named (`FAIL example 1, call 4 (get): …`) and ending its example, a `void` method's return not looked at (P2-88b);
                         of a method that returns nothing and changes an argument: the method called, that argument compared after the call (P2-182)
@@ -297,6 +298,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   version gets a `--user-data-dir` of its own (the launcher prints it), so it shares no profile — and no
   instance lock — with `npm run test:ext`. The launcher tells the suite the version it asked for
   (`extensionTestsEnv`), and the suite fails a run on any other VS Code.
+- A spec that holds what a run of Python left beside a solution starts Python with `PYTHONDONTWRITEBYTECODE` and
+  `PYTHONPYCACHEPREFIX` out of its environment, whatever the extension host or the vitest worker was started with (INFRA-72): two of
+  `src/test/suite/runExamples.test.ts` (`bytecodeByDefault`, which puts each back as it was) and one of
+  `src/test/unit/text/pythonReads.test.ts`, which skips itself where a plain `import` writes no bytecode either. [executed
+  2026-12-01, macOS arm64, VS Code 1.148.0] With `PYTHONDONTWRITEBYTECODE=1` before `npm run test:ext` the two of the suite were green on a
+  tree whose runner wrote the folder, and red once the wrapper was in.
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose
   when fixing the defect.
 

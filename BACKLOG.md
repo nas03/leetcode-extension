@@ -4983,6 +4983,36 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
+**Why:** The review of INFRA-72. `bytecodeByDefault` (`src/test/suite/runExamples.test.ts`) takes `PYTHONDONTWRITEBYTECODE` and
+`PYTHONPYCACHEPREFIX` out of the two runs; an interpreter that writes none with nothing set — an installation of its own, a `pyvenv.cfg`, a
+`sitecustomize` — is not reached by them, and there the two are green with the runner's line dropped. The unit spec of INFRA-72
+(`src/test/unit/text/pythonReads.test.ts`) has a control for it and skips itself; the two of the suite have none. Not seen on any machine: the
+loop's own sessions wrote none for a variable's reason, INFRA-72's record says.
+**Done when:** each of the two skips itself where a plain import of a file beside the solution writes no `__pycache__`, as the unit spec's control
+does — one control for both, not two —; seen so under `PYTHONDONTWRITEBYTECODE=1` with the wrapper's removal made a no-op by a mutant: skipped, not
+green; and green without the variable, on both versions.
+**Notes:** the file is the features lane's; which lane takes it is the integrator's. A suite spec cannot run before its own body, so the control is a
+function the two call first.
+
+### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
+**Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
+for Run Examples alone, whose suite starts a real `python3` — `debugExamples.test.ts` fakes `startDebugging`. Read, not run: debugpy runs the
+same script, and `debugConfiguration` gives the interpreter no flag and no variable but `PYTHONIOENCODING`.
+**Done when:** a suite spec starts a real `debugpy` session on a solution beside which a plain import writes bytecode, and holds the folder of the
+solution after it; or the record says why none can run here — the Python extension is not in the profile of the suite —, and the two places say
+"the same script" where they say both commands. The second way is a human's word.
+**Notes:** the files are the features lane's.
+
+### [ ] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it — needs human `S`
+**Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
+imports. An interpreter of a virtual environment kept in the project (`.venv`) may compile into its own `site-packages` when it starts — Python's
+doing, in the project's folder —, which the line cannot reach; the Done when of INFRA-72 allowed the interpreter's side too (`-B`, or
+`PYTHONDONTWRITEBYTECODE=1` in the environment of the run), which `startPythonOfNode` and `debugConfiguration` do not set. Read from Python's
+semantics, not run; whether a `python -m venv` leaves anything to compile on a first run was not looked at.
+**Done when:** a human says whether README's sentence is to cover an interpreter's own start-up. If so: both starts set the variable, each with a
+spec, and README says so. If not: this closes with that sentence, and README's says "the runner", as it does since INFRA-72.
+
 ### [ ] INFRA-110 · A second distinct first key in a state of CONTEXTS or VIEWS is pressed where the probe did not get to `S`
 **Why:** Found in INFRA-24 [executed 2026-12-01, macOS, 1.148.0 and 1.74.0, a throwaway manifest with a chord on `alt+cmd+u` beside the
 `alt+cmd+j` ones]. Without the extension `context.reach` runs once per distinct first key and `context.undo` once per state: "a Python file
@@ -4994,7 +5024,7 @@ of CONTEXTS probe.txt is not the active tab", before the chords were pressed.
 **Done when:** every distinct first key is pressed in the state reached anew — undone after each key, or reached in a way that holds twice —;
 a run with two first keys passes in all states on both versions; a spec holds the order of reach, key and undo without a VS Code.
 
-### [ ] INFRA-72 · Run Examples leaves a `__pycache__` folder beside the solution where Python writes bytecode — README says nothing is written into the project —, and two specs of the suite are red in one session on this machine `S`
+### [x] INFRA-72 · Run Examples leaves a `__pycache__` folder beside the solution where Python writes bytecode — README says nothing is written into the project —, and two specs of the suite are red in one session on this machine `S`
 **Why:** Found in the iteration that resumed INFRA-41, which kept out of it: one item per iteration. [executed 2026-12-01, macOS arm64, VS Code
 1.148.0; `python3` is the pyenv shim here] `npm run test:ext` exit 1 twice — `234 passing, 3 pending, 2 failing` —, on `a real python3 on a real
 file: the examples run, a pass and a fail, and the solution's prints apart` (`src/test/suite/runExamples.test.ts:293`) and `a real python3
@@ -5013,6 +5043,53 @@ is started with `-B` —, and a unit spec holds it; the two specs are green wher
 where it writes none: each takes `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX` out of the environment of its run and puts them back after
 — seen red so in a session where they are green today, then green —; README's "nothing is written into your project" is true by them, and the
 CHANGELOG has its bullet. A human reads what CI's jobs made of the two since P1-11e.
+**Done:** this commit — by the loop's decision, from the infra lane: the skill's step 1 goes before the choice of its step 2. On the tree
+as found [executed 2026-12-01, macOS arm64, VS Code 1.148.0 (v24.22.1); `python3` is the pyenv shim here, its version not read in this
+session] `npm run check` exit 0 (41 files, 1949 tests) and `npm run test:ext` exit 1, `262 passing, 2 pending, 2 failing`, both this
+item's two — so "restore green" was the iteration's item, and this is the item of that red. That against `scripts/lanes.conf`, which
+lists the id for features — the last there on this branch; on `autonomy`, which the lane lacks, three follow it —, whose files they
+are: features is many items from it, and the leg the Done when asks for first — the two green where the interpreter writes bytecode by
+default — can be run only in a session like this one. The reviewer concurred. The integrator may take the id out of features' line
+or leave it there. The Notes below are from before: since this the tip of `autonomy-infra` is green in a session like the one that
+found it.
+What changed: `load()` in `src/text/runnerScript.ts` sets `sys.dont_write_bytecode` as its first statement, before the prelude's imports and
+the file's — so nothing is written beside the solution for the file or for what the file imports. Not the interpreter's `-B`: Debug
+Examples starts the same script through debugpy, to which the command gives no flag. The two specs of `src/test/suite/runExamples.test.ts`
+run inside `bytecodeByDefault(body)`, which takes `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX` out of `process.env` for the run and
+puts each back as it was, in a `finally`. A third spec holds the runner: a `describe` of its own in `src/test/unit/text/pythonReads.test.ts`
+— a real `python3` first imports the file as Python does with nothing set (the control; it puts the folder on `sys.path` itself, so that
+`PYTHONSAFEPATH` set fails it not — written for that, not run: the allowlist lets no other variable before the command); where that writes
+`__pycache__`, the folder is removed, the runner runs, and the folder of the solution must hold `report.txt`, `runner.py` and `solution.py`
+alone; where the control writes none, the spec skips itself, for there it would pass with the runner's line dropped. `runnerScript.test.ts`
+pins the line as the first statement of `load()` and as the only one naming the flag. README's sentence of "Run Examples" ends "nothing is
+written into your project — the runner has Python write no bytecode, so no `__pycache__` folder is left beside your solution."; CHANGELOG
+has its bullet under "Fixed" and one under "Development"; CLAUDE.md a Layout clause and a Testing bullet.
+[executed 2026-12-01, macOS arm64, 1.148.0 and 1.74.0 (v16.14.2)] Before the change, on the clean tree: with `PYTHONDONTWRITEBYTECODE=1` before
+`npm run test:ext`, exit 0 — the two green as the loop's own sessions see them —; without it, red as above. The unit specs red when written,
+the runner unchanged: `3 failed | 38 passed` over the two files — the pin of `load()`, the new `it` of it, and the real-python spec, after
+its control had written the folder and the runner its `PASS example 1`. Seen red so in a session where they are green: the wrapper in and the
+runner's line out [a mutant, the work staged first and an empty `git diff --stat` after its inverse edit], `PYTHONDONTWRITEBYTECODE=1 npm run
+test:ext` exit 1, `264 passing, 2 failing`, the two; the unit specs the same, `3 failed | 38 passed`, before the review and after it with the
+control's line changed. The skip reached [a mutant of the spec, with `PYTHONDONTWRITEBYTECODE` left in its environment]: `16 passed | 1
+skipped`. Before the review, with the fix: `npm run test:ext` exit 0, `266 passing`, none pending; `PYTHONDONTWRITEBYTECODE=1 npm run test:ext`
+exit 0, `266 passing`; `npm run test:ext:floor` exit 0, `266 passing`. After it, on the tree as committed: `npm run check` exit 0 (41 files,
+1951 tests); `npm run test:ext` exit 0, `262 passing, 4 pending` — as many pending as earlier records count in a window without the
+desktop's focus, not read which here —; `PYTHONDONTWRITEBYTECODE=1 npm run test:ext` exit 0, `262 passing, 4 pending`; `npm run test:ext:floor`
+exit 0, `263 passing, 3 pending`; each second launch, with a folder open, `1 passing`, exit 0. `npx vsce ls --no-dependencies` lists the
+six files of every release.
+**Needs human:** the Done when's last sentence — what CI's jobs made of the two since P1-11e, which no run here read; whether CI's `python3`
+writes bytecode is the same question.
+Not verified: Debug Examples — read: the same script, and debugpy gives the interpreter no flag and no variable but `PYTHONIOENCODING` —, not
+run under a real debugger (INFRA-74). A machine whose Python writes no bytecode with nothing set: there the unit spec skips itself and the two
+of the suite pass with nothing to prove (INFRA-73) — reached here only through a variable the spec takes out. A `__pycache__` folder already
+beside a solution stays: the runner writes none and deletes none.
+Review: the loop's reviewer, foreground, 6.8 min / 96k tokens / 30 tool uses: APPROVE, no must-fix; six should-fix — four taken (README's
+"Python writes no bytecode" is the runner's now; the Development bullet names the pin; the wrapper's parameter is `body`, not mocha's `test`;
+this record's label) and two declined: the bullet under "Fixed" stays, as the Done when asks for it and that section already names commands
+that are unreleased; the Notes below stay as written, this record saying they are from before. Follow-ups: INFRA-73, INFRA-74, INFRA-75,
+orphans in the infra inbox until the integrator lists them; a sixth, the control under `PYTHONSAFEPATH`, is taken here as the control's own
+line. Size: 235 raw lines over 8 files — BACKLOG.md 79 (this record and three items of its Follow-ups), the suite 84, the two unit specs 49, the
+runner 3, README 3, the CHANGELOG 8, CLAUDE.md 9.
 
 **Notes:** the files are the features lane's (P1-11d, P1-11e, P1-12a). Until this is done the tip of `autonomy-infra` is red on `npm run test:ext`
 in a session like the one that found it (INFRA-41's record says why it was committed so).

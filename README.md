@@ -278,7 +278,8 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   `pip install sortedcontainers`.
 - **The interpreter** is the one the setting `python.defaultInterpreterPath` names (of the Python extension; `${workspaceFolder}`
   and a leading `~` are read), else `python3`. The run is stopped after 10 seconds. A script of the extension is written to a
-  folder of its own in the system's temporary folder and removed after: nothing is written into your project.
+  folder of its own in the system's temporary folder and removed after: nothing is written into your project — the runner has Python
+  write no bytecode, so no `__pycache__` folder is left beside your solution.
 
 ### Debug Examples
 

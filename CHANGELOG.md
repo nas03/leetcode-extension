@@ -407,6 +407,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `src/test/unit/keybindingProbe.test.ts` holds the three commands the probe runs there, where it gives the key in each, that error,
   and a state not reached to no pass. Measured on macOS with VS Code 1.148.0 and 1.74.0: `Option+Cmd+J` is bound to nothing in all
   three, and starts no chord in a terminal. A run takes about ten seconds more than before. No change to the extension's behaviour.
+- Two specs of the extension suite hold the folder of a solution to what it held after `LeetCode: Run Examples` ran. They — and
+  a unit spec that has a real `python3` run the runner for the same — start Python with `PYTHONDONTWRITEBYTECODE` and
+  `PYTHONPYCACHEPREFIX` out of its environment, whatever VS Code or the test runner was started with: before, with one of them
+  set, they passed while the runner still wrote the folder. A second unit spec pins the runner's line. No change to the extension's
+  behaviour.
 
 ### Changed
 - **An empty problem file is filled**: `LeetCode: New Problem File` fills an empty file (zero bytes) at the problem's path with the
@@ -476,6 +481,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
+  bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
+  as README says.
 - When something is typed into the file as `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` puts the problem in, the
   insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
   was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
