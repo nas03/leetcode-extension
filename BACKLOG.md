@@ -7354,7 +7354,7 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
-### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured `S`
+### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured — needs human `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
 (`['alt', 'cmd', 'j']`, the DevTools meta bit), read from VS Code's defaults (`KeyMod.WinCtrl | KeyMod.Alt | KeyJ`). Only macOS ran it. CI's
 Linux jobs (xvfb) and the `windows` job will press it; if Quick Open, the notebook's focus or the proof key behaves otherwise there, the run fails.
