@@ -6250,7 +6250,7 @@ and the real `searchProblemList` — types each of "4. Keys", "7. Keys", "41. Ke
 not for the first two, for the others; seen red on a typed text changed in its table; `src/test/suite/index.ts` lists it; it passes on the newest
 VS Code and on the floor (`npm run test:ext:floor`). The unit spec's pinned pair then names it as where an input is measured before it is written.
 
-### [ ] INFRA-38 · On Linux the download stages no archive, and the deadline's message says it removed one `S`
+### [x] INFRA-38a · On Linux the download stages no archive, and the deadline's message says it removed one `S`
 **Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
 is written to `vscode-test-<ms>.zip` under the temporary folder and unzipped from there; any other — the archive of a Linux desktop
 build — is streamed into `tar` as it comes, and nothing is staged. The deadline's message in `src/test/vscodeDownload.ts`,
@@ -6259,9 +6259,94 @@ CLAUDE.md and README's "Automated Tests and CI" all say that the archive it stag
 `downloadVSCode` finds nothing, and the sentence names nothing. INFRA-9b's Notes say so for whoever reads the first run on Linux.
 **Done when:** the two messages and the documents say what is true where — an archive staged, and removed, where the library stages
 one (a zip); none where it streams —, and a spec states both: a staged zip is removed and a `.tar.gz` stages none, each seen red on its
-wording changed. Whether that is worth the words is a human's call too: closing this item with that sentence is an answer.
+wording changed. Whether that is worth the words is a human's call too: closing this item with that sentence is an answer. For 38a, all of
+that but the probe's row of CLAUDE.md, which is 38b's.
 **Note (read for INFRA-61, 2026-12-01):** on Windows the library stages none either: a zip is buffered whole and extracted in memory (`unzipVSCode` of `out/download.js`:
 `streamToBuffer`, JSZip). So the probe's message is wrong there in the same way, and its removal finds nothing there too.
+**Done:** this commit — split in two: 38a is everything but one row of CLAUDE.md, which is 38b, under this record. The two messages — the
+launcher's (`src/test/vscodeDownload.ts`) and the probe's (`scripts/test/keybinding.test.js`) — say what is true where: "Where the library
+stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip
+into memory, on Windows, it staged none." The rest of each message is as it was; the comments of each module say the same. The documents:
+the row of `npm run test:ext` and that of `src/test/vscodeDownload.ts` in CLAUDE.md's Layout, README's "Automated Tests and CI", and
+CHANGELOG — the two bullets of INFRA-18a and INFRA-18b corrected in place under `[Unreleased]`, and one beside them. The removal is not
+changed: where the library stages none it finds nothing, as it did; the words say so now.
+**The library [read 2026-12-02, `@vscode/test-electron` 3.1.0, its `out/download.js`; run on macOS alone — what Linux and Windows stage is
+read, as INFRA-9b's Notes and INFRA-61's note above were]:** it asks the update server for a platform's build and tells a zip from all else
+by the archive's name (`const isZip = fileName?.endsWith('zip') ?? url.endsWith('.zip')`, then `format: isZip ? 'zip' : 'tgz'`); its staging
+file is `vscode-test-${Date.now()}.zip` in `os.tmpdir()`; that file is written in the zip way alone, in the `else` of the library's own
+`process.platform === 'win32'` test — the comment above that `else` names it the darwin way; on Windows the stream is read into a buffer and
+unzipped by JSZip —; the other way hands the stream to `tar -xzf -` as it comes. Which archive a platform gets is the server's, not the
+library's: a zip on macOS — INFRA-18b saw one staged —; a `.tar.gz` for a Linux desktop build is this item's Why's and INFRA-9b's Notes'
+reading, seen in no log here.
+**Specs, five:** in `src/test/unit/vscodeDownload.test.ts` — that the message says the archive is removed where the library stages one, and
+that it is: a file is staged under the name the library itself spells, read from its module, and is gone afterwards; that the message says
+none is staged where the library streams, or reads a zip into memory, on a download that stages nothing; and a reading of the library's
+module, which holds the paragraph above to its code. In `src/test/unit/keybindingProbe.test.ts` the first two, for the probe's message.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2, `npm test -- <the two files>`: 44 specs, every run below this session's] Red first, on
+the messages as they were: `4 failed | 40 passed`, the four of the wording, each by its sentence. One mutant at a time after that, each
+undone by an inverse edit and followed by an empty unstaged `git diff --stat`. The launcher's message with "it is left" for "it is removed"
+— `1 failed | 43 passed`, its spec alone; with "it is removed too" for "it staged none" — the same, its other spec; those two in the probe's
+message — the same two, in the probe's file. [after the review, the two sentences pinned as written] the Windows clause, ", or reads a zip
+into memory, on Windows", dropped from each message — `1 failed | 43 passed` each, that message's spec of the streamed archive. The
+library, edited by hand under `node_modules` — its sha256 before the first of those and after the last is `8239aa36…75976`, printed by a
+throwaway spec, since removed —: the staging name's `vscode-test-` made `vscode-staged-` — `3 failed | 41 passed`: the reading, and the two
+that stage under the library's name, each by "the name @vscode/test-electron gives the archive it stages, as its out/download.js spells it:
+expected undefined to be defined"; a write of the staging file put into the tar way — `1 failed`, "expected [ …(2) ] to have a length of 1
+but got 2"; the Windows way's `streamToBuffer` renamed, the `else`'s comment dropped, the tar way's call without the stream, `'tgz'` made
+`'tar.gz'`, and — after the review — the name's `'zip'` made `'zipx'` — `1 failed` each: the reading's seven expectations, one by each.
+The launcher's `stagedArchive` upper-cased — `4 failed | 40 passed`: the new spec by the folder, "expected [ 'vscode-test-1.zip' ] to
+deeply equal []", and the three of INFRA-18b.
+**Decision (the loop's, 2026-12-02; for a human to ratify):** (1) that a `.tar.gz` stages none is the library's doing, and a download of
+the spec's own only stands in for it; so the spec states it twice — by that stand-in with the message's sentence, and by reading the
+library's own module. A library that stages elsewhere, or under another name, turns the reading red: read it again, and change the message
+of both modules and what their patterns look for (`stagedArchive`, `STAGED_ARCHIVE`) with what it stages. The reading is of transpiled
+code: a Dependabot bump may turn it red for a recompile's sake alone — refused there, never left silently stale. As `.github/dependabot.yml`
+says that a dependency the gate refuses to move is to be ignored, whether this library is one is INFRA-116's, under 38b. That the `else` is
+the Windows test's is read from the library's comment above it, not from its braces. (2) Each message's two sentences are pinned as
+written, platforms named, as "seen red on its wording changed" asks: a message reworded turns its spec red, and the sentence here is
+changed with it. (3) The probe's row of CLAUDE.md is 38b. For the integrator: the hunks `12e704b` has in `scripts/test/keybinding.test.js`
+(the committed tree's lines 2, 20, 395 to 699, 788 and on) and in `src/test/unit/keybindingProbe.test.ts` (15, 43, 78 to 128, 384 to
+496, 687, 925, 1047) meet none of this change's (157, 723, 741; 104, 952, 995), and those of the four lanes that committed while this
+was built lie away from its in BACKLOG.md, CHANGELOG.md and CLAUDE.md: line 27 of CLAUDE.md is the one place two sides change.
+**Not run:** the probe itself — a comment, a JSDoc and one string of a message that no run reaches; its unit spec loads the script and runs
+that function —; the floor — no file of the suite, no source. Nothing ran on Linux or on Windows. The gate on the final tree:
+`npm run check` 2108 tests (the baseline: 2103); `npm run test:ext` 273 passing, 4 pending, exit 0, and 1 passing in the run with a folder;
+`npx vsce ls`: the six files.
+**Review (loop-reviewer): APPROVE; no must-fix; its eight should-fix, all taken:** Decision (2) said a reworded message turns its spec red,
+and only two phrases did — the two sentences are pinned as written now, platforms named, and the Windows clause dropped from each message
+was seen red, once per message; "by the archive's name" cited the line that only picks the format — the line that reads the name is cited
+and read now, red by its own mutant; the spec said nowhere what a red after a bump means — its comment does, both messages and both patterns
+named; 38b's "when to take it" read as a statement of the present — it is a test now, and says not to claim the item before it is met; the
+two titles ended "and removes nothing there", which a folder nothing was written to cannot show — the clause is gone; 38a was `[x]` under a
+Done when that names 38b's row — its Done when says what is 38a's; CHANGELOG's "which on Linux and on Windows there is none of" was not
+parseable — reworded. Its follow-ups: the library under Dependabot, filed as INFRA-116, which needs a human; that the `else` is the Windows
+test's is read from a comment and not from braces (in Decision (1); a reading that spans the braces is left for when a bump makes it
+matter); that the failure of `stagedArchiveName` names not the patterns (the spec's comment and Decision (1) do); the size (the line
+below); nothing ran on Linux or on Windows (above).
+Size: 238 raw lines — BACKLOG.md 91 (88 added, 3 removed), CHANGELOG.md 24, CLAUDE.md 5, README.md 4, `scripts/test/keybinding.test.js`
+9, `src/test/unit/keybindingProbe.test.ts` 36, `src/test/unit/vscodeDownload.test.ts` 60, `src/test/vscodeDownload.ts` 9 — an `M` by rule
+8's count, filed as an `S`.
+
+### [ ] INFRA-38b · The probe's row of CLAUDE.md still says the archive it staged is removed: its line was another's on `autonomy` when INFRA-38a was built `S`
+**Why:** The rest of INFRA-38 is 38a. Its Done when names the probe's row of CLAUDE.md too, and that row (`node scripts/test/keybinding.test.js`,
+in Commands) still ends its clause of the deadline with "the archive it staged is removed". On 2026-12-02 the line was `12e704b`'s on `autonomy`
+(INFRA-23, 26, 28, 29 and 30, merged while 38a was built), and a lane that changes a line `autonomy` changed conflicts at the integration, where
+`scripts/lanes.sh` stops — the lanes after it are not integrated.
+**Done when:** the row says where the archive is staged and removed, as the row of `npm run test:ext` does since 38a, and nothing else in it
+changes. When to take it: on 2026-12-02 `git log --oneline HEAD..autonomy` lists `12e704b` for this lane — take the item once it no longer does.
+Until then do not claim it — the checkbox stays `[ ]`, for a `[~]` left behind is taken first by every iteration after —: pass to the item
+after this one and say so in the commit body, since a change made now is the same conflict.
+
+### [!] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored — needs human `S`
+**Why:** The review of INFRA-38a. `src/test/unit/vscodeDownload.test.ts` reads the library's transpiled `out/download.js`, to hold the two
+deadline messages to what it stages. `.github/dependabot.yml` ignores none of the library, so its minor and patch updates come in the weekly group
+of the devDependencies, and one that recompiles `unzipVSCode` fails `npm run check` until the reading is made again. The file's own rule: "a
+dependency that `npm run check` refuses to move must be ignored here: a pull request that bumps one is red until a human closes it."
+**Done when:** a human has said which it is: the library stays in the groups, the rule gets its exception written in `dependabot.yml`'s comment,
+and the reading's red stands as the signal to read the library again (INFRA-38a's Decision (1)); or the library is ignored, as `mocha`'s majors
+are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are the infra lane's: route this item there.
+**Blocked:** a human's decision — unblocked when it is written here.
+**Attempts:** 0 — nothing for the loop to try.
 
 ### [ ] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
 **Why:** Review of INFRA-9a. `src/test/suite/index.ts` resolves when mocha reports 0 failures and never asks how many tests ran. A
@@ -7084,7 +7169,7 @@ file and its spec, recorded here when made.
 **Notes:** What a red step can be, [read] from this repository and from `@vscode/test-electron`; none of it ran on a runner:
 - The download: past ten minutes the launcher fails with the message of `src/test/vscodeDownload.ts`. It says that the archive the
   library staged is removed; on Linux the library stages none — an archive that is not a zip it streams into `tar` as it comes
-  (`out/download.js`) —, so there is nothing to remove (INFRA-38).
+  (`out/download.js`) —, so there is nothing to remove (INFRA-38; its message says so since INFRA-38a, 2026-12-02).
 - VS Code 1.74.0 does not start on the runner image — a build of 2022 on an image of today. What it prints is not known here. The
   library starts it with `--no-sandbox` (`out/runTest.js`), so the Chromium sandbox is not what fails.
 - A spec fails there alone: its title and the count are in the step's output. The same suite passes on 1.74.0 on macOS, so it is

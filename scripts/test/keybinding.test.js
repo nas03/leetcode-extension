@@ -154,7 +154,8 @@ const READ_AT_LEAST = 2000;
 // that keeps coming slowly, or an extraction that hangs, has no end of its own. [executed 2026-11-30, macOS] The newest
 // release, 372 MB, came at about 10 MB/s on the line this was measured on: a line sixteen times slower makes it still.
 const DOWNLOAD_DEADLINE = 600_000;
-// What @vscode/test-electron names the archive it stages in the temporary folder while it downloads (its download.js).
+// What @vscode/test-electron names the archive it stages in the temporary folder while it downloads a zip off Windows. A .tar.gz it
+// pipes into `tar` as it comes, and a zip on Windows it reads into memory: neither stages a file (its out/download.js; INFRA-38).
 const STAGED_ARCHIVE = /^vscode-test-\d+\.zip$/;
 
 /** `promise` as it settled, or a rejection with `message` when it has not settled after `ms`. */
@@ -720,7 +721,9 @@ async function removeProfile(dir, delays = [0, 500, 2000]) {
 /**
  * `download()` — @vscode/test-electron's `downloadAndUnzipVSCode` — under a deadline, which the library gives the call none
  * of as a whole. When the call did not finish — past the deadline, or by its own failure — the archive it staged in `tmp`
- * since it began is removed: a removal that fails is named, and the download's error is thrown all the same.
+ * since it began is removed where the library stages one: a zip off Windows. Where it stages none — a .tar.gz streamed into
+ * `tar`, a zip read into memory on Windows — there is nothing to remove, and the message says so (INFRA-38). A removal
+ * that fails is named, and the download's error is thrown all the same.
  *
  * Past the deadline the call goes on in this process until it exits, which the probe does once it has reported. Left to it is
  * a folder it was extracting into under the cache folder. Another run may be extracting the same version into that folder at
@@ -738,7 +741,7 @@ async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD
   };
   const before = names();
   try {
-    return await within(deadline, `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. The archive it staged is removed; a folder it was extracting into under .vscode-test stays until the next download removes it. Run npm run test:ext in a terminal, which shows how far the download comes, or raise DOWNLOAD_DEADLINE in this script`, download());
+    return await within(deadline, `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none. A folder it was extracting into under .vscode-test stays until the next download removes it. Run npm run test:ext in a terminal, which shows how far the download comes, or raise DOWNLOAD_DEADLINE in this script`, download());
   } catch (error) {
     for (const name of names()) {
       if (!before.includes(name) && STAGED_ARCHIVE.test(name)) {

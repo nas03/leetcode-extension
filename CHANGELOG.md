@@ -305,16 +305,22 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   Measured with two throwaway chords, since `package.json` contributes one. No change to the extension's behaviour.
 - The keybinding probe's download of VS Code has a deadline: ten minutes, extracting included. Past it the probe fails with a
   message — until now such a download waited until something else ended it, CI's limit of 30 minutes among them — and the archive
-  it staged in the temporary folder is removed. @vscode/test-electron's own timeouts end a request, and a pause between two bytes
-  of a download, after 15 s; a download that keeps coming slowly, or an extraction that hangs, has none of its own. A folder the
-  download was extracting into under `.vscode-test` is left as it is: without its `is-complete` file the library never uses it,
-  and it removes it before it downloads into it again. The probe's unit test tries the deadline without a download. No change to
-  the extension's behaviour.
+  it staged in the temporary folder is removed where it stages one — a zip on macOS. @vscode/test-electron's own timeouts end a
+  request, and a pause between two bytes of a download, after 15 s; a download that keeps coming slowly, or an extraction that
+  hangs, has none of its own. A folder the download was extracting into under `.vscode-test` is left as it is: without its
+  `is-complete` file the library never uses it, and it removes it before it downloads into it again. The probe's unit test tries
+  the deadline without a download. No change to the extension's behaviour.
 - `npm run test:ext` and the floor run get the same deadline for their download of VS Code (`src/test/vscodeDownload.ts`): ten
-  minutes, after which the run fails with a message and the archive it staged is removed. `src/test/runTest.ts` downloads through
-  that module and hands `runTests` the executable, so that `runTests` — which downloads with no deadline when it is given none —
-  downloads nothing itself; VS Code is launched as before. A unit test, `src/test/unit/vscodeDownload.test.ts`, tries the deadline
-  without a download and holds the launcher to those two statements. No change to the extension's behaviour.
+  minutes, after which the run fails with a message and the archive it staged is removed where it stages one — a zip on macOS.
+  `src/test/runTest.ts` downloads through that module and hands `runTests` the executable, so that `runTests` — which downloads with
+  no deadline when it is given none — downloads nothing itself; VS Code is launched as before. A unit test,
+  `src/test/unit/vscodeDownload.test.ts`, tries the deadline without a download and holds the launcher to those two statements. No
+  change to the extension's behaviour.
+- Both deadline messages — the keybinding probe's and that of `npm run test:ext` — say where an archive is staged and where none is:
+  a zip is staged in the temporary folder on macOS, and is removed; on Linux `@vscode/test-electron` streams a `.tar.gz` into `tar` as it
+  comes, and on Windows it reads a zip into memory, so neither stages a file and there is nothing to remove. Until now both said that the
+  archive it staged is removed — an archive that on Linux and on Windows never exists. Read in the library's own code (3.1.0), where a unit
+  test reads it too: a library that stages elsewhere, or under another name, turns it red. No change to the extension's behaviour.
 - The keybinding probe judges a chord for `LeetCode: Fetch Daily Problem` instead of skipping it. It closes the editors, takes the focus off
   whatever has it, and presses the chord there: the command then reports that there is no editor before it asks LeetCode, and the probe passes
   the chord only when VS Code's log names the command and the page shows that message. The last key is pressed only once the probe sees that
