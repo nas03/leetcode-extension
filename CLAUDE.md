@@ -195,7 +195,8 @@ command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` 
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
 the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
-the document is shown there, else in front of its own group and without taking the focus (P2-41, P2-180); a closed one is reported (P2-41).
+the document is shown there, else in front of its own group: with the focus when VS Code's `activeTextEditor` is a file of that group — so from
+the terminal and from a QuickPick too, then (P2-190) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
 fetch —, and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked
 for nothing.
@@ -365,7 +366,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - The focus is not `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: `showTextDocument(document, { viewColumn, preserveFocus: true })`
   leaves the focus where it is — a key typed keeps going into the file of another group —, and `activeTextEditor` stays that file; shown over
   the file of its own group that had the focus, no editor has it afterwards: a key typed goes into no file, while `activeTextEditor` names
-  the file shown again, exactly as when the focus is taken. A side of a diff editor is among `visibleTextEditors` too, the modified side
+  the file shown again, exactly as when the focus is taken. Nor does any answer of the API tell a file that has the focus from one that had
+  it: with the focus in the terminal or in a QuickPick, `activeTextEditor` still names a file of the own group and `tabGroups.activeTabGroup`
+  that group; with the focus on a view that is no text editor (the Settings UI), `activeTextEditor` is `undefined` and `tabGroups.activeTabGroup`
+  still that group [executed 2026-12-01, both versions]. So `editorShowing` takes the focus when `activeTextEditor` is a file of the document's
+  own group (P2-185) — from the terminal and from a QuickPick too (P2-190) — and never over such a view, after which no editor has the focus
+  (P2-191). A side of a diff editor is among `visibleTextEditors` too, the modified side
   as `activeTextEditor`, and its tab is no `TabInputText` — so `editorShowing` inserts into that side since P2-180, where `hasTab`
   alone called the document closed (BACKLOG P2-186; no run put a problem into a side). So a spec reads where keys go from VS Code's `type` command
   (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in

@@ -83,7 +83,8 @@ function hasTab(document: vscode.TextDocument): boolean {
  * The editor to insert into once LeetCode has answered (BACKLOG P2-41, P2-180): `editor` while it is visible; when another file was shown in
  * its group meanwhile — VS Code then calls the editor closed and refuses an edit to it, though its document is still open — the
  * editor that shows that document in another group, when one does; else the editor that shows it again, in front, in the group it was
- * in, without taking the focus; undefined when the document was closed, or when VS Code does not show it again. Still open is both:
+ * in — with the focus when VS Code's active editor is a file of that group, else without taking the focus (P2-185, P2-180) —;
+ * undefined when the document was closed, or when VS Code does not show it again. Still open is both:
  * `vscode.workspace.textDocuments` holds the document — it holds a hidden one and no
  * longer a closed untitled one [executed 2026-11-29, VS Code 1.74.0 and 1.148.0] — and a tab shows it. The tab is asked too because
  * VS Code may keep the document of a file on disk after its tab was closed, and such a file is not opened again.
@@ -100,11 +101,16 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   if (!vscode.workspace.textDocuments.includes(editor.document) || !hasTab(editor.document)) {
     return undefined;
   }
-  // `preserveFocus`: the focus is not taken. Where it was put meanwhile — a file of another group, the terminal, a QuickPick —, keys typed
-  // go on going; put in the file of this group that is shown over, no editor has it afterwards [executed 2026-12-01, VS Code 1.74.0
-  // and 1.148.0] (P2-180)
+  // Shown again in front of its own group, over what is in front there. Over the file of that group that has the focus, the file shown again
+  // takes the focus: a key typed afterwards goes into the file with the problem, as before P2-180 (P2-185, a human's decision). That file
+  // is VS Code's active editor, which tells this case from the focus in a file of another group — there the focus is not taken, and keys
+  // typed go on going where they were going (P2-180). Not told apart [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: a focus moved on
+  // from that file to the terminal or a QuickPick, for `activeTextEditor` still names that file — there the focus is taken as well
+  // (BACKLOG P2-190). The focus on a view that is no text editor in front of that group, the Settings UI say: `activeTextEditor` is
+  // `undefined`, the focus is not taken, and no editor has it afterwards (BACKLOG P2-191)
   // `Thenable` has no `catch`
-  return vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: true })
+  const overFocusedFile = vscode.window.activeTextEditor?.viewColumn === editor.viewColumn;
+  return vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: !overFocusedFile })
     .then((shown) => shown, () => undefined);
 }
 
@@ -118,7 +124,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * language that is, is the fetch's: the command chose it before and asks the crawler for it. A missing editor is reported
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there, else the one that shows it again in its
- * own group, in front and without taking the focus (`editorShowing`; BACKLOG P2-41, P2-180). A failed fetch is reported as an error message,
+ * own group, in front: with the focus when VS Code's active editor is a file of that group, otherwise without taking it (`editorShowing`;
+ * BACKLOG P2-41, P2-180, P2-185). A failed fetch is reported as an error message,
  * and so is a document closed meanwhile and an edit the editor does not take; nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
@@ -151,8 +158,9 @@ export async function fetchAndInsert<TProblem>(
       // success message would say otherwise. (`Thenable` has no `catch`.)
       const text = formatProblemContent(fetched);
 
-      // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41), the focus not
-      // taken (P2-180)
+      // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41): with the focus
+      // when VS Code's active editor is a file of its own group — from the terminal and a QuickPick too, then (P2-190) —, else without
+      // taking it (P2-180, P2-185)
       const target = await editorShowing(editor);
       if (target === undefined) {
         showErrorMessage(editRejectedMessage);

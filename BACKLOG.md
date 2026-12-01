@@ -3836,7 +3836,7 @@ its version; two bullets of CLAUDE.md stating one fact. The reviewer's one red f
 floor runs after it (P2-187). Deferred: P2-188 — a refused edit is reported, not tried again; P2-189 — no spec holds the
 seam to awaiting nothing between the step and the edit. CLAUDE.md (Layout, Gotchas).
 
-### [ ] P2-185 · Shown again without the focus, the file in front of its own group loses the focus: a key typed goes into no file `S`
+### [x] P2-185 · Shown again without the focus, the file in front of its own group loses the focus: a key typed goes into no file `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the focus goes to the file shown again when it is shown over the file of its own group that had the focus — a key typed afterwards goes into the problem's file, as before P2-180. Everywhere else P2-180 stands: no focus taken. The spec "shown again while another file is in front of its own group" (`fetchAndInsert.test.ts`) states it; README Quick Start step 6 and the CHANGELOG with it.
 **Why:** Found building P2-180, whose decision is "never take the focus". In the file's own group that means: the other file, which had the
 focus, is shown over, and the file shown again is not focused — no editor has the focus afterwards, so keys go nowhere until a click
@@ -3844,9 +3844,27 @@ focus, is shown over, and the file shown again is not focused — no editor has 
 again, into its docstring. Not weighed: take the focus only when the file shown over is the one that had it.
 **Done when:** a human decides — as now, or the focus goes to the file shown again when it is shown over the focused file of its own group — and
 a suite spec states it (`fetchAndInsert.test.ts`, the spec "shown again while another file is in front of its own group").
-**Notes:** needs human. README's Quick Start step 6 and CHANGELOG say what happens now. Also not measured: whether keys reach the window in CI
-(xvfb) — there the two specs of keys may be always pending; read the first CI run (INFRA-1). And the terminal and a QuickPick, where
-`preserveFocus` is the API's promise alone.
+**Notes:** needs human, up to the decision above. Not measured: whether keys reach the window in CI (xvfb) — there the two specs of keys
+may be always pending; read the first CI run (INFRA-1). The terminal and a QuickPick, where `preserveFocus` was the API's promise alone, are
+measured in the record (P2-190).
+**Done:** this commit — the decision, built. `editorShowing` (`src/fetchAndInsert.ts`) shows the file again with the focus when VS Code's
+`activeTextEditor` is a file of its own group, and otherwise as since P2-180, with `preserveFocus: true`: shown over the file of its own group
+that has the focus, a key typed afterwards goes into the file with the problem; with the focus in a file of another group it stays there. The
+spec is the P2-180 one of that case turned around, "shown again over the focused file of its own group" (`src/test/suite/fetchAndInsert.test.ts`),
+reading where the key typed after the problem goes through VS Code's `type` command, and pending where keys do not reach the window. What that
+rests on [executed 2026-12-01, a throwaway spec of the suite since removed, VS Code 1.74.0 and 1.148.0]: no answer of the API says whether the
+file in front has the focus — with the focus in the terminal or in a QuickPick, `activeTextEditor` still names it and `tabGroups.activeTabGroup`
+its group —, so there the file shown again takes the focus, as before P2-180 and against "everywhere else P2-180 stands" (P2-190); with the
+focus on the Settings UI in front of that group, `activeTextEditor` is `undefined`, no focus is taken, and no editor has it afterwards (P2-191).
+Not measured: CI's runner, where keys may not reach the window. Mutants, on both versions: the focus never taken, the code of P2-180 — the new
+spec alone red; the focus always taken — the P2-180 spec of another group alone red. Gate: `npm run check` 1693 unit tests, `npm run test:ext`
+225 passing, `npm run test:ext:floor` 225 passing, none pending in either run (2026-12-01). README (Quick Start 6, Troubleshooting), CHANGELOG,
+CLAUDE.md (Data flow, Gotchas). 159 raw lines in 7 files, a comment alone in one of them. Review: APPROVE, no must-fix; five should-fix, all
+taken — two summaries (the comment at the call, CLAUDE.md's Data flow) said the focus is otherwise not taken, which leaves out the corner of
+P2-190; a comment of `pickProblem.test.ts` read as if the file shown again had had the focus, where it is the file shown in its place; this
+item's Notes were stale once done; two blank lines between items, dropped by an edit. Seen: the reviewer's first of two runs on 1.148.0 had
+three specs pending and its second none — a window without the desktop's focus, by its reading —; where that is every run, nothing states
+which focus the seam asks for (P2-192). Follow-ups: P2-190, P2-191, P2-192.
 
 ### [ ] P2-186 · A side of a diff editor is among `visibleTextEditors`: since P2-180 the seam inserts into it — a decision, and a spec `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the modified side of a diff editor counts as the file visible in another group: the edit lands in that file's document, which is what the user asked for, and the original side is another document (another URI), so it is never chosen. A suite spec puts a problem into such a side and reads the file; the README says it in one sentence.
@@ -3887,6 +3905,41 @@ wait put there is seen by them only once it is as long as VS Code's answer's way
 round trip. A spec cannot read it at run time: it cannot wrap a `TextEditor`'s `edit` (`Cannot redefine property: edit`).
 **Done when:** a unit spec parses `src/fetchAndInsert.ts` with the TypeScript compiler, as `src/test/unit/readme.test.ts` does the sources, and
 fails on an `await` between the call of `deps.beforeEdit` and the call of `target.edit`; red by a mutant that puts one there.
+
+### [ ] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
+**Why:** Found building P2-185, measured after it. Its decision has the file shown again take the focus when it is shown over the file of its
+own group that had it, and "everywhere else P2-180 stands: no focus taken". The seam tells the cases apart by `activeTextEditor`, a file of
+the document's own group or not — and no answer of the API says whether that file has the focus: with the focus in the terminal or in a
+QuickPick, `activeTextEditor` still names the file in front of the own group and `tabGroups.activeTabGroup` that group [executed 2026-12-01,
+VS Code 1.74.0 and 1.148.0]. So a focus moved on to the terminal after the switch is taken from it — as before P2-180, against P2-180's
+decision —, and a QuickPick shown stays shown with the focus in the editor. It takes both moves within one fetch, so the quicker the fetch
+the rarer it is; not measured: how rare. README Quick Start 6 and the CHANGELOG say it.
+**Done when:** a human decides — accepted as it is, or the focus is never taken on a re-show (P2-185's decision undone), or a third way — and
+a suite spec states it either way. For a spec: the terminal is focused through `workbench.action.terminal.focus`; on 1.74.0 a key typed
+1.5 s after the first call still went into the file in front, after the second call into neither [executed 2026-12-01] — read as the first
+terminal's taking time to be made, and not seen —, so the spec waits for a key typed to go into neither file, which is its premise too.
+**Notes:** needs human, before P2-185 reaches `main`: its code goes against P2-180's decision in this corner, as far as the API lets it be
+told. Not tried: keeping track of the focus by events from the extension's activation — none says of a QuickPick that it was shown.
+
+### [ ] P2-191 · Shown over the Settings UI, focused, in front of its own group, the file shown again takes no focus: no editor has it afterwards `S`
+**Why:** Found building P2-185, measured after it. With a view that is no text editor in front of the document's own group — the Settings UI
+— and the focus on it, `activeTextEditor` is `undefined` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0], so the seam takes no focus, as
+P2-185's decision reads ("everywhere else P2-180 stands"). Shown over it without the focus, no editor has the focus afterwards: a key typed
+goes into no file — the consequence P2-185 was about, for a tab that is no file. `tabGroups.activeTabGroup` names that group there, so one
+line of `editorShowing` would cover it; the decision's letter was kept for its spirit.
+**Done when:** a human decides — as now, or the file shown again takes the focus there too (`tabGroups.activeTabGroup` beside
+`activeTextEditor`) — and a suite spec states it either way; README Quick Start 6 says it.
+**Notes:** needs human. Measured with the Settings UI alone; the Welcome page, an image preview and a Markdown preview are to be expected
+to behave the same, and were not shown.
+
+### [ ] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
+**Why:** From the review of P2-185. Its spec and the P2-180 spec of another group read where a key typed goes through VS Code's `type` command,
+and skip themselves where keys do not reach the window: in the reviewer's first of two runs on 1.148.0 three specs were pending, in its second
+none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a run both mutants of P2-185's record pass: nothing states the focus.
+**Done when:** a unit spec mocks `vscode` for `fetchAndInsert`, as `src/test/unit/readme.test.ts` does for `pickProblem` — no editor visible,
+the document among `textDocuments` and with a tab —, and asserts that `showTextDocument` is asked for `preserveFocus: false` when
+`activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
+of P2-185's record.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.

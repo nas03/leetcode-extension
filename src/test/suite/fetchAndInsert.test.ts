@@ -242,9 +242,9 @@ suite('fetchAndInsert', () => {
     });
 
     // BACKLOG P2-41 (decided by a human, 2026-11-30). Up to it this spec said the opposite: the file switched away from took nothing,
-    // and that was reported. Changed on purpose, under that decision. Since P2-180 (a human's decision of the same day) the file shown again
-    // takes the problem without taking the focus: up to it this spec also asserted that `activeTextEditor` was that file, which then held
-    // the focus. In front of its group is what is asserted now
+    // and that was reported. Changed on purpose, under that decision. Since P2-180 (a human's decision of the same day) this spec asserts
+    // no more of the focus than that the file is in front of its group: up to it it also asserted that `activeTextEditor` was that file,
+    // which then held the focus. Where keys go afterwards is the two specs of P2-180 and P2-185 further down to state
     test('an editor switched away from while LeetCode answered is shown again in front of its group and takes the problem; the file shown in its place does not', async () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
@@ -293,7 +293,7 @@ suite('fetchAndInsert', () => {
     // BACKLOG P2-180 (decided by a human, 2026-11-30): never take the focus. Up to it the file shown again took it, so keys typed meanwhile
     // in another group — or in the terminal, a QuickPick — went into it. Where keys go is read from where VS Code's `type` command writes
     // them: into the editor that has the focus. That needs a window keys reach; in one they do not the spec skips itself rather than pass
-    // without looking
+    // without looking. P2-185 (2026-12-01) excepts one case, the focus in a file of the group shown into: the spec after the next one
     test('shown again while the focus is in another group: the focus stays there, and keys keep going into the file that has it', function (this: Mocha.Context) {
         return (async () => {
             const { document, editor } = await openDocument();
@@ -333,14 +333,18 @@ suite('fetchAndInsert', () => {
         })();
     });
 
-    // The same with the other file in front of the file's own group: the file shown again is in front there and is not focused, and the
-    // file that had the focus is no longer in front — so a key typed afterwards goes into no file of this test [executed 2026-12-01,
-    // VS Code 1.74.0 and 1.148.0]. That is VS Code's consequence of not focusing the file shown over the focused one, pinned here as the
-    // proof that the focus was not taken — behaviour nobody chose (BACKLOG P2-185). Skips itself where keys do not reach the window, as
-    // the spec above does
-    test('shown again while another file is in front of its own group: a key typed afterwards goes into neither file', function (this: Mocha.Context) {
+    // BACKLOG P2-185 (decided by a human, 2026-12-01): shown again over the file of its own group that has the focus, the file shown again
+    // takes the focus — a key typed afterwards goes into the file with the problem, as before P2-180. Up to P2-180 it always took it; under
+    // P2-180 it took it never, and this spec said the opposite: the file that had the focus was shown over, and no editor had the focus
+    // afterwards [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]. The two cases — the focus in a file of this group, the focus in a file
+    // of another group (the spec above) — the seam tells apart by VS Code's active editor: a file of this group here, which does not say
+    // whether it has the focus [executed 2026-12-01, both versions: named as well with the focus in the terminal or in a QuickPick, so
+    // there the focus is taken too — BACKLOG P2-190]. Where keys go is read from where VS Code's `type` command writes them, as in the
+    // spec above, and the spec skips itself where keys do not reach the window
+    test('shown again over the focused file of its own group: the file shown again takes the focus, and a key typed afterwards goes into it', function (this: Mocha.Context) {
         return (async () => {
             const { document, editor } = await openDocument();
+            const column = editor.viewColumn;
             const shown = nothingShown();
             const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
             let keysArrive = false;
@@ -358,14 +362,17 @@ suite('fetchAndInsert', () => {
             }
             await type('*');
 
-            // The problem is in, and the key typed after it is in neither file: the file shown again did not take the focus
-            assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+            // The key typed after the problem is in the file shown again, which took the focus — alone: with it taken off, the file is as
+            // an insert leaves it —, and the file that had the focus got nothing more
+            const withKey = document.getText();
+            assert.ok(withKey.includes('*'), 'the key typed after the problem went into the file shown again');
+            assert.strictEqual(withKey.replace('*', ''), [...problemLines, 'x = 1', ''].join('\n'));
             assert.strictEqual(other.getText(), '#other\n');
-            // The control: keys still reach this window. Shown again, the other file has the focus, and the next key goes into it — so the
-            // one before went into no file for the lack of a focused editor, not of the window's focus
-            await vscode.window.showTextDocument(other);
-            await type('+');
-            assert.notStrictEqual(other.getText(), '#other\n', 'a key typed into the file in front arrives');
+            // In front of its own group, over the file that had the focus
+            assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
         })();
     });
 
