@@ -793,9 +793,9 @@ describe('README.md', () => {
 
   // BACKLOG INFRA-42. What the README's text says: every search runs over the problem list the extension keeps, which is downloaded once a
   // day, and asks LeetCode for nothing ("Fast & Cached"; step 2 under the diagram); LeetCode is asked for the problem picked (step 3); the
-  // starter code is the one of the language `leetcode.language` chooses, Python3 by default (Settings). The first and the last are held to
-  // the code here, each way; the second — that a problem is asked of LeetCode — every spec of a fetch is.
-  it('draws in its diagram what its text says of a search, of the problem picked and of the starter code (BACKLOG INFRA-42)', async () => {
+  // starter code is the one of the language `leetcode.language` chooses — the file's language by default, Python3 otherwise (Settings). The
+  // first and the last are held to the code here, each way; the second — that a problem is asked of LeetCode — every spec of a fetch is.
+  it('draws in its diagram what its text says of a search, of the problem picked and of the starter code (BACKLOG INFRA-42, INFRA-44)', async () => {
     const boxes = diagramBoxes();
     // The stages from left to right: what is typed, the search — over a list of the extension's own, before LeetCode's box —, LeetCode, the file
     expect(boxes.map((box) => box.title)).toEqual(['User Input', 'Problem List', 'LeetCode API', 'Format & Insert']);
@@ -815,10 +815,13 @@ describe('README.md', () => {
     // The problem picked is what LeetCode is asked for: written under LeetCode's box
     expect(leetCode).toContain('Fetch the problem picked: description and starter code');
 
-    // The starter is in the language the setting `leetcode.language` chooses, Python3 by default. A setting package.json contributes, whose
-    // default leaves the language to the file's — Python3 for the `.py` file of Quick Start, Java for a `.java` file — and is Python3 without
-    // an editor (`problemLanguage`, src/text/languages.ts)
-    expect(inserted).toContain('in the language leetcode.language chooses (Python3 by default)');
+    // The starter is in the language the setting `leetcode.language` chooses: the file's language by default, Python3 otherwise. The last
+    // line under the last box says what the default does (BACKLOG INFRA-44, a human's decision of 2026-11-30) — in parentheses, wrapped
+    // over the lines it needs at the column of that box's text, as every sentence under a box is. A setting package.json contributes, whose
+    // default leaves the language to the file's — Python3 for the `.py` file of Quick Start, Java for a `.java` file — and is Python3
+    // otherwise: for a file in none of the languages the extension writes in, and without an editor (`problemLanguage`,
+    // src/text/languages.ts)
+    expect(inserted).toContain('in the language leetcode.language chooses (the file\'s language by default, Python3 otherwise)');
     const language = manifest.contributes.configuration?.properties['leetcode.language'] as { default?: unknown } | undefined;
     expect(language, '`leetcode.language`, as package.json contributes it').toBeDefined();
     const atDefault = (editorLanguage: string | undefined): string => {
@@ -826,8 +829,10 @@ describe('README.md', () => {
       return 'language' in chosen ? chosen.language.slug : chosen.unsupported;
     };
     expect(atDefault('python'), 'the language the setting\'s default chooses for a Python file').toBe('python3');
-    expect(atDefault('java'), 'the language the setting\'s default chooses for a Java file: the file decides').toBe('java');
-    expect(atDefault(undefined), 'the language the setting\'s default chooses without an editor').toBe('python3');
+    expect(atDefault('java'), 'the language the setting\'s default chooses for a Java file: the file\'s language by default').toBe('java');
+    const ofNoLanguage = 'the language the setting\'s default chooses for a file in none of the languages the extension writes in';
+    expect(atDefault('plaintext'), `${ofNoLanguage}: Python3 otherwise`).toBe('python3');
+    expect(atDefault(undefined), 'the language the setting\'s default chooses without an editor: Python3 otherwise').toBe('python3');
   });
 
   it('shows as its demo the text the extension inserts for Two Sum', async () => {

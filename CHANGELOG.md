@@ -238,9 +238,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   with the search under the first and "Fetch Problem Description + Python3 Code" under the second: no stage for the search of its own,
   and the starter always Python3's. The search now has a box of its own, "Problem List (kept for 24 hours)", before LeetCode's: every
   search runs over the problem list the extension keeps, which is downloaded once a day, and asks LeetCode for nothing. LeetCode's box is
-  the problem picked. The last box says that the starter code is in the language `leetcode.language` chooses, Python3 by default. A unit
-  test reads the diagram box by box and holds it to sentences of the README's text, written in the spec, and to the code for the search and
-  for the default language. No change to the extension's behaviour.
+  the problem picked. The last box says that the starter code is in the language `leetcode.language` chooses: the file's language by
+  default, Python3 otherwise. A unit test reads the diagram box by box and holds it to sentences of the README's text, written in the
+  spec, and to the code for the search and for the default language. No change to the extension's behaviour.
 - `src/test/unit/readme.test.ts` checks the README's Troubleshooting table the other way round too: every `LeetCodeError` a source under
   `src/` raises — read as TypeScript, so a string, a template, either branch of a conditional and a string constant — must carry a piece of
   the table's first column. A new error message without its row failed no test until now. No change to the extension's behaviour.

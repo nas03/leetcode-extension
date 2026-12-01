@@ -475,7 +475,9 @@ Perfect for:
                           8, 80, 81...                  picked: description     with the starter code,
                           No search asks LeetCode;      and starter code        in the language
                           the list is downloaded                                leetcode.language chooses
-                          once a day                                            (Python3 by default)
+                          once a day                                            (the file's language
+                                                                                by default,
+                                                                                Python3 otherwise)
 ```
 
 1. **Parse Input**: Detects if input is a number prefix, title, or combined format — and whether a difficulty

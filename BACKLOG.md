@@ -4828,6 +4828,22 @@ and what the fallback then gives. Best built with P2-67, whose fix changes the s
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [!] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 — needs human `S`
+**Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting
+`leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code by default." — the reading INFRA-44
+took out of the diagram, Python3 by default for what a `.java` file gets at the default, where the extension writes Java comments and Java's
+starter. The first half of the sentence is right; "so … by default" is the loose half. INFRA-44's Why named the section as saying the same, and its
+Done when and the human's decision are the diagram's line alone; P2-76's are the description, the README's opening sentence and two feature rows.
+So since INFRA-44 the diagram says "the file's language by default, Python3 otherwise" and the section, 300 lines above, says Python3 by default,
+and no item owns the sentence. No spec holds this sentence: `readme.test.ts` reads the diagram box by box and, of the README's prose, its
+tables, its numbers and the "8" of two places alone.
+**Done when:** a human says whether the sentence is to say what the default does, in the words of INFRA-44's decision — as "so, by default, a
+docstring or comments in the language of the file, with its starter code; Python3 otherwise" —, and then it does; or that it stays, and this closes
+with that sentence. It may be taken with P2-76, if the human widens that item to this section.
+**Blocked:** a human's decision, as INFRA-44's was — unblocked when a human has written here whether the sentence stays or is to say what the
+default does; a lane takes it once its id is in `scripts/lanes.conf`.
+**Attempts:** 0 — nothing for the loop to try.
+
 ### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
 **Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
 `when: !terminalFocus` "work wherever the focus is but in a terminal". Since INFRA-51 the probe measures without the extension that
@@ -5215,7 +5231,7 @@ Follow-ups: INFRA-68.
 written, a human's of 2026-11-30; what is left is README's line and INFRA-42's spec —, and INFRA-63, INFRA-65, INFRA-66, INFRA-67 and
 INFRA-68 are in this inbox and in no lane's list.
 
-### [ ] INFRA-44 · The diagram's "(Python3 by default)" is one more place where the README says Python3 alone: for the decision of P2-76 to weigh `S`
+### [x] INFRA-44 · The diagram's "(Python3 by default)" is one more place where the README says Python3 alone: for the decision of P2-76 to weigh `S`
 **Decision (human, 2026-11-30):** with P2-76: the line says what the default does — `(the file's language by default, Python3 otherwise)` — and INFRA-42's spec changes with it.
 **Why:** The review of INFRA-42. The diagram drawn again ends `in the language leetcode.language chooses (Python3 by default)`, as INFRA-42's Done
 when asked and as the section "Daily Challenge" says of the daily problem. The features row "Other Languages" says "By default the language of the file
@@ -5225,8 +5241,48 @@ Python3 for what a `.java` file gets at the default. P2-76 names the description
 line is not among them, and was not written when P2-76 was.
 **Done when:** a human decides with P2-76 whether the line says what the default does — as `(the file's language by default, Python3 otherwise)` —,
 and INFRA-42's spec is changed with it; or that it stays as it is, and this closes with that sentence.
-**Blocked:** a human's decision, taken with P2-76's — unblocked when a human has written here whether the line stays or is to say what the default does.
-**Attempts:** 0 — nothing for the loop to try.
+**Was blocked:** a human's decision, taken with P2-76's — until the one above, which `ef018dd` wrote and set the item back to `[ ]`.
+**Attempts:** 1 — done at the first, on the decision above.
+**Done:** this commit — the last line under the last box of the diagram of README's "How It Works" says what the setting's default does, in
+the decision's words: `(the file's language by default, Python3 otherwise)` where `(Python3 by default)` stood; the rest of the diagram is as
+INFRA-42 drew it. INFRA-42's spec (`src/test/unit/readme.test.ts`; its title names INFRA-44 now) is changed with it: it holds the last box's
+text to `in the language leetcode.language chooses (the file's language by default, Python3 otherwise)` and the setting's default to the code
+for both halves — the file's language: Python3 for a Python file and Java for a Java file, as before; Python3 otherwise: without an editor, as
+before, and for a file in none of the languages the extension writes in (plain text), new. The bullet of INFRA-42 in the CHANGELOG's
+`[Unreleased]` is corrected in place, as the diagram it describes is not released: a second bullet would say the same twice.
+Decision (the loop's, the layout alone; the words are the human's): the parenthetical stands on three lines at the column of that box's text
+— `(the file's language`, `by default,`, `Python3 otherwise)` —, as each sentence under a box is wrapped there. On one line it would be 131
+columns, under a diagram whose longest line is 105; on three, they are 100, 91 and 98. The spec reads a box's lines as one sentence, so it
+stays green if a human joins them.
+[executed 2026-12-01, macOS arm64, vitest 5.1.2] Red when written, on the diagram as it was: `expected '(the active file) Docstring or commen…'
+to contain 'in the language leetcode.language cho…'`. Red on each mutant, one at a time and each restored, the restore proved by an empty
+`git diff --stat` on the work staged first. In the README alone: "language" made "languages" — the assertion on the last box's text; "Python3"
+made "Python 3" on the third line — that assertion; the second line one column to the right — `"by default,": the column the text under its
+box starts in — or two spaces cut its sentence in two: expected 81 to be 80`. In the code alone (`src/text/languages.ts`, `problemLanguage` at
+the default): always Python3 — `the language the setting's default chooses for a Java file: the file's language by default: expected 'python3'
+to be 'java'`; without an editor a value the setting does not support — `… chooses without an editor: Python3 otherwise: expected 'none' to be
+'python3'`; for a plain-text file one — `… for a file in none of the languages the extension writes in: Python3 otherwise: expected 'plaintext'
+to be 'python3'`.
+`npm run check` exit 0 (38 files, 1752 tests — the count before this item: one spec gained assertions and its title), before the review and
+after it; `npm run test:ext` exit 0 on 1.148.0 twice, before the review (235 passing, 4 pending, as in the baseline of this session; the
+launcher could not retrieve the versions — `ETIMEDOUT` — and ran the one installed, the version the baseline had chosen as the newest) and
+after it, on the final tree (238 passing, 1 pending); `npx vsce ls` lists the six files that ship — `CHANGELOG.md`, `LICENSE`, `README.md`,
+`leetcode.png`, `package.json`, `out/extension.js` —, no spec and no file of the loop's.
+**Review (loop-reviewer): APPROVE, no must-fix; its one should-fix is taken.** (1) `Follow-ups: none.` was wrong: the section "Daily
+Challenge" says of the daily problem what the diagram said until now — "a Python docstring with Python3's starter code by default" —, and no
+item owned that sentence: INFRA-69 is filed for it, needing a human. Its notes: no mutation inside this item's scope stays green; what does is
+INFRA-42's spec's design — every assertion on a box's text is `toContain`, so a line that says the opposite added under a box passes, and
+README's other prose on languages is read by nothing. It read the code (the pick and the daily command pass the editor's language to
+`problemLanguage`, and New Problem File no editor language: "otherwise"), the README, the diff and `ef018dd`; recounted the record's numbers; and
+ran `npm run check` on the final state of the spec (exit 0, 38 files, 1752 tests). The mutants and `npm run test:ext` are this record's runs.
+It left as history INFRA-42's "INFRA-44 (needs human)" and INFRA-51's "the next item is INFRA-44". 5.5 min, 68k tokens, 31 tool uses, foreground.
+**Not verified:** the diagram was not looked at as GitHub or VS Code render it, as INFRA-42's was not: that no line grew is by its characters
+counted. The floor was not run: no file of the suite changed, and no source did.
+P2-76 is `[ ]` (in the core lane's list): the README's opening sentence and its two rows say Python3 alone until it. This line did not wait for
+it: the decision does not make it, and what the line says depends on nothing in that item — it says what Settings and the row "Other Languages"
+have said since P1-1.
+Size: 95 raw lines — BACKLOG.md 62 (this record and INFRA-69's text), `readme.test.ts` 23, CHANGELOG.md 6, README.md 4: `S` was the estimate.
+Follow-ups: INFRA-69 (needs human).
 
 ### [x] INFRA-43 · A spec of the difficulty prefix's rows, on VS Code's own QuickPick, failed once in four runs of a tree that stayed clean: "the focus reaches row 2: not within 2 s" `S`
 **Why:** The baseline of INFRA-42, on a clean tree [executed 2026-11-30, macOS arm64, VS Code 1.148.0, four runs of `npm run test:ext`; between the
