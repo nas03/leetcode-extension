@@ -102,7 +102,7 @@ src/search/local.ts     searchProblemList(problems, query, limit): the search ov
                         a difficulty prefix — `e:`, `m:`, `h:`, which `parseSearchQuery` reads as `difficulty` before the number
                         and the title (P1-3) — narrows every form to the problems LeetCode gives that difficulty)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchHints, fetchExamples, searchProblems and fetchProblemList
-                        (each through the seam), in-memory caches (problems: `leetcode.cacheTtlMinutes`, 5 min by default, P1-8a); `lastFetchedProblem()`: the problem `fetchProblem` last
+                        (each through the seam), one 5-minute cache, of fetched problems (`leetcode.cacheTtlMinutes`, 5 min by default, P1-8a); `lastFetchedProblem()`: the problem `fetchProblem` last
                         resolved with, from its cache too (P1-10c); `keepExamples`, `showHeader` and `makeRunnable`, readers of
                         `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` given at construction, are read at
                         every fetch and key the problem cache, as does the language `fetchProblem(number, name, titleSlug, language)` is
@@ -112,8 +112,8 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         on, a problem whose starter is Python's (Python3, Pandas: `isPython`, as `uncommentClassDefinitions` is) has its
                         `codeSnippet` made runnable by `runnableStarter`, a function of this module over `runnableCode`,
                         `sampleCalls` and `exampleInputs` of `src/text/runnable.ts` (P1-5c); fetchProblemList
-                        asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); a search by number takes it (P0-10d)
-                        — and so does every other search since P0-10e, through `searchProblemList`: no search asks LeetCode for itself or keeps results, and the 5-minute cache holds fetched problems alone
+                        asks the whole problem list in pages of 100 (P0-10b) and keeps it for 24 hours, in memory and in the store given at construction (P0-10c); every search takes it, through `searchProblemList`
+                        (by number since P0-10d, every other form since P0-10e): no search asks LeetCode for itself or keeps results
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
                         `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
                         LeetCode asked for nothing, no download started (P2-122);

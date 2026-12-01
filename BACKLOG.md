@@ -4794,7 +4794,7 @@ the list downloads) and P1-3 (a difficulty filter, which would run in memory too
 **Notes:** P2-86 (done) leaves the rows of a prefixed search on the list until the next search answers, so the shorter this pause is, the
 shorter they are stale.
 
-### [ ] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
+### [x] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
 **Why:** Left by P0-10e. Lane features' P1-10b (`8f34990`) was not integrated when P0-10e was built, and git reports a conflict for hunks that
 touch — two edits with no unchanged line between them. So (1) the CHANGELOG bullet under "Changed" keeps its first line, "Searches and fetched
 problems are cached for 5 minutes …": P1-10b inserts a bullet right above it, and from its second line on it says that the searches' half is
@@ -4804,6 +4804,9 @@ one is left.
 **Done when:** once P1-10b is on `autonomy`, the CHANGELOG bullet opens with "Fetched problems are cached for 5 minutes …" and no longer tells
 the searches' half; CLAUDE.md's crawler entry says what every search does in one place and names the one 5-minute cache.
 **Notes:** First numbered P2-51, the id that lane features' `ff97366` gave an item of its own meanwhile: renumbered before the integration.
+**Done:** this commit — P1-10b (`8f34990`) is on `autonomy`. The CHANGELOG bullet under "Changed" opens with "Fetched problems are cached for
+5 minutes (by default: see the setting `leetcode.cacheTtlMinutes` …)" and says nothing of searches; CLAUDE.md's crawler entry names "one 5-minute
+cache, of fetched problems" and says once that every search takes the kept list, through `searchProblemList` (2026-12-02).
 
 ### [ ] P2-49 · While the problem list downloads, the list shows neither a problem nor a word `S`
 **Why:** Found in the review of P0-10d. The first search by number of a day downloads the problem list — about 42 requests, one after the other

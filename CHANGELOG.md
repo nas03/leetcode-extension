@@ -493,10 +493,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the topics LeetCode files the problem under, and `URL: …`, where LeetCode shows it. A problem LeetCode files under
   no topic has no `Topics:` line. The whole header can be switched off: see the setting `leetcode.showHeader` under
   "Added". The same goes for the file `LeetCode: New Problem File` creates.
-- Searches and fetched problems are cached for 5 minutes for as long as the extension is active, not only while
-  the list is open — for fetched problems to this day, and for searches until the search ran over the kept problem list (see the
-  next bullet). Before, the extension made a new cache for each run of `LeetCode: Fetch Problem`, so closing and reopening the
-  list asked LeetCode again for the same search, and `LeetCode: Fetch Daily Problem` had a cache of its own.
+- Fetched problems are cached for 5 minutes (by default: see the setting `leetcode.cacheTtlMinutes` under "Added") for as long
+  as the extension is active, not only while the list is open. Before, the extension made a new cache for each run of
+  `LeetCode: Fetch Problem`, so a problem fetched again after the list was closed and reopened was asked of LeetCode again.
 - **Every search runs over LeetCode's whole problem list**, which the extension keeps for 24 hours: no search asks LeetCode for
   itself. By number, every problem whose number starts with what you typed is found, up to the newest ones. Before, the extension
   asked LeetCode for a few windows of its list on every search, so a prefix such as `41` never listed the problems above number
