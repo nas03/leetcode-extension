@@ -3866,15 +3866,43 @@ item's Notes were stale once done; two blank lines between items, dropped by an 
 three specs pending and its second none — a window without the desktop's focus, by its reading —; where that is every run, nothing states
 which focus the seam asks for (P2-192). Follow-ups: P2-190, P2-191, P2-192.
 
-### [ ] P2-186 · A side of a diff editor is among `visibleTextEditors`: since P2-180 the seam inserts into it — a decision, and a spec `S`
+### [x] P2-186 · A side of a diff editor is among `visibleTextEditors`: since P2-180 the seam inserts into it — a decision, and a spec `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the modified side of a diff editor counts as the file visible in another group: the edit lands in that file's document, which is what the user asked for, and the original side is another document (another URI), so it is never chosen. A suite spec puts a problem into such a side and reads the file; the README says it in one sentence.
 **Why:** From the review of P2-180, measured after it: with a diff editor showing a document, both its sides are in `vscode.window.visibleTextEditors`
 and the modified side is `activeTextEditor` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]; its tab is no `TabInputText`, which is why
 `hasTab` called such a document closed and P2-41 reported it. Since P2-180's other-group branch the seam inserts into that side instead, when
-the document is shown nowhere else; a diff tab hidden behind another file is still reported. Measured is the API's answer alone: no run put a
-problem into a side.
+the document is shown nowhere else; a diff tab hidden behind another file is still reported (P2-197). Up to this item measured was the API's
+answer alone: no run had put a problem into a side.
 **Done when:** a human decides whether a diff editor's side is "the file visible in another group"; a suite spec states it either way; the README
 says it.
+**Done:** this commit — the decision, stated. No code changed: since P2-180 the seam's branch of another group takes the first visible editor of the
+document, and the sides of a diff editor are such editors; the comments of `src/fetchAndInsert.ts` say so now. Measured first with throwaway specs
+of the suite since removed, the same on VS Code 1.74.0 and 1.148.0: with a diff open, both its sides are in `visibleTextEditors`, each with
+`viewColumn` `undefined` — not its group's —, the modified one is `activeTextEditor`, the tab is a `TabInputTextDiff`, and an edit through a side is
+applied; `vscode.diff` opens the diff in the group that is active. Suite, `src/test/suite/fetchAndInsert.test.ts`, after the spec of another group:
+"shown as the modified side of a diff editor in another group meanwhile …" — the file's own editor hidden by another file, a second group opened, the
+diff there by `vscode.diff`: the problem goes into the file through that side, the other side's document gets nothing, the first group still shows the
+other file, and the diff is still in front of the second group with the file as its side alone —; and "… over the file's own group meanwhile …": the
+same branch with the diff in front of the group the command ran in. That second layout is not the decision's words, "in another group": its reason
+covers it, and the README's sentence and the CHANGELOG name both; it is laid before a human as P2-198 — if the words alone are meant, that spec is
+the one to change. With a side not counting, the file's own tab is shown over the diff [executed 2026-12-01, both versions, the seam changed by
+hand]. Whether a diff is in front is read from `visibleTextEditors` (`diffInFront`), not from the tab model: on 1.74.0 `tab.isActive` still named the
+diff right after the file's own tab was shown over it (CLAUDE.md, Gotchas); after `vscode.diff` the specs wait for that reading and not on the
+command's answer alone — that it could come late is the API's silence, never seen. Mutant, on both versions, with the specs as shipped: a side made
+not to count (`visibleElsewhere` asks for a `viewColumn`) — the two new specs alone red (221 passing, 4 pending, 2 failing on 1.148.0; 222 passing,
+3 pending, 2 failing on 1.74.0); nothing else. Not held by any spec: that a file open in a diff editor
+alone reads as closed. Both specs keep the file's own text tab, so `hasTab` is true in each, and a mutant that counted a diff tab would leave them
+green (read from the code by the review, not run); P2-197's spec is to ask for it. Gate (2026-12-01): `npm run check` 1693 unit tests;
+`npm run test:ext` 223 passing and 4 pending, `npm run test:ext:floor` 224 passing and 3 pending, none failing — the pending are the specs of keys, in
+a window without the desktop's focus. The first form of the two specs, before they read a diff's being in front from the visible editors, had a run
+of 227 passing and none pending on each version. README (Quick Start 6), CHANGELOG, CLAUDE.md (Data flow, Gotchas). Seen, each a new item: P2-197 — a
+file open in a diff editor alone and switched away from meanwhile is reported as not taking the problem, although it is open; P2-198 — the two
+layouts the decision does not name: the file as the original side of a diff, and the diff over the file's own group; P2-199 — untitled documents left
+open and never shown get a text tab each within 1.5 s, by what was not looked for. Review: CHANGES_REQUIRED, all taken — lane features took P2-196
+while this ran (committed first as 196 and 197, renumbered); three comments of the source and the CHANGELOG said "a side counts" where the decision
+names the modified side; `shown.errors` is read before the document's text now, so a premise that failed inside the fetch is red as itself; the specs
+wait for the diff after `vscode.diff` instead of reading at once; the record did not say that no spec holds "a file open in a diff alone reads as
+closed"; P2-197 read `overFocusedFile` wrongly, and CLAUDE.md's "where" read backwards. 254 raw lines in 6 files, 84 of them in this file.
 
 ### [ ] P2-187 · On the floor, a spec of the cursor under the comments failed one run in three: not reproduced, its message not read `S`
 **Why:** Seen beside P2-180 (2026-12-01, VS Code 1.74.0): `fetchAndInsert.test.ts`'s "with the setting cursor: the cursor at the start of the
@@ -3940,6 +3968,56 @@ none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a ru
 the document among `textDocuments` and with a tab —, and asserts that `showTextDocument` is asked for `preserveFocus: false` when
 `activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
 of P2-185's record.
+
+### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
+**Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its
+own —, and a command run from that side reads it as its editor: `activeTextEditor` is that side [executed 2026-12-01, VS Code 1.74.0 and 1.148.0].
+With the diff in front, the problem goes in [executed 2026-12-01, both versions]. Shown over meanwhile by another file of the group, the diff is
+hidden, the file's only tab is the diff's, and `hasTab` (`src/fetchAndInsert.ts`) asks for a text tab: the seam reports `Could not insert the
+problem: the file that was active when you ran the command did not take it. Open that file and run the command again.` — although
+`vscode.workspace.textDocuments` still holds the document, which is not closed [executed 2026-12-01, both versions]. P2-186 decided that a diff's
+side counts as the file being shown; whether its tab counts as the file being open was not asked. README's row for the message (Troubleshooting)
+says that a file that is still open takes the problem all the same: of this file that is not so. How a user comes by such a file was not run here:
+by VS Code's design a click on a changed file in Source Control opens a diff and no text editor of its own. No spec holds what happens today: both
+specs of P2-186 keep the file's own text tab.
+**Done when:** a human decides — a diff's tab counts as the file being open, so the file is shown again and takes the problem, or it is reported
+as now, and README's row says that a file open in a diff editor alone is among what "did not take it" means — and a suite spec states it, with a
+mutant. For "counts", measured and read: the side's `viewColumn` is `undefined`, so the seam would hand that to `showTextDocument`, which opens the
+file in the group that is active — in the diff's group when the focus stayed there [executed 2026-12-01, both versions: a text tab of the file's
+own opens beside the diff] and in another when it moved [inferred, not run] —; the group of the diff is to be read from its tab (`Tab.group` in the
+typings; not run). The rule of the focus would read wrongly there [read from the seam, not run]: `overFocusedFile` compares the active editor's
+`viewColumn` with `editor.viewColumn`, which is `undefined` for a side — so it is true when no text editor is the active one (P2-191's case, a view
+that is no text editor in front, where no focus is to be taken) or when the active editor is a side of a diff, and false when a text editor is
+active, the file in front of the diff's own group included, where P2-185's rule says the focus is to be taken. P2-185's and P2-191's decision is to
+be made for a command run in a diff editor.
+**Notes:** needs human.
+
+### [ ] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group — needs human `S`
+**Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
+original side of a diff in another group and the file's own editor hidden, the problem goes into that side [executed 2026-12-01, VS Code 1.74.0 and
+1.148.0]. The decision counts "the modified side of a diff editor"; the original side it names is the diff's — another document, never chosen —,
+not the file's. No spec holds this case, and README's sentence (Quick Start 6) names the modified side alone. (2) With the diff over the file's
+own group — in front of it, the file's own tab behind —, the problem goes into the side there [executed 2026-12-01, both versions]; the decision
+says "in another group". Its reason — the edit lands in the file's document, which is what the command was run for — was taken to cover this layout
+too: a spec of P2-186 states it, and the README's sentence and the CHANGELOG name both, "in another group or over the file's own". Were the side
+not to count in the file's own group, the file's own tab would be shown over the diff [executed 2026-12-01, both versions, the seam changed by
+hand].
+**Done when:** a human decides each. (1) As the modified side: a suite spec is added beside the two of P2-186, and the README's sentence names a
+side of a diff editor; or not: the seam takes the modified side alone, with a spec of what happens to the file then, and the README as it is.
+(2) As built: nothing changes; or by the words alone: the second spec of P2-186 states what takes the problem then instead, with the README's
+sentence and the CHANGELOG.
+**Notes:** needs human.
+
+### [ ] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
+**Why:** Found building P2-186, with a throwaway spec of the suite. With untitled documents about that `openTextDocument` made and no editor ever
+showed — the original side of a diff among them —, none had a tab right after a diff editor opened; after a wait of 1500 ms each had a text tab,
+inactive, in the active group, the diff's tab staying the active one of its group [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; the same in a
+scenario that called nothing of the seam]. Such a document outlives `workbench.action.closeAllEditors`, which closes editors alone, so one a spec
+leaves behind may get its tab in a later spec's window. Nothing in the suite reads a group's tab list for what it holds (CLAUDE.md, Gotchas), so
+nothing is red today.
+**Done when:** a throwaway spec says what starts the tabs — a timer after the document's making, a diff editor's opening, a group's, something
+else — and how long it takes at least, on both versions; the fact replaces the guess in CLAUDE.md's Gotchas; and whether a spec can do away with
+such a document is stated, with its run.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.

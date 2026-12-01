@@ -72,7 +72,10 @@ export const noEditorMessage = 'No active editor found. Please open a file first
  */
 const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
 
-/** Whether a tab of some group shows `document` as a text editor: whether the user still has it open. */
+/**
+ * Whether a tab of some group shows `document` as a text editor: whether the user still has it open. A diff editor's tab is not one, so
+ * a file open in a diff editor alone reads as closed (BACKLOG P2-197).
+ */
 function hasTab(document: vscode.TextDocument): boolean {
   const uri = document.uri.toString();
   return vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) =>
@@ -82,7 +85,9 @@ function hasTab(document: vscode.TextDocument): boolean {
 /**
  * The editor to insert into once LeetCode has answered (BACKLOG P2-41, P2-180): `editor` while it is visible; when another file was shown in
  * its group meanwhile — VS Code then calls the editor closed and refuses an edit to it, though its document is still open — the
- * editor that shows that document in another group, when one does; else the editor that shows it again, in front, in the group it was
+ * editor that shows that document elsewhere — in another group, or as a side of a diff editor in front of its own: its modified side by a
+ * human's decision (P2-186), its original side as well, which no decision names (P2-198) —; else the editor that shows it again, in front,
+ * in the group it was
  * in — with the focus when VS Code's active editor is a file of that group, else without taking the focus (P2-185, P2-180) —;
  * undefined when the document was closed, or when VS Code does not show it again. Still open is both:
  * `vscode.workspace.textDocuments` holds the document — it holds a hidden one and no
@@ -93,7 +98,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   if (vscode.window.visibleTextEditors.includes(editor)) {
     return editor;
   }
-  // Shown in another group meanwhile: that editor takes the problem, and nothing is brought to the front of the group it was in (P2-180)
+  // Shown in another group meanwhile, or as the modified side of a diff editor (P2-186, a human's decision) — or as its original side,
+  // which no decision names (P2-198) —: that editor takes the problem, and nothing is brought to the front of the group it was in (P2-180)
   const visibleElsewhere = vscode.window.visibleTextEditors.find((visible) => visible.document === editor.document);
   if (visibleElsewhere !== undefined) {
     return visibleElsewhere;
@@ -123,7 +129,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * instead: the code under it stays, the starter is not written again, and the message says so (BACKLOG P1-4b). Which
  * language that is, is the fetch's: the command chose it before and asks the crawler for it. A missing editor is reported
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
- * editor that shows its document: the one in another group when the document is shown there, else the one that shows it again in its
+ * editor that shows its document: the one in another group when the document is shown there — as the modified side of a diff editor too, in
+ * that group or in the file's own (P2-186) —, else the one that shows it again in its
  * own group, in front: with the focus when VS Code's active editor is a file of that group, otherwise without taking it (`editorShowing`;
  * BACKLOG P2-41, P2-180, P2-185). A failed fetch is reported as an error message,
  * and so is a document closed meanwhile and an edit the editor does not take; nothing is inserted then.

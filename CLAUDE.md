@@ -195,8 +195,9 @@ command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` 
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
 the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
-the document is shown there, else in front of its own group: with the focus when VS Code's `activeTextEditor` is a file of that group — so from
-the terminal and from a QuickPick too, then (P2-190) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
+the document is shown there — the modified side of a diff editor among them, in that group or in front of the file's own (P2-186) —, else in
+front of its own group: with the focus when VS Code's `activeTextEditor` is a file of that group — so from the terminal and from a QuickPick
+too, then (P2-190) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
 fetch —, and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked
 for nothing.
@@ -371,13 +372,24 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   that group; with the focus on a view that is no text editor (the Settings UI), `activeTextEditor` is `undefined` and `tabGroups.activeTabGroup`
   still that group [executed 2026-12-01, both versions]. So `editorShowing` takes the focus when `activeTextEditor` is a file of the document's
   own group (P2-185) — from the terminal and from a QuickPick too (P2-190) — and never over such a view, after which no editor has the focus
-  (P2-191). A side of a diff editor is among `visibleTextEditors` too, the modified side
-  as `activeTextEditor`, and its tab is no `TabInputText` — so `editorShowing` inserts into that side since P2-180, where `hasTab`
-  alone called the document closed (BACKLOG P2-186; no run put a problem into a side). So a spec reads where keys go from VS Code's `type` command
+  (P2-191). So a spec reads where keys go from VS Code's `type` command
   (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in
   `src/test/suite/fetchAndInsert.test.ts`, whose two specs of the focus skip themselves when a key typed into the file in front does not
   arrive; `this.skip()` after an `await` is a pending spec to mocha 10). Not measured: the terminal and a QuickPick, where the seam's
   `preserveFocus` (P2-180) is the API's promise alone.
+- A diff editor's sides are editors too [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: with a diff open, both are among `visibleTextEditors`,
+  the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
+  `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a
+  human, and two suite specs put a problem into that side, in another group and over the file's own (`diffInFront`, `src/test/suite/fetchAndInsert.test.ts`;
+  BACKLOG P2-186). It takes the original side as well when that holds the file, which no decision names (BACKLOG P2-198). A file whose only tab is
+  a diff's still reads as closed, and is reported; no spec holds that (BACKLOG P2-197). For a spec: whether a diff is in front is read from
+  `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the
+  diff, where the visible editors were that tab's editor alone —; a diff is opened by `vscode.diff` (`executeCommand('vscode.diff', original,
+  modified, title)`) in the group that is active, and a spec waits for `diffInFront` after it, not on the command's answer alone; and untitled
+  documents left open and never shown — the diff's original side among them when a spec makes it so — get a text tab each, inactive, in the
+  active group: none right after the diff opened, all within a wait of 1.5 s [executed 2026-12-01, both versions, in a scenario that calls nothing
+  of the seam; what starts them was not looked for (BACKLOG P2-199)]. So a spec that leaves such documents about does not read a group's tab list
+  for what it holds.
 - VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
   `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing
   stays listed regardless of what is typed only with `alwaysShow: true` (`failureRow` in `src/pickProblem.ts`) [executed
