@@ -3795,7 +3795,7 @@ after the edit —, and a mutant of the reading that leaves it out turns the fir
 natively, `for (await using … of …)`, and a `yield` — a generator is no `Thenable`, so the seam's function is none. Of the Done when's three
 rows the first was run above; the other two are reasoned — say so when it is built.
 
-### [ ] P2-289 · A floor run with the window focused ended `3 failing` once: the third failing title was not read — needs human `S`
+### [x] P2-289 · A floor run with the window focused ended `3 failing` once: the third failing title was not read `S`
 **Why:** Seen in the iteration of P2-206 and not read whole. [executed 2026-12-01, VS Code 1.74.0] The floor run that carried the corrected
 first form of P2-206's probe — second of the suite's files (`src/test/suite/index.ts`), about 35 s long, the window with the desktop's focus
 in each of its readings — ended `263 passing, 1 pending, 3 failing`, `Exit code: 1`. Two of the three are INFRA-72's. The third title was not
@@ -3810,6 +3810,7 @@ is fixed forward or filed with its title, and three such runs end on INFRA-72's 
 of the three ran in each.
 **Notes:** needs human: the loop cannot give a window the desktop's focus. Of those five floor runs the three with a probe had the window
 focused in the probe's first readings, the two without one had the three specs pending. The two files are the core's and the features lane's.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** closed unread. Two of the three failures were INFRA-72's, which is done; the third cannot be recovered, and the loop cannot give a window the desktop's focus. The CI floor job runs the suite on 1.74.0 on every push: a failure there, or in a later focused run read whole, is filed with its title.
 
 ### [x] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read; not reproduced 2026-12-01, the promise settles as its editor is shown `S`
 **Why:** Seen by the probe of P2-204 on VS Code 1.74.0, and on 1.148.0 not. In the last form of the probe the promise of a
@@ -3902,7 +3903,7 @@ was in no source of the table; the row and its mutant are the eighth), four foll
 the step and still be counted, and P2-297's Notes say which of its rows were run; two left: the type `Wait` admits a plain `for…of`, which the
 collection alone keeps out — moot, the reviewer wrote, with the row —, and INFRA-72's red leg, not this change's).
 
-### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter — needs human `S`
+### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter `S`
 **Why:** From the review of P2-188, read there and not run. The second attempt applies the same rules to the document as it is then. In a file that
 holds the problem's comments and the user's solution, a keystroke that lands on a line above the docstring — Enter at the start of the first
 line — has the document no longer start with the docstring: `problemComments` (`src/text/python.ts`) finds none, its opener being the typed line
@@ -3915,6 +3916,7 @@ not write where the first would have replaced — and a suite spec states it (`t
 `src/test/suite/fetchAndInsert.test.ts`).
 **Notes:** needs human. Not built: the two other ways. For the second, `problemComments` takes lines alone; the block's line would be the first
 attempt's, and whether the block is still the same lines is to be checked by its number line.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the third way: the second attempt does not write where the first would have replaced. When the comments the first attempt found are no longer at the document's start, nothing is written and the message of a refused edit is shown, as before P2-188. That is the safe default: two descriptions and two starters above the user's solution is the worst outcome. A suite spec states it (`typedMeanwhile` with `at` above the comments).
 
 ### [x] P2-204 · Nothing holds the seam to looking for the file again on its second attempt: a file switched away from between the two is shown again by the code, and no spec says so `S`
 **Why:** From the review of P2-188. Since it the second attempt of the seam (`src/fetchAndInsert.ts`) runs `editorShowing` again: a file switched
@@ -4287,7 +4289,7 @@ active, the file in front of the diff's own group included, where P2-185's rule 
 be made for a command run in a diff editor.
 **Notes:** needs human.
 
-### [ ] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group — needs human `S`
+### [ ] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
 original side of a diff in another group and the file's own editor hidden, the problem goes into that side [executed 2026-12-01, VS Code 1.74.0 and
 1.148.0]. The decision counts "the modified side of a diff editor"; the original side it names is the diff's — another document, never chosen —,
@@ -4302,6 +4304,7 @@ side of a diff editor; or not: the seam takes the modified side alone, with a sp
 (2) As built: nothing changes; or by the words alone: the second spec of P2-186 states what takes the problem then instead, with the README's
 sentence and the CHANGELOG.
 **Notes:** needs human.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** (1) as built: the file as either side of a diff counts, since the edit lands in the file's own document. A suite spec is added beside the two of P2-186, and the README's sentence names a side of a diff editor. (2) as built: nothing changes.
 
 ### [ ] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
 **Why:** Found building P2-186, with a throwaway spec of the suite. With untitled documents about that `openTextDocument` made and no editor ever
@@ -5349,7 +5352,7 @@ solution after it; or the record says why none can run here — the Python exten
 "the same script" where they say both commands. The second way is a human's word.
 **Notes:** the files are the features lane's.
 
-### [ ] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it — needs human `S`
+### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
 imports. An interpreter of a virtual environment kept in the project (`.venv`) may compile into its own `site-packages` when it starts — Python's
 doing, in the project's folder —, which the line cannot reach; the Done when of INFRA-72 allowed the interpreter's side too (`-B`, or
@@ -5357,6 +5360,7 @@ doing, in the project's folder —, which the line cannot reach; the Done when o
 semantics, not run; whether a `python -m venv` leaves anything to compile on a first run was not looked at.
 **Done when:** a human says whether README's sentence is to cover an interpreter's own start-up. If so: both starts set the variable, each with a
 spec, and README says so. If not: this closes with that sentence, and README's says "the runner", as it does since INFRA-72.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** README's sentence does not cover an interpreter's own start-up, and it says "the runner", as it does since INFRA-72. pip compiles a virtual environment's packages when it installs them, so its start-up has little or nothing left to write. Closed with no code.
 
 ### [ ] INFRA-76 · A state's check lines print after all its first keys were pressed: when a later key's read throws, those of the keys before it are lost `S`
 **Why:** The review of INFRA-110. `reachAndPress` presses every distinct first key of a state before the loop that judges them runs;
@@ -5582,6 +5586,7 @@ setting names alone, so nothing is seen red: the evidence is the diff and the tw
 warning, a line in README's Building block that says what to expect, and why npm marks `fsevents` `hasInstallScript` —; none is recorded as done — INFRA-32's record lists
 them under "Not verified". They are the integrator's to file or to close with a sentence. "Do not run
 `npm approve-scripts`" is INFRA-32's decision and stays.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the item is built as its Done when says. Of the three asks in INFRA-37's record: the CI read stays a human's (it comes with the next run read); README gets no line about the warning, since npm prints it and goes on; why npm marks `fsevents` is left unexplained, as the row already says its package.json declares no script. All three are closed with this sentence.
 
 ### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
 **Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
@@ -7632,11 +7637,12 @@ those and by no capture of its own: whether LeetCode reads the list back from th
 **Done when:** a human captures `fetchExamples`' answer for one such problem of each kind, byte for byte under `src/test/unit/responses/`; a real `python3` runs a solution that passes on each, in
 `src/test/suite/runExamples.test.ts`; if LeetCode reads the argument back otherwise, `exampleCases` is changed to what the capture shows; README's sentence then says "as captured".
 
-### [ ] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be — needs human `S`
+### [ ] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be `S`
 **Why:** Found by the review of P2-182. Since P2-182 `output.paramindex` is read beside a return written `void` alone; beside any other return the return alone is compared, as before — and no capture holds the two
 together. A problem that states two outputs in one `Output:` line (Remove Duplicates from Sorted Array, 26: `Output: 2, nums = [1,2,_]`, as remembered) is refused today as `literal`.
 **Done when:** a human captures `fetchExamples`' answer for such a problem under `src/test/unit/responses/`, and this item says what its `metaData` and its examples hold; from the capture, `exampleCases` refuses such a
 `metaData` on purpose or compares what LeetCode compares, with a spec on the capture and README put right.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the integrator writes a capture script for a human to run (`.claude/loop/live-capture/capture5.mjs`: Remove Duplicates from Sorted Array and Remove Element). Until the capture is in `src/test/unit/responses/`, the lane passes this item over.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
