@@ -5331,7 +5331,7 @@ hints for` name such a file among their causes (the review of P2-77). Best built
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
+### [x] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
 **Why:** The review of INFRA-72. `bytecodeByDefault` (`src/test/suite/runExamples.test.ts`) takes `PYTHONDONTWRITEBYTECODE` and
 `PYTHONPYCACHEPREFIX` out of the two runs; an interpreter that writes none with nothing set — an installation of its own, a `pyvenv.cfg`, a
 `sitecustomize` — is not reached by them, and there the two are green with the runner's line dropped. The unit spec of INFRA-72
@@ -5342,6 +5342,19 @@ does — one control for both, not two —; seen so under `PYTHONDONTWRITEBYTECO
 green; and green without the variable, on both versions.
 **Notes:** the file is the features lane's; which lane takes it is the integrator's. A suite spec cannot run before its own body, so the control is a
 function the two call first.
+**Done:** this commit — one control, `writesBytecodeWithNothingSet(folder)` in `src/test/suite/runExamples.test.ts`, which the two call
+first, before any `await`: a `bytecode_probe.py` beside the solution, imported by `python3 -c` with the two variables taken out of the
+control's own environment, as the unit spec's control does; where no `__pycache__` appears the spec skips itself. What the control wrote is
+removed, and a folder that holds a `__pycache__` already is refused. Runs [executed 2026-12-02, macOS arm64]: green on 1.148.0 (279 + 1, 3
+pending) and on 1.74.0 (280 + 1, 2 pending), both specs passing; under `PYTHONDONTWRITEBYTECODE=1` and nothing else, both green — the control
+takes the variable out itself; an interpreter that writes none with nothing set, simulated by a `sitecustomize.py` on `PYTHONPATH` that sets
+`sys.dont_write_bytecode` (an import wrote none by hand): both skipped (276 + 1, 6 pending); the control made `|| true` under the same
+simulation: both green — what the control is there to catch. **The loop's decision, to ratify:** the Done when's own mutant — the
+wrapper's removal a no-op, `PYTHONDONTWRITEBYTECODE=1` — turns both **red**, not skipped: since P2-303 a wrapper that took nothing out is red on
+the solution's printed line, and a control that read the environment the wrapper leaves would turn that red into a skip. So the control
+strips the two itself, and the item's "skipped, not green" is met by the simulated interpreter. `npm run check` exit 0 (2122). Review
+(loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
+recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
 ### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured

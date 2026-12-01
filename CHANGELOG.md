@@ -440,6 +440,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The two specs of the extension suite that hold the folder of a solution after `LeetCode: Run Examples` now read what the
   solution's Python saw of `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, set by the specs themselves: a run that still had
   one is red. No change to the extension's behaviour.
+- The same two specs skip themselves where Python writes no bytecode even with nothing set — where the folder they read
+  would prove nothing —, as the unit spec of the runner does. No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they

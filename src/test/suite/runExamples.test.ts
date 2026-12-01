@@ -135,6 +135,32 @@ async function withBytecodeVariablesSet(prefix: string, body: () => Promise<void
   }
 }
 
+/**
+ * The control of the two specs that hold the folder of a solution (BACKLOG INFRA-73): whether a plain import of a file in `folder` — beside the solution — writes a
+ * `__pycache__` folder there when neither variable is set, as `pythonReads.test.ts`'s control asks (INFRA-72). Where it writes none — an interpreter of its own, a
+ * `pyvenv.cfg`, a `sitecustomize` —, the runner's line could be dropped and the two would stay green, so they skip themselves. The two variables are taken out of
+ * the control's own environment, not by `bytecodeByDefault`: a wrapper that took nothing out is then red by what the run's Python printed (P2-303), not skipped.
+ * What the control wrote is removed: the folder holds what it held before.
+ */
+function writesBytecodeWithNothingSet(folder: string): boolean {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.PYTHONDONTWRITEBYTECODE;
+  delete env.PYTHONPYCACHEPREFIX;
+  const probe = path.join(folder, 'bytecode_probe.py');
+  const cache = path.join(folder, '__pycache__');
+  assert.ok(!fs.existsSync(cache), 'the control is given a folder with no __pycache__, which it would read as its own and remove');
+  fs.writeFileSync(probe, 'probed = True\n');
+  try {
+    // The folder is put on sys.path by the control itself: with PYTHONSAFEPATH set, -c adds none
+    const control = spawnSync('python3', ['-c', 'import sys; sys.path.insert(0, ""); import bytecode_probe'], { cwd: folder, encoding: 'utf8', timeout: 10_000, env });
+    assert.deepStrictEqual([control.status, control.stderr], [0, ''], 'the control imports its file');
+    return fs.existsSync(cache);
+  } finally {
+    fs.rmSync(probe, { force: true });
+    fs.rmSync(cache, { recursive: true, force: true });
+  }
+}
+
 suite('runExamples (P1-11e)', () => {
   let parent: string;
   let messages: string[];
@@ -326,7 +352,12 @@ suite('runExamples (P1-11e)', () => {
     if (!hasPython3) {
       this.skip();
     }
-    this.timeout(20_000);
+    // The control's start of Python is in the budget too (INFRA-73)
+    this.timeout(30_000);
+    // Where Python writes no bytecode even with nothing set, the folder read below would prove nothing (INFRA-73)
+    if (!writesBytecodeWithNothingSet(parent)) {
+      this.skip();
+    }
     // The folder of the solution is read after the run (INFRA-72), the two variables set around the wrapper (P2-303)
     await withBytecodeVariablesSet(path.join(parent, 'bytecode'), () => bytecodeByDefault(async () => {
       fs.writeFileSync(solution(), `${twoSumHeader}${printsWhatItSaw}class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n`
@@ -559,7 +590,12 @@ suite('runExamples (P1-11e)', () => {
     if (!hasPython3) {
       this.skip();
     }
-    this.timeout(20_000);
+    // The control's start of Python is in the budget too (INFRA-73)
+    this.timeout(30_000);
+    // Where Python writes no bytecode even with nothing set, the folder read below would prove nothing (INFRA-73)
+    if (!writesBytecodeWithNothingSet(parent)) {
+      this.skip();
+    }
     // The folder of the solution is read after the run (INFRA-72), the two variables set around the wrapper (P2-303)
     await withBytecodeVariablesSet(path.join(parent, 'bytecode'), () => bytecodeByDefault(async () => {
       fs.writeFileSync(solution(), `${twoSumHeader}${printsWhatItSaw}class Solution:\n    def twoSum(self, nums, target):\n        while True:\n            pass\n`);
