@@ -3775,6 +3775,60 @@ picks the item up.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-203 · A keystroke that lands above the description as the problem is put in again: the second attempt writes the problem in a second time, with its starter — needs human `S`
+**Why:** From the review of P2-188, read there and not run. The second attempt applies the same rules to the document as it is then. In a file that
+holds the problem's comments and the user's solution, a keystroke that lands on a line above the docstring — Enter at the start of the first
+line — has the document no longer start with the docstring: `problemComments` (`src/text/python.ts`) finds none, its opener being the typed line
+then, and the second attempt inserts the whole text at the top, starter included. The file then holds two descriptions and two starters above
+the user's solution — what P1-4b exists to prevent — where without the retry the message came and nothing was written. The window is P2-188's:
+between the seam's read and its edit. The spec of P2-188 that replaces types below the comments on purpose.
+**Done when:** a human decides — as now, by the same rules, and a suite spec pins it; or the second attempt looks for the comments where the
+first attempt found them, a block moved down by whole lines with the typed lines above it, and replaces them there; or the second attempt does
+not write where the first would have replaced — and a suite spec states it (`typedMeanwhile` with `at` above the comments,
+`src/test/suite/fetchAndInsert.test.ts`).
+**Notes:** needs human. Not built: the two other ways. For the second, `problemComments` takes lines alone; the block's line would be the first
+attempt's, and whether the block is still the same lines is to be checked by its number line.
+
+### [ ] P2-204 · Nothing holds the seam to looking for the file again on its second attempt: a file switched away from between the two is shown again by the code, and no spec says so `S`
+**Why:** From the review of P2-188. Since it the second attempt of the seam (`src/fetchAndInsert.ts`) runs `editorShowing` again: a file switched
+away from in the window of the first refusal — the round trip of the refused edit, about a millisecond — is shown again and takes the problem,
+as the rule of P2-41 says of a file still open; one closed then is reported. Without that call the second edit would be refused and the message
+shown for a file that is open. Read from the code: no spec holds it, for in each spec of P2-188 the document is still visible at the second
+attempt.
+**Done when:** a suite spec switches to another file from `beforeEdit`, before the first attempt alone, and states that the file is shown
+again in front of its group and takes the problem; red by a mutant that runs `editorShowing` once, before the loop. If the spec cannot rest on
+no timing — whether VS Code refuses the seam's edit when the file is switched away from in the same turn is not measured — the record says what
+was measured, and CLAUDE.md's Gotchas says the step is held by no spec.
+**Notes:** free to take. To measure first, in a throwaway spec on both versions: `beforeEdit` starting `showTextDocument(other)` and not waiting
+— whether the seam's edit resolves `false` or is applied, and how often each.
+
+### [ ] P2-201 · A new untitled document takes the name of one just closed, and that one's closing, told late, closes it `M`
+**Why:** Found closing P2-187, measured there. VS Code names a new untitled document as the one just closed — `Untitled-1` again in 3999 of
+4000 opens that followed `closeAllEditors` [executed 2026-12-01, VS Code 1.74.0; 1999 of 2000 on 1.148.0] —, and the telling of that one's
+closing can reach the extension host after the new one has opened: with `showTextDocument` on the new document right after, twice in 5300
+runs on 1.74.0 [1500 on 1.148.0, none] a close event for that name came 0.2 ms after the new one had opened, no editor was visible after it,
+and an empty document of that name opened in place of the first: the seam put the problem into that, and the spec's file was gone from the
+document. Without that call: none in 8700 runs. Exposed for what was seen are the specs where the seam shows a file again
+(`editorShowing`, `src/fetchAndInsert.ts`), for there it calls `showTextDocument` itself; whether a spec is exposed without that call is
+not known.
+**Done when:** the helpers of the suite that open an untitled document (`openDocument` and its like in the spec files) wait, bounded, and
+skipping documents a tab shows, until no untitled document is left — or open the documents under names of their own; measured in a loop that
+fails without it, if a way to make the late telling come is found, and failing that the record says how many runs each way had; the row of
+P2-187's loop and the specs of a file shown again are green on both versions; CLAUDE.md's Gotcha names the helper.
+**Notes:** free to take. Not looked for: what in VS Code closes the new document; whether the re-show is needed for it (none in 8700 runs
+without, a rate that proves nothing either way); what the suite does under load (one run with a probe that opened and closed an editor in
+another group every 2 ms failed 29 specs, and was not read: P2-187's record); and whether P2-199's tabs for unshown untitled documents are
+the same thing seen another way.
+
+### [ ] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole — needs human `S`
+**Why:** P2-187's Done when asked that a floor run which fails its spec keeps the whole message, and twice one was cut by a filter written
+around another failure. Met by a Gotcha in CLAUDE.md alone, which an iteration reads when it will. The place each iteration reads before it
+runs its gate is the skill (`.claude/skills/iterate/SKILL.md`, a guardrail under rule 7): its steps 1 and 5 name `npm run test:ext` and no
+way to read a red one.
+**Done when:** a human adds to the skill's step 5 one sentence, and closes this item: a red extension run is read through a pipe that ends
+in `tail -N`, N large for a red run, or in a `grep` on every failing title with lines enough after each — never `head`, never a filter
+around the title of one failure (CLAUDE.md, Gotchas).
+**Notes:** needs human: `.claude/**` is not written unattended. Proposed text alone.
 ### [x] P2-180 · A file shown again after LeetCode answers takes the focus, and the front of its group `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** never take the focus: when the file is visible in any group, insert into that visible editor; when it is open but not visible, show it with `preserveFocus: true` in its own column and insert there. Specs and README follow.
 **Why:** Review of P2-41. When the file a command ran in was switched away from, `editorShowing` (`src/fetchAndInsert.ts`) calls
@@ -3904,7 +3958,7 @@ names the modified side; `shown.errors` is read before the document's text now, 
 wait for the diff after `vscode.diff` instead of reading at once; the record did not say that no spec holds "a file open in a diff alone reads as
 closed"; P2-197 read `overFocusedFile` wrongly, and CLAUDE.md's "where" read backwards. 254 raw lines in 6 files, 84 of them in this file.
 
-### [ ] P2-187 · On the floor, a spec of the cursor under the comments failed one run in three: not reproduced, its message not read `S`
+### [x] P2-187 · On the floor, a spec of the cursor under the comments failed one run in three: not reproduced, its message not read `S`
 **Why:** Seen beside P2-180 (2026-12-01, VS Code 1.74.0): `fetchAndInsert.test.ts`'s "with the setting cursor: the cursor at the start of the
 blank line under them: the problem goes in above that line, a second copy" failed once with a deep-equal mismatch of two different lengths, and
 passed in the seven floor runs after it. The spec sets `editor.selection` right before the seam and never leaves the path of an editor that
@@ -3914,8 +3968,39 @@ a selection set from the extension host answered by an older one from VS Code.
 filter on the failing titles, or on `tail`); then the spec waits for its selection as VS Code reports it, or the record says what was seen.
 **Notes:** seen again beside P2-181 (2026-12-01, VS Code 1.74.0, its review): one of the reviewer's three floor runs was red with one spec, its title
 lost to a filter again; the four floor runs after it, with the failing titles kept, were green. Which spec failed is not known.
+**Done:** this commit — the record, and no change to the spec: its cursor was read right every time, in both failures too.
+[executed 2026-12-01, VS Code 1.74.0 unless a version is named; a throwaway spec of the suite since removed, running the row's own body —
+the file of `fileHolding(problem)`, the cursor at (8, 0), `again` at `cursor` — over and over with `closeAllEditors` between two runs, and
+reading the cursor from the setting's reader, which the seam asks right before its own read] As shipped, the seam reads the cursor in the
+turn of the extension host in which the spec set it, 0.0 to 0.1 ms after it; VS Code reports that selection 2.6 to 2.9 ms after it was set,
+with the edit's change, so no report of VS Code's comes between. 6700 runs on 1.74.0 and 2000 on 1.148.0: the cursor at (8, 0) and the
+document as the row expects, every time. One macrotask's hop put before the read, in the fetch of the probe's `deps`: 1300 runs, none; one
+millisecond there: 1300, none. So the Why's reading of the lengths — a selection set from the extension host, answered by an older one of VS
+Code's — was not seen, and the spec is not made to wait for VS Code's report of its selection: the failures below did not have the cursor
+wrong, and waiting keeps no document from being closed.
+A re-show before the read — `showTextDocument(document, { preserveFocus: true })` on the open document, in that fetch — failed the row twice
+in 5300 runs on 1.74.0: once in 300, once in 1500, and not in the 1500 and the 2000 after them; 1500 on 1.148.0, none. Both times the cursor
+was read at (8, 0) and the document afterwards held 17 lines. The second time, the document read as empty when the seam read it, and its
+events were kept, in ms from the start of the run: `Untitled-1` opens with 319 characters at 3.1 and its editor is shown at 3.2; an
+`Untitled-1` closes at 3.3 and no editor is visible; an `Untitled-1` with no characters opens at 6.4; an editor is visible at 11.1; the edit
+lands at 16.3. The run before had closed its own `Untitled-1`, and VS Code gave the new document that name — as it did in 3999 of 4000 runs
+on 1.74.0 and 1999 of 2000 on 1.148.0; by what rule was not read —, and here the telling of that closing reached the extension host 0.2 ms
+after the new one had opened: in 4000 other runs no close event came after the run had begun. The document afterwards was the problem's text
+alone, 17 lines where the row expects 29 and nothing of the file in it; the first time its message was kept whole: `AssertionError`:
+`Expected values to be strictly deep-equal:` and `+ actual - expected`, adding the example, the quotes, the blank line and the starter,
+and removing the comments of the first fetch and the solution. The seam said it had fetched the
+problem. With a wait before each run until no untitled document was open: 1500 runs on each version, none — at one in some thousand, no
+proof. Not known: what the two runs beside P2-180 and P2-181 failed of, their messages cut; and whether the seam of those runs re-showed an
+editor that was visible — a draft, a mutant, a seam changed by hand for a measurement, as P2-181's review had — where the seam as shipped
+re-shows none. Not looked for: what in VS Code closes the new document, and whether the re-show is needed for it — without it, none in 8700
+runs, at a rate no proof either way. One floor run, with a probe that opened and closed an editor in another group every 2 ms, went red after
+its fourth kind — 29 specs failing, the probe among them — and was not read, and its cause is not known; the lines its first part printed
+before that, 300 runs of each kind, the row failing once with the re-show, are among the numbers. P2-201 holds the hazard for the suite;
+P2-202, the reading of a red run. CLAUDE.md's Gotchas has the untitled names and how a red run is read whole. Gate, on the
+tree as it was, the spec restored: `npm run check` 1737 unit tests; `npm run test:ext` 228 passing and 4 pending, none failing; the floor
+with a probe in five green runs, 230 passing and 3 pending. No CHANGELOG entry: nothing a user sees changed.
 
-### [ ] P2-188 · An edit refused because something was typed meanwhile is reported, not tried again `S`
+### [x] P2-188 · An edit refused because something was typed meanwhile is reported, not tried again `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** tried once more. When VS Code refuses the edit, the seam reads the document as it is then and inserts again — the place read anew, the comments replaced and the starter not written again by the same rules —; a second refusal is reported with today's message. The two specs of `typedMeanwhile` change to state the retry (one competing edit: the problem goes in; a competing edit before each attempt: the message), and the CHANGELOG says it.
 **Why:** Found closing P2-181. Its two specs pin what a user sees when a keystroke lands as the problem is inserted: VS Code refuses the seam's
 edit, and the message says the file "did not take it. Open that file and run the command again" — although that file is open, and the seam could
@@ -3924,7 +4009,31 @@ read and VS Code applying its edit [not measured: how long, and how often a keys
 **Done when:** a human decides — tried once more on the document as it is then (the place read anew; the comments replaced, not the starter
 written again), or reported as now — and a suite spec states it (`typedMeanwhile` in `src/test/suite/fetchAndInsert.test.ts` starts a competing
 edit from `beforeEdit`; both specs assert the message today).
-**Notes:** needs human.
+**Notes:** needed a human, up to the decision above.
+**Done:** this commit — by the decision above. What the seam does once LeetCode has answered is a loop of two attempts (`src/fetchAndInsert.ts`):
+the file is looked for (`editorShowing`), the setting, the document, the cursor and the comments to replace are read, `deps.beforeEdit` runs and
+the edit is made — and an edit VS Code resolves `false` is followed by a second attempt, on the document as it is then, all of it read anew.
+A second refusal, and a file gone on either attempt, show the message of before, which does not change; the success message says which edit was
+applied. Nothing awaits between the step and the edit (P2-189). The two specs that read the message are five (`typedMeanwhile(deps, editor,
+{ at, text, cursor, beforeAttempts })`, `src/test/suite/fetchAndInsert.test.ts`): one competing edit at `top` — the problem goes in above what was
+typed, the problem asked for once; one before each attempt — two lines typed and the message; `cursor`, a character typed at the cursor and
+the cursor left after it — the problem goes below that line, by the cursor as the keystroke leaves it; an edit that would replace the comments
+and is refused, typed below them — replaced on the second attempt, what was typed stays, the starter not again, and the message says so; and one
+before each attempt there — the message, the comments as they were. [executed 2026-12-01, a throwaway loop spec since removed, which waited
+until no untitled document was open before each run (P2-201); VS Code 1.74.0 and 1.148.0] Four of the specs, all but the replace suite's of a
+second refusal, each in 200 runs on each version: every time as the spec states it; at the step before the second attempt the document as the
+extension host reads it held what was typed every time — so by what was seen the refusal is answered once the change is; nothing of VS Code's was
+read for it. Mutants of the seam, one extension run each on 1.148.0: no second
+attempt — all five red; the second attempt reading the cursor as the document's start — the spec of the cursor alone; a third attempt — the two
+of the message; the second attempt always said as an insert — the replace spec alone; the step run before the first attempt only — the two of
+the message. [the seam changed by hand, 1.148.0, one run each] 25 ms put before the read: all five green, the first edit refused, for the
+competing edit starts after the read; 25 ms put between the step and the edit: three red — the two of the message and the spec of the cursor,
+whose text went by the cursor as it was. Not held by a spec: that the second attempt looks for the file again (P2-204). Not built, by the same
+rules: a keystroke above the description has the second attempt write the problem in a second time, with its starter (P2-203, needs a human).
+Gate: `npm run check` 1737 unit tests; `npm run test:ext` 231 passing and 4 pending; `npm run test:ext:floor` 232 passing and 3 pending, none
+failing in either; `npx vsce ls` the six files. README (Quick Start 6, Troubleshooting), CHANGELOG ("Fixed", and the bullet of P0-9c, which said
+the message comes when the file changed at that moment), CLAUDE.md (Layout, Data flow, Gotchas). 305 raw lines over 6 files: 103 in
+`src/fetchAndInsert.ts`, about 25 of them the same lines two spaces further in, and 106 in the suite.
 
 ### [ ] P2-189 · Nothing holds the seam to awaiting nothing between `beforeEdit` and its edit: a spec that reads the source `S`
 **Why:** From the review of P2-181, measured after it. Its two specs rest on no timing only while nothing awaits between the step and the edit: a
@@ -3933,6 +4042,9 @@ wait put there is seen by them only once it is as long as VS Code's answer's way
 round trip. A spec cannot read it at run time: it cannot wrap a `TextEditor`'s `edit` (`Cannot redefine property: edit`).
 **Done when:** a unit spec parses `src/fetchAndInsert.ts` with the TypeScript compiler, as `src/test/unit/readme.test.ts` does the sources, and
 fails on an `await` between the call of `deps.beforeEdit` and the call of `target.edit`; red by a mutant that puts one there.
+**Notes:** since P2-188 the step and the edit are the body of a `for` loop of two attempts (`src/fetchAndInsert.ts`): the spec's reading descends
+into the loop, and the `await` that wraps `target.edit(...).then(...)` is none put between the two. With the specs of P2-188 a wait of 25 ms put
+there turns three red; one macrotask's hop put there was not measured with them (CLAUDE.md, Gotchas).
 
 ### [ ] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
 **Why:** Found building P2-185, measured after it. Its decision has the file shown again take the focus when it is shown over the file of its

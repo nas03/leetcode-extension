@@ -118,7 +118,9 @@ add the line for your platform (only the Mac line was measured):
    over the file you switched to when that is the one in front there — and it takes the focus when that file had it, so what
    you type next goes into the problem's file; with the focus in another group, it does not. A focus that moved on from that
    file to the terminal or a QuickPick meanwhile is not told apart: the file shown again takes it there too. A file you closed
-   meanwhile is not opened again, and that is reported
+   meanwhile is not opened again, and that is reported. Something typed into the file as the problem goes in is no
+   obstacle by itself: the problem is put in once more, by the file as it is by then — above what you typed, or by the
+   cursor as it is by then
 
 **Run it again for the same problem** and the description is replaced, not put in twice: the code under it stays as it is,
 and the starter code is not written again. The description is known by the header it starts with (`leetcode.showHeader`), which
@@ -617,7 +619,7 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
-| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment. A file that is still open takes the problem all the same, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
+| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment and once more as the problem was put in again — something typed into the file as the problem goes in is no obstacle by itself: the problem is put in once more, by the file as it is by then. A file that is still open takes the problem all the same, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
 | `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |

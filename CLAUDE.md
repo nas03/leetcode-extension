@@ -54,9 +54,10 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b).
                         The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
-                        read of the document and the edit, for the suite alone: nothing awaits from it to the edit (P2-181).
+                        read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188).
                         The editor is given up front: none is reported before anything is fetched, and an
-                        edit the editor does not take is an error (P0-9c)
+                        edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
+                        it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting
                         `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e)
@@ -190,7 +191,8 @@ examples kept (`src/text/runnable.ts`) →
 says (`insertion`, `src/insertPosition.ts`): at (0,0) by default (`top`), or by the cursor in whole lines (`cursor`) — the setting and the
 cursor are read once LeetCode has answered (P1-4a). The same lines are read for the description of that problem (`problemComments`):
 where the text would go there, those lines are replaced by the problem's new comments, the code under them stays and the starter
-is not written again (P1-4b).
+is not written again (P1-4b). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke — is tried
+once more on the document as it is then: the file is looked for again, the place is read anew, and a second refusal is reported (P2-188).
 The daily command (`src/daily.ts`) has no QuickPick: it hands `crawler.fetchDailyProblem(language)` to `fetchAndInsert`
 as the fetch, in the language the setting and the active document choose — read when the command runs, as the pick
 command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` which problem today's challenge is and then runs
@@ -334,7 +336,19 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   blocking each other; they do not help against a leftover of the same version, which only a human can end (INFRA-10).
   `tail` reads to the end and is safe. Seen again on 2026-11-29 (lane core, P0-8b): one floor run piped through `head`,
   then five floor runs in a row failed that way, twelve minutes on, while `npm run test:ext` passed — so it is not a
-  one-off.
+  one-off. A red run is read whole too (BACKLOG P2-187): a filter written around the title of one failure (`grep -E -A<n>
+  "<title>"`) keeps n lines of that failure and nothing of the next — the message of a second red spec was lost twice so
+  —, and a `tail -N` too small for the output loses titles to long lines before them. End the pipe in `tail -N` with N
+  large for a red run, or grep every failing title (`"^ *[0-9]+\) [A-Za-z]"`) with lines enough after each.
+- VS Code gives a new untitled document the name of the one just closed: `Untitled-1` again, in 3999 of 4000 opens that
+  followed `closeAllEditors` [executed 2026-12-01, VS Code 1.74.0; 1999 of 2000 on 1.148.0]. In 4000 such opens in a loop no
+  close event came after the next had begun; with `showTextDocument` on the new document right after, twice in 5300 opens
+  [1.74.0; 1500 on 1.148.0, none] a close event for that name came 0.2 ms after the new one had opened, no editor was
+  visible after it, an empty document of that name opened in place of the first 3 ms later, and what a seam put in went into
+  that — read as the old document's closing taking the new one, which was not looked for in VS Code. Without that call:
+  none in 8700 opens, and whether the call is needed for it is not known (BACKLOG P2-201). So a spec that opens an untitled
+  document right after editors were closed, and fails on a document that is empty or as it was, may have met this and not a
+  cursor.
 - Text inserted through `TextEditor.edit` takes the document's line ending [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]: a document opened
   from content with CRLF (`openTextDocument({ content: 'a\r\nb\r\nc\r\n' })`) has `eol` CRLF and `getText()` gives its text with `\r\n`;
   the seam's text, which ends its lines with `\n`, came back with `\r\n` (`src/test/suite/fetchAndInsert.test.ts`, its CRLF rows). So the
@@ -349,15 +363,23 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   on the floor.
 - `TextEditor.edit` [executed 2026-11-29, VS Code 1.74.0 and 1.148.0]: of two edits issued back to back on a document the second
   resolves `false` and inserts nothing — how a spec gets a `false` (`typedMeanwhile`, `src/test/suite/fetchAndInsert.test.ts`).
-  [executed 2026-12-01, both versions, 200 times on each] Every time. The seam's two "edit not applied" specs send such a pair — the
+  [executed 2026-12-01, both versions, 200 times on each] Every time. The specs of the refused edit send such a pair — the
   competing edit from `deps.beforeEdit`, the seam's step between the read of the document and the edit, where nothing awaits (P2-181);
   up to P2-181 they started it from the progress report, before an `await` — and rest on no timing: [executed 2026-12-01] the seam's
   edit was refused every time in 200 runs on each version, the competing edit's change event reaching the extension host 1.0 ms after
-  it at the earliest. [executed 2026-12-01, 1.148.0 unless a version is named, `src/fetchAndInsert.ts` changed by hand, 200 runs a
+  it at the earliest. Since P2-188 the seam tries a refused edit once more on the document as it is then, and its five specs of that
+  each send a pair before the first attempt — two of them one before each attempt, reading the message of a second refusal —:
+  [executed 2026-12-01, both versions, four of the five in a loop of 200 runs each] the first edit refused every time, and at the step
+  before the second the document as the extension host reads it holding what was typed, the problem in on that attempt every time. The cursor
+  after an edit that inserted a line at (0,0), where it was: (1,0) at that step, 200 of 200 on each version — VS Code moved it with the
+  inserted line. [executed 2026-12-01, 1.148.0 unless a version is named, `src/fetchAndInsert.ts` changed by hand, 200 runs a
   fact] With 25 ms put before the read, the specs as they were then saw the seam's edit applied every time and went red; as they are
-  now, refused every time and green. With one macrotask's hop before the read (`setImmediate`), as they were then: refused every time.
+  now, refused every time and green [with the specs of P2-188 too: 1.148.0, one run, the first edit refused and all five green]. With one
+  macrotask's hop before the read (`setImmediate`), as they were then: refused every time.
   Of a wait put between the step and the edit they saw 25 ms — applied every time, the two specs red — and not one macrotask's hop
-  [both versions] — refused every time and green. A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
+  [both versions] — refused every time and green. [executed 2026-12-01, 1.148.0, one run, with the specs of P2-188] The same 25 ms there
+  turns three red now: the two of a second refusal, and the one of the cursor, whose text then went by the cursor as it was.
+  A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
   its group: a `TextEditor` is editable only while it is among `visibleTextEditors`, whatever group. A file with mode 0o444

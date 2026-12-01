@@ -447,6 +447,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- When something is typed into the file as `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` puts the problem in, the
+  insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
+  was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
+  fetch —, and the message is shown only when that is refused too.
 - A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
   (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it
@@ -512,8 +516,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem. With no file open, `LeetCode: Fetch Problem` now says so (`No active editor found. Please open a file
   first.`) and opens no list, and `LeetCode: Fetch Daily Problem` says so without asking LeetCode. When the editor
   does not take the problem — it was closed or switched away from while LeetCode answered, or the file changed at
-  that moment — an error message says so, where the extension said "Successfully fetched problem" and nothing had
-  been inserted (see "Troubleshooting" in the README).
+  that moment and once more as the problem was put in again — an error message says so, where the extension said
+  "Successfully fetched problem" and nothing had been inserted (see "Troubleshooting" in the README).
 - A title that starts with digits which no dot or whitespace follows, such as `3Sum` or `1-bit and 2-bit Characters`, is
   no longer read as a problem number followed by a title: the search asks LeetCode for `3Sum`. Before, it asked for
   "Sum" and kept the problems whose number starts with 3 or — when there were none — every problem LeetCode found for

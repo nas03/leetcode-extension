@@ -104,6 +104,18 @@ function fetching(shown: Shown, fetched: LeetCodeProblem): FetchAndInsertDeps {
     return deps;
 }
 
+/** What is typed meanwhile, for `typedMeanwhile`. */
+interface TypedMeanwhile {
+    /** Where it is typed: the start of the document unless given. */
+    at?: vscode.Position;
+    /** What is typed: `typed meanwhile` and a line break, a line of its own, unless given. */
+    text?: string;
+    /** Where the cursor is left, as a keystroke leaves it after what it typed: where it was unless given. */
+    cursor?: vscode.Position;
+    /** Before how many of the seam's attempts it is typed: before the first alone unless given. The seam makes two (BACKLOG P2-188). */
+    beforeAttempts?: number;
+}
+
 /**
  * `deps` with the seam's step between its read of the document and its edit (`beforeEdit`) starting another edit of `editor` at once and
  * not waiting for it: another change to the document is on its way as the seam inserts — a keystroke, say. Measured in VS Code 1.74.0
@@ -112,15 +124,31 @@ function fetching(shown: Shown, fetched: LeetCodeProblem): FetchAndInsertDeps {
  * call says. [executed 2026-12-01] In 200 runs on each of 1.74.0 and 1.148.0 the seam's edit was refused every time, the competing
  * edit's change event reaching the extension host 1.0 ms after it at the earliest: nothing VS Code sent back was read before the seam's
  * edit went out. So no timing is rested on, and what the seam awaits before its read is of no concern to the spec. [executed 2026-12-01,
- * 1.148.0, `src/fetchAndInsert.ts` changed by hand] With 25 ms put before the read, the two specs went red while they started the edit
- * from the progress report, as they did up to P2-181, and stayed green as they are now. A hop is not seen: one macrotask's hop put between
- * this step and the edit [1.74.0 and 1.148.0] left the edit refused every time and the specs green, where 25 ms there [1.148.0] had it
- * applied every time and the two specs red — so that nothing awaits there is read from the seam, and no spec holds it (P2-189)
- * (BACKLOG P2-181).
+ * 1.148.0, `src/fetchAndInsert.ts` changed by hand; the specs as P2-181 had them, both asserting the message] With 25 ms put before the
+ * read, the two specs went red while they started the edit from the progress report, as they did up to P2-181, and stayed green once they
+ * started it here. A hop is not seen: one macrotask's hop put between this step and the edit [1.74.0 and 1.148.0] left the edit refused
+ * every time and the specs green, where 25 ms there [1.148.0] had it applied every time and the two specs red — both, as P2-181 had
+ * them; three of the five since P2-188 (CLAUDE.md, Gotchas) — so that nothing awaits
+ * there is read from the seam, and no spec holds it (P2-189) (BACKLOG P2-181).
+ *
+ * Since BACKLOG P2-188 the seam makes two attempts, and the step runs before each. Started once (`beforeAttempts` 1), the competing edit
+ * has the seam's first refused, and the problem goes in on the second attempt: at the step before that attempt, the document as the
+ * extension host reads it holds what was typed. Started before both, both of the seam's edits are refused and the message is shown.
+ * [executed 2026-12-01, VS Code 1.74.0 and 1.148.0: four of the specs of P2-188, all but the replace suite's of a second refusal, each in a
+ * loop of 200 runs on each version, a throwaway since removed] Every time, each outcome as its spec states it.
  */
-function typedMeanwhile(deps: FetchAndInsertDeps, editor: vscode.TextEditor): FetchAndInsertDeps {
+function typedMeanwhile(deps: FetchAndInsertDeps, editor: vscode.TextEditor, typed: TypedMeanwhile = {}): FetchAndInsertDeps {
+    const { at = new vscode.Position(0, 0), text = 'typed meanwhile\n', cursor, beforeAttempts = 1 } = typed;
+    let attempts = 0;
     deps.beforeEdit = () => {
-        void editor.edit((editBuilder) => editBuilder.insert(new vscode.Position(0, 0), 'typed meanwhile\n'));
+        if (attempts >= beforeAttempts) {
+            return;
+        }
+        attempts += 1;
+        void editor.edit((editBuilder) => editBuilder.insert(at, text));
+        if (cursor !== undefined) {
+            editor.selection = new vscode.Selection(cursor, cursor);
+        }
     };
     return deps;
 }
@@ -251,13 +279,30 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.information, []);
     });
 
-    test('an edit the editor does not apply is reported, and no success message is shown', async () => {
+    // BACKLOG P2-188 (decided by a human, 2026-12-01). Up to it this spec said the opposite — the refusal is reported, with no second
+    // attempt —, as the next one says of two refusals. Changed on purpose, under that decision: the seam tries once more, on the document
+    // as it is then, and what was typed is in it by then (`typedMeanwhile`)
+    test('an edit refused because something was typed meanwhile is tried once more on the document as it is then: the problem goes in above what was typed', async () => {
         const { document, editor } = await openDocument();
         const shown = nothingShown();
 
         await fetchAndInsert(editor, selection, typedMeanwhile(fakeDeps(shown), editor));
 
-        assert.strictEqual(document.getText(), 'typed meanwhile\nx = 1\n');
+        assert.strictEqual(document.getText(), [...problemLines, 'typed meanwhile', 'x = 1', ''].join('\n'));
+        // Asked for the problem once, and said as an insert is
+        assert.deepStrictEqual(shown.fetched, [selection]);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    test('typed before the second attempt as well: the second refusal is reported, and no success message is shown', async () => {
+        const { document, editor } = await openDocument();
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, typedMeanwhile(fakeDeps(shown), editor, { beforeAttempts: 2 }));
+
+        // Both lines typed, one before each attempt, and nothing of the problem
+        assert.strictEqual(document.getText(), 'typed meanwhile\ntyped meanwhile\nx = 1\n');
         assert.deepStrictEqual(shown.errors, [editRejected]);
         assert.deepStrictEqual(shown.information, []);
     });
@@ -628,6 +673,22 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
+    // BACKLOG P2-188: the place is read anew on the second attempt. A keystroke as the problem goes in: a character typed at the cursor,
+    // at the start of the first line, and the cursor left after it. By the cursor as it was, at the line's start, the text goes above
+    // that line; by the cursor as the keystroke leaves it, further in the line, below it (`insertion`, src/insertPosition.ts)
+    test('cursor, something typed meanwhile: the place is read anew, by the cursor as the keystroke leaves it', async () => {
+        const { document, editor } = await openDocument('x = 1\n');
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, typedMeanwhile({ ...fakeDeps(shown), insertPositionSetting: () => 'cursor' }, editor, {
+            text: 'y',
+            cursor: new vscode.Position(0, 1),
+        }));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), ['yx = 1', ...problemLines, '']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
     // BACKLOG P2-41: a file switched away from is shown again, and the cursor is the one of the editor that shows it, which VS Code
     // gives back where it was
     test('cursor, the file switched away from while LeetCode answered: the problem goes by the cursor it had', async () => {
@@ -779,6 +840,9 @@ suite('a problem fetched again into a document that holds its comments', () => {
     /** What the seam says when it replaced the description. */
     const replacedMessage = 'Replaced the description of Binary Tree Inorder Traversal (Easy). The code below it is unchanged, and the starter code was not written again.';
 
+    /** Where what is typed meanwhile lands in the specs of BACKLOG P2-188: the empty last line of the document, under the solution. */
+    const typedAt = new vscode.Position(fileHolding(problem).length - 1, 0);
+
     // One file of each comment syntax. The setting is read from VS Code, where it is at `top` unless a test wrote it: the problem goes above the
     // first line, and the comments are what the document starts with
     for (const [languageId, language, starter, solution] of [
@@ -917,15 +981,29 @@ suite('a problem fetched again into a document that holds its comments', () => {
     });
 
     // An edit that replaces is refused as an insert is: of two edits issued back to back the second resolves `false` (measured in VS Code 1.74.0
-    // and 1.148.0, `typedMeanwhile` in the first suite)
-    test('an edit that would replace them and is not taken is reported, and the comments stay as they are', async () => {
+    // and 1.148.0, `typedMeanwhile` in the first suite). BACKLOG P2-188 (decided by a human, 2026-12-01): the refusal is tried once more.
+    // Up to it the first of these two specs said the opposite — the comments stay as they are, with no second attempt. What is typed lands
+    // in the code under the comments, so that the description is still what the document starts with
+    test('an edit that would replace them and is refused is tried once more: the comments are replaced, what was typed stays, and the starter is not written again', async () => {
         const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
         const shown = nothingShown();
 
-        await fetchAndInsert(editor, selection, typedMeanwhile(fetching(shown, again), editor));
+        await fetchAndInsert(editor, selection, typedMeanwhile(fetching(shown, again), editor, { at: typedAt }));
 
-        // The comments as they were, under what was typed meanwhile: nothing of the new description is in the document
-        assert.strictEqual(document.getText(), `typed meanwhile\n${fileHolding(problem).join('\n')}`);
+        // The new comments, the solution as it was with what was typed under it, and the starter not a second time
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...fileHolding(again).slice(0, -1), 'typed meanwhile', '']);
+        assert.deepStrictEqual(shown.information, [replacedMessage]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    test('typed before the second attempt as well: the second refusal is reported, and the comments stay as they are', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, typedMeanwhile(fetching(shown, again), editor, { at: typedAt, beforeAttempts: 2 }));
+
+        // The comments as they were, and nothing of the new description in the document: both lines typed, one before each attempt
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [...fileHolding(problem).slice(0, -1), 'typed meanwhile', 'typed meanwhile', '']);
         assert.deepStrictEqual(shown.errors, [editRejected]);
         assert.deepStrictEqual(shown.information, []);
     });
