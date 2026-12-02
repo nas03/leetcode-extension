@@ -30,7 +30,8 @@
 // first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
 //
 // VS Code binds most keys by the `when` clause of the binding, in some states of an editor alone. CONTEXTS names the states
-// asked for — the suggest widget and the find widget open, snippet mode, a file of another language —, and without the
+// asked for — the suggest widget and the find widget open, snippet mode, a file of another language, a notebook in command mode and
+// in edit mode (INFRA-126) —, and without the
 // extension each chord's first key is pressed in each, and with it each first key must start its chord in each where a chord on it applies
 // (INFRA-27, INFRA-122): there the
 // Escape read for the state is the one after another that ends the chord. A state is brought about through keys and commands of VS Code's own.
@@ -39,10 +40,11 @@
 // Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
 //
 // Six chords hold `when: !terminalFocus` and apply with the focus outside every editor as well. So without the extension the first
-// key is pressed with the file tree of the Explorer and with the Output panel focused, and with the Command Palette open on its input
-// (VIEWS), and must be bound to nothing there; with it, the first key of those chords must start a chord in each, and nothing more is
-// pressed there (INFRA-68a, INFRA-68b). The instance opens a folder, which gives the Explorer its tree. In a terminal no chord starts:
-// there the first key is pressed once and what VS Code did with it is reported, and with the extension it must start no chord.
+// key is pressed with the file tree of the Explorer and with the Output panel focused, with the Command Palette open on its input and with
+// the Problems view focused on a problem (VIEWS), and must be bound to nothing there; with it, the first key of those chords must start a
+// chord in each, and nothing more is pressed there (INFRA-68a, INFRA-68b, INFRA-125). The instance opens a folder, which gives the
+// Explorer its tree. In a terminal no chord starts: there the first key is pressed once and what VS Code did with it is reported, and
+// with the extension it must start no chord.
 //
 // A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
 // key runs the command, which may ask LeetCode, open a browser or write the clipboard, and the log would not say whether
@@ -83,7 +85,7 @@ const REPO = path.join(__dirname, '..', '..');
 const MAC = process.platform === 'darwin';
 const MODIFIERS = { alt: 1, ctrl: 2, cmd: 4, shift: 8 }; // DevTools protocol modifier bits
 // key name → [key, code, virtual key code]. `space` is pressed with ctrl only: VS Code's own Trigger Suggest; `down` in the file tree of
-// the Explorer, which gives a row the focus (VIEWS).
+// the Explorer and in the list of the Problems view, which gives a row the focus (VIEWS).
 const KEYS = { escape: ['Escape', 'Escape', 27], f1: ['F1', 'F1', 112], enter: ['Enter', 'Enter', 13], space: [' ', 'Space', 32], down: ['ArrowDown', 'ArrowDown', 40] };
 for (let code = 65; code < 91; code++) {
   KEYS[String.fromCharCode(code + 32)] = [String.fromCharCode(code + 32), `Key${String.fromCharCode(code)}`, code];
@@ -361,6 +363,9 @@ const FOCUS_EXPLORER = `[...document.querySelectorAll('.explorer-folders-view .m
 const FOCUS_OUTPUT = `document.querySelector('.output-view .monaco-editor .native-edit-context, .output-view .monaco-editor textarea.inputarea')?.focus()`;
 // ...and the input of the Command Palette, which has the focus from the moment the palette opens [executed 2026-12-02, macOS, 1.148.0 and 1.74.0].
 const FOCUS_PALETTE = `document.querySelector(${JSON.stringify(PALETTE_INPUT_ELEMENT)})?.focus()`;
+// ...and the list of the Problems view — the one `monaco-list` of its panel, with a row for the file and one for each of its problems
+// [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0].
+const FOCUS_PROBLEMS = `document.querySelector('.markers-panel .monaco-list')?.focus()`;
 const TERMINAL_KEYS = '.terminal-wrapper .xterm textarea.xterm-helper-textarea';
 const FOCUS_TERMINAL = `document.querySelector(${JSON.stringify(TERMINAL_KEYS)})?.focus()`;
 // True while VS Code shows a message that holds every text given: in a toast, or in what it announces to assistive technology,
@@ -536,6 +541,43 @@ async function reachNotebook(app, wait = 5000) {
   return { proof: joinedBelow(key) ? `${key.label} ran ${key.command}, when: ${key.when}` : null, tried: [key.command ?? 'nothing'] };
 }
 
+// True while what has the focus lies in the code editor of a cell of the notebook: edit mode, where VS Code puts the focus when a cell is
+// edited — on a native edit context in 1.149.0, on a hidden textarea in 1.74.0, each inside the cell's editor container [executed
+// 2026-12-03, macOS, right after Enter]. The edit mode state's `focus` as well: its reach leaves the focus there by Enter, a key of VS
+// Code's own, and this gives it to nothing — it reads where it is.
+const NOTEBOOK_CELL_EDITOR = FOCUS_IS_INSIDE('.notebookOverlay .cell-editor-container .monaco-editor');
+/** Whether `key` — what `resolve` reports of an Enter — ran VS Code's own way into edit mode: `notebook.cell.edit`, which gives the editor of the focused cell the focus. The command alone, where joinedBelow asks for the key too: the clauses differ between the versions, and from whichever state it applies in, the command does the same. */
+const enteredEdit = (key) => key?.command === 'notebook.cell.edit';
+/**
+ * Opens NOTEBOOK as reachNotebook does — its list of cells focused, a cell of it: command mode — and enters edit mode by a key of VS Code's
+ * own, Enter, which runs `notebook.cell.edit` there and gives the editor of the focused cell the focus. Gives { proof, tried } as
+ * reachNotebook does: what the log says of Enter is the proof. [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0] Enter ran
+ * `notebook.cell.edit, when: notebookCellListFocused && notebookEditable && !inputFocus` on 1.74.0, and `notebook.cell.edit, when:
+ * notebookCellListFocused && !editorHoverFocused && !inputFocus && !notebookOutputInputFocused` on 1.149.0. The focus is left where Enter put
+ * it, and the first key is pressed there. Where Quick Open opened the notebook with a cell's editor focused — so once on 1.149.0, reopened
+ * after it was closed in edit mode: the focus was read after Quick Open in nine opens there, on the list in eight, and in four on 1.74.0,
+ * all on the list —, FOCUS_NOTEBOOK gives the list the focus first: how Quick Open opened the notebook is not held, the state pressed in is.
+ */
+async function reachNotebookEdit(app, wait) {
+  const opened = await reachNotebook(app, wait);
+  if (!opened.proof) {
+    return opened;
+  }
+  const key = await app.resolve(['enter'], { focus: FOCUS_NOTEBOOK, stay: true });
+  return { proof: enteredEdit(key) ? `${key.label} ran ${key.command}, when: ${key.when}` : null, tried: [...opened.tried, key.command ?? 'nothing'] };
+}
+
+/**
+ * Leaves a notebook as its reach found it on disk — reverted, for the key that proved command mode joined its cells — and closed: the active
+ * file is probe.txt again, as the states before it and the chords after it need. Only with the notebook the active tab: a reach that did
+ * not open it leaves another file there, which is not to be reverted.
+ */
+const closeNotebook = async (app) => {
+  if (await app.inPage(ACTIVE_TAB(NOTEBOOK))) {
+    await app.runCommand('View: Revert and Close Editor');
+  }
+};
+
 /**
  * States of an editor in which VS Code binds keys it binds nowhere else: a default binding's `when` clause is at its
  * narrowest there. Without the extension each chord's first key is pressed in each and must be bound to nothing; with it, each first key
@@ -544,7 +586,7 @@ async function reachNotebook(app, wait = 5000) {
  * `reach(app)` brings the state about, once for every distinct first key, and `undo(app)` leaves it after each key (`reachAndPress`);
  * `focus` is the expression run before the key, as in `resolve`. The state is seen by `leftThrough`, the context key in the `when` clause
  * of the binding Escape resolves to right after the key — one that leaves the state —, by `at`, an expression of the page that is true
- * there, read right after the key, with `atIs`, that in words, or by both.
+ * there, read right after the key, with `atIs`, that in words, or by both; a state may name the command Escape runs too (`leftTo`).
  *
  * [executed 2026-11-30, macOS, VS Code 1.74.0 and 1.148.0, without the extension] Escape after a key pressed in each state:
  * `closeFindWidget, when: editorFocus && findWidgetVisible` (1.74.0 adds `&& !isComposing`), `hideSuggestWidget, when:
@@ -557,10 +599,16 @@ async function reachNotebook(app, wait = 5000) {
  * Its list of cells focused is the notebook's command mode (INFRA-68b) [executed 2026-12-02, macOS, 1.148.0, without the extension]: opened
  * by Quick Open, the notebook's list had the focus with a cell focused and no editor of it; alt+cmd+j was bound to nothing, and Escape ran
  * `list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused`. With the focus given to the editor of
- * a cell — edit mode, a state no instance presses a key in —, the key was bound to nothing as well and Escape ran `notebook.cell.quitEdit,
- * when: inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection && !editorHoverVisible &&
- * !inlineChatFocused` (BACKLOG INFRA-126). So since INFRA-68b the page says command mode of the notebook — the list focused, a cell focused
+ * a cell — edit mode — [executed 2026-12-02, macOS, 1.148.0, without the extension, a throwaway], the key was bound to nothing as well and
+ * Escape ran `notebook.cell.quitEdit, when: inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection &&
+ * !editorHoverVisible && !inlineChatFocused`. So since INFRA-68b the page says command mode of the notebook — the list focused, a cell focused
  * and no editor —, where it said the focus was in the notebook, which edit mode satisfies too; and Escape is read there.
+ * Since INFRA-126 edit mode is a state of its own, after command mode (reachNotebookEdit): reached from it by Enter, a key of VS Code's own;
+ * the page says the editor of a cell has the focus, and Escape is held to its command as well as to the key — `leftTo` beside `leftThrough`,
+ * for `notebookEditorFocused` alone would pass for any binding of a focused notebook. [executed 2026-12-03, macOS, VS Code 1.74.0 and
+ * 1.149.0, without the extension and with it] Enter ran `notebook.cell.edit`; alt+cmd+j was bound to nothing there and with the extension
+ * started a chord; Escape ran `notebook.cell.quitEdit` under the clause above, which 1.74.0 words without `!inlineChatFocused`. An editor
+ * has the focus there, so every chord applies in it, as in a plain editor (applyingIn).
  */
 const CONTEXTS = [
   {
@@ -606,14 +654,7 @@ const CONTEXTS = [
   {
     is: 'a notebook open in command mode, a cell focused and its editor not',
     reach: reachNotebook,
-    // Leaves the notebook as it was on disk — the key that proved the state joined its cells — and closes it: the active file is
-    // probe.txt again, as the states before it and the chords after it need.
-    // Only with the notebook the active tab: a reach that did not open it leaves another file there, which is not to be reverted.
-    undo: async (app) => {
-      if (await app.inPage(ACTIVE_TAB(NOTEBOOK))) {
-        await app.runCommand('View: Revert and Close Editor');
-      }
-    },
+    undo: closeNotebook,
     focus: FOCUS_NOTEBOOK,
     proves: 'a notebook editor has the focus',
     // Command mode (INFRA-68b), by the page right after the key — the list of cells has the focus, a cell of it is focused and no editor in
@@ -626,7 +667,72 @@ const CONTEXTS = [
     // Command mode has the focus in no editor, as `at` says: a chord that asks for an editor's focus does not apply here (applyingIn, INFRA-122).
     noEditor: true,
   },
+  {
+    is: 'a notebook open in edit mode, the editor of a cell focused',
+    reach: reachNotebookEdit,
+    // Closed as the state before it, which reverts what its reach changed: nothing was typed into the cell, for no chord's first key is
+    // a character.
+    undo: closeNotebook,
+    // The reach leaves the focus in the editor of a cell, by Enter — a key of VS Code's own —: the expression gives it to nothing, it reads
+    // where it is.
+    focus: NOTEBOOK_CELL_EDITOR,
+    // What reach proved: VS Code's log said Enter ran notebook.cell.edit (enteredEdit).
+    proves: 'the editor of a cell has the focus',
+    // By the log: Escape runs notebook.cell.quitEdit under notebookEditorFocused — the command held too (`leftTo`), for the key alone
+    // is every binding of a focused notebook —, and by the page: the focus is in the editor of a cell.
+    leftThrough: 'notebookEditorFocused',
+    leftTo: 'notebook.cell.quitEdit',
+    at: NOTEBOOK_CELL_EDITOR,
+    atIs: 'the editor of a cell of the notebook has the focus',
+  },
 ];
+
+// The file with a problem in it, which the Problems view lists (launch writes it; VIEWS): one line that is no JavaScript. Opened in a
+// folder with no configuration, VS Code's own TypeScript support reports `Expression expected.` of it — ts1109 — on both versions
+// [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0].
+const PROBLEM_FILE = 'probe.js';
+const PROBLEM_SOURCE = 'const x = ;\n';
+const PROBLEM_MESSAGE = 'Expression expected';
+// True while the Problems view lists a row holding that message.
+const PROBLEM_LISTED = `[...document.querySelectorAll('.markers-panel .monaco-list-row')].some((row) => row.textContent.includes(${JSON.stringify(PROBLEM_MESSAGE)}))`;
+
+/**
+ * Gives the Problems view a problem to list — PROBLEM_FILE's — and its list the focus with a row focused, where the first key is pressed
+ * (VIEWS). Each wait that runs out — `timeout` ms at most — is an error saying so, as a terminal's is: what the state is held by here is
+ * the problem, which is the TypeScript server's — it starts when the file opens. [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0] The
+ * view is focused first, while nothing is wrong in the folder: with no problem listed, "Problems: Focus on Problems View" leaves the focus
+ * outside the list — on the view's message (1.74.0), on the workbench's own container (1.149.0). Quick Open then opens the file, and the view
+ * lists its problem about half a second later. The list takes the focus from the page — on 1.74.0 the file's editor had it —, and `down` gives
+ * the file's row the focus, the list's first (read: `monaco-list-row focused selected`, its text `probe.js` and the count; the problem's row
+ * follows it):
+ * from no row focused, VS Code binds Escape to nothing there (INFRA-110). The palette is not used
+ * right after Quick Open:
+ * [executed 2026-12-03, macOS, 1.74.0, a throwaway with the command after Quick Open] opened by `runCommand` in the turn Quick Open closed,
+ * the palette read ">" in its input 5 s on, its first row another command's (`runFromPalette`'s error); whether Quick Open's widget, still
+ * up, answered its wait for a quick input, and where the title went, was not read.
+ */
+async function reachProblems(app, timeout = DEADLINE) {
+  await app.runCommand('Problems: Focus on Problems View');
+  await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
+  if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), timeout))) {
+    throw new Error(`Quick Open did not open within ${timeout} ms: ${PROBLEM_FILE}, which gives the Problems view a problem, cannot be opened`);
+  }
+  await app.text(PROBLEM_FILE);
+  const listedFirst = `!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(PROBLEM_FILE)})`;
+  if (!(await waitFor(() => app.inPage(listedFirst), timeout))) {
+    await app.press(['escape']);
+    throw new Error(`Quick Open did not list ${PROBLEM_FILE} first within ${timeout} ms: its Enter would open another file, and the Problems view no problem of the probe's`);
+  }
+  await app.press(['enter']);
+  if (!(await waitFor(() => app.inPage(ACTIVE_TAB(PROBLEM_FILE)), timeout))) {
+    throw new Error(`${PROBLEM_FILE} did not become the active tab within ${timeout} ms after Enter in Quick Open`);
+  }
+  if (!(await waitFor(() => app.inPage(PROBLEM_LISTED), timeout))) {
+    throw new Error(`the Problems view listed no problem of ${PROBLEM_FILE} within ${timeout} ms after it was opened: with no row to focus, the key would be pressed in a list where VS Code binds Escape to nothing`);
+  }
+  await app.focus(FOCUS_PROBLEMS);
+  await app.press(['down']);
+}
 
 /**
  * Places of the window with the focus outside every editor, in which six of the chords apply as well: they hold `when: !terminalFocus`,
@@ -654,6 +760,12 @@ const CONTEXTS = [
  * the log no line at all, neither after "Received keydown" nor a soft dispatch — with the extension, the Escape that was to end the chord
  * left none either, and the one after it was bound to nothing —; the palette was closed then. So the page alone says the palette was open
  * with its input focused, as it says of the Output panel and of a terminal (INFRA-68b).
+ *
+ * [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0, with and without the extension] The Problems view (reachProblems): with
+ * PROBLEM_FILE open, its list is a `monaco-list` in `.markers-panel` — "Showing 1 problems" —, and the key pressed in it with the file's row
+ * focused was bound to nothing without the extension; Escape then ran `list.clear` as in the Explorer, under each version's clause, and with
+ * the extension the key started a chord and the Escape after the one that ended it ran `list.clear`. Closed by "View: Revert and Close
+ * Editor", the file took its problem from the view — no row was left —, and probe.txt was the active tab again.
  */
 const VIEWS = [
   {
@@ -688,6 +800,28 @@ const VIEWS = [
     focus: FOCUS_PALETTE,
     at: `(${QUICK_INPUT_OPEN}) && (${FOCUS_IS_INSIDE('.quick-input-widget input')})`,
     atIs: 'the Command Palette is open and its input has the focus',
+  },
+  {
+    is: 'the Problems view focused on a problem',
+    reach: reachProblems,
+    // Closes the file, which takes its problem from the view, and leaves the probe's file the active tab again, as the reach found it
+    // in the instance without the extension. Only with the file the active tab: a reach that did not open it leaves another file
+    // there, which is not to be closed. With the extension the tab before the reach is the one the chords' undo brought back
+    // ("View: Reopen Closed Editor"), said there and not held: probe.txt in every run so far [executed 2026-12-03, macOS, both
+    // versions] — were it probe.py, this undo would end the run by its error, naming the tab.
+    undo: async (app) => {
+      if (await app.inPage(ACTIVE_TAB(PROBLEM_FILE))) {
+        await app.runCommand('View: Revert and Close Editor');
+      }
+      if (!(await waitFor(() => app.inPage(ACTIVE_TAB('probe.txt'))))) {
+        const tab = await app.inPage(`document.querySelector('.editor-group-container.active .tab.active')?.getAttribute('aria-label') ?? 'none'`);
+        throw new Error(`probe.txt is not the active tab after "View: Revert and Close Editor" closed ${PROBLEM_FILE}: the active tab is ${tab}, and the place was not left as it was`);
+      }
+    },
+    focus: FOCUS_PROBLEMS,
+    leftThrough: 'listFocus',
+    at: `(${FOCUS_IS_INSIDE('.markers-panel .monaco-list')}) && !!document.querySelector('.markers-panel .monaco-list-row.focused')`,
+    atIs: 'the list of the Problems view has the focus, a row of it focused',
   },
 ];
 
@@ -730,7 +864,7 @@ const firstKeys = (chords) => [...new Set(chords.map(({ keys }) => keys[0].join(
  * one `undo` for the state, "View: Open Next Editor" went back from probe.py to probe.txt on the second reach — the second key was
  * pressed in the probe's own file [1.148.0 in both passes; 1.74.0 without the extension, INFRA-24] —, and that `undo` left probe.py
  * the active tab for the states after [1.148.0 with the extension: INFRA-27's error]. A state that the key's own Escape leaves is
- * reached again as it was; the Explorer's reach gives a row the focus every time (VIEWS).
+ * reached again as it was; the Explorer's reach and the Problems view's give a row the focus every time (VIEWS).
  *
  * `judge(label, first)`, when given, is called with each key's report as soon as its key was read and the state left, before the next
  * key is pressed (INFRA-76): its check lines print then, so a later key whose read throws — `unresolvedKeyError` — no longer takes
@@ -804,7 +938,8 @@ function seenIn(context, first) {
       return { there: false, said: ' — the probe did not get there: VS Code logged no resolution of Escape within 2 s' };
     }
     const { command, when } = first.leftBy;
-    if (!namesKey(when, context.leftThrough)) {
+    // A state may name the command Escape runs too (`leftTo`): the key alone is every binding of the state's kind.
+    if (!namesKey(when, context.leftThrough) || (context.leftTo && command !== context.leftTo)) {
       return { there: false, said: ` — the probe did not get there: Escape ${outcome(first.leftBy)}` };
     }
     said.push(`; Escape then left through "${command}, when: ${when}"`);
@@ -1324,12 +1459,13 @@ async function launch(executable, version, extension, { contexts = false, env = 
   const file = path.join(work, 'probe.txt');
   fs.writeFileSync(file, '\nalpha alpha alpha\nbeta beta\n');
   // What CONTEXTS and VIEWS need in the instance that presses in them: a file of another language, a snippet of the profile's
-  // (SNIPPET) and the folder of the files, opened in the window.
+  // (SNIPPET), a file with a problem in it (PROBLEM_FILE) and the folder of the files, opened in the window.
   const python = path.join(work, 'probe.py');
   if (contexts) {
     fs.writeFileSync(python, 'alpha alpha alpha\nbeta beta\n');
     fs.writeFileSync(path.join(work, NOTEBOOK), JSON.stringify(NOTEBOOK_CELLS));
     fs.writeFileSync(path.join(work, MARKDOWN), '# probe\n');
+    fs.writeFileSync(path.join(work, PROBLEM_FILE), PROBLEM_SOURCE);
     const snippets = path.join(tmp, 'user', 'User', 'snippets');
     fs.mkdirSync(snippets, { recursive: true });
     fs.writeFileSync(path.join(snippets, 'plaintext.json'), JSON.stringify({ 'Probe snippet': SNIPPET }));
@@ -1864,5 +2000,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
 }

@@ -92,14 +92,17 @@ Windows alike. The new Mac first key, `Option+Cmd+J`, is one that VS Code does n
 file, with the suggest widget or the find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is
 switched off there. Outside an editor, with the file tree of the Explorer or the Output panel focused, VS Code does not use
 it either, and in a terminal no chord of this extension starts there. In a notebook, in command mode — a cell focused, its
-editor not —, VS Code binds it to nothing as well. Nor with the Command Palette open on its input — that place was measured
-on macOS alone so far; CI has not pressed the key there yet. All of this was measured on macOS — with the probe, run by hand,
+editor not — and in edit mode — the editor of a cell focused —, VS Code binds it to nothing as well. Nor with the Command Palette open
+on its input, nor in the Problems view with a problem of an opened file listed and its row focused. Edit mode, the palette and the
+Problems view were measured on macOS alone so far; CI has not pressed the key there yet. All of this was measured on macOS — with
+the probe, run by hand,
 and with VS Code 1.74.0 as well. With the extension installed, the keybinding probe measured that the first pair starts a chord
-with the file tree of the Explorer, with the Output panel focused and with the Command Palette open, and is pressed no
-further there, as its second key would run a command — on macOS with VS Code 1.148.0 and 1.74.0 alone so far. `Ctrl+Alt+J` is
-its Windows/Linux counterpart. On Windows it was measured in each of the other places and states, with the same result on
-every count. On Linux, without the extension, `Ctrl+Alt+J` is bound to nothing in each of the others but a terminal; with the
-extension installed it starts a chord in an editor, and in the other states and in a terminal it was not measured on Linux.
+with the file tree of the Explorer, with the Output panel focused, with the Command Palette open and in the Problems view, and is
+pressed no further there, as its second key would run a command — on macOS with VS Code 1.148.0, 1.149.0 and 1.74.0 alone so far,
+the Problems view on the last two. `Ctrl+Alt+J` is its Windows/Linux counterpart. On Windows it was measured in every place and state
+but edit mode, the palette and the Problems view, with the same result on every count. On Linux, without the extension, `Ctrl+Alt+J` is
+bound to nothing in each of those but a terminal; with the extension installed it starts a chord in an editor, and in the other states
+and in a terminal it was not measured on Linux.
 
 To get the old shortcut back — together with that conflict — open *Preferences: Open Keyboard Shortcuts (JSON)* and
 add the line for your platform (only the Mac line was measured):

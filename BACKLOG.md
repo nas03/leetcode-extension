@@ -7004,6 +7004,47 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-163 · The Problems view with two first keys on the floor: a second reach was run on 1.149.0 alone `S`
+**Why:** INFRA-125's place (`reachProblems`, the fourth of `VIEWS`) is reached once per distinct first key. With a throwaway second first key
+the place was reached twice in each pass on 1.149.0 and both keys passed; today's manifest has one first key, so CI presses the place once per
+pass, and the floor was not run with two.
+**Done when:** one run of the probe on the floor (`--floor`) with a throwaway chord on a second first key — `showHints` moved to
+`alt+cmd+u cmd+i` — prints the Problems view's checks for both keys in both passes, and the record of INFRA-125 says what it showed; a run
+that fails for the second reach is an item of its own.
+**Notes:** the throwaway chord is two one-line `Edit`s of `package.json` (`key` and `mac` of `showHints`), restored by their inverses, after
+which `git diff --stat` must not list the manifest.
+
+### [ ] INFRA-164 · A palette opened by `runCommand` right after Quick Open's Enter read ">" in its input on 1.74.0: the cause was not read `S`
+**Why:** A throwaway of INFRA-125 ran "Problems: Focus on Problems View" through the palette in the turn Quick Open closed: 5 s on, the palette's
+input read ">" and its first row was another command's — `runFromPalette`'s error, `the Command Palette lists "Output: Focus on Output View"
+first for the text ">", not "Problems: Focus on Problems View"`. Whether Quick Open's widget, still up, answered the wait for a quick input
+(`QUICK_INPUT_OPEN`), so that the title was typed elsewhere, and where it went, was not read. INFRA-125 puts the command before Quick Open
+instead; a reach or an undo that would use the palette right after Quick Open meets it.
+**Done when:** measured on 1.74.0 and the newest: what `runFromPalette`'s wait answered right after Quick Open's Enter and where the typed title
+went; where the cause is the widget still up, `runFromPalette` waits for Quick Open to be gone first, with a spec of its own; or the record
+says why nothing is changed.
+**Notes:** [executed 2026-12-03, macOS, 1.74.0, a throwaway] one occurrence, in the pass without the extension; `reachNotebook`,
+`builtInsRegistered` and `reachProblems` use no palette right after Quick Open today.
+
+### [ ] INFRA-165 · `## [Unreleased]` of CHANGELOG.md has two `### Development` headings `S`
+**Why:** The review of INFRA-125 found the headings twice under `## [Unreleased]` — lines 70 and 140 once its bullet is in: a lane's bullet lands
+under whichever comes last, and a reader looking for the section finds two. No spec reads the CHANGELOG's headings.
+**Done when:** one `### Development` heading under `## [Unreleased]`, its bullets in the order they were added; a spec that reads the CHANGELOG
+refuses a second heading of one name under a version — or the record says why none is written.
+**Notes:** every lane adds a bullet there: the integrator folds them at an integration, when no lane has the file open.
+
+### [ ] INFRA-167 · A key of a notebook's reach that the log does not resolve ends the run, where the suggest widget's is one more try `S`
+**Why:** The review of INFRA-126. `reachFocusedSuggestion` presses ctrl+space through a `resolve` whose rejection is caught — a ctrl+space the
+log has no resolution of is one more try, named, not the end of the run —, but `reachNotebook` awaits `app.resolve(notebookKey(…))` and
+`reachNotebookEdit` `app.resolve(['enter'])` with nothing caught: a version whose log names the key and no resolution the probe reads ends the
+whole run in `resolve`'s error (`unresolvedKeyError`), where the state would be "not got to" and its key pressed again (INFRA-111). Read, not
+run: both keys were resolved in every run so far [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0].
+**Done when:** a key of either reach that `resolve` rejects for is named in `tried` and is no proof, as ctrl+space is, and the run goes on to
+its next state; a spec holds it for each reach with a stand-in whose `resolve` rejects; or the record says why an unreadable log is to end
+the run there.
+**Notes:** the script's header promises a failed run for a log that changed, and both ways keep that: the question is whether one key's
+unreadable line is to end the run or the state's attempt. Not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-155 · With the extension, a first key left out of a state of CONTEXTS is said not pressed and held to nothing: that it starts no chord where no editor has the focus is measured, not checked `S`
 **Why:** The review of INFRA-122. In the find widget's and the notebook's states the first key of chords that all hold `editorTextFocus` is not
 pressed with the extension, and a line of the run says so. [executed 2026-12-02, macOS, 1.149.0] Pressed there before INFRA-122, `alt+cmd+u`
@@ -7120,7 +7161,7 @@ passing with a folder). Review (loop-reviewer): APPROVE, no must-fix; three shou
 and says which line its grep's one hit is; the spec's comment says which loop went unheld —; two follow-ups noted, the helper's in
 INFRA-158 (2026-12-02)
 
-### [ ] INFRA-125 · A panel's list — the Problems view with a problem in it — is nowhere the first key is pressed in `S`
+### [x] INFRA-125 · A panel's list — the Problems view with a problem in it — is nowhere the first key is pressed in `S`
 **Why:** The Notes of INFRA-68 asked to think of it with that item, and INFRA-68b took the palette and the notebook: of a panel, INFRA-51 measured
 the Output panel's code editor alone. Measured once [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the extension, a throwaway in the
 probe]: a file `probe.js` holding `const x = ;` in the folder of the probe's files, opened by Quick Open, gave the Problems panel one problem
@@ -7133,8 +7174,25 @@ seen as the others are; a spec holds the place without a VS Code. Seen on macOS;
 **Notes:** launch writes the file where it writes those of CONTEXTS; that 1.74.0 reports a problem in an opened `.js` file with no configuration
 was not measured. "Problems: Focus on Problems View" is the command's title on both versions [INFRA-51's throwaway ran it there]. Not in
 `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — the Problems view is the fourth place of `VIEWS` (`reachProblems`); `launch` writes `probe.js` where it writes
+those of CONTEXTS. The view is focused by "Problems: Focus on Problems View" first, Quick Open opens the file, the view's row of its problem
+is waited for (30 s at most: the problem is the TypeScript server's), the list takes the focus from the page and `down` gives the file's row
+it; pressed in both passes and left as it was — the file closed by "View: Revert and Close Editor", which takes its problem from the view,
+and probe.txt the active tab again, or an error says so —; the page says the list has the focus with a row focused, and Escape runs
+`list.clear`, as in the Explorer. [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, with and without the extension] all checks
+passed on both, ten more checks per run; and on 1.149.0 with a throwaway second first key (`showHints` moved to `alt+cmd+u cmd+i`): the place
+reached twice in each pass, both PASS. 1.74.0 reports the problem too, about half a second after the file opened on both. Read in a
+throwaway: with no problem listed the focus command leaves the focus outside the list — on the view's message on 1.74.0, on the workbench's
+own container on 1.149.0 —, so the list takes it from the page; what the command does with a problem listed was measured on 1.148.0 alone
+(the Why's). And a palette opened by `runCommand` right after Quick Open's Enter read ">" in its input 5 s on, on 1.74.0 — whether Quick
+Open's widget, still up, answered its wait, and where the title went, not read —, so the command comes before Quick Open. A unit spec holds
+the file (`new Function` refuses it), that `launch` writes it, the key's element, the page's reading, the reach's ten steps in their
+order, the error of each of its four waits and of its undo, both versions' Escape clauses and `startedIn`; eleven mutants, each red once
+and restored. An occurrence for INFRA-141's record: one floor run of the session's, the first on the code as committed, ended in its failure —
+the QuickPick of New Problem File not seen —, the place's ten checks PASS in it; the run after it passed whole. Not run: Linux and Windows —
+CI's next run is for a human to read. (2026-12-03)
 
-### [ ] INFRA-126 · A notebook cell's editor focused — edit mode — is nowhere the first key is pressed in `S`
+### [x] INFRA-126 · A notebook cell's editor focused — edit mode — is nowhere the first key is pressed in `S`
 **Why:** Found in INFRA-68b: the notebook of `CONTEXTS` is command mode, and edit mode, the state a notebook is typed in, is pressed in by no
 instance. Measured once [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the extension, a throwaway]: with the focus given to a cell's
 editor (`.notebookOverlay .cell-editor-container .monaco-editor .native-edit-context`), alt+cmd+j was bound to nothing, and Escape ran
@@ -7150,6 +7208,26 @@ that takes a cell editor's focus is to be read. `reachNotebook` waits for the fo
 `CONTEXTS`' notebook had —: where Quick Open lands in edit mode, `FOCUS_NOTEBOOK` still gives the list the focus and the notebook's checks
 pass, which says nothing of how the notebook opened; to be thought of here (the review of INFRA-68b). Not in `scripts/lanes.conf` until the
 integrator lists it.
+**Done:** this commit — edit mode is the sixth state of `CONTEXTS`, `a notebook open in edit mode, the editor of a cell focused`
+(`reachNotebookEdit`): the notebook is opened and proven as command mode is (`reachNotebook`), then Enter is pressed in the list of cells and
+runs `notebook.cell.edit`, which gives the editor of the focused cell the focus — the proof, as the log says of it. The reach leaves the
+focus there: the state's `focus` expression gives it to nothing (`NOTEBOOK_CELL_EDITOR`, the page's reading too, `at`: the focus inside
+`.notebookOverlay .cell-editor-container .monaco-editor`). Escape is held to its command, `notebook.cell.quitEdit`, as well as to
+`notebookEditorFocused` — `leftTo`, new in `seenIn`: a state may name the command —. The notebook is left as command mode leaves it
+(`closeNotebook`, both states' undo). An editor has the focus there, so no `noEditor`: every chord applies and with the extension each first
+key is pressed there. [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, with and without the extension] eleven runs, all checks
+passed; Enter ran `notebook.cell.edit, when: notebookCellListFocused && !editorHoverFocused && !inputFocus &&
+!notebookOutputInputFocused` on 1.149.0 and `… notebookCellListFocused && notebookEditable && !inputFocus` on 1.74.0; the focus after it on a
+native edit context on 1.149.0 and on a hidden textarea on 1.74.0, each inside the cell's editor container; alt+cmd+j bound to nothing there,
+with the extension a chord started; on 1.149.0 with a throwaway second first key (`showHints` moved to `alt+cmd+u cmd+i`) the state reached
+twice in each pass, both PASS. With a line of the probe's own, since removed, reading the focus right after Quick Open — in two runs on
+1.149.0 and in one on 1.74.0 —: nine opens on 1.149.0, the focus on the list in eight and once on a cell's editor, reopened after it was
+closed in edit mode; four opens on 1.74.0, all on the list. There `FOCUS_NOTEBOOK` gives the list the focus first: how Quick Open opened the
+notebook is not held, for the state pressed in is, by the page and by Escape; nothing is changed there. In five of the eleven runs a toast was
+up at the state's first attempt in the pass without the extension and the Escape read for the state ran `notifications.hideToasts`: the key
+passed at the second attempt four times and at the third once (INFRA-111) — INFRA-127's, whose Notes now name it. A unit spec holds the
+state — the page's reading, the reach's order and its proof, `seenIn` with both of Escape's holds, `startedIn`, the undo shared with command
+mode, `applyingIn` —; seven mutants, each red and restored. Not run: Linux and Windows — CI's next run is for a human to read. (2026-12-03)
 
 ### [ ] INFRA-127 · A toast up while a list has the focus makes Escape run `notifications.hideToasts`: the Explorer's check since INFRA-51 and the notebook's since INFRA-68b go red for what is no keybinding `S`
 **Why:** The review of INFRA-68b. `list.clear` under `listFocus && listHasSelectionOrFocus && !inputFocus` is what Escape runs with the
@@ -7159,14 +7237,20 @@ not get there: Escape runs notifications.hideToasts`; INFRA-51's mutant of the E
 the two wins when both `when` clauses hold, were not measured. With the extension the refresh command's error toast stays until an Escape
 pressed where no widget takes it hides it — in the Python file's state, before the notebook's, in today's order (read, not measured). So a
 toast that comes up while the probe runs turns a check red for what is not the key: it fails safe, never a wrong pass, and asks for another run.
-**Done when:** before the key of each list state — the Explorer's and the notebook's —, no toast is up: hidden by a command of VS Code's own
-("Notifications: Hide Notification Toasts", its title to read), or the state judged not got to when the page sees one; a spec holds the step.
-Seen on macOS; a human reads Linux in CI.
+**Done when:** before the key of each list state — the Explorer's and the notebook's — and of the notebook's edit mode (INFRA-126), no toast
+is up: hidden by a command of VS Code's own ("Notifications: Hide Notification Toasts", its title to read), or the state judged not got to
+when the page sees one; a spec holds the step. Seen on macOS; a human reads Linux in CI.
 **Notes:** `CLEAR_ALERTS` empties what VS Code announced to assistive technology, not toasts (`.notification-list-item`). Two commits of
 `autonomy` this lane lacks bear on it, read there, not run here: INFRA-140 runs "Notifications: Clear All Notifications" before the state
 with no editor (`clear` of `noEditorState`) — the same step before a list state is the candidate —, and INFRA-111 presses a key again, three
 attempts at most, in a state it did not get to, so a toast hidden by the first attempt's Escape may be survived by the second: to measure after
-the sync. Not in `scripts/lanes.conf` until the integrator lists it.
+the sync. [executed 2026-12-03, macOS, 1.149.0 and 1.74.0, in INFRA-126's state, without the extension] the toast is the one that recommends
+the Python extension — "Do you want to install the recommended 'Python' extension from Microsoft for the Python language?" on 1.149.0, "Do you
+want to install the recommended extensions for Python?" on 1.74.0 —, up from the state of the Python file to the notebook's, the window having
+the desktop's focus. With a cell's editor focused and the toast up, Escape ran `notifications.hideToasts`: in five of eleven runs the state was
+passed at the second attempt four times and at the third once. On each version, once, the toast was up after the key in command mode's list
+too, and that check passed — at which attempt, and which command Escape ran, was not read. Not in `scripts/lanes.conf` until the integrator
+lists it.
 
 ### [ ] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
 **Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human
@@ -7193,14 +7277,16 @@ one); the others can only fail their step.
 to a step and green with it gone; whether `env:` and `timeout-minutes` are refused with them is decided in the item.
 **Notes:** not in `scripts/lanes.conf` until the integrator lists it.
 
-### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
+### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
 2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
-Shortcut" and the row of the probe in CLAUDE.md say of Linux that a terminal, the five states with the extension and six of the nine chords are not measured there.
+Shortcut" and the row of the probe in CLAUDE.md say of Linux that a terminal, the states with the extension — five when this was written, six since
+INFRA-126 — and six of the nine chords are not measured there.
 **Done when:** INFRA-130 is done and a human has read on Linux a run of the probe that gets past the terminal and has written its lines into INFRA-130's record; README
-and CLAUDE.md then say of Linux what it holds — the terminal, the first key starting each chord in the five states with the extension, and the chords that ran —, each line
-the record's, as INFRA-63 wrote the Windows lines from INFRA-114's. Until then they stay as they are. With the same reading two records on `autonomy` are a human's to
+and CLAUDE.md then say of Linux what it holds — the terminal, the first key starting each chord in the six states with the extension, and the
+chords that ran —, each line the record's, as INFRA-63 wrote the Windows lines from INFRA-114's. Until then they stay as they are. With the same
+reading two records on `autonomy` are a human's to
 reconcile: INFRA-114's ends "Linux is still unmeasured", and INFRA-130's Why calls run 46779746558 "its first run on Linux past the controls", against INFRA-9b's "all
 checks passed" of run 46397000907. Needs a human to push and read CI.
 

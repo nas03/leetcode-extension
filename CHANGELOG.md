@@ -142,6 +142,16 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   whose key typed after the problem reached no file, and the one of `Show Hints` whose list did not hide. With the focus the window's,
   each is red as before: no assertion is dropped or weakened, and one is read after those that need no key. Measured on macOS with VS
   Code 1.149.0. No change to the extension's behaviour (BACKLOG P2-377).
+- The keybinding probe presses the first key in the Problems view as well, with a problem of an opened file listed and its row
+  focused — without the extension it must be bound to nothing there; with it, the chords that work outside an editor must start —,
+  and leaves the place as it was, the file closed. Until now the list of a panel was nowhere the key was pressed: of a panel, the
+  Output panel's code editor alone was measured. Each wait of the place that runs out is an error saying how long was waited,
+  as a terminal's is. Measured on macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-125).
+- The keybinding probe presses the first key in a notebook's edit mode as well, with the editor of a cell focused — without the extension it
+  must be bound to nothing there; with it, every chord applies there and its first key must start a chord —. Edit mode is reached from
+  command mode by Enter, a key of VS Code's own, and the probe holds the state to what Escape runs there, `notebook.cell.quitEdit`, as well
+  as to that binding's `when` clause. Until now edit mode, the state a notebook is typed in, was nowhere the key was pressed. Measured on
+  macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-126).
 ### Development
 
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
