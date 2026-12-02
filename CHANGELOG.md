@@ -47,6 +47,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list searches sooner after you stop typing**: a search starts 50 ms after the last keystroke, where it waited 300 ms — from when
   every search asked LeetCode. A search now runs over the problem list the extension keeps, in memory; only the first search of a day, and
   any typed while that list is still downloading, wait for LeetCode (BACKLOG P2-54).
+- **The README says "the comments" of the header and of the examples in every language**: its features row "Topics and Link" and the
+  rows of `leetcode.keepExamples` and `leetcode.showHeader` said "the docstring" of them, which a `.java` file carries in a block comment
+  and a `.go` file in line comments. The three say "a Python docstring, or the comments of another language" now, as "Problem Link"
+  does (P2-308).
 
 ### Added
 
@@ -90,6 +94,24 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
+  second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
+  "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is
+  read by the list of the README's numbers too (BACKLOG INFRA-117).
+- A unit spec fails when a step of a workflow file would run its command by another shell than the keyword `bash` or from a folder of its
+  own: a `shell:` or a `working-directory:` on the step, or in the `run` defaults of its job or of the workflow (BACKLOG INFRA-129). As
+  GitHub's documentation describes a shell of a step's own — read as remembered, not run —, it ends the step as it ends: a command that fails
+  is not noticed where another follows it in the script, and a step of the gate, the extension tests or the keybinding probe could pass. Every
+  step with a command of every job is read; the three checks of the VS Code build keep `bash`. `env:` and `timeout-minutes:` are not refused:
+  neither changes how a step's exit code is read, as far as the item read (BACKLOG says what it did not). A second spec fails on a YAML merge key
+  (`<<:`) in a workflow file: the spec's parser leaves it a key named `<<`, so what it merges would be seen by nothing. No change to the
+  extension's behaviour.
+- Extension tests close the editors of the `leetcode.showHeader` suite before they put the setting back and check it, as the
+  `leetcode.makeRunnable` suite does. A failed check used to throw out of that teardown first, and the next suite found the dirty untitled
+  editor the one before had typed into (measured on VS Code 1.149.0). A unit spec, `src/test/unit/suiteTeardown.test.ts`, reads the spec file as
+  TypeScript and is red where a teardown that closes the editors and checks a setting closes them after a statement that writes a setting or
+  checks one or makes the closing under a condition, and where a suite of its table has no such teardown left or has a second hook that writes
+  or checks without closing. No change to the extension's behaviour (BACKLOG P2-65).
 - The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit counts a `continue` put between
   the two in a waiting loop around them (BACKLOG P2-371): the step is called in one iteration and the edit in the next, after the loop's
   wait, where the reading said that nothing is awaited. Read are the loops the `continue` passes — those it leaves, and the one it goes on
@@ -113,6 +135,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   a build the job restored, and not one whose download is not complete: only a build that `@vscode/test-electron` marked complete is
   saved. Nothing of it has run on GitHub yet — what the actions do is read from their documentation —, so the first run's log lines
   are a maintainer's to read (BACKLOG INFRA-172). No change to the extension's behaviour (BACKLOG INFRA-12c).
+- The step of CI that says whether a downloaded VS Code build is complete is run by a unit spec as the workflow holds it, by
+  bash: a build `@vscode/test-electron` marked complete answers `complete=true`, and a build whose download was cut off, a build of
+  another version alone and no folder of builds at all answer `complete=false`, which the save reads. The three jobs hold the one
+  script, and the file the library marks a build with, the folder it keeps the builds in and the name it gives a build's folder are
+  read from the library's own module, so that the script's names cannot drift from the download's without a red gate. Run by
+  macOS's bash alone: not by the bash of Git for Windows, nor the ubuntu runner's. No change to the extension's behaviour
+  (BACKLOG INFRA-12e).
 - CI's step that names the VS Code builds (`node out/test/ciVersions.js`) takes an argument for the job that runs on the oldest VS Code
   the extension declares: `node out/test/ciVersions.js floor` prints and appends `floor=<version>` alone and asks the update service
   nothing, where the step without the argument asks for the newest stable release and ends the process with 1 where it cannot read the
@@ -221,6 +250,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
   root's files alone, so `**/*.log` is there too; `manifest.test.ts` pins both lines and lists a folder of its own with vsce (INFRA-14).
+- `.vscodeignore` keeps a file out from below the root as from it: to vsce a line without a slash names the root's files alone,
+  so every such line of the file has a `**/` twin under it now — `bun.lock`, `package-lock.json`, `tsconfig*.json`, `CLAUDE.md` and
+  the rest. `*.vsix` is the one without, as vsce's own defaults hold `**/*.vsix`. `manifest.test.ts` reads the lines from the file
+  and lists a folder of its own with vsce for each, a file at the root and ones one and two folders below it (INFRA-145).
 - Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
   temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
   removes it beside its instances' profiles (INFRA-21).

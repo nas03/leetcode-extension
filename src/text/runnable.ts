@@ -44,9 +44,13 @@ function withPassBodies(code: string): string {
 
 /**
  * The text that stands below a problem's docstring in a file made runnable (BACKLOG P1-5a): `from typing import *`, a
- * blank line, then `code` — LeetCode's starter — with `pass` in every empty body (`withPassBodies`) and without the blank
- * lines at its end. `calls` are statements, one per line, in the order given: with at least one, two blank lines and
- * `if __name__ == "__main__":` follow, each call indented by four spaces under it; with none, the text ends with the code.
+ * blank line, then `code` — LeetCode's starter — with `pass` in every empty body (`withPassBodies`) and without every
+ * whitespace at its end (`\s+`): the line breaks, and with them spaces and tabs — a last line of spaces goes too, unless
+ * it is an empty body, which is `pass` by then —, the spaces at the end of a line of code, and every other character `\s`
+ * names, a no-break space or a vertical tab among them. That is wider than the rule `formatProblemContent`
+ * (`./python.ts`) writes a starter by, which leaves the line breaks at its end out and keeps a line of spaces there
+ * (BACKLOG P2-66; P2-375). `calls` are statements, one per line, in the order given: with at least one, two blank lines
+ * and `if __name__ == "__main__":` follow, each call indented by four spaces under it; with none, the text ends with the code.
  */
 export function runnableCode(code: string, calls: readonly string[]): string {
   const filled = withPassBodies(code).replace(/\s+$/, '');
