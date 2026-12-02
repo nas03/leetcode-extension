@@ -9,9 +9,11 @@ import { LANGUAGES } from '../../text/languages';
 // closed, whose closing may take the new one (CLAUDE.md, Gotchas). The helper `openUntitled` (`src/test/suite/untitled.ts`) reads the
 // document back and opens again. So the suite's sources are read here as TypeScript, and a spec of the files this item covers is red
 // where it opens an untitled document with `openTextDocument` — handed an object literal, or nothing, which opens an empty one —, not
-// only where the opening fails. Not seen: an object built elsewhere and handed over by name; a first argument that is no object literal
-// on its face — an `await`, a conditional —, which reads as a file on disk; and the function under another name, renamed or reached as
-// `workspace['openTextDocument']`; nothing in the suite does any of these.
+// only where the opening fails. Since P2-201c every spec file of the suite that opens one asks the helper, and one spec reads every
+// TypeScript file of the folder: one added to the suite since is held too, whatever its name. Not seen: an object built elsewhere and
+// handed over by name; a first argument that is no object literal on its face — an `await`, a conditional —, which reads as a file on
+// disk; and the function under another name — renamed, reached as `workspace['openTextDocument']`, or called behind parentheses, `!`
+// or `as` on its callee, which the reading unwraps on an argument alone (BACKLOG P2-343) —; nothing in the suite does any of these.
 //
 // The helper is asked (language, content): two strings, which the compiler cannot tell apart when a call swaps them. So the reading
 // holds the order of every call the suite makes: the first argument names a language — a string literal `LANGUAGES` holds, by
@@ -22,20 +24,21 @@ import { LANGUAGES } from '../../text/languages';
 const suite = resolve(__dirname, '..', 'suite');
 
 /**
- * The spec files whose every untitled document is opened through `openUntitled` (BACKLOG P2-201b). Not among them yet:
- * `extension.test.ts`, `newFile.test.ts` and `acceptance.test.ts` still open inline — P2-201c takes them, and adds them here.
+ * The spec files that ask `openUntitled` (BACKLOG P2-201b, P2-201c) — every spec file of the suite that opens an untitled document, and
+ * no other, as a spec holds. A spec file that opens none is not named here; that no file of the suite's folder opens one with
+ * `openTextDocument`, the helper's own module alone excepted, is read from the folder by a spec of its own.
  */
 const THROUGH_THE_HELPER = [
+    'acceptance.test.ts',
     'daily.test.ts',
     'defaultMessages.test.ts',
+    'extension.test.ts',
     'fetchAndInsert.test.ts',
+    'newFile.test.ts',
     'pickProblem.test.ts',
     'problemLink.test.ts',
     'showHints.test.ts',
 ];
-
-/** The spec files P2-201c has yet to take. */
-const NOT_YET = ['acceptance.test.ts', 'extension.test.ts', 'newFile.test.ts'];
 
 /** Every language a string literal can name to the reading: LeetCode's slug of a row of `LANGUAGES`, and each one VS Code gives its files. */
 const LANGUAGES_NAMED = new Set(LANGUAGES.flatMap((row) => [row.slug, ...row.editorLanguages]));
@@ -132,7 +135,7 @@ describe("the suite's untitled documents, read from its sources as TypeScript (B
     const every = entries.map(sourceOf);
 
     it('reads the files it names, and finds calls of both functions in the suite', () => {
-        expect(entries).toEqual(expect.arrayContaining([...THROUGH_THE_HELPER, ...NOT_YET, 'untitled.ts']));
+        expect(entries).toEqual(expect.arrayContaining([...THROUGH_THE_HELPER, 'untitled.ts']));
         expect(every.flatMap((source) => callsOf(source, 'openUntitled')).length).toBeGreaterThan(0);
         expect(every.flatMap((source) => callsOf(source, 'openTextDocument')).length).toBeGreaterThan(0);
     });
@@ -145,13 +148,20 @@ describe("the suite's untitled documents, read from its sources as TypeScript (B
             .toEqual([]);
     });
 
-    // The reading is not blind on the sources as they are: it sees the one opening with openTextDocument that stays — the helper's own —,
-    // and the inline openings of each file P2-201c has yet to take
-    it('sees an opening with openTextDocument where there is one: the helper, and each file P2-201c has yet to take', () => {
-        expect(inlineOpens(sourceOf('untitled.ts'))).toHaveLength(1);
-        for (const entry of NOT_YET) {
-            expect(inlineOpens(sourceOf(entry)).length, entry).toBeGreaterThan(0);
-        }
+    // Every TypeScript file of the suite's folder, whatever its name — the spec files and the modules they share —, not a table's. The one
+    // opening with openTextDocument that stays is the helper's own, and that it is seen is the control: on the sources as they are the
+    // reading is not blind. A file that opens one inline — changed, or added to the suite since — is red here before any table names it
+    it('no file of the suite opens an untitled document with openTextDocument but the helper', () => {
+        const files = every.flatMap((source) => callsOf(source, 'openTextDocument').filter(opensUntitled).map(() => source.fileName));
+        expect(files, 'openUntitled(language, content) of src/test/suite/untitled.ts reads an untitled document back; openTextDocument does not')
+            .toEqual(['src/test/suite/untitled.ts']);
+    });
+
+    // The table names the spec files that ask the helper — all of them, and no other. A spec file that starts to ask it is added to the
+    // table, where its own spec asks the helper of that file, so that one changed to files on disk is not "nothing found"; one that stops is taken out
+    it('the table names every spec file that asks the helper, and no other', () => {
+        const asking = every.filter((source) => source.fileName.endsWith('.test.ts') && callsOf(source, 'openUntitled').length > 0);
+        expect(asking.map((source) => source.fileName)).toEqual(THROUGH_THE_HELPER.map((entry) => `src/test/suite/${entry}`));
     });
 
     it('every call of openUntitled in the suite is asked (language, content)', () => {
@@ -164,7 +174,7 @@ describe("the suite's untitled documents, read from its sources as TypeScript (B
 
     it('and none would be with its arguments the other way round: every call of the suite, swapped, is refused', () => {
         const calls = every.flatMap((source) => callsOf(source, 'openUntitled').map((call) => ({ source, call })));
-        // At least the helper's callers of the six files: were the suite to make no call, nothing would be swapped
+        // At least one call of the helper for each file of the table: were the suite to make no call, nothing would be swapped
         expect(calls.length).toBeGreaterThanOrEqual(THROUGH_THE_HELPER.length);
         // A call with another count than two has no pair to swap: the spec before names it
         const passed = calls
@@ -194,7 +204,7 @@ describe("the suite's untitled documents, read from its sources as TypeScript (B
     });
 
     // The reading on text of its own: the four shapes the suite writes, right and swapped, and what is no (language, content) at all.
-    // A language `LANGUAGES` does not hold is named by a variable, as `plaintext` is in pickProblem.test.ts
+    // A language `LANGUAGES` does not hold is named by a variable, as `plaintext` is in pickProblem.test.ts, daily.test.ts and newFile.test.ts
     it.each([
         ["openUntitled('python', 'x = 1\\n')", [true]],
         ["openUntitled('java', text)", [true]],

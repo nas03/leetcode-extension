@@ -3824,6 +3824,29 @@ caller's and aborts its own with it), and clears that request's deadline timer; 
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
+**Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
+asked for and asks nothing of its language. With an empty content — `acceptance.test.ts` (the daily command's spec) and
+`defaultMessages.test.ts` — that comparison holds of any open, empty document: of the first way the hazard shows (the module's comment), where
+`openTextDocument` resolves with a second `Untitled-1`, empty. So at those two openings the helper does not open again. By the reviewer's
+reading the spec then fails as it did without the helper: the command at `auto` reads the language of the document shown, and one the extension
+does not write in is reported. So the helper closes less of the hazard there than it seems to.
+**Done when:** `openUntitled` reads the language back too, and opens again where VS Code gave a document in another language than the one asked
+for; `src/test/unit/untitled.test.ts` has a row for it; the suite is green on both versions.
+**Notes:** free to take. To measure first, in a throwaway spec on both versions: what language the second `Untitled-1` has. Were it the language
+asked for, an open empty document in it is what was asked for and nothing is lost; the reviewer's "default-language document" is an inference.
+The name of a language is read from `document.languageId`, as the suite asserts it (`pickProblem.test.ts`, `daily.test.ts`). Of the openings
+P2-201c took, `acceptance.test.ts`'s is the one with an empty content.
+
+### [ ] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
+**Why:** The review of P2-201c, by reading; not run. `callsOf` (`src/test/unit/suiteUntitled.test.ts`) knows a callee that is a property access
+or an identifier. `(vscode.workspace.openTextDocument)({ … })`, `vscode.workspace.openTextDocument!({ … })` and
+`(vscode.workspace.openTextDocument as …)({ … })` are neither, so such an opening is seen by nothing — the spec's head names the shapes
+since P2-201c. `unwrapped` takes such wrappers off an argument, and is not asked of a callee. Nothing in the suite writes a callee so.
+**Done when:** `callsOf` unwraps the callee with `unwrapped`; the reading's table has a row for each of the three shapes; an opening so written
+in a spec file is red (a mutant, undone); `npm run check` is green.
+**Notes:** free to take. One token: `const callee = unwrapped(node.expression);`.
+
 ### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
 and an empty `Untitled-1` opens in its place; `openUntitled` reads that and opens again, and the empty one is left open — nothing in the API
@@ -4189,7 +4212,7 @@ and 34, `src/test/unit/untitled.test.ts` 3 and 2 —: over the ~300 of an `M`, t
 **To ratify:** the language rule — a string literal `LANGUAGES` holds or a name starting with `language`, on the first argument, and neither
 on the second; that each covered file asks the helper at least once; what is not seen; no CHANGELOG entry.
 
-### [ ] P2-201c · Where a spec opens an untitled document with no helper — `extension.test.ts`, `newFile.test.ts`, `acceptance.test.ts` — nothing reads it back: through the helper of P2-201a `S`
+### [x] P2-201c · Where a spec opens an untitled document with no helper — `extension.test.ts`, `newFile.test.ts`, `acceptance.test.ts` — nothing reads it back: through the helper of P2-201a `S`
 **Why:** The hazard of P2-201a in the last three files: six such opens in `extension.test.ts`, one in `newFile.test.ts` and one in
 `acceptance.test.ts`, whose other `openTextDocument` opens a file on disk [counted 2026-12-02].
 **Done when:** each opens through the helper of P2-201a, and the unit spec of P2-201b is red on an `openTextDocument({` in those files outside
@@ -4198,6 +4221,47 @@ the helper; the suite is green on both versions.
 — which to ask for there is this item's to find out —; the reading of `src/test/unit/suiteUntitled.test.ts` takes a literal language from
 `LANGUAGES` alone or a name starting with `language`, and `plaintext` is in neither: by such a name, or the reading grows. The three files join
 `THROUGH_THE_HELPER` and leave `NOT_YET` in that spec, and its control on the three — that each still opens inline — goes with them.
+**Done:** this commit — the nine openings inline of the three files go through `openUntitled(language, content)`, nothing else in those specs
+changed: six in `extension.test.ts`, two in `newFile.test.ts` (the Why says one: its Java opening, of P1-1f, was not counted), one in
+`acceptance.test.ts`. The one opening of a file on disk among them, `openTextDocument(file)` (`acceptance.test.ts`), is left as it is.
+`newFile.test.ts`'s "other" file was opened with no language, and the helper takes one: a throwaway spec read that VS Code 1.148.0 gives such a
+document `plaintext` [executed 2026-12-02], and the helper is asked for that — by a name, `languageId`, for the reading takes a literal
+language from `LANGUAGES` alone (P2-201b's rule, on a third file now). No assertion of that spec reads the file's language, and what 1.74.0
+gives a document asked for with no language was not read: nothing turns on it, the language being asked for.
+`src/test/unit/suiteUntitled.test.ts`: the three files join `THROUGH_THE_HELPER`; `NOT_YET` goes, and with it the control that each still opened
+inline, its premise gone by design; that the reading sees the helper's own opening is kept, as the expected value of the spec below. Beyond
+the item's Notes, the loop's decision: (1) one spec reads every TypeScript file of `src/test/suite`, whatever its name — the spec files and
+the modules they share —, and holds that the only opening of an untitled document with `openTextDocument` is the helper's own, exactly one. So a
+file added to the suite since is held before any table names it, and a second helper module too. (2) The table names exactly the spec files that
+ask the helper, all of them and no other: a spec file that starts to ask it is added to the table. The spec's head names one shape more it does
+not see, a callee behind parentheses, `!` or `as` (P2-343). No source, no CHANGELOG entry: nothing a user sees changed.
+**Mutants** [executed 2026-12-02 on the tree as committed, each undone to the same diff]: one opening given back inline in
+`extension.test.ts` (2 red: its row and the folder's, naming line 196), in `acceptance.test.ts` (3: "the helper is asked in this file", the
+folder's naming line 191, and the table's) and in `newFile.test.ts` (2, line 455); the `plaintext` call with its arguments swapped (2: the order
+naming line 301, and the swapped); `plaintext` as a string literal (1: the order); the reading blind in the folder's spec (1: `expected [] to
+deeply equal ['src/test/suite/untitled.ts']`); an inline opening put in `errorCause.test.ts`, a spec file no table names (1: the folder's
+alone), and in `fakeList.ts`, a module (1, naming the file); a spec file no table names asking the helper (1: the table's); `newFile.test.ts`
+taken out of the table (1: the table's), and `errorCause.test.ts` put in (2: the table's, and that file's row). Eleven, each through
+`npm test -- src/test/unit/suiteUntitled.test.ts`. Before the three files changed, the spec was red by its three rows and by the folder's spec
+of the time, which named the nine lines. Before the review's fixes, when that spec read `*.test.ts` alone: an opening in `errorCause.test.ts`
+was 1 red, and with its filter made blind 0 red — the rows saw nothing of it.
+**Not measured:** how many of the nine the helper opened again for in the gate's runs — it keeps no count. The baseline's run had 3 pending on
+1.148.0, two of them read in its output, both of `showHints.test.ts`: the specs that skip themselves where keys do not reach the window
+(CLAUDE.md, Gotchas). None were pending in the gate's three runs.
+**Gate** on the tree as committed: `npm run check` 2297 unit tests in 45 files, exit 0; `npm run test:ext` on 1.148.0 `290 passing`, none
+pending, exit 0 (the folder run 1 passing); `npm run test:ext:floor` on 1.74.0 `290 passing`, none pending, exit 0 (the folder run 1 passing).
+The two extension runs were before the review's fixes, and `npm run check` after them: the fixes changed no file of the suite. The clean tree's,
+before the change: 2293 unit tests in 45 files, exit 0; `npm run test:ext` on 1.148.0 `287 passing, 3 pending`, exit 0 (the folder run's count
+was not read); the floor was not run on it.
+**Review:** APPROVE, no must-fix, one should-fix (taken: the table's comment said it named every spec file that asks the helper, and nothing
+held it — decision 2), three follow-ups (one closed here, in the spec this item adds — decision 1, a module beside the spec files too —; two
+filed: P2-342, P2-343). 5.6 min / 95k tokens / 30 tool uses, foreground; `npm run check` and the one spec by running, the rest by reading; no
+extension run, the gate's above being the evidence it was given.
+150 raw lines over 7 files by `git diff --numstat HEAD` — the three spec files 26, the unit specs 48, CLAUDE.md 10, BACKLOG.md 66, the record
+and its two items most of it: an `S` by its code.
+**To ratify:** the two decisions above — the folder's spec over every TypeScript file of `src/test/suite`, with the helper's opening as its
+expected value; the table held to be exactly the spec files that ask the helper —; `plaintext` by a name; that the control over `NOT_YET` went
+with its premise; the Why's count, one short; what is not measured; no CHANGELOG entry.
 
 ### [x] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the sentence is added to the skill's step 5 as proposed (`.claude/skills/iterate/SKILL.md`, by the integrator in an interactive session); this item is closed.

@@ -249,7 +249,7 @@ describe('openUntitled, the suite\'s way of opening an untitled document (vscode
 
 // The suite's helpers named `openDocument` open through `openUntitled` (BACKLOG P2-201a): read from their sources, as text — the call
 // and not its arguments, which `src/test/unit/suiteUntitled.test.ts` holds, with every opening of the suite's spec files read as
-// TypeScript (BACKLOG P2-201b; P2-201c for the three files left). A helper renamed, or its line changed, is red: nothing is found then
+// TypeScript (BACKLOG P2-201b, P2-201c). A helper renamed, or its line changed, is red: nothing is found then
 describe('the suite\'s helpers that open an untitled document', () => {
     // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
     const suite = resolve(__dirname, '..', 'suite');
