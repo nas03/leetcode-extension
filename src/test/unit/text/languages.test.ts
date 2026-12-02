@@ -5,7 +5,8 @@ import secondHighestSalary from '../responses/live-second-highest-salary.json';
 import twoSum from '../responses/live-two-sum.json';
 import wordFrequency from '../responses/live-word-frequency.json';
 import {
-  AUTO, fileEnding, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, languageToWrite, problemLanguage, ProblemLanguage, PYTHON, unsupportedLanguageMessage,
+  AUTO, fileEnding, isPython, LANGUAGES, languageByEditor, languageBySlug, LanguageChoice, languageToWrite, otherLanguageNote, problemLanguage, ProblemLanguage, PYTHON,
+  unsupportedLanguageMessage,
 } from '../../../text/languages';
 
 // BACKLOG P1-1a. The languages a problem can be written in — one row of the table for each — and the choice between them: what
@@ -301,6 +302,36 @@ describe('languageToWrite', () => {
     // Every other language of its file offered alone: the table has none to give for a language that has its file to itself
     const takenFrom = LANGUAGES.filter(language => LANGUAGES.some(other => other.slug !== language.slug && other.fileExtension === language.fileExtension && languageToWrite(language, [other.slug]) === other));
     expect(takenFrom.map(language => language.slug)).toEqual(['python3', 'mysql']);
+  });
+});
+
+// BACKLOG P2-301. Since P2-60 a problem may come in another language than the one asked for, and no message said so: the starter alone did.
+// What a command's message says of it, from the problem's two languages. What the crawler does is in
+// src/test/unit/leetcodeCrawler.network.test.ts (the specs named P2-301), and the messages of the three commands in their suites
+describe('otherLanguageNote', () => {
+  // [the language asked for, the language written in, what is said of it]. Both families of `languageToWrite`: Pandas for Python3, and each
+  // SQL dialect for MySQL. The languages as LeetCode names them (`name`), not by their slugs; and a language the table does not hold is
+  // said by its slug — the crawler refuses one before LeetCode is asked, so no command meets it, and the message must not say `undefined`
+  it.each([
+    ['python3', 'pythondata', 'LeetCode has no Python3 starter for it, so it came in Pandas'],
+    ['mysql', 'mssql', 'LeetCode has no MySQL starter for it, so it came in MS SQL Server'],
+    ['mysql', 'postgresql', 'LeetCode has no MySQL starter for it, so it came in PostgreSQL'],
+    ['mysql', 'oraclesql', 'LeetCode has no MySQL starter for it, so it came in Oracle'],
+    ['python3', 'erlang', 'LeetCode has no Python3 starter for it, so it came in erlang'],
+    ['erlang', 'python3', 'LeetCode has no erlang starter for it, so it came in Python3'],
+  ])('asked for %j and written in %j: says so', (askedLanguage, language, note) => {
+    expect(otherLanguageNote({ askedLanguage, language })).toBe(note);
+  });
+
+  // [the language asked for, the language written in]. Asked for in the language it is written in — every row of the table, the four
+  // only the setting names included —; and built without saying which language was asked for, as a test's problem is
+  const saidNothing: readonly (readonly [asked: string | undefined, written: string])[] = [
+    ...LANGUAGES.map((language): [string, string] => [language.slug, language.slug]),
+    [undefined, 'pythondata'],
+    [undefined, 'python3'],
+  ];
+  it.each(saidNothing)('asked for %j and written in %j: says nothing', (askedLanguage, language) => {
+    expect(otherLanguageNote({ language, askedLanguage })).toBe('');
   });
 });
 

@@ -66,6 +66,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem's hints, where it asked for the problem fetched last — another problem's, when another was fetched since —, and `LeetCode: Run
   Examples` and `LeetCode: Debug Examples` run its examples, where they refused the file. The two link commands are as before: they use the
   address as it is (BACKLOG P2-83).
+- **A command's message says when a problem came in another language than the one asked for**: `LeetCode: Fetch Problem`,
+  `Fetch Daily Problem` and `New Problem File` write a problem LeetCode offers in Pandas alone, or in one SQL dialect, in that
+  language when asked for Python3 or MySQL, and said nothing of it — the starter alone showed it. Their message now ends
+  `LeetCode has no Python3 starter for it, so it came in Pandas` (BACKLOG P2-301).
 
 ### Development
 

@@ -13,6 +13,8 @@ import { formatProblemContent } from '../../text/python';
 // shown again is shown in front of its group, as an editor of its own. Not held: how long VS Code takes to tell the extension host
 // of an editor hidden, which is what a spec of the suite would rest on. Here a file switched away from from the step has landed
 // by the time the first edit's answer comes back — the order 1.74.0 gives, and 1.148.0 does not (BACKLOG P2-204's record).
+// Since BACKLOG P2-301 the last describe holds the seam to saying, in each of its two messages, when the problem came in another language
+// than the one asked for: what only the extension suite held before.
 
 /** VS Code's state, as the mocked module reads it: what a spec sets, and what the seam asked of `showTextDocument`. */
 const state = vi.hoisted(() => ({
@@ -36,6 +38,12 @@ vi.mock('vscode', () => {
     }
     class TabInputText {
         constructor(readonly uri: { toString(): string }) {}
+    }
+    /** `vscode.Range` as the seam makes one for a replace: from a line's character to another line's. */
+    class Range {
+        constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) {}
+        get start(): { line: number; character: number } { return { line: this.startLine, character: this.startCharacter }; }
+        get end(): { line: number; character: number } { return { line: this.endLine, character: this.endCharacter }; }
     }
     const window = {
         get visibleTextEditors() {
@@ -61,7 +69,7 @@ vi.mock('vscode', () => {
             return state.documents;
         },
     };
-    return { Position, TabInputText, window, workspace };
+    return { Position, Range, TabInputText, window, workspace };
 });
 
 /** What the seam's step asked to have happen lands: as an edit's answer is made (`FakeEditor.edit`). */
@@ -117,14 +125,29 @@ class FakeDocument {
         const at = this.text.split('\n').slice(0, line).join('\n').length + line + character;
         this.text = this.text.slice(0, at) + text + this.text.slice(at);
     }
+
+    /** Puts `text` in place of the lines from `from` to `to`, both counted in: what the seam's replace of a problem's comments does. */
+    replaceLines(from: number, to: number, text: string): void {
+        const lines = this.text.split('\n');
+        this.text = [...lines.slice(0, from), ...text.split('\n'), ...lines.slice(to + 1)].join('\n');
+    }
 }
 
-/** What the seam builds an edit with. It asks for a replace alone where the document holds the problem's comments, which none does here. */
+/**
+ * What the seam builds an edit with. It asks for a replace alone where the document holds the problem's comments — in the specs of BACKLOG
+ * P2-301 below —, and for an insert alone otherwise.
+ */
 class FakeEditBuilder {
     readonly inserts: Insert[] = [];
+    /** The replace it was asked for: whole lines, from `from` to `to` — the seam replaces a block of comments from its first line to its last. */
+    replacement?: { from: number; to: number; text: string };
 
     insert(position: { line: number; character: number }, text: string): void {
         this.inserts.push({ line: position.line, character: position.character, text });
+    }
+
+    replace(range: { start: { line: number }; end: { line: number } }, text: string): void {
+        this.replacement = { from: range.start.line, to: range.end.line, text };
     }
 }
 
@@ -157,6 +180,9 @@ class FakeEditor {
         }
         for (const insert of builder.inserts) {
             this.document.insertAt(insert.line, insert.character, insert.text);
+        }
+        if (builder.replacement !== undefined) {
+            this.document.replaceLines(builder.replacement.from, builder.replacement.to, builder.replacement.text);
         }
         this.applied.push(...builder.inserts);
         return Promise.resolve(true);
@@ -191,11 +217,14 @@ const problemLines = formatProblemContent(problem).split('\n').slice(0, -1);
 const inserted = [...problemLines, ''].join('\n');
 const insertedMessage = 'Successfully fetched problem: Binary Tree Inorder Traversal (Easy)';
 
-/** Runs the seam on `editor` — the problem goes above the first line — with `beforeEdit` as its step, and gives what it asked to show. */
-async function insertWith(editor: FakeEditor, beforeEdit: () => void) {
+/**
+ * Runs the seam on `editor` — the problem goes above the first line — with `beforeEdit` as its step, the fetch resolving with `fetched`
+ * (`problem` unless given), and gives what it asked to show.
+ */
+async function insertWith(editor: FakeEditor, beforeEdit: () => void, fetched: LeetCodeProblem = problem) {
     const shown = { information: [] as string[], errors: [] as string[] };
     const deps: FetchAndInsertDeps = {
-        fetchProblem: async () => problem,
+        fetchProblem: async () => fetched,
         withProgress: (task) => task({ report: () => undefined }),
         insertPositionSetting: () => 'top',
         showErrorMessage: (message) => { shown.errors.push(message); },
@@ -286,5 +315,53 @@ describe('fetchAndInsert, the file switched away from between the seam\'s two at
         expect(document.text).toBe([...problemLines, 'typed meanwhile', 'x = 1', ''].join('\n'));
         expect(shown.errors).toEqual([]);
         expect(shown.information).toEqual([insertedMessage]);
+    });
+});
+
+// BACKLOG P2-301. Since BACKLOG P2-60 a problem may come in another language than the one asked for, and the seam says so in each of its two
+// messages (`otherLanguageNote`, src/text/languages.ts). The extension suite holds it through the commands (src/test/suite/pickProblem.test.ts,
+// daily.test.ts); here the gate does too: [executed 2026-12-03] with the note dropped from either message, no other unit spec went red — the
+// specs above hand the seam a problem that says no language asked for —, and each of these two does
+describe('fetchAndInsert, of a problem that came in another language than the one asked for (vscode mocked)', () => {
+    beforeEach(() => {
+        state.visible = [];
+        state.active = undefined;
+        state.documents = [];
+        state.tabbed = [];
+        state.shown = [];
+        state.landing = undefined;
+    });
+
+    /** As the crawler resolves with a problem LeetCode offers in Pandas alone, asked for in Python3: written in Pandas, the language asked for said beside it. */
+    const inPandas: LeetCodeProblem = { ...problem, language: 'pythondata', askedLanguage: 'python3' };
+    const note = 'LeetCode has no Python3 starter for it, so it came in Pandas.';
+
+    // The message of an insert ends in no full stop of its own: one is put before the note
+    it('says so in the message of an insert', async () => {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document);
+        state.visible = [editor];
+
+        const shown = await insertWith(editor, () => undefined, inPandas);
+
+        expect(document.text).toBe([...formatProblemContent(inPandas).split('\n').slice(0, -1), 'x = 1', ''].join('\n'));
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([`Successfully fetched problem: Binary Tree Inorder Traversal (Easy). ${note}`]);
+    });
+
+    // The document holds the problem already, as a second fetch finds it: the description is replaced, and that message says so after its
+    // own full stop
+    it('and in the message of a replaced description', async () => {
+        const document = new FakeDocument(formatProblemContent(inPandas) + 'x = 1\n');
+        const editor = new FakeEditor(document);
+        state.visible = [editor];
+
+        const shown = await insertWith(editor, () => undefined, inPandas);
+
+        // Replaced by the same comments, and nothing inserted
+        expect(editor.applied).toEqual([]);
+        expect(document.text).toBe(formatProblemContent(inPandas) + 'x = 1\n');
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([`Replaced the description of Binary Tree Inorder Traversal (Easy). The code below it is unchanged, and the starter code was not written again. ${note}`]);
     });
 });

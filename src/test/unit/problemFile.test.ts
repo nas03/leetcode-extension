@@ -371,6 +371,29 @@ describe('createProblemFile', () => {
     expect(shown.errors).toEqual([]);
   });
 
+  // BACKLOG P2-301. A problem that came in another language than the one asked for — as the crawler resolves with one LeetCode offers in
+  // Pandas alone, asked for in Python3 (BACKLOG P2-60) —: the message says so, of a file made and of an empty one filled alike. What a file
+  // looks like in Pandas is the suite's (src/test/suite/newFile.test.ts)
+  it.each([['nothing', `Created ${name}`], ['empty', `Filled the empty ${name}`]])(
+    'says when the problem came in another language than the one asked for, with %s at the path',
+    async (found, said) => {
+      const calls: Call[] = [];
+      const shown = nothingShown();
+      const { deps, files } = fakeDeps(calls, shown, { files: new Map<string, string>(found === 'empty' ? [[file, '']] : []) });
+      const starter = 'import pandas as pd\n\ndef generate(numRows: int) -> pd.DataFrame:\n    ';
+      const fetched: LeetCodeProblem = { ...problem, language: 'pythondata', askedLanguage: 'python3', codeSnippet: starter };
+
+      await createProblemFile(pick, { ...deps, fetchProblem: async (picked) => { shown.fetched.push(picked); return fetched; } });
+
+      expect(calls).toEqual([`exists ${file}`, `${found === 'empty' ? 'fill' : 'write'} ${file}`, `open ${file}`]);
+      expect(shown.fetched).toEqual([pick]);
+      // The description as Python3's, for Pandas' is a docstring too, above Pandas' starter
+      expect(files.get(file)).toBe(`${content.slice(0, content.indexOf('class Solution:'))}${starter}\n`);
+      expect(shown.information).toEqual([`${said} with Pascal's Triangle (Easy). LeetCode has no Python3 starter for it, so it came in Pandas.`]);
+      expect(shown.errors).toEqual([]);
+    },
+  );
+
   it('opens a file that exists already, leaves it as it is and does not ask LeetCode', async () => {
     const calls: Call[] = [];
     const shown = nothingShown();

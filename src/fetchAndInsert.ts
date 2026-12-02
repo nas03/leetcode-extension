@@ -7,6 +7,7 @@
 import * as vscode from 'vscode';
 import type { LeetCodeProblem } from './leetcodeCrawler';
 import { documentLines, insertion, insertPosition } from './insertPosition';
+import { otherLanguageNote } from './text/languages';
 import { formatProblemComments, formatProblemContent, problemComments } from './text/python';
 
 /**
@@ -130,7 +131,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * extension wrote for this problem already (`problemComments`, src/text/python.ts), the description takes their place
  * instead: the code under it stays, the starter is not written again, and the message says so (BACKLOG P1-4b). Which
  * language that is, is the fetch's: the command chose one before and asks the crawler for it — and the problem comes in it, or,
- * LeetCode having no starter in it, in the one language sharing the file that LeetCode offers (BACKLOG P2-60). A missing editor is reported
+ * LeetCode having no starter in it, in the one language sharing the file that LeetCode offers (BACKLOG P2-60) — and the message says
+ * so where the two differ (BACKLOG P2-301). A missing editor is reported
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there — as either side of a diff editor too, in
  * that group or in the file's own (P2-186, P2-198) —, else the one that shows it again in its
@@ -238,9 +240,14 @@ export async function fetchAndInsert<TProblem>(
 
       progress.report({ increment: 100, message: 'Done!' });
 
+      // BACKLOG P2-301. Of a problem that came in another language than the one asked for (BACKLOG P2-60), the message says so: the starter
+      // alone did before. Of a replaced description too: its comments are the other language's as much as the starter is. The insert's
+      // message ends in no full stop, so one is put before the note; the other message's own closes it when there is no note
+      const otherLanguage = otherLanguageNote(fetched);
+      const said = otherLanguage === '' ? '' : `. ${otherLanguage}.`;
       showInformationMessage(outcome === 'inserted'
-          ? `Successfully fetched problem: ${fetched.title} (${fetched.difficulty})`
-          : `Replaced the description of ${fetched.title} (${fetched.difficulty}). The code below it is unchanged, and the starter code was not written again.`);
+          ? `Successfully fetched problem: ${fetched.title} (${fetched.difficulty})${said}`
+          : `Replaced the description of ${fetched.title} (${fetched.difficulty}). The code below it is unchanged, and the starter code was not written again${said === '' ? '.' : said}`);
     } catch (error) {
       showErrorMessage(`Error: ${error instanceof Error ? error.message : String(error)}`);
     }

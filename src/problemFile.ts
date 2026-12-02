@@ -10,6 +10,7 @@
 import { isAbsolute, join } from 'path';
 import type { ProgressTask } from './fetchAndInsert';
 import type { LeetCodeProblem } from './leetcodeCrawler';
+import { otherLanguageNote } from './text/languages';
 import { formatProblemContent } from './text/python';
 
 /** The folder the files go into when `leetcode.workspaceFolder` is empty: one named `leetcode` in the workspace's first folder. */
@@ -135,7 +136,8 @@ function hasCode(error: unknown, code: string): boolean {
  * gives. A file with content is opened and left as it is, without asking LeetCode; a folder at the path is reported by a
  * message that names it, and nothing is opened (BACKLOG P2-33). Otherwise the problem is fetched, written — to a new file, or
  * into the empty file that is there, without writing over a byte — as a picked one is inserted (the description in the comments
- * of its language and the starter code), and the file is opened.
+ * of its language and the starter code), and the file is opened — and the message says so when the problem came in another language than
+ * the one asked for (BACKLOG P2-301).
  *
  * Without a folder there is an error message and no request. A failed fetch, write or open is reported as
  * `Error: <message>` — after a failed fetch or write nothing new is on disk (an empty file stays empty, unless a write
@@ -191,7 +193,10 @@ export async function createProblemFile<TProblem extends ProblemFileIdentity>(
       }
       await deps.openFile(file);
       progress.report({ increment: 100, message: 'Done!' });
-      deps.showInformationMessage(`${empty ? `Filled the empty ${name}` : `Created ${name}`} with ${fetched.title} (${fetched.difficulty}).`);
+      // BACKLOG P2-301. Of a problem that came in another language than the one asked for (BACKLOG P2-60), the message says so: the starter
+      // alone did before
+      const otherLanguage = otherLanguageNote(fetched);
+      deps.showInformationMessage(`${empty ? `Filled the empty ${name}` : `Created ${name}`} with ${fetched.title} (${fetched.difficulty})${otherLanguage === '' ? '.' : `. ${otherLanguage}.`}`);
     });
   } catch (error) {
     deps.showErrorMessage(`Error: ${error instanceof Error ? error.message : String(error)}`);

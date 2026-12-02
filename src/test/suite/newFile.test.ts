@@ -139,6 +139,36 @@ const postgresqlContent = [
 ].join('\n');
 
 /**
+ * `data` of an answer to the problem query with Pandas' starter alone (BACKLOG P2-301): the same problem, as LeetCode offers a
+ * database problem it has no Python3 starter for. Asked for Python3 — the setting at `auto` —, the problem comes in Pandas (BACKLOG
+ * P2-60). Not captured either.
+ */
+const pandasProblem = {
+    question: {
+        ...problem.question,
+        codeSnippets: [{ lang: 'Pandas', langSlug: 'pythondata', code: 'import pandas as pd\n\ndef generate(numRows: int) -> pd.DataFrame:\n    ' }],
+    },
+};
+
+/** What the file holds in Pandas: the description in a docstring, as Python3's is, a blank line, Pandas' starter code with its line of spaces. */
+const pandasContent = [
+    'r"""',
+    "Pascal's Triangle",
+    'LeetCode 118 - Difficulty: Easy',
+    'Topics: Array, Dynamic Programming',
+    'URL: https://leetcode.com/problems/pascals-triangle/',
+    '',
+    "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+    '"""',
+    '',
+    'import pandas as pd',
+    '',
+    'def generate(numRows: int) -> pd.DataFrame:',
+    '    ',
+    '',
+].join('\n');
+
+/**
  * "Pascal's Triangle" as a problem the crawler resolved with — what the answer `problem` above builds —, for a crawler of the
  * test's. Python3 whatever language the command asked for: the answer is the test's, and what the command asked for is read off
  * the file's name.
@@ -250,6 +280,20 @@ suite('newProblemFile', () => {
         // Shown in an editor, as it is on disk
         assert.deepStrictEqual(showing(file), [content]);
         assert.deepStrictEqual(shown.information, [`Created ${name} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // BACKLOG P2-301. LeetCode's answer offers Pandas' starter alone and the setting is at `auto`, Python3: the problem comes in Pandas (BACKLOG
+    // P2-60), in a file named as Python3's, and the message says so — before it the starter alone did
+    test('says when the problem came in another language than the one asked for', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, name);
+        const shown = nothingShown();
+
+        await newProblemFile(crawlerOn([], undefined, pandasProblem), pick, inFolder(folder, shown));
+
+        assert.strictEqual(await readFile(file, 'utf8'), pandasContent);
+        assert.deepStrictEqual(shown.information, [`Created ${name} with Pascal's Triangle (Easy). LeetCode has no Python3 starter for it, so it came in Pandas.`]);
         assert.deepStrictEqual(shown.errors, []);
     });
 

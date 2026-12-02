@@ -5952,7 +5952,7 @@ written in and not the one asked for; the header of `src/text/languages.ts`, the
 crawler's `language` named P2-60 not at all or by Pandas alone —; five follow-ups: one filed as P2-301, one a note under P2-72, three in the decision
 above (clause (a) to ratify, the name `New Problem File` gives its file, `pgsql`). The reviewer re-derived the six mutants' counts: no vacuous row.
 
-### [ ] P2-301 · No message says that a problem came in another language of its file `S`
+### [x] P2-301 · No message says that a problem came in another language of its file `S`
 **Why:** Found in the review of P2-60. Since it a problem LeetCode offers in Pandas alone goes into a `.py` file in Pandas, and one it offers in a
 single SQL dialect into a `.sql` file in that dialect, and the success message reads `Successfully fetched problem: … (…)` for every language: a
 user who asked for nothing — `auto` in such a file — or who set `leetcode.language` to `python3` or `mysql` is not told that the starter is in
@@ -5962,6 +5962,39 @@ says the language written in (`language`) and not the one asked for, so no comma
 beside the problem —, and the message of each of the three commands says so where they differ (`… LeetCode has no Python3 starter for it, so it
 came in Pandas`), with a spec per command; or a decision that the starter is tell enough, in which case README says so. An orphan beside P2-60, as
 the text lane has no inbox: the integrator routes it.
+**Done (this commit, 2026-12-03):** the first road, a decision the loop took: a line a command says what before only the starter showed —
+the user who set `leetcode.language` to `python3` or `mysql` is told, and not left to read the starter. `LeetCodeProblem.askedLanguage`
+(`src/leetcodeCrawler.ts`): the language `fetchProblem` was asked for, beside `language`, the one written in. Optional, as `descriptions`
+is: a problem a test hands a command is built without it, and no message then speaks of another language, so the fixtures of the other
+spec files stand — a decision to ratify, as the first road is: a required field is the cleaner type, at a line in each of those
+fixtures. `otherLanguageNote(problem)` (`src/text/languages.ts`, pure): `LeetCode has no Python3 starter for it, so it came in Pandas` —
+the languages as LeetCode names them — where the two differ; an empty string where they are one, or none is said.
+`fetchAndInsert` appends it to both its messages and `createProblemFile` to its one, each closed with a full stop. Of a replaced
+description it is said too (a decision to ratify): its comments are the other language's as much as the starter is — a SQL dialect's `--`
+against MySQL's `#`. Specs: the helper's two tables (`languages.test.ts`: Pandas for Python3 and each dialect for MySQL; every row of
+`LANGUAGES` against itself, and no language asked for); the crawler's — the field beside `language` for the captured 175 asked for in
+Python3 and for the three dialects asked for in MySQL, both Pandas when 175 is asked for in Pandas, Two Sum's three starters differing
+from Python3's in starter and two languages alone, and the exact shapes of the crawler's first spec and of the daily lookup's —; a spec
+per command: `pickProblem.test.ts` (the pick answered with a Pandas problem), `daily.test.ts` (the real crawler on Pandas' starter alone:
+inserted, then the description replaced — both messages) and `newFile.test.ts` (a file named as Python3's, holding Pandas' starter); and
+`problemFile.test.ts`, for both of that seam's messages. Since the review, the unit `fetchAndInsert.test.ts` for both of the seam's —
+its mock has a `Range` and its fake a replace now —, for the gate held nothing of them: only the suite did. README (`leetcode.language`
+and the row of the no-starter message), CHANGELOG (Fixed), five clauses of CLAUDE.md (four Layout rows and the Data flow). 369 raw lines
+over 16 files for an `S`: the heading's `S` is `M` by its lines.
+[executed 2026-12-03, VS Code 1.149.0] Red first, before their fix: the helper's 25, the crawler's 7, the unit spec of `problemFile.test.ts`
+(2) — by a full stop the message lost. Mutants, each red by the specs above and restored: the crawler saying the written language as the
+one asked for (4 unit specs red: 175 in Pandas and the three dialects, nothing else); the helper saying nothing (6 unit specs red, and in
+the suite exactly the three commands' specs: 329 passing, 4 pending, 3 failing); the seam's message of a replaced description without the
+note (in the suite exactly the daily command's spec: 331 passing, 4 pending, 1 failing; then 1 unit spec red); the seam's message of an
+insert without the note (1 unit spec red, 3192 green). A mutant that does not compile runs no suite: `if (true || …)` in the helper was
+TS2345, and `npm run test:ext` ended at its compile printing no line.
+Gate: `npm run check` 3193 in 51; `npm run test:ext` 332 passing, 4 pending (the desktop's focus), then 1 passing, exit 0 for both
+launches — the suite before the review's fixes; after them changed a unit spec the suite does not load, a comment in `languages.ts`,
+README, BACKLOG and CLAUDE.md. The floor, the probe and CI not run.
+Review: loop-reviewer, foreground, 4.9 min / 106k tokens / 39 tool uses: APPROVE, no must-fix; five should-fix, all taken (the unit spec
+of the seam, the count of CLAUDE.md's clauses, this heading's checkbox, README's row of the no-starter message, "two seams" for "two
+commands"); two follow-ups left to the human, in the decisions above: the note's wording on a replaced description, and New Problem
+File's name by the language asked for, P2-60's open note.
 
 ### [x] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
 **Why:** Found while placing P1-1a's bullet in `## [Unreleased]`. Under "Development", "Added `src/text/runnable.ts`" ends with "No setting

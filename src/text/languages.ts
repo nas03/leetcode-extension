@@ -6,7 +6,8 @@
 // fetches the starter code of the language it is asked for (P1-1c) — or, LeetCode offering none in it, in the one language sharing its
 // file that LeetCode offers, from a row a file's language names (`languageToWrite`, BACKLOG P2-60). `LeetCode: Fetch Problem` reads the setting when the command
 // runs, chooses with `problemLanguage` and hands the crawler the language it chose (P1-1d), and so does `Fetch Daily Problem`
-// (P1-1e); so does `New Problem File`, asked with no editor, so that `auto` is Python3 there (P1-1f).
+// (P1-1e); so does `New Problem File`, asked with no editor, so that `auto` is Python3 there (P1-1f). What a command's message says of a
+// problem that came in another language than the one asked for is `otherLanguageNote` (BACKLOG P2-301).
 
 /**
  * The syntax of the comments a language writes a problem's description in (`formatProblemContent` builds them from it): a raw
@@ -187,4 +188,20 @@ export function languageToWrite(language: ProblemLanguage, offered: readonly str
   // By the slug and not by the row itself, as `fileEnding` reads it: a copy of a row is as much the language as the row is
   const ofSameFile = LANGUAGES.filter(row => row.fileExtension === language.fileExtension && row.slug !== language.slug && offered.includes(row.slug));
   return ofSameFile.length === 1 ? ofSameFile[0] : undefined;
+}
+
+/**
+ * What a command's message says of a problem that came in another language than the one asked for (BACKLOG P2-301): `LeetCode has no
+ * Python3 starter for it, so it came in Pandas` — the languages as LeetCode names them (`name`) —, for a problem whose `askedLanguage`
+ * (the language `fetchProblem` was asked for) is another than its `language` (the one it is written in), which `languageToWrite` brings
+ * about (BACKLOG P2-60); and an empty string for every other problem: one asked for in the language it is written in, and one built
+ * without saying which was asked for — a test's. A message puts it after its own sentence: the two seams' messages differ in whether
+ * theirs ends in a full stop.
+ */
+export function otherLanguageNote(problem: { readonly language: string; readonly askedLanguage?: string }): string {
+  const { askedLanguage, language } = problem;
+  if (askedLanguage === undefined || askedLanguage === language) {
+    return '';
+  }
+  return `LeetCode has no ${languageBySlug(askedLanguage)?.name ?? askedLanguage} starter for it, so it came in ${languageBySlug(language)?.name ?? language}`;
 }
