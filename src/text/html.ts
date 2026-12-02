@@ -5,10 +5,16 @@ import { CODE_BLOCK, removeExamples, removeExamplesFromHtml } from './examples';
 // in the source (CLAUDE.md, Gotchas)
 const range = (from: number, to: number): string => `${String.fromCharCode(from)}-${String.fromCharCode(to)}`;
 
+// Every control character but tab, LF, CR and NUL, as the characters of a class without its brackets — LF and CR are line breaks, and a NUL
+// is the mark of a code block by the time `decodeEntities` runs (`htmlToText` drops every NUL of the HTML first)
+const CONTROLS = `${range(0x01, 0x08)}${range(0x0b, 0x0c)}${range(0x0e, 0x1f)}${range(0x7f, 0x9f)}`;
+
+// The control characters, dropped from a description's text
+const DROPPED_CONTROLS = new RegExp(`[${CONTROLS}]`, 'g');
+
 // What a browser does not show, so the docstring does not get it: the zero-width space U+200B, and (P2-16) the marks U+200C to
-// U+200F (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) and every control character but tab, LF and NUL — LF is a line break, and a NUL
-// is the mark of a code block by the time this runs (`htmlToText` drops every NUL of the HTML first)
-const INVISIBLE = new RegExp(`[${range(0x200b, 0x200f)}${range(0x01, 0x08)}${range(0x0b, 0x0c)}${range(0x0e, 0x1f)}${range(0x7f, 0x9f)}]`, 'g');
+// U+200F (`&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;`) and every control character but tab, LF and NUL (`CONTROLS`)
+const INVISIBLE = new RegExp(`[${range(0x200b, 0x200f)}${CONTROLS}]`, 'g');
 
 // The space-like characters a plain space stands for, before the whitespace cleanup: U+00A0 and U+2000 to U+200A (P2-16)
 const SPACE_LIKE = new RegExp(`[${String.fromCharCode(0xa0)}${range(0x2000, 0x200a)}]`, 'g');
@@ -120,11 +126,19 @@ function decodeEntities(text: string, inAttribute = false): string {
     const isCharacter = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
     return isCharacter ? String.fromCodePoint(WINDOWS_1252.get(code) ?? code) : '�';
   });
-  return decoded
-    .replace(/\r\n?/g, '\n')
-    .replace(LINE_SEPARATOR, '\n')
-    .replace(SPACE_LIKE, ' ')
-    .replace(INVISIBLE, '');
+  return lineBreaksOfPlainText(decoded).replace(SPACE_LIKE, ' ').replace(INVISIBLE, '');
+}
+
+/**
+ * `text` with the line breaks and the control characters a description has once its entities are decoded — the third group of P2-16's
+ * decision: a line ending — a carriage return, alone or before a line feed — and the line and paragraph separators U+2028 and U+2029
+ * become a line feed, as every other line ending, and every control character but tab is dropped. A NUL it keeps: by the time it runs,
+ * a NUL marks a code block. `decodeEntities` ends with it. In a line comment every text of a problem takes it too, before it is split
+ * into lines (`textLines`, `./python.ts`; BACKLOG P2-68): a line comment runs to the end of its line, and a line ending left in a line
+ * would end the comment there, the rest of the line as code.
+ */
+export function lineBreaksOfPlainText(text: string): string {
+  return text.replace(/\r\n?/g, '\n').replace(LINE_SEPARATOR, '\n').replace(DROPPED_CONTROLS, '');
 }
 
 // What is removed inside a code block, in this order: an HTML comment, as the pattern before P2-17 removed it; a doctype and a

@@ -5476,13 +5476,100 @@ docstring their file does not have.
 `src/test/unit/readme.test.ts` stays green: its readers hold every number a row states. An orphan beside P2-67, as the text lane has no inbox: the
 integrator routes it.
 
-### [ ] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field `S`
+### [x] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field — the references: P2-387 `M`
 **Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is
 stripped by `htmlToText`). A U+2028 or U+2029 in a description — which an entity of LeetCode's could decode to; no capture shows one — would end
 the comment in a language that counts it a line break, and the rest of that line would be code: the review named Swift and Dart, from memory.
 The title, a topic and the URL are not split at all: a line break in one would be an uncommented line under a line comment. LeetCode sends none.
 **Done when:** a decision per language — the line-comment path splits on every character the language counts a line break, or makes such a
 character harmless — read from each language's reference and not from memory; the header's fields take the path of the description's; a spec a case.
+**Decision (the loop's, to ratify; 2026-12-02):** one path for every row of the line-comment kind — Go, Kotlin, Swift, Rust and Dart (`//`),
+Ruby, Bash and MySQL (`#`), MS SQL Server, PostgreSQL and Oracle (`--`) —: before a text is split into lines, each takes the path of a
+description's (`lineBreaksOfPlainText`, `src/text/html.ts`: the third group of P2-16's decision — a carriage return, alone or before a line
+feed, and U+2028 and U+2029 end a line, and every control character but tab is dropped, a NUL kept). There the description's lines end
+(`plainIn`, `src/text/python.ts`); the header's fields take the Done when's other branch: each keeps its line, the lines it is split into
+joined by a space (`fieldIn`), because the header's layout is what the extension reads it back by — the number line right under the title, the
+`URL:` line, the first blank line. So the comments hold whatever each language counts a line break: a line of comment holds none of these
+characters. The Done when asks for that to be read in each language's reference and not from memory: not read — the loop is offline (rule 9)
+—, and what this record says of the languages is from memory. The reading went to P2-387, which needs a human: a language found to count a
+line break at a character the path neither ends a line at nor drops gets that character added. A docstring and a block comment are as they
+were: nothing inside a line ends those.
+**Done:** this commit — `decodeEntities` ends with `lineBreaksOfPlainText`; in a line comment the description and every field of the header take
+it first (`textLines`). So a line separator, or a carriage return, in a description line is written on two lines of comment, each under the
+prefix; in the title, in the difficulty, in a topic or in the URL the field keeps its line, the lines it is split into trimmed and joined by a
+space, a blank one left out. Every control character but tab is dropped, as a description loses it in `htmlToText` — a NUL excepted, which a
+field keeps where no description keeps one (P2-387 names it) —, and a title left blank by that gets no title line, in the writer and in
+`problemComments` alike (P2-51's rule after the path). A description from `htmlToText` has held none of the separators since P2-16, done the
+day after this was filed, and none of the header's fields did: the comments are built as though a fetch might hand on a description that did
+not go through `htmlToText`, and the header's fields take the path now. Read back, the lines of such a description are the extension's, so a
+fetch again finds the comments and a comment of the user's right under them stays (P2-91's rule), and a header with such a field in it is found
+again as an ordinary one is, its URL line read.
+Specs: 266 unit specs, the describe "what can end a line comment early (BACKLOG P2-68)" in `src/test/unit/text/comments.test.ts` — for each of
+the eleven languages: a description line holding each of U+2028, U+2029, a carriage return and a CRLF (44); the title, the difficulty, a topic
+and the URL holding U+2028, each keeping its line — the comments found again and the URL read, none from the URL's, whose address has a space in
+it (44); nine rows of the edges — a separator at each end of the title, two in a row in the difficulty, at the end of a topic or of the URL,
+at the start of the difficulty or of the URL, a space on each side of the title's, a difficulty that is a separator alone, a title that is
+control characters alone —, the header as an ordinary one's, or naming the same things where they are: the comments found again and the URL
+read (99); a control character dropped in the title, in the URL and in a description line, and a tab kept (11); one LeetCode writes as an
+entity, through `htmlToText` (11: green before this change as after — P2-16's doing, and the path a user meets); the comments of such a
+description found again in a document of the test's own, the user's comment under them staying (11); a title with a line feed or a carriage
+return, in a docstring and a block comment, written on the lines LeetCode gave and its comments not found again — KNOWN QUIRK, pinned for
+P2-386 (16). Three controls, green with the path or without it: a docstring and a block comment keeping a separator in the title's line and in
+a description line (8); a title with a space at each end and no separator, as LeetCode wrote it (11); a title that is a separator alone, which
+`trim` by itself leaves blank (11) — the last two are rows of the edges' table. One suite spec (`src/test/suite/fetchAndInsert.test.ts`): a
+fetch into a Go file of a problem with a separator in a topic and in a description line, its lines written out. Red first: 118 of the first
+129 before the change — among them the control's eight, for a closer its expected text lacked.
+Twelve mutants, each restored and red as counted, the spec files of comments and of `htmlToText` run together: no text takes
+the path (209: the description's 44, the fields' 44, the edges' 99, the control characters' 11 and the read-back's 11); every kind of comment
+takes it (16: the docstring's and the block comment's control, 8, and the KNOWN QUIRK's rows of a carriage return, 8); a control character kept
+(22: the control characters' 11 and the title of control characters alone); a separator kept (178: 22 rows of the description, 44 of the
+fields, the edges' 88, the entity's 11, the read-back's 11, and `htmlToText`'s two rows); a carriage return kept (24: 22 and `htmlToText`'s
+two); the header's fields alone without the path (154: the fields' 44, the control characters' 11, the edges' 99); the description alone
+without the path (66: its 44, the control characters' 11 and the read-back's 11); a field's lines left unjoined, a line feed in the line — the
+first shape of the rule: a difficulty or a URL that began with a separator lost its label, and the comments were not found again — (132: the
+fields' 44 and the edges' 88); its lines joined with no space (66: the fields' 44 and two rows of the edges, 22); its lines not trimmed (11); a
+blank line of it kept (77: seven rows of the edges); the title judged before its path (11) — of the edges' eleven rows these redden nine at
+most, its two controls staying green under them all. One run under a mutant, under the first shape of the fields' rule, counted one failure
+more than its rows, in another file and not named: none of the forty runs since had it, nor these twelve.
+Review: loop-reviewer, three reads; the second, in the session that was cut off, moved the fields onto one line. The third, on the final tree:
+APPROVE, no must-fix; three should-fix, all taken — the row of a title that is a separator alone, green under "no text takes the path",
+labelled the control it is; the edges' title saying what its comment did; the CHANGELOG's bullet naming every field of the header —; one
+follow-up taken (`formatProblemContent`'s doc). The mutants above ran before those edits, which touched comments and a spec's title alone.
+Gate on macOS arm64, on the final tree: `npm run check` exit 0 (2949 in 47 files); `npm run test:ext` on VS Code 1.149.0 310 passing, exit 0,
+then 1 passing, exit 0 — no spec pending in either run. Raw lines: 418 over 7 files, over the loop's ~400: 315 are the sources and the specs,
+104 the three documents, 88 of them this record; the heading's size is `M` since.
+**Not built:** a title with a line feed in it, in a docstring or a block comment: the comments are not found on a fetch again (P2-386, its rows
+pinned); a NUL in a field of the header (P2-387). README is unchanged: nothing a user can meet changes — LeetCode sends none of these characters
+in a title, a topic or the URL, and a description loses them in `htmlToText`.
+
+### [ ] P2-386 · A title with a line feed in it, in a docstring or a block comment: the comments are not found on a fetch again `S`
+**Why:** P2-68 makes the line breaks of a header's field harmless in a line comment alone. In a docstring and a block comment the title is
+written as LeetCode wrote it: a line feed in it is a line of the document more than the text has, the number line is no longer right under
+the title's, and `problemComments` does not find the comments — a fetch of the problem again puts them in a second time. In a line comment
+the title keeps its line since P2-68, and in every kind of comment a line feed in the difficulty, in a topic or in the URL leaves the number
+line where it is looked for. LeetCode sends no line break in a title.
+**Done when:** decided and built, or decided and recorded here: a title with a line feed in it is written on one line in every kind of
+comment — the feed made harmless, as a line comment makes a separator —, or `problemComments` reads the number line under a title of several
+lines; a spec a case, for a docstring and a block comment.
+**Notes:** pinned as KNOWN QUIRK rows in the describe of P2-68 (`src/test/unit/text/comments.test.ts`, 16: a line feed and a carriage return,
+for each language of a docstring and of a block comment): flip them when this is built. An orphan beside P2-68, as the text lane has no
+inbox: the integrator routes it.
+
+### [!] P2-387 · What ends a line comment in each language of the table: the references P2-68's decision was to be read in `S`
+**Why:** P2-68's Done when asks for a decision per language, read from each language's reference and not from memory. The loop is offline
+(rule 9), so P2-68 built one path for every language of the line-comment kind, which holds whatever each counts a line break as long as each
+counts no character but a carriage return, a line feed, U+2028 and U+2029 — which the path ends a line at — and the control characters it
+drops. Written from memory, none of it read: that Go ends a `//` comment at a line feed alone, the others at a carriage return too, Swift and
+Dart at the two separators (the review of P1-1b named those two from memory as well). The path keeps a NUL, which `decodeEntities` needs for
+its code blocks, and a header's field so carries one into a line comment as it is, where a description lost it in `htmlToText`: what each
+language makes of a NUL in a comment is read with the rest. LeetCode sends none of these characters in a title, a topic or the URL, and a
+description loses them in `htmlToText` (P2-16), so nothing a user can meet rests on it today.
+**Done when:** a human reads what ends a line comment in each of the eleven languages — Go, Kotlin, Swift, Rust and Dart (`//`), Ruby, Bash and
+MySQL (`#`), MS SQL Server, PostgreSQL and Oracle (`--`) — in its reference, and what it makes of a NUL in one, and writes it here, the
+reference named; a language that counts a line break at a character `lineBreaksOfPlainText` (`src/text/html.ts`) neither ends a line at nor
+drops gets that character added, with a spec, and one that refuses a NUL in a comment gets it dropped from a header's fields; then this closes.
+**Blocked:** the references, which the loop cannot read (rule 9) — unblocked when a human has recorded the eleven here.
+**Attempts:** 0 — nothing for the loop to try; split out of P2-68 on 2026-12-02, as INFRA-147 was out of INFRA-11.
 
 ### [x] P2-57 · A refreshed list reaches the window that ran the refresh alone `S`
 **Decision (human, 2026-11-30):** every window takes the refreshed list: `currentProblemList` uses the store's list when it was fetched later than the one in memory. Build it; the two-window run stays a human check, noted in README.

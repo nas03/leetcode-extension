@@ -139,7 +139,9 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e);
                         `fetchExamples(slug)` asks for a problem's `content`, `exampleTestcases` and `metaData`, in a request of their own that keeps
                         nothing (P1-11b: nothing calls it until P1-11e)
-src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
+src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text; lineBreaksOfPlainText(text): the line breaks and the
+                        control characters of a text as P2-16 decided them, with which `decodeEntities` ends and which the texts of a line comment
+                        take first (P2-68) (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
 src/text/languages.ts    LANGUAGES: the languages a problem can be written in — LeetCode's slug, the languages VS Code gives its
@@ -153,7 +155,11 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
                         when LeetCode offers none or two of them (P2-60))
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
-                        Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying), docstringUrl (the URL of the header a
+                        Python3's docstring, a block or a line comment (P1-1b) — in a line comment every text first takes the path of a description's (`plainIn`;
+                        `lineBreaksOfPlainText`, `src/text/html.ts`): a line separator, a carriage return, ends a line and a control character but tab is dropped, a NUL
+                        kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space (`fieldIn`), for the extension reads
+                        the header back by its layout. One path for every language of the line-comment kind, which holds as long as each counts no line break the
+                        path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
                         docstring, asked first; the link commands' reader since P2-67 and Show Hints' since P2-290; both through `commentHeader`, which looks where `problemComments` does), formatProblemComments (the comments alone, no line break after the

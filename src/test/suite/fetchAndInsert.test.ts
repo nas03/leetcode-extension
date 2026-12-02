@@ -653,6 +653,43 @@ suite('fetchAndInsert', () => {
             await rm(folder, { recursive: true, force: true });
         }
     });
+
+    // BACKLOG P2-68. A line comment runs to the end of its line: a line separator — U+2028, U+2029 — in a topic or in a line of the
+    // description would end the comment in a language that counts it a line break, and the rest of that line would be code. In a language
+    // of line comments every text takes the path of a description's: a line of the description ends there, each line under the prefix; a
+    // field of the header keeps its line, the separator a space. `htmlToText` makes a separator LeetCode writes into the HTML a line
+    // feed first (P2-16); this problem holds one as a fetch that bypassed it hands it on. The character is not typed into a source
+    // file (CLAUDE.md, Gotchas)
+    test('in a go file: a line separator in a description line ends the comment line there, and in a topic it is a space: every line of the text is a comment or the starter', async () => {
+        const separator = String.fromCharCode(0x2028);
+        const withSeparator: LeetCodeProblem = {
+            ...problem,
+            language: 'golang',
+            description: `Given the root of a binary tree, return the inorder traversal of its nodes.${separator}Example:`,
+            topics: ['Tree', `Depth-First${separator}Search`],
+            codeSnippet: 'func inorderTraversal(root *TreeNode) []int {',
+        };
+        const { document, editor } = await openDocument('x = 1\n', 'go');
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, withSeparator));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [
+            '// Binary Tree Inorder Traversal',
+            '// LeetCode 94 - Difficulty: Easy',
+            '// Topics: Tree, Depth-First Search',
+            '// URL: https://leetcode.com/problems/binary-tree-inorder-traversal/',
+            '//',
+            '// Given the root of a binary tree, return the inorder traversal of its nodes.',
+            '// Example:',
+            '',
+            'func inorderTraversal(root *TreeNode) []int {',
+            'x = 1',
+            '',
+        ]);
+        assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+        assert.deepStrictEqual(shown.errors, []);
+    });
 });
 
 // BACKLOG P1-4a. Where the problem goes: the setting `leetcode.insertPosition`, read by the seam once LeetCode has answered. The
