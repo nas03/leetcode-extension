@@ -69,6 +69,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- Unit tests state what the starters of LeetCode's thirteen captured answers show, on which the code of a file made runnable rests
+  (`src/test/unit/text/capturedStarters.test.ts`): none of their 201 starters holds a carriage return, and in the twelve Python starters the
+  extension offers an empty body is a line of spaces alone under a one-line `def` — no `def` runs over two lines and no body holds a comment —,
+  so the rule that writes `pass` needs no widening. A real `python3` takes each of the twelve made runnable, and refuses each as the crawler
+  hands it over with the setting off. README no longer says the starters were not captured. No change to the extension's behaviour
+  (BACKLOG P2-63).
 - A unit spec no longer turns a green gate red at random on macOS: `hears a real pipe closed under a Node writing to it`
   (`src/test/unit/brokenOutput.test.ts`) starts a Node over a pipe, closes the reader's end and asks what ended the Node. Its control
   held the kernel's answer to one errno, `EPIPE`; macOS answers `ENOTCONN` too — about one child in a hundred where eight write at

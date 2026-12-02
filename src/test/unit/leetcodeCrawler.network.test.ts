@@ -2121,9 +2121,9 @@ describe('the setting leetcode.makeRunnable', () => {
     expect(second).toBe(first);
   });
 
-  // A starter is assumed to come with LF line endings — no capture under src/test/ shows those of one. With CRLF, the lines
-  // `runnableCode` writes would end in LF among lines that end in CRLF, so they are made LF first; with the setting off the
-  // starter stands as LeetCode wrote it, line endings included
+  // A starter comes with LF line endings — none of the 201 captured starters holds a carriage return (src/test/unit/text/capturedStarters.test.ts,
+  // BACKLOG P2-63). Were one to come with CRLF, the lines `runnableCode` writes would end in LF among lines that end in CRLF, so they are
+  // made LF first; with the setting off the starter stands as LeetCode wrote it, line endings included
   it('makes the line endings of a starter with CRLF ones LF when it is made runnable, and leaves them otherwise', async () => {
     const withCrlf = starter.replace(/\n/g, '\r\n');
     const transport = answering({ ...twoSumQuestion, codeSnippets: [{ lang: 'Python3', langSlug: 'python3', code: withCrlf }] });

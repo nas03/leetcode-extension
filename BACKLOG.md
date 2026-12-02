@@ -10968,6 +10968,20 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-403 · A design problem's class line is followed by an empty line: a file made runnable gets `pass` under the class, above its methods `S`
+**Why:** Found by P2-63. LeetCode's starter for a design problem puts an empty line between the class line and its first method — LRU Cache and
+Find Median from Data Stream as captured (`src/test/unit/responses/live-lru-cache.json`, `live-find-median-from-data-stream.json`). The rule of
+P1-5a (`withPassBodies`, `src/text/runnable.ts`) fills the blank line after a `class` line as it fills the one after a `def`, so with
+`leetcode.makeRunnable` on the file reads `class LRUCache:`, `    pass`, `    def __init__(self, capacity: int):`, `        pass`: Python takes
+it and nothing runs the worse, but the `pass` stands for no empty body — the class's body goes on —, and it took the empty line's place.
+Pinned as it is in `src/test/unit/text/capturedStarters.test.ts` (the row of LRU Cache).
+**Done when:** `withPassBodies` fills the blank line after a `class` line only where the class's body is empty — nothing indented deeper
+follows —; that row keeps its empty line and has one `pass` less, a real `python3` still takes the twelve; `runnable.test.ts` a spec; CHANGELOG.
+**The loop's recommendation: build it**, unless a human wants the rule as it is.
+**Notes:** For lane features (P1-5a's module). README says "`pass` in every body LeetCode left empty under a one-line `def` or `class`" in two
+places and `package.json` in one: still true after it, and no edit of theirs. The written starter of `runnable.test.ts` with a blank line after a
+class line ("a class whose body is the blank line after it") stays as it is: there the body is empty.
+
 ### [ ] P2-402 · Nothing holds that no spec file of the suite has a hook at its root, where one would run after the pins of the terminal's buffer `S`
 **Why:** Found by the review of P2-70b. The three pins of the terminal's accessible buffer (`src/test/suite/terminalBuffer.test.ts`) stand on
 two things: that `index.ts` lists their file last — a unit spec holds it —, and that no spec file declares a hook at its root. A `teardown(`
@@ -11956,7 +11970,7 @@ leaves a slice that pins nothing (P0-1 has the measure). Review: loop-reviewer, 
 listing held whatever the spelling, "no editor is active" on 1.74.0 made to ask for no file open, the platforms named — and of its
 follow-ups two taken here (`show(false)` pinned, the hint made one of no account) and one filed, P2-402. (2026-12-03)
 
-### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
+### [x] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `M`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.
 **Why:** Review of P1-5c. With `leetcode.makeRunnable` on, `pass` goes only where a blank line follows a one-line `def` or `class`
 (`withPassBodies`, `src/text/runnable.ts`). A body LeetCode fills with a comment alone, or a `def` wrapped over two lines, stays as it is —
@@ -11967,6 +11981,36 @@ not captured (P2-14, P2-62).
 `def` signature, one with a commented class definition, a database one —; a spec states what their `codeSnippets` show of line endings and of
 empty bodies; from that the rules of P1-5a are widened or the case is closed as not LeetCode's, and it is decided whether the starter is made
 LF whatever the setting says.
+**Done:** this commit — the spec and the two decisions; no line of the extension's code changes. `src/test/unit/text/capturedStarters.test.ts`
+(24 specs) reads every capture under `src/test/unit/responses/` that holds starters, and holds that they are thirteen: eleven of the human's
+twelve of 2026-11-30 (Meeting Rooms is Premium-only: `codeSnippets: null`), Binary Tree Inorder Traversal of 2026-12-01 (P2-171) and problem
+175 of 2026-11-28. **Line endings:** 201 starters — ten problems in nineteen languages, two database problems in five, Bash alone —, none holds a
+carriage return. **Empty bodies**, in the twelve starters the crawler makes runnable (`isPython`: ten Python3, two Pandas; LeetCode's `python`
+slug, which the table of languages leaves out, is not read), as the crawler hands a starter over with the setting off: twenty `def` lines, each
+on one line, the longest Add Two Numbers', `def addTwoNumbers(self, l1: ListNode | None, l2: ListNode | None) -> ListNode | None:`; under sixteen
+a line of spaces alone — fourteen under a method, eight of an ordinary problem's and six of a design problem's, and two under a Pandas
+function —, under the other four, the `__init__` of a class definition uncommented, code; no comment in a body; four starters carry a class
+definition shipped as comments, none an empty comment line; a design problem's class line is followed by an empty line. `runnableCode`
+writes eighteen `pass` in the twelve — sixteen under a `def`, two under a class line —; a real `python3` accepts each of the twelve made
+runnable, counting the eighteen `pass`, and refuses each as handed over, `IndentationError: expected an indented block after function
+definition`. Two Sum, Add Two Numbers and LRU Cache line by line. [executed 2026-12-03] Mutants, each restored by `git restore` and seen
+gone in `git diff`: `OPENER` without `class` → 3 red; a line of spaces not read as blank → 5; `# class` not uncommented → 3. Not run: a
+mutant of the reading of a carriage return — the captures are a human's, byte for byte; the count of 201 keeps the empty list from proving
+nothing. Not read: the ten `python` starters. **Decisions (the loop's, to ratify):** (1) The rules of P1-5a are not widened: the two cases
+its Notes left open — a `def` over two lines, a body left empty in another way than by a blank line — are in none of the twelve starters:
+closed as not LeetCode's. (2) The starter is not made LF whatever the setting says: with the setting off it stands as LeetCode wrote it, as
+the crawler's spec of a starter written with CRLF holds, for LeetCode's come with LF; `runnableStarter` keeps making them LF with the
+setting on. A capture holding a carriage return, a `def` over two lines or a body filled in another way fails the first spec of the file
+until it is listed, and that listing reopens (1) or (2). **Found, filed as P2-403:** `withPassBodies` fills the empty line after a design
+problem's class line with `pass`. README's paragraph "Not built yet" no longer says the starters were not captured; the comment above the
+crawler's spec of CRLF says what the captures show; CLAUDE.md's Gotchas has the facts. Gate before the review: `npm run check` 3192 in 53,
+exit 0; `npm run test:ext` on VS Code 1.149.0 332 passing, 4 pending, then 1 passing, exit 0; the floor not run — no file the suite loads
+changed. After it: `npm run check` 3193 in 53 and `npm run test:ext` 332 passing, 4 pending, then 1 passing, both exit 0. **Review
+(loop-reviewer): CHANGES_REQUIRED — one must-fix, taken:** the breakdown of the sixteen lines of spaces in this record did not add up.
+Five should-fix, all taken: two rows of a spec that read no snippet; a helper named for what it does not count; the CHANGELOG's "as LeetCode
+wrote it"; an ellipse in README; the size. Two follow-ups taken here: the longest `def` line held by a spec, the `python` slug named as not
+read. The heading's `S` is `M` by its lines. Size: raw 381 (375 added + 6 removed) — the spec 317, this file 46 (45 + 1), README.md 5
+(3 + 2), CHANGELOG.md 6, the network spec's comment 6 (3 + 3), CLAUDE.md 1.
 
 ### [x] P2-64 · CHANGELOG's entry of P1-5b still says that no setting asks for the calls: lane core's pending commit inserts right after that line `S`
 **Why:** P1-5c changed the line of P1-5a's entry above it but kept this one: `9f0ba64` on `autonomy-core` inserts its entry of P1-1a right after
