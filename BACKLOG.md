@@ -3985,6 +3985,17 @@ names the blocks and the `try` statements it leaves. A plain `for` whose head de
 of P2-371; read, not run]. Nothing is asked of `break`, `return` or `throw` [read, not run]: the code a `break` goes on with stands after
 all it passes, in the text as in the evaluation, and `return` and `throw` end the flow.
 
+### [ ] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
+**Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`
+alone — the hazard's second way on 1.74.0, where a closed document keeps its text (CLAUDE.md, Gotchas) —, but no row of
+`src/test/unit/untitled.test.ts` hands a third such document and reads the message: the two rows of `thirdTime` whose document is closed
+take it from the documents too, and the row `closed under the helper as its opening settles` leaves it listed and asserts no message. With
+the reading narrowed to `isClosed && !textDocuments.includes(document)` the spec stays green [the reviewer's mutant; read, not run].
+**Done when:** `thirdTime` has a row whose three documents are closed and left among the documents, and it expects `closed as it opened`;
+that mutant is red; `npm run check` is green.
+**Notes:** free to take; the lane core's file, beside P2-404. About five lines: a `close` that sets `isClosed` and takes nothing from the
+documents, three documents handed over, `state.settles` set to it three times.
+
 ### [ ] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
 **Why:** P2-383's record [executed 2026-12-02, lane text] names line 87 of `src/test/unit/brokenOutput.test.ts`, `expect(control.status).toBe(1)`,
 for one red gate of three, two other lanes running vitest beside it: by its lines the child died of `EPIPE` — line 86 passed — and of
@@ -4246,7 +4257,7 @@ passes a `finally` that awaits, waits between the two — each run — and is re
 `awaitsEvaluatedIn`. No product source changed. About 208 raw lines, 148 of them the spec's, over four files: the heading's `S` is `M` by
 its lines.
 
-### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
+### [x] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
 **Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
 asked for and asks nothing of its language. With an empty content — `acceptance.test.ts` (the daily command's spec) and
 `defaultMessages.test.ts` — that comparison holds of any open, empty document: of the first way the hazard shows (the module's comment), where
@@ -4259,8 +4270,43 @@ for; `src/test/unit/untitled.test.ts` has a row for it; the suite is green on bo
 asked for, an open empty document in it is what was asked for and nothing is lost; the reviewer's "default-language document" is an inference.
 The name of a language is read from `document.languageId`, as the suite asserts it (`pickProblem.test.ts`, `daily.test.ts`). Of the openings
 P2-201c took, `acceptance.test.ts`'s is the one with an empty content.
+**Done:** this commit — `isAsAsked` (`src/test/suite/untitled.ts`) reads the language back with the text: a document is as asked when it
+is open, among the documents, in the language asked for and with the content's lines; so one handed over in another language is given up
+and the helper opens again. `whatBecame` names the language before the text — `in plaintext, not java (untitled:Unit-3)` —, for asked for
+an empty content "empty" would name what was asked for; closed and gone are told first still. `src/test/unit/untitled.test.ts`, 24 specs:
+its fake document has a language and the mock's new one the language asked for; eight rows more — a document handed over in another
+language, its text as asked, is given up; asked for an empty document and handed an empty one in another language, the opening of
+`acceptance.test.ts` and `defaultMessages.test.ts`, it opens again and resolves with the second; asked for an empty document, it resolves
+with the empty one VS Code hands it, in the language asked for (the control); asked for an empty document in Java and handed a third in
+`plaintext` or in Python, it rejects naming its language, the three openings each asked for in Java (two rows, the review's); a third in
+another language with its text as asked, one closed as it opened and one gone from the open documents, by three rows of the table.
+**Measured** [executed 2026-12-03, throwaway specs of the suite since removed; each closed all editors, opened a Python document, waited
+10 ms, read it and showed it, and was given its time and not a count]: the empty `Untitled-1` is in `plaintext`. On 1.74.0, asked for
+`x = 1\n` — the loop of P2-201a's shape —: 15680 openings in 420 s, 4 taken (1 in 3920), the four alike: the document asked for opened in
+Python and was closed, an empty `Untitled-1` in `plaintext` opened in its place, `openTextDocument` resolved with that one, and it was
+the one untitled document left. Asked for an empty document: none taken in 16103 openings (420 s) with an empty document closed before
+each opening, nor in 11968 (480 s) with one holding `x = 1\n` shown and closed right before each — 28,071, where the control's rate
+expects seven —, so where the document opened is empty the hazard is far rarer or does not come: an inference from three loops, none
+reversed. So the helper as it was would take the empty one for the one asked for where the hazard comes, and reads its language now;
+whether the hazard reaches the two openings of the suite, which ask for an empty document, is not seen. Not measured: 1.149.0 — the
+one run meant for it opened the whole suite instead, compiled afresh from a source the throwaway was gone from.
+**Mutants** [executed 2026-12-03, the helper's source against the unit spec as committed, each restored to an empty unstaged diff]: the
+language not read (5 red); the report's language test inverted (4); every language Python (2); an empty document named before its
+language (2); the report naming Python whatever was asked (2 — green until the Java rows: the review's); a Python document taken for any
+language asked (1, the review's); the language named before the closing, and before its going from the documents (1 each, the review's).
+**Gate** on the tree as committed: `npm run check` 3284 unit tests in 53 files, exit 0; `npm run test:ext` on VS Code 1.149.0 336 passing,
+4 pending (the desktop's focus), then 1 passing, exit 0; `npm run test:ext:floor` on 1.74.0 337 passing, 3 pending, then 1 passing, exit 0;
+`npx vsce ls` the six; every leg again on the tree as committed. No CHANGELOG entry:
+nothing a user sees changed. 194 raw lines over four files — BACKLOG.md 47, the unit spec 109, the helper 29, CLAUDE.md 9 —: the heading's
+`S` is `M` by its lines. Found and filed as P2-407 (the
+core inbox, Ready): a third document closed as it opened and left among the documents is named "not what was asked for".
+**Review:** APPROVE WITH FIXES at the first pass — one must-fix (the mutants' counts were read against the spec before its last rows:
+re-run against the committed spec), two should-fix taken (the report's language held in a row asked for in Java — two rows, by
+`it.each`; the comment's claim on the real `Untitled-1`, reworded once measured), three follow-ups: two built as rows (closed and gone,
+in another language), one filed (P2-407); APPROVE at the second — one should-fix taken (gone, held by its row). A third pass was asked
+on the Measured paragraph and the comments; it had not answered at the commit.
 
-### [ ] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
+### [x] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
 **Why:** The review of P2-201c, by reading; not run. `callsOf` (`src/test/unit/suiteUntitled.test.ts`) knows a callee that is a property access
 or an identifier. `(vscode.workspace.openTextDocument)({ … })`, `vscode.workspace.openTextDocument!({ … })` and
 `(vscode.workspace.openTextDocument as …)({ … })` are neither, so such an opening is seen by nothing — the spec's head names the shapes
@@ -4268,6 +4314,30 @@ since P2-201c. `unwrapped` takes such wrappers off an argument, and is not asked
 **Done when:** `callsOf` unwraps the callee with `unwrapped`; the reading's table has a row for each of the three shapes; an opening so written
 in a spec file is red (a mutant, undone); `npm run check` is green.
 **Notes:** free to take. One token: `const callee = unwrapped(node.expression);`.
+**Done:** this commit — `callsOf` (`src/test/unit/suiteUntitled.test.ts`) reads the callee through `unwrapped`, as it read an argument
+before: the Notes' one token, `const callee = unwrapped(node.expression);`. A call behind parentheses, `!` or `as` on its callee is a
+call of the function still. The reading's table has a row for each of the three shapes — each opens an untitled document —, and a
+control: such a callee handed `vscode.Uri.file(file)` opens none, `[false]` and not `[]`. `callsOf` reads `openUntitled` too, so the
+table of its order has two rows: the helper behind `as`, asked (language, content), and asked the other way round. The module's comment
+counts the three shapes as seen; its "not seen" list keeps an object built elsewhere, an argument that is no object literal on its
+face, a function renamed and `workspace['openTextDocument']`. No source of the suite changed.
+**Executed** [2026-12-03, the unit spec alone after each step; each mutant undone, to an empty diff for its file]: the Why was by
+reading and is by a run now. The four rows of `openTextDocument` red on the reading as it stood, `[]` for each; with a mutant in
+`openDocument` (`src/test/suite/daily.test.ts`: an opening in each of the three shapes) the two specs that read the suite green, 41
+passed — the reading was blind to its three lines. The token in, the mutant still there: the four rows green, the two specs red and
+naming them — `src/test/suite/daily.test.ts:142`, `:143`, `:144` by the file's row, the file three times by the folder's. The helper's
+mutant, `(openUntitled as typeof openUntitled)('x = 1\n', 'python')` in the same function: two red — the order spec's, one fault in its
+array, and the next spec's, `daily.test.ts:142` named as accepted once its arguments are swapped, which a call in the right order
+never is.
+**Gate** on the tree as committed: `npm run check` 3290 unit tests in 53 files, exit 0; `npm run test:ext` on VS Code 1.149.0 336
+passing, 4 pending (the desktop's focus), then 1 passing, exit 0 — that run before the helper's two rows went in, which no source of
+the suite reads. The floor was not run: no source of the suite changed. No CHANGELOG entry: nothing a user sees changed.
+**Review** (loop-reviewer, foreground, 5.5 min / 81.7k tokens / 14 tool uses): APPROVE; no must-fix; three should-fix taken — the
+Gate's clause said of `npm run test:ext` alone, a check without the helper's rows printing 3288; the size, recounted; the comments
+named three of the five wrappers `unwrapped` knows, and point at its list now. Follow-ups: `workspace['openTextDocument']` and the
+other shapes not seen stay so by the review's reading too — an honest limit, one more branch if ever wanted; the helper's two rows
+belong, `callsOf` serving both readings. The reviewer ran `npm run check` (3290 in 53) and the spec (47); the mutants it read.
+About 50 raw lines over two files — BACKLOG.md 26, the unit spec 24 —: an `S` by its lines.
 
 ### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
@@ -6147,12 +6217,31 @@ makes LF a Python starter's alone), the doc of `codeSnippet`, each row's premise
 `\r?` left dead in the strip of the end —. Of the follow-ups none is an item: two are kept above (a CR inside a string; not
 retroactive), one went into the specs (the blank line breaks with a CR), and one was a verification with nothing left to do.
 
-### [ ] P2-375 · The doc comment of `runnableCode` says "without the blank lines at its end", and the code leaves out every whitespace there `S`
+### [x] P2-375 · The doc comment of `runnableCode` says "without the blank lines at its end", and the code leaves out every whitespace there `S`
 **Why:** Found in P2-66's review. `src/text/runnable.ts` documents `runnableCode` as leaving the blank lines at a starter's end out, and does
 `withPassBodies(code).replace(/\s+$/, '')`: a line of spaces at the end goes with them. P2-66 cites it beside its own rule, which leaves the
 line breaks alone out; the two rules are not the same.
 **Done when:** the comment says what the code does — every whitespace at the starter's end —; the code unchanged.
 **Attempts:** 0
+**Done (this commit, 2026-12-03):** the doc comment of `runnableCode` (`src/text/runnable.ts`) says what the code does: every whitespace at the
+starter's end (`\s+`) — the line breaks, spaces and tabs, a last line of spaces unless it is an empty body, which is `pass` by then, the spaces at
+the end of a line of code, and every other character `\s` names —, and that this is wider than the rule `formatProblemContent` writes a starter by
+(BACKLOG P2-66). The code is unchanged. What the comment claims is held by one spec added to `src/test/unit/text/runnable.test.ts`: a starter whose
+last line is code, with eight endings — a line of spaces, a line of tabs, spaces at the end of the line of code, a line of spaces then two
+blank lines, blank lines of a space and of a tab, two blank lines then a line of spaces, a vertical tab, a no-break space —, each giving the typing
+import, a blank line and the code, without a call and with one; and a control: Two Sum's starter, whose last line of spaces is an empty body under
+its `def`, ends as that `pass`. [executed 2026-12-03, macOS arm64, vitest 5.1.2] A throwaway spec, since removed, printed what stays after the body
+for twelve endings — LF, CRLF, a CR alone, spaces, tabs, `\v`, `\f`, U+00A0, U+3000, U+FEFF: nothing, every time.
+Mutants of `src/text/runnable.ts`, each restored after: P2-66's rule (`(\r?\n)+$`) — the new spec alone red; spaces and tabs alone (`[ \t]+$`), and
+no strip at all — it and the old "blank lines" spec, the rest of the file green; line break, space and tab
+together (`[ \t\n]+$`, the review's row) — the new spec alone, naming its row of the vertical tab; the fill rule of `withPassBodies` narrowed to
+empty lines — seven specs of the file, the new one by its control. Gate: `npm run check` 3277 tests in 53 files; `npm run test:ext` on VS Code
+1.149.0 336 passing, 4 pending, then 1 passing, exit 0 — both legs again after the review's fixes. No CHANGELOG, README or CLAUDE.md line: nothing a
+user sees changed. Read and left: the title of the spec above, "leaves out the blank lines at the end of the starter", is true of what it feeds;
+P2-66's record says "the whitespace". The floor, the probe and CI not run.
+Review (loop-reviewer, foreground, 4.8 min / 88.9k tokens / 25 tool uses): APPROVE, no must-fix; three should-fix, all taken (a row for `\s` beyond
+line break, space and tab; the comment's list closed by "every other character `\s` names"; the spec's comment saying
+"as LeetCode sent it but for its line endings, made LF"); no follow-up is an item.
 
 ### [x] P2-67 · The link commands read no URL from a file written in another language's comments `S`
 **Why:** Found while building P1-1b. `docstringUrl` (`src/text/python.ts`) reads the `URL:` line of a Python docstring alone. In a file written in
@@ -6210,7 +6299,7 @@ and a mutant); three follow-ups: P2-308, filed below; P2-201b/c, `showDocument` 
 spec asserts the document it got —; and the two README rows, filed as P2-308. Read after the review: lane core's `3fd395e` opens `showDocument` through
 `openUntitled`, at the lines this change had given a second parameter — so the old helper is as it was again, and the new one reads the document back too.
 
-### [ ] P2-308 · README's features row of the header and its Settings rows of `leetcode.keepExamples` and `leetcode.showHeader` say "docstring" of what every language's comments carry `S`
+### [x] P2-308 · README's features row of the header and its Settings rows of `leetcode.keepExamples` and `leetcode.showHeader` say "docstring" of what every language's comments carry `S`
 **Why:** From the review of P2-67. Since P1-1b the three commands that fetch a problem write the header and the description — the examples kept or
 left out — in the comments of the problem's language, a block or a line comment outside Python. README says "the docstring" of it in three places: the
 features row "Topics and Link" ("The docstring's header names the problem's topics and its URL on LeetCode"), and the Settings rows of `leetcode.keepExamples`
@@ -6219,6 +6308,43 @@ docstring their file does not have.
 **Done when:** the three say "the comments" — a Python docstring, or the comments of another language —, as "Problem Link" does since P2-67, and
 `src/test/unit/readme.test.ts` stays green: its readers hold every number a row states. An orphan beside P2-67, as the text lane has no inbox: the
 integrator routes it.
+**Done:** this commit — the three rows say "the comments", "a Python docstring, or the comments of another language", as "Problem Link"
+does (2026-12-03). README alone changed for a user: the features row "Topics and Link" ("The header of the problem's comments — a
+Python docstring, or the comments of another language — names the problem's topics and its URL on LeetCode"), the row of
+`leetcode.keepExamples` ("left out of the comments a problem is written in — a Python docstring, or the comments of another language")
+and the row of `leetcode.showHeader` ("The comments a problem is written in — a Python docstring, or the comments of another language —
+start with the problem's header"). No number changed in a row: the 48 other specs of `readme.test.ts` are green with the rows as
+changed. One new spec in that file holds what the three say to the code and the three to it: Two Sum is fetched through a crawler
+from the captured answer `live-two-sum.json` — the fixture `twoSumQuestion` holds a starter for Python3, Java and C++ alone — in one
+language of each kind of comment (Python3, Java, Go). By default the comments start with the header — the title, the number and
+difficulty, the topics, the `URL:` line —,
+`problemUrl` reads the address back and `Example 1:` is no line of them; with `leetcode.keepExamples` on it is a line, under the
+same header; with `leetcode.showHeader` off the comments hold the description as it stands under the header, and no address is read.
+Then each row is asked for, held to the phrase, held to say "the docstring" of them no more (`/[Tt]he docstring/`), and to what it
+says of the comments. Red first, on the features row. Nine mutants, each restored and red as counted: the three rows reverted one
+at a time, each red at its own row's name; the header written in a docstring alone (`textLines`: "the header in a Java file") and
+dropped from a line comment (`commentLines`: "the header in a Go file", the review's); the examples kept in a Python file alone
+(`fetchProblem`: "the examples kept in a Java file"); the examples kept by default ("the examples by default in a Python3 file");
+the header kept in a docstring with the setting off, and the crawler's flag on the problem always true ("without the header in a
+Python3 file", both). Gate on macOS arm64: `npm run check` exit 0 (3278 in 53); `npm run test:ext` on VS Code 1.149.0 336 passing,
+4 pending, then 1 passing, exit 0 — the suite ran before the review's rewording of one README row, a file no spec of the suite
+reads; `npx vsce ls` the six. Review: loop-reviewer, APPROVE, no must-fix; two should-fix, both taken (a row's "it" that read as
+the Examples section's; "the fixture" named, `twoSumQuestion`).
+Raw lines: 123 for an `S` — BACKLOG 39, the spec 74, README 6, CHANGELOG 4.
+**Not built:** three places more of the family, beyond this Done when's three, filed as P2-408 below: the descriptions of the two
+settings in `package.json`, which the Settings UI shows, and step 5 of README's "How It Works". Nothing to ratify: README's words,
+held to the code.
+
+### [ ] P2-408 · `package.json`'s two setting descriptions and README's step "Insert" say "docstring" of what every language's comments carry `S`
+**Why:** From the build of P2-308, which changed README's three places; these three are the same words elsewhere, beyond its Done when.
+`package.json` describes `leetcode.keepExamples` as "Keep the Examples section of a problem in the inserted docstring. By default the
+examples are removed." and `leetcode.showHeader` as "Start the docstring with the problem's header: …" — what VS Code's Settings UI
+shows a user with a Java file, whose examples and header are in a block comment. And step 5 of README's "How It Works" says
+"**Insert**: Places the docstring and the starter code at the top of the file". No spec reads any of the three today.
+**Done when:** each says "the comments" — a Python docstring, or the comments of another language —, as README's rows do since
+P2-308, in words that fit a setting's description (one line, in the manifest's tabs); `src/test/unit/settings.test.ts` holds each
+description to it, and a spec of the README holds the step to it. An orphan in no lane's line, as P2-308 was: the integrator routes
+it — by its files, if the manifest is another lane's.
 
 ### [x] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field — the references: P2-387 `M`
 **Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is
@@ -6479,7 +6605,7 @@ Not measured: how a tab typed between two words is filtered; how often a user ty
 before that.
 **Attempts:** 0
 
-### [!] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
+### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
 pins it), so `LCP 06` and `lcp` are a title's text, and no title is an id: nothing is listed, although the list holds such ids and
 the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, whose two titles are made up). `numberOf` of
@@ -6516,6 +6642,7 @@ the letters stripped as P2-43 strips a number's, which holds only if the list wr
 order of P0-10a kept (`byNumber`), with specs and README's "Search Examples".
 **Blocked:** a human's decision — the loop recommends "it is not", the item closing as now; unblocked when a human decides; a capture of
 the whole list showing an id that is not a number reopens it, the decision still a human's.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** it is not, as the loop recommends. LeetCode's list holds no id that is not a number (the captures of 2026-11-30 and 2026-12-01), so there is no id to match `LCP 06` against; the item closes as it stands. A capture of the whole list showing such an id reopens it. P2-400's rewording of the spec list's doc goes on.
 **Attempts:** 0
 
 ### [ ] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
@@ -7390,6 +7517,68 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-176 · An `unlisted` reader whose spec is deleted or emptied leaves nothing red: the catch-all of INFRA-41 sees no number in a phrasing of words `S`
+**Why:** The review of INFRA-117. INFRA-71 made a reader one thing — its phrasing and the spec that holds the code to it — and the catch-all
+of INFRA-41 names a reader whose spec read nothing in the run under each number its phrasing covers. A phrasing `unlisted` states its
+number in words or with no unit, and the list reads digits with a unit: its first loop lets an `unlisted` reader pass, and its `unread`
+branch runs for a hit of the list alone. [executed 2026-12-03, macOS arm64] The two assertions of `rateLimitWait` taken out of its `holds`
+and README's "waits five to ten" made "waits five to fifteen": `npm test -- src/test/unit/readme.test.ts`, 52 passed. So of the seven
+readers `unlisted` since INFRA-117 — `downloadSeconds`, `rateLimitWait`, `aboutAMinute` and its four — the README alone states another
+number and stays green once the spec is gone or emptied; three were so before it.
+**Done when:** the catch-all is red when the spec of an `unlisted` reader read nothing in the run, the reader named — one assertion after
+the loop over the readers: every entry of `READERS` has `read` by then —, seen red on the probe above and green on the tree; what that
+assertion says where INFRA-115's catch-all is red alone is said in its message. Or a human says the gap stands, and this closes with
+that sentence.
+**Notes:** of the same class, by design since INFRA-41: a number in digits followed by a word that is no unit of the list — "3 times",
+"3 tries", "3 answers" — is seen by nothing (the review's example). To take such words is to widen `UNITS`, and a number stated with one
+is then read by a reader or named as no code's. Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-177 · The readers of a retry's waits hold `retryDelayMs` at a literal index: that the crawler's first retry is its index 0 is INFRA-70's specs' alone `S`
+**Why:** The review of INFRA-117. `firstRetryWait` and `secondRetryWait` call `retryDelayMs` with the retry 0 and with 1, as that item's
+Done when asked; that the crawler's own loop — `request` in `src/leetcodeCrawler.ts`, `for (let retry = 0; ; retry++)` — counts so is
+read by nothing in them. [executed 2026-12-03, macOS arm64] With the loop begun at 1 both stay green, and INFRA-70's `requestTimeout`
+and `reportedAfter` are red: 2 failed, 50 passed, of the file's 52. So the waits are held to the README through the crawler by those two
+alone, whose numbers follow from the waits.
+**Done when:** the two readers hold the gaps between the tries of a request LeetCode never answers, as the crawler makes them under the
+fake clock — the deadline and then the README's first wait, then its second —, seen red on the loop begun at 1 and on `BACKOFF_BASE_MS`
+changed; or the record says why INFRA-70's red is enough.
+**Notes:** a helper beside `triesOf` that records the fake clock at each try. The file is every lane's: no line of another reader's moves.
+Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-173 · The job `ci` may say `continue-on-error` or `if` of its own: its gate, tests and probe go red with the run green `S`
+**Why:** Found while INFRA-129 was built, by reading `src/test/unit/ciWorkflow.test.ts`. The specs of the floor job and of the Windows job refuse
+each one's `needs`, `if` and `continue-on-error`, and the Windows job's spec refuses the `needs` of the matrix job alone; a `continue-on-error` or an
+`if` on the job `ci` is read by no spec. [executed 2026-12-03, macOS] Both put on the job `ci` of `ci.yml` left the file's specs green, 47 then.
+GitHub's documentation describes the two keys [remembered: the loop is offline], a job with `continue-on-error: true` fails without failing the run,
+and one whose `if` is false never runs: the gate, the extension tests and the keybinding probe on both Node versions would be red with the run's
+conclusion green, or would not run at all.
+**Done when:** a spec fails for a `continue-on-error` or an `if` on the job `ci` of `ci.yml`, seen red on each added to the job and green with them
+gone; the steps of the job are left to the specs that read them (INFRA-64's two keys, INFRA-129's shell and folder).
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-174 · INFRA-129 refuses no `env:`: `BASH_ENV`, the file bash runs at its start, was tried on bash 3.2, not on the runners' `S`
+**Why:** The review of INFRA-129. Its decision (3) refuses no `env:` on the ground that none changes how the exit code is read. Bash runs the file the
+variable `BASH_ENV` names when it starts a script [its manual, remembered: the loop is offline], and the runner's `--norc` does not turn that off:
+a step's `env: BASH_ENV: ./x.sh` and a file in the tree holding `set +e` were a way to give up the exit code. [executed 2026-12-03, macOS, GNU bash
+3.2.57] On it the way was not there: started with `-e` — as `-eo pipefail`, as `-e -o pipefail` and as `-e` alone —, with `--noprofile --norc` and
+without, bash ran the file and still ended the script where a command failed. Why it so holds was not read: the manual, as remembered, does not
+say that `-e` holds against a `set +e` in a startup file, so a run on a bash 5 decides and is no formality. No bash 5 is on the machine; the
+runners' was not run. `ENV` is read by `sh` alone and `SHELLOPTS` can only add an option [remembered].
+**Done when:** decided and written: `anotherShellOrFolder` names a step whose `env` holds `BASH_ENV` or `ENV` — a row each, seen red on `ci.yml`
+with one added —, or the record of INFRA-129 says it is not needed, on a run on a bash 5 or on a runner's; a human says which, with the word on (3).
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it. A second file in the tree is needed for the way to work, which no spec reads; a
+`shell:` needs none.
+
+### [ ] INFRA-175 · A composite action of the repository would run commands that no spec reads: `.github/workflows` alone is parsed `S`
+**Why:** The review of INFRA-129. `workflowsIn` parses every file of `.github/workflows` and nothing else under `.github`: an action of the repository
+(`.github/actions/<name>/action.yml`, `runs.steps` in it, called by `uses: ./…`) would run a command by any shell and from any folder with no spec
+red. None is in the tree [read, 2026-12-03: `git ls-files .github` holds `dependabot.yml` and `workflows/ci.yml`], and whether the steps of such an
+action take the `run` defaults of the job that calls it was not read.
+**Done when:** decided and written: a spec fails while a workflow step calls an action of the repository by a path — `uses: ./…` naming no workflow
+of `.github/workflows`, which INFRA-65's rule expects to check out for itself —, or while `.github/actions` holds a folder; seen red on a throwaway;
+or the header of `ci.yml` says none may be added without a spec that reads it.
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-168 · A throw inside the toast step of a list state ends the whole run, where a toast there was one red check and two more attempts `S`
 **Why:** The review of INFRA-127. `reachAndPress` runs "Notifications: Clear All Notifications" through the palette after the reach of each list
 state, and `runFromPalette` throws when the palette lists another row first or does not open: the throw goes through `main`'s `finally` and
@@ -7728,7 +7917,7 @@ the reading says whether those runs listed five jobs. The human sets the item ba
 makes the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
 **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [ ] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
+### [x] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
 **Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
 `continue-on-error` alone. A step that cannot fail the job measures nothing, and the file asks that of the probe's, the floor's and —
 since INFRA-64 — the Windows job's gate and tests, by those two keys. `shell:`, `working-directory:`, `env:` and `timeout-minutes` are
@@ -7736,9 +7925,61 @@ unread: of them, a custom `shell:` that gives up the exit code could let a red g
 one); the others can only fail their step.
 **Done when:** a spec fails for a `shell:` or a `working-directory:` on any `run` step of a job of `ci.yml`, seen red on one added
 to a step and green with it gone; whether `env:` and `timeout-minutes` are refused with them is decided in the item.
-**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+**Notes:** in the infra line of `scripts/lanes.conf`. Three decisions, the loop's, for a human to ratify. (1) Every workflow file's jobs are read, as
+the rule of the checkout is (INFRA-65), where the Done when asks for the jobs of `ci.yml`: a job of a second file measures as little on a step that
+cannot fail. (2) The keyword `bash` is allowed on any step with a command, not on the three checks of the build alone: it is the one shell the file
+names, and it fails the step when the script fails, as the shell the runner takes on Linux does [remembered], so a second step that needs it — on
+Windows, whose runner takes PowerShell — is not red here. (3) `env:` and `timeout-minutes:`, which the Done when leaves to the item, are not refused:
+neither changes how the exit code is read — the first is the environment of the command, as a variable of the runner's is; the second can end a step
+early, which fails the job —, and the three checks read `BUILD` from an `env:` (INFRA-12c). A row holds each as not named (`if` and
+`continue-on-error` in one), so refusing one later is a row flipped on purpose. The review named one way an `env:` could reach the exit code: bash
+runs the file `BASH_ENV` names at its start [its manual, remembered]. [executed 2026-12-03, macOS, GNU bash 3.2.57] It does not give up `-e`
+there — started with `-e`, as `-eo pipefail`, as `-e -o pipefail` and as `-e` alone, with `--noprofile --norc` and without, bash sourced the file
+and still ended the script where a command failed; why, was not read —, and the runners' bash 5 was not run: INFRA-174 holds it, with the word on
+this decision.
+**Done:** this commit — `anotherShellOrFolder` (`src/test/unit/ciWorkflow.test.ts`) names each step with a command that would run by a `shell` other
+than the keyword `bash` or from a `working-directory`, as `ci.yml: ci: step 3: shell "sh"`; a spec of the first describe asks `[]` of every
+workflow file, and the helper has two tables in a describe of its own: thirteen rows of what a step says, and seven of the `run` defaults of a job and
+of a workflow (`defaults.run`) — the item's text names the step alone, and a default puts a shell or a folder on every step under it: what the step
+says counts first, then the job's defaults, then the workflow's, each key asked for its own nearest. A second reading, a follow-up of the review
+taken here: `mergeKeysIn` names each YAML merge key (`<<: *anchor`) of a workflow file by the path of the mapping that holds it — the parser here
+leaves it a key named `<<`, where an alias alone is resolved, so a shell brought in by one was seen by nothing —, with two rows and a spec of its own
+that parses text and holds the parser to that. [executed 2026-12-03, macOS arm64] Mutants of `ci.yml`, each restored — its diff against the index
+empty after —, each red on one new spec alone: `shell: sh` on the matrix job's gate, `ci.yml: ci: step 3: shell "sh"`;
+`shell: 'bash {0}'` on the Windows job's tests; `working-directory: .`, the folder of the checkout itself, on the floor job's tests; two at once,
+`shell: Bash` and `working-directory: src` on the matrix job's gate and its step that names the build, both named in one array; `defaults.run.shell:
+'bash {0}'` on the floor job, its five steps with a command named with `, from the job's defaults` and its check of the build not, which says `bash`
+itself; `defaults.run.working-directory: .` on the workflow, nineteen names, every step with a command of the three jobs; `<<: *shared`, bringing
+`shell: bash {0}`, on the Windows job's tests, red on the merge key's spec alone, `ci.yml: jobs.windows.steps.6`, the first reading green — the
+hole it closes. The control, `shell: bash` on the Windows job's gate: green. Twenty-three mutants of the helpers, each restored — the spec's diff
+against its staged self empty after —; sixteen were run again on the final tree, with the review's rows, and the other seven before them: the
+keyword `bash` named, 4 red, the file's spec and three rows; a shell that starts with `bash` taken for it, 2; the keyword read in any case, 1; a
+step with no command read, 4; no folder named, 5; an `env` named, 3; a `timeout-minutes` named, 1; an `if` named, 2; a `continue-on-error` named, 1;
+a step named by its name alone, 1; its place counted from one, 12; the file and the job fixed, 2; the first of two things named alone, 2; the
+farthest that says something taken, 3; the defaults of a job not read, 3; those of a workflow not read, 2; those of a workflow taken as the nearer,
+1; what the step itself says not read, 9; where it is said not named, 4; a merge key not known, 2; its place not named, 2; the top level alone
+read, 2; one nearest for both keys, asked of whatever a place says — the review's row —, 1. The seven run before the review's rows — a step with no
+command read, an `env`, a `timeout-minutes`, an `if` and a `continue-on-error` named, the label by its name alone, the file and the job fixed —
+were not run again: their red sets did not change, by reading. Measured in a throwaway, removed [executed 2026-12-03, macOS, GNU bash 3.2.57]: a
+script of `false` and `echo done` ends 0 under `bash <script>`, and 1 under `-e` and under `-eo pipefail`; one of `false | cat` and `echo done`
+ends 0 without `pipefail`, under `-e` too, and 1 under `-eo pipefail`; `false` alone ends 1 under the three. Not run: the runner. What it makes of
+a `shell` — the keyword `bash` run with `-e` and `-o pipefail`, a step's own over the defaults of its job over those of its workflow, a command of a
+step's own ending the step as it ends — is GitHub's documentation as remembered, what it makes of a merge key was not read, and whether the runner
+accepts a shell that gives up the exit code (the Why) is not verified here either. What the tree reads of the environment by name [executed: `git
+grep process.env -- src scripts`; its other hits hand the environment on to a child, `{ ...process.env }`, or are a spec's stand-ins]:
+`GITHUB_OUTPUT`, the two names the launcher hands the suite (`src/test/suite/index.ts`), `CI` in one assertion, and the two of Python's bytecode
+that two specs strip (INFRA-72); what Node, npm, vitest, TypeScript, ESLint, mocha and the test library read of it was not read. Found on the way:
+`continue-on-error` and `if` on the job `ci` are read by no spec, filed as INFRA-173; INFRA-174 and INFRA-175 are the review's follow-ups. 233
+lines in the spec, 342 raw lines in all, for an `S` — `M` by its lines: the defaults and the merge key were not in the item's text. Gate on the
+committed tree: `npm run check` 3302 tests in 53 files, exit 0, twice; `npm run test:ext` on VS Code 1.149.0 336 passing, 4 pending, then 1
+passing, exit 0; `npm run test:ext:floor` on 1.74.0 337 passing, 3 pending, then 1 passing, exit 0; `npx vsce ls` the six. Review (loop-reviewer,
+foreground, two passes: 5.6 min / 107.5k tokens / 33 tool uses, then 4.2 min / 136.0k tokens / 16 tool uses): APPROVE WITH FIXES each, no
+must-fix; the first pass's four should-fix, all taken — the workflow's header hedged, the CHANGELOG's "would measure nothing" made "could pass",
+the `BASH_ENV` caveat in the Notes with a run, two rows of the defaults —, and its merge-key follow-up built here; the second pass's three, all
+in words — INFRA-174's scope and the result not understood, INFRA-175's reusable workflow, two labels of this record. Its one reading not
+taken: `job?.steps` for a job that is `null`, which throws here as the two older readings do (2026-12-03)
 
-### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
+### [!] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
 2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
@@ -7750,8 +7991,23 @@ chords that ran —, each line the record's, as INFRA-63 wrote the Windows lines
 reading two records on `autonomy` are a human's to
 reconcile: INFRA-114's ends "Linux is still unmeasured", and INFRA-130's Why calls run 46779746558 "its first run on Linux past the controls", against INFRA-9b's "all
 checks passed" of run 46397000907. Needs a human to push and read CI.
+**Read before the block [read 2026-12-03, `autonomy-infra` at `7738215`, `git log` and `git show`; no CI run was read — a run is a human's
+to read]:** the records name one Linux run past the terminal — 46783402820 (`autonomy` @ c3e6492, 2026-12-02; INFRA-131's Done and
+INFRA-114's), read by the integrator: "all checks passed; 2 chord(s) not pressed to the end", 104 PASS lines in Node 22's job; in a
+terminal `ctrl+alt+j` "is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it",
+without and with the extension, and starts no chord there; the pass with the extension ran whole. At that commit the probe has five
+states and two places outside an editor (`CONTEXTS` and `VIEWS` at `c3e6492`: seven `is:` lines, ten today), and it is before INFRA-125's
+Problems view and INFRA-126's edit mode — `git log 481cd18..c3e6492` lists no commit —, where the Done when asks for six states. Not
+known here: which commits the human has pushed since, and what their runs showed.
+**Blocked:** the reading is a human's — the probe does not run on Linux where the loop runs, and only a human pushes and reads CI —;
+unblocked when a run of a commit at or after `481cd18` has been read on Linux, past the terminal — the terminal's lines, the pass with
+the extension at the six states and the four places, the chords that ran and the last line — and is written into a record: INFRA-130's,
+as the Done when says, or INFRA-131's, where the last one is. The human sets the item back to `[ ]` with the reading there; the loop
+then makes README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md say what it showed, each line the record's, and the two
+records in the Why's last sentence are reconciled with the same reading. The loop's reading, to ratify: the integrator's reading of a
+run stands for the human's, as INFRA-128's block has it. **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [ ] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+### [!] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
 changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
 -- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
@@ -7759,8 +8015,19 @@ human's.
 **Done when:** a human says which: the line names the version, and a spec — `src/test/unit/manifest.test.ts` reads the manifest already — holds it
 to `package.json`'s `version`, seen red on the manifest alone and on CLAUDE.md alone; or it names none and points to `package.json` for it, and it
 does. "Up to 1.0.4" in CLAUDE.md's Gotchas is history and stays.
+**Read before the block [read 2026-12-03, `autonomy-infra` at `7738215`; `git grep`]:** CLAUDE.md names a version twice — "v1.0.4" at
+line 7 ("What this is") and "up to 1.0.4" at line 515 (Gotchas, the old chord: history, which the Done when says stays) — and
+`package.json` says 1.0.5. No spec reads CLAUDE.md's text: `manifest.test.ts` names the file in its comments and as an entry of
+`.vscodeignore` alone. So the line is stale today and nothing is red.
+**Blocked:** the Done when opens with "a human says which", and the two roads are one line of CLAUDE.md apart — unblocked when the
+human writes the road here and sets the item back to `[ ]`, or makes the change and closes the item with a word. The loop's road, to
+decide: the second — line 7 names no version and points to `package.json` for it —, held by a spec on the paragraph of "What this is"
+alone (no version in it, `package.json` named), as the first road's spec would hold the other way. For the Why's own reason: a line
+that names the version goes stale at every release, and under the first road the gate is red from each release until CLAUDE.md's line
+follows it — a release being the human's, that red would be the loop's to clear. **Attempts:** 0 — nothing was built: the blocker is a
+human's decision.
 
-### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
+### [x] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
 after half a second to a second, then after one to two seconds" — `MAX_RETRIES` and `BACKOFF_BASE_MS`, `src/leetcodeApi.ts` —, and of a request
 LeetCode keeps rate-limiting that its message comes "after about a minute and three answers". Since INFRA-70 eight readers hold the README's
@@ -7776,6 +8043,32 @@ and of the second ("then after one to two seconds": 1000 and 2000) —, each see
 requests/second", "5 per second" pass unflagged —: take those forms, or say here why not.
 **Notes:** the lists of INFRA-41 and INFRA-70 read digits alone: the waits in words are no hit of theirs, so nothing is red until a reader
 reads them.
+**Done:** this commit — four readers more in `READERS`, each `unlisted`, its number in words: `firstRetryWait` ("after half a second
+to a second") and `secondRetryWait` ("then after one to two seconds") hold `retryDelayMs` of a `timeout` at the ends of its jitter to
+the README's two numbers (`half` is a number word since this); `retries` reads how many times a request is sent again in its four
+phrasings — "is sent again, twice at most", "each of the two retries", "share those two retries", "asked at most two times more than
+there are pages" —, one number of four places, and `answers` "minute and three answers": each holds the tries of a request under the
+fake clock (`triesOf`: the first try and one a retry) to the README's number, so `MAX_RETRIES` is held both ways. The list of INFRA-41
+reads a rate's unit — behind a slash, after a word or after none, and after "per" (`statedWithUnit`; four rows in the table of its
+forms, red before: `about 42 requests/second: expected [] to deeply equal [ '42 requests/second' ]`). README's sentence in
+Contributing names the waits and the two forms. Mutants [executed 2026-12-03, macOS arm64, `npm test -- src/test/unit/readme.test.ts`,
+one a run, each restored from the index after]: the README alone — "to a second" made "to two seconds" (`firstRetryWait`: `the longest
+wait: expected 1000 to be 2000`), "half" made "one" (`the shortest wait: expected 500 to be 1000`), "one to two seconds" made "two to
+three" (`secondRetryWait`: `expected 1000 to be 2000`), "twice" made "thrice" (`retries`: `one number where the README states NaN; 2;
+2; 2`, which is the four places), "three answers" made "two" (`answers`: `expected 3 to be 2`), "share those two" made "share those
+three" (`2; 2; 3; 2`); the code alone — `BACKOFF_BASE_MS` 2000 (both waits' readers red, `reportedAfter` with them; `requestTimeout`
+not, as the Why says), `MAX_RETRIES` 3 (`retries` and `answers` red, with three of INFRA-70's); a rate put into README's line 391 —
+"about 42 requests/second" and "fetched 5 per second at most", each `README.md:391 states "…" … and no reader reads it`. The loop's
+reading, to ratify: (1) `retries` reads four phrasings where the Done when names "twice at most", and `answers` is built too, where it
+asks for one or the other; (2) the list reads a unit behind a slash after no word as well ("42/s"). A number stated in a word
+`NUMBER_WORDS` lacks ("thrice", "four") is red by the reader's one-number check, which names no code's number.
+Size: 164 raw lines for an `S`, 26 of them the two items filed in the lane's inbox. Gate: `npm run check` 3306 in 53;
+`npm run test:ext` 336 passing, 4 pending, then 1 passing, exit 0 — each before the review's fix and after it.
+Review (loop-reviewer, foreground, 8.3 min / 119.7k tokens / 35 tool uses): APPROVE, no must-fix; its should-fix taken:
+`triesOf` asserts that the request was reported within the ten minutes, as `reportedAfterSeconds` does, for tries that outran the
+clock would be counted too few and the count would point at the retries. Its three follow-ups are INFRA-176 and INFRA-177 in the lane's
+inbox, the third — a count in digits with a word that is no unit — in the Notes of the first. Not run: the floor suite (no file the
+suite loads changed), CI.
 
 ### [ ] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
 **Why:** The review of INFRA-71. The catch-all takes a number as read from what a reader's spec read in the run (`READERS`,
@@ -10771,7 +11064,7 @@ Size: 468 raw lines over six files — `ci.yml` 152, the spec 200, BACKLOG 92, t
 ~300 of an `M`, said here: the workflow's are three jobs of four steps more each, and a third of BACKLOG's is the two items this files.
 INFRA-12e was cut out to bring it no lower (2026-12-03).
 
-### [ ] INFRA-12e · INFRA-12c's check of the build: its script run by bash, and its marker and folder held to the library `S`
+### [x] INFRA-12e · INFRA-12c's check of the build: its script run by bash, and its marker and folder held to the library `S`
 **Why:** The fourth slice of INFRA-12, cut from INFRA-12c once it was built: with these specs and its record INFRA-12c came to about 500
 raw lines, and a slice is about 400 at most. The workflow of INFRA-12c holds a bash script in each of its three jobs, which says whether
 the VS Code build is complete by the file @vscode/test-electron writes into it; its specs read the script's text and no more.
@@ -10790,6 +11083,45 @@ session's to write, and the gate to run again. INFRA-12c's review changed its sp
 check after the last download, one check in a job, both branches through `GITHUB_OUTPUT`, the Windows list by the check's place —: take
 the two last specs and `checks.size` into the committed file, not the file whole. Before the push INFRA-172 waits for: INFRA-12c reads
 the check's script as text alone, and only its run shows that it answers as the save reads.
+**Done:** this commit — `src/test/unit/ciWorkflow.test.ts`: `reads` hands its body the test's context; the spec of the save's condition
+holds the three jobs to one script (`checks.size`) and refuses the check a `working-directory`; a spec runs the `ci` job's script by
+bash with the runner's options (`--noprofile --norc -eo pipefail`) in a `mkdtemp` folder of its own — the process's environment, with
+`BUILD=1.149.0` and `GITHUB_OUTPUT` naming a file; a script that waits is ended at ten seconds —, over five states of `.vscode-test`:
+a complete build, `complete=true`; a build of another platform (`vscode-win32-x64-archive-1.149.0`, as the library names it on
+Windows), `complete=true`; a build cut off, a build of another version alone and no folder at all, `complete=false`; where `bash` is
+not found the spec skips itself, pending; and a spec reads the library's `out/download.js` as text — the marker's name
+(`COMPLETE_FILE_NAME`), the build folder's template (`vscode-${platform}-${version.id}`) and the cache folder's
+(`defaultCachePath`) —, holds the script to the three, and holds the library to writing the file after `unzipVSCode` and to running
+a build only where the file is. The two specs went into the committed file by hand, as the Notes asked: `wip/INFRA-12e` is spent.
+CLAUDE.md's CI row and the CHANGELOG say it; INFRA-172's Blocked line names what a run is to show.
+**Decisions (a human's to ratify):** (1) The script is run with the runner's options, as remembered offline (`bash --noprofile --norc
+-eo pipefail {0}`): without them a script that went on past a failing command answered as the save reads under a plain `bash -c`,
+where under the runner it names nothing for a build that is not there. (2) The environment is the process's own with the step's two
+names, not three names alone as the WIP had it: Git's bash on Windows may need more than a path to start [read, not run], and the
+gate runs in the Windows job. (3) Beyond the letter of the Done when: three statements of the library's module and the folder it
+keeps the builds in are held too — a red bump of `@vscode/test-electron` is INFRA-116's signal to read the library again.
+**Evidence:** [executed 2026-12-03, macOS arm64] mutants of `ci.yml`, each red by its rows and the file restored after each: the
+script's answer inverted in the three jobs (1 spec: the bash one, at its first row); the build's folder looked for in place of the
+marker, the word `is-complete` kept in a comment (3: the bash spec at the cut-off row, `complete=true` for `complete=false`; the
+save's condition; the library) — the marker dropped from the script altogether was 5 red, but because the step is no longer found
+by it; the glob without the version (3, the bash spec at the row of another version); the floor job's script alone inverted (1:
+`checks.size` 2); `working-directory: .vscode-test` on the `ci` job's check (1: the new line — the bash spec was green on it, which
+is why the line is there); `sleep 20` before the script (the bash spec at 10.0 s, `spawnSync bash ETIMEDOUT`; the run 10.3 s in
+all); `ls`, then `if [ $? -eq 0 ]` (the bash spec red under the runner's options, status 1 and no output, and green with the
+options taken out of the spec); bash "not found" — the probe pointed at a name that is not there (`-t "checks for the file"`:
+`1 passed | 28 skipped`: the spec pending, never passed). By hand in the library's module, each put back and read back: the marker
+renamed (1); the marker written into `cachePath` for `downloadedPath` (1, "where the library writes the file"); the cache folder
+renamed (1).
+**Not run:** the script by the bash of Git for Windows and by the ubuntu runner's (INFRA-172); the runner's options are as remembered.
+**Gate:** `npm run check` 3278 tests in 53 files (the baseline's 3276 and the two specs); `npm run test:ext` on VS Code 1.149.0 —
+`336 passing`, `4 pending`, exit 0, and `1 passing` in the run with a folder, the baseline's counts; `npx vsce ls`: the six files.
+The floor not run: no file its suite loads changed.
+Review: loop-reviewer, foreground (8.3 min, 123.4k tokens, 27 tool uses): APPROVE — no must-fix; two should-fix, both taken (the
+`afterAll` comment, which the bash spec's own skip made untrue; the CHANGELOG's "cannot drift", more than the code held); of four
+follow-ups three taken in code (the `working-directory`; the environment and the ten seconds; the cache folder held to the
+library), the fourth in words (INFRA-116's family: decision (3)); its Windows reading is in INFRA-172's line.
+**Size:** 161 raw lines over four files — the spec 107, BACKLOG 45, the two documents 9 —, for an `S` whose Done when is four
+sentences: the record is more than a quarter of it.
 
 ### [!] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
 **Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
@@ -10803,7 +11135,9 @@ cache (`Unable to reserve cache with key …`), its step green; `Failed to save:
 second; three entries exist, named `vscode-test-<system>-<version>`; and no job was red for a cache step. A line that says otherwise
 becomes a new item. INFRA-12d's durations are read from the same runs.
 **Blocked:** only a human can push and read a run — unblocked when INFRA-12c has reached CI through a human's push, INFRA-12e with it:
-INFRA-12c reads the check's script as text alone, and only its run shows that it answers as the save reads.
+INFRA-12c reads the check's script as text alone, and INFRA-12e runs it by bash on macOS alone, so only a run shows that the runners'
+bash answer as the save reads — and that the gate stays green in the Windows job with INFRA-12e's spec, which is to pass there or to
+be pending with `bash was not found`, never red.
 **Attempts:** 0 — nothing is the loop's to build.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
@@ -10873,12 +11207,46 @@ was not read; with 4.1.1 the gap is there. The warning `npm run package` prints 
 `npx vsce ls --no-dependencies` list the six files as before (2026-12-02). Review: approved; the comment says why `*.log` stays;
 follow-up INFRA-145.
 
-### [ ] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
+### [x] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
 **Why:** Review of INFRA-14. To vsce a line without a slash names the root's files alone [executed 2026-12-02, vsce 4.1.1: `*.log`
 did not keep out `media/run.log`]. `*.vsix`, `bun.lock` and `package-lock.json` are such lines: a `.vsix` written below the root
 (`npm run package -- --out sub/x.vsix`) would ship, as would a lockfile in a subfolder.
 **Done when:** each such line of `.vscodeignore` is checked against vsce's `listFiles` on a folder of the spec's own, as the INFRA-14
 spec does, and gets its `**/` twin where a nested file would ship; `npx vsce ls` lists the six files.
+**Done:** this commit — every line of `.vscodeignore` without a slash has a `**/` twin under it but `*.vsix`: eleven got one,
+`.vscode-test`, `.gitignore`, `tsconfig*.json`, `bun.lock`, `package-lock.json`, `CLAUDE.md`, `BACKLOG.md`, `HANDOFF.md`,
+`handoff`, `vitest.config.mts`, `eslint.config.mjs` —; `*.log` had its twin from INFRA-14. `manifest.test.ts` reads those lines
+from the file — trimmed, no comment, no negation, no slash — and for each lists, with vsce's `listFiles`, a folder of its own
+holding this `.vscodeignore`, a manifest, a readme, a file of the line's name at the root (`*` read as `x`: `tsconfigx.json`)
+and ones one and two folders below it: `['README.md', 'package.json']` alone. One spec holds the rows to the file: the three
+names of the Why and a dot-name are among the lines read. CLAUDE.md's `.vscodeignore` row and the CHANGELOG say it (2026-12-03).
+**Decisions (a human's to ratify):** (1) "Each such line" is every line of the file without a slash, the two folder entries
+that are symlinks in a lane worktree among them, not the three of the Why alone. (2) `*.vsix` has no twin: the Why's "a `.vsix`
+below the root would ship" is not so on vsce 4.1.1, whose own `defaultIgnore` names `**/*.vsix` [read: its `out/package.js`];
+a twin no spec needs would be a line nothing holds, and the row is what turns red if a vsce drops the default. (3) INFRA-14's
+spec keeps the folder setup of its own: the helper new here was not folded into it, the item not needing that spec to change.
+**Evidence:** [executed 2026-12-03, macOS arm64, vsce 4.1.1] With the file as it was, eleven of the thirteen rows were red —
+each `sub/<name>` listed — and `*.log` and `*.vsix` green. Mutants, each red by its row and the file restored after each:
+`**/bun.lock` out (`sub/bun.lock`); `**/handoff` out (`sub/handoff`); `*/bun.lock` for `**/bun.lock` — the reviewer's — on the
+row as committed, red at `sub/deeper/bun.lock`; on the row with one depth, as first built, the same mutant was green, and that
+is the second depth; a throwaway `*.tmp` with no twin — a row for it red without being listed in the spec, green once `**/*.tmp`
+is under it —; the reading inverted, lines with a slash: fourteen red, the spec that holds the rows to the file among them. By
+hand in the installed vsce, `'**/*.vsix'` out of `defaultIgnore` and put back (read back at its line): the `*.vsix` row alone
+red, `sub/x.vsix`.
+**Not run:** a `.vsix` written below the root by `npm run package` (the Why's example).
+**Gate:** `npm run check` 3292 tests in 53 files — the baseline's 3278 and the fourteen —, before the review and again on the
+tree committed; `npm run test:ext` on VS Code 1.149.0 — `336 passing`, `4 pending`, exit 0, and `1 passing` in the run with a
+folder, the baseline's counts — on the tree before the review's two edits, which touched the rows' file list, a comment of
+`.vscodeignore` and the two documents, none of them loaded by the suite; `npx vsce ls`: the six files; `npm run package --
+--out "$TMPDIR/infra-145.vsix"`: `DONE Packaged … (8 files, 215.56 KB)`, the six and the two files vsce writes; the VSIX went
+to the temporary folder and none into the worktree. The floor not run.
+Review: loop-reviewer, foreground (3.6 min, 86.1k tokens, 27 tool uses): APPROVE — no must-fix; two should-fix, both taken (a
+second depth in each row — a twin written `*/` had passed the row with one —; the staging before the commit); of three
+follow-ups one taken (a dot-name among the names the spec that holds the rows asks for); INFRA-14's spec onto the helper, not
+taken, as decision (3) says; twins for the lines that name the root's folder alone (`coverage/`, `src/**`: to vsce
+`sub/coverage/x` ships), not filed: the spec that holds vsce's listing of the root to the six files is red the moment a file
+outside them would ship, that one among them; an item would add lines no spec of its own needs.
+**Size:** 107 raw lines over five files — the spec 43, BACKLOG 36, `.vscodeignore` 16, the two documents 12 —, for an `S`.
 
 ### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it

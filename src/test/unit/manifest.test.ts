@@ -2,7 +2,7 @@ import { listFiles, PackageManager } from '@vscode/vsce';
 import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join, resolve } from 'path';
+import { dirname, join, resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { floorOf } from '../vscodeVersion';
 
@@ -337,6 +337,47 @@ describe('.vscodeignore', () => {
         } finally {
             rmSync(folder, { recursive: true, force: true });
         }
+    }, 30_000);
+
+    // The lines of .vscodeignore without a slash: to vsce each names a file at the root alone, where git reads it at any depth.
+    // They are read from the file, so that one added is a row below without being listed here. A negation is no row: the one there
+    // is, `!out/extension.js`, names a file.
+    const linesWithoutSlash = (): string[] =>
+        read('.vscodeignore').split('\n').map((line) => line.trim())
+            .filter((line) => line !== '' && !line.startsWith('#') && !line.startsWith('!') && !line.includes('/'));
+    /** vsce's listing of a folder of the spec's own: this .vscodeignore, a manifest, a readme and the files given. */
+    async function listing(files: string[]): Promise<string[]> {
+        const folder = mkdtempSync(join(tmpdir(), 'vscodeignore-'));
+        try {
+            writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'x', publisher: 'x', version: '0.0.0', engines: { vscode: '^1.74.0' } }));
+            writeFileSync(join(folder, '.vscodeignore'), read('.vscodeignore'));
+            writeFileSync(join(folder, 'README.md'), 'x');
+            for (const file of files) {
+                mkdirSync(dirname(join(folder, file)), { recursive: true });
+                writeFileSync(join(folder, file), 'x');
+            }
+            const listed = await listFiles({ cwd: folder, packageManager: PackageManager.None });
+            return [...listed].sort();
+        } finally {
+            rmSync(folder, { recursive: true, force: true });
+        }
+    }
+
+    it('has a row for every line without a slash: the three INFRA-145 names and a dot-name are among them', () => {
+        // A row that is not collected fails nothing: this holds the rows to the file.
+        const lines = linesWithoutSlash();
+        for (const named of ['*.vsix', 'bun.lock', 'package-lock.json', '.vscode-test']) {
+            expect(lines, named).toContain(named);
+        }
+    });
+
+    it.each(linesWithoutSlash())('keeps a file out from below the root as from it: %s (INFRA-145)', async (line) => {
+        // [executed 2026-12-02, vsce 4.1.1] `*.log` alone let `media/run.log` ship (the spec above): a line without a slash is
+        // the root's alone to vsce. So each has a `**/` twin, or is held by vsce's own defaults, which name `**/*.vsix` [read: its
+        // out/package.js, defaultIgnore]. The file is the line's name with `*` read as `x`, at the root and one and two folders
+        // below it: a twin written `*/` covers the first of those and not the second.
+        const name = line.replace(/\*/g, 'x');
+        expect(await listing([name, `sub/${name}`, `sub/deeper/${name}`]), line).toEqual(['README.md', 'package.json']);
     }, 30_000);
 });
 

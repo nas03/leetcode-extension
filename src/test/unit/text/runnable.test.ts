@@ -106,6 +106,30 @@ describe('runnableCode', () => {
     expect(runnableCode(`${twoSumStarter}\n\n\n`, twoSumCalls)).toBe(runnableCode(twoSumStarter, twoSumCalls));
   });
 
+  it('leaves out every whitespace at the end of the starter, not its line breaks alone — a last line of spaces or tabs, and the spaces at the end of a line of code (BACKLOG P2-375)', () => {
+    // What goes is every whitespace, as the doc comment of `runnableCode` says. `formatProblemContent` (src/text/python.ts), writing a starter as
+    // LeetCode sent it but for its line endings, made LF (BACKLOG P2-374), leaves the line breaks at its end out and keeps a line of spaces there
+    // (BACKLOG P2-66): the two rules are not one. The line before the end is code and no `def`, so `withPassBodies` fills none of what follows it
+    const body = ['class Solution:', '    def lengthOfLongestSubstring(self, s: str) -> int:', '        return 1'].join('\n');
+    const code = ['from typing import *', '', ...body.split('\n')];
+    const ends = [
+      '\n    ',      // a last line of spaces
+      '\n\t',        // a last line of tabs
+      '   ',         // the spaces at the end of the last line of code, with no line break after them
+      '\n    \n\n',  // a line of spaces, then two blank lines
+      '\n \n\t\n',   // blank lines of spaces and of a tab
+      '\n\n    ',    // two blank lines, then a line of spaces
+      `\n${String.fromCharCode(0xb)}`,   // a vertical tab: a whitespace that `\s` names and is no line break, space or tab
+      `\n${String.fromCharCode(0xa0)}`,  // a no-break space, another
+    ];
+    for (const end of ends) {
+      expect(runnableCode(`${body}${end}`, []).split('\n'), JSON.stringify(end)).toEqual(code);
+      expect(runnableCode(`${body}${end}`, ['print(1)']).split('\n'), JSON.stringify(end)).toEqual([...code, '', '', 'if __name__ == "__main__":', '    print(1)']);
+    }
+    // A line of spaces that is an empty body is made `pass` before anything is left out: Two Sum's starter ends in one, under its def, and ends as that pass
+    expect(runnableCode(`${twoSumStarter}\n\n\n`, []).split('\n').slice(-1)).toEqual(['        pass']);
+  });
+
   it("keeps a body that has code: the class definition LeetCode ships as comments, once it is uncommented", () => {
     expect(runnableCode(uncommentClassDefinitions(treeSnippet), ['print(Solution().inorderTraversal(root=[1, None, 2, 3]))']).split('\n')).toEqual([
       'from typing import *',

@@ -1,14 +1,22 @@
 .vscode/**
+# To vsce a line without a slash names a file at the root alone, where git reads it at any depth (INFRA-14). So every line of
+# this file without a slash has a `**/` twin under it, for every depth; manifest.test.ts lists, with vsce, a folder of its own
+# for each such line, a file at the root and ones one and two folders below it (INFRA-145). `*.vsix` alone has no twin: vsce's
+# own defaults name `**/*.vsix` [read: vsce 4.1.1, out/package.js].
+
 # A folder that is a symlink counts as one file to vsce, and every lane worktree holds .vscode-test and handoff as
 # symlinks (scripts/lanes.sh). Name each beside its contents: `folder/**` alone leaves the entry, and `npm run package`
 # then fails on it.
 .vscode-test
+**/.vscode-test
 .vscode-test/**
 .claude/**
 .github/**
 src/**
 .gitignore
+**/.gitignore
 tsconfig*.json
+**/tsconfig*.json
 **/*.map
 **/*.ts
 # The package holds one script: the bundle esbuild writes over tsc's out/extension.js (`npm run bundle`, P2-1), with
@@ -29,16 +37,24 @@ node_modules/typescript/**
 *.log
 **/*.log
 bun.lock
+**/bun.lock
 package-lock.json
+**/package-lock.json
 
 # Development-only: autonomous-loop tooling, docs and test/lint configs never ship.
 CLAUDE.md
+**/CLAUDE.md
 BACKLOG.md
+**/BACKLOG.md
 HANDOFF.md
+**/HANDOFF.md
 handoff
+**/handoff
 handoff/**
 docs/**
 scripts/**
 coverage/
 vitest.config.mts
+**/vitest.config.mts
 eslint.config.mjs
+**/eslint.config.mjs

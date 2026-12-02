@@ -10,10 +10,11 @@ import { LANGUAGES } from '../../text/languages';
 // document back and opens again. So the suite's sources are read here as TypeScript, and a spec of the files this item covers is red
 // where it opens an untitled document with `openTextDocument` — handed an object literal, or nothing, which opens an empty one —, not
 // only where the opening fails. Since P2-201c every spec file of the suite that opens one asks the helper, and one spec reads every
-// TypeScript file of the folder: one added to the suite since is held too, whatever its name. Not seen: an object built elsewhere and
-// handed over by name; a first argument that is no object literal on its face — an `await`, a conditional —, which reads as a file on
-// disk; and the function under another name — renamed, reached as `workspace['openTextDocument']`, or called behind parentheses, `!`
-// or `as` on its callee, which the reading unwraps on an argument alone (BACKLOG P2-343) —; nothing in the suite does any of these.
+// TypeScript file of the folder: one added to the suite since is held too, whatever its name. Seen since P2-343, where the reading was
+// blind: a callee behind a wrapper `unwrapped` knows — parentheses, `!` or `as` in the table's rows —, taken off the callee as off an
+// argument. Not seen: an object built elsewhere and handed over by name; a first argument that is no object literal on its face — an
+// `await`, a conditional —, which reads as a file on disk; and the function under another name — renamed, or reached as
+// `workspace['openTextDocument']` —; nothing in the suite does any of these.
 //
 // The helper is asked (language, content): two strings, which the compiler cannot tell apart when a call swaps them. So the reading
 // holds the order of every call the suite makes: the first argument names a language — a string literal `LANGUAGES` holds, by
@@ -54,13 +55,14 @@ function sourceOf(entry: string): ts.SourceFile {
 
 /**
  * Every call in `source` of a function called `name` — `vscode.workspace.name(…)`, a bare `name(…)`, `name?.(…)` —, in order. A name in
- * a comment or in a string is no call.
+ * a comment or in a string is no call. The callee is read with its wrappers off (`unwrapped`, whose list is its own): `(name)(…)`,
+ * `name!(…)` and `(name as …)(…)` are calls of `name` too (BACKLOG P2-343).
  */
 function callsOf(source: ts.SourceFile, name: string): ts.CallExpression[] {
     const found: ts.CallExpression[] = [];
     const visit = (node: ts.Node): void => {
         if (ts.isCallExpression(node)) {
-            const callee = node.expression;
+            const callee = unwrapped(node.expression);
             const called = ts.isPropertyAccessExpression(callee) ? callee.name : ts.isIdentifier(callee) ? callee : undefined;
             if (called !== undefined && called.text === name) {
                 found.push(node);
@@ -192,6 +194,11 @@ describe("the suite's untitled documents, read from its sources as TypeScript (B
         ['vscode.workspace.openTextDocument(({ language, content } as { language: string; content: string }))', [true]],
         ["const { openTextDocument } = vscode.workspace; openTextDocument({ language, content });", [true]],
         ["vscode.workspace.openTextDocument?.({ language: 'python', content: '' })", [true]],
+        // The callee behind parentheses, `!` and `as` is the callee still (BACKLOG P2-343), and such a callee handed a file opens none
+        ["(vscode.workspace.openTextDocument)({ language: 'python', content: 'x = 1\\n' })", [true]],
+        ["vscode.workspace.openTextDocument!({ language: 'python', content: 'x = 1\\n' })", [true]],
+        ['(vscode.workspace.openTextDocument as typeof vscode.workspace.openTextDocument)({ content: "other" })', [true]],
+        ['(vscode.workspace.openTextDocument as typeof vscode.workspace.openTextDocument)(vscode.Uri.file(file))', [false]],
         ['vscode.workspace.openTextDocument({ ...base, content: "x" })', [true]],
         ['vscode.workspace.openTextDocument(vscode.Uri.file(file))', [false]],
         ['vscode.workspace.openTextDocument(file)', [false]],
@@ -204,13 +211,16 @@ describe("the suite's untitled documents, read from its sources as TypeScript (B
     });
 
     // The reading on text of its own: the four shapes the suite writes, right and swapped, and what is no (language, content) at all.
-    // A language `LANGUAGES` does not hold is named by a variable, as `plaintext` is in pickProblem.test.ts, daily.test.ts and newFile.test.ts
+    // A language `LANGUAGES` does not hold is named by a variable, as `plaintext` is in pickProblem.test.ts, daily.test.ts and newFile.test.ts.
+    // `callsOf` reads both functions, so a helper behind a wrapper on its callee is asked its order too (BACKLOG P2-343)
     it.each([
         ["openUntitled('python', 'x = 1\\n')", [true]],
         ["openUntitled('java', text)", [true]],
         ["openUntitled(languageId, 'x = 1\\n')", [true]],
         ['openUntitled(language, content)', [true]],
         ["openUntitled('python3', 'x = 1\\n')", [true]],
+        ["(openUntitled as typeof openUntitled)('python', 'x = 1\\n')", [true]],
+        ["(openUntitled as typeof openUntitled)('x = 1\\n', 'python')", [false]],
         ["openUntitled('x = 1\\n', 'python')", [false]],
         ["openUntitled(text, 'python')", [false]],
         ["openUntitled('x = 1\\n', languageId)", [false]],
