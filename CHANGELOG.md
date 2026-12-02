@@ -61,6 +61,16 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of
   `leetcodeCrawler.network.test.ts`, for the specs of the retries and for those of the problem list's download, where each had a copy
   of the same lines. No change to the extension's behaviour (BACKLOG P2-385).
+- A unit test holds the keybinding probe's loop without the extension — the five states of an editor and the three places outside
+  it — to judging each first key by what VS Code's log says of it, no command and no chord, and by the state having been seen. Until
+  now a judge weakened to the log's chord alone passed the unit tests and every real run that passes; the two loops with the extension
+  were held already. No change to the probe or to the extension's behaviour (BACKLOG INFRA-123).
+- The keybinding probe holds each first key, in the five states of an editor it presses with the extension, to what the `when`
+  clauses of its chords allow there — read, as elsewhere in the probe, by one key, `editorTextFocus`. In the two states with the focus in no editor — the find widget open, a notebook in command
+  mode — a chord that asks for an editor's focus does not apply, so a first key that only such chords have is no longer held to
+  start a chord there: it is not pressed in them, and the run says so in a line of its own. The first key of the default chords
+  has six that work everywhere but in a terminal, so it is pressed in every state as before, and starts a chord in each.
+  Measured on macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-122).
 - CI finds out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
   `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
   the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step

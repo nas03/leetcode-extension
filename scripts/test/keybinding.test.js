@@ -24,14 +24,15 @@
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
 // editor, in each state of CONTEXTS below and in each place of VIEWS —; when it reaches a terminal, where no chord starts, and
-// reports what VS Code did with the first key there; and, with the extension, each chord starts — in a plain editor and in each state of CONTEXTS —, the first key of each chord that applies outside an editor starts its chord in each place of VIEWS, no chord starts in a terminal,
+// reports what VS Code did with the first key there; and, with the extension, each chord starts — in a plain editor and in each state of CONTEXTS where it applies —, the first key of each chord that applies outside an editor starts its chord in each place of VIEWS, no chord starts in a terminal,
 // each chord whose command the probe can see the effect of runs its command, and Cmd+D / Ctrl+D is still VS Code's own Add
 // Selection To Next Find Match. VS Code gives an extension's chord priority over its own binding for the same first key, so a
 // first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
 //
 // VS Code binds most keys by the `when` clause of the binding, in some states of an editor alone. CONTEXTS names the states
 // asked for — the suggest widget and the find widget open, snippet mode, a file of another language —, and without the
-// extension each chord's first key is pressed in each, and with it each first key must start its chord in each (INFRA-27): there the
+// extension each chord's first key is pressed in each, and with it each first key must start its chord in each where a chord on it applies
+// (INFRA-27, INFRA-122): there the
 // Escape read for the state is the one after another that ends the chord. A state is brought about through keys and commands of VS Code's own.
 // That a widget was open the probe knows from VS Code's log rather than from the page: right after the key, Escape is bound
 // to the command that leaves it, whose `when` clause the log prints — a window that is covered renders no edit (INFRA-25).
@@ -536,7 +537,9 @@ async function reachNotebook(app, wait = 5000) {
 
 /**
  * States of an editor in which VS Code binds keys it binds nowhere else: a default binding's `when` clause is at its
- * narrowest there. Without the extension each chord's first key is pressed in each and must be bound to nothing.
+ * narrowest there. Without the extension each chord's first key is pressed in each and must be bound to nothing; with it, each first key
+ * of the chords that apply in the state must start a chord there — in a state that has the focus in no editor (`noEditor`) a chord that
+ * asks for an editor's focus does not apply (`applyingIn`, INFRA-122).
  * `reach(app)` brings the state about, once for every distinct first key, and `undo(app)` leaves it after each key (`reachAndPress`);
  * `focus` is the expression run before the key, as in `resolve`. The state is seen by `leftThrough`, the context key in the `when` clause
  * of the binding Escape resolves to right after the key — one that leaves the state —, by `at`, an expression of the page that is true
@@ -581,6 +584,8 @@ const CONTEXTS = [
     // The log says the widget is open; that its input has the focus — where VS Code binds the widget's own keys — the page says.
     at: FOCUS_IS_INSIDE('.find-widget'),
     atIs: 'the find input has the focus',
+    // The focus is in the widget's input, in no editor: a chord that asks for an editor's focus does not apply here (applyingIn, INFRA-122).
+    noEditor: true,
   },
   {
     is: 'snippet mode',
@@ -617,6 +622,8 @@ const CONTEXTS = [
     leftThrough: 'listFocus',
     at: `(${FOCUS_IS_INSIDE('.notebookOverlay .monaco-list')}) && !!document.querySelector('.notebookOverlay .monaco-list-row.focused') && !(${FOCUS_IS_INSIDE('.notebookOverlay .monaco-editor')})`,
     atIs: "the list of the notebook's cells has the focus, a cell is focused and no editor in the notebook has the focus",
+    // Command mode has the focus in no editor, as `at` says: a chord that asks for an editor's focus does not apply here (applyingIn, INFRA-122).
+    noEditor: true,
   },
 ];
 
@@ -934,6 +941,28 @@ function contributedChords() {
  * with the extension: whether a chord that holds `editorTextFocus` starts none outside an editor is not held by the probe.
  */
 const outsideEditors = (chords) => chords.filter(({ when }) => !namesKey(when, 'editorTextFocus'));
+
+/**
+ * Of `chords`, those that apply in `context` — a state of CONTEXTS, with the extension (INFRA-122). Where the state has the focus in no editor
+ * (`noEditor`: the find widget's input has it, or the list of a notebook's cells), it is as outside every editor: a chord that asks for an
+ * editor's focus — `when: editorTextFocus` — does not apply there, and the others do, read by `outsideEditors` as in the places of VIEWS
+ * (INFRA-68a). In every other state — a snippet, the suggest widget up, a Python file — the editor has the focus, and all of them do, as in a
+ * plain editor.
+ * [executed 2026-12-02, macOS, 1.148.0 and 1.149.0 — and 1.74.0, where the key was left out of both states —, a manifest with a throwaway
+ * `alt+cmd+u cmd+x`, `when: editorTextFocus`, beside the chords on alt+cmd+j, with the extension] With the find input focused and with the
+ * notebook's list focused, alt+cmd+u — one chord, asking for an editor's focus — was bound to nothing, where alt+cmd+j, with six chords of
+ * `!terminalFocus` among its nine, started a chord in both. So INFRA-27's check, which asked a chord of every first key in every state,
+ * passed for the manifest's one first key through those six, and failed for a first key that only such chords have, for what VS Code does
+ * by design. With the extension the first key of the chords that apply is pressed in the state, as in VIEWS; a first key that none of them
+ * starts is not pressed there, and a line says so (`leftOut`).
+ */
+const applyingIn = (chords, context) => (context.noEditor ? outsideEditors(chords) : chords);
+
+/** The first keys of `chords` that are none of `applying`'s — of the chords that apply in a state: pressed in none of it with the extension (INFRA-122). */
+const leftOut = (chords, applying) => {
+  const pressed = firstKeys(applying).map((key) => key.join('+'));
+  return firstKeys(chords).filter((key) => !pressed.includes(key.join('+')));
+};
 
 /**
  * What VS Code logged for the key the probe pressed — `pressed`, as the probe names it (["cmd", "d"]) —: { chord, command, when,
@@ -1638,15 +1667,22 @@ async function main() {
     // The first key of the chord up to 1.0.4: with the extension installed it must be VS Code's own command again.
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, "with the extension: Add Selection To Next Find Match is still VS Code's own", `${single.label} ${outcome(single)}`, [single]);
-    // The first keys in the states of CONTEXTS (INFRA-27): VS Code binds keys of its own there, and the chords hold no `when` a state
-    // makes false — `editorTextFocus` or `!terminalFocus` —, so each first key must start a chord there too. The state is seen as it
-    // is without the extension, by the Escape after the one that ends the chord, and by the page. Each key in the state reached for
+    // The first keys in the states of CONTEXTS (INFRA-27): VS Code binds keys of its own there, so where a chord on the key applies, the
+    // key must start a chord there too. What applies is each chord's `when` clause (INFRA-122): six chords hold `!terminalFocus`, true in
+    // every one of these states, and three `editorTextFocus`, false where the focus is in no editor — with the find widget open, in a
+    // notebook's command mode —. There a first key that only such chords have starts none, as VS Code means it to: it is not pressed there
+    // and is said so; every other first key — the manifest's one among them — is pressed in each state, as before. The state is seen as
+    // it is without the extension, by the Escape after the one that ends the chord, and by the page. Each key in the state reached for
     // it alone (`reachAndPress`): where the state has an undo it is left after each key, and the probe's file is the active tab
     // again when the states are done.
     console.log(`with the extension, in ${CONTEXTS.length} more states of the editor:`);
     for (const context of CONTEXTS) {
+      const applying = applyingIn(chords, context);
+      for (const key of leftOut(chords, applying)) {
+        console.log(`not pressed with the extension: ${key.join('+')} with ${context.is} — every chord on it asks for an editor's focus, and no editor has it there (INFRA-122)`);
+      }
       // Each key judged as soon as it was read (INFRA-76).
-      await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {
+      await reachAndPress(app, context, firstKeys(applying), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {
         const { ok, detail } = startedIn(context, first);
         check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, `${detail}${attemptsSaid(first)}`, [first]);
       }, (first) => (seenIn(context, first).there ? '' : seenIn(context, first).said));
@@ -1795,5 +1831,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, outsideEditors, contributedChords };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, outsideEditors, applyingIn, leftOut, contributedChords };
 }

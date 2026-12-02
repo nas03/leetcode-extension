@@ -45,6 +45,9 @@ interface ProbeState {
   atIs?: string;
   /** For a state whose reach proves itself: what is proved, in words; reach then gives what proved it, or null. */
   proves?: string;
+  /** For a state of CONTEXTS with the focus in no editor: a chord that asks for an editor's focus does not apply there, and with the
+   * extension the first key of no such chord is pressed in it (INFRA-122). */
+  noEditor?: boolean;
 }
 
 interface Probe {
@@ -160,6 +163,11 @@ interface Probe {
   /** Of chords as the probe reads them from package.json, those that apply with the focus outside every editor: their `when` clause asks for no
    * editor's focus (INFRA-68a). */
   outsideEditors<T extends { when?: string }>(chords: T[]): T[];
+  /** Of chords as the probe reads them from package.json, those that apply in `context`, a state of CONTEXTS: where the state has the focus
+   * in no editor (`noEditor`), those that ask for no editor's focus, as `outsideEditors`; in every other state all of them (INFRA-122). */
+  applyingIn<T extends { when?: string }>(chords: T[], context: { noEditor?: boolean }): T[];
+  /** The first keys of `chords` that none of `applying`'s chords starts with: pressed in no state whose applying chords are `applying`. */
+  leftOut(chords: { keys: string[][] }[], applying: { keys: string[][] }[]): string[][];
   /** The chords package.json contributes, with the `when` clause of each. */
   contributedChords(): { command: string; keys: string[][]; when?: string }[];
   /** Presses the chords' distinct first `keys` in the state `context` — each through `press` —, each in the state reached for it alone
@@ -850,7 +858,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // main start a VS Code —: the helper called three times, and nowhere else a state reached for a key or undone. A loop written in
     // other words than these gets past, and the probe with the manifest's one first key cannot tell: only a run with two shows it.
     const text = readFileSync(script, 'utf8');
-    expect(text.match(/await reachAndPress\(app, context, firstKeys\((?:chords|outside)\),/g)).toHaveLength(3);
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\((?:chords|applying|outside)\),/g)).toHaveLength(3);
     expect(text.match(/context\.reach\(app\)/g)).toHaveLength(1);
     expect(text.match(/\.undo\(app\)/g)).toHaveLength(1);
   });
@@ -914,8 +922,34 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     ]);
     // All three passes hand the helper what judges a key, and nothing reads its map afterwards to check: read from the probe's text.
     const text = readFileSync(script, 'utf8');
-    expect(text.match(/await reachAndPress\(app, context, firstKeys\((?:chords|outside)\), \(key\) => app\.resolve\(key, \{ focus: context\.focus, at: context\.at \}\), \(label, first\) => \{/g)).toHaveLength(3);
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\((?:chords|applying|outside)\), \(key\) => app\.resolve\(key, \{ focus: context\.focus, at: context\.at \}\), \(label, first\) => \{/g)).toHaveLength(3);
     expect(text).not.toMatch(/const firsts = await reachAndPress/);
+  });
+
+  it('without the extension: each first key, in the states of CONTEXTS and in the places of VIEWS, is judged by what the log says of it — no command and no chord — and by seenIn, the state having been seen; read in the loop\'s slice of the probe\'s text (INFRA-123)', () => {
+    // Without the extension a first key passes a state when VS Code's log gives it no command and no chord (`free`) and the probe got
+    // to the state (`seenIn`). A judge weakened to the log's chord alone — `check(!first.chord, …)`, the state not asked — passed this
+    // file's readings and every real run that passes, as the loop of CONTEXTS with the extension did before INFRA-122 held it; the loop
+    // of VIEWS has been held since INFRA-68a's commit. Each reads `check(ok, …)` in its slice, `ok` from `startedIn`. This loop is read
+    // where it stands, in the instance without the extension: from its loop over CONTEXTS and VIEWS to the terminal after it.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/for \(const context of \[\.\.\.CONTEXTS, \.\.\.VIEWS\]\) \{/g)).toHaveLength(1);
+    const without = text.indexOf('app = await launch(executable, version, null,');
+    const states = text.indexOf('for (const context of [...CONTEXTS, ...VIEWS]) {');
+    const terminal = text.indexOf('await TERMINAL.reach(app);', states);
+    const withExtension = text.indexOf('app = await launch(executable, version, REPO,');
+    expect(without).toBeGreaterThan(-1);
+    expect(states).toBeGreaterThan(without);
+    expect(terminal).toBeGreaterThan(states);
+    expect(withExtension).toBeGreaterThan(terminal);
+    const pass = text.slice(states, terminal);
+    // The judge, whole: one check for each chord the key is the first key of, and no other check in the loop.
+    expect(pass.match(/check\(/g)).toHaveLength(1);
+    expect(pass).toContain('await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {');
+    expect(pass).toContain('for (const { command } of chords.filter(({ keys }) => keys[0].join(\'+\') === label)) {');
+    expect(pass).toContain('const { there, said } = seenIn(context, first);');
+    expect(pass).toContain('const free = first.command === null && !first.chord;');
+    expect(pass).toContain('check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${attemptsSaid(first)}${free ? \'\' : \': with the extension installed, that no longer works\'}`, [first]);');
   });
 
   it('statusBarSaid: a chord the status bar did not show is said as such, with what may have done it and neither as the cause — never "and the status bar says so" (INFRA-31)', () => {
@@ -1174,6 +1208,86 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(pass).toContain('await reachAndPress(app, context, firstKeys(outside), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {');
     expect(pass).toContain('const { ok, detail } = startedIn(context, first);');
     expect(pass).toContain('check(ok, `with the extension: ${first.label}, the first key of the chords that apply outside an editor, starts a chord with ${context.is}`, detail, [first]);');
+  });
+
+  it('applyingIn: in a state of CONTEXTS with the focus in no editor — the find widget open, a notebook in command mode — the chords that apply are those that ask for no editor\'s focus, as in VIEWS, and in every other state all of them; with the extension the first keys of those alone are pressed there, each first key left out said in a line (INFRA-122)', () => {
+    const chord = (command: string, when?: string, first = 'alt+cmd+j') => ({ command, when, keys: [first.split('+'), ['cmd', 'l']] });
+    const [suggest, find, snippet, python, notebook] = probe.CONTEXTS;
+    // The states with the focus in no editor are two, and the page says of each that no editor has it: the find input has the focus; the
+    // list of a notebook's cells has it and no editor of the notebook. [executed 2026-12-02, macOS, 1.148.0, a manifest with one more chord
+    // on alt+cmd+u, with the extension] There alt+cmd+u — `when: editorTextFocus` — was bound to nothing, where alt+cmd+j started a chord.
+    expect(probe.CONTEXTS.filter(({ noEditor }) => noEditor).map(({ is }) => is)).toEqual(['the find widget open', 'a notebook open in command mode, a cell focused and its editor not']);
+    expect(find.at).toContain('.find-widget');
+    if (!notebook.at) {
+      throw new Error('command mode is seen by the page: without that, the key is pressed anywhere');
+    }
+    expect(notebook.at).toMatch(/&& !\(.*\.notebookOverlay \.monaco-editor.*\)\)$/);
+    // Two first keys: alt+cmd+j, with a chord of each kind, and alt+cmd+u, with chords that ask for an editor's focus alone.
+    const chords = [chord('a', '!terminalFocus'), chord('b', 'editorTextFocus'), chord('c', 'editorTextFocus', 'alt+cmd+u'), chord('d', 'editorTextFocus', 'alt+cmd+u')];
+    // Where no editor has the focus, the chords that ask for none — as outside every editor (outsideEditors).
+    for (const context of [find, notebook]) {
+      expect(probe.applyingIn(chords, context)).toEqual([chords[0]]);
+      expect(probe.applyingIn(chords, context)).toEqual(probe.outsideEditors(chords));
+    }
+    // Where an editor has it — the suggest widget up, a snippet, a Python file —, all of them, as in a plain editor.
+    for (const context of [suggest, snippet, python]) {
+      expect(probe.applyingIn(chords, context)).toBe(chords);
+    }
+    expect(probe.applyingIn([], find)).toEqual([]);
+    // The same reading as outsideEditors, on the rows that tell readings apart: a chord with no clause applies everywhere; one kept from an
+    // editor's input alone (`!editorTextFocus`) applies where no editor has the focus; one naming the key in a compound clause does not.
+    const clauses = [chord('a', '!terminalFocus'), chord('b', 'editorTextFocus'), chord('d'), chord('f', '!editorTextFocus'), chord('g', 'editorTextFocus && !inputFocus')];
+    for (const context of [find, notebook]) {
+      expect(probe.applyingIn(clauses, context).map(({ command }) => command)).toEqual(['a', 'd', 'f']);
+      expect(probe.applyingIn(clauses, context)).toEqual(probe.outsideEditors(clauses));
+    }
+    expect(probe.applyingIn(clauses, python)).toEqual(clauses);
+    // The first keys left out of a state are those that no chord applying there starts with.
+    expect(probe.leftOut(chords, probe.applyingIn(chords, find))).toEqual([['alt', 'cmd', 'u']]);
+    expect(probe.leftOut(chords, probe.applyingIn(chords, notebook))).toEqual([['alt', 'cmd', 'u']]);
+    expect(probe.leftOut(chords, probe.applyingIn(chords, python))).toEqual([]);
+    expect(probe.leftOut([], [])).toEqual([]);
+    // A first key with a chord of each kind — alt+cmd+u, given one that holds `!terminalFocus` — is pressed where no editor has the
+    // focus: a chord on it applies there.
+    const mixed = [...chords, chord('e', '!terminalFocus', 'alt+cmd+u')];
+    expect(probe.firstKeys(probe.applyingIn(mixed, find))).toEqual([['alt', 'cmd', 'j'], ['alt', 'cmd', 'u']]);
+    expect(probe.leftOut(mixed, probe.applyingIn(mixed, find))).toEqual([]);
+    // The manifest's own chords, as the probe reads them: the six that hold `!terminalFocus` apply in every state — so the first key they
+    // share with the three that hold `editorTextFocus` is pressed in each, the find widget and the notebook among them.
+    const own = probe.contributedChords();
+    expect(own.filter(({ when }) => when === 'editorTextFocus').map(({ command }) => command)).toEqual(['leetcode.fetchProblem', 'leetcode.runExamples', 'leetcode.debugExamples']);
+    expect(probe.firstKeys(own)).toHaveLength(1);
+    expect(probe.applyingIn(own, find).map(({ command }) => command)).toEqual(probe.outsideEditors(own).map(({ command }) => command));
+    expect(probe.applyingIn(own, python)).toEqual(own);
+    for (const context of probe.CONTEXTS) {
+      expect(probe.firstKeys(probe.applyingIn(own, context))).toEqual(probe.firstKeys(own));
+      expect(probe.leftOut(own, probe.applyingIn(own, context))).toEqual([]);
+    }
+    // With the extension the first keys of the chords that apply in the state are pressed in each, each in the state reached for it alone
+    // and judged as soon as it was read (reachAndPress), by `startedIn`: the log and the status bar saw the chord and the page saw the
+    // state; and each first key left out of the state is said in a line of its own. Read from the probe's text — the loop of main starts
+    // a VS Code: in the instance with the extension, from the loop of CONTEXTS to the comment after it (the chords' loop beyond may name
+    // every first key, which is no finding here).
+    const text = readFileSync(script, 'utf8');
+    const withExtension = text.indexOf('app = await launch(executable, version, REPO,');
+    const states = text.indexOf('for (const context of CONTEXTS) {');
+    const after = text.indexOf('// The prefix typed and the snippet inserted', states);
+    const views = text.indexOf('for (const context of VIEWS) {');
+    expect(withExtension).toBeGreaterThan(-1);
+    expect(states).toBeGreaterThan(withExtension);
+    expect(after).toBeGreaterThan(states);
+    expect(views).toBeGreaterThan(after);
+    const pass = text.slice(states, after);
+    expect(pass).toContain('const applying = applyingIn(chords, context);');
+    expect(pass).toContain('for (const key of leftOut(chords, applying)) {');
+    expect(pass).toContain('console.log(`not pressed with the extension: ${key.join(\'+\')} with ${context.is} — every chord on it asks for an editor\'s focus, and no editor has it there (INFRA-122)`);');
+    expect(pass).toContain('await reachAndPress(app, context, firstKeys(applying), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {');
+    expect(pass).toContain('const { ok, detail } = startedIn(context, first);');
+    expect(pass).toContain('check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, `${detail}${attemptsSaid(first)}`, [first]);');
+    // Not every chord's first key: one that no chord applying in the state starts would be held to a chord VS Code starts by design nowhere.
+    expect(pass).not.toContain('firstKeys(chords)');
+    // Once in the probe: the states with the extension alone go through it.
+    expect(text.match(/const applying = applyingIn\(chords, context\);/g)).toHaveLength(1);
   });
 
   it('the Command Palette\'s input: a place of VIEWS, reached by F1 and seen by the page alone — on 1.74.0 Escape leaves the log no line there (INFRA-68b)', async () => {
