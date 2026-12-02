@@ -6198,6 +6198,54 @@ passes. The loop INFRA-68a added is held from its commit: its spec reads `check(
 extension, `seenIn` and the free key without it —, seen red on a judge with its `ok` replaced by `first.chord`. Not in `scripts/lanes.conf` until
 the integrator lists it.
 
+### [ ] INFRA-125 · A panel's list — the Problems view with a problem in it — is nowhere the first key is pressed in `S`
+**Why:** The Notes of INFRA-68 asked to think of it with that item, and INFRA-68b took the palette and the notebook: of a panel, INFRA-51 measured
+the Output panel's code editor alone. Measured once [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the extension, a throwaway in the
+probe]: a file `probe.js` holding `const x = ;` in the folder of the probe's files, opened by Quick Open, gave the Problems panel one problem
+(`Expression expected`, ts1109); "Problems: Focus on Problems View" then focused its list (`Showing 1 problems`), `down` focused the row, and
+alt+cmd+j was bound to nothing there; Escape ran `list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus &&
+!treestickyScrollFocused`, as in the Explorer.
+**Done when:** the list of the Problems view with a problem in it is a place of `VIEWS` — reached: a file with a problem opened, the view focused,
+its row —, pressed in both passes as the other places are, and left as it was, the file closed and probe.txt the active tab again; the state is
+seen as the others are; a spec holds the place without a VS Code. Seen on macOS; a human reads Linux in CI.
+**Notes:** launch writes the file where it writes those of CONTEXTS; that 1.74.0 reports a problem in an opened `.js` file with no configuration
+was not measured. "Problems: Focus on Problems View" is the command's title on both versions [INFRA-51's throwaway ran it there]. Not in
+`scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-126 · A notebook cell's editor focused — edit mode — is nowhere the first key is pressed in `S`
+**Why:** Found in INFRA-68b: the notebook of `CONTEXTS` is command mode, and edit mode, the state a notebook is typed in, is pressed in by no
+instance. Measured once [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the extension, a throwaway]: with the focus given to a cell's
+editor (`.notebookOverlay .cell-editor-container .monaco-editor .native-edit-context`), alt+cmd+j was bound to nothing, and Escape ran
+`notebook.cell.quitEdit, when: inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection && !editorHoverVisible
+&& !inlineChatFocused`. With the extension a chord started there too (INFRA-68b's real-run mutant): `waits for the rest of the chord, and the
+status bar says so`.
+**Done when:** a context of `CONTEXTS` reaches edit mode — by a key or a command of VS Code's own, not by giving an editor the focus from the
+page —, presses each first key in the cell's editor with the page saying an editor of a cell has the focus, and sees Escape run
+`notebook.cell.quitEdit` under `notebookEditorFocused`; the notebook is left as its state is today; with the extension each first key starts
+its chord there; a spec holds the context without a VS Code. Seen on macOS; a human reads Linux in CI.
+**Notes:** how edit mode is reached by VS Code's own keys was not looked for (Enter from command mode is a candidate); on 1.74.0 the element
+that takes a cell editor's focus is to be read. `reachNotebook` waits for the focus to be in the notebook and no more — the loose reading that
+`CONTEXTS`' notebook had —: where Quick Open lands in edit mode, `FOCUS_NOTEBOOK` still gives the list the focus and the notebook's checks
+pass, which says nothing of how the notebook opened; to be thought of here (the review of INFRA-68b). Not in `scripts/lanes.conf` until the
+integrator lists it.
+
+### [ ] INFRA-127 · A toast up while a list has the focus makes Escape run `notifications.hideToasts`: the Explorer's check since INFRA-51 and the notebook's since INFRA-68b go red for what is no keybinding `S`
+**Why:** The review of INFRA-68b. `list.clear` under `listFocus && listHasSelectionOrFocus && !inputFocus` is what Escape runs with the
+Explorer's tree or a notebook's list focused, and `notifications.hideToasts` runs instead while a toast is up [executed 2026-12-02, macOS,
+VS Code 1.148.0, without the extension: in the run of INFRA-68b's mutant, whose notebook state gave a cell's editor the focus, `— the probe did
+not get there: Escape runs notifications.hideToasts`; INFRA-51's mutant of the Explorer's focus says the same]; which toast was up, and which of
+the two wins when both `when` clauses hold, were not measured. With the extension the refresh command's error toast stays until an Escape
+pressed where no widget takes it hides it — in the Python file's state, before the notebook's, in today's order (read, not measured). So a
+toast that comes up while the probe runs turns a check red for what is not the key: it fails safe, never a wrong pass, and asks for another run.
+**Done when:** before the key of each list state — the Explorer's and the notebook's —, no toast is up: hidden by a command of VS Code's own
+("Notifications: Hide Notification Toasts", its title to read), or the state judged not got to when the page sees one; a spec holds the step.
+Seen on macOS; a human reads Linux in CI.
+**Notes:** `CLEAR_ALERTS` empties what VS Code announced to assistive technology, not toasts (`.notification-list-item`). Two commits of
+`autonomy` this lane lacks bear on it, read there, not run here: INFRA-140 runs "Notifications: Clear All Notifications" before the state
+with no editor (`clear` of `noEditorState`) — the same step before a list state is the candidate —, and INFRA-111 presses a key again, three
+attempts at most, in a state it did not get to, so a toast hidden by the first attempt's Escape may be survived by the second: to measure after
+the sync. Not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
@@ -6668,7 +6716,7 @@ extension. Not run on Linux or Windows: CI's next runs are the first to read the
 "measured by hand" — and four follow-ups: INFRA-123 filed; the comment INFRA-122's Notes name; the count of 107 for whoever reads CI's next run;
 and `scripts/lanes.conf`, where `INFRA-68` covers INFRA-68b and INFRA-122 waits for the integrator.
 
-### [ ] INFRA-68b · Without the extension, the first key is not pressed in a notebook's command mode nor in the Command Palette's input `M`
+### [x] INFRA-68b · Without the extension, the first key is not pressed in a notebook's command mode nor in the Command Palette's input `M`
 **Why:** The second half of the Done when of INFRA-68 (split on 2026-12-02; its Why is INFRA-68a's): two places where VS Code's default
 bindings are at their narrowest, which no instance has pressed a key in. Since INFRA-26 a notebook is a state of CONTEXTS with its list of
 cells focused; command mode — a cell focused, its editor not — is another, and the palette's input a third.
@@ -6677,6 +6725,60 @@ bound to nothing there, each state seen as the others are. Seen on macOS; a huma
 **Notes:** of a panel, INFRA-51 measured the Output panel's code editor alone: a panel's list — the Problems view with a problem in it — is
 not measured either, and is to be thought of with this item. `M` for the two states it needs that no instance has yet: a notebook open in its
 command mode, and the Command Palette left open on its input. Next for the lane after INFRA-68a.
+**Done:** this commit — **the notebook's state was command mode already** [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the
+extension, a throwaway in the probe]: opened by Quick Open, the notebook's list of cells had the focus — the element of the focus is the list,
+a row of it focused — and no editor of a cell: that is the state INFRA-26 presses the key in. INFRA-122 says the same from the other side: with
+that list focused, a chord under `editorTextFocus` alone starts none. What the check did not say: the page answered "the focus is in the
+notebook", which holds with a cell's editor focused too. So the notebook of `CONTEXTS` is "a notebook open in command mode, a cell focused and
+its editor not": its `at` reads that the list of cells has the focus, that a row of it is focused and that no `.monaco-editor` of the notebook
+has it, and Escape is read there since this commit (`leftThrough: listFocus`) — it ran `list.clear, when: listFocus &&
+listHasSelectionOrFocus && !inputFocus` (1.148.0 adds `&& !treestickyScrollFocused`), as it does in the Explorer —; the proof by
+`notebook.cell.joinBelow` stays. **The palette is the third place of `VIEWS`**, "the Command Palette open on its input": `reach` presses F1
+and waits, 5 s at most, for the quick input to be open — one that does not open is an error naming the wait, as a terminal's is —; the key is
+pressed in the palette's input (`FOCUS_PALETTE`, the element `PALETTE_INPUT` reads), in both passes: without the extension it must be bound to
+nothing there, with it the first key of the six chords that apply outside an editor must start a chord, and nothing more is pressed. The page
+alone sees the place — the palette is open and its input has the focus —: on 1.148.0 Escape ran `workbench.action.closeQuickOpen, when:
+inQuickOpen`, but on 1.74.0 it closed the palette and left the keybinding log no line, neither after "Received keydown" nor a soft dispatch,
+so the log is asked nothing. `src/test/unit/keybindingProbe.test.ts`: a spec for the place — F1 before the wait, the error, the page's yes and
+its three noes, `seenIn` and `startedIn` on it —; the notebook's spec reads its `at` on pages that stand for command mode, edit mode, no cell
+focused and another list, and `seenIn` with Escape's two clauses, with edit mode's command and with nothing logged; `CONTEXTS` and `VIEWS` are
+pinned in their titles and clauses. The script's header and comments, README's "Keyboard Shortcut", CLAUDE.md's row of the probe and the
+CHANGELOG say it (2026-12-02).
+**Measured [executed 2026-12-02, macOS arm64]:** 1.148.0: `all checks passed; 2 chord(s) not pressed to the end`, 117 PASS — 85 without the
+extension and 32 with, 10 more than INFRA-68a's 107 —; without it, for each of the nine chords, `alt+cmd+j is bound to nothing; Escape then left
+through "list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused"; the list of the notebook's cells
+has the focus, a cell is focused and no editor in the notebook has the focus`, and `alt+cmd+j is bound to nothing; the Command Palette is open
+and its input has the focus`; with it the chord starts in both places and the status bar says so. 1.74.0 (`--floor`): the same, `all checks
+passed` — in the second run; the first had `leftThrough: inQuickOpen` on the palette and was 10 red, 9 without the extension and 1 with —
+with it the Escape after the chord's was bound to nothing: the one that was to end the chord left no line —, which is why the page alone sees
+the place. On the final tree, run again on each: `all checks passed`, in 74 s on 1.148.0 and 78 s on 1.74.0.
+**Mutants:** in the unit spec (44 of 44 green between them), each red: the notebook's `at` without "no editor has the focus" — 1: edit mode
+passes it —; without "a cell is focused" — 1 —; without `leftThrough` — 2, `CONTEXTS`' list and the notebook's `seenIn`; the palette's `at`
+without "the palette is open" — 1: a closed palette passes it —, and with `.quick-input-widget` for `.quick-input-widget input` — 2: the focus
+elsewhere in the palette; `reach` without F1 — 1 —, without its error — 1 —; `leftThrough: inQuickOpen` back — 2. In a real run on 1.148.0, the
+notebook's `focus` made to give a cell's editor the focus, i.e. edit mode: **10 red** with the committed checks — 9 without the extension, `— the
+probe did not get there: Escape runs notifications.hideToasts` (a toast was up in that run; which was not looked for), and 1 with it, `— the
+probe did not get there: Escape runs notebook.cell.quitEdit; the Escape before, which was to end the chord, is bound to nothing` —; and
+**`all checks passed` under the checks as they were before this commit**: the same key in the same editor passed the nine and the one for the
+wrong reason, the defect of this half.
+**Not pressed in, filed:** edit mode, a cell's editor focused (INFRA-126), and the list of the Problems view with a problem in it (INFRA-125),
+which the Notes asked to think of with this item — measured by the same throwaway and left out of this commit for its size. Not run on Linux or
+Windows: CI's next runs are the first to press in the palette and to read the notebook's `at` there. **Not held:** that it is the palette and not
+another quick input that is open — F1 alone opens one there, and the page says a quick input is open with its input focused; the input's
+`aria-label` (`Type the name of a command to run.` on 1.148.0) would say it, and was not read on 1.74.0.
+**Review:** APPROVE, no must-fix, three should-fix taken — README's "each of these places and states" swept the palette into what was measured on
+Windows and on Linux; "by hand" read as measured without the probe; CLAUDE.md's list of what the specs hold named commands alone, not the
+palette's key and its wait —. Follow-ups: INFRA-127 filed — a toast up makes the Escape of a list state run `notifications.hideToasts`, the
+Explorer's since INFRA-51 and the notebook's since this commit —; the palette's `at` (Not held); `reachNotebook`'s loose wait, in INFRA-126's
+Notes. The reviewer ran the unit spec (44 of 44), `npm run check` (2571) and the probe on both versions (117 PASS each, `all checks passed`).
+**For the integrator:** `autonomy` moved during the session to `2bd58b9`, with five commits to this script and its spec that the lane lacks
+(INFRA-132, 140, 112, 113a and 111); this commit's hunks in both do not touch theirs, and INFRA-68a's are the ones that meet theirs. INFRA-111
+presses a key again in a state it did not get to, three attempts at most: with the palette that is a second F1 after the key's Escape closed
+it, as with the first; not run on a tree that has both. Ids 125, 126 and 127 are this branch's alone at the commit: 124 was taken by the tooling
+lane at 13:20 while this session ran.
+**A slip:** a second probe run was cut by a `| head -1` that shared a command with the control run above — the rule against it is written for
+extension test runs, and holds for the probe's —: of that run the profile stays in the temporary folder, `vsc-kb-vh41Mx`, to be removed by
+hand; whether its instance ended was not read (`ps` is not allowlisted).
 
 ### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
 **Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of

@@ -48,6 +48,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   with the Output panel focused in the instance with the extension as well, where each must start a chord and nothing more is
   pressed; until now those two places were measured without the extension alone. Measured on macOS with VS Code 1.148.0 and
   1.74.0. No change to the extension's behaviour (BACKLOG INFRA-68a).
+- The keybinding probe presses the first key with the Command Palette open on its input as well — without the extension it must be
+  bound to nothing there; with it, the chords that work outside an editor must start —, and it holds the notebook's state to what it
+  is, command mode: a cell focused, its editor not. Until now the page said only that the focus was in the notebook, which holds
+  with a cell's editor focused too. Measured on macOS with VS Code 1.148.0 and 1.74.0. No change to the extension's behaviour
+  (BACKLOG INFRA-68b).
 - The README's "Keyboard Shortcut" section said the Windows/Linux chords were not measured, and `Ctrl+D` and `Ctrl+Alt+J` with
   them. CI has measured them since: on Windows every check of the keybinding probe passed, and on Linux some. The section says
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit

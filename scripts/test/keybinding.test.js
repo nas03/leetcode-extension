@@ -38,10 +38,10 @@
 // Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
 //
 // Six chords hold `when: !terminalFocus` and apply with the focus outside every editor as well. So without the extension the first
-// key is pressed with the file tree of the Explorer and with the Output panel focused (VIEWS) and must be bound to nothing there; with
-// it, the first key of those chords must start a chord in each, and nothing more is pressed there (INFRA-68a). The instance opens a
-// folder, which gives the Explorer its tree. In a terminal no chord starts: there the first key is pressed once and what
-// VS Code did with it is reported, and with the extension it must start no chord.
+// key is pressed with the file tree of the Explorer and with the Output panel focused, and with the Command Palette open on its input
+// (VIEWS), and must be bound to nothing there; with it, the first key of those chords must start a chord in each, and nothing more is
+// pressed there (INFRA-68a, INFRA-68b). The instance opens a folder, which gives the Explorer its tree. In a terminal no chord starts:
+// there the first key is pressed once and what VS Code did with it is reported, and with the extension it must start no chord.
 //
 // A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
 // key runs the command, which may ask LeetCode, open a browser or write the clipboard, and the log would not say whether
@@ -315,7 +315,9 @@ const QUICK_INPUT_OPEN = `[...document.querySelectorAll('.quick-input-widget')].
 // The title of the row the Command Palette's Enter would run — its focused row —, and the text typed into the palette. Both as
 // VS Code 1.74.0 and 1.148.0 render them [executed 2026-11-30, macOS]; what the row says besides the title is its description.
 const PALETTE_ROW = `document.querySelector('.quick-input-widget .monaco-list-row.focused .label-name')?.textContent`;
-const PALETTE_INPUT = `document.querySelector('.quick-input-widget .quick-input-box input, .quick-input-widget input.quick-input')?.value`;
+// The palette's input, as both render it: its value is the text typed, and with the palette open it is where a key is pressed (VIEWS).
+const PALETTE_INPUT_ELEMENT = '.quick-input-widget .quick-input-box input, .quick-input-widget input.quick-input';
+const PALETTE_INPUT = `document.querySelector(${JSON.stringify(PALETTE_INPUT_ELEMENT)})?.value`;
 /** An expression of the page, true while the row the palette's Enter would run is titled `title`: the command the probe means, no other. */
 const paletteLists = (title) => `(${PALETTE_ROW}) === ${JSON.stringify(title)}`;
 // An editor is open in the editor area: the instance opens one file and nothing else. Read from the editor groups — not from
@@ -350,6 +352,8 @@ const FOCUS_IS_INSIDE = (selector) => `!!document.activeElement?.closest(${JSON.
 // VS Code 1.74.0 and 1.148.0]. That element is there once the terminal has opened, which takes a moment after its command.
 const FOCUS_EXPLORER = `[...document.querySelectorAll('.explorer-folders-view .monaco-list')][0]?.focus()`;
 const FOCUS_OUTPUT = `document.querySelector('.output-view .monaco-editor .native-edit-context, .output-view .monaco-editor textarea.inputarea')?.focus()`;
+// ...and the input of the Command Palette, which has the focus from the moment the palette opens [executed 2026-12-02, macOS, 1.148.0 and 1.74.0].
+const FOCUS_PALETTE = `document.querySelector(${JSON.stringify(PALETTE_INPUT_ELEMENT)})?.focus()`;
 const TERMINAL_KEYS = '.terminal-wrapper .xterm textarea.xterm-helper-textarea';
 const FOCUS_TERMINAL = `document.querySelector(${JSON.stringify(TERMINAL_KEYS)})?.focus()`;
 // True while VS Code shows a message that holds every text given: in a toast, or in what it announces to assistive technology,
@@ -522,6 +526,13 @@ async function reachNotebook(app, wait = 5000) {
  * which the palette lists first — since INFRA-4 the probe presses no Enter on a row that is not the command's. Since INFRA-28 the
  * prefix is typed as a word of its own, and the state is the widget listing SNIPPET with it focused (reachFocusedSuggestion).
  * Since INFRA-26 a notebook too, opened by Quick Open (reachNotebook): a state with a binding of its own next to the chords' first key.
+ * Its list of cells focused is the notebook's command mode (INFRA-68b) [executed 2026-12-02, macOS, 1.148.0, without the extension]: opened
+ * by Quick Open, the notebook's list had the focus with a cell focused and no editor of it; alt+cmd+j was bound to nothing, and Escape ran
+ * `list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused`. With the focus given to the editor of
+ * a cell — edit mode, a state no instance presses a key in —, the key was bound to nothing as well and Escape ran `notebook.cell.quitEdit,
+ * when: inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection && !editorHoverVisible &&
+ * !inlineChatFocused` (BACKLOG INFRA-126). So since INFRA-68b the page says command mode of the notebook — the list focused, a cell focused
+ * and no editor —, where it said the focus was in the notebook, which edit mode satisfies too; and Escape is read there.
  */
 const CONTEXTS = [
   {
@@ -563,7 +574,7 @@ const CONTEXTS = [
     atIs: 'probe.py is the active tab and its editor has the focus',
   },
   {
-    is: 'a notebook open with its list of cells focused',
+    is: 'a notebook open in command mode, a cell focused and its editor not',
     reach: reachNotebook,
     // Leaves the notebook as it was on disk — the key that proved the state joined its cells — and closes it: the active file is
     // probe.txt again, as the states before it and the chords after it need.
@@ -575,20 +586,25 @@ const CONTEXTS = [
     },
     focus: FOCUS_NOTEBOOK,
     proves: 'a notebook editor has the focus',
-    at: FOCUS_IS_INSIDE('.notebookOverlay'),
-    atIs: 'the focus is in the notebook',
+    // Command mode (INFRA-68b), by the page right after the key — the list of cells has the focus, a cell of it is focused and no editor in
+    // the notebook has it; with a cell's editor focused, edit mode, the focus is in the notebook too —, and by the log: Escape then runs
+    // list.clear, as VS Code binds it for a list that has the focus with a row of it focused and no input focused. That clause names no
+    // notebook: the proof above and the page say it is the notebook's list.
+    leftThrough: 'listFocus',
+    at: `(${FOCUS_IS_INSIDE('.notebookOverlay .monaco-list')}) && !!document.querySelector('.notebookOverlay .monaco-list-row.focused') && !(${FOCUS_IS_INSIDE('.notebookOverlay .monaco-editor')})`,
+    atIs: "the list of the notebook's cells has the focus, a cell is focused and no editor in the notebook has the focus",
   },
 ];
 
 /**
  * Places of the window with the focus outside every editor, in which six of the chords apply as well: they hold `when: !terminalFocus`,
- * so the first key is the extension's in the Explorer and in a panel too (the other three hold `editorTextFocus`).
+ * so the first key is the extension's in the Explorer, in a panel and in the Command Palette's input too (the other three hold `editorTextFocus`).
  * Without the extension each chord's first key is pressed in each, as in CONTEXTS, and must be bound to nothing there; with it, the first key
  * of the chords that apply there (outsideEditors) must start a chord in each, and no other key is pressed there (INFRA-68a). `reach` gives
- * the place the focus by a command of the Command Palette; `focus` keeps it there — not FOCUS_EDITOR, which would hand the key to a
- * code editor —; right after the key the page says it was pressed there (`at`). In the Explorer, Escape is read as well
- * (`leftThrough`): it runs the command that clears a focused list. The instance opens the folder of the probe's files for the
- * Explorer: with no folder it has no file tree, and the command focuses an empty view.
+ * the place the focus by a command of the Command Palette, or — the palette itself — by F1, a key of VS Code's own; `focus` keeps it there
+ * — not FOCUS_EDITOR, which would hand the key to a code editor —; right after the key the page says it was pressed there (`at`). In the
+ * Explorer, Escape is read as well (`leftThrough`): it runs the command that clears a focused list. The instance opens the folder of the
+ * probe's files for the Explorer: with no folder it has no file tree, and the command focuses an empty view.
  *
  * [executed 2026-12-01, macOS, VS Code 1.74.0 and 1.148.0, without the extension] alt+cmd+j: `No keybinding entries` in both.
  * After "File: Focus on Files Explorer" the tree's list has the focus, and Escape runs `list.clear, when: listFocus &&
@@ -599,6 +615,13 @@ const CONTEXTS = [
  * command: from no row focused it gave the first row the focus, and Escape ran `list.clear` again (INFRA-110). Where the command
  * had focused a row itself — the active file's, on the first reach — `down` leaves that row the focus, opens no file and changes
  * none [executed 2026-12-02, macOS, both versions: probe.txt active and no tab changed after each reach].
+ *
+ * [executed 2026-12-02, macOS, VS Code 1.74.0 and 1.148.0, with and without the extension] After F1 the palette is open, its input — an
+ * `input` in `.quick-input-widget` — has the focus, and alt+cmd+j is bound to nothing there without the extension; with it the key starts a
+ * chord. Escape is read from the palette by 1.148.0 alone: it ran `workbench.action.closeQuickOpen, when: inQuickOpen`. On 1.74.0 it left
+ * the log no line at all, neither after "Received keydown" nor a soft dispatch — with the extension, the Escape that was to end the chord
+ * left none either, and the one after it was bound to nothing —; the palette was closed then. So the page alone says the palette was open
+ * with its input focused, as it says of the Output panel and of a terminal (INFRA-68b).
  */
 const VIEWS = [
   {
@@ -618,6 +641,21 @@ const VIEWS = [
     focus: FOCUS_OUTPUT,
     at: FOCUS_IS_INSIDE('.output-view .monaco-editor'),
     atIs: 'the editor of the Output panel has the focus',
+  },
+  {
+    is: 'the Command Palette open on its input',
+    // The palette opens on a key of VS Code's own, its input focused; it takes a moment of its own too, `timeout` ms at most, and one that
+    // does not open is an error that says so — as a terminal's is (TERMINAL). Seen by the page alone: on 1.74.0 Escape closed the palette
+    // and left no line of the keybinding log (VIEWS).
+    reach: async (app, timeout = 5000) => {
+      await app.press(['f1']);
+      if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), timeout))) {
+        throw new Error(`the Command Palette did not open within ${timeout} ms after F1`);
+      }
+    },
+    focus: FOCUS_PALETTE,
+    at: `(${QUICK_INPUT_OPEN}) && (${FOCUS_IS_INSIDE('.quick-input-widget input')})`,
+    atIs: 'the Command Palette is open and its input has the focus',
   },
 ];
 

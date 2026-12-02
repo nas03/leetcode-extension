@@ -421,7 +421,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   });
 
   it('CONTEXTS: the first keys are pressed with the suggest widget and the find widget open, in snippet mode and in a Python file — and a state the probe did not get to is no pass', () => {
-    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open', 'a notebook open with its list of cells focused']);
+    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open', 'a notebook open in command mode, a cell focused and its editor not']);
     for (const context of probe.CONTEXTS) {
       expect(typeof context.reach).toBe('function');
       // The key is pressed where that state has the focus: an expression of the page.
@@ -433,7 +433,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     }
     // Each key is the state's own: a clause with only `editorFocus` in it proves no widget, and a context key of another
     // state would pass this one whenever both were open — or the other one alone.
-    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined, undefined]);
+    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined, 'listFocus']);
     const [suggest, find, snippet, python] = probe.CONTEXTS;
     if (!find.at || !python.at) {
       throw new Error('the find widget and the Python file are seen by the page too: without that, the key is pressed anywhere');
@@ -553,12 +553,28 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(tried).toBeGreaterThan(2);
   });
 
-  it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells, and left as it was (INFRA-26)', async () => {
+  it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells — command mode, said by the page and by Escape —, and left as it was (INFRA-26, INFRA-68b)', async () => {
     const notebook = probe.CONTEXTS[4];
-    expect(notebook.is).toBe('a notebook open with its list of cells focused');
+    expect(notebook.is).toBe('a notebook open in command mode, a cell focused and its editor not');
     expect(notebook.proves).toBe('a notebook editor has the focus');
     expect(notebook.focus).toBe("document.querySelector('.notebookOverlay .monaco-list')?.focus()");
-    expect(notebook.at).toContain('.notebookOverlay');
+    if (!notebook.at) {
+      throw new Error('command mode is seen by the page: without that, the key is pressed anywhere');
+    }
+    // The page as the state was found [executed 2026-12-02, macOS, 1.148.0]: which elements the focus lies in, and whether a cell is focused.
+    // Until INFRA-68b the page said the focus was in the notebook, which holds in edit mode too — a cell's editor focused.
+    const pageOf = (focusIn: string[], cellFocused: boolean) => ({
+      activeElement: { closest: (selector: string) => (focusIn.includes(selector) ? {} : null) },
+      querySelector: (selector: string) => (selector === '.notebookOverlay .monaco-list-row.focused' && cellFocused ? {} : null),
+    });
+    const at = (focusIn: string[], cellFocused: boolean) => new Function('document', `return (${notebook.at});`)(pageOf(focusIn, cellFocused));
+    // Command mode: the list of cells has the focus, a cell is focused and no editor has it.
+    expect(at(['.notebookOverlay .monaco-list'], true)).toBe(true);
+    // Edit mode: a cell's editor has the focus — inside the list, and in the notebook.
+    expect(at(['.notebookOverlay .monaco-list', '.notebookOverlay .monaco-editor'], true)).toBe(false);
+    // No cell focused; the focus in another list.
+    expect(at(['.notebookOverlay .monaco-list'], false)).toBe(false);
+    expect(at(['.explorer-folders-view .monaco-list'], true)).toBe(false);
     // [executed 2026-12-01, macOS, 1.148.0 and 1.74.0] ctrl+alt+j with the list of cells focused; Win+Alt+J elsewhere, read from the defaults.
     expect(probe.notebookKey('darwin')).toEqual(['ctrl', 'alt', 'j']);
     expect(probe.notebookKey('linux')).toEqual(['alt', 'cmd', 'j']);
@@ -596,11 +612,21 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(await notebook.reach(app({ open: false }), 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
     // A text editor of the notebook's JSON: the key is VS Code's join of lines, or nothing — no proof.
     expect(await notebook.reach(app({}, { command: null, when: null }))).toEqual({ proof: null, tried: ['nothing'] });
-    // The state is there only with the proof and the focus in the notebook.
-    const proven = { leftBy: { command: 'list.clear', when: 'listFocus' }, at: true, reached: { proof: 'p', tried: [] } };
-    expect(probe.seenIn(notebook, proven)).toEqual({ there: true, said: '; a notebook editor has the focus (p); the focus is in the notebook' });
+    // The state is there only with the proof, Escape clearing the list — both versions' clauses —, and the page saying command mode.
+    const cleared = 'listFocus && listHasSelectionOrFocus && !inputFocus';
+    const proven = { leftBy: { command: 'list.clear', when: cleared }, at: true, reached: { proof: 'p', tried: [] } };
+    expect(probe.seenIn(notebook, proven)).toEqual({
+      there: true,
+      said: `; a notebook editor has the focus (p); Escape then left through "list.clear, when: ${cleared}"; the list of the notebook's cells has the focus, a cell is focused and no editor in the notebook has the focus`,
+    });
+    expect(probe.seenIn(notebook, { ...proven, leftBy: { command: 'list.clear', when: `${cleared} && !treestickyScrollFocused` } }).there).toBe(true);
     expect(probe.seenIn(notebook, { ...proven, at: false }).there).toBe(false);
     expect(probe.seenIn(notebook, { ...proven, reached: { proof: null, tried: ['nothing'] } }).there).toBe(false);
+    // [executed 2026-12-02, macOS, 1.148.0] Escape with a cell's editor focused ran edit mode's command: not command mode. Nor is Escape
+    // bound to nothing, nor logged.
+    expect(probe.seenIn(notebook, { ...proven, leftBy: { command: 'notebook.cell.quitEdit', when: 'inputFocus && notebookEditorFocused' } }).there).toBe(false);
+    expect(probe.seenIn(notebook, { ...proven, leftBy: { command: null, when: null } }).there).toBe(false);
+    expect(probe.seenIn(notebook, { ...proven, leftBy: null }).there).toBe(false);
     // Left as it was — the key joined its cells —: reverted and closed in one command, which the palette lists first for its title.
     const titles: string[] = [];
     const window = (active: string) => ({ runCommand: async (title: string) => { titles.push(title); }, inPage: async (expression: string) => expression.includes(JSON.stringify(active)) });
@@ -878,16 +904,17 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.outcome({ chord: false, command: null })).toBe('is bound to nothing');
   });
 
-  it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
-    expect(probe.VIEWS.map(({ is }) => is)).toEqual(['the file tree of the Explorer focused', 'the Output panel focused']);
+  it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, with the Command Palette open on its input, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
+    expect(probe.VIEWS.map(({ is }) => is)).toEqual(['the file tree of the Explorer focused', 'the Output panel focused', 'the Command Palette open on its input']);
     expect(probe.TERMINAL.is).toBe('a terminal focused');
-    const [explorer, output] = probe.VIEWS;
-    if (!explorer.at || !output.at || !probe.TERMINAL.at) {
+    const [explorer, output, palette] = probe.VIEWS;
+    if (!explorer.at || !output.at || !palette.at || !probe.TERMINAL.at) {
       throw new Error('each place is seen by the page: without that, the key is pressed anywhere');
     }
     for (const [place, element, seen] of [
       [explorer, '.explorer-folders-view .monaco-list', '.explorer-folders-view'],
       [output, '.output-view .monaco-editor', '.output-view .monaco-editor'],
+      [palette, '.quick-input-widget .quick-input-box input', '.quick-input-widget input'],
       [probe.TERMINAL, '.terminal-wrapper .xterm textarea.xterm-helper-textarea', '.terminal-wrapper .xterm'],
     ] as const) {
       // The key is pressed where that place keeps it — by an expression of the place's own: FOCUS_EDITOR would hand the key to a
@@ -950,9 +977,10 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // Escape ran another command: no list was focused. A list was, but the page says the focus is not in the Explorer: no pass.
     expect(probe.seenIn(explorer, left('notifications.hideToasts', 'notificationToastsVisible')).there).toBe(false);
     expect(probe.seenIn(explorer, left('list.clear', 'listFocus && listHasSelectionOrFocus && !inputFocus', false)).there).toBe(false);
-    // Escape is read from neither the Output panel nor a terminal — from a terminal it leaves no line the probe reads —: the page
-    // alone says the focus was there, and says no: no pass.
+    // Escape is read from neither the Output panel, nor the palette, nor a terminal — from a terminal and, on 1.74.0, from the palette it
+    // leaves no line the probe reads —: the page alone says the focus was there, and says no: no pass.
     expect(output.leftThrough).toBeUndefined();
+    expect(palette.leftThrough).toBeUndefined();
     expect(probe.TERMINAL.leftThrough).toBeUndefined();
     expect(probe.seenIn(output, { leftBy: null, at: true })).toEqual({ there: true, said: '; the editor of the Output panel has the focus' });
     expect(probe.seenIn(output, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
@@ -997,6 +1025,51 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(pass).toContain('await reachAndPress(app, context, firstKeys(outside), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {');
     expect(pass).toContain('const { ok, detail } = startedIn(context, first);');
     expect(pass).toContain('check(ok, `with the extension: ${first.label}, the first key of the chords that apply outside an editor, starts a chord with ${context.is}`, detail, [first]);');
+  });
+
+  it('the Command Palette\'s input: a place of VIEWS, reached by F1 and seen by the page alone — on 1.74.0 Escape leaves the log no line there (INFRA-68b)', async () => {
+    const palette = probe.VIEWS[2];
+    // The key's Escape closes the palette: nothing is left to undo after a key.
+    expect(palette.undo).toBeUndefined();
+    // [executed 2026-12-02, macOS, 1.148.0 and 1.74.0] F1 opens the palette with its input — an `input` in `.quick-input-widget` — focused,
+    // and the key is pressed there, not in a code editor (FOCUS_EDITOR).
+    expect(palette.focus).toContain('.quick-input-widget');
+    expect(palette.focus).toContain('focus()');
+    // Reached by a key of VS Code's own, then a wait for the quick input to be open: a palette that does not open is an error that says
+    // how long was waited, as a terminal's is — not a check failed for a place "not got to".
+    const opened = { press: vi.fn(async () => {}), inPage: vi.fn(async () => true) };
+    await palette.reach(opened);
+    expect(opened.press.mock.calls).toEqual([[['f1']]]);
+    expect(opened.press.mock.invocationCallOrder[0]).toBeLessThan(opened.inPage.mock.invocationCallOrder[0]);
+    const shut = { press: vi.fn(async () => {}), inPage: vi.fn(async () => false) };
+    await expect(palette.reach(shut, 300)).rejects.toThrow('the Command Palette did not open within 300 ms after F1');
+    expect(shut.inPage.mock.calls.length).toBeGreaterThan(1);
+    // Seen by the page alone: on 1.148.0 Escape ran workbench.action.closeQuickOpen under inQuickOpen; on 1.74.0 it closed the palette and
+    // left the keybinding log no line [executed 2026-12-02, macOS, both versions, with and without the extension] — so the log is not asked.
+    expect(palette.leftThrough).toBeUndefined();
+    if (!palette.at) {
+      throw new Error('the palette is seen by the page: without that, the key is pressed anywhere');
+    }
+    // The page as both versions show the palette: a quick input widget with a height while it is open, and which elements the focus lies in.
+    const pageOf = (open: boolean, focusIn: string[]) => ({
+      querySelectorAll: (selector: string) => (selector === '.quick-input-widget' ? [{ getBoundingClientRect: () => ({ height: open ? 100 : 0 }) }] : []),
+      activeElement: { closest: (selector: string) => (focusIn.includes(selector) ? {} : null) },
+    });
+    const at = (open: boolean, focusIn: string[]) => new Function('document', `return (${palette.at});`)(pageOf(open, focusIn));
+    expect(at(true, ['.quick-input-widget input'])).toBe(true);
+    // Closed already; or open with the focus elsewhere in it — its list, not its input: no pass.
+    expect(at(false, ['.quick-input-widget input'])).toBe(false);
+    expect(at(true, ['.quick-input-widget'])).toBe(false);
+    expect(at(true, ['.monaco-editor'])).toBe(false);
+    // Without the extension: the log says nothing of the place, so the page alone passes the key — and alone refuses it.
+    expect(probe.seenIn(palette, { leftBy: null, at: true })).toEqual({ there: true, said: '; the Command Palette is open and its input has the focus' });
+    expect(probe.seenIn(palette, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+    // With the extension: the log and the status bar saw the chord, and the page the palette — the Escape after the one that ends the chord
+    // logged nothing on 1.74.0.
+    const started = { label: 'alt+cmd+j', chord: true, command: null, chordMessage: true, leftBy: null, chordEnd: null };
+    expect(probe.startedIn(palette, { ...started, at: true })).toEqual({ ok: true, detail: 'alt+cmd+j waits for the rest of the chord, and the status bar says so; the Command Palette is open and its input has the focus' });
+    expect(probe.startedIn(palette, { ...started, at: false }).ok).toBe(false);
+    expect(probe.startedIn(palette, { ...started, chordMessage: false, at: true }).ok).toBe(false);
   });
 
   it('pressedKeys: presses a chord to the end for a command the probe can see, and no further than its first key for any other', () => {
