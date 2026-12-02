@@ -26,6 +26,21 @@ async function withTempDir(body: (dir: string) => void | Promise<void>): Promise
 // An archive as @vscode/test-electron stages one in the temporary folder while it downloads: by this name.
 const archive = (dir: string, name = 'vscode-test-1.zip') => join(dir, name);
 
+// @vscode/test-electron's module of the download: where alone it is written what the library stages while it downloads (INFRA-38).
+const librarySource = () => readFileSync(resolve(root, 'node_modules', '@vscode', 'test-electron', 'out', 'download.js'), 'utf8');
+
+/** The name the library gives the archive it stages, as its own module spells it, with its milliseconds fixed. */
+function stagedArchiveName(): string {
+  const template = /`(vscode-test-\$\{Date\.now\(\)\}\.zip)`/.exec(librarySource())?.[1]; // inside the library's backticks
+  expect(template, 'the name @vscode/test-electron gives the archive it stages, as its out/download.js spells it').toBeDefined();
+  return template?.replace('${Date.now()}', '1') ?? '';
+}
+
+/** The message `downloadVSCode` fails with when `download` has not finished 100 ms after it began. */
+function failureMessage(download: () => Promise<string>, tmp: string): Promise<string> {
+  return downloadVSCode(download, { tmp, deadline: 100 }).then(() => '', (error: Error) => error.message);
+}
+
 describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownload.ts)', () => {
   // Each download stands in for @vscode/test-electron's and does to the folder what that does. The deadline is the spec's:
   // the launcher's is ten minutes.
@@ -75,6 +90,51 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
       await expect(run).rejects.toThrow('Failed to download and unzip VS Code 1.148.0');
       expect(readdirSync(tmp)).toEqual([]);
     }));
+
+  // INFRA-38. What becomes of the archive is @vscode/test-electron's doing, and the message says it for each of its ways, as the
+  // last spec here reads them in the library's own out/download.js: a zip off Windows is staged in the temporary folder, and is
+  // removed; a .tar.gz — streamed into tar as it comes — and a zip on Windows — read into memory — are never staged, and there is
+  // nothing to remove. Each download here does to the folder what the library does. The message's two sentences are pinned as
+  // written, platforms named: a message reworded turns its spec red, and the sentence here is changed with it.
+  it('says that the archive is removed where the library stages one — a zip off Windows, under the name the library gives it — and removes it', async () =>
+    withTempDir(async (tmp) => {
+      // Read before the download begins: a library that stages under another name fails here, by its own message.
+      const staged = join(tmp, stagedArchiveName());
+      const message = await failureMessage(async () => {
+        writeFileSync(staged, 'half the archive');
+        return new Promise<never>(() => {});
+      }, tmp);
+      expect(message).toContain('Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed;');
+      expect(readdirSync(tmp)).toEqual([]);
+    }));
+
+  it('says that none is staged where the library streams a .tar.gz into tar, or reads a zip into memory', async () =>
+    withTempDir(async (tmp) => {
+      // As the library streams a .tar.gz, this writes nothing to the temporary folder: tar fills a folder of the cache.
+      const message = await failureMessage(async () => new Promise<never>(() => {}), tmp);
+      expect(message).toContain('where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none.');
+      expect(readdirSync(tmp)).toEqual([]); // the stand-in staged nothing, as the library stages nothing
+    }));
+
+  // INFRA-38. Read in @vscode/test-electron itself: the transpiled text of 3.1.0's out/download.js, the only place where it is written
+  // what the library stages. Red after a bump of the library means read its unzipVSCode again — a library that stages elsewhere, or
+  // under another name, changes the message of both modules and what their patterns look for (`stagedArchive`, `STAGED_ARCHIVE`).
+  it('reads in the library where an archive is staged: a zip off Windows, under the name that is removed; a .tar.gz is piped into tar', () => {
+    const library = librarySource();
+    // Two ways with an archive, told by its name: a zip, and everything else — the .tar.gz of a Linux build.
+    expect(library).toMatch(/const isZip = fileName\?\.endsWith\('zip'\) \?\? url\.endsWith\('\.zip'\);/);
+    expect(library).toMatch(/format: isZip \? 'zip' : 'tgz'/);
+    // The staged file is in the temporary folder, by the name `stagedArchiveName` reads.
+    expect(library).toMatch(/path\.join\(\(0, os_1\.tmpdir\)\(\), `vscode-test-\$\{Date\.now\(\)\}\.zip`\)/);
+    // It is written once, in the else of the library's own test for Windows — its comment above names the way —: in the zip way,
+    // and off Windows. The tar.gz way stages none.
+    expect(library.match(/createWriteStream\(stagingFile\)/g)).toHaveLength(1);
+    expect(library).toMatch(/else \{\s*\/\/ darwin or \*nix sync\s*await pipelineAsync\(stream, fs\.createWriteStream\(stagingFile\)\);/);
+    // On Windows the zip is read into memory.
+    expect(library).toMatch(/if \(process\.platform === 'win32'\) \{\s*const \[buffer, JSZip\] = await Promise\.all\(\[\(0, util_2\.streamToBuffer\)\(stream\), import\('jszip'\)\]\);/);
+    // The tar.gz way hands the stream to tar as it comes.
+    expect(library).toMatch(/spawnDecompressorChild\('tar', \['-xzf', '-', [^\n]*\], stream\);/);
+  });
 
   // Permissions hold nobody back as root, and on Windows they do not stop a file from being removed.
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names an archive it cannot remove, and fails with the download all the same', async () =>

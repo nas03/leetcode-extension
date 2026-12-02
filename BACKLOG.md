@@ -7089,7 +7089,7 @@ and the real `searchProblemList` — types each of "4. Keys", "7. Keys", "41. Ke
 not for the first two, for the others; seen red on a typed text changed in its table; `src/test/suite/index.ts` lists it; it passes on the newest
 VS Code and on the floor (`npm run test:ext:floor`). The unit spec's pinned pair then names it as where an input is measured before it is written.
 
-### [ ] INFRA-38 · On Linux the download stages no archive, and the deadline's message says it removed one `S`
+### [x] INFRA-38a · On Linux the download stages no archive, and the deadline's message says it removed one `S`
 **Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
 is written to `vscode-test-<ms>.zip` under the temporary folder and unzipped from there; any other — the archive of a Linux desktop
 build — is streamed into `tar` as it comes, and nothing is staged. The deadline's message in `src/test/vscodeDownload.ts`,
@@ -7098,17 +7098,243 @@ CLAUDE.md and README's "Automated Tests and CI" all say that the archive it stag
 `downloadVSCode` finds nothing, and the sentence names nothing. INFRA-9b's Notes say so for whoever reads the first run on Linux.
 **Done when:** the two messages and the documents say what is true where — an archive staged, and removed, where the library stages
 one (a zip); none where it streams —, and a spec states both: a staged zip is removed and a `.tar.gz` stages none, each seen red on its
-wording changed. Whether that is worth the words is a human's call too: closing this item with that sentence is an answer.
+wording changed. Whether that is worth the words is a human's call too: closing this item with that sentence is an answer. For 38a, all of
+that but the probe's row of CLAUDE.md, which is 38b's.
 **Note (read for INFRA-61, 2026-12-01):** on Windows the library stages none either: a zip is buffered whole and extracted in memory (`unzipVSCode` of `out/download.js`:
 `streamToBuffer`, JSZip). So the probe's message is wrong there in the same way, and its removal finds nothing there too.
+**Done:** this commit — split in two: 38a is everything but one row of CLAUDE.md, which is 38b, under this record. The two messages — the
+launcher's (`src/test/vscodeDownload.ts`) and the probe's (`scripts/test/keybinding.test.js`) — say what is true where: "Where the library
+stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip
+into memory, on Windows, it staged none." The rest of each message is as it was; the comments of each module say the same. The documents:
+the row of `npm run test:ext` and that of `src/test/vscodeDownload.ts` in CLAUDE.md's Layout, README's "Automated Tests and CI", and
+CHANGELOG — the two bullets of INFRA-18a and INFRA-18b corrected in place under `[Unreleased]`, and one beside them. The removal is not
+changed: where the library stages none it finds nothing, as it did; the words say so now.
+**The library [read 2026-12-02, `@vscode/test-electron` 3.1.0, its `out/download.js`; run on macOS alone — what Linux and Windows stage is
+read, as INFRA-9b's Notes and INFRA-61's note above were]:** it asks the update server for a platform's build and tells a zip from all else
+by the archive's name (`const isZip = fileName?.endsWith('zip') ?? url.endsWith('.zip')`, then `format: isZip ? 'zip' : 'tgz'`); its staging
+file is `vscode-test-${Date.now()}.zip` in `os.tmpdir()`; that file is written in the zip way alone, in the `else` of the library's own
+`process.platform === 'win32'` test — the comment above that `else` names it the darwin way; on Windows the stream is read into a buffer and
+unzipped by JSZip —; the other way hands the stream to `tar -xzf -` as it comes. Which archive a platform gets is the server's, not the
+library's: a zip on macOS — INFRA-18b saw one staged —; a `.tar.gz` for a Linux desktop build is this item's Why's and INFRA-9b's Notes'
+reading, seen in no log here.
+**Specs, five:** in `src/test/unit/vscodeDownload.test.ts` — that the message says the archive is removed where the library stages one, and
+that it is: a file is staged under the name the library itself spells, read from its module, and is gone afterwards; that the message says
+none is staged where the library streams, or reads a zip into memory, on a download that stages nothing; and a reading of the library's
+module, which holds the paragraph above to its code. In `src/test/unit/keybindingProbe.test.ts` the first two, for the probe's message.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2, `npm test -- <the two files>`: 44 specs, every run below this session's] Red first, on
+the messages as they were: `4 failed | 40 passed`, the four of the wording, each by its sentence. One mutant at a time after that, each
+undone by an inverse edit and followed by an empty unstaged `git diff --stat`. The launcher's message with "it is left" for "it is removed"
+— `1 failed | 43 passed`, its spec alone; with "it is removed too" for "it staged none" — the same, its other spec; those two in the probe's
+message — the same two, in the probe's file. [after the review, the two sentences pinned as written] the Windows clause, ", or reads a zip
+into memory, on Windows", dropped from each message — `1 failed | 43 passed` each, that message's spec of the streamed archive. The
+library, edited by hand under `node_modules` — its sha256 before the first of those and after the last is `8239aa36…75976`, printed by a
+throwaway spec, since removed —: the staging name's `vscode-test-` made `vscode-staged-` — `3 failed | 41 passed`: the reading, and the two
+that stage under the library's name, each by "the name @vscode/test-electron gives the archive it stages, as its out/download.js spells it:
+expected undefined to be defined"; a write of the staging file put into the tar way — `1 failed`, "expected [ …(2) ] to have a length of 1
+but got 2"; the Windows way's `streamToBuffer` renamed, the `else`'s comment dropped, the tar way's call without the stream, `'tgz'` made
+`'tar.gz'`, and — after the review — the name's `'zip'` made `'zipx'` — `1 failed` each: the reading's seven expectations, one by each.
+The launcher's `stagedArchive` upper-cased — `4 failed | 40 passed`: the new spec by the folder, "expected [ 'vscode-test-1.zip' ] to
+deeply equal []", and the three of INFRA-18b.
+**Decision (the loop's, 2026-12-02; for a human to ratify):** (1) that a `.tar.gz` stages none is the library's doing, and a download of
+the spec's own only stands in for it; so the spec states it twice — by that stand-in with the message's sentence, and by reading the
+library's own module. A library that stages elsewhere, or under another name, turns the reading red: read it again, and change the message
+of both modules and what their patterns look for (`stagedArchive`, `STAGED_ARCHIVE`) with what it stages. The reading is of transpiled
+code: a Dependabot bump may turn it red for a recompile's sake alone — refused there, never left silently stale. As `.github/dependabot.yml`
+says that a dependency the gate refuses to move is to be ignored, whether this library is one is INFRA-116's, under 38b. That the `else` is
+the Windows test's is read from the library's comment above it, not from its braces. (2) Each message's two sentences are pinned as
+written, platforms named, as "seen red on its wording changed" asks: a message reworded turns its spec red, and the sentence here is
+changed with it. (3) The probe's row of CLAUDE.md is 38b. For the integrator: the hunks `12e704b` has in `scripts/test/keybinding.test.js`
+(the committed tree's lines 2, 20, 395 to 699, 788 and on) and in `src/test/unit/keybindingProbe.test.ts` (15, 43, 78 to 128, 384 to
+496, 687, 925, 1047) meet none of this change's (157, 723, 741; 104, 952, 995), and those of the four lanes that committed while this
+was built lie away from its in BACKLOG.md, CHANGELOG.md and CLAUDE.md: line 27 of CLAUDE.md is the one place two sides change.
+**Not run:** the probe itself — a comment, a JSDoc and one string of a message that no run reaches; its unit spec loads the script and runs
+that function —; the floor — no file of the suite, no source. Nothing ran on Linux or on Windows. The gate on the final tree:
+`npm run check` 2108 tests (the baseline: 2103); `npm run test:ext` 273 passing, 4 pending, exit 0, and 1 passing in the run with a folder;
+`npx vsce ls`: the six files.
+**Review (loop-reviewer): APPROVE; no must-fix; its eight should-fix, all taken:** Decision (2) said a reworded message turns its spec red,
+and only two phrases did — the two sentences are pinned as written now, platforms named, and the Windows clause dropped from each message
+was seen red, once per message; "by the archive's name" cited the line that only picks the format — the line that reads the name is cited
+and read now, red by its own mutant; the spec said nowhere what a red after a bump means — its comment does, both messages and both patterns
+named; 38b's "when to take it" read as a statement of the present — it is a test now, and says not to claim the item before it is met; the
+two titles ended "and removes nothing there", which a folder nothing was written to cannot show — the clause is gone; 38a was `[x]` under a
+Done when that names 38b's row — its Done when says what is 38a's; CHANGELOG's "which on Linux and on Windows there is none of" was not
+parseable — reworded. Its follow-ups: the library under Dependabot, filed as INFRA-116, which needs a human; that the `else` is the Windows
+test's is read from a comment and not from braces (in Decision (1); a reading that spans the braces is left for when a bump makes it
+matter); that the failure of `stagedArchiveName` names not the patterns (the spec's comment and Decision (1) do); the size (the line
+below); nothing ran on Linux or on Windows (above).
+Size: 238 raw lines — BACKLOG.md 91 (88 added, 3 removed), CHANGELOG.md 24, CLAUDE.md 5, README.md 4, `scripts/test/keybinding.test.js`
+9, `src/test/unit/keybindingProbe.test.ts` 36, `src/test/unit/vscodeDownload.test.ts` 60, `src/test/vscodeDownload.ts` 9 — an `M` by rule
+8's count, filed as an `S`.
 
-### [ ] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
+### [x] INFRA-38b · The probe's row of CLAUDE.md still says the archive it staged is removed: its line was another's on `autonomy` when INFRA-38a was built `S`
+**Why:** The rest of INFRA-38 is 38a. Its Done when names the probe's row of CLAUDE.md too, and that row (`node scripts/test/keybinding.test.js`,
+in Commands) still ends its clause of the deadline with "the archive it staged is removed". On 2026-12-02 the line was `12e704b`'s on `autonomy`
+(INFRA-23, 26, 28, 29 and 30, merged while 38a was built), and a lane that changes a line `autonomy` changed conflicts at the integration, where
+`scripts/lanes.sh` stops — the lanes after it are not integrated.
+**Done when:** the row says where the archive is staged and removed, as the row of `npm run test:ext` does since 38a, and nothing else in it
+changes. When to take it: on 2026-12-02 `git log --oneline HEAD..autonomy` lists `12e704b` for this lane — take the item once it no longer does.
+Until then do not claim it — the checkbox stays `[ ]`, for a `[~]` left behind is taken first by every iteration after —: pass to the item
+after this one and say so in the commit body, since a change made now is the same conflict.
+**Done (this commit, 2026-12-02):** taken on the lane's sync, as its test asks: on `d549102` (the lane's merge of `autonomy` at `712a901`)
+`git log --oneline HEAD..autonomy` prints nothing, and `12e704b` is in `autonomy-tooling`'s history (`git branch --contains 12e704b`: every
+branch). The probe's row of CLAUDE.md (`node scripts/test/keybinding.test.js`, in Commands) says of the deadline's clause what the row of
+`npm run test:ext` has said since 38a — where an archive is staged and removed, and where none is staged —: "where `@vscode/test-electron`
+stages an archive — a zip, on macOS — it is removed, and where it stages none, on Linux and on Windows, the message says so: INFRA-38".
+Nothing else in the row changed [executed: `git diff --word-diff=porcelain HEAD -- CLAUDE.md`, one line, the row's, and the clause's words
+alone]. Line 27 was nobody's pending change, at the edit and at the commit: every lane was at `712a901` when it was edited, and the two that
+committed in the session — infra (`4d037dc`), features (`d6dae42`) — change no line of CLAUDE.md, nor does `autonomy`, which moved on to
+`0cbbef3` (six commits; `scripts/lanes.conf`: INFRA-130 added to the infra lane's line, P2-194 and P2-298 to the parked lists). In BACKLOG.md
+the hunks of the three lie away from this change's — in each branch's own line numbers: infra at 5768 to 5776, 6133 and 6146 to 6171; features
+at 8108 to 8118, 8731 and 8736 to 8741; `autonomy` at 3813, 4647, 4660, 7956 to 7975, 7983 and 8317. The lane is behind `autonomy`; the sync
+is the integrator's.
+**Decisions (the loop's; for a human to ratify):** (1) The clause names the platforms and not how each stages none — into `tar`, into
+memory —, which the row of `npm run test:ext` says, five rows above: both download through the same library, and 38a's message and its specs
+say it. (2) It names the library, and takes the message's own words, "a zip, on macOS", not that row's "a zip off Windows, on macOS", which
+the review read as "a zip from Windows": that phrase stands in ten lines more (CLAUDE.md's row of `npm run test:ext`, the two modules and
+their two specs; counted with `git grep -c -F`) and is not this change's — a human's ear may want it changed; say so under this record.
+**That the row is true:** read against the two specs that pin the probe's message (`src/test/unit/keybindingProbe.test.ts`): "Where the library
+stages the archive in the temporary folder — a zip, on macOS — it is removed;" and "where it streams a .tar.gz into tar, on Linux, or reads a
+zip into memory, on Windows, it staged none." The library's ways are 38a's reading of its `out/download.js`, held by
+`src/test/unit/vscodeDownload.test.ts`; not read again here. Nothing holds this row, or that of `npm run test:ext`, to the message — one
+rewritten leaves both stale —, as INFRA-15 says of the Layout: filed as INFRA-120, under this record.
+**Held by no spec, as INFRA-62's was:** nothing under `src/test` reads CLAUDE.md's rows; the evidence is the diff. No CHANGELOG entry:
+CLAUDE.md is not shipped (`npx vsce ls`: the six files) and nothing a user sees changed. The gate on the final tree: `npm run check` 2261
+tests in 44 files (the baseline: 2261); `npm run test:ext` on VS Code 1.148.0 — `292 passing, 2 pending`, exit 0, and `1 passing` in the run
+with a folder; before the record's last edits `291 passing, 3 pending`; before the review's fix and on the clean tree `294 passing` each,
+exit 0 (the pending are a window without the desktop's focus: P2-79's record). Not run: the probe (no line of its script changed), the floor
+(no file of the suite, no source), Linux, Windows.
+**How the item was chosen:** `LOOP_ITEMS` could not be read — `printenv` is refused in `dontAsk` mode —, so the lane was taken from the
+worktree (`tooling`) and the item from its line in `scripts/lanes.conf`: the release-focus line holds P2-79 alone, `[x]`, and the parked
+full list begins with INFRA-38, of which 38b is the slice not done; it is the first `[ ]` among the lane's items in file order too.
+**Needs human (guardrail, rule 7):** `scripts/lanes.conf` parks the full lists until the release is cut — on `autonomy` at `0cbbef3` it still
+does —; 1.0.5's version and changelog are committed (`27cf6ed`) and the tooling lane's release-focus list is done, so `scripts/lanes.sh run`
+no longer starts the lane (`remaining` is 0). Restore the lists, or name what the lanes take next. Next for the lane by file order and by its
+list alike: INFRA-10.
+**Review (loop-reviewer): CHANGES_REQUIRED on the tree before the bookkeeping, its must-fix the heading left at `[~]` — `[x]` is this
+commit's; one should-fix, taken:** "the library" had no antecedent in the row, which never names `@vscode/test-electron`; the clause names it
+now (Decision (2)). Its follow-ups: one filed as INFRA-120, under this record — the version the first paragraph names is the infra lane's
+INFRA-119, taken while this record was written —; "a zip off Windows" not filed (Decision (2)). The reviewer ran
+`npm run check` and `npx vsce ls` itself, read the library's `out/download.js` and every document and spec the clause is held to agree with,
+and searched for a place that still says the probe stages an archive unconditionally: none — the Layout entry of `scripts/test/` defers to
+Commands. Not run by it: `npm run test:ext`.
+Size: 59 raw lines — BACKLOG.md 57 (56 added, 1 removed), CLAUDE.md 2 (1 added, 1 removed).
+
+### [!] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored — needs human `S`
+**Why:** The review of INFRA-38a. `src/test/unit/vscodeDownload.test.ts` reads the library's transpiled `out/download.js`, to hold the two
+deadline messages to what it stages. `.github/dependabot.yml` ignores none of the library, so its minor and patch updates come in the weekly group
+of the devDependencies, and one that recompiles `unzipVSCode` fails `npm run check` until the reading is made again. The file's own rule: "a
+dependency that `npm run check` refuses to move must be ignored here: a pull request that bumps one is red until a human closes it."
+**Done when:** a human has said which it is: the library stays in the groups, the rule gets its exception written in `dependabot.yml`'s comment,
+and the reading's red stands as the signal to read the library again (INFRA-38a's Decision (1)); or the library is ignored, as `mocha`'s majors
+are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are the infra lane's: route this item there.
+**Blocked:** a human's decision — unblocked when it is written here.
+**Attempts:** 0 — nothing for the loop to try.
+
+### [x] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
 **Why:** Review of INFRA-9a. `src/test/suite/index.ts` resolves when mocha reports 0 failures and never asks how many tests ran. A
 suite file that holds no spec — its `suite` blocks lost, a file emptied by a merge — is green in `npm run test:ext` and in the floor
 run alike; the floor's own guard sees nothing of it, as it checks the VS Code, not the tests; and in CI the floor step would pass on
 a runner where nothing ran. Whether a file of the list that is missing fails the run or passes it empty was not looked at.
 **Done when:** `run()` rejects when the runner counted no test, with a message that says so; the count is read where a spec of the
 suite can hand it 0, and that spec is seen red on the check removed; CLAUDE.md's Testing section names the message.
+**Done:** this commit — `runMocha` (`src/test/suite/index.ts`), in which both paths of `run()` end, rejects with `No extension test ran:
+the runner counted no test.` when the runner's `stats.tests` is 0, before it looks at the failures; the failures' message is as it
+was. The count is read in `runMocha`, exported for the suite's spec alone, which hands it a runner of its own:
+`src/test/suite/suiteRun.test.ts`, four specs: a run that counts no test rejects with that message; one passing test resolves; one
+pending test resolves; one failing test rejects with `1 extension test(s) failed.` An inner runner's tests are added to its root
+suite in code (a file loaded through mocha binds the interface's globals to that runner), and its reporter is
+`Mocha.reporters.Base` with nothing added, which prints nothing — the default one would write the inner run's summary, and its
+failures, into the real run's output. Each inner run is released after its spec (`runAndRelease`: `mocha.dispose()`, then the unbinding
+of what the run left on the process), and the suite's last hook holds the process to what it held before its first spec. CLAUDE.md's
+Testing section names the message, says what is still green (INFRA-118, under this record) and what the two extension hosts do to a
+listener of `uncaughtException`; a CHANGELOG bullet under "Development".
+**Read in mocha 10.8.2 [executed 2026-12-02, macOS arm64, VS Code 1.148.0; every run of this record]:** `Mocha.prototype.run` calls
+`createStatsCollector(runner)` (`lib/mocha.js:999`), whose `stats.tests` rises on each `test end` (`lib/stats-collector.js:75`) —
+emitted for a pending test, a failed one and a passed one alike (`lib/runner.js:772, 787, 810, 827, 833`) —; the callback of
+`mocha.run` is the listener of the run's `end` (`lib/runner.js:1084`), after the last of those, and the run with a folder, of one
+spec, resolves on it. The count is the runner's own; a listener of this module's on what `mocha.run()` returns would have counted
+as well [executed 2026-12-02, vitest 5.1.2 on Node v24.22.1, a throwaway spec since removed: it hears a sync test's `test end` —
+`stats.tests` is 0 at the return and 1 at the end —; a reading that it could not was wrong]. mocha's own `failZero`
+(`lib/runner.js:1046`) is set by no option here and is not used: it reports one failure and says no word of the count.
+**What a run binds [executed 2026-12-02, both versions; read in mocha and in each host's `extensionHostProcess.js`]:** every
+`mocha.run()` adds a listener to the process for `uncaughtException` and one for `unhandledRejection` (`lib/runner.js:1090–1093`),
+and a listener of a run that is over throws back what it is given (`:959–961`), from inside the process's handler. In a plain Node
+(v24.22.1, a child process started from a throwaway spec) an error thrown after a run that was not disposed ends the process with a
+status of 7; with no mocha, and with the runner disposed, the status is 1. `Runner#dispose` (`:277–287`) removes both listeners and
+`Mocha#dispose` (`lib/mocha.js:626–636`) calls it. The extension host of 1.148.0 patches `process.on` to wrap a listener of
+`uncaughtException` in one that swallows what it throws, and patches no removal: after `dispose` alone the four runs had left four
+wrappers bound, and the last hook read `[6, 2]` where it had read `[2, 2]`. That of 1.74.0 patches nothing — one `uncaughtException` in its
+file, the handler itself — and `dispose` alone left the hook green there (`278 passing, 3 pending`). So the spec unbinds what is
+bound after a run and was not before it.
+**Red first:** the spec's file listed and the seam exported, the check not in — `276 passing, 4 pending, 1 failing`, its first spec,
+`AssertionError [ERR_ASSERTION_TYPE]: Missing expected rejection. ... (promise not rejected)`: a run of no test resolved, as the
+Why says — read until now. With the check in: `277 passing, 4 pending`, exit 0, and `1 passing` in the run with a folder. Mutants
+on the first form of the spec, before the review (four rows, no release): the condition made `false` — the same `1 failing`, that
+spec and that line again; `=== 0` made `<= 1` — `274 passing, 3 failing`, the three of one test; `stats.tests` made `stats.passes`
+— `275 passing, 2 failing`, the pending and the failing test; `failures > 0` made `failures > 1` — `276 passing, 1 failing`, the
+failing test by `Missing expected rejection`, and the launcher's exit 0 with it (the folder launch ran). Mutants on the spec as
+committed, each undone by an inverse edit and followed by a `git diff` of the file reading no marker: the condition made `false` —
+`278 passing, 2 pending, 1 failing`, the no-tests row by `Missing expected rejection`; `=== 0` made `<= 1` — `278 passing,
+3 failing`, the three of one test; `stats.tests` made `stats.passes` — `276 passing, 3 pending, 2 failing`, the pending and the
+failing test; `failures > 0` made `failures > 1` — `277 passing, 3 pending, 1 failing`, and the launcher's exit 0; the release
+dropped from the `finally` — `278 passing, 3 pending, 1 failing`, the last hook: `[6, 6]` against `[2, 2]`. The rows that failed
+under a mutant released their runs all the same: the last hook stayed green in each. A run has 4 specs pending in a window without
+the desktop's focus and fewer in one with it (CLAUDE.md, Gotchas), so the counts of passing differ between runs of one tree.
+**The last sentence of the Why, looked at:** a file of the list that is missing fails the run before a test ran [executed: a
+throwaway `addFile` of `noSuch.test.js` — `Error: Cannot find module '…/out/test/suite/noSuch.test.js'`, its require stack
+through `mocha/lib/mocha.js`, exit 1 in 5 s]: `loadFiles` calls `require(file)` (`lib/mocha.js:416`) inside `mocha.run()`, and
+the throw rejects `runMocha`'s promise. So the green of the Why is one case: every listed file holding no spec.
+**Decisions (the loop's, 2026-12-02; for a human to ratify):** (1) The count is asked before the failures, so that the message
+says no test ran whenever none did; a failure outside any test (mocha's "Uncaught error outside test suite", `lib/runner.js:983`)
+is listed by the reporter above it. (2) A runner that reports no stats reads as counting none: red, never green, for a mocha that
+drops the field — the typings mark it optional; 10.8.2 sets it on every run. No spec can reach that branch through the real runner, so
+its mutant (`?? 1`) was not run. (3) The spec types the message and imports no constant: the text is what a red run shows and
+CLAUDE.md names. Nothing holds CLAUDE.md's sentence to the constant, as INFRA-15 says of the Layout. (4) A pending test is one the
+runner counted: a run whose every test is pending is green — the third row pins it. That such a run be red
+(`stats.passes + stats.failures === 0`) is a human's call, not built: the Done when speaks of what the runner counted.
+**Review (loop-reviewer): APPROVE; no must-fix; its six should-fix, all taken.** The one that changed the code: each inner run left
+two listeners bound to the process, and a listener of a run that is over rethrows from inside the process's handler — the review's
+catch, which led to reading the hosts: on 1.148.0 `dispose` removes one of the two alone. The others: the pending row's decision is
+(4); a citation moved from the listener to its line (`:75`); the size, recounted; CLAUDE.md's one `[executed]` tag covered three
+claims — its sentence names which was run and which read; the spec's indentation is four spaces, as `index.ts` and most of the
+suite's files have. Probed by it, nothing found: the callback runs once; `runner.stats` is the collector's object and is final at
+the callback; the folder launch's one test resolves; the inner runner binds no global. The crash of a host was not brought about
+in one — the child process stands in —, and what the listeners left on 1.148.0 would have thrown is read from the wrapper's text,
+which catches: there they are stale and harmless, on 1.74.0 they are the child's status of 7.
+**Not run:** the floor on the clean tree; nothing on Linux or on Windows — CI's jobs are a human's to read. The gate on the final
+tree, after the review: `npm run check` 2108 tests (the baseline: 2108); `npm run test:ext` on VS Code 1.148.0 — `278 passing,
+3 pending`, exit 0, and `1 passing` in the run with a folder; `npm run test:ext:floor` on 1.74.0 (v16.14.2) — exit 0, `3 pending`
+of the 281 specs, so 278 passing (the count's line fell outside the lines kept), and `1 passing` in the run with a folder. On the
+tree before the spec's header was reworded, and no code with it, with the test window focused and no spec pending in it, each of the
+two printed `281 passing`. `npx vsce ls`: the six files.
+Size: 199 raw lines — BACKLOG.md 88 (87 added, 1 removed), CHANGELOG.md 4, CLAUDE.md 12 (11 added, 1 removed),
+`src/test/suite/index.ts` 19 (15 added, 4 removed), `src/test/suite/suiteRun.test.ts` 76 — an `M` by rule 8's count, filed as an `S`.
+
+### [ ] INFRA-118 · Nothing holds `src/test/suite/index.ts` to the folder's spec files: one not listed, or listed with no spec, is green `S`
+**Why:** Found while doing P2-79. That item makes a run red when the runner counted no test at all: the count is asked of the run,
+not of each file. A spec file of `src/test/suite/` that `index.ts` does not name is never loaded — a new file whose line was lost
+in a merge [executed 2026-12-02, VS Code 1.148.0: with the line that names `suiteRun.test.js` dropped from `index.ts` for one
+run, `npm run test:ext` was green — `273 passing, 4 pending`, exit 0 — with no word of its four specs] —, and one named whose
+`suite` blocks were lost runs no spec (read); both are green while the other files ran. That a file of the list that is missing
+fails the run is in P2-79's record. CLAUDE.md's Testing section says that every spec file is listed; no spec asks it. The unit
+specs need no list: vitest is given `src/test/unit/**/*.test.ts` (CLAUDE.md, Testing).
+**Note (the id):** filed as 117 first; the infra lane took that id while P2-79 was built (`98b2937`, its INFRA-70), so this is 118.
+**Done when:** a unit spec holds the two to each other: every `*.test.ts` of `src/test/suite/` is named in `index.ts` under its
+own name, and every file `index.ts` names is in the folder — each seen red on a name taken out of the other list, in a reading of
+the two that cannot pass on a folder or a file it could not read. Whether each listed file is held to a count of its own too — at
+least one spec ran from it — is a human's call: write the decision here.
+
+### [ ] INFRA-120 · Nothing holds the two download rows of CLAUDE.md's Commands to the messages they restate — the rows of `npm run test:ext` and of the keybinding probe `S`
+**Why:** The review of INFRA-38b. The two rows say, since INFRA-38a and INFRA-38b, what the deadline messages of `src/test/vscodeDownload.ts`
+and of `scripts/test/keybinding.test.js` say of a staged archive — where one is staged and removed, where none is —, and nothing under `src/test`
+reads either row: INFRA-15's gap for the Layout, here for two sentences. A message reworded leaves the rows stale with nothing red. The same
+gap for the version the first paragraph names is INFRA-119, filed from the infra lane while INFRA-38b was being written (`4d037dc`).
+**Done when:** a unit spec reads CLAUDE.md and fails when either row no longer says what its message says of a staged archive and of none —
+each seen red on its message alone changed in the module, and on its row alone changed in the document; `npm run check` exits 0. Whether it
+is one spec with INFRA-15's and INFRA-119's, or its own, is for that change to decide.
+**Notes:** Filed beside INFRA-118 by the tooling lane, which has no inbox: the integrator lists it, or folds it into INFRA-15 (the review's
+suggestion). Filed as 119 first; the infra lane took that id for the version's half while this record was written (`4d037dc`), so this is 120.
+`readme.test.ts` is the pattern: README's floor and scripts are held to the manifest and the code.
 
 ### [x] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off `S`
 **Decision (human, 2026-11-30):** let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence.
@@ -7923,7 +8149,7 @@ file and its spec, recorded here when made.
 **Notes:** What a red step can be, [read] from this repository and from `@vscode/test-electron`; none of it ran on a runner:
 - The download: past ten minutes the launcher fails with the message of `src/test/vscodeDownload.ts`. It says that the archive the
   library staged is removed; on Linux the library stages none — an archive that is not a zip it streams into `tar` as it comes
-  (`out/download.js`) —, so there is nothing to remove (INFRA-38).
+  (`out/download.js`) —, so there is nothing to remove (INFRA-38; its message says so since INFRA-38a, 2026-12-02).
 - VS Code 1.74.0 does not start on the runner image — a build of 2022 on an image of today. What it prints is not known here. The
   library starts it with `--no-sandbox` (`out/runTest.js`), so the Chromium sandbox is not what fails.
 - A spec fails there alone: its title and the count are in the step's output. The same suite passes on 1.74.0 on macOS, so it is
