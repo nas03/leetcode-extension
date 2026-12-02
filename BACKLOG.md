@@ -9259,7 +9259,7 @@ is left behind either way.
 process, records it here and marks the item `[x]`.
 **Attempts:** 0 (the build is this commit's; nothing is parked)
 
-### [ ] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
+### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
 an untitled document edited through the API read `isDirty === false` in the second launch. A VS Code that stays up on its save
 prompt — `files.hotExit` `off` and a dirty file — would hold the launcher until someone answers, and the library's `ctrlc2`
@@ -9270,6 +9270,44 @@ recorded — how long the launcher waited and what it left —; if the launcher 
 with its spec, and the same run shows it end.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it in that lane's line of
 `scripts/lanes.conf`, or closes it as not worth a run.
+**Done:** this commit — measured: the launcher is not held, so no second emit is built. The Done when's own state — `dirty === true`
+on an untitled document holding the typed text — was not reached on VS Code 1.149.0: the API reads `isDirty === true` while such a
+document is empty (three runs) and `false` once it holds the `x` (two runs, one reading it so a second later; not read why — the
+`isDirty === false` INFRA-146 read after its edit is this). [executed 2026-12-02, macOS arm64, Node v24.22.3; a throwaway driver
+under vitest starting `out/test/runTest.js` with both pipes read and a throwaway spec of the second launch printing its document's
+state, the pipes destroyed once the line was read] On 1.149.0, with `files.hotExit` set to `off` in the second launch's own profile
+and an untitled document typed into through `executeCommand('type', …)`: the output closed at the first reading, the document still
+empty (one run), then once the `x` was in it, `dirty === false` (two runs): the launcher ended 1.25 s and 1.6 s after the close,
+status 1, and the temporary folder held no `leetcode-ws-*` and no `vscode-ws-*` — the third run's time was lost to the driver's
+window —; the suite ending with that document open and no interrupt (one run): VS Code exited 0, 1.1 s after the suite. The same
+with a file of the launch's folder, `dirty.txt`, typed from `clean` to `xclean` — `dirty === true` —: the interrupt (one run): 1.55 s,
+status 1, nothing left; the suite's end (one run): exit 0 after 1.1 s; `workbench.action.quit` run by the spec while it was still
+running (one run): exit 1 after 1.2 s, the library reporting `Test run failed with code 1`. On the floor, VS Code 1.74.0, the file and
+the interrupt alone (one run): 1.0 s, status 1, nothing left. So in the window the launcher opens no dirty file kept VS Code up — on
+the signal, on the suite's end, on `workbench.action.quit` —, and the interrupt is not held: "how long it waited" is 1.0 to 1.6 s and
+"what it left" is nothing; that no prompt was shown is read from its exit, not seen. Not measured: a main process that hangs; other
+platforms; a user's window, where the prompt is looked for by reading.
+A lesson from the driver: two of its ten runs failed in the first launch — P2-1's spec of the bundle by its title in one, by the same
+cause in the other —, both after a compile that reported type errors: tsc writes its unbundled `out/extension.js` all the same and
+the bundle step does not run (CLAUDE.md, Gotchas). A launcher is started after a compile that reported nothing.
+Review: loop-reviewer, foreground: APPROVE, no must-fix; six should-fix, all taken — the count of runs per reading, the clause that
+says the Done when's own state was not reached, "no prompt shown" marked as read from the exit and not seen, the floor's run named
+as the signal alone, the library's message of the quit run, INFRA-146's wording. Its follow-up is INFRA-159.
+
+### [!] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
+**Why:** INFRA-146's second part, what INFRA-151 left. The interrupt of a failed output emits SIGINT once (`interruptRun`,
+`src/test/brokenOutput.ts`), and the library's `killTree` runs on a second alone. A window with a dirty file does not hold the
+launcher (INFRA-151); a main process that hangs, or is stopped, would — read, not run: the signal is not taken, VS Code does not
+close, and the launcher waits until someone presses Ctrl+C.
+**Done when:** with the main process of the launcher's VS Code stopped — `kill -STOP <pid>`, named by `ps`, which the loop's shell
+is denied — and the launcher's output closed, what happens is recorded: how long the launcher waited and what it left. Then either a
+second emit after a deadline is built in `interruptRun`, with a spec of `src/test/unit/brokenOutput.test.ts`, and the same run shows
+the launcher end by itself; or the item is closed as not worth a run.
+**Blocked:** the run needs `ps` to name the main process — unblocked when a human makes it and records it here, or the integrator
+closes the item.
+**Attempts:** 0
+**Notes:** Filed by the tooling lane, which has no inbox: the integrator lists it in that lane's line of `scripts/lanes.conf`, or
+closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what VS Code took when it closed (INFRA-146, INFRA-151).
 
 ### [ ] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
