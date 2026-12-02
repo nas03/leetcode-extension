@@ -3782,18 +3782,48 @@ the block it would replace is not the block the first attempt read, line for lin
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. The second attempt replaces the description, which is what the command was run to do; a keystroke typed into the old description is part of what is being replaced. Closed with no code.
 
-### [ ] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
+### [x] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
 **Why:** From the review of P2-297. Since P2-297 `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration
 statement by the end of its block. In `for (await using x of xs)` (or a `for (await using …;;)`) the declaration list is the loop's
 initializer, not a `VariableStatement`, so it is not collected; its resource is disposed — awaited — at the end of each iteration, so a loop
-around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`). Read, not run.
-Implausible in this seam, the class of P2-205 and P2-297.
+around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`).
+[executed 2026-12-02, Node v24.18.0; a throwaway in `src/test/unit/fetchAndInsert.source.test.ts`, since removed] Sources with a step that
+queues a microtask, transpiled by TypeScript 5.9.3's `transpileModule` to ES2022 and run. `for (await using held of [r]) { step } edit`: step,
+disposal start, the step's microtask, disposal end, edit — with `Symbol.dispose` alone, and with `null`, a turn. The loop around the two, the
+step in its iterable and the edit in its body, the two in one body: step, edit, disposal. `for (await using held = r; ;) { step; break } edit`:
+step, disposal start, the step's microtask, disposal end, edit — once, where the loop ends, over two iterations and through `continue` too.
+`for (using …)`: no wait, in either head. An iterable with both iterators: `Symbol.iterator` alone is asked. The checker
+(`ts.getPreEmitDiagnostics` over a program of one file kept in memory) accepts a plain `for` with `await using` in its head and `for await
+(await using … of …)`, and refuses `for (using held in {})` (TS1493), the control. Implausible in this seam, the class of P2-205 and P2-297.
 **Done when:** the reading counts such a loop as it counts a `for await` around the step (the edit after the loop; the loop put between), and
 not when it is the loop around the two; rows of the table say so, and a mutant that leaves it out turns the first red. First run TypeScript
 5.9.3's emit of it once, as P2-297's Why did, to confirm where it waits.
 **Notes:** free.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) collects a loop whose head declares an `await using`
+resource, the declaration list being the loop's initializer (`declaresAwaitUsingInHead`; the flags test of P2-297 is `isAwaitUsingList`, asked
+of a statement's list and of a loop's). `for (await using … of …)`, counted as a `for await` is: put between; around the step, the edit after
+the loop; the step in its iterable. `for (await using …;;)`, counted when the loop's end lies between the two calls. Neither as the loop
+around the two; `for await (await using … of …)` once, as the `for await` it also is. Eleven rows: around the step (counted); put between
+(counted); the iterable calling the step, the edit after the loop (counted); around the two (nothing); the iterable calling the step and the
+body the edit (counted — what may wait: a later iteration's edit waits for the first's disposal, read from the disposal at each iteration's
+end in the Why and not run for that shape, and the first iteration's does not wait, run); the iterable calling the edit (nothing); `for
+await (await using … of …)` (counted, once); a plain `for (using … of …)` around the step (nothing); a plain `for` with `await using` in
+its head around the step (counted), around the two (nothing) and before the step (nothing). [executed 2026-12-02] Mutants, each the spec
+file alone: the loops left out of the reading — five red, the first
+row among them; both waits of one statement collected — six red, the `for await (await using …)` row among them; `loopAroundStep` without "the
+edit after the loop" — the two rows of a loop around the two red; the flags tested as `(flags & Using) !== 0` — the two plain-`using` rows red;
+the plain `for`'s end not held before the edit — one red; not held after the step — one red; the edit no longer kept out of what is waited for —
+34 red, the row of the iterable calling the edit among them. Gate: `npm run check` exit 0 (2580 tests in 46 files; 2569 before);
+`npm run test:ext` exit 0 (304 passing, 4 pending before the review, 306 passing, 2 pending after it, VS Code 1.148.0; no suite file
+changed); the floor and the probe not run. Review (loop-reviewer):
+CHANGES_REQUIRED; taken: the follow-up's id — P2-370 was taken by lane text (`843abbb`) as this was built —; a carve-out that did not count the
+step in the iterable of a `for (await using … of …)`, which left a later iteration's wait uncounted where the mirror shape, the step before the
+loop, was counted — that row is counted now, as a `for await`'s is —; a row name that said "the first iteration ends" where none may; and this
+Why's "Read, not run". Not covered, filed as P2-371: a loop around the two whose body calls the step in one iteration and the edit in a later
+one. From the review, filed as P2-372: a source that does not parse is read as the parser left it. Size: 126 added + 23 removed in the spec; `S`
+was the estimate (2026-12-02).
 
-### [ ] P2-321 · The spec of the suite's copies follows no call, and exempts a whole variable `S`
+### [x] P2-321a · The spec of the suite's copies follows no call, and exempts a whole variable `S`
 **Why:** Found in the review of P2-152. `src/test/unit/suiteImports.test.ts` counts an exported function as an accessor of activation state
 only when its own text names a module's top-level `let`: one that reaches it through another function (`registerFetchProblem` in
 `src/pickProblem.ts` reads `favouritesStore()`, the registration of `src/newFile.ts` too) is not counted, so a suite import of it passes.
@@ -3801,6 +3831,46 @@ And `NOT_ACTIVATION_STATE` exempts `keptFolder` whole: a getter of it added late
 exempt unnoticed. A top-level `const` holding a mutable object, a `var` and a destructured `let` are not counted either.
 **Done when:** the reading follows calls within a module and across `src/` modules to the accessors it finds, the exemption names the
 functions it covers rather than the variable, and a row of the spec's own text shows each; or a human decides the gaps are fine.
+**Done:** this commit — `src/test/unit/suiteImports.test.ts` reads every module together: `accessorsOf(sources, exempt)` (`readModule`: a
+module's `let`s, its declarations, what each candidate names, its import bindings, its exports) passes over the candidates until no set gains,
+so a function reaches a `let` by naming it, by naming a function of its module that does, or through a binding of a module whose export does —
+a named import under either name, a default import, `import * as`, `import x = require`, a named `export … from` in one statement or two —,
+a cycle included; a name is read wherever it stands, save as the name of a property access (`other.read` names no `read`), a class member
+named as a function being read as that function. On the tree: `registerFetchProblem` (`src/pickProblem.ts`) and
+`registerNewProblemFile` (`src/newFile.ts`, through the module) are accessors now; `runExamples` and `debugExamplesCommand` reach their module's
+`let` through a call, and `registerDebugExamples` through a name handed on (`{ dispose: removeDebugFolderNow }`). `NOT_ACTIVATION_STATE`
+names six functions as they are declared, each with why — four of `src/debugExamples.ts`, two of `src/runExamples.ts` — and two specs hold
+the table: each name is declared in its module, and would be counted but for it; what reaches the `let` through a named function is counted
+unless named too. No file of the suite is flagged: none imports an accessor, as before. [executed] Eleven mutants, each red: no following in
+a module (12), no following of a named import (6), the exemption ignored (7), a property's name read as a reference (2), a table name that
+reaches nothing (1), a table name no module declares (2), a re-export from a module not followed (2), a namespace import not followed (1), a
+default import not bound (1), a re-export in two statements not followed (1), a re-export from a module keyed as a binding of the text (3); the
+exemption's was 6 until its row over a module was given its module — the import had resolved to nothing, so the row passed for either reading.
+`npm run check` exit 0 (2611 tests), `npm run test:ext` exit 0 (308 passing, VS Code 1.148.0) (2026-12-02); the floor, the probe
+and CI not run. No CHANGELOG entry: nothing a user sees. Size: 347 added + 71 removed in the spec, 41 added + 1 removed in `BACKLOG.md`, 5 + 2
+in `CLAUDE.md` — 467 raw lines, past the loop's about 400, for the old reading is replaced whole; what was built past the Done when was taken
+out again and is P2-321b. Not measured: that no call of the suite reaches `outputChannel()` — read from the code of `runExamples` and of the
+suite, as the table's why says. Review (loop-reviewer): CHANGES_REQUIRED; taken: the table's comment promised a check the spec did not have —
+that the suite still imports each name, now P2-321b's; a re-export in two statements and a default import, each followed now with a row;
+the key of an `export { a as b } from`, which overwrote a binding of the module's text; six rows called seven, and `removeDebugFolderNow`
+called a call; a local named as the spec's `modules()`; the tree parsed six times for the table's specs; and a pin asked for: a class member
+named as a function that reads the `let` counts for its class. Not taken, filed in P2-321b: `export *` across modules and an exported `let`.
+
+### [ ] P2-321b · The reading of the suite's copies: what it still misses, and a table row that outlives its use `M`
+**Why:** P2-321's Why named state the reading does not count — a top-level `const` holding a mutable object, a `var` and a destructured `let`
+— and P2-321a, its first slice, took two of them out again, built and green, to keep its commit near the loop's size. Nor does anything hold
+a row of `NOT_ACTIVATION_STATE` to the suite: a name whose function no file of the suite imports any more stays green, and so would a row
+added to let a later import pass. The review of P2-321a found three more: `export * from './m'` and `export * as ns from './m'` are not
+followed across modules (a barrel under `src/` would hide every accessor it relays), and an exported top-level `let` that a file of the suite
+imports by name is not flagged, there since P2-152.
+**Done when:** a `var` and a destructured `let` at the top level of a module are counted as a `let` is, with a row each (a `var`'s declaration
+list carries none of `Const`, `Using` and `AwaitUsing`: `ts.NodeFlags.Var` is not in the public API, TS2339); a name in `NOT_ACTIVATION_STATE`
+that no file of the suite imports under a name it is exported as fails the spec — `wrongCopies` split into what a suite file takes of a
+module and the filter over that list; `export * from './m'` and `export * as ns from './m'` are followed across modules, with a row each; an
+exported top-level `let` that a file of the suite imports by name is flagged; and what is written through a top-level `const`'s property is
+counted, or a human decides it is fine. `npm run check` green.
+**Notes:** free to take, the lane's next by file order. Built on 2026-12-02 and taken out: `bindingNames(name)` over an object or array
+pattern with three rows, and `takings(file, text)` with the spec `names in NOT_ACTIVATION_STATE only functions the suite imports`.
 
 ### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human — needs human `S`
 **Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
@@ -3842,6 +3912,32 @@ Nothing is sent when it fires. Harmless but for the timer.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
+**Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with
+`ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)` and never reads its `parseDiagnostics`: a source TypeScript cannot parse — a brace
+too many, a keyword misplaced — still gives nodes, and what the walk collects of them is read as the seam's. Nothing shows it today: `npm run
+check`'s `tsc` fails on a `src/fetchAndInsert.ts` that does not parse before the spec runs, so such a source is the spec's rows' alone, and
+those parse. Not measured: what the parser makes of a broken source — whether the two calls are each found once and the reading answers
+`{ awaited: [] }`, or is "unreadable" for another reason.
+**Done when:** `readSeam` is not made of a source with a parse diagnostic, and says so, naming the first (its line and its message); a row of
+the table says so; `npm run check` is green.
+**Notes:** free to take. One reading: `source.parseDiagnostics.length > 0` once the file is made. Not asked: whether a row may hold a diagnostic
+that harms nothing — none does.
+
+### [ ] P2-371 · A loop around the two whose body calls the step in one iteration and the edit in a later one: the wait between the two is counted nowhere `S`
+**Why:** Found while P2-311 was built. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`) counts nothing of a `for await` —
+and since P2-311 of a `for (await using … of …)` — that is the loop around the two: in an iteration the edit is called in the step's turn. That
+holds while the two are called in one iteration. [executed 2026-12-02, Node v24.18.0, TypeScript 5.9.3's emit to ES2022, run; a throwaway in
+that spec, since removed] With the loop around the two and in its body, before the edit, `if (n++ === 0) { deps.beforeEdit(); continue; }`:
+step, disposal start, the step's microtask, disposal end, edit — the edit of the second iteration comes after the first's wait. `for await`
+waits there by its own account (it awaits each answer before the next body runs), read and not run. The other side of the `break` the reading
+counts in a loop around the step ("what may wait is counted"), under the same kind of `if`.
+**Done when:** a `continue` after the step and before the edit, in the body of a waiting loop around the two — `for await` or `for (await using
+… of …)`: the innermost loop around the `continue`, or the one a label names —, makes the reading count that loop; rows of the table say so (the
+`continue` between, counted; one after the edit, not), and a mutant that leaves it out turns the first red. First run the `for await` form
+once, as the `for (await using … of …)` one was above.
+**Notes:** free to take. Not asked: which branch runs — the condition of the `if` is not read, as it is not for `break`.
 
 ### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
 **Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
@@ -6239,6 +6335,78 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-122 · INFRA-27's check is red for a first key that only `editorTextFocus` chords have: with the find widget open and with a notebook focused VS Code starts none there, and the manifest's one first key passes through the six chords that hold `!terminalFocus` `S`
+**Why:** Found in the runs of INFRA-68a with a throwaway chord on a second first key. `main` of `scripts/test/keybinding.test.js` holds each first
+key to start a chord in every state of CONTEXTS with the extension, on the ground that "the chords hold no `when` a state makes false —
+`editorTextFocus` or `!terminalFocus`". [executed 2026-12-02, macOS, 1.148.0: a throwaway `alt+cmd+u cmd+x` with `when: editorTextFocus`] With
+the find widget open the key `is bound to nothing` there, and the same check failed with a notebook focused (its detail was cut from the output
+kept). `alt+cmd+j` starts in both states — INFRA-27's pass measures it; that the six chords on it that hold `!terminalFocus` are why is read.
+So the manifest's one first key passes by them, and a chord on a first key of its own would turn the probe red for what VS Code
+does by design.
+**Done when:** the check holds each first key to what its chords' `when` clauses allow in the state — as the pass of INFRA-68a does for the places
+of VIEWS with `outsideEditors` — and a manifest with a second first key on an `editorTextFocus` chord passes, the find widget and the notebook
+still pressed for a first key that has a chord applying there; or a human says the red is right for such a manifest, and this closes with that
+sentence. Not in `scripts/lanes.conf` until the integrator lists it.
+**Notes:** the comment above that loop in `main` says the same — "the chords hold no `when` a state makes false — `editorTextFocus` or
+`!terminalFocus` —": reworded with the check.
+
+### [ ] INFRA-123 · No unit spec reads the `check` in the judges of the two older loops through `reachAndPress`: one weakened to the log's chord alone is green in every run that passes `S`
+**Why:** The review of INFRA-68a. INFRA-76's spec reads each call of `reachAndPress` up to `(label, first) => {`, and INFRA-27's spec holds `startedIn`
+on fakes; that the loop of CONTEXTS with the extension and the loops without it judge each key through `startedIn` and `seenIn` is read by nothing. A
+judge changed to `check(first.chord, …)` — the status bar and the page's read of the state dropped — passes the unit specs and every real run that
+passes. The loop INFRA-68a added is held from its commit: its spec reads `check(ok, …)` in the pass's slice of the text.
+**Done when:** for each of the three loops a unit spec reads, in its slice of the probe's text, the `check` that judges a key — `startedIn` with the
+extension, `seenIn` and the free key without it —, seen red on a judge with its `ok` replaced by `first.chord`. Not in `scripts/lanes.conf` until
+the integrator lists it.
+
+### [ ] INFRA-125 · A panel's list — the Problems view with a problem in it — is nowhere the first key is pressed in `S`
+**Why:** The Notes of INFRA-68 asked to think of it with that item, and INFRA-68b took the palette and the notebook: of a panel, INFRA-51 measured
+the Output panel's code editor alone. Measured once [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the extension, a throwaway in the
+probe]: a file `probe.js` holding `const x = ;` in the folder of the probe's files, opened by Quick Open, gave the Problems panel one problem
+(`Expression expected`, ts1109); "Problems: Focus on Problems View" then focused its list (`Showing 1 problems`), `down` focused the row, and
+alt+cmd+j was bound to nothing there; Escape ran `list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus &&
+!treestickyScrollFocused`, as in the Explorer.
+**Done when:** the list of the Problems view with a problem in it is a place of `VIEWS` — reached: a file with a problem opened, the view focused,
+its row —, pressed in both passes as the other places are, and left as it was, the file closed and probe.txt the active tab again; the state is
+seen as the others are; a spec holds the place without a VS Code. Seen on macOS; a human reads Linux in CI.
+**Notes:** launch writes the file where it writes those of CONTEXTS; that 1.74.0 reports a problem in an opened `.js` file with no configuration
+was not measured. "Problems: Focus on Problems View" is the command's title on both versions [INFRA-51's throwaway ran it there]. Not in
+`scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-126 · A notebook cell's editor focused — edit mode — is nowhere the first key is pressed in `S`
+**Why:** Found in INFRA-68b: the notebook of `CONTEXTS` is command mode, and edit mode, the state a notebook is typed in, is pressed in by no
+instance. Measured once [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the extension, a throwaway]: with the focus given to a cell's
+editor (`.notebookOverlay .cell-editor-container .monaco-editor .native-edit-context`), alt+cmd+j was bound to nothing, and Escape ran
+`notebook.cell.quitEdit, when: inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection && !editorHoverVisible
+&& !inlineChatFocused`. With the extension a chord started there too (INFRA-68b's real-run mutant): `waits for the rest of the chord, and the
+status bar says so`.
+**Done when:** a context of `CONTEXTS` reaches edit mode — by a key or a command of VS Code's own, not by giving an editor the focus from the
+page —, presses each first key in the cell's editor with the page saying an editor of a cell has the focus, and sees Escape run
+`notebook.cell.quitEdit` under `notebookEditorFocused`; the notebook is left as its state is today; with the extension each first key starts
+its chord there; a spec holds the context without a VS Code. Seen on macOS; a human reads Linux in CI.
+**Notes:** how edit mode is reached by VS Code's own keys was not looked for (Enter from command mode is a candidate); on 1.74.0 the element
+that takes a cell editor's focus is to be read. `reachNotebook` waits for the focus to be in the notebook and no more — the loose reading that
+`CONTEXTS`' notebook had —: where Quick Open lands in edit mode, `FOCUS_NOTEBOOK` still gives the list the focus and the notebook's checks
+pass, which says nothing of how the notebook opened; to be thought of here (the review of INFRA-68b). Not in `scripts/lanes.conf` until the
+integrator lists it.
+
+### [ ] INFRA-127 · A toast up while a list has the focus makes Escape run `notifications.hideToasts`: the Explorer's check since INFRA-51 and the notebook's since INFRA-68b go red for what is no keybinding `S`
+**Why:** The review of INFRA-68b. `list.clear` under `listFocus && listHasSelectionOrFocus && !inputFocus` is what Escape runs with the
+Explorer's tree or a notebook's list focused, and `notifications.hideToasts` runs instead while a toast is up [executed 2026-12-02, macOS,
+VS Code 1.148.0, without the extension: in the run of INFRA-68b's mutant, whose notebook state gave a cell's editor the focus, `— the probe did
+not get there: Escape runs notifications.hideToasts`; INFRA-51's mutant of the Explorer's focus says the same]; which toast was up, and which of
+the two wins when both `when` clauses hold, were not measured. With the extension the refresh command's error toast stays until an Escape
+pressed where no widget takes it hides it — in the Python file's state, before the notebook's, in today's order (read, not measured). So a
+toast that comes up while the probe runs turns a check red for what is not the key: it fails safe, never a wrong pass, and asks for another run.
+**Done when:** before the key of each list state — the Explorer's and the notebook's —, no toast is up: hidden by a command of VS Code's own
+("Notifications: Hide Notification Toasts", its title to read), or the state judged not got to when the page sees one; a spec holds the step.
+Seen on macOS; a human reads Linux in CI.
+**Notes:** `CLEAR_ALERTS` empties what VS Code announced to assistive technology, not toasts (`.notification-list-item`). Two commits of
+`autonomy` this lane lacks bear on it, read there, not run here: INFRA-140 runs "Notifications: Clear All Notifications" before the state
+with no editor (`clear` of `noEditorState`) — the same step before a list state is the candidate —, and INFRA-111 presses a key again, three
+attempts at most, in a state it did not get to, so a toast hidden by the first attempt's Escape may be survived by the second: to measure after
+the sync. Not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
@@ -6655,7 +6823,7 @@ one assertion reads it. The gate on the final tree, before the review's fixes an
 on 1.148.0 exit 0, `288 passing, 2 pending` (the window without the desktop's focus: the baseline's run, with it, printed `290 passing`), the folder run
 1 passing. The floor was not run.
 
-### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
+### [x] INFRA-68a · With the extension, the first key of the chords that hold `when: !terminalFocus` is not measured with the file tree of the Explorer and with the Output panel focused: that it starts a chord there `S`
 **Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
 `when: !terminalFocus` "work wherever the focus is but in a terminal". Since INFRA-51 the probe measures without the extension that
 VS Code binds `alt+cmd+j` to nothing with the file tree of the Explorer and with the Output panel focused, and with the extension
@@ -6665,14 +6833,113 @@ the first key in the two other places the Why of INFRA-51 names, a notebook's co
 `ctrl+alt+j` on macOS [read, INFRA-3]) and the Command Palette's input.
 **Done when:** with the extension, the first key of a chord that holds `when: !terminalFocus` starts a chord — the log and the status
 bar say so, and the page says the Explorer had the focus — with the file tree of the Explorer and with the Output panel focused, and
-no further key is pressed there (each command needs an editor, a problem or LeetCode); without the extension, the first key is pressed
-in a notebook's command mode and in the Command Palette's input and must be bound to nothing there, each state seen as the others
-are. Seen on macOS; a human reads Linux in CI.
+no further key is pressed there (each command needs an editor, a problem or LeetCode). Seen on macOS; a human reads Linux in CI.
 **Notes:** a chord's second key is not to be pressed with the focus in the Explorer or in a panel: every one of the six commands
 then asks LeetCode, opens a browser, writes the clipboard or shows a QuickPick that the probe would have to close. INFRA-51's record
-has what each state looked like on both versions. Of a panel, INFRA-51 measured the Output panel's code editor alone: a panel's list
-— the Problems view with a problem in it — is not measured either, and is to be thought of with this item. `M` for the two states it
-needs that no instance has yet: a notebook open in its command mode, and the Command Palette left open on its input.
+has what each state looked like on both versions.
+**Split (2026-12-02):** INFRA-68 was split in place by the lane's iteration into this slice and INFRA-68b, in the order of its Done when; the
+Why above is the item's, for both.
+**Done:** this commit — `outsideEditors` (`scripts/test/keybinding.test.js`): of the chords `contributedChords` reads, with the `when`
+clause of each since this commit, those whose clause asks for no editor's focus — the six that hold `!terminalFocus`. In the instance
+with the extension, after the chords and before the terminal, their first keys are pressed in each place of `VIEWS` through `reachAndPress`,
+and judged by `startedIn`: VS Code's log and its status bar see the chord, the page sees the focus there, and in the Explorer the Escape
+after the one that ends the chord runs `list.clear`. No second key is pressed there. A check of its own fails a run in which no chord
+applies outside an editor, which would press nothing there and pass on that alone. `src/test/unit/keybindingProbe.test.ts`: a spec for
+`outsideEditors` — of chords of its own and of the manifest's, which `contributedChords`, exported, reads with each clause — and for the
+pass, read from the probe's text: its call, its judge, in the instance with the extension; and the readings of INFRA-110 and INFRA-76 count
+three loops. The script's header, README's "Keyboard Shortcut", CLAUDE.md's row of the probe and the CHANGELOG
+say it (2026-12-02).
+**Measured [executed 2026-12-02, macOS arm64]:** 1.148.0: `all checks passed; 2 chord(s) not pressed to the end`, with `PASS  with the extension:
+at least one chord applies outside an editor — the first key of 6 of 9 chords is pressed with the focus outside the editor` and, under `with
+the extension, with the focus in 2 places outside the editor:`, both PASS — in the Explorer `alt+cmd+j waits for the rest of the chord, and the
+status bar says so; Escape then left through "list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused";
+the Explorer has the focus`, in the Output panel `alt+cmd+j waits for the rest of the chord, and the status bar says so; the editor of the Output
+panel has the focus`. 1.74.0 (`--floor`): both PASS the same way — `list.clear, when: listFocus && listHasSelectionOrFocus &&
+`!inputFocus` — in each of two runs; the first ended with one FAIL in another pass — INFRA-111's, the suggest widget with the extension —, the second `all checks passed; 2
+chord(s) not pressed to the end`. The count of PASS in these runs was not captured; the reviewer's run on 1.148.0, `all checks passed`, had 31
+PASS lines with the extension, 28 before: 107 in all with the 76 without.
+**Mutants:** (1) `outsideEditors` inverted: one spec red, its own. (2) the new loop on `firstKeys(chords)`: one red, the new spec's reading of its
+call. (3) that call without `at: context.at`: two red, INFRA-76's count and the new spec. (4) in a real run, `outsideEditors` answering `[]`:
+`FAIL  with the extension: at least one chord applies outside an editor — no chord of package.json applies with the focus outside an editor:
+nothing would be pressed there, and the run would pass on that alone`, and nothing under the header after it (that run's summary line and exit
+code were not captured). (5) `contributedChords` without the `when` clause: one red, the new spec's reading of the manifest's chords. (6) the new
+loop's judge on `first.chord` alone: one red, the new spec's reading of its `check`.
+**A second first key [executed, 1.148.0, a throwaway tenth chord `alt+cmd+u cmd+x` in package.json, restored after]:** holding
+`editorTextFocus`: `6 of 10 chords`, and under the header `alt+cmd+j` alone — `alt+cmd+u` is not pressed there —; holding
+`!terminalFocus` (with the chord of Debug Examples listed twice): `7 of 11 chords`, `alt+cmd+u` starts a chord in both places, `all checks
+passed; 4 chord(s) not pressed to the end`. The first of the two runs ended with three FAILs in the passes before the new one and none in it:
+two of the throwaway chord in the states of CONTEXTS with the extension — with the find widget open `alt+cmd+u is bound to nothing`, with a
+notebook focused, its detail cut from the output kept — and one of a QuickPick the probe did not see (INFRA-111's). The two are INFRA-122.
+**Not held:** whether a chord that holds `editorTextFocus` starts none outside an editor — nothing of such a chord is pressed there with the
+extension. Not run on Linux or Windows: CI's next runs are the first to read the pass.
+**Review:** APPROVE, no must-fix, three should-fix taken — INFRA-122's "not measured" was a measured start with its cause read; that
+`contributedChords` hands the `when` clause on was held by nothing (the manifest's chords in the new spec); the README's new sentence sat under
+"measured by hand" — and four follow-ups: INFRA-123 filed; the comment INFRA-122's Notes name; the count of 107 for whoever reads CI's next run;
+and `scripts/lanes.conf`, where `INFRA-68` covers INFRA-68b and INFRA-122 waits for the integrator.
+
+### [x] INFRA-68b · Without the extension, the first key is not pressed in a notebook's command mode nor in the Command Palette's input `M`
+**Why:** The second half of the Done when of INFRA-68 (split on 2026-12-02; its Why is INFRA-68a's): two places where VS Code's default
+bindings are at their narrowest, which no instance has pressed a key in. Since INFRA-26 a notebook is a state of CONTEXTS with its list of
+cells focused; command mode — a cell focused, its editor not — is another, and the palette's input a third.
+**Done when:** without the extension, the first key is pressed in a notebook's command mode and in the Command Palette's input and must be
+bound to nothing there, each state seen as the others are. Seen on macOS; a human reads Linux in CI.
+**Notes:** of a panel, INFRA-51 measured the Output panel's code editor alone: a panel's list — the Problems view with a problem in it — is
+not measured either, and is to be thought of with this item. `M` for the two states it needs that no instance has yet: a notebook open in its
+command mode, and the Command Palette left open on its input. Next for the lane after INFRA-68a.
+**Done:** this commit — **the notebook's state was command mode already** [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the
+extension, a throwaway in the probe]: opened by Quick Open, the notebook's list of cells had the focus — the element of the focus is the list,
+a row of it focused — and no editor of a cell: that is the state INFRA-26 presses the key in. INFRA-122 says the same from the other side: with
+that list focused, a chord under `editorTextFocus` alone starts none. What the check did not say: the page answered "the focus is in the
+notebook", which holds with a cell's editor focused too. So the notebook of `CONTEXTS` is "a notebook open in command mode, a cell focused and
+its editor not": its `at` reads that the list of cells has the focus, that a row of it is focused and that no `.monaco-editor` of the notebook
+has it, and Escape is read there since this commit (`leftThrough: listFocus`) — it ran `list.clear, when: listFocus &&
+listHasSelectionOrFocus && !inputFocus` (1.148.0 adds `&& !treestickyScrollFocused`), as it does in the Explorer —; the proof by
+`notebook.cell.joinBelow` stays. **The palette is the third place of `VIEWS`**, "the Command Palette open on its input": `reach` presses F1
+and waits, 5 s at most, for the quick input to be open — one that does not open is an error naming the wait, as a terminal's is —; the key is
+pressed in the palette's input (`FOCUS_PALETTE`, the element `PALETTE_INPUT` reads), in both passes: without the extension it must be bound to
+nothing there, with it the first key of the six chords that apply outside an editor must start a chord, and nothing more is pressed. The page
+alone sees the place — the palette is open and its input has the focus —: on 1.148.0 Escape ran `workbench.action.closeQuickOpen, when:
+inQuickOpen`, but on 1.74.0 it closed the palette and left the keybinding log no line, neither after "Received keydown" nor a soft dispatch,
+so the log is asked nothing. `src/test/unit/keybindingProbe.test.ts`: a spec for the place — F1 before the wait, the error, the page's yes and
+its three noes, `seenIn` and `startedIn` on it —; the notebook's spec reads its `at` on pages that stand for command mode, edit mode, no cell
+focused and another list, and `seenIn` with Escape's two clauses, with edit mode's command and with nothing logged; `CONTEXTS` and `VIEWS` are
+pinned in their titles and clauses. The script's header and comments, README's "Keyboard Shortcut", CLAUDE.md's row of the probe and the
+CHANGELOG say it (2026-12-02).
+**Measured [executed 2026-12-02, macOS arm64]:** 1.148.0: `all checks passed; 2 chord(s) not pressed to the end`, 117 PASS — 85 without the
+extension and 32 with, 10 more than INFRA-68a's 107 —; without it, for each of the nine chords, `alt+cmd+j is bound to nothing; Escape then left
+through "list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused"; the list of the notebook's cells
+has the focus, a cell is focused and no editor in the notebook has the focus`, and `alt+cmd+j is bound to nothing; the Command Palette is open
+and its input has the focus`; with it the chord starts in both places and the status bar says so. 1.74.0 (`--floor`): the same, `all checks
+passed` — in the second run; the first had `leftThrough: inQuickOpen` on the palette and was 10 red, 9 without the extension and 1 with —
+with it the Escape after the chord's was bound to nothing: the one that was to end the chord left no line —, which is why the page alone sees
+the place. On the final tree, run again on each: `all checks passed`, in 74 s on 1.148.0 and 78 s on 1.74.0.
+**Mutants:** in the unit spec (44 of 44 green between them), each red: the notebook's `at` without "no editor has the focus" — 1: edit mode
+passes it —; without "a cell is focused" — 1 —; without `leftThrough` — 2, `CONTEXTS`' list and the notebook's `seenIn`; the palette's `at`
+without "the palette is open" — 1: a closed palette passes it —, and with `.quick-input-widget` for `.quick-input-widget input` — 2: the focus
+elsewhere in the palette; `reach` without F1 — 1 —, without its error — 1 —; `leftThrough: inQuickOpen` back — 2. In a real run on 1.148.0, the
+notebook's `focus` made to give a cell's editor the focus, i.e. edit mode: **10 red** with the committed checks — 9 without the extension, `— the
+probe did not get there: Escape runs notifications.hideToasts` (a toast was up in that run; which was not looked for), and 1 with it, `— the
+probe did not get there: Escape runs notebook.cell.quitEdit; the Escape before, which was to end the chord, is bound to nothing` —; and
+**`all checks passed` under the checks as they were before this commit**: the same key in the same editor passed the nine and the one for the
+wrong reason, the defect of this half.
+**Not pressed in, filed:** edit mode, a cell's editor focused (INFRA-126), and the list of the Problems view with a problem in it (INFRA-125),
+which the Notes asked to think of with this item — measured by the same throwaway and left out of this commit for its size. Not run on Linux or
+Windows: CI's next runs are the first to press in the palette and to read the notebook's `at` there. **Not held:** that it is the palette and not
+another quick input that is open — F1 alone opens one there, and the page says a quick input is open with its input focused; the input's
+`aria-label` (`Type the name of a command to run.` on 1.148.0) would say it, and was not read on 1.74.0.
+**Review:** APPROVE, no must-fix, three should-fix taken — README's "each of these places and states" swept the palette into what was measured on
+Windows and on Linux; "by hand" read as measured without the probe; CLAUDE.md's list of what the specs hold named commands alone, not the
+palette's key and its wait —. Follow-ups: INFRA-127 filed — a toast up makes the Escape of a list state run `notifications.hideToasts`, the
+Explorer's since INFRA-51 and the notebook's since this commit —; the palette's `at` (Not held); `reachNotebook`'s loose wait, in INFRA-126's
+Notes. The reviewer ran the unit spec (44 of 44), `npm run check` (2571) and the probe on both versions (117 PASS each, `all checks passed`).
+**For the integrator:** `autonomy` moved during the session to `2bd58b9`, with five commits to this script and its spec that the lane lacks
+(INFRA-132, 140, 112, 113a and 111); this commit's hunks in both do not touch theirs, and INFRA-68a's are the ones that meet theirs. INFRA-111
+presses a key again in a state it did not get to, three attempts at most: with the palette that is a second F1 after the key's Escape closed
+it, as with the first; not run on a tree that has both. Ids 125, 126 and 127 are this branch's alone at the commit: 124 was taken by the tooling
+lane at 13:20 while this session ran.
+**A slip:** a second probe run was cut by a `| head -1` that shared a command with the control run above — the rule against it is written for
+extension test runs, and holds for the probe's —: of that run the profile stays in the temporary folder, `vsc-kb-vh41Mx`, to be removed by
+hand; whether its instance ended was not read (`ps` is not allowlisted).
 
 ### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
 **Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of
@@ -7541,7 +7808,7 @@ and searched for a place that still says the probe stages an archive uncondition
 Commands. Not run by it: `npm run test:ext`.
 Size: 59 raw lines — BACKLOG.md 57 (56 added, 1 removed), CLAUDE.md 2 (1 added, 1 removed).
 
-### [!] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored — needs human `S`
+### [ ] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored `S`
 **Why:** The review of INFRA-38a. `src/test/unit/vscodeDownload.test.ts` reads the library's transpiled `out/download.js`, to hold the two
 deadline messages to what it stages. `.github/dependabot.yml` ignores none of the library, so its minor and patch updates come in the weekly group
 of the devDependencies, and one that recompiles `unzipVSCode` fails `npm run check` until the reading is made again. The file's own rule: "a
@@ -7549,7 +7816,7 @@ dependency that `npm run check` refuses to move must be ignored here: a pull req
 **Done when:** a human has said which it is: the library stays in the groups, the rule gets its exception written in `dependabot.yml`'s comment,
 and the reading's red stands as the signal to read the library again (INFRA-38a's Decision (1)); or the library is ignored, as `mocha`'s majors
 are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are the infra lane's: route this item there.
-**Blocked:** a human's decision — unblocked when it is written here.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the library stays in Dependabot's groups. `dependabot.yml`'s comment gets the exception written: a red bump of `@vscode/test-electron` is the signal to read the library again and remake INFRA-38a's reading. No `pinned` row. The infra lane's.
 **Attempts:** 0 — nothing for the loop to try.
 
 ### [x] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
@@ -8486,7 +8753,7 @@ can reach the job's 30 minutes is two downloads that stay under their deadline a
 before. With the second build, an entry of the cache is the larger: INFRA-12, whose key would then have to name the floor's version
 too, weighs the more for it.
 
-### [ ] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
+### [x] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
 **Why:** [executed 2026-11-29] `npm run test:ext:floor 2>&1 | head -24`: `head` exited first, the launcher died of the broken pipe.
 The two floor runs after it failed with "Running extension tests from
 the command line is currently only supported if no other instance of Code is running" while `npm run test:ext` passed; the floor run
@@ -8497,8 +8764,30 @@ gets a fresh profile that the launcher removes on exit); a run piped through `he
 says how to find and end such an instance by hand (the launcher prints the profile).
 **Needs human (now):** look for, and end, the VS Code 1.74.0 instance that the piped run may have left behind — see P2-5. If `ps`/`kill` on the loop's own
 test instances should be allowlisted, that is a change to `.claude/settings.json` (rule 7).
+**Done:** this commit — the first way: `src/test/brokenOutput.ts`, installed at the top of the launcher's `main()`, listens for an
+error of its stdout and stderr and, on the first, interrupts the run as Ctrl+C would: runTests' own SIGINT handler (`ctrlc1`) sends
+SIGINT to its VS Code and the launcher exits 1 once it has closed; during the download INFRA-21's handler takes it; with no listener no
+VS Code runs and it exits 1. [executed 2026-12-02, macOS arm64, VS Code 1.148.0, an interactive session with `ps`] Control, the install
+line taken out: `node ./out/test/runTest.js 2>err | head -3` — the launcher died of `EPIPE` (status 1) and, 20 s on, 9 processes ran
+on its profile (ended by hand with `pkill -f`). With it: status 1 and none, 20 s on. Then `npm run test:ext` passed on that profile
+(the gate of this commit). Specs: `src/test/unit/brokenOutput.test.ts`, 5 mutants red. CLAUDE.md's Gotchas say how to find and end a
+leftover by its printed profile. The old 1.74.0 leftover of P2-5 was not looked for: a reboot since 2026-11-29 would have ended it,
+and the how-to covers it. The keybinding probe writes through `console`, whose errors Node drops, and was not changed.
+Review: approved; applied — a spec with a real pipe closed under a Node writing to it (the interrupt runs; its control dies of
+`EPIPE`), and the status during the download is 130 (INFRA-21's handler re-raises the emitted SIGINT, read). Follow-up INFRA-146.
 
-### [ ] INFRA-11 · Dependabot: the ignore rules are tied to nothing; two questions only its reference answers `S`
+### [ ] INFRA-146 · The interrupt of a broken output: what it does not cover `S`
+**Why:** Review of INFRA-10, each read from @vscode/test-electron 3.1.0's `innerRunTests` and not run. (1) A pipe closed during
+`runInFolder`: when its VS Code exits 0 after the SIGINT, `innerRunTests` calls `process.exit(1)` and `runInFolder`'s `finally` does not
+run, leaving its `leetcode-ws-*` folder and `vscode-ws-*` profile in the temporary folder. (2) One SIGINT is emitted, so only the
+library's graceful `ctrlc1` runs, never `ctrlc2`'s `killTree`: a VS Code that stalls on SIGINT keeps the launcher waiting until the
+suite ends. (3) On Windows `cmd.kill('SIGINT')` ends `Code.exe`'s main process alone; its children may outlive it. (4) The keybinding
+probe piped into `head` was not tried.
+**Done when:** each is seen or ruled out: (1) by a run whose pipe is closed while the second launch runs, the temporary folder listed
+after it, (2) by a second emit after a deadline if a stalled SIGINT is seen, (3) on the Windows job once it runs the suite (INFRA-64),
+(4) by `node scripts/test/keybinding.test.js | head -3` followed by `ps` for its profiles; what is found is fixed or recorded.
+
+### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
 fails when P2-3 moves the VS Code floor or lets another major of `mocha` in and leaves that dependency's rule in
 `.github/dependabot.yml` behind, and nothing reads what an entry for a folder names as its ecosystem and directory (the second
@@ -8513,6 +8802,44 @@ reference at hand (the loop is offline: rule 9) settles both — whether an opti
 dependencies as such (the review proposed `allow: - dependency-type: development`, unverified: `allow` is known here only with
 `dependency-name` and `source`), and what `ignore` does to the transitive runtime tree and to security updates — and the config
 follows, with its specs.
+**Done:** this commit — (1) `dependabot.test.ts` reads the gate's pins from the source of `manifest.test.ts` (`pinsIn`: each
+`expect(manifest.devDependencies…)` line, `toBe(`~${floor}`)` or `toMatch(/^\^N\./)`; any other form but `toBeDefined()` is refused)
+and needs a rule for each only while `package.json` keeps the pin (`rulesFor`: `~<floor>` for `@types/vscode`, `^N.` for a major), so a
+rule that outlives its pin, and a pin without a rule, are red; each entry's ecosystem and folder are checked (npm: a `package.json`
+there; actions: the root). Reading the pins found the hole the integrator reported: Dependabot opened a pull request for `@types/node`
+22 → 26, which nothing pinned. `manifest.test.ts` now pins it to the major of CI's oldest Node (22, read from `ci.yml`, every
+`node-version:` line read or refused), and the config ignores its majors. (2) is split out of this item on purpose, into INFRA-147
+(needs human): a human with the reference settles it, and no spec can. What was done of it is additive, as the item's text proposes
+(no reference at hand, rule 9): `allow: - dependency-type: development` on the npm entry; the `axios` ignore rule stays beside it until
+INFRA-147 says whether it suppresses security updates. Review: CHANGES_REQUIRED on closing (2) here — applied by the split; the
+`axios` rule kept; the reader refuses every other line naming `devDependencies`; the `ci.yml` reader refuses every line naming
+`node-version` it cannot read, a `node-version-file:` among them (second review: APPROVE). The split was the loop's, not a human's:
+**to ratify**. 13 mutants, each red: no `@types/node` rule; no `allow`; no `axios` rule; `allow: all`; the npm entry at `/src`; a third
+npm entry at `/docs`; `rulesFor` blind to the range; `pinsIn` refusing no other form; `pinsIn` taking an empty source; `package.json`'s
+`@types/node` on `^24`; CI's oldest Node 20; a quoted `'20'`; a `node-version-file:`. Follow-up INFRA-148.
+**Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** part (2) split out as INFRA-147. The `allow: dependency-type: development` key stands; Dependabot's documented values for `dependency-type` are `direct`, `indirect`, `all`, `production` and `development`, as the integrator remembers them. GitHub's config check after the next push is the proof, and it is INFRA-147's.
+
+### [!] INFRA-147 · Dependabot: INFRA-11's second half, which only its reference answers; close the `@types/node` 26 pull request `S`
+**Why:** INFRA-11's Done when (2), split out: whether an option limits the npm entry to development dependencies as such, and what
+`ignore` does to the transitive runtime tree and to security updates. INFRA-11 added, offline (rule 9), what its text proposed:
+`allow: - dependency-type: development` on the npm entry, and kept the `axios` ignore rule beside it. Written from memory: that
+`dependency-type` is a key `allow` takes, with `development` among its values; that `allow` limits version updates and leaves security
+updates alone; that an `ignore` rule by name suppresses security updates too; that version updates touch no transitive dependency,
+`axios`'s (`follow-redirects`, `form-data`) among them. If GitHub refuses the key, its check of the config fails and no update comes.
+**Done when:** a human reads Dependabot's options reference and settles each; the config follows — the `axios` rule goes if it
+suppresses security updates and `allow` covers version updates —, with `src/test/unit/dependabot.test.ts`; GitHub's check of the config
+after the next push is read; the pull request that bumps `@types/node` 22 → 26 is closed (the config ignores that major since INFRA-11).
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the config stays as INFRA-11 wrote it: `allow: dependency-type: development` on the npm entry, and the `axios` ignore rule beside it, since `axios` is the one runtime dependency and its bumps are a human's (rule 5). Left for a human: GitHub's check of the config after `autonomy` first reaches `main`, and closing the `@types/node` 26 pull request (#4), which is GitHub's.
+**Read 2026-12-02:** Dependabot reads `.github/dependabot.yml` from the default branch, `main`, which still holds the old file: its last runs (2026-12-01, `npm_and_yarn` and `github_actions`) succeeded on it. The new file's check comes with the first push of `autonomy` into `main` — the release of 1.0.6 does not carry it (`release-1.0.6` predates INFRA-11).
+
+### [ ] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
+**Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
+itself runs in the floor's extension host, Node v16.14.2 (VS Code 1.74.0). The compiler accepts a Node 17–22 API in `src/` outside
+`src/test`, and esbuild's `--target=node16` lowers syntax, not APIs: such a call would fail on the floor alone, where only
+`npm run test:ext:floor` would show it, if a spec reaches it.
+**Done when:** decided and built: a compile of the extension's own sources against Node 16's types (a second tsconfig with
+`@types/node@16` under an alias, say) in `npm run check`, or a recorded decision that the floor run is enough; one API newer than
+Node 16 put in `src/` turns it red.
 
 ### [ ] INFRA-12 · CI's VS Code cache: a snapshot per run `M`
 **Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
@@ -8531,7 +8858,7 @@ on GitHub). Whether a job whose tests failed should still save the download is f
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
 
-### [ ] INFRA-13 · Name the audit findings that are left after P2-40 `S`
+### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
 (2 moderate, 3 high)` to `4 vulnerabilities (3 moderate, 1 high)`. The line counts and does not name, and how npm counts is
 not known here, so which of the four belong to the mocha chain — which did not change — and which, if any, are new is open.
@@ -8560,8 +8887,27 @@ So two real findings (minimatch in vsce's tree, serialize-javascript in mocha's)
 `"Bash(npm audit)"` there or pastes the output here. The output is pasted above.
 **Attempts:** 0 — nothing was built; the loop cannot run the command that names them.
 **Needs human (guardrail):** this item is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it.
+**Done:** this commit — built outside lane mode, by a session the integrator started with `npm audit` allowed to be read (so the
+Attempts and guardrail lines above are history). [executed 2026-12-02, npm 11.16.0, on `autonomy` @ `86d97db`] `npm audit` → `5 vulnerabilities (3 moderate,
+1 high, 1 critical)`: the two of 2026-11-29, each counted twice, and one new, `cross-spawn` 7.0.0 - 7.0.6, critical,
+GHSA-ghv9-86vm-4v8m (command injection on Windows when spawning batch files), at 7.0.6 under `eslint` (`^7.0.6`). Classified as P2-2
+did:
+- `cross-spawn` — dev-only (eslint's; not in the VSIX). Moved within its range: `npm update cross-spawn` → 7.1.2 (lockfile only, with
+  `resolved` and `integrity`); `manifest.test.ts` holds it above the advisory's range (mutant: 7.0.6 back, red). npm also wrote the
+  lockfile's own root `version` as `package.json`'s 1.0.5, which the release commit had left at 1.0.4 — a sync, not a bump.
+- `minimatch` 10.2.6 (+ `@vscode/vsce`, counted again) — dev-only; reachable only through the patterns vsce reads, ours
+  (`.vscodeignore`). Cannot move: 10.2.6 is the newest 10.x and vsce 4.1.1 asks `^10.2.6`; npm's fix is vsce 3.9.1, a downgrade.
+  Accepted until a vsce on minimatch 11.0.8 or later.
+- `serialize-javascript` 6.0.2 (+ `mocha`, counted again) — dev-only; mocha 10.8.2 loads it for `--parallel` alone, which the suite
+  does not use (P2-40). Cannot move: 6.0.2 is the newest 6.x and mocha 10 asks `^6.0.2`; npm's fix is mocha 12, which the floor cannot
+  load (Gotchas). Accepted while mocha stays on 10.
+After it: `npm audit` → `4 vulnerabilities (3 moderate, 1 high)`, the two accepted; `npm audit --omit=dev` → `found 0 vulnerabilities`.
+The spec reads every `cross-spawn` entry of the lockfile, a nested one too (mutant: a nested 7.0.6, red). Review: approved; applied —
+nested copies, this clause. Left as the review's follow-ups, not filed: look again once a vsce on minimatch 11.0.8 or later is out
+(`npm audit` names it then), and the `--parallel` claim is [read] — the acceptance of `serialize-javascript` holds while the suite
+runs mocha without it.
 
-### [ ] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
+### [x] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
 **Why:** Review of P2-40. `.gitignore` ignores `*.log`; `.vscodeignore` does not, and vsce — which walks the folder without
 asking git or `.gitignore` [read, its `out/package.js`] — keeps out only `npm-debug.log`, from its own defaults. A log file
 at the root (`npm test > test.log`) would ship. None is there today: `npx vsce ls --no-dependencies` lists the project's own
@@ -8572,6 +8918,19 @@ files as before.
 was not read; with 4.1.1 the gap is there. The warning `npm run package` prints — 366 files, 198 of them JavaScript, with
 2.32.0 and with 4.1.1 — is the same and goes away with a bundle (P2-1).
 **Needs human (guardrail):** not in the infra line of `scripts/lanes.conf` (filed after the lanes were assigned).
+**Done:** this commit — `.vscodeignore` names `*.log` and `**/*.log`: [executed 2026-12-02, vsce 4.1.1] with `*.log` alone vsce's
+`listFiles` listed `media/run.log` (a line without a slash is the root's files alone to vsce, where git reads it at any depth), and
+`**/*.log` alone keeps the root's out too. `manifest.test.ts` pins both lines and lists, with vsce, a folder of its own holding this
+`.vscodeignore`, `test.log` and `media/run.log` — mutant: both lines out of its copy lists both logs. `npx vsce ls` and
+`npx vsce ls --no-dependencies` list the six files as before (2026-12-02). Review: approved; the comment says why `*.log` stays;
+follow-up INFRA-145.
+
+### [ ] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
+**Why:** Review of INFRA-14. To vsce a line without a slash names the root's files alone [executed 2026-12-02, vsce 4.1.1: `*.log`
+did not keep out `media/run.log`]. `*.vsix`, `bun.lock` and `package-lock.json` are such lines: a `.vsix` written below the root
+(`npm run package -- --out sub/x.vsix`) would ship, as would a lockfile in a subfolder.
+**Done when:** each such line of `.vscodeignore` is checked against vsce's `listFiles` on a folder of the spec's own, as the INFRA-14
+spec does, and gets its `**/` twin where a nested file would ship; `npx vsce ls` lists the six files.
 
 ### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it
@@ -8602,7 +8961,7 @@ without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and te
 leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
 `scripts/lanes.conf`.
 
-### [ ] INFRA-21 · An interrupt during a download leaves what it staged `S`
+### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
 The probe's signal handler exits the process, so the library's own cleanup does not run, and the launcher has no handler at all
 while it downloads (`runTests` installs its Ctrl+C handlers for the test run alone), so `vscode-test-<ms>.zip`, up to 372 MB, stays
@@ -8611,6 +8970,21 @@ a download.
 **Done when:** the probe removes the archive it staged when a signal ends it, as it removes its instances' profiles; the launcher
 does the same on SIGINT, SIGTERM and SIGHUP and then ends as it would have; CLAUDE.md says so for both; a way to see it — a download
 interrupted by hand — is described here. Needs its line in `scripts/lanes.conf`.
+**Done:** this commit — `downloadVSCode` (`src/test/vscodeDownload.ts`) listens for SIGINT, SIGTERM and SIGHUP while the download
+runs: a signal takes its listeners off, removes the archive the call staged and sends the signal again (`end`), which then ends the
+process by default; once the call is over no listener stays. The probe's copy listens on the same list (`ENDING_SIGNALS`, which its
+own handler takes too) and only removes the archive: its handler ends the run. Specs: an emitter of the spec's own for each signal,
+in both suites, and the default `end` through a spied `process.kill`; 11 mutants, each red. How to see it, by hand: a throwaway
+script that calls the compiled helper (`out/test/vscodeDownload.js`) on `downloadAndUnzipVSCode({ version: '1.74.0', cachePath: <an
+empty folder> })` and sends itself SIGINT after 6 s. [executed 2026-12-02, macOS arm64] It exited 130 and left no
+`vscode-test-*.zip` in the temporary folder (10 MB were staged at the signal); with the helper given an emitter of its own instead of
+the process, 23 MB stayed. With `npm run test:ext`: point `.vscode-test` at an empty folder, press Ctrl+C while it says
+`Downloading`, then list `$TMPDIR` for `vscode-test-*.zip` — not run so (the folder is shared by the lanes). The probe the same way:
+`node scripts/test/keybinding.test.js` with `.vscode-test` empty, Ctrl+C at `Downloading` — not run either: its copy is held by the
+specs alone (its handler, registered first, exits only after closing its instances, so the download's listener runs in the same
+emit). Where the signal cannot be sent again — on Windows libuv sends SIGINT and SIGTERM alone [read], and a closed console is SIGHUP
+— `endAsSignalled` exits with 128 + its number (review). The sweep removes any `vscode-test-<n>.zip` that appeared since the call
+began, another lane's archive in progress among them: INFRA-20 has that, and a signal is a third way to it.
 
 ### [x] INFRA-22 · A way to see a download's deadline without editing the scripts `S`
 **Decision (human, 2026-11-30):** no environment variable; closed with this decision.
@@ -8784,13 +9158,23 @@ extension are read and written here." Linux cannot be run where the loop runs, a
 the last line; they are written here, and whatever fails is a new item.
 **Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Node 22 and Node 24 on `ubuntu-latest`, VS Code 1.148.0 on linux: `npm run check` 2291, the suite 292 + 1, and the probe "all checks passed; 2 chord(s) not pressed to the end" (104 PASS lines in Node 22's job). In the terminal: `ctrl+alt+j` "is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it", without and with the extension, and starts no chord there. The pass with the extension ran whole on Linux for the first time.
 
-### [ ] INFRA-132 · In a terminal on Linux a key from the desktop, and Escape, are logged by a soft dispatch alone, which `strayKeys` and `leftBy` do not read `S`
+### [x] INFRA-132 · In a terminal on Linux a key from the desktop, and Escape, are logged by a soft dispatch alone, which `strayKeys` and `leftBy` do not read `S`
 **Why:** Review of INFRA-130. `strayKeys` finds a key the probe did not press by its "Received keydown" line; on Linux a key in a terminal
 has none, so a keystroke from the desktop there is not seen and a check cannot be `DISTURBED`. Escape in a terminal is soft-only too, so
 `leftBy` and `chordEnd` read nothing there — harmless while `TERMINAL` has no `leftThrough`. `dispatchedKey` matches a first key alone:
 a line of chord mode that printed the earlier keys before it would not match.
 **Done when:** `strayKeys` reads the soft dispatch's keys in a terminal, with a spec on a fake log, or this record shows from CI's lines
 why no key from the desktop reaches a terminal of the probe's.
+**Done:** this commit (2026-12-02) — `strayKeys(lines, pressed, { soft })`, called with `soft` for a key pressed in a terminal: a soft
+dispatch that no "Received keydown" line follows counts by the key its "| Resolving" line names, in scan-code form, when the probe did not
+press it; one a dispatch follows (macOS, Windows) is read from that dispatch, once. VS Code's chord-mode lines were read from the bundles:
+1.148.0 logs `| Resolving ${[...chords, key]}` (comma-joined), 1.74.0 `| Resolving ${key} chorded from ${chord}` — `dispatchedKey`
+and the stray read take the key from either. One spec on fake logs (Linux, macOS, both chord forms, a key-code form, the wiring by the
+script's text); seven mutants, each red. Probe on macOS: 1.148.0 and 1.74.0 "all checks passed", 104 PASS each. Left as they were:
+`leftBy` and `chordEnd` read nothing in a terminal on Linux, Escape there being soft-only — harmless while `TERMINAL` has no `leftThrough`;
+a key named by its key code (Windows' mapper) is not read from a soft dispatch alone, where a terminal on Windows logs a dispatch after
+it (INFRA-130). No real keystroke from the desktop has been seen in a terminal on Linux: CI types none. The next CI push should show on
+Linux the terminal's two PASS lines as in run 46783402820, and no `DISTURBED`.
 
 ### [x] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
@@ -8802,21 +9186,51 @@ a human to push and read CI.
 **CI, read 2026-12-02 (run 46778249713, `autonomy` @ 712a901, the human's push):** Windows measured. The job "Keybinding probe on Windows" (VS Code 1.148.0 on win32) passed: 104 PASS, "all checks passed; 2 chord(s) not pressed to the end". Of them, `ctrl+alt+j` is bound to nothing with a notebook open and its list of cells focused, for each of the nine chords, and with the extension it starts a chord there; the controls `ctrl+d`, `ctrl+k` and `alt+y` read as INFRA-61 expected. Linux is still unmeasured: the matrix jobs failed `npm run check` before their probe step, on the Python 3.12 hint fixed in `5bc1c11`. The next push reads it.
 **Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Linux: in the same run, 10 PASS lines name the notebook state (Node 22's job) — `ctrl+alt+j` bound to nothing with a notebook's list of cells focused, and with the extension starting a chord there. Windows was read from run 46778249713. Both platforms measured.
 
-### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
+### INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured
 **Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next
 key's begin is in neither's `stray`, and between the keys of a chord it still ends the chord unseen. INFRA-30 measured with an ArrowRight the
 probe pressed itself through DevTools, not with a keystroke typed into another app.
-**Done when:** each key's window begins where the one before it ended — the line index handed through `pressChord`, or another way — with a
-spec, and one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
+Split in place on 2026-12-02: the second clause needs a person at an unlocked desktop.
 
-### [ ] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
+### [x] INFRA-113a · Each key of a chord reads the log from where the key before it stopped `S`
+**Done when:** each key's window begins where the one before it ended — the line index handed through `pressChord`, or another way — with a
+spec.
+**Done:** this commit (2026-12-02) — `resolve` takes `from` (`before = from ?? cdp.consoleLines().length`), reads the log once at its end for
+`stray` and `source` and returns `end`; `pressChord` hands `results[index - 1]?.end` to the next key, and the chords of the pass with the
+extension pass it on. A spec on a fake press and a fake log, the wiring read from the script's text; six mutants, each red. Probe on macOS
+1.148.0 and 1.74.0 "all checks passed", 104 PASS each. The gap the Why names had zero width already [read]: the console lines grow only in
+`ws.onmessage`, a macrotask, and between one `resolve`'s last read and the next one's `before` there are only microtasks — so no key was
+lost there; the change makes that hold by construction, should an `await` ever come between two keys of a chord. Deliberately left: the keys
+of CONTEXTS, VIEWS and TERMINAL hand on no `end`, as their reach steps press keys of the probe's own (F1, Enter, `down`) that would be read
+as stray, and no chord is open between them.
+
+### [x] INFRA-113b · One run on macOS with a real keystroke from another app, reported `DISTURBED` `S`
+**Done when:** one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** closed unmeasured. A key from the desktop is read and reported `DISTURBED` on fake logs (INFRA-30, INFRA-113a, INFRA-132), and one real stray `MetaLeft` was reported so by a floor run on 2026-12-02 (INFRA-111's session). A tap by hand would prove no more than that.
+
+### [x] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
 **Why:** Review of INFRA-29. The instance without the extension still sleeps 3 s after its log is proven, as both did before INFRA-29: a
 binding of a built-in extension registered after that would leave a first key free for the wrong reason — the mirror of the FAIL INFRA-29
 removed. Not seen; the extension's own bindings were there at the first press on 1.148.0 and 1.74.0.
 **Done when:** that instance waits, within a deadline, until a key a built-in extension binds resolves to its command in the log — or the
 record shows why the workbench's contributions are complete once the log is on —, the 3 s go, and both versions pass.
+**Done:** this commit (2026-12-02) — `builtInsRegistered`: the instance without the extension opens `probe.md` by Quick Open, presses
+`cmd+k` / `ctrl+k` in it until the log says the chord was started by a binding of `built-in extension …` (`bindingSource`, read from the
+key's summary line; `builtInBinding`), 30 s at most (`registered` with `by` and `whose`), then closes it with "View: Revert and Close Editor"
+("View: Close Editor" had the palette list "View: Close All Editor Groups" first) and requires probe.txt active again; `sleep(3000)` is gone.
+Read from the package.json of each built-in extension: every binding of theirs has a `when` false in the probe's plain text file on 1.74.0,
+and markdown's `cmd+k v` applies in a markdown file on both versions. Deviation from the wording, the loop's decision: the key starts that
+binding's chord — the source the log names proves the binding is in the table — rather than resolving to its command, as completing
+`cmd+k v` would open a preview. That every built-in extension's bindings come with markdown's rests on VS Code handing the extension point
+all scanned extensions at once [inferred]. [executed, macOS arm64] 1.148.0: "started the chord of a binding of built-in extension
+vscode.markdown-language-features at press 1", the `cmd+k` control in probe.txt naming git's binding; 1.74.0 the same at press 1, the
+control naming "built-in" — a plain file would never prove it. Both "all checks passed; 2 chord(s) not pressed to the end", 104 PASS. No
+wait longer than one press has been seen. Eleven mutants, each red. Not measured on Linux and Windows: the next CI push should print
+"without the extension: ctrl+k in probe.md started the chord of a binding of built-in extension …" in the matrix jobs and in the Windows job.
+**Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the proof is a built-in extension's chord started by cmd+k / ctrl+k in `probe.md`, not a command run to the end: ending `cmd+k v` would open a markdown preview. Merged on `autonomy`; both probes green on macOS after the merge.
+**CI, read 2026-12-02 (run 46825992373, `autonomy` @ 2bd58b9, all five jobs green):** on Linux (Node 22) and Windows the probe printed "ctrl+k in probe.md started the chord of a binding of built-in extension vscode.markdown-language-features at press 1" and "all checks passed"; the chord-mode control names its source "built-in extension vscode.git".
 
-### [ ] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
+### [x] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
 **Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
 was never proved focused in ten `ctrl+space` presses — once in the instance without the extension (all nine checks there failed "VS Code's log
 never said that a suggestion of the list has the focus"), once in the one with it; what each press ran was not yet in the FAIL line. Three times,
@@ -8827,6 +9241,65 @@ last three floor runs. The FAIL lines now name what each `ctrl+space` ran (`trie
 the probe waits it out or the record says why VS Code closes the list; ten floor runs in a row pass.
 Also seen once in those runs, on 1.148.0 in a diagnostic run: "with the extension: alt+cmd+j cmd+l runs leetcode.fetchProblem — … the probe does
 not see its QuickPick" (`/tmp` output, not kept); not seen again.
+**Seen 2026-12-02 (not reproduced):** [executed, macOS arm64, 1.74.0 with `--floor`] 18 floor runs — 8 before INFRA-140, 10 after —, and
+neither symptom in any: the list was proved focused in 180 of 180 of its checks, and no chord's Escape found the widget gone. The 2 red
+runs of the 8 were other failures (INFRA-140, INFRA-141); the 10 after INFRA-140 passed in a row, so this item's last clause is met. Its
+cause clause is not: no line of either symptom came to read it from. Left open for the next floor run that shows one — its FAIL line names
+`tried` or `chordEnd` —; more runs here are the loop's own to make, no human's.
+**Reproduced 2026-12-02:** [executed, macOS arm64, 1.74.0 with `--floor`, on the tree rebased onto `autonomy` @ 3ad45af] 3 of 11 floor runs.
+Twice with the extension, the list proved focused just before: "starts a chord with the suggest widget open with a suggestion focused —
+alt+cmd+j waits for the rest of the chord, and the status bar says so — the probe did not get there: Escape is bound to nothing; the Escape
+before, which was to end the chord, is bound to nothing". Once without it, all nine checks of the state: "alt+cmd+j is bound to nothing — the
+probe did not get there: Escape is bound to nothing", after the proof. Why VS Code closes the list [read, 1.74.0's workbench.desktop.main.js]:
+the suggest model subscribes `completionProvider.onDidChange(() => { this.v(); this.w() })`, and `w()` cancels the active session or triggers
+it again (`this.trigger({auto: this.d===2, shy: false}, true)`) — a completion provider registered late, by an extension that activates, re-runs
+the list under the probe. Which extension did is not read [inferred]: the log does not say, and no line of the probe's names it.
+**Done:** this commit (2026-12-02) — the probe waits it out: `reachAndPress` takes `notThere`, which gives why a key was pressed outside its
+state (`seenIn`'s words); while it gives one, the state is reached anew after its undo and the key pressed again, REACH_ATTEMPTS = 3, the last
+attempt judged — a key VS Code binds fails all the same —, and the detail says at which attempt the probe got there and why each before did
+not (`attemptsSaid`). Ten floor runs in a row passed after it [executed]; the retry fired once, in run 9's notebook state (all nine keys at
+attempt 2) — before the reasons were kept, so that miss is unexplained —, and never in the suggest list. Of the Done when's cause clause: the
+lines show the list went away; why is read from the bundle, not from the lines. The first symptom (never proved focused in ten `ctrl+space`)
+was not seen again: its cause is unread, and it is waited out by the same retry. Both, and the notebook miss, are INFRA-142. One spec on a
+fake press, nine mutants each red; probe 1.148.0 and `--floor` "all checks passed", 104 PASS; `npm run check` exit 0.
+
+### [ ] INFRA-142 · What the reach retry's kept reasons say: the late completion provider, the notebook's miss, a list never focused `S`
+**Why:** INFRA-111. The retry passes a state got to at a later attempt, and since its review the detail keeps why each attempt before did not
+("got there at attempt 2 of 3, after attempt 1 — the probe did not get there: …"). The provider that re-runs the suggest list is [inferred];
+run 9's notebook miss (2026-12-02, 1.74.0, all nine keys at attempt 2) had no reason kept; a list never proved focused in ten `ctrl+space`
+was not seen since 2026-12-01.
+**Done when:** a run's "got there at attempt" lines are read — locally or in CI — for each of the three, and each is named in this record,
+or the probe is made to name the provider (VS Code's log of extension activation, or the activation events of the built-in extensions
+compared); until such a line comes, nothing to read.
+
+### [ ] INFRA-143 · reachNotebook leaves a Quick Open that opened late, and a retry's `cmd+p` closes it `S`
+**Why:** Review of INFRA-111's retry. When Quick Open does not open within the wait, reachNotebook returns "Quick Open did not open" without
+an Escape; a Quick Open that opens after that is left up, and the retry's `cmd+p` / `ctrl+p` toggles it closed instead of opening it.
+**Done when:** that branch leaves no Quick Open up — an Escape once it is seen, or a wait that reads it closed — with a spec on a fake app.
+
+### [x] INFRA-140 · On 1.74.0 the copy-link chord does not see its state while the open-link chord's toast is up `S`
+**Why:** Found in INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 4 of 8]: "alt+cmd+j cmd+c runs leetcode.copyProblemLink —
+not pressed to the end: after "View: Close All Editors" the probe does not see a window with no editor …, and no message of an earlier chord".
+Open Problem in Browser, the chord before it, shows the same text; CLEAR_ALERTS empties the announcement, not a toast; and 1.74.0 purges an
+info toast 15 s after it came, only while the window has the desktop's focus [read: `{[Info]:15e3,[Warning]:18e3,[Error]:2e4}` in its
+NotificationsToasts]. A new notification equal to one up closes it and is shown in its place [read: `addNotification`], so the old toast
+holds `ready` false until the key that would raise the new one. And a FAIL line of a state not seen did not say which part was missing.
+**Done when:** the state's reach clears every toast first, a state not seen names what was missing, and a command whose QuickPick is not seen
+says whether the window had the desktop's focus; ten floor runs in a row pass.
+**Done:** this commit (2026-12-02) — `noEditorState` gains `clear` ("Notifications: Clear All Notifications", run after CLEAR_ALERTS and
+before `reach`) and `whyNot`, read before the Escape of a key not pressed (`notReadyDetail`); `resolve` reads `document.hasFocus()` and
+`notSeenDetail` names a window without the desktop's focus. One spec on the fake page and the probe's text; nine mutants, each red. Probe:
+10 floor runs in a row "all checks passed" (8 before: 6), and on the tree rebased onto `autonomy` 1.148.0 and 1.74.0 each "all checks
+passed; 2 chord(s) not pressed to the end", 104 PASS. Linux and Windows: the clear is one palette command more per chord with a state; the
+next CI push should show the same PASS lines and no "Command Palette lists" error for "Notifications: Clear All Notifications".
+
+### [ ] INFRA-141 · On 1.74.0 "LeetCode: New Problem File" ran from its chord and its QuickPick was not seen `S`
+**Why:** INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 5 of 8]: "alt+cmd+j cmd+n runs leetcode.newProblemFile — runs
+leetcode.newProblemFile, but the probe does not see its QuickPick"; not seen in the 10 runs after. Like the fetchProblem line INFRA-111
+saw once on 1.148.0. VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus (Gotchas, INFRA-43):
+since INFRA-140 the FAIL line says when the window did not have it.
+**Done when:** a FAIL line of this kind is read for its focus clause, and the probe waits out the cause it names or the record says why it
+cannot; until such a line comes, nothing to read.
 
 ### [x] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
 **Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —

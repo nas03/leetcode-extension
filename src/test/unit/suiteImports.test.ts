@@ -8,19 +8,33 @@ import { describe, expect, it } from 'vitest';
 // command it registers) sets lives in the bundle's copy: read through that module's own `out/*.js`, it is another copy's —
 // `favouritesStore()` from `out/pickProblem.js` answered `undefined`. The suite reads such state through `src/extension.ts`,
 // whose `out/extension.js` is the bundle. So this spec reads every source as TypeScript and fails on a suite import of an
-// exported function that reads or writes a module's top-level `let`, from any module but `extension`.
+// exported function that reaches a module's top-level `let`, from any module but `extension` — by naming it, or by
+// naming a function that does, in its own module or in one it imports from (BACKLOG P2-321: `registerFetchProblem` reads
+// `favouritesStore()`).
 
 const root = resolve(__dirname, '../../..');
 const src = resolve(root, 'src');
 
 /**
- * The top-level `let`s that are not activation's state, each with why: the suite sets and reads them through its own copy alone.
- * A name here that no module declares any more fails the spec, so the table cannot outlive its variable.
+ * The functions that reach such a `let` and are not to be counted as accessors of activation state, each by the name it is
+ * declared as in its module, with why: the suite works with that state through its own copy alone. What reaches a `let` by
+ * naming a function of this table is an accessor unless it is named here too — a getter of `keptFolder` added later is counted
+ * at once. A name here that its module no longer declares, or that would not be counted but for this table, fails the spec, so the
+ * table cannot outlive its function or its reason; whether the suite still imports it is not held (P2-321b).
  */
 const NOT_ACTIVATION_STATE: Record<string, Record<string, string>> = {
   'src/debugExamples.ts': {
-    keptFolder: 'the folder of the last session `debugExamples()` started: the suite starts its sessions by calling `debugExamples()` '
-      + 'of its own copy, and removes their folders by `removeDebugFolder()` of that copy — never one the registered command kept',
+    debugExamples: 'reads and sets `keptFolder`, the folder of the last session it started: the suite starts its sessions by calling '
+      + '`debugExamples()` of its own copy, and removes their folders by `removeDebugFolder()` and `removeDebugFolderNow()` of that copy '
+      + '— never one the registered command kept',
+    debugExamplesCommand: 'calls `debugExamples`: the sessions it starts are the suite\'s own, as `debugExamples` says',
+    removeDebugFolder: 'reads `keptFolder` of its own copy: the folder of a session the suite started by `debugExamples()` of it',
+    removeDebugFolderNow: 'reads `keptFolder` of its own copy: the same, at once, as a spec of the suite stands in for a deactivation',
+  },
+  'src/runExamples.ts': {
+    runExamples: 'reaches `outputOfVSCode` through `outputChannel()` alone, and asks for it only once a run of Python is over: every '
+      + 'call of the suite that gets there hands it an Output channel of its own (`deps.output`), so the copy never makes one',
+    runExamplesCommand: 'calls `runExamples`, which the suite gives an Output channel wherever it could make one',
   },
 };
 
@@ -36,6 +50,11 @@ function parse(file: string, text = readFileSync(resolve(root, file), 'utf8')): 
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 }
 
+/** The sources of the extension, parsed. */
+function tree(): Map<string, ts.SourceFile> {
+  return new Map(modules().map((file) => [file, parse(file)] as const));
+}
+
 /** The names of a source's top-level `let`s. */
 function topLevelLets(source: ts.SourceFile): string[] {
   return source.statements
@@ -45,87 +64,165 @@ function topLevelLets(source: ts.SourceFile): string[] {
     .flatMap((declaration) => (ts.isIdentifier(declaration.name) ? [declaration.name.text] : []));
 }
 
-function isExported(node: ts.Node): boolean {
-  return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
-}
-
-/** Every identifier's text under `node`. */
-function identifiersIn(node: ts.Node): Set<string> {
-  const found = new Set<string>();
-  const visit = (child: ts.Node): void => {
-    if (ts.isIdentifier(child)) {
-      found.add(child.text);
-    }
-    ts.forEachChild(child, visit);
-  };
-  visit(node);
-  return found;
-}
-
-/**
- * The exported functions — declarations, constants and `let`s whose value is written in place, classes — of `source` whose text
- * names one of `lets`, each by the name it is exported as (`default` too) with the names it uses: exported by a modifier, by an
- * export list (`export { a as b }`) or by `export default`. What a function reaches through another function is not followed.
- */
-function accessorsOf(source: ts.SourceFile, lets: string[]): Map<string, string[]> {
+/** The top-level declarations of `source` that hold code, by the name they are declared as: functions, classes and initializers. */
+function declarationsOf(source: ts.SourceFile): Map<string, ts.Node> {
   const declared = new Map<string, ts.Node>();
-  const exported: [exportedAs: string, node: ts.Node | undefined][] = [];
   for (const statement of source.statements) {
-    const isDefault = ts.canHaveModifiers(statement)
-      && (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
-    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement))) {
+    if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
       if (statement.name !== undefined) {
         declared.set(statement.name.text, statement);
-      }
-      if (isExported(statement)) {
-        exported.push([isDefault ? 'default' : statement.name?.text ?? 'default', statement]);
       }
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         if (ts.isIdentifier(declaration.name) && declaration.initializer !== undefined) {
           declared.set(declaration.name.text, declaration.initializer);
-          if (isExported(statement)) {
-            exported.push([declaration.name.text, declaration.initializer]);
-          }
+        }
+      }
+    }
+  }
+  return declared;
+}
+
+/** The module of `sources` a relative specifier of `file` names — `.js` read as `.ts`, a folder as its `index.ts` —; else `undefined`. */
+function moduleOf(sources: Map<string, ts.SourceFile>, file: string, specifier: string): string | undefined {
+  const path = relative(root, resolve(dirname(resolve(root, file)), specifier.replace(/\.js$/, ''))).split(sep).join('/');
+  return sources.has(`${path}.ts`) ? `${path}.ts` : sources.has(`${path}/index.ts`) ? `${path}/index.ts` : undefined;
+}
+
+/** What a module's `exports` holds for a name it is exported as. */
+interface Export { node?: ts.Node; binding?: string }
+
+/** A name as the reading follows it across modules: the module it comes from and the name it is exported as there. */
+const keyOf = (file: string, name: string): string => `${file}#${name}`;
+
+/**
+ * What `source` (the module `file` of `sources`) exports, by the name it is exported as: a value written in place — a function, a
+ * class, an initializer, an anonymous `export default` —, a declaration it names (`export { a as b }`, `export default a`), or a
+ * binding of another module it re-exports (`export { a as b } from './m'`, an import of its own under `export { a }`). What is
+ * exported as a type alone is left out.
+ */
+function exportsOf(sources: Map<string, ts.SourceFile>, file: string, source: ts.SourceFile): Map<string, Export> {
+  const declared = declarationsOf(source);
+  const exported = new Map<string, Export>();
+  const modifiersOf = (node: ts.Node): readonly ts.ModifierLike[] => (ts.canHaveModifiers(node) ? ts.getModifiers(node) ?? [] : []);
+  for (const statement of source.statements) {
+    const modifiers = modifiersOf(statement);
+    if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
+      if (modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+        const isDefault = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+        exported.set(isDefault ? 'default' : statement.name?.text ?? 'default', { node: statement });
+      }
+    } else if (ts.isVariableStatement(statement) && modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name) && declaration.initializer !== undefined) {
+          exported.set(declaration.name.text, { node: declaration.initializer });
         }
       }
     }
   }
   for (const statement of source.statements) {
-    if (ts.isExportDeclaration(statement) && statement.moduleSpecifier === undefined && !statement.isTypeOnly
-      && statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
+    const from = ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier)
+      ? moduleOf(sources, file, statement.moduleSpecifier.text)
+      : undefined;
+    if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
       for (const element of statement.exportClause.elements) {
-        exported.push([element.name.text, declared.get((element.propertyName ?? element.name).text)]);
+        if (!element.isTypeOnly) {
+          const local = (element.propertyName ?? element.name).text;
+          // From another module the name is no binding of this module's text, which may import the same name from elsewhere
+          exported.set(element.name.text, from === undefined
+            ? (declared.has(local) ? { node: declared.get(local) } : { binding: local })
+            : { binding: `from ${local}` });
+        }
       }
     } else if (ts.isExportAssignment(statement)) {
-      exported.push(['default', ts.isIdentifier(statement.expression) ? declared.get(statement.expression.text) : statement.expression]);
+      exported.set('default', { node: ts.isIdentifier(statement.expression) ? declared.get(statement.expression.text) : statement.expression });
     }
   }
-  const accessors = new Map<string, string[]>();
-  for (const [name, node] of exported) {
-    const used = node === undefined ? [] : lets.filter((variable) => identifiersIn(node).has(variable));
-    if (used.length > 0) {
-      accessors.set(name, used);
-    }
-  }
-  return accessors;
+  return exported;
 }
 
-/** Every module but `extension` with its exported accessors of activation state: of the `let`s `NOT_ACTIVATION_STATE` does not name. */
-function activationAccessors(): Map<string, Map<string, string[]>> {
-  const found = new Map<string, Map<string, string[]>>();
-  for (const file of modules()) {
-    if (file === 'src/extension.ts') {
-      continue;
-    }
-    const source = parse(file);
-    const lets = topLevelLets(source).filter((variable) => NOT_ACTIVATION_STATE[file]?.[variable] === undefined);
-    const accessors = accessorsOf(source, lets);
-    if (accessors.size > 0) {
-      found.set(file, accessors);
+/** What the reading needs of one module: its state, its declarations, what each candidate names, its import bindings and its exports. */
+interface Module {
+  lets: Set<string>;
+  declared: Map<string, ts.Node>;
+  /** Each candidate with the names of its own module its text names, and the keys of what it takes of other modules. */
+  candidates: Map<ts.Node, { names: Set<string>; keys: string[] }>;
+  /**
+   * The local names of what it takes of other modules, each with its key: a named import (`import { a as b }`), a default import, and
+   * under `from a` an `export { a as b } from` — no binding of the module's text.
+   */
+  bindings: Map<string, string>;
+  exports: Map<string, Export>;
+}
+
+function readModule(sources: Map<string, ts.SourceFile>, file: string): Module {
+  const source = sources.get(file) as ts.SourceFile;
+  const declared = declarationsOf(source);
+  const bindings = new Map<string, string>();
+  const namespaces = new Map<string, string>();
+  const from = (specifier: ts.Expression | undefined): string | undefined => (specifier !== undefined && ts.isStringLiteral(specifier)
+    ? moduleOf(sources, file, specifier.text)
+    : undefined);
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement) && statement.importClause !== undefined && !statement.importClause.isTypeOnly) {
+      const module = from(statement.moduleSpecifier);
+      const named = statement.importClause.namedBindings;
+      if (module !== undefined && named !== undefined && ts.isNamespaceImport(named)) {
+        namespaces.set(named.name.text, module);
+      }
+      if (module !== undefined && statement.importClause.name !== undefined) {
+        bindings.set(statement.importClause.name.text, keyOf(module, 'default'));
+      }
+      if (module !== undefined && named !== undefined && ts.isNamedImports(named)) {
+        for (const element of named.elements) {
+          if (!element.isTypeOnly) {
+            bindings.set(element.name.text, keyOf(module, (element.propertyName ?? element.name).text));
+          }
+        }
+      }
+    } else if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
+      const module = from(statement.moduleSpecifier);
+      if (module !== undefined) {
+        for (const element of statement.exportClause.elements) {
+          if (!element.isTypeOnly) {
+            bindings.set(`from ${(element.propertyName ?? element.name).text}`, keyOf(module, (element.propertyName ?? element.name).text));
+          }
+        }
+      }
+    } else if (ts.isImportEqualsDeclaration(statement) && !statement.isTypeOnly && ts.isExternalModuleReference(statement.moduleReference)) {
+      const module = from(statement.moduleReference.expression);
+      if (module !== undefined) {
+        namespaces.set(statement.name.text, module);
+      }
     }
   }
-  return found;
+  const exports = exportsOf(sources, file, source);
+  const candidates = new Map<ts.Node, { names: Set<string>; keys: string[] }>();
+  for (const node of new Set([...declared.values(), ...[...exports.values()].flatMap((entry) => (entry.node === undefined ? [] : [entry.node]))])) {
+    const names = new Set<string>();
+    const keys: string[] = [];
+    const visit = (child: ts.Node): void => {
+      if (ts.isIdentifier(child)) {
+        const parent = child.parent;
+        // The name of a property access is no reference to a binding — `other.read` does not name `read` — unless the object is a
+        // namespace import: `state.read` is what `state`'s module exports as `read`
+        const property = ts.isPropertyAccessExpression(parent) && parent.name === child;
+        if (property && ts.isIdentifier(parent.expression) && namespaces.has(parent.expression.text)) {
+          keys.push(keyOf(namespaces.get(parent.expression.text) as string, child.text));
+        } else if (!(property || (ts.isQualifiedName(parent) && parent.right === child) || (ts.isBindingElement(parent) && parent.propertyName === child))) {
+          if (bindings.has(child.text)) {
+            keys.push(bindings.get(child.text) as string);
+          } else {
+            names.add(child.text);
+          }
+        }
+      }
+      ts.forEachChild(child, visit);
+    };
+    visit(node);
+    candidates.set(node, { names, keys });
+  }
+  return { lets: new Set(topLevelLets(source)), declared, candidates, bindings, exports };
 }
 
 /** The source a suite file's specifier names, by its path from the root, when it is one of the extension's; else `undefined`. */
@@ -136,6 +233,97 @@ function moduleNamed(suiteFile: string, specifier: string): string | undefined {
   const path = relative(root, resolve(dirname(resolve(root, suiteFile)), specifier.replace(/\.js$/, ''))).split(sep).join('/');
   const file = existsSync(resolve(root, `${path}.ts`)) ? `${path}.ts` : `${path}/index.ts`;
   return file.startsWith('src/') && !file.startsWith('src/test/') ? file : undefined;
+}
+
+/**
+ * The reading: for every module of `sources`, its exported names that reach a top-level `let` of the modules of `sources` — by
+ * naming it, by naming a function of their module that does, or through a binding of a module whose export does —, each with the
+ * names of the lets reached, until nothing more is reached. A name is read wherever it stands in the value's
+ * text, in a call or as a value handed on; what a parameter or a local of the same name shadows is not told apart. A function
+ * declared in its module under a name `exempt` gives for that module is left out (NOT_ACTIVATION_STATE).
+ */
+function accessorsOf(sources: Map<string, ts.SourceFile>, exempt: Record<string, Record<string, string>> = {}): Map<string, Map<string, string[]>> {
+  const read = new Map([...sources].map(([file]) => [file, readModule(sources, file)] as const));
+  const ofNode = new Map<string, Map<ts.Node, Set<string>>>();
+  const ofBinding = new Map<string, Map<string, Set<string>>>();
+  const none = (): Set<string> => new Set<string>();
+  const ofExport = (key: string): Set<string> => {
+    const at = key.indexOf('#');
+    const file = key.slice(0, at);
+    const entry = read.get(file)?.exports.get(key.slice(at + 1));
+    return entry?.node !== undefined ? ofNode.get(file)?.get(entry.node) ?? none()
+      : entry?.binding !== undefined ? ofBinding.get(file)?.get(entry.binding) ?? none() : none();
+  };
+  // Every pass reads what the last one held; a set is kept only once it names something, and a pass that gains none ends the reading
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [file, module] of read) {
+      const nodes = ofNode.get(file) ?? new Map<ts.Node, Set<string>>();
+      const bound = ofBinding.get(file) ?? new Map<string, Set<string>>();
+      ofNode.set(file, nodes);
+      ofBinding.set(file, bound);
+      function keep<K>(holder: Map<K, Set<string>>, key: K, reached: Set<string>): void {
+        const grown = new Set([...holder.get(key) ?? [], ...reached]);
+        if (grown.size !== (holder.get(key)?.size ?? 0)) {
+          holder.set(key, grown);
+          changed = true;
+        }
+      }
+      for (const [binding, key] of module.bindings) {
+        keep(bound, binding, ofExport(key));
+      }
+      for (const [node, refs] of module.candidates) {
+        const reached = new Set([...refs.names].filter((name) => module.lets.has(name)));
+        for (const name of refs.names) {
+          for (const variable of nodes.get(module.declared.get(name) as ts.Node) ?? []) {
+            reached.add(variable);
+          }
+        }
+        for (const key of refs.keys) {
+          for (const variable of ofExport(key)) {
+            reached.add(variable);
+          }
+        }
+        keep(nodes, node, reached);
+      }
+    }
+  }
+  const accessors = new Map<string, Map<string, string[]>>();
+  for (const [file, module] of read) {
+    const exempted = new Set(Object.keys(exempt[file] ?? {}).flatMap((name) => (module.declared.has(name) ? [module.declared.get(name)] : [])));
+    const ofModule = new Map<string, string[]>();
+    for (const [name, entry] of module.exports) {
+      const reached = entry.node !== undefined ? ofNode.get(file)?.get(entry.node) : entry.binding !== undefined ? ofBinding.get(file)?.get(entry.binding) : undefined;
+      if (reached !== undefined && !(entry.node !== undefined && exempted.has(entry.node))) {
+        ofModule.set(name, [...reached]);
+      }
+    }
+    if (ofModule.size > 0) {
+      accessors.set(file, ofModule);
+    }
+  }
+  return accessors;
+}
+
+/** `sources` but `extension`, with its exported accessors of activation state: those `exempt` does not name. */
+function activationAccessors(sources: Map<string, ts.SourceFile>, exempt: Record<string, Record<string, string>> = NOT_ACTIVATION_STATE): Map<string, Map<string, string[]>> {
+  const accessors = accessorsOf(sources, exempt);
+  accessors.delete('src/extension.ts');
+  return accessors;
+}
+
+/** The sources of a reading on text of the spec's own: `src/probe.ts` from `text`, and one module more for each entry of `others`. */
+function sourcesOf(text: string, others: Record<string, string> = {}): Map<string, ts.SourceFile> {
+  return new Map([
+    ['src/probe.ts', parse('src/probe.ts', text)],
+    ...Object.entries(others).map(([name, source]): [string, ts.SourceFile] => [`src/${name}.ts`, parse(`src/${name}.ts`, source)]),
+  ]);
+}
+
+/** The names the reading counts in `src/probe.ts`: its exports that reach a top-level `let`, but for those `exempt` names. */
+function namesIn(sources: Map<string, ts.SourceFile>, exempt: Record<string, Record<string, string>> = {}): string[] {
+  return [...accessorsOf(sources, exempt).get('src/probe.ts')?.keys() ?? []];
 }
 
 /**
@@ -202,20 +390,51 @@ function wrongCopies(suiteFile: string, text: string, accessors: Map<string, Map
 }
 
 describe('the suite reads activation state through extension alone (BACKLOG P2-152)', () => {
-  const accessors = activationAccessors();
+  const sources = tree();
+  const unexempted = activationAccessors(sources, {});
+  const accessors = activationAccessors(sources);
+  const exempted = Object.entries(NOT_ACTIVATION_STATE).flatMap(([file, functions]) => Object.keys(functions).map((name) => ({ file, name })));
+  /** The names a function of a module is exported as: its declaration, matched to what the module exports. */
+  const exportedAs = ({ file, name }: { file: string; name: string }): string[] => {
+    const source = parse(file);
+    const node = declarationsOf(source).get(name);
+    return [...exportsOf(sources, file, source)].filter(([, entry]) => node !== undefined && entry.node === node).map(([exported]) => exported);
+  };
 
-  // Not vacuous: the reading finds the accessors that are there today, each by the variable it uses
-  it('finds the module-level accessors of activation state there are', () => {
+  // Not vacuous: the reading finds the accessors that are there today, each by the variable it reaches — through a call in
+  // its module (`registerFetchProblem` names no variable itself) and across modules (`registerNewProblemFile` imports one)
+  it('finds the accessors of activation state there are, each by the variable it reaches', () => {
     expect(accessors.get('src/pickProblem.ts')).toEqual(new Map([
       ['useFavourites', ['favouritesOfActivation']],
       ['favouritesStore', ['favouritesOfActivation']],
+      ['registerFetchProblem', ['favouritesOfActivation']],
     ]));
+    expect(accessors.get('src/newFile.ts')).toEqual(new Map([['registerNewProblemFile', ['favouritesOfActivation']]]));
     expect(accessors.get('src/runExamples.ts')).toEqual(new Map([['registerRunExamples', ['outputOfVSCode']]]));
+    expect(accessors.get('src/debugExamples.ts')).toEqual(new Map([['registerDebugExamples', ['keptFolder']]]));
   });
 
-  it('names in NOT_ACTIVATION_STATE only top-level lets that are there', () => {
-    for (const [file, variables] of Object.entries(NOT_ACTIVATION_STATE)) {
-      expect(topLevelLets(parse(file)), file).toEqual(expect.arrayContaining(Object.keys(variables)));
+  it('counts, but for the table, what reaches the state through a call', () => {
+    expect([...(unexempted.get('src/runExamples.ts')?.keys() ?? [])]).toEqual(['runExamples', 'runExamplesCommand', 'registerRunExamples']);
+    expect([...(unexempted.get('src/debugExamples.ts')?.keys() ?? [])])
+      .toEqual(['removeDebugFolder', 'removeDebugFolderNow', 'debugExamples', 'debugExamplesCommand', 'registerDebugExamples']);
+  });
+
+  // The table cannot outlive its function or its reason; that the suite still imports each name is P2-321b's to hold
+  it('names in NOT_ACTIVATION_STATE only functions their modules declare', () => {
+    expect(exempted.length, 'the table is not empty').toBeGreaterThan(0);
+    for (const [file, functions] of Object.entries(NOT_ACTIVATION_STATE)) {
+      expect(modules(), `${file} is a module of the extension`).toContain(file);
+      for (const name of Object.keys(functions)) {
+        expect(declarationsOf(parse(file)).has(name), `${file}: ${name} is declared`).toBe(true);
+      }
+    }
+  });
+
+  it('names in NOT_ACTIVATION_STATE only functions that would be counted but for it', () => {
+    for (const exempt of exempted) {
+      const names = exportedAs(exempt);
+      expect(names.length > 0 && names.some((name) => unexempted.get(exempt.file)?.has(name)), `${exempt.file}: ${exempt.name} reaches a top-level let`).toBe(true);
     }
   });
 
@@ -231,7 +450,7 @@ describe('the suite reads activation state through extension alone (BACKLOG P2-1
     expect(found, 'read activation state through src/extension.ts, which re-exports it — out/extension.js is the bundle VS Code runs').toEqual([]);
   });
 
-  // The reading of a module, on text of its own: each form a module could export an accessor in
+  // The reading of a module, on text of its own: each form a module could export an accessor in, and each state it counts
   it.each([
     ['let s = 0; export function get() { return s; }', ['get']],
     ['let s = 0; function get() { return s; } export { get as read };', ['read']],
@@ -242,8 +461,60 @@ describe('the suite reads activation state through extension alone (BACKLOG P2-1
     ['let s = 0; function get() { return s; }', []],
     ['const s = 0; export function get() { return s; }', []],
   ])('in %s the accessors are %j', (text, names) => {
-    const source = parse('src/probe.ts', text);
-    expect([...accessorsOf(source, topLevelLets(source)).keys()]).toEqual(names);
+    expect(namesIn(sourcesOf(text))).toEqual(names);
+  });
+
+  // What a function reaches through a call in its own module (BACKLOG P2-321)
+  it.each([
+    ['let s = 0; function read() { return s; } export function get() { return read(); }', ['get']],
+    ['let s = 0; function read() { return s; } export function get() { return read(); } export { read as peek };', ['get', 'peek']],
+    ['let s = 0; export const get = () => mid(); function mid() { return read(); } function read() { return s; }', ['get']],
+    ['let s = 0; function read() { return s; } export const handlers = { onDidAccept: read };', ['handlers']],
+    ['let s = 0; export function a() { return b(); } function b() { return a() + s; }', ['a']],
+    // No reference: the name of a property access, and a property named as the variable
+    ['let s = 0; function read() { return s; } export function get(other) { return other.read(); }', []],
+    ['let s = 0; export function get(other) { return other.s; }', []],
+    // Not told apart: a parameter named as a function that reads the variable is read as a call of it
+    ['let s = 0; function read() { return s; } export function get(read) { return read(); }', ['get']],
+    // Not told apart either: a class member named as a function that reads the variable counts for its class
+    ['let s = 0; function read() { return s; } export class Kept { read() { return 1; } }', ['Kept']],
+  ])('in %s the accessors are %j', (text, names) => {
+    expect(namesIn(sourcesOf(text))).toEqual(names);
+  });
+
+  // What a function reaches in another module of `src/`: an accessor it imports, or re-exports under a name of its own
+  const state = { state: 'let s = 0; export function read() { return s; }' };
+  const through = { ...state, mid: "import { read } from './state'; export function middle() { return read(); }" };
+  it.each([
+    ["import { read } from './state'; export function get() { return read(); }", state, ['get']],
+    ["import { read as peek } from './state'; export function get() { return peek(); }", state, ['get']],
+    ["import * as state from './state'; export function get() { return state.read(); }", state, ['get']],
+    ["export { read } from './state';", state, ['read']],
+    ["export { read as peek } from './state';", state, ['peek']],
+    // In two statements: an import of the module's own, re-exported; a default import
+    ["import { read } from './state'; export { read };", state, ['read']],
+    ["import read from './state'; export function get() { return read(); }", { state: 'let s = 0; export default function read() { return s; }' }, ['get']],
+    // A name re-exported from another module is no binding of the module's text, which imports that name from elsewhere
+    ["import { read } from './a'; export { read as peek } from './b'; export function get() { return read(); }", { a: 'let s = 0; export function read() { return s; }', b: 'export function read() { return 1; }' }, ['get']],
+    ["import { middle } from './mid'; export function get() { return middle(); }", through, ['get']],
+    // And back: the other module's function reads its own variable through the probe's
+    ["import { b } from './other'; export function a() { return b(); }", { other: "import { a } from './probe'; let s = 0; export function b() { return a() + s; }" }, ['a']],
+    // No accessor behind the name: imported as a type alone; not what the other module exports
+    ["import type { read } from './state'; export function get() { return read(); }", state, []],
+    ["import { other } from './state'; export function get() { return other(); }", state, []],
+  ])('in %s with %j the accessors are %j', (text, others, names) => {
+    expect(namesIn(sourcesOf(text, others))).toEqual(names);
+  });
+
+  // The exemption names the function it covers: what reaches the variable through that function is counted unless named too
+  it.each([
+    ['let s = 0; export function get() { return s; } export function command() { return get(); }', { get: 'why' }, ['command']],
+    ['let s = 0; export function get() { return s; } export function command() { return get(); }', { command: 'why', get: 'why' }, []],
+    ["import { read } from './state'; export function get() { return read(); }", { get: 'why' }, []],
+    // A name that reaches nothing exempts nothing
+    ['let s = 0; export function get() { return s; }', { other: 'why' }, ['get']],
+  ])('in %s with %j exempt the accessors are %j', (text, exempt, names) => {
+    expect(namesIn(sourcesOf(text, state), { 'src/probe.ts': exempt })).toEqual(names);
   });
 
   // The reading itself, on text of its own: each form a suite file could take an accessor in
@@ -267,6 +538,11 @@ describe('the suite reads activation state through extension alone (BACKLOG P2-1
     ["import { favouritesStore } from '../../extension';", 0],
     ["import { pickProblem, PickCrawler } from '../../pickProblem';", 0],
     ["import { debugExamples, removeDebugFolder } from '../../debugExamples';", 0],
+    // The registrations reach the state through a call: counted, as a function NOT_ACTIVATION_STATE does not name is
+    ["import { registerFetchProblem } from '../../pickProblem';", 1],
+    ["import { registerNewProblemFile } from '../../newFile';", 1],
+    ["import { registerDebugExamples } from '../../debugExamples';", 1],
+    ["import { runExamplesCommand } from '../../runExamples';", 0],
     ["import * as assert from 'assert';", 0],
   ])('%s is %s wrong cop(ies)', (text, count) => {
     expect(wrongCopies('src/test/suite/probe.test.ts', text, accessors)).toHaveLength(count);
