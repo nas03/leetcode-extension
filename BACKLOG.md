@@ -9355,6 +9355,18 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
+**Why:** Found by the review of P2-195. The three files that read a capture ask `src/test/suite/captured.ts` since, and no other file of the suite
+names the folder of the captures in code — read from the tree that day, by `git grep`. A spec file added since, or one of the three, can read a
+capture inline again, and the gate stays green: the duplication P2-195 took out is back, and nothing is red.
+**Done when:** a unit spec reads every TypeScript file of `src/test/suite` as TypeScript, as `src/test/unit/suiteUntitled.test.ts` does, and is red
+on a string of a file but `captured.ts` that names the folder of the captures (`unit/responses`) — a string literal or a piece of a template;
+a comment is not —, with a reading of its own on text that shows both ways; a mutant that adds an inline reader to one spec file is red. A
+table names the files that ask the helper, and is exactly those that do.
+**Notes (2026-12-02, lane features):** a duplication is all it would catch, so it comes after the lane's other items by value.
+Of a kind, and not filed: `acceptance.test.ts`'s `root` and the module's `captures` resolve the repository each on its own — a wrong one fails
+every spec that reads through it.
+
 ### [ ] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
 **Why:** Found while closing P2-64 (2026-12-02). `27cf6ed` renamed `## [Unreleased]` to `## 1.0.5` and set `package.json` to 1.0.5, and no commit
 since opened an `[Unreleased]` again: `git diff --numstat 27cf6ed HEAD -- CHANGELOG.md` reads `24 0`, the lines of P2-60, of P2-271 and of the
@@ -9651,9 +9663,26 @@ Not run: another Python, and `numpy`'s `bool_`.
 **Notes:** the recommendation is to leave it: no example of a solution returning one is at hand, Python deprecates it, and refusing it means reading
 `__index__` by hand, where the decision of P2-362 names `operator.index`.
 
-### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
+### [x] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
 **Done when:** one helper under `src/test/suite/`, not a spec file, reads a capture by name and makes a crawler on it; the three use it; `npm run check` and `npm run test:ext` exit 0. As P2-44's, it may be the integrator's to assign.
+**Done:** this commit — `src/test/suite/captured.ts`, a module and no spec file, as `fakeList.ts` is (P2-44): `captured(file)` reads a
+capture of `src/test/unit/responses/` by its file's name and parses it, and `capturedCrawler(slug)` is a `LeetCodeCrawler` whose transport
+answers every request with `live-examples-<slug>.json`. The three ask it: `acceptance.test.ts` (`captured`, four calls; its own `root` stays, which
+reads `package.json`), `runExamples.test.ts` (`capturedCrawler`, nine calls) and `debugExamples.test.ts` (two: the helper's one, and the LRU Cache
+spec, which read its capture inline — a third copy of the helper). After it no file of the suite names the folder of the captures in code but the
+module [`git grep -n "unit/responses" -- src/test/suite`: two comments beside it]. P2-195 is in the features line of `scripts/lanes.conf`, so the
+Done when's last sentence is answered: the lane's. A unit spec of two, `src/test/unit/captured.test.ts`: the module runs from two places,
+`out/test/suite` for the suite and `src/test/suite` under vitest — three folders under the repository, both —, so the one root serves both. No
+CHANGELOG entry: nothing a user sees. CLAUDE.md's Layout names the modules of the suite's folder that are no spec files.
+Gate: `npm run check` 2642 in 48; `npm run test:ext` on VS Code 1.149.0 304 passing, 4 pending, exit 0 for both launches — the baseline's counts.
+Not run: the floor, the probe, CI. [mutants, each undone, an empty `git diff` on the module against the index] the root one folder too high: 2
+unit specs red; the crawler on Two Sum's capture whatever the slug: 1; the capture handed over as text, not parsed: 2; and in the suite, `captured`
+answering an empty object: 19 failing and none elsewhere — 9 of `runExamples`, 2 of `debugExamples`, 8 of the acceptance pass —, exit 1.
+Not held here: that a spec file added since reads its captures through the module — filed as P2-378 on the review's follow-up. (2026-12-02)
+**Review (loop-reviewer): APPROVE, no must-fix, no should-fix.** It ran both legs of the gate itself, green, and checked the record's
+claims against the tree. Its follow-ups: the reading filed as P2-378; for the integrator, the tooling lane's rows of INFRA-12a and INFRA-12b in
+CLAUDE.md are inserted two lines under the row this commit ends; the floor was not run: CI's floor job is its first run on 1.74.0.
 
 ### [x] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-rotate-array.json` and `live-examples-merge-sorted-array.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}` (Merge Sorted Array's params also carry `"implicitsizeparam": false`). So `metaData` names the argument to compare: this item is the loop's, by its Done when's first branch.

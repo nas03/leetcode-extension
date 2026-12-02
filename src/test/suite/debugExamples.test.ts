@@ -10,12 +10,12 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { DebugCrawler, debugExamples, debugExamplesCommand, DebugExamplesDeps, INSTALL_PYTHON, removeDebugFolder, removeDebugFolderNow } from '../../debugExamples';
 import type { RunEditor } from '../../runExamples';
-import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeExamples } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
 import type { PythonLaunchConfiguration } from '../../text/debugConfiguration';
 import { exampleCases } from '../../text/exampleCases';
 import { runnerScript } from '../../text/runnerScript';
+import { capturedCrawler } from './captured';
 
 /** Two Sum's examples as `fetchExamples` resolves with them (the same as in runExamples.test.ts). */
 const twoSumExamples: LeetCodeExamples = {
@@ -88,10 +88,6 @@ suite('debugExamples (P1-12a)', () => {
   const solution = (): string => path.join(parent, 'two_sum.py');
   const folders = (): string[] => fs.readdirSync(parent).filter((name) => name.startsWith('leetcode-debug-'));
 
-  /** LeetCode as far as `fetchExamples` asks of it, answering with the capture of a problem's examples (`live-examples-<slug>.json`). */
-  const capturedCrawler = (slug: string): LeetCodeCrawler => new LeetCodeCrawler({ transport: async () =>
-    JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../src/test/unit/responses/live-examples-${slug}.json`), 'utf8')) });
-
   test('hands VS Code an inline debugpy configuration of the runner, in the folder of the file, and keeps the script until the next run', async () => {
     const crawler = fakeCrawler(twoSumExamples, asked);
     assert.strictEqual(await debugExamples(crawler, deps(editorOf(twoSumHeader + 'class Solution: ...\n', solution()))), 'started');
@@ -128,8 +124,7 @@ suite('debugExamples (P1-12a)', () => {
 
   // BACKLOG P2-88b: a design problem is debugged as it is run — the runner of its calls, made on one instance per example
   test('debugs a design problem, LRU Cache as LeetCode answered it: the runner of its calls, as Run Examples writes it', async () => {
-    const crawler = new LeetCodeCrawler({ transport: async () =>
-      JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../src/test/unit/responses/live-examples-lru-cache.json'), 'utf8')) });
+    const crawler = capturedCrawler('lru-cache');
     const file = path.join(parent, 'lru_cache.py');
     const header = 'r"""\n146. LRU Cache\nURL: https://leetcode.com/problems/lru-cache/\n"""\n';
     assert.strictEqual(await debugExamples(crawler, deps(editorOf(header + 'class LRUCache: ...\n', file))), 'started');

@@ -14,10 +14,7 @@ import { ExamplesCrawler, interpreterOf, PythonRun, pythonInterpreter, RunEditor
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
-
-/** LeetCode as far as `fetchExamples` asks of it, answering with the capture of a problem's examples (`live-examples-<slug>.json`, read as the acceptance pass reads its captures). */
-const capturedCrawler = (slug: string): LeetCodeCrawler => new LeetCodeCrawler({ transport: async () =>
-  JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../src/test/unit/responses/live-examples-${slug}.json`), 'utf8')) });
+import { capturedCrawler } from './captured';
 
 /** Min Stack's examples as remembered, for no capture holds them (BACKLOG P2-87): the first is LeetCode's, the second is written here, so that each example makes its own instance. */
 const minStackExamples: LeetCodeExamples = {

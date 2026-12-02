@@ -208,7 +208,10 @@ src/leetcodeApi.ts      HTTP seam: Transport (default axios), sendWithTimeout (e
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
 src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints the VS Code and Node versions
                         and fails a run on another version than the one the launcher asked for; with `workspaceFolderEnv`
-                        set it runs `workspaceFolder.test.js` alone (P2-36)
+                        set it runs `workspaceFolder.test.js` alone (P2-36). Spec files share helpers through modules that are no spec
+                        files, which `index.ts` does not load — a spec file imported by another would have its suites registered
+                        twice (P2-44) —: `fakeList.ts`, `untitled.ts` and `captured.ts`, the one reader of LeetCode's captured answers
+                        (`captured(file)`, and `capturedCrawler(slug)` on `live-examples-<slug>.json`; P2-195)
 src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
                         then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
 src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest
