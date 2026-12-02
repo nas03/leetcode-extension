@@ -8485,6 +8485,7 @@ INFRA-147 says whether it suppresses security updates. Review: CHANGES_REQUIRED 
 **to ratify**. 13 mutants, each red: no `@types/node` rule; no `allow`; no `axios` rule; `allow: all`; the npm entry at `/src`; a third
 npm entry at `/docs`; `rulesFor` blind to the range; `pinsIn` refusing no other form; `pinsIn` taking an empty source; `package.json`'s
 `@types/node` on `^24`; CI's oldest Node 20; a quoted `'20'`; a `node-version-file:`. Follow-up INFRA-148.
+**Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** part (2) split out as INFRA-147. The `allow: dependency-type: development` key stands; Dependabot's documented values for `dependency-type` are `direct`, `indirect`, `all`, `production` and `development`, as the integrator remembers them. GitHub's config check after the next push is the proof, and it is INFRA-147's.
 
 ### [!] INFRA-147 · Dependabot: INFRA-11's second half, which only its reference answers; close the `@types/node` 26 pull request `S`
 **Why:** INFRA-11's Done when (2), split out: whether an option limits the npm entry to development dependencies as such, and what
