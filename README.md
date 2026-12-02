@@ -152,9 +152,12 @@ when the cursor is in it or above it; below it, the problem goes in where the cu
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
 | `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
 | `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |
+| `tree sum` | The problems whose title holds "tree" and, after it, "sum", whatever lies between: 0124 Binary Tree Maximum Path Sum, 0508 Most Frequent Subtree Sum, ... |
 | `841. Keys` | The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms; when there are none, the problems whose title contains "Keys", whatever their number. VS Code hides such a line unless it matches what was typed: "4. Keys" and "7. Keys" show nothing. To find those problems, type the title alone (`Keys`) |
 
-A title is searched for as the text you typed it, so its words are found in the title's order and next to each other.
+A title is searched for by its words: every word you type is found somewhere in the title, whatever the case. The words need not
+be next to each other in the title, and it does not matter how much space you leave between them. They are looked for in the order
+you type them: `tree sum` finds Binary Tree Maximum Path Sum, and a problem whose title has "sum" before "tree" by `sum tree` alone.
 
 Start what you type with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone. The prefix
 goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a title (`e: sum`) or "number. title"
@@ -177,6 +180,12 @@ has the focus. Type the prefix away — `two` — and those rows stay too, but n
 them at once to the ones whose line matches, as for any search without the prefix — when none does, the list is empty until the
 new rows are in, and Enter there closes it. Only when you delete all you typed does the list change at once: it shows your
 favourites again.
+
+The first search of a day waits for LeetCode's problem list, which it downloads before it can answer, and the list says so: one row,
+`Downloading LeetCode's problem list`, is on the list from the moment the search starts until it answers (see "Autocomplete is
+slow"). The favourites listed before you typed stay above it — those that match what you typed, for VS Code hides the others — and can
+be picked meanwhile; the row of a failed search gives way to it. That row is no problem either: Enter on it closes the list and
+fetches nothing.
 
 ### Favourites
 
@@ -694,9 +703,9 @@ dependencies; a maintainer reviews and merges them.
 <summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, its examples are not run or debugged, or a search fails with "Search error"</strong></summary>
 
 The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
-with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
-it, and nothing pops up. The row is not a problem: pressing Enter on it closes the list and fetches nothing. Before, a
-failed search left the list empty, as if nothing matched:
+with the cause under it. It stays there while you type, until an empty input, the wait of a newer search for LeetCode's problem list
+(see "Search Examples") or the result of a newer search replaces it, and nothing pops up. The row is not a problem: pressing Enter on
+it closes the list and fetches nothing. Before, a failed search left the list empty, as if nothing matched:
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|
@@ -757,7 +766,8 @@ failed search left the list empty, as if nothing matched:
 
 - A search starts 300 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
   exception is the first search of a day, and any typed while it is still on its way: they wait for the list to download first
-  (about 42 requests in a row)
+  (about 42 requests in a row), and the list says so in one row, `Downloading LeetCode's problem list`, until they answer (see
+  "Search Examples")
 - The problem list is kept for 24 hours, in the window and in VS Code's storage for the extension. A problem you fetched is kept for
   5 minutes, so fetching it again asks LeetCode for nothing
 - An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last

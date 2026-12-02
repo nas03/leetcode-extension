@@ -4,6 +4,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ## [Unreleased]
 
+### Fixed
+- **A title typed with its words apart from each other is found**: `tree sum` lists 124 Binary Tree Maximum Path Sum and `two input` the
+  "Two Sum" problems with "Input" in their titles — every word you type somewhere in the title, whatever the case and however much space
+  you leave between the words, as LeetCode's own search matched them, here in the order you type them. Since the search runs over the
+  problem list the extension keeps, a title had to contain the text as typed, its words next to each other (BACKLOG P2-56).
+- **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
+  and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
+  the search starts until it answers. The favourites listed before you typed stay above it and can be picked meanwhile (BACKLOG P2-49).
 ### Added
 
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument

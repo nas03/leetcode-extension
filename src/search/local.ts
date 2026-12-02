@@ -31,9 +31,31 @@ function byNumber(a: ListedProblem, b: ListedProblem): number {
 }
 
 /**
+ * Whether `title` holds every word of `words` in the order they are given — each somewhere after the one before it —, whatever the
+ * case (BACKLOG P2-56, a human's decision: a title is matched by its words, as LeetCode's search matched them — there with no order
+ * of their own, here in the order typed). Each word is taken
+ * where it is first found after the one before it, which leaves the most of the title for the words to come: words that are in a
+ * title in this order anywhere are in it in the order found this way. No word at all: so for every title.
+ */
+function holdsWordsInOrder(title: string, words: readonly string[]): boolean {
+  const lower = title.toLowerCase();
+  let after = 0;
+  for (const word of words) {
+    const at = lower.indexOf(word, after);
+    if (at === -1) {
+      return false;
+    }
+    after = at + word.length;
+  }
+  return true;
+}
+
+/**
  * The problems of `problems` that `query` asks for, lowest number first and at most `limit` of them (a negative `limit`
  * counts as none) — the entries of the list itself, not copies. The query is read by `parseSearchQuery`. A number alone
- * matches every id that starts with it. A title matches every problem whose title contains the text, whatever the case.
+ * matches every id that starts with it. A title matches every problem whose title holds every word of the text, in the order
+ * typed and whatever the case — each somewhere after the one before it, whatever lies between them and however much whitespace
+ * separates the words typed (BACKLOG P2-56).
  * "number. title" matches the title matches whose id starts with the number and, when there are none, all the title
  * matches: a number that matches nothing then does not hide the problems the title names (README, "Search Examples").
  * A leading `e:`, `m:` or `h:` narrows every one of these forms to the problems LeetCode gives that difficulty, whatever
@@ -52,9 +74,12 @@ export function searchProblemList(problems: readonly ListedProblem[], query: str
   // What follows the prefix is matched among the problems of the difficulty, or among all of them. Neither is sorted: `matches`
   // is, and `problems` must be left as it is
   const candidates = ofTheDifficulty ?? problems;
+  // The words of the title text, in the order typed: the whitespace between them — however much — is where one ends and the next
+  // begins. Lower-cased once, as `holdsWordsInOrder` lower-cases the titles
+  const words = searchQuery === '' ? [] : searchQuery.toLowerCase().split(/\s+/);
   const titles = searchQuery === ''
     ? []
-    : candidates.filter(problem => problem.title.toLowerCase().includes(searchQuery.toLowerCase()));
+    : candidates.filter(problem => holdsWordsInOrder(problem.title, words));
 
   let matches: ListedProblem[];
   if (numberPrefix === null && searchQuery === '') {

@@ -5321,7 +5321,7 @@ that "kept in memory from then on" is asserted again — with two reads for two 
 taken out of memory —; the suite spec asserts the two dates, so that a clock put back in its 5 ms is reported as that; README and
 CHANGELOG no longer state as fact what was not measured; two clauses of CLAUDE.md. The scope and the changed pin were ruled right.
 
-### [ ] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found `S`
+### [x] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found `S`
 **Decision (human, 2026-11-30):** match by words — every typed word somewhere in the title, in the typed order, any case, whitespace collapsed (as LeetCode's search did). Build it.
 **Why:** Found in the review of P0-10e. Since P0-10e a title is matched as the text was typed (P0-10a's rule: a contiguous, case-insensitive
 substring), where LeetCode's `searchKeywords` matched the words of a title one at a time. So "tree sum" no longer lists 124, Binary Tree
@@ -5332,6 +5332,56 @@ live — the loop is offline —; the titles are LeetCode's as remembered.
 the whitespace within it collapsed —, as LeetCode's search did for words in order, or whether the text stays contiguous. If it may:
 `searchProblemList` (`src/search/local.ts`) matches so, P0-10a's specs change with it (a spec states that words apart are found), the "sum two"
 row of P0-10e's spec is decided on purpose, and README's "Search Examples" says so.
+**Done:** this commit — the Decision built: `holdsWordsInOrder` (`src/search/local.ts`) takes the words of the title text — the
+whitespace between them collapsed by `split(/\s+/)` — and finds each wherever it comes first after the one before it, whatever
+the case: for a title, for "number. title" and behind a difficulty prefix. Text next to each other is found as it was; a title's
+words apart are found now. Five specs more in `src/test/unit/search/local.test.ts`. The "sum two" row of P0-10e's spec
+(`src/test/unit/leetcodeCrawler.network.test.ts`) stays `[]` on purpose — the words are matched in the order typed, and no title
+of that list has "sum" before "two" —; `two input` beside it lists 167 and 653. README's "Search Examples" has a `tree sum` row,
+held to the search by `readme.test.ts` (0124 and 0508 in its catalogue, both named by the row), and a sentence saying it. Two suite
+specs on VS Code's own QuickPick (`src/test/suite/pickProblem.test.ts`): `tree sum` lists the row of 0124 and Enter fetches it; with
+no command running, the filter alone lists that row for `tree sum` and hides it for `sum tree` — the Why's "VS Code's own filter
+would show those rows", measured for 0124 alone: the Why's 1477 for `two sum` is in no fixture. In the second spec the row is waited
+for before it is read hidden (the review's: a list just shown reads empty before VS Code lists anything). [executed 2026-12-02,
+macOS arm64: both specs on 1.148.0 and on 1.74.0]
+**The gate on the final tree:** `npm run check` 2261 tests; `npm run test:ext` 292 passing, exit 0, on 1.148.0 (the window focused;
+the folder run 1 passing); `npm run test:ext:floor` 289 passing, 3 pending, exit 0, on 1.74.0. Five mutants of `local.ts`, each
+reverted to an empty diff: the text as typed (7 unit specs red, and the suite's first spec: no row within 2 s); the words in any
+order (6: the five title specs of `local.test.ts` — "SUM   two" finds Two Sum too — and the network spec's `sum two`); the next word
+looked for from where the last began (1: a word typed twice); a space alone between the words (1: the tab); the title not
+lower-cased (33).
+**For the human, to ratify:** (1) the "sum two" row: the Decision's "in the typed order" read strictly — Two Sum is not listed
+for `sum two`, as LeetCode's search listed it; the suite shows VS Code would hide that row. (2) A typed word is found inside a word
+of a title, as the contiguous rule found "sum" in "3Sum": `tree sum` lists 0508 Most Frequent Subtree Sum by "Subtree". (3) The
+CHANGELOG bullet is under a new `## [Unreleased]`, above `## 1.0.5`: a lane edits no versioned section (Autonomy rule 3), so
+the integrator folds it into 1.0.5 or leaves it — against the published 1.0.4, whose search LeetCode made by words, it gives back
+most of what that found. (4) 0124's title, difficulty and being free are as known, not captured: the human's pages of today hold
+the problems 1 to 100 and 601 to 900.
+**Not measured:** (a) a search may list a row the filter hides — words next to each other in a title and typed apart: "str str" for
+0028, `Implement strStr()`. Read from the filter's rule, and the class of "7. Keys" (INFRA-34a), which was measured; not run —
+P2-306 below, with the space typed away. (b) That 0124 and 0508 are the first two of LeetCode's list for `tree sum`: as known, and
+held over the spec's catalogue alone. 234 raw lines over ten files, 125 of them specs.
+
+### [ ] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
+**Why:** Found in the review of P2-56. Since P2-56 a title is matched by the words typed, and a space typed is where one word ends.
+Typed without it — `twosum` — the text is one word that no title holds, and the search lists nothing, although VS Code's filter,
+matching characters one by one, would show `0001. Two Sum` [read from its rule; not run]. The other way round, `str str` — words
+next to each other in `Implement strStr()` (28), typed apart — the search lists the row and the filter hides it, its line having no
+space there [read; the class of "7. Keys" (INFRA-34a), which was measured]. In 1.0.4 LeetCode's search was asked: what it made of
+`twosum` is in no capture under `src/test/`.
+**Done when:** a human decides whether a title matches with the spaces of the typed text done away with — the letters as typed,
+`twosum` and `two  sum` alike —, having read or measured what LeetCode's search made of them; if it does, `searchProblemList`
+matches so with its specs, README's "Search Examples" says so, and the filter is measured on VS Code's own list for both inputs; if
+it does not, the decision is written here and the item is closed.
+
+### [ ] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
+**Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
+pins it), so `LCP 06` and `lcp` are a title's text, and no title is an id: nothing is listed, although the list holds such ids and
+the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, whose two titles are made up). `numberOf` of
+`src/search/local.ts` tells such an id from a number, for the order alone (P0-10a).
+**Done when:** a human decides whether an id like `LCP 06` — as the list writes it, in either case, with or without its zeros (P2-43)
+— is matched against the ids, as a number is by its first digits; if it is, `searchProblemList` matches so with its specs, the order
+of P0-10a kept, and README's "Search Examples" says so.
 
 ### [ ] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
@@ -5368,7 +5418,7 @@ the searches' half; CLAUDE.md's crawler entry says what every search does in one
 5 minutes (by default: see the setting `leetcode.cacheTtlMinutes` …)" and says nothing of searches; CLAUDE.md's crawler entry names "one 5-minute
 cache, of fetched problems" and says once that every search takes the kept list, through `searchProblemList` (2026-12-02).
 
-### [ ] P2-49 · While the problem list downloads, the list shows neither a problem nor a word `S`
+### [x] P2-49a · While the problem list downloads, the list shows neither a problem nor a word: the row that says so `S`
 **Why:** Found in the review of P0-10d. The first search by number of a day downloads the problem list — about 42 requests, one after the other
 (`fetchProblemList`, BACKLOG P0-10c) — before it can answer. All that time the list is busy: for the first number typed it holds no row, and it says
 nothing about why it waits (`src/pickProblem.ts` sets `busy` and leaves the rows as they were until the search answers). How long the download takes was
@@ -5381,7 +5431,103 @@ README says so.
 number waiting. P1-7 (retry): a 429 on page *n* rejects every search waiting for the list, and each later pause in typing starts the download again
 from the first page — P2-47 asks a human whether 42 requests in a row draw one. P2-86 (done): the rows of the search before stay on the
 list while a newer one waits, so the row that says the list is downloading takes their place, as the row of a failed search does, or
-stands among them: this item's to say.
+stands among them: this item's to say. Decided: it stands under them (P2-49b's specs hold it).
+**Done:** this commit — the crawler says whether it keeps a list (`keepsProblemList()`, false while none is kept, a download on its way or not),
+and from the moment a search is asked until it answers the list shows one row, `Downloading LeetCode's problem list`, under the rows it
+shows; a suite spec drives it on VS Code's own list with a search answered by hand, a unit spec joins the list to the real crawler, and README
+names the row. For a human to ratify: (1) a row, not the placeholder — whether VS Code shows the placeholder under typed text was not
+measured; (2) the row is asked of an optional method of the crawler, read once `searchProblems` is called, and a crawler without the method
+gets no row — `keptProblemList()` copies the whole list at each search, and could not tell "no method" from "no list"; (3) the row comes
+when the search is asked (300 ms after the keystroke, by default), not at the keystroke; (4) the CHANGELOG bullet under `### Fixed`.
+**Split after its review (2026-12-02, the loop's decision):** the whole change came to 622 lines against the limit of about 400 — counted
+after the review, not before —, so the specs of the row among the rows the list shows, and of the crawler's word during a refresh and after
+a day, are P2-49b's. The code is this slice's whole: the favourites stay above the row and pickable, a failed search's row gives way to it,
+and Enter on it closes the list — built here, and held by P2-49b's specs alone. Gate on this tree: `npm run check` 2268 tests; `npm run
+test:ext` 292 passing, 1 pending, exit 0 on 1.148.0; the floor was run on the whole change only (295 passing on 1.74.0). Review: APPROVE,
+no must-fix; three should-fix taken (the size, by the split; a clause of CLAUDE.md that read inverted; this record); five follow-ups in
+P2-49b's Notes (2026-12-02).
+
+### [x] P2-49b · The row under the favourites, a failed search's row, a newer search, a star, a refresh, a day: the specs that hold it `S`
+**Why:** P2-49a's code does more than its specs hold. The specs were written, run green and mutants run before the split; they are on the
+branch `wip/P2-49` (the whole change of 622 lines as reviewed), with the README and CLAUDE.md sentences that go with them.
+**Done when:** those specs are on the lane and green: the row under the favourites listed before anything was typed, and Enter on one of them
+picks it (the unit spec, and on VS Code's own list with the focus on the favourite); a failed search's row gives way to it; it goes when the
+input is cleared, stays through a click on a star and while a newer search waits, and goes with the next search asked once the crawler keeps
+the list; Enter on it resolves with nothing; `keepsProblemList()` while a refresh is on its way, and for a list a day old, in memory and in
+the store; a suite spec on the test's own list. README (the paragraph of "Search Examples", the sentence on the failure row) and CLAUDE.md
+say what they hold. The review's follow-ups below are items of their own.
+**Notes:** `git restore --source=wip/P2-49 --worktree -- <path>` gives each of the three spec files (`src/test/unit/pickProblem.test.ts`,
+`src/test/unit/leetcodeCrawler.network.test.ts`, `src/test/suite/pickProblem.test.ts`) as reviewed, where P2-49a's part is unchanged since;
+the README and CHANGELOG too. Follow-ups of P2-49a's review, to file as items when this is taken (ids to be read on every branch then:
+`autonomy` holds P2-365): (a) the row's arrival re-makes the rows, and on VS Code's own list the focus goes back to the first row and the
+scroll is lost — measured by nothing; a click on a star preserves both; (b) at a stale search's ask the crawler's word is not read and the
+list answers "not waiting", and a `keepsProblemList()` that throws would leave the search un-awaited — both unreachable with the real
+crawler; (c) the row's place under typed text that matches its own label (`list`, `problem`, `download`) is not measured — VS Code may sort
+it first; (d) the row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale while the list
+was open, is the cause.
+**Done:** this commit — the specs of P2-49a's code, brought over from `wip/P2-49` by hand: the lane had taken `autonomy` in since, in the
+same files, so a `git restore` of the five would have undone that. No source changed. Seven unit specs (`src/test/unit/pickProblem.test.ts`):
+the row under the favourites listed before anything was typed, and Enter on one of them picks it; it stays through a click on a star; with
+the favourites given, it takes the place of a failed search's row — a failed search leaves the favourites out of the rows too —, and a
+failed answer shows the failure row alone; it goes when the input is cleared; it stays while a newer search waits too, the older answer
+changing nothing; it goes with the next search asked once the crawler keeps the list; Enter on it resolves with nothing. Four of the
+crawler (`leetcodeCrawler.network.test.ts`): `keepsProblemList()` while a refresh is on its way, with nothing kept and with a list younger
+than a day kept, and for a list a day old, in memory and in the store. Three of the suite (`src/test/suite/pickProblem.test.ts`): one on the
+test's own list (`FakeList`) — the row while a search waits, and the answer replacing it; from the WIP too, for P2-49a had committed its
+spec on VS Code's own list alone —; two on VS Code's own list: the row under a favourite that matches what is typed, the focus on the
+favourite and Enter fetching it meanwhile; Enter on the row fetching nothing — split from P2-49a's own spec, which stays.
+README ("Search Examples", the sentence on the failure row), CLAUDE.md (two places) and the CHANGELOG bullet say what they hold. Gate:
+`npm run check` 2373 tests; `npm run test:ext` 298 passing, 4 pending, exit 0 on 1.148.0; the floor 299 passing, 3 pending, exit 0 on
+1.74.0. Eight mutants of P2-49a's code, each red by its rows: the row above the favourites (4 specs — 3 before the failed-search spec gave a
+store); appended under the rows instead of replacing them, so the failure row stayed (2); dropped by a click on a star (1); a stale answer
+reaching the list (1); the row made a problem (6, Enter on it among them); `keepsProblemList()` reading memory alone, whatever its age (2);
+a refresh dropping the list kept before it (2); a failed search keeping its rows for the next wait (1); the first two re-run on the changed
+spec and the sources proven as committed after each. Review (the loop's reviewer, foreground, two reads): CHANGES REQUIRED at the first —
+the spec on the test's own list, which the Done when names, was not in the tree: P2-49a had committed its spec on VS Code's own list alone;
+brought over from the WIP, line for line —; APPROVE at the second, no must-fix. Two should-fix taken: the title of the failed-search spec
+(the failure row, not "that row"); this record's count of the first mutant, re-run. One follow-up closed in the item's own spec: the reset
+of the rows after a failed search (`shown` in the `catch`) was held by no spec with favourites — the spec gives a store now. The four
+follow-ups of P2-49a's review are P2-366 to P2-369 (2026-12-02).
+
+### [ ] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
+**Why:** Found in the review of P2-49. `showProblems` (`src/pickProblem.ts`) sets `quickPick.items` to a new array when a search begins to
+wait for LeetCode's problem list and when it stops, and on VS Code's own list a new set of rows puts the focus on the first row (CLAUDE.md,
+Gotchas). The row comes 300 ms after the keystroke and goes with the answer: a user who had walked down the favourites and typed on may find
+the focus back on the first row — whether VS Code does that here, nothing measured. A click on a star keeps both (`keepScrollPosition`,
+`activeItems`). P2-49b's suite spec reads the focus right after the row came, where the first row is the favourite and the focus belongs there.
+**Done when:** a suite spec on VS Code's own list reads the focused row before the row comes and after it went, on a list long enough to
+scroll: if the focus and the scroll stay, the item closes with that measurement; if not, the row's coming and going leave both where they
+were, as a click on a star does, and the spec holds it.
+**Notes:** Needs a human's say on whether it is worth it: that typing into the list moves the focus anyway was not measured either.
+
+### [ ] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
+**Why:** Found in the review of P2-49. In the search's callback (`src/pickProblem.ts`) `crawler.keepsProblemList()` is called after
+`crawler.searchProblems(…)` and before `await answer`, inside the `try`: a method that throws lands in the `catch`, which shows its message as
+the row of a failed search, and the answer — asked for already — is awaited by nothing, so a rejection of it is one nothing handles. The
+other half of the finding — a search no longer the latest, whose crawler's word is not read — cannot come about [read]: a keystroke clears
+the older search's timer, and nothing runs between the callback and that line. Both are out of reach of the real crawler, whose
+`keepsProblemList()` reads memory and the store.
+**Done when:** a crawler whose `keepsProblemList()` throws gets from the list what a crawler without the method gets — no row —, and the
+search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
+answer and one for the failure.
+
+### [ ] P2-368 · Where VS Code lists the row under typed text that matches its own label — `list`, `problem`, `download` — is not measured `S`
+**Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text
+that its own label matches is measured by nothing: P2-49b's suite spec typed `pasc`, which is in no line of the row, and found the row under
+the favourite. With `problem` typed, and a favourite whose line holds the word too, VS Code may sort the row first. The command sets the
+rows in its order — the favourites, then the row — and reads none of it back; README says the favourites stay above the row.
+**Done when:** a suite spec on VS Code's own list types each of the three words, with a favourite kept by the test whose line holds it, and
+holds the order VS Code gives; where that puts the row above the favourite, a human decides whether that stands — README's sentence then
+says so — or the label is worded so that no word a search is likely to type is in it.
+
+### [ ] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
+**Why:** Found in the review of P2-49. The detail of the row (`downloadingRow`, `src/pickProblem.ts`) is `The first search of the day
+downloads it, before the search can answer`. A search waits for a download too while `LeetCode: Refresh Problem List` downloads into a crawler
+that kept nothing, and after a list went stale while the list was open; in the first of those it is the refresh that downloads, not the
+search. The label is true in each case.
+**Done when:** a human decides the wording — `LeetCode's problem list is being downloaded, before the search can answer` says each case —,
+or that the row stands as it is; with a new one, the row's constants in `src/test/unit/pickProblem.test.ts` and
+`src/test/suite/pickProblem.test.ts` follow.
 
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.

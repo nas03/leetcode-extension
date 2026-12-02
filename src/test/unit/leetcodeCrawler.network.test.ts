@@ -638,19 +638,25 @@ describe('searchProblems', () => {
     ]);
   });
 
-  it('a title is matched whatever the case and as the text was typed, and at most `limit` problems are listed', async () => {
+  it('a title is matched whatever the case and by its words in the order typed, and at most `limit` problems are listed', async () => {
     post.mockResolvedValue(questionListResponse(sumProblems));
     const crawler = new LeetCodeCrawler();
 
     const upper = await crawler.searchProblems('TWO sUm', 10);
     const five = await crawler.searchProblems('sum', 5);
-    // LeetCode's search matched the words of a title one at a time, so "sum two" found Two Sum. The list is matched by its text:
-    // a word out of its place finds nothing
-    const apart = await crawler.searchProblems('sum two', 10);
+    // BACKLOG P2-56 (a human's decision of 2026-11-30). The list is matched by its words, one at a time and in the order typed:
+    // "two input" is in no title as the text was typed, and by its words in two of the four
+    const apart = await crawler.searchProblems('two input', 10);
+    // LeetCode's search matched the words of a title with no order of their own, so "sum two" found Two Sum. Decided on purpose
+    // (P2-56): the words are matched in the order typed, and "sum two" has them in the order of no title of this list — Two Sum has
+    // them the other way round —, so it finds nothing. It is no loss: VS Code's own list hides a row whose line does not match what
+    // was typed
+    const reversed = await crawler.searchProblems('sum two', 10);
 
     expect(upper.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
     expect(five.map(r => r.questionId)).toEqual(['1', '15', '16', '39', '112']);
-    expect(apart).toEqual([]);
+    expect(apart.map(r => r.questionId)).toEqual(['167', '653']);
+    expect(reversed).toEqual([]);
   });
 
   it('"number. title": the title matches whose number starts with the number, and all the title matches when none does', async () => {
@@ -1532,6 +1538,102 @@ describe('fetchProblemList', () => {
         expect((await crawler.searchProblems('1', 1))[0].title).toBe('Problem 1');
         expect(crawler.keptProblemList()).toHaveLength(150);
         expect((values.get(KEY) as { problems: unknown[] }).problems).toHaveLength(150);
+      });
+    });
+
+    // BACKLOG P2-49. Whether the crawler keeps LeetCode's problem list, asked without the list: a search answers from a kept list at once, and
+    // with none kept it downloads the list first, as the first search of a day does. The list of "LeetCode: Fetch Problem" asks this as a search
+    // is asked, and says that it waits for the download while this is false (src/test/unit/pickProblem.test.ts)
+    describe('keepsProblemList', () => {
+      it('is false while nothing is kept, and starts no download', () => {
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport });
+
+        expect(crawler.keepsProblemList()).toBe(false);
+        expect(transport).not.toHaveBeenCalled();
+      });
+
+      /** A page of LeetCode's that waits for the spec: `wait()` is what it waits on, and `answer()` lets it go. */
+      function heldPage(): { wait(): Promise<void>; answer(): void } {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        return { wait: () => gate, answer: release };
+      }
+
+      /** Lets what was started reach LeetCode's transport. The clock alone is faked here, so this is a real turn of the event loop. */
+      function asked(): Promise<void> {
+        return new Promise((resolve) => setImmediate(resolve));
+      }
+
+      it('is false while a search waits for the download it started, and true once the list is kept', async () => {
+        const page = heldPage();
+        const leetCode = leetCodeListing(150);
+        const transport = vi.fn<Transport>(async (query, variables) => {
+          if ((variables as { skip: number }).skip === 0) {
+            await page.wait();
+          }
+          return leetCode(query, variables);
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+
+        const search = crawler.searchProblems('1', 1);
+        await asked();
+        expect(transport).toHaveBeenCalledTimes(1);
+        expect(crawler.keepsProblemList()).toBe(false);
+
+        page.answer();
+        expect((await search).map((problem) => problem.title)).toEqual(['Problem 1']);
+        expect(crawler.keepsProblemList()).toBe(true);
+        // The download's two pages, and no request more for the search
+        expect(transport).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([
+        ['nothing is kept', false],
+        ['a list younger than a day is kept', true],
+      ] as const)('while a refresh is on its way and %s, says just that, and is true once the refresh is over', async (_, kept) => {
+        const page = heldPage();
+        const leetCode = leetCodeListing(150);
+        let refreshing = false;
+        const transport = vi.fn<Transport>(async (query, variables) => {
+          // The refresh's first page alone waits for the spec
+          if (refreshing && (variables as { skip: number }).skip === 0) {
+            await page.wait();
+          }
+          return leetCode(query, variables);
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+        if (kept) {
+          await crawler.fetchProblemList();
+        }
+
+        refreshing = true;
+        const refresh = crawler.refreshProblemList();
+        await asked();
+        expect(transport.mock.calls.length).toBe(kept ? 3 : 1);
+        expect(crawler.keepsProblemList()).toBe(kept);
+
+        page.answer();
+        await refresh;
+        expect(crawler.keepsProblemList()).toBe(true);
+      });
+
+      it.each([
+        ['in memory', false],
+        ['in the store, read by a later activation', true],
+      ] as const)('is true for a list younger than a day kept %s, and false once it is a day old', async (_, fromStore) => {
+        const { store } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const first = new LeetCodeCrawler({ transport, listStore: fromStore ? store : undefined });
+        await first.fetchProblemList();
+        const crawler = fromStore ? new LeetCodeCrawler({ transport, listStore: store }) : first;
+        const requests = transport.mock.calls.length;
+
+        expect(crawler.keepsProblemList()).toBe(true);
+        vi.setSystemTime(NOW + DAY);
+        expect(crawler.keepsProblemList()).toBe(false);
+        // Asking starts no download, at either age
+        expect(transport).toHaveBeenCalledTimes(requests);
       });
     });
 
