@@ -12,6 +12,7 @@
  * `vscode` here either, but the disk and the process: a spec runs the compiled module in a Node of its own.
  */
 import { rmSync } from 'fs';
+import { SignalSource } from './vscodeDownload';
 
 /** What emits a failed write: `process.stdout`, `process.stderr`, or an emitter of a spec's own. */
 export interface Output {
@@ -45,6 +46,34 @@ export function interruptRun(): void {
         process.emit('SIGINT', 'SIGINT');
     } else {
         process.exit(1);
+    }
+}
+
+/**
+ * `launch` — a `runTests` — with SIGTERM and SIGHUP answered as a failed output is: `interrupt` on each that comes while the launch is
+ * pending, and on none once it has settled (INFRA-152). runTests listens for SIGINT alone [read: @vscode/test-electron 3.1.0,
+ * `innerRunTests`], so a kill of the launcher or a closed terminal ended it by Node's default, with no `exit` for `removedOnExit` to hear:
+ * [executed 2026-12-03, macOS arm64, VS Code 1.149.0, Node v24.22.3; a throwaway under vitest starting the launcher and sending the
+ * signal to it once the second launch's suite had printed its line] SIGTERM ended the launcher in 0.1 s with the signal, and its folder
+ * and its profile stayed; its VS Code, 9 processes, went on with no one reading it and was gone 4.5 s later. With this, each signal in
+ * one run: `Closing VS Code gracefully`, VS Code's `Exit code: 0` after its suite passed, the launcher status 1 after 1.3 s, the folder
+ * and the profile gone, and one helper process of that VS Code gone within 3.5 s. So `interrupt` is the launcher's `interruptRun`, and
+ * what the library answers a SIGINT with follows: a second one is the forceful close, and the status is 1 (INFRA-10), not the signal's.
+ * SIGINT is not among them: Ctrl+C reaches the library's handler itself, and emitted again one press would be the forceful close.
+ * Listened for from before `launch` is called. The download needs none: `downloadVSCode` answers all three there itself (INFRA-21).
+ */
+export async function interruptWhenSignalled<T>(signals: SignalSource, interrupt: () => void, launch: () => Promise<T>): Promise<T> {
+    const listeners = (['SIGTERM', 'SIGHUP'] as const).map((signal) => {
+        const listener = (): void => interrupt();
+        signals.on(signal, listener);
+        return { signal, listener };
+    });
+    try {
+        return await launch();
+    } finally {
+        for (const { signal, listener } of listeners) {
+            signals.removeListener(signal, listener);
+        }
     }
 }
 

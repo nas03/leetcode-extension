@@ -1,3 +1,4 @@
+import { ESLint } from 'eslint';
 import { readdirSync, readFileSync } from 'fs';
 import { relative, resolve } from 'path';
 import ts from 'typescript';
@@ -58,9 +59,16 @@ function compile(config: ts.ParsedCommandLine, rootNames: string[], extra: Recor
     }));
     const content = (path: string): string | undefined => served.get(path) ?? served.get(path.toLowerCase());
     const host = ts.createCompilerHost(config.options);
-    const { fileExists, readFile, getSourceFile } = host;
+    const { fileExists, readFile, getSourceFile, directoryExists } = host;
+    // The folders of those files are told of as existing too, in either form: a package served from memory is imported, and a
+    // triple-slash reference in one of its files resolved, as one on disk would be (INFRA-154).
+    const servedFolders = new Set(Object.keys(extra).flatMap((path) => {
+        const folder = resolve(root, path, '..');
+        return [folder, folder.toLowerCase()];
+    }));
     host.getCurrentDirectory = () => root;
     host.fileExists = (path) => content(path) !== undefined || fileExists(path);
+    host.directoryExists = (path) => servedFolders.has(path) || (directoryExists?.(path) ?? false);
     host.readFile = (path) => content(path) ?? readFile(path);
     host.getSourceFile = (path, languageVersionOrOptions, onError, shouldCreateNewSourceFile) =>
         content(path) === undefined
@@ -159,4 +167,212 @@ describe('the compile against the types of Node 16 (tsconfig.node16.json, INFRA-
         }
         expect(sources.some((path) => path.startsWith('node_modules/node16-types/'))).toBe(false);
     }, 20_000);
+});
+
+/**
+ * What a file of that compile brings in besides its own code (INFRA-154). That compile refuses a typed call of what Node 16 lacks, and
+ * only that: each of these lets a call pass it, as does a file of the tree that the compile is not to read. A module declared in the file
+ * (`declare module 'util' {…}`, in a `.d.ts` or a `.ts`), the global scope augmented (`declare global {…}`), a file that is no module —
+ * its declarations go into the global scope, where one named as the types of Node name theirs merges with them — and a triple-slash
+ * reference, which brings a file, a package of types (`types="node"`: the tooling's) or a library into the compile. Nothing of these in a
+ * file that is a module and keeps to itself.
+ */
+function bringsIn(path: string, text: string): string[] {
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+    const found: string[] = [];
+    const visit = (node: ts.Node): void => {
+        // `declare global {…}` and `global {…}` carry the flag; a namespace named so carries none.
+        if (ts.isModuleDeclaration(node)) {
+            if (ts.isStringLiteral(node.name)) found.push(`declares module '${node.name.text}'`);
+            else if (node.flags & ts.NodeFlags.GlobalAugmentation) found.push('augments the global scope');
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(source);
+    if (!ts.isExternalModule(source)) found.push("is no module: its declarations are the global scope's");
+    const { referencedFiles, typeReferenceDirectives, libReferenceDirectives } = source;
+    if (referencedFiles.length + typeReferenceDirectives.length + libReferenceDirectives.length > 0) found.push('has a triple-slash reference');
+    return found;
+}
+
+describe('the routes around that compile that its types do not see (INFRA-154)', () => {
+    /** The one file `tsconfig.node16.json` names beside the sources: the entry of Node 16's types. */
+    const typesEntry = floor.parsed.fileNames.filter((name) => name.includes('node16-types'));
+    /** A call of what no Node 16 has, alone in its file. */
+    const call = "export const newer = process.getBuiltinModule('fs');";
+    /** `process` given the member, as the types of Node 16 name it, `NodeJS.Process`; in a `.d.ts` it is ambient without `declare`. */
+    const nodeProcess = 'namespace NodeJS {\n    interface Process {\n        getBuiltinModule(id: string): unknown;\n    }\n}';
+    /** The global scope, augmented with it, by a file that is a module. */
+    const augmented = `export {};\ndeclare global {\n    ${nodeProcess}}\n`;
+    /** `util` given the member that the floor's v16.14.2 lacks, declared by a file that is a module. */
+    const declared = "declare module 'util' {\n    export function parseArgs(args: string[]): void;\n}";
+    const uses = "import { parseArgs } from 'util';\nexport const args = [parseArgs([])];";
+
+    describe('ESLint, run as `npm run lint` runs it, on sources of the spec\'s own', () => {
+        const eslint = new ESLint({ cwd: root });
+        /** The rules that report on `code` were it at `filePath`: one name per problem. */
+        const rulesOn = async (filePath: string, code: string): Promise<(string | null)[]> =>
+            (await eslint.lintText(code, { filePath })).flatMap((result) => result.messages.map((message) => message.ruleId));
+
+        it('is in the gate: `npm run check` runs `npm run lint`', () => {
+            expect(manifest.scripts.check.split(' && ')).toContain('npm run lint');
+        });
+
+        it.each([
+            ['a `require()`', "export const os = require('os');", '@typescript-eslint/no-require-imports'],
+            ['`import os = require(…)`', "import os = require('os');\nexport const x = os;", '@typescript-eslint/no-require-imports'],
+            ['a `require` made by `createRequire`', "import { createRequire } from 'module';\nexport const os = createRequire(__filename)('os');", 'no-restricted-imports'],
+            ['`module` by a namespace import', "import * as mod from 'module';\nexport const os = mod.createRequire(__filename)('os');", 'no-restricted-imports'],
+            ['`createRequire` from `node:module`, under another name', "import { createRequire as cr } from 'node:module';\nexport const os = cr(__filename)('os');", 'no-restricted-imports'],
+            ['a `require` reached through `process.mainModule`', "export const os = process.mainModule?.require('os');", 'no-restricted-properties'],
+            ['the same, written `process[\'mainModule\']`', "export const os = process['mainModule']?.require('os');", 'no-restricted-properties'],
+            ['a `@ts-ignore`', "// @ts-ignore\nexport const x: number = 'a';", '@typescript-eslint/ban-ts-comment'],
+            ['a `@ts-nocheck`', "// @ts-nocheck\nexport const x: number = 'a';", '@typescript-eslint/ban-ts-comment'],
+            ['a `@ts-expect-error`, with a description', "// @ts-expect-error why\nexport const x: number = 'a';", '@typescript-eslint/ban-ts-comment'],
+        ])('refuses %s in the extension\'s own sources, by one rule', async (_, code, rule) => {
+            expect(await rulesOn('src/probe.ts', code)).toEqual([rule]);
+        });
+
+        it.each([
+            ['a `require` made by `createRequire`', "import { createRequire } from 'module';\nexport const os = createRequire(__filename)('os');"],
+            ['a `require` reached through `process.mainModule`', "export const os = process.mainModule?.require('os');"],
+            ['a `@ts-expect-error`, with a description', "// @ts-expect-error why\nexport const x: number = 'a';"],
+        ])('reports nothing on %s in a spec of src/test, where the block stops', async (_, code) => {
+            expect(await rulesOn('src/test/unit/probe.ts', code)).toEqual([]);
+        });
+
+        it('covers by its `files` the other names a source can have: `.tsx`, `.mts` and `.cts`', async () => {
+            const code = "import { createRequire } from 'module';\nexport const os = createRequire(__filename)('os');";
+            for (const extension of ['tsx', 'mts', 'cts']) {
+                expect(await rulesOn(`src/probe.${extension}`, code), extension).toEqual(['no-restricted-imports']);
+            }
+        });
+
+        it('reports nothing on a `require` reached under another name, which is left open on purpose: a cast to `any` is the visible way around the types', async () => {
+            expect(await rulesOn('src/probe.ts', "const p = process;\nexport const os = p.mainModule?.require('os');")).toEqual([]);
+            expect(await rulesOn('src/probe.ts', "const { createRequire } = await import('module');\nexport const os = createRequire(__filename)('os');")).toEqual([]);
+        });
+
+        it('reports nothing on a source that keeps to typed imports', async () => {
+            expect(await rulesOn('src/probe.ts', "import { format } from 'util';\nexport const x = format('%s', 1);")).toEqual([]);
+        });
+    });
+
+    describe('the Why of the item, run: each route passes both compiles', () => {
+        /** What each compile reports on `files` of the spec's own, each with the types it reads: Node 16\'s, then the tooling\'s. */
+        const reports = (files: Record<string, string>): string[][] => [
+            compile(floor.parsed, typesEntry, files).diagnostics.map(text),
+            compile(base.parsed, [], files).diagnostics.map(text)
+        ];
+
+        it.each([
+            ['a `require()` is `any` to the compiler', { [mutant]: "export const args = [require('os').availableParallelism(), require('util').parseArgs([])];" }],
+            ['a `require` made by `createRequire`', { [mutant]: "import { createRequire } from 'module';\nconst require16 = createRequire(__filename);\nexport const args = [require16('os').availableParallelism(), require16('util').parseArgs([])];" }],
+            ['a `require` reached through `process.mainModule`', { [mutant]: "export const args = [process.mainModule?.require('os').availableParallelism()];" }],
+            ['a `@ts-ignore`', { [mutant]: "// @ts-ignore\nimport { availableParallelism } from 'os';\nexport const x = availableParallelism();" }],
+            ['a `@ts-nocheck`', { [mutant]: `// @ts-nocheck\n${mutantText}` }],
+            ['a `@ts-expect-error` on a line that has an error under the tooling\'s types too', { [mutant]: "declare let n: number;\n// @ts-expect-error why\nexport const newer = [(n = 'a'), structuredClone(1), process.getBuiltinModule('fs')];" }],
+            ['a module declared in a `.d.ts`', { 'src/augmented.d.ts': declared, [mutant]: uses }],
+            ['a module declared in a `.ts`', { 'src/augmented.ts': `import 'util';\n${declared}\nexport {};\n`, [mutant]: uses }],
+            ['the global scope augmented', { 'src/augmented.ts': augmented, [mutant]: call }],
+            ['a `.d.ts` that is no module', { 'src/globals.d.ts': `declare ${nodeProcess}`, [mutant]: call }],
+            ['a `.ts` that is no module', { 'src/globals.ts': `declare ${nodeProcess}`, [mutant]: call }],
+            ['a triple-slash reference to the tooling\'s types of Node', { [mutant]: `/// <reference types="node" />\n${mutantText}` }],
+            ['a triple-slash reference to a file outside src/', { 'globals.d.ts': `declare ${nodeProcess}`, [mutant]: `/// <reference path="../globals.d.ts" />\n${call}` }],
+            ['an import from outside src/', { 'types/globals.d.ts': augmented, [mutant]: `import '../types/globals';\n${call}` }],
+            ['a package\'s types that reference Node\'s types', {
+                'node_modules/probe/index.d.ts': '/// <reference types="node" />\nexport const x: number = 1;\n',
+                [mutant]: "import { x } from 'probe';\nexport const newer = [x, process.getBuiltinModule('fs')];"
+            }],
+        ])('%s', (_, files) => {
+            expect(reports(files)).toEqual([[], []]);
+        }, 20_000);
+
+        it('— save `@ts-expect-error` on a line the tooling\'s types find clean, which the compile of tsconfig.json refuses: an unused directive', () => {
+            const files = { [mutant]: "// @ts-expect-error why\nimport { availableParallelism } from 'os';\nexport const x = availableParallelism();" };
+            expect(reports(files)).toEqual([[], ["Unused '@ts-expect-error' directive."]]);
+        }, 20_000);
+    });
+
+    describe('the guard: what the compile reads, and what each file of it brings in', () => {
+        /**
+         * What the compile may read besides the extension's own sources: the libraries, the types of VS Code, those of Node 16 under their
+         * alias, and the types of what the sources import. Nothing under an `@types` folder, at any depth, but the types of VS Code at the
+         * top of node_modules: the tooling's types of Node come in so, and another copy of VS Code's than the floor's would. What a
+         * package's own types declare of the global scope is not read: a package is a human's decision.
+         */
+        const allowed = (path: string): boolean =>
+            path.startsWith('node_modules/') && (!path.includes('/@types/') || path.startsWith('node_modules/@types/vscode/'));
+        /**
+         * What is wrong with what the compile reads with `files` of the spec's own added: a file it may not read, or what an own source
+         * brings in. The whole tree for `wholeTree`; Node 16's types alone otherwise, for what a row asks of is in its own files.
+         */
+        const around = (files: Record<string, string> = {}, wholeTree = false): string[] =>
+            compile(floor.parsed, wholeTree ? floor.parsed.fileNames : typesEntry, files).sources.flatMap((path) => {
+                // Data a source imports: nothing is declared in it.
+                if (path.startsWith('src/') && path.endsWith('.json')) return [];
+                const ownSource = path.startsWith('src/') && !path.startsWith('src/test/');
+                return ownSource ? bringsIn(path, files[path] ?? read(path)).map((found) => `${path} ${found}`)
+                    : allowed(path) ? [] : [`${path} is read`];
+            });
+        const script = "is no module: its declarations are the global scope's";
+
+        it('finds nothing wrong as the tree stands: the compile reads the extension\'s own sources, each bringing nothing in, and of the tree nothing else', () => {
+            expect(around({}, true)).toEqual([]);
+        }, 20_000);
+
+        it.each([
+            [[`src/augmented.d.ts declares module 'util'`, `src/augmented.d.ts ${script}`], 'a `.d.ts` that declares a module', { 'src/augmented.d.ts': `${declared}\n` }],
+            [['src/augmented.ts declares module \'util\''], 'a `.ts` that declares a module', { 'src/augmented.ts': `import 'util';\n${declared}\nexport {};\n` }],
+            [['src/augmented.d.ts declares module \'untyped\''], 'a module declared in shorthand', { 'src/augmented.d.ts': "declare module 'untyped';\nexport {};\n" }],
+            [['src/augmented.ts augments the global scope'], 'the global scope augmented', { 'src/augmented.ts': augmented }],
+            [['src/augmented.ts augments the global scope'], 'the same by `global {…}`, without `declare`', { 'src/augmented.ts': augmented.replace('declare global', 'global') }],
+            [[`src/globals.d.ts ${script}`], 'a `.d.ts` that is no module', { 'src/globals.d.ts': `declare ${nodeProcess}` }],
+            [[`src/globals.ts ${script}`], 'a `.ts` that is no module', { 'src/globals.ts': `declare ${nodeProcess}` }],
+            [['globals.d.ts is read', 'src/node16-mutant.ts has a triple-slash reference'], 'a triple-slash reference to a file outside src/', { 'globals.d.ts': `declare ${nodeProcess}`, [mutant]: `/// <reference path="../globals.d.ts" />\n${call}` }],
+            [['src/node16-mutant.ts has a triple-slash reference'], 'a triple-slash reference to a library', { [mutant]: `/// <reference lib="es2022" />\n${call}` }],
+            [['types/globals.d.ts is read'], 'an import from outside src/', { 'types/globals.d.ts': augmented, [mutant]: `import '../types/globals';\n${call}` }],
+            [['src/test/unit/probe.ts is read'], 'a spec, added to the compile', { 'src/test/unit/probe.ts': 'export const x = 1;\n' }],
+            [[], 'a namespace named `global`, in a module', { 'src/own.ts': 'export {};\nnamespace global {\n    export const x = 1;\n}\n' }],
+            [[], 'a `.d.ts` that is a module and exports a type of its own', { 'src/own.d.ts': 'export interface Own {\n    a: number;\n}\n' }],
+            [[], 'a module with an ambient declaration of its own', { 'src/own.ts': "import { format } from 'util';\ndeclare const own: string;\nexport const x = [format, own];\n" }],
+            [[], 'data in a `.json` under src/, which a source imports', { 'src/data.json': '{"a": 1}\n', [mutant]: "import data from './data.json';\nexport const x = [data.a];" }],
+        ])('answers %j on %s', (red, _, files) => {
+            expect(around(files)).toEqual(red);
+        }, 20_000);
+
+        it('answers the reference and every file of those types as read, on a triple-slash reference to the tooling\'s types of Node', () => {
+            const red = around({ [mutant]: `/// <reference types="node" />\n${mutantText}` });
+            expect(red[red.length - 1]).toBe('src/node16-mutant.ts has a triple-slash reference');
+            expect(red.length).toBeGreaterThan(20);
+            expect(red.slice(0, -1).every((line) => line.startsWith('node_modules/@types/node/') && line.endsWith(' is read'))).toBe(true);
+        }, 20_000);
+
+        it('answers every file of the tooling\'s types as read on a package whose types reference them, which a source imports', () => {
+            const red = around({
+                'node_modules/probe/index.d.ts': '/// <reference types="node" />\nexport const x: number = 1;\n',
+                [mutant]: "import { x } from 'probe';\nexport const newer = [x, process.getBuiltinModule('fs')];"
+            });
+            expect(red.length).toBeGreaterThan(20);
+            expect(red.every((line) => line.startsWith('node_modules/@types/node/') && line.endsWith(' is read'))).toBe(true);
+        }, 20_000);
+
+        it('allows under node_modules no package of an `@types` folder, at any depth, but the types of VS Code at its top', () => {
+            const read = [
+                'node_modules/@types/vscode/index.d.ts',
+                'node_modules/@types/node/index.d.ts',
+                'node_modules/probe/node_modules/@types/node/index.d.ts',
+                'node_modules/probe/node_modules/@types/vscode/index.d.ts',
+                'node_modules/node16-types/index.d.ts',
+                'node_modules/axios/index.d.ts',
+                'node_modules/typescript/lib/lib.es5.d.ts'
+            ];
+            expect(read.filter(allowed)).toEqual([
+                'node_modules/@types/vscode/index.d.ts',
+                'node_modules/node16-types/index.d.ts',
+                'node_modules/axios/index.d.ts',
+                'node_modules/typescript/lib/lib.es5.d.ts'
+            ]);
+        });
+    });
 });

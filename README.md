@@ -651,7 +651,7 @@ leetcode-extension/
 │   ├── test/stableReleases.ts  # The request that step makes: which releases of VS Code are stable
 │   ├── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
 │   ├── test/vscodeDownload.ts  # The download of VS Code behind npm run test:ext, under a deadline
-│   └── test/brokenOutput.ts    # A test run whose output fails is interrupted, which ends the VS Code it started
+│   └── test/brokenOutput.ts    # A test run whose output fails, or that meets a SIGTERM or SIGHUP, is interrupted, which ends the VS Code it started
 ├── out/                    # Compiled JavaScript
 ├── package.json            # Extension manifest
 ├── tsconfig.json           # TypeScript configuration

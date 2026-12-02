@@ -10054,7 +10054,7 @@ closes the item.
 **Notes:** Filed by the tooling lane, which has no inbox: the integrator lists it in that lane's line of `scripts/lanes.conf`, or
 closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what VS Code took when it closed (INFRA-146, INFRA-151).
 
-### [ ] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
+### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
 (`src/test/brokenOutput.ts`) emits it. SIGTERM — `kill <pid of the launcher>` — or SIGHUP — a terminal closed — ends the launcher
 by Node's default, with no event of `exit`: the listener of INFRA-146 removes nothing, and the VS Code it started stays, holding
@@ -10064,8 +10064,35 @@ launch's folder and profile, as SIGINT does; a spec of `src/test/unit/brokenOutp
 `ENDING_SIGNALS` (SIGINT, SIGTERM, SIGHUP) is what it can be modelled on.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox. Before building: is a signal other than Ctrl+C one the
 launcher meets? A job that times out sends one.
+**Done:** this commit — decided and built. Met: `scripts/loop.sh` ends a session that outlives `LOOP_TIMEOUT_SECS` with `kill`, and with
+`kill -9` two seconds later (its line 98); CI's job gives up after 30 minutes or is cancelled by a newer push. What the runner sends a step's
+process then was not read here. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, Node v24.22.3; a throwaway under vitest starting
+`out/test/runTest.js` with both pipes read, waiting for the second launch's suite to print its line, then `child.kill(signal)`; `ps` for the
+processes of that launch's profile] Before: SIGTERM, one run — 9 processes up, the launcher closed 0.1 s later with the signal, the library
+said nothing, its folder `leetcode-ws-*` and its profile `vscode-ws-*` stayed; 8 of its processes just after, 1 at 1.0 s, none at 4.5 s. So
+VS Code goes on with no one reading it and ends by itself: what stays is on disk. The Why's "stays" is "until its suite ends" there; in the
+first launch it would be the rest of the suite, on the shared profile — not run: a run whose kill landed in the first launch, by a bug of the
+driver, found none of its processes 40 s later. After: SIGTERM, then SIGHUP, one run each — `Closing VS Code gracefully. Press Ctrl+C to
+force close.`, the suite's `1 passing`, `Exit code: 0`, the launcher's status 1 after 1.335 s and 1.330 s, nothing left of the folder and the
+profile, one helper process just after and none at 3.5 s. Fix: `interruptWhenSignalled(signals, interrupt, launch)` in
+`src/test/brokenOutput.ts` — SIGTERM and SIGHUP on `signals` call `interrupt` while `launch` is pending, and the listeners are gone once it
+settles. The launcher wraps each of its two `runTests` with it and `interruptRun`, so a signal is the SIGINT the library answers — gracefully,
+forcefully on a second one — and the status is 1, as INFRA-10's interrupt ends. Between the launches and after the download the signals are
+Node's default still: nothing is to remove there, and `downloadVSCode` keeps its own three (INFRA-21). SIGINT is not bound: Ctrl+C reaches
+the library's handler itself. Specs in `src/test/unit/brokenOutput.test.ts`: an emitter of the spec's own — each signal interrupts, as often
+as it comes, bound before the launch is called, SIGINT never, nothing left once the launch resolves or fails —; a Node of its own with the
+compiled module and a real SIGTERM, then SIGHUP — the control dies by the signal with no `exit`, two folders left; with it the SIGINT
+handler runs, the status is 1 and the folders are gone —, not on Windows, where a spec's `child.kill` delivers neither [read, not run]; and
+the launcher read as TypeScript: both `runTests` inside one, awaited. Three older readings follow the code: INFRA-146's try block (exactly
+the wrapper and its `runTests`, awaited — more than before), INFRA-10's anchor (`vscodeExecutablePath }`), the two lines of
+`vscodeDownload.test.ts`. Nine mutants red, each reverted: no SIGHUP; SIGINT bound beside the two; the listener doing nothing; the listeners
+never removed; the first launch unwrapped; the second unwrapped; the second not awaited; the listeners bound after the launch began. Not
+run: a second signal (INFRA-162), a terminal's closing (INFRA-160), the floor, other platforms. Found on the way: a listener of a signal
+alone does not keep Node's event loop up (Node v24.18.0, macOS; CLAUDE.md, Gotchas), so the Node of the spec keeps itself up by a timer.
+Review: loop-reviewer, foreground: APPROVE, no must-fix; four should-fix, all taken — the Windows skip's reason, a bracket of what ran
+trimmed to it, a watchdog that ends a Node its signal left, README's gloss of the module. Follow-ups: INFRA-160 to INFRA-162 (2026-12-03).
 
-### [ ] INFRA-154 · Three untyped routes pass the compile against Node 16's types: `require()`, `@ts-ignore`, a module augmented in a `.d.ts` `S`
+### [x] INFRA-154 · Three untyped routes pass the compile against Node 16's types: `require()`, `@ts-ignore`, a module augmented in a `.d.ts` `S`
 **Why:** Review of INFRA-148. That compile refuses a typed call of what Node 16 lacks, and only that: `require('util').parseArgs(…)` is `any` to the
 compiler under either set of Node types, `// @ts-ignore` and `// @ts-expect-error` silence the diagnostic in both compiles, and a `.d.ts` under
 `src/` outside `src/test` that augments a module of Node (`declare module 'util' {…}`) gives the compile the member the floor's host lacks. ESLint
@@ -10077,6 +10104,49 @@ of `src/`. None of the three is in the tree [read 2026-12-02: no `require(`, no 
 that a deliberate circumvention needs no guard; whichever is built, one mutant per route turns it red.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox; the infra lane owns `eslint.config.mjs`, so the integrator routes it.
 For the `.d.ts` route, `src/test/unit/node16.test.ts` already walks the files that compile holds.
+**Done:** this commit — decided and built: the guards, not a decision that a deliberate route needs none (2026-12-03). The Why was
+read, and one claim of it did not hold [executed 2026-12-03, macOS arm64, ESLint 10.16.0: `eslint.lintText` on sources of a spec's own,
+`eslint.config.mjs` as it stood]: `tseslint.configs.recommended` refuses a `require()`, a `@ts-ignore` and a `@ts-nocheck` in every
+TypeScript file, `src/test` included, and allows a `@ts-expect-error` with a description. So lint shut the first two routes and nothing
+held it to that, and nothing shut the third. **Run, each through both compiles** (the same spec: Node 16's types, then the tooling's): a
+`require('os').availableParallelism()`, a `require` made by `createRequire(__filename)` and one reached through
+`process.mainModule?.require` pass both; `// @ts-ignore`, `// @ts-nocheck` and `// @ts-expect-error` on a line that has an error of its
+own pass both — on a line the tooling's types find clean the main compile refuses the unused directive, TS2578, so there it is no route
+—; `declare module 'util' {…}` passes, in a `.d.ts` and in a `.ts`; `declare global {…}` in a module passes; a file that is no module
+passes — a script's `declare namespace NodeJS {…}` or `declare function` merges with the types of Node, `.d.ts` and `.ts` alike; a
+`namespace` with no `declare` in a `.ts` did not give the member —; `/// <reference types="node" />` passes and brings every file of the
+tooling's types into the compile; `/// <reference path="../globals.d.ts" />` to a script outside `src/` passes; an import from outside
+`src/` of a `.d.ts` holding `declare global` passes. **Built.** In `eslint.config.mjs`, one block on `src/**` outside `src/test` — three
+specs import `createRequire`, and `src/test` runs on the tooling's Node —: `@typescript-eslint/no-require-imports` and
+`@typescript-eslint/ban-ts-comment` written out, the latter with `@ts-expect-error` refused too, and two rules the recommended set
+lacks: `no-restricted-imports` on `module` and `node:module`, `no-restricted-properties` on `process.mainModule`. In
+`src/test/unit/node16.test.ts`, three describes more: ESLint run on sources of the spec's own — ten routes, each refused by one rule;
+three reported nothing in `src/test`; `.tsx`, `.mts` and `.cts` covered; two ways left open, reported nothing and held so —; the
+routes above, each through both compiles, a package's types that reference Node's among them; and the guard over what the compile
+reads: `bringsIn` — a module declared, the global scope augmented, a file that is no module, a triple-slash reference,
+`NodeFlags.GlobalAugmentation`
+telling `declare global` from a namespace named so — beside which files it may read: the extension's own sources (a `.json` under
+`src/` aside) and, under `node_modules/@types`, at any depth, VS Code's alone at the top; a package's types that reference Node's are
+refused so. `compile()` tells of the folders of the files it serves as existing, that a package served from memory be imported.
+**Mutants, each red where its rows are and green elsewhere:** lint's four rules off in one run, ten rows; `ban-ts-comment` at the
+recommended options, the `@ts-expect-error` row alone; `ignores` emptied, the three `src/test` rows; the block's `files` narrowed to
+`.ts`, one row; the guard's, one a run — the declared-module check gone, three rows; the augmentation's, two; the module's, three; the
+reference's, three; `allowed` made always true, five, and after the review six —; each reverted.
+**Decided here, to ratify:** `@ts-expect-error` is refused outright in the extension's own sources, where the recommended set asks a
+description; every file of them is to be a module, one of side effects alone included (`export {}` makes one); the whole of `module`
+is restricted, not `createRequire` alone, for a namespace import passes that; a declaration for a module that has no types of its own
+(`declare module 'x';`) is refused too — the extension's one dependency has types. **Left open on purpose:** a `require` reached under
+another name (`const p = process; p.mainModule`, `await import('module')`), and a cast to `any`, which `no-explicit-any` warns of —
+the visible way around the types; what the types of a package the sources import declare of the global scope, a package being a
+human's decision; a `.js` file under `src/`, which esbuild bundles and neither compile reads, `allowJs` being off [read, not run: the
+main compile refuses an import of one that has no `.d.ts` beside it]. Not measured: what `npm run bundle` makes of a `declare module`
+in a `.ts`; a nested copy of the tooling's types — a package's `/// <reference types="node" />` resolved the top-level copy, a package
+served from memory —, which `allowed` refuses by its path; no file on disk was a mutant, as nothing allowlisted deletes one — the
+guard's rows are files served from memory, the whole tree for one. Review: loop-reviewer, foreground: APPROVE, no must-fix; four
+should-fix, all taken — rows for the doors left open, `allowed` at any depth, the message of a whole `module`, `own` gone from the
+guard's spec with the extra names held by a row — and three of its follow-ups taken: the guard's rows compile Node 16's types alone
+(the file 4.7 s by its own run, 6.6 before), a `.json` under `src/` not refused, the CHANGELOG bullet at the list's end, for
+`autonomy-core` adds one at its top. Follow-ups: none; the four clauses to ratify are in the human follow-ups.
 
 ### [ ] INFRA-157 · A failed write of the probe's output during the download of VS Code leaves the archive it staged `S`
 **Why:** Review of INFRA-150. A signal removes the archive the download staged (INFRA-21): `downloadVSCode` in
@@ -10091,6 +10161,33 @@ INFRA-150, when the script died of the error. Read, not run.
 listener ends the run by emitting on the process the signal the download hears, as the launcher's `interruptRun` does
 (`src/test/brokenOutput.ts`) — which no spec can call in its own process; or `downloadVSCode` listens for the errors of the streams
 as it does for `signals`.
+
+### [ ] INFRA-160 · A terminal closed while a launch runs: SIGHUP and a failed output come together, and the graceful close turns forceful `S`
+**Why:** Review of INFRA-152. That was measured with each signal sent to the launcher by itself, its output intact. A terminal's closing sends
+SIGHUP and takes the output away: the library's first handler prints a line, that write fails, and `endRunWhenOutputFails` makes it INFRA-10's
+interrupt — a second SIGINT, so `ctrlc2` and `killTree`: VS Code is killed, not asked. [read] The kernel sends SIGHUP to the whole foreground
+process group, VS Code's main process among it. Which handler ended VS Code and what it left is not measured.
+**Done when:** a run with a real pty, closed while the second launch's suite runs, records which handler ended VS Code, what it left and the
+launcher's status, and CLAUDE.md's row of `npm run test:ext` says so in place of its "read, not run"; or the item is closed as not worth a run.
+**Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Before building: can a spec allocate a pty
+— `script` of macOS, a dependency of none — and close it? If not, a human's run.
+
+### [ ] INFRA-161 · The launcher's status for a signal differs by phase: 1 in a launch, the signal's own in the download — a human's to decide `S`
+**Why:** Review of INFRA-152. Since INFRA-10 an interrupt of the launcher ends it with 1, and a SIGTERM or SIGHUP in a launch is that interrupt
+since INFRA-152; in the download `endAsSignalled` keeps the signal's own status (143, 129; INFRA-21), as the keybinding probe does for a
+failed output (130; INFRA-150). A shell reading `$?` sees 1 for one phase and 143 for the other.
+**Done when:** a human decides — the interrupt's 1 everywhere, as the Done when of INFRA-152 has it ("as SIGINT does"), or the signal's status
+once the cleanup is over — and the decision is written here; if the latter, a spec of `src/test/unit/brokenOutput.test.ts` holds it.
+**Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Needs a human. The recommendation of
+INFRA-152's session: leave it at 1.
+
+### [ ] INFRA-162 · A second SIGTERM or SIGHUP while VS Code closes: the forceful close is the library's, read and not run `S`
+**Why:** Review of INFRA-152. `interruptWhenSignalled` answers each signal with `interruptRun`, so the second is the library's `ctrlc2` —
+`killTree` with 9 —, as a second Ctrl+C is. That path was not run with a signal, nor with a VS Code that stalls on the first (INFRA-159's state).
+**Done when:** the driver of INFRA-152's record sends the same signal twice, 0.3 s apart, while the second launch's suite runs: what the
+library prints, what is left and the launcher's status are recorded here and in CLAUDE.md's row of `npm run test:ext`.
+**Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. SIGHUP on Windows, where a console's
+closing generates it and the new listener runs [read, not run], is the Windows job's to read once it runs the suite (INFRA-128).
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing

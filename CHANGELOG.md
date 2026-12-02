@@ -175,6 +175,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A closed output during the second launch of `npm run test:ext` no longer leaves that launch's folder and its profile in the
   temporary folder: once that VS Code has closed with status 0 after the interrupt, the test library ends the launcher itself past
   the launch's cleanup; both are removed on the launcher's exit as well (INFRA-146).
+- A SIGTERM — `kill <pid of the launcher>` — or a SIGHUP while a launch of `npm run test:ext` runs is taken as Ctrl+C is: the test library
+  closes its VS Code, the second launch's folder and profile are removed, and the launcher exits 1. Before, the launcher ended on the spot with
+  the signal, VS Code went on with nobody reading it, and that folder and profile stayed in the temporary folder (INFRA-152). Measured on
+  macOS with each signal sent to the launcher by itself; a terminal's closing, which sends SIGHUP as it takes the output away, was not run.
 - `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
   extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
   tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the
@@ -196,6 +200,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The keybinding probe presses a key again, three attempts at most, in a state it did not get to — on VS Code 1.74.0 a completion
   provider registered late re-runs the suggest list under it — and says at which attempt it got there and why the ones before did
   not (BACKLOG INFRA-111).
+- The extension's own sources can no longer go around the compile that checks them against the types of the oldest supported VS Code's Node
+  without saying so. ESLint refuses a `require()` — also one made by `createRequire` or reached through `process.mainModule` — and a
+  `@ts-ignore`, `@ts-nocheck` or `@ts-expect-error` in them, where each let a call to what that Node lacks pass the compile. A unit test
+  holds that compile to the extension's own sources — none of which may declare a module, augment the global scope, be no module or carry a
+  triple-slash reference — beside the libraries, VS Code's types and Node 16's. A cast to `any` is still lint's warning, as before
+  (BACKLOG INFRA-154). No change to the extension's behaviour.
 
 ## 1.0.5
 

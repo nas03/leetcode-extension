@@ -238,14 +238,14 @@ describe('src/test/runTest.ts', () => {
     // runTests downloads VS Code when it is given no executable, and has no deadline for that.
     const source = readFileSync(resolve(root, 'src', 'test', 'runTest.ts'), 'utf8');
     expect(source).toMatch(/^ {8}const vscodeExecutablePath = await downloadVSCode\(\(\) => downloadAndUnzipVSCode\(options\)\);$/m);
-    expect(source).toMatch(/^ {8}await runTests\(\{ \.\.\.options, vscodeExecutablePath \}\);$/m);
+    expect(source).toMatch(/^ {8}await interruptWhenSignalled\(process, interruptRun, \(\) => runTests\(\{ \.\.\.options, vscodeExecutablePath \}\)\);$/m);
   });
 
   // BACKLOG P2-36. The one spec of the window with a folder open runs only in the launcher's second launch: were that launch
   // dropped, the spec would never run and `npm run test:ext` would stay green. So the statements that start it are read here
   it('starts the same VS Code a second time, with a folder open, after the first run passed', () => {
     const source = readFileSync(resolve(root, 'src', 'test', 'runTest.ts'), 'utf8');
-    expect(source).toMatch(/^ {8}await runTests\(\{ \.\.\.options, vscodeExecutablePath \}\);\n {8}await runInFolder\(\{ \.\.\.options, vscodeExecutablePath \}\);$/m);
+    expect(source).toMatch(/^ {8}await interruptWhenSignalled\(process, interruptRun, \(\) => runTests\(\{ \.\.\.options, vscodeExecutablePath \}\)\);\n {8}await runInFolder\(\{ \.\.\.options, vscodeExecutablePath \}\);$/m);
     expect(source).toMatch(/^ {12}launchArgs: \[folder, `--user-data-dir=\$\{userDataDir\}`\],$/m);
     // And the suite's entry runs the spec when the launcher names the folder. That it runs that spec alone is not read here:
     // the rest of the suite in that window would fail newFile.test.ts, whose specs assert that no folder is open
