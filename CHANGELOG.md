@@ -69,6 +69,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The header of the unit spec `src/test/unit/examples.test.ts` names where each captured answer it reads came from — for LeetCode's answers of
+  2026-11-30 and 2026-12-01: the script a human made them with, the day, and the BACKLOG item whose record says what each holds —, and CLAUDE.md's
+  "Network" convention asks as much of every capture's header: a capture made after 2026-11-28 is a human's, since the loop is offline. No change
+  to the extension's behaviour (BACKLOG P2-299).
 - The unit spec `src/test/unit/text/comments.test.ts` of a re-fetch in MySQL — problem 175 written with its examples kept, one of their
   lines changed since — takes its problem from `problem175()`, the helper above it, which the two KNOWN QUIRK specs under it took it from
   already, and asserts nothing the helper asserts. Its answers are as they were. No change to the extension's behaviour (BACKLOG P2-370).

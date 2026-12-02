@@ -5,15 +5,18 @@ import { htmlToText } from '../../text/html';
 import { exampleCases } from '../../text/exampleCases';
 import { exampleInputs } from '../../text/runnable';
 import { graphqlResponse, noWait, questionListFixture, twoSumQuestion } from './fixtures';
-// Captured from LeetCode and copied byte for byte into src/test/unit/responses/:
+// Captured from LeetCode and copied byte for byte into src/test/unit/responses/, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299).
+// Each human's script sits in .claude/loop/live-capture/, and what the capture holds is in the record of the item named with it:
 //   live-examples-two-sum.json, live-examples-add-two-numbers.json, live-examples-binary-tree-maximum-path-sum.json, live-examples-lru-cache.json,
-//     live-examples-meeting-rooms.json (2026-11-30, HTTP 200): answers to this very query — `exampleTestcases` one string, an argument per line;
+//     live-examples-meeting-rooms.json (captured by a human on 2026-11-30 with capture2.mjs, unauthenticated, HTTP 200;
+//     BACKLOG P2-87): answers to this very query — `exampleTestcases` one string, an argument per line;
 //     `metaData` a string, CRLF in two of them; all three fields null for the Premium-only Meeting Rooms
-//   live-examples-rotate-array.json, live-examples-merge-sorted-array.json (2026-12-01, HTTP 200): the same query for two problems whose method returns nothing (BACKLOG P2-182)
-//   live-examples-reorder-list.json, live-examples-flatten-binary-tree-to-linked-list.json (2026-12-01, HTTP 200): the same query for two such problems, over a
-//     linked list and over a tree (BACKLOG P2-193)
-//   r10-daily.json (2026-11-28, HTTP 400): LeetCode's refusal of a query that asked for a field it does not serve on that query. Read here
-//     as what a refusal of the examples' two fields would come back as
+//   live-examples-rotate-array.json, live-examples-merge-sorted-array.json (captured by a human on 2026-12-01 with capture3.mjs, this query,
+//     unauthenticated, HTTP 200; BACKLOG P2-182): the same query for two problems whose method returns nothing
+//   live-examples-reorder-list.json, live-examples-flatten-binary-tree-to-linked-list.json (captured by a human on 2026-12-01 with capture4.mjs, this query,
+//     unauthenticated, HTTP 200; BACKLOG P2-193): the same query for two such problems, over a linked list and over a tree
+//   r10-daily.json (captured on 2026-11-28; handoff/repro/api-probe/responses/r10-daily.json, HTTP 400): LeetCode's refusal of a query that
+//     asked for a field it does not serve on that query. Read here as what a refusal of the examples' two fields would come back as
 import addTwoNumbersResponse from './responses/live-examples-add-two-numbers.json';
 import dailyRefusedResponse from './responses/r10-daily.json';
 import flattenResponse from './responses/live-examples-flatten-binary-tree-to-linked-list.json';

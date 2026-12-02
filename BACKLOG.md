@@ -5733,7 +5733,7 @@ foreground: APPROVE, no must-fix, three should-fix, all taken — the count of r
 the module yet" of the spec's header, stale since P1-1c —; two follow-ups: a clause of the decision on what else a row needs (taken), and
 P2-299, CLAUDE.md's "Network" convention (filed below).
 
-### [ ] P2-299 · CLAUDE.md's "Network" convention names `handoff/repro/` alone as the source of a captured response `S`
+### [x] P2-299 · CLAUDE.md's "Network" convention names `handoff/repro/` alone as the source of a captured response `S`
 **Why:** Found in the review of P2-59. The convention reads "A captured response a spec uses is copied byte for byte into
 `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`)", and `handoff/` is to go once BACKLOG has
 consumed it. The `live-*.json` captures came otherwise: those of 2026-11-30 were made by a human with
@@ -5744,6 +5744,44 @@ the specs that read them do not name as their source; whether a copy is there wa
 **Done when:** the convention says that a capture made after 2026-11-28 is a human's — the loop is offline (rule 9) —, names the script
 where a spec's header names it, and asks each capture's header to name its source; the header of `examples.test.ts` does once a human says
 how its two of 2026-12-01 were made. An orphan beside P2-59, as the text lane has no inbox: the integrator routes it.
+**Decision (loop, 2026-12-03; for a human to ratify):** a human has said how the two of 2026-12-01 were made, a day before this item was filed
+(`8230323`): the first line of P2-182's record (`cb32be1`) reads `Captured (human, 2026-12-01, .claude/loop/live-capture/capture3.mjs,
+fetchExamples' own query, unauthenticated)`. The Why did not look it up, so the last clause waited on nobody: the header names that record.
+**Done:** this commit — CLAUDE.md's "Network" convention: the captures of 2026-11-28 are `handoff/repro/`'s, a copy proved with
+`git diff --no-index`; one made after that day is a human's (rule 9), made with a script of `.claude/loop/live-capture/` — `capture.mjs` on
+2026-11-30, as the headers of `leetcodeCrawler.network.test.ts` and `languages.test.ts` name it, and every batch after the first a script numbered
+higher —; the record under the item that asked for it names the day, the script and what the capture holds; each capture's header names its source:
+the path, or the day and the script, or the BACKLOG item whose record names it. `src/test/unit/examples.test.ts`: its header names the source of
+each of its ten captures — five by `capture2.mjs` on 2026-11-30 (P2-87's record), two by `capture3.mjs` and two by `capture4.mjs` on 2026-12-01
+(P2-182's, P2-193's), `r10-daily.json` by its path under `handoff/repro/` —. The CHANGELOG's first Development bullet. [read, not run:
+`.claude/loop/live-capture/capture.mjs` is in no lane's worktree (Read: no such file), and the loop's shell cannot read `handoff/` (this item's
+Why), so this session proved no copy; that six scripts exist and made these captures is the records' — eleven of the thirteen lines say
+"unauthenticated", and P2-298's and P2-194's, `capture6.mjs` and `capture5.mjs`, name no query either.] Eight files import a capture and four
+suite specs read one by name, all naming no path and no script (`git grep -L -E "handoff/repro|live-capture" -- <the files that read one>`),
+`languages.test.ts` names none for problem 175's, and no spec holds a header to naming a source: P2-398, an orphan beside this item. For whoever
+deletes `handoff/` (CLAUDE.md's Layout): the convention's "prove a copy with `git diff --no-index`" goes with the folder. Gate: `npm run check`
+3080 in 50 — the baseline, the change, the review's fixes, the final tree —; `npm run test:ext` on VS Code 1.149.0 324 passing, 4 pending, then
+1 passing, exit 0, three times — the baseline, the change, after the review's fixes; no file under `src/` changed after it —; `npx vsce ls`
+names the six files. Not run: the floor, the probe, CI.
+No mutant: no spec reads the convention or the header. Review: loop-reviewer, foreground, one read: APPROVE, no must-fix; two should-fix taken
+(P2-398's count, four suite specs more; CLAUDE.md's `capture2.mjs`, of 2026-11-30 too); its follow-ups: the line on `handoff/`'s deleting here,
+and the Decision above, a human's to ratify. 3.8 min / 90k tokens / 50 tool uses.
+
+### [ ] P2-398 · Twelve files read a capture and name no path and no script, and no spec holds a header to naming a source `S`
+**Why:** Found on building P2-299, whose convention in CLAUDE.md asks each capture's header to name its source. Since it the header of
+`src/test/unit/examples.test.ts` does. Of the files that import a capture, `git grep -L -E "handoff/repro|live-capture" -- <them>` lists eight that
+name neither: the suite's one reader `src/test/suite/captured.ts` (the folder alone), `src/test/unit/captured.test.ts` (two captures; a pointer to
+`examples.test.ts`), `src/test/unit/capturedList.ts` (five pages; their days, and P2-298 alone of their items), `src/test/unit/search/local.test.ts`
+(`live-list-page-skip100.json`), `src/test/unit/text/comments.test.ts` and `src/test/unit/text/html.test.ts` (`combine-two-tables.json`, of
+2026-11-28), `src/test/unit/text/exampleCases.test.ts` (fifteen; days and three items) and `src/test/unit/text/runnerScript.test.ts` (seven; days
+and P2-182); `src/test/unit/text/languages.test.ts` names `capture.mjs` for three captures and no path for problem 175's. Four suite specs read a
+capture by name through `captured()` and `capturedCrawler()` and name neither too: `acceptance.test.ts`, `debugExamples.test.ts`,
+`runExamples.test.ts` and `showHints.test.ts`. BACKLOG has the source of each — a `Captured (human, …)` line per script, `capture.mjs` to
+`capture6.mjs` —, and no spec reads a header: one that names no source fails nothing.
+**Done when:** each of those headers names the source of the captures it reads as the convention asks — the path under `handoff/repro/`, or the day,
+a human's, and the script or the item whose record names it —, from BACKLOG's record of each; and a unit spec reads, as text, every file under
+`src/test` that imports a capture or reads one by name, and fails on one whose header names none. The files are more than one lane's: the integrator
+routes it. An orphan beside P2-299, as the text lane has no inbox.
 
 ### [x] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
 **Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file
