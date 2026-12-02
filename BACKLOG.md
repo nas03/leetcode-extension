@@ -8825,13 +8825,23 @@ extension are read and written here." Linux cannot be run where the loop runs, a
 the last line; they are written here, and whatever fails is a new item.
 **Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Node 22 and Node 24 on `ubuntu-latest`, VS Code 1.148.0 on linux: `npm run check` 2291, the suite 292 + 1, and the probe "all checks passed; 2 chord(s) not pressed to the end" (104 PASS lines in Node 22's job). In the terminal: `ctrl+alt+j` "is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it", without and with the extension, and starts no chord there. The pass with the extension ran whole on Linux for the first time.
 
-### [ ] INFRA-132 · In a terminal on Linux a key from the desktop, and Escape, are logged by a soft dispatch alone, which `strayKeys` and `leftBy` do not read `S`
+### [x] INFRA-132 · In a terminal on Linux a key from the desktop, and Escape, are logged by a soft dispatch alone, which `strayKeys` and `leftBy` do not read `S`
 **Why:** Review of INFRA-130. `strayKeys` finds a key the probe did not press by its "Received keydown" line; on Linux a key in a terminal
 has none, so a keystroke from the desktop there is not seen and a check cannot be `DISTURBED`. Escape in a terminal is soft-only too, so
 `leftBy` and `chordEnd` read nothing there — harmless while `TERMINAL` has no `leftThrough`. `dispatchedKey` matches a first key alone:
 a line of chord mode that printed the earlier keys before it would not match.
 **Done when:** `strayKeys` reads the soft dispatch's keys in a terminal, with a spec on a fake log, or this record shows from CI's lines
 why no key from the desktop reaches a terminal of the probe's.
+**Done:** this commit (2026-12-02) — `strayKeys(lines, pressed, { soft })`, called with `soft` for a key pressed in a terminal: a soft
+dispatch that no "Received keydown" line follows counts by the key its "| Resolving" line names, in scan-code form, when the probe did not
+press it; one a dispatch follows (macOS, Windows) is read from that dispatch, once. VS Code's chord-mode lines were read from the bundles:
+1.148.0 logs `| Resolving ${[...chords, key]}` (comma-joined), 1.74.0 `| Resolving ${key} chorded from ${chord}` — `dispatchedKey`
+and the stray read take the key from either. One spec on fake logs (Linux, macOS, both chord forms, a key-code form, the wiring by the
+script's text); seven mutants, each red. Probe on macOS: 1.148.0 and 1.74.0 "all checks passed", 104 PASS each. Left as they were:
+`leftBy` and `chordEnd` read nothing in a terminal on Linux, Escape there being soft-only — harmless while `TERMINAL` has no `leftThrough`;
+a key named by its key code (Windows' mapper) is not read from a soft dispatch alone, where a terminal on Windows logs a dispatch after
+it (INFRA-130). No real keystroke from the desktop has been seen in a terminal on Linux: CI types none. The next CI push should show on
+Linux the terminal's two PASS lines as in run 46783402820, and no `DISTURBED`.
 
 ### [x] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J

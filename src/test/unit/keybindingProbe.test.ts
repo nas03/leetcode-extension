@@ -111,7 +111,7 @@ interface Probe {
   /** Whether a key, as `resolve` reports it, ran VS Code's binding of a focused notebook editor. */
   joinedBelow(key: { command: string | null; when: string | null } | undefined): boolean;
   /** The keys in the log's lines that the probe did not press, as the log names them. */
-  strayKeys(lines: string[], pressed: string[][]): string[];
+  strayKeys(lines: string[], pressed: string[][], options?: { soft?: boolean }): string[];
   /** A check's status: PASS, FAIL, or DISTURBED when it failed with a key from the desktop among the keys it read; and those keys. */
   verdict(ok: boolean, results?: ({ stray?: string[] } | undefined)[]): { status: 'PASS' | 'FAIL' | 'DISTURBED'; stray: string[] };
   /** The run's last line. */
@@ -634,6 +634,41 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.summary(1, 0, 0)).toBe('1 check(s) failed');
     expect(probe.summary(0, 2, 2)).toBe('2 check(s) disturbed by a key from the desktop: run the probe again; 2 chord(s) not pressed to the end');
     expect(probe.summary(1, 2, 0)).toBe('1 check(s) failed; 2 check(s) disturbed by a key from the desktop: run the probe again');
+  });
+
+  it('a key from the desktop in a terminal: read from a soft dispatch no dispatch follows — Linux logs a key there so alone —, once, and in chord mode by its last key (INFRA-132)', () => {
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const soft = line('/ Soft dispatching keyboard event');
+    const softly = (key: string) => [soft, line(`| Resolving ${key}`), line('\\ No keybinding entries.')];
+    const received = (modifiers: string, code: string) => line(`/ Received  keydown event - modifiers: [${modifiers}], code: ${code}, keyCode: 39, key: ${code}`);
+    const pressed = [['ctrl', 'alt', 'j'], ['escape']];
+    // As CI run 46779746558 logged a key and Escape in a terminal on Linux [read 2026-12-02, ubuntu-latest, 1.148.0]: soft dispatches
+    // alone. An ArrowRight from the desktop between them is logged the same way, and is no key of the probe's.
+    const linux = [...softly('ctrl+alt+[KeyJ]'), ...softly('[ArrowRight]'), ...softly('[Escape]')];
+    expect(probe.strayKeys(linux, pressed, { soft: true })).toEqual(['soft dispatch of [ArrowRight]']);
+    // The probe's own keys are not stray, nor anything outside a terminal, where a key the probe did not press is read from its
+    // "Received keydown" line alone, as before.
+    expect(probe.strayKeys([...softly('ctrl+alt+[KeyJ]'), ...softly('[Escape]')], pressed, { soft: true })).toEqual([]);
+    expect(probe.strayKeys(linux, pressed)).toEqual([]);
+    // Where a dispatch follows the soft one — macOS and Windows, INFRA-130 —, the key is read from its "Received keydown" line, once.
+    const mac = [...softly('[ArrowRight]'), received('', 'ArrowRight'), line('| Resolving [ArrowRight]'), line('\\ No keybinding entries.')];
+    expect(probe.strayKeys(mac, pressed, { soft: true })).toEqual(['modifiers: [], code: ArrowRight']);
+    // In chord mode VS Code prints the keys of the chord so far before the key ("| Resolving ${[...chords, key]}" [read 2026-12-02,
+    // workbench.desktop.main.js of 1.148.0]): the key is the last of them.
+    expect(probe.strayKeys(softly('alt+meta+[KeyJ],[ArrowRight]'), [['alt', 'cmd', 'j'], ['escape']], { soft: true })).toEqual(['soft dispatch of [ArrowRight]']);
+    expect(probe.strayKeys(softly('alt+meta+[KeyJ],meta+[KeyL]'), [['cmd', 'l'], ['escape']], { soft: true })).toEqual([]);
+    expect(probe.dispatchedKey(['cmd', 'l']).test(line('| Resolving alt+meta+[KeyJ],meta+[KeyL]'))).toBe(true);
+    expect(probe.dispatchedKey(['alt', 'cmd', 'j']).test(line('| Resolving alt+meta+[KeyJ],meta+[KeyL]'))).toBe(false);
+    // 1.74.0 prints the key first and the chord after it ("| Resolving ${key} chorded from ${chord}" [read 2026-12-02, its
+    // workbench.desktop.main.js]): the key is the first.
+    expect(probe.strayKeys(softly('[ArrowRight] chorded from alt+meta+[KeyJ]'), [['alt', 'cmd', 'j'], ['escape']], { soft: true })).toEqual(['soft dispatch of [ArrowRight]']);
+    expect(probe.strayKeys(softly('meta+[KeyL] chorded from alt+meta+[KeyJ]'), [['cmd', 'l'], ['escape']], { soft: true })).toEqual([]);
+    expect(probe.dispatchedKey(['alt', 'cmd', 'j']).test(line('| Resolving meta+[KeyL] chorded from alt+meta+[KeyJ]'))).toBe(false);
+    // A key named by its key code — as Windows' keyboard mapper names keys, not measured in a soft dispatch alone — is not read: what
+    // the probe pressed could not be told from it.
+    expect(probe.strayKeys(softly('ArrowRight'), pressed, { soft: true })).toEqual([]);
+    // `resolve` reads the soft dispatches for keys pressed in a terminal, and nowhere else: read from the probe's text.
+    expect(readFileSync(script, 'utf8').match(/strayKeys\([^;]*\{ soft: terminal \}\)/g)).toHaveLength(1);
   });
 
   it('startedIn: with the extension a first key pressed in a state of CONTEXTS passes only when the log and the status bar saw the chord and the probe got to the state (INFRA-27)', () => {

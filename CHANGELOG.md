@@ -64,6 +64,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Dependabot no longer proposes a new major of `@types/node`, which follows CI's oldest Node (22) and is now pinned by
   `manifest.test.ts`; its version updates are allowed for the development dependencies alone (beside the ignore rule for `axios`, until
   a human reads Dependabot's reference); `dependabot.test.ts` reads each pinned rule from the gate's pins and `package.json` (INFRA-11).
+- The keybinding probe sees a key from the desktop in a terminal where VS Code logs it by a soft dispatch alone, as on Linux, and
+  reports a failed check there as `DISTURBED`; a line VS Code logs in chord mode names the key it resolves (BACKLOG INFRA-132).
 
 ## 1.0.5
 

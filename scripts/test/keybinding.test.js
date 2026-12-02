@@ -131,12 +131,15 @@ const loggedKey = (parts) => {
  * the code the probe presses the key with, in brackets: `KeyJ`, `Escape`, `Space`, and so a `Digit1` were the key table to hold one.
  * [read 2026-12-02, CI run 46779746558, ubuntu-latest, VS Code 1.148.0: the soft dispatch of ctrl+alt+j and of Escape in a terminal;
  * macOS logs "meta+[KeyD]" after "Received keydown" for cmd+d, executed 2026-11-30] (INFRA-130)
+ * In chord mode the line names the keys of the chord so far before the key, each followed by a comma — VS Code logs
+ * `| Resolving ${[...chords, key]}` [read 2026-12-02, workbench.desktop.main.js of 1.148.0] —: the key is the last of them. 1.74.0
+ * names the key first, the chord after it: `| Resolving ${key} chorded from ${chord}` [read the same day, its own] (INFRA-132).
  */
 const dispatchedKey = (parts) => {
   const { code } = keyEvent(parts); // refuses a key the probe cannot press
   const mods = parts.slice(0, -1);
   const printed = ['ctrl', 'shift', 'alt', 'cmd'].filter((mod) => mods.includes(mod)).map((mod) => `${mod === 'cmd' ? 'meta' : mod}+`);
-  return new RegExp(`\\| Resolving ${printed.join('').replace(/\+/g, '\\+')}\\[${code}\\](?=\\s|$)`);
+  return new RegExp(`\\| Resolving (?:[^\\s,]+,)*${printed.join('').replace(/\+/g, '\\+')}\\[${code}\\](?=\\s|$)`);
 };
 
 /**
@@ -882,12 +885,39 @@ function resolution(lines, pressed, { soft = false } = {}) {
 /**
  * The keys in `lines` of VS Code's log that the probe did not press — none of `pressed` (["cmd", "d"], ["escape"]) —, as the log names
  * them ("modifiers: [], code: ArrowRight"): a keystroke from the desktop, meant for another app, that landed in the probe's window
- * (INFRA-4, INFRA-30). Only the lines that say a key was received count, not a first pass that lets an editor claim it.
+ * (INFRA-4, INFRA-30). Outside a terminal only the lines that say a key was received count, not a first pass that lets an editor claim it.
+ *
+ * With `soft` — the keys were pressed in a terminal — a soft dispatch that no "Received keydown" line follows counts too, by the key its
+ * "| Resolving" line names — not a key of the chord so far, which the line may name too (dispatchedKey) — ("soft dispatch of [ArrowRight]"): on Linux a key in a terminal is logged by that pass alone [read
+ * 2026-12-02, CI run 46779746558, ubuntu-latest, 1.148.0: the probe's ctrl+alt+j and Escape], so a keystroke from the desktop there is
+ * too. A soft dispatch a dispatch follows is that key's first pass — macOS and Windows log a key in a terminal so (INFRA-130) — and the
+ * key is read from its "Received keydown" line, once. A key named otherwise than by its scan code in brackets — Windows' keyboard
+ * mapper names keys by their key code — is not read from a soft dispatch: the probe's keys could not be told from it (INFRA-132).
  */
-function strayKeys(lines, pressed) {
-  return lines
-    .filter((line) => RECEIVED.test(line) && !pressed.some((key) => loggedKey(key).test(line)))
-    .map((line) => /modifiers: \[[^\]]*\], code: [^,\s]+/.exec(line)?.[0] ?? line.replace(/^.*Received\s+keydown event - /, ''));
+function strayKeys(lines, pressed, { soft = false } = {}) {
+  const stray = [];
+  lines.forEach((line, index) => {
+    if (RECEIVED.test(line)) {
+      if (!pressed.some((key) => loggedKey(key).test(line))) {
+        stray.push(/modifiers: \[[^\]]*\], code: [^,\s]+/.exec(line)?.[0] ?? line.replace(/^.*Received\s+keydown event - /, ''));
+      }
+      return;
+    }
+    if (!soft || !KEY_BEGINS.test(line)) {
+      return;
+    }
+    const rest = lines.slice(index + 1);
+    const ends = rest.findIndex((next) => KEY_BEGINS.test(next));
+    if (ends >= 0 && RECEIVED.test(rest[ends])) {
+      return; // dispatched after: read from its "Received keydown" line
+    }
+    const resolving = rest.slice(0, ends < 0 ? undefined : ends).find((next) => /\| Resolving /.test(next));
+    const key = /\| Resolving (?:[^\s,]+,)*([^\s,]*\[\w+\])(?=\s|$)/.exec(resolving ?? '')?.[1];
+    if (key && !pressed.some((parts) => dispatchedKey(parts).test(resolving))) {
+      stray.push(`soft dispatch of ${key}`);
+    }
+  });
+  return stray;
 }
 
 /**
@@ -1314,7 +1344,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
       if (!logged) {
         logged = unresolvedKey(version, parts, cdp.consoleLines().slice(before), { terminal });
       }
-      const stray = strayKeys(cdp.consoleLines().slice(before), [parts, ['escape']]);
+      const stray = strayKeys(cdp.consoleLines().slice(before), [parts, ['escape']], { soft: terminal });
       return { label, ...logged, ...seen, leftBy, chordEnd, stray };
     },
     close: instance.close,
