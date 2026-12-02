@@ -5990,7 +5990,7 @@ lines; a spec a case, for a docstring and a block comment.
 for each language of a docstring and of a block comment): flip them when this is built. An orphan beside P2-68, as the text lane has no
 inbox: the integrator routes it.
 
-### [!] P2-387 · What ends a line comment in each language of the table: the references P2-68's decision was to be read in `S`
+### [x] P2-387 · What ends a line comment in each language of the table: the references P2-68's decision was to be read in `S`
 **Why:** P2-68's Done when asks for a decision per language, read from each language's reference and not from memory. The loop is offline
 (rule 9), so P2-68 built one path for every language of the line-comment kind, which holds whatever each counts a line break as long as each
 counts no character but a carriage return, a line feed, U+2028 and U+2029 — which the path ends a line at — and the control characters it
@@ -6004,6 +6004,7 @@ MySQL (`#`), MS SQL Server, PostgreSQL and Oracle (`--`) — in its reference, a
 reference named; a language that counts a line break at a character `lineBreaksOfPlainText` (`src/text/html.ts`) neither ends a line at nor
 drops gets that character added, with a spec, and one that refuses a NUL in a comment gets it dropped from a header's fields; then this closes.
 **Blocked:** the references, which the loop cannot read (rule 9) — unblocked when a human has recorded the eleven here.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** closed unread. P2-68's path stands for the eleven languages: nothing a user can meet rests on it (LeetCode sends none of these characters in a header, and `htmlToText` drops them from a description), and P2-390 drops a NUL from every header field, which answers the NUL half.
 **Attempts:** 0 — nothing for the loop to try; split out of P2-68 on 2026-12-02, as INFRA-147 was out of INFRA-11.
 
 ### [x] P2-57 · A refreshed list reaches the window that ran the refresh alone `S`
@@ -6565,7 +6566,7 @@ the specs that need the desktop's focus. The extension suite loads nothing this
 commit changes. The floor, the probe and CI were not run: CI's first run of the spec is its first on another Python (`ubuntu-latest`'s, as
 far as known — read, not run); the IndentationError's message is held by its first words alone, for its end names the line in 3.10's words.
 
-### [!] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
+### [ ] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
 **Why:** P2-13's check, measured there with Python 3.10.20: `ast.parse` refuses a source that holds a NUL — `ValueError: source code string
 cannot contain null bytes`. A description's never reaches the comments, for `htmlToText` drops every NUL of the HTML first; the title, the
 difficulty, a topic and the URL do not go through it, and in a docstring each is written as LeetCode sent it — `fieldIn` drops nothing there
@@ -6577,6 +6578,7 @@ P2-13, the text lane having no inbox: the integrator routes it.
 of comment, with a spec, the KNOWN QUIRK row flipping on purpose; or it stays, and this closes with that sentence.
 **Blocked:** a human's decision — unblocked when a human decides. The loop recommends dropping it in a docstring: none of the four fields
 can hold a NUL that a reader wants, and what the other kinds of comment make of one is P2-387's question.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** a NUL is dropped from the header's fields (title, difficulty, topics, URL) before they are written, in every kind of comment, not the docstring alone; the KNOWN QUIRK row of P2-13 flips on purpose, with a spec per kind of comment. Ready.
 **Attempts:** 0
 
 ### [ ] P2-395 · `src/text/literal.ts` keeps three cursors in module-level sticky patterns, which `matched()` sets through its parameter `S`
