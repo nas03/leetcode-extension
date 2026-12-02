@@ -1,7 +1,18 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { admits, ciVersionLines, floorOf, floorSwitch, newestStable, profileDir, vscodeVersion } from '../vscodeVersion';
+import {
+  admits,
+  ciVersionLines,
+  floorArgument,
+  floorLine,
+  floorOf,
+  floorSwitch,
+  newestStable,
+  profileDir,
+  stepAsk,
+  vscodeVersion,
+} from '../vscodeVersion';
 
 /**
  * `npm run test:ext:floor` (P2-5). `npm run test:ext` always runs the newest stable VS Code, so the oldest
@@ -177,5 +188,49 @@ describe('the lines CI outputs before it restores the VS Code build (ciVersionLi
     expect(() => ciVersionLines(['1.148.0', 147], '^1.74.0')).toThrow(' at 1: ');
     expect(() => ciVersionLines([], '^1.74.0')).toThrow('not a list of the stable releases');
     expect(() => ciVersionLines(['1.148.0'], '>=1.74.0')).toThrow('engines.vscode of package.json is');
+  });
+});
+
+/**
+ * What CI's step was asked for by its arguments (src/test/ciVersions.ts; BACKLOG INFRA-124), and the one line it outputs for the floor's
+ * build alone. The job that runs on the floor runs on a version `package.json` names, so its step needs none of the update service — whose
+ * answer the step ends the process for where it cannot read it (INFRA-12b's decision): asked for `floor`, it asks nothing.
+ */
+describe("what CI's step was asked for by its arguments (stepAsk)", () => {
+  // `process.argv` as plain Node gives a script — the executable, the script's name, then what was typed after it —, and what was typed.
+  const script = resolve(root, 'out', 'test', 'ciVersions.js');
+  const ask = (...given: string[]): 'both' | 'floor' => stepAsk(['node', script, ...given]);
+
+  it('nothing: both builds — the stable release asked of the update service, the floor read after it', () => {
+    expect(ask()).toBe('both');
+  });
+
+  it('floor, the argument by its name: the floor alone', () => {
+    expect(floorArgument).toBe('floor');
+    expect(ask('floor')).toBe('floor');
+  });
+
+  it.each([
+    [['flooor'], 'a word misspelt'],
+    [['stable'], "the other build's name"],
+    [['--floor'], "the launcher's switch"],
+    [['floor', 'again'], 'the floor and another argument'],
+    [['--', 'floor'], 'the floor behind a separator'],
+  ])('%j is refused — %s is read as neither —, naming what was given', (given) => {
+    expect(() => ask(...given)).toThrow(`node out/test/ciVersions.js was given ${JSON.stringify(given)}:`);
+  });
+});
+
+describe('the line of the floor alone (floorLine)', () => {
+  it("is floor=<version>, the oldest version the range admits — as ciVersionLines writes it, without the update service's list", () => {
+    expect(floorLine('^1.74.0')).toBe('floor=1.74.0');
+    // A range of the spec's own: a floor written into the function would show.
+    expect(floorLine('~1.80.2')).toBe('floor=1.80.2');
+    expect(ciVersionLines(['1.148.0', '1.80.2'], '~1.80.2')).toEqual(['stable=1.80.2', floorLine('~1.80.2')]);
+  });
+
+  it('is refused, as the floor is, when the range names no version', () => {
+    expect(() => floorLine('>=1.74.0')).toThrow('engines.vscode of package.json is ">=1.74.0"');
+    expect(() => floorLine(undefined)).toThrow('engines.vscode of package.json is');
   });
 });

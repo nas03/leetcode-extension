@@ -69,6 +69,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- CI's step that names the VS Code builds (`node out/test/ciVersions.js`) takes an argument for the job that runs on the oldest VS Code
+  the extension declares: `node out/test/ciVersions.js floor` prints and appends `floor=<version>` alone and asks the update service
+  nothing, where the step without the argument asks for the newest stable release and ends the process with 1 where it cannot read the
+  answer. That job runs on a version `package.json` names, so an outage of the service does not fail it. Any other argument ends the
+  process with 1 before anything is asked. No workflow calls either form yet: the next change keys the VS Code cache on the builds
+  (BACKLOG INFRA-124; INFRA-12c). No change to the extension's behaviour.
 - A unit spec no longer turns a green gate red at random on macOS: `hears a real pipe closed under a Node writing to it`
   (`src/test/unit/brokenOutput.test.ts`) starts a Node over a pipe, closes the reader's end and asks what ended the Node. Its control
   held the kernel's answer to one errno, `EPIPE`; macOS answers `ENOTCONN` too — about one child in a hundred where eight write at

@@ -10357,7 +10357,7 @@ the job's minutes is what this records; until then the gain is an inference from
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** not a human's to read. The integrator reads the jobs' durations with `gh run view` once INFRA-12c has reached CI through a human's push; the item waits for that push alone.
 **Attempts:** 0 — nothing is the loop's to build.
 
-### [ ] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
+### [x] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
 **Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
 answer cannot be read. The floor job needs none of that: its build is `engines.vscode`'s floor, and @vscode/test-electron asks the service
 nothing for a named version whose folder is in its cache [read: its out/download.js, `download` — `isValidVersion` only where
@@ -10372,6 +10372,34 @@ INFRA-12c's to build. The recommendation of INFRA-12b's session: (1) for INFRA-1
 **Blocked:** a decision is a human's — unblocked when one of the three is chosen here.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** option (2): a step for the floor alone that asks the update service nothing (`node out/test/ciVersions.js floor` prints and appends `floor=<version>` and never ends with 1 for the service's sake), with its specs, before INFRA-12c wires the floor job. Ready.
 **Attempts:** 0 — nothing is built; the step's contract is INFRA-12b's as committed.
+**Done:** this commit — option (2), as decided. `stepAsk` (`src/test/vscodeVersion.ts`, pure) reads the step's arguments — all of
+`process.argv` past the script's name: nothing asks for both builds; `floor` (`floorArgument`) for the floor's line alone (`floorLine`,
+which `ciVersionLines` writes its floor line through as well); anything else is refused, naming what was given. The step reads that before
+anything else (`src/test/ciVersions.ts`): asked for `floor`, it prints and appends `floor=<version>` and never reaches the request; a file
+it cannot write to ends it with 1 as before, the line printed; a manifest that names no floor ends it with 1, no line.
+**Decision (a human's to ratify):** an argument the step does not know ends it with 1 before anything is asked — a typo in INFRA-12c's
+wiring must not fall back on the form that asks the service, which is the failure this item removes.
+**Specs:** three of `stepAsk` and two of `floorLine` in `vscodeVersion.test.ts`; at the end of `stableReleases.test.ts`, where every spec
+of the step now gives it a command line (`process.argv`, put back after each), two of the floor's form, one of an unknown word, and one
+that runs the step compiled in a plain Node — the step and its two modules, compiled by the spec with tsconfig.json's own options into a
+folder of its own, over a manifest whose floor is `~1.80.2`; a module loaded before the step ends the process where `https.get` is called
+or a socket opened: `[ci] floor=1.80.2` on stdout, the line appended, status 0; without the argument the step asks, and that run is cut
+at its socket (the guard seen to trip, the socket's alone too); a manifest naming no floor: status 1, the file as it was.
+**Evidence:** ten mutants, each red by its rows and reverted — any one argument read as the floor (three rows and the step's unknown
+word); `floor` anywhere among the arguments (two rows); an unknown word read as both (five rows and the step's); the floor's form asking
+the service (three specs, the spec of plain Node among them; run again after the review's changes, red by the same three); the floor's
+form appending nothing (three specs); a write failure swallowed there (one); a floor written into `floorLine` (five, two of them
+INFRA-12b's own); the argument read after the request (four); `slice(1)` in place of the script's name (eighteen) and `slice(3)` (ten).
+**Not built:** the floor's form with `GITHUB_OUTPUT` unset — the branch is the both form's, which its own spec holds.
+**Not run:** the floor job itself — no workflow calls the step (INFRA-12c).
+**Gate:** `npm run check` 3174 tests in 51 files (the baseline: 3161); `npm run test:ext` on VS Code 1.149.0 — `329 passing`, `4
+pending`, exit 0, and `1 passing` in the run with a folder, the baseline's counts; `npx vsce ls`: the six files.
+Review: loop-reviewer, foreground: APPROVE, no must-fix; three should-fix, all taken (the spec of plain Node gets a timeout of its own,
+60 s — three children at 10 s each do not fit under vitest's 5 —; a control shows the guard trips, and two of its follow-ups were taken
+with it: tsconfig.json's own options for the compile, and a socket's guard beside `https.get`; `process.argv` is saved before anything in
+the hook can fail). Two follow-ups left as they are: the floor's form by hand (above), and INFRA-12c's wiring, its own item.
+Size: 295 raw lines over eight files — the sources 57, the specs 184, this record and the note under INFRA-12c 34, the rest docs; an `S` by
+its build (2026-12-03).
 
 ### [ ] INFRA-12c · CI's VS Code cache: a key that names the build, and a save in a step of its own `M`
 **Why:** The third slice of INFRA-12, after INFRA-12b's step, whose answer its keys name.
@@ -10400,6 +10428,10 @@ so a restore keyed on `steps.<id>.outputs.stable` is never reached with an empty
 build to run on, as today's cache does. Whether a job is to go on after a failed step is this slice's to decide with a human
 (INFRA-12b's record, its Decision); the floor job's case is INFRA-124. For a human, before the step runs anywhere: `npm run compile && node
 out/test/ciVersions.js`, with `GITHUB_OUTPUT` naming a file and without it — the compiled step has not run in plain Node.
+**Notes (INFRA-124, 2026-12-03):** the floor job's case is built: its step is `node out/test/ciVersions.js floor` — `floor` alone is
+output, and the update service is asked nothing, so that job's key names `steps.<id>.outputs.floor` and an outage of the service leaves
+the job as it was before the step; the other jobs' step is the one without the argument. A unit spec runs the floor's form compiled, in a
+plain Node; the step without the argument has run there as far as its request, which the same spec reads it makes, and is cut at its socket.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
