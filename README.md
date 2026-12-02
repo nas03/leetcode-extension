@@ -143,9 +143,12 @@ when the cursor is in it or above it; below it, the problem goes in where the cu
 | `84` | The problems whose number starts with 84: 0084, 0840, 0841, 0842, ... |
 | `Two Sum` | The problems whose title contains "Two Sum", whatever the case — 0001 and 0167 among them — lowest number first |
 | `sum` | The problems whose title contains "sum", wherever it stands in the title: 0001 Two Sum, 0015 3Sum, 0016 3Sum Closest, 0018 4Sum, ... |
+| `tree sum` | The problems whose title holds "tree" and, after it, "sum", whatever lies between: 0124 Binary Tree Maximum Path Sum, 0508 Most Frequent Subtree Sum, ... |
 | `841. Keys` | The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms; when there are none, the problems whose title contains "Keys", whatever their number. VS Code hides such a line unless it matches what was typed: "4. Keys" and "7. Keys" show nothing. To find those problems, type the title alone (`Keys`) |
 
-A title is searched for as the text you typed it, so its words are found in the title's order and next to each other.
+A title is searched for by its words: every word you type is found somewhere in the title, whatever the case. The words need not
+be next to each other in the title, and it does not matter how much space you leave between them. They are looked for in the order
+you type them: `tree sum` finds Binary Tree Maximum Path Sum, and a problem whose title has "sum" before "tree" by `sum tree` alone.
 
 Start what you type with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone. The prefix
 goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a title (`e: sum`) or "number. title"

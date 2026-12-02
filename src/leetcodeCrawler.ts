@@ -738,7 +738,8 @@ export class LeetCodeCrawler {
    * Search for LeetCode problems by query: a number ("8", "841."), a title ("Two Sum") or "number. title" ("1. Two Sum").
    * Every form is answered from the problem list that `fetchProblemList` keeps for a day (BACKLOG P0-10c), searched in memory
    * by `searchProblemList` (`src/search/local.ts`; P0-10d, P0-10e): at most `limit` problems, lowest number first, each with its
-   * `paidOnly` — for a number, those whose id starts with it; for a title, those whose title contains the text, whatever the case.
+   * `paidOnly` — for a number, those whose id starts with it; for a title, those whose title holds every word of the text, in the
+   * order typed and whatever the case (BACKLOG P2-56).
    * So a search makes no request of its own and keeps no results: another one runs over the same list. The matches whose slug is
    * among `first` (the favourites, BACKLOG P2-120) come first, before the limit. When the list cannot be fetched, the search
    * rejects with that LeetCodeError.

@@ -5187,7 +5187,7 @@ that "kept in memory from then on" is asserted again — with two reads for two 
 taken out of memory —; the suite spec asserts the two dates, so that a clock put back in its 5 ms is reported as that; README and
 CHANGELOG no longer state as fact what was not measured; two clauses of CLAUDE.md. The scope and the changed pin were ruled right.
 
-### [ ] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found `S`
+### [x] P2-56 · A title typed with its words apart from each other — "tree sum" — is no longer found `S`
 **Decision (human, 2026-11-30):** match by words — every typed word somewhere in the title, in the typed order, any case, whitespace collapsed (as LeetCode's search did). Build it.
 **Why:** Found in the review of P0-10e. Since P0-10e a title is matched as the text was typed (P0-10a's rule: a contiguous, case-insensitive
 substring), where LeetCode's `searchKeywords` matched the words of a title one at a time. So "tree sum" no longer lists 124, Binary Tree
@@ -5198,6 +5198,56 @@ live — the loop is offline —; the titles are LeetCode's as remembered.
 the whitespace within it collapsed —, as LeetCode's search did for words in order, or whether the text stays contiguous. If it may:
 `searchProblemList` (`src/search/local.ts`) matches so, P0-10a's specs change with it (a spec states that words apart are found), the "sum two"
 row of P0-10e's spec is decided on purpose, and README's "Search Examples" says so.
+**Done:** this commit — the Decision built: `holdsWordsInOrder` (`src/search/local.ts`) takes the words of the title text — the
+whitespace between them collapsed by `split(/\s+/)` — and finds each wherever it comes first after the one before it, whatever
+the case: for a title, for "number. title" and behind a difficulty prefix. Text next to each other is found as it was; a title's
+words apart are found now. Five specs more in `src/test/unit/search/local.test.ts`. The "sum two" row of P0-10e's spec
+(`src/test/unit/leetcodeCrawler.network.test.ts`) stays `[]` on purpose — the words are matched in the order typed, and no title
+of that list has "sum" before "two" —; `two input` beside it lists 167 and 653. README's "Search Examples" has a `tree sum` row,
+held to the search by `readme.test.ts` (0124 and 0508 in its catalogue, both named by the row), and a sentence saying it. Two suite
+specs on VS Code's own QuickPick (`src/test/suite/pickProblem.test.ts`): `tree sum` lists the row of 0124 and Enter fetches it; with
+no command running, the filter alone lists that row for `tree sum` and hides it for `sum tree` — the Why's "VS Code's own filter
+would show those rows", measured for 0124 alone: the Why's 1477 for `two sum` is in no fixture. In the second spec the row is waited
+for before it is read hidden (the review's: a list just shown reads empty before VS Code lists anything). [executed 2026-12-02,
+macOS arm64: both specs on 1.148.0 and on 1.74.0]
+**The gate on the final tree:** `npm run check` 2261 tests; `npm run test:ext` 292 passing, exit 0, on 1.148.0 (the window focused;
+the folder run 1 passing); `npm run test:ext:floor` 289 passing, 3 pending, exit 0, on 1.74.0. Five mutants of `local.ts`, each
+reverted to an empty diff: the text as typed (7 unit specs red, and the suite's first spec: no row within 2 s); the words in any
+order (6: the five title specs of `local.test.ts` — "SUM   two" finds Two Sum too — and the network spec's `sum two`); the next word
+looked for from where the last began (1: a word typed twice); a space alone between the words (1: the tab); the title not
+lower-cased (33).
+**For the human, to ratify:** (1) the "sum two" row: the Decision's "in the typed order" read strictly — Two Sum is not listed
+for `sum two`, as LeetCode's search listed it; the suite shows VS Code would hide that row. (2) A typed word is found inside a word
+of a title, as the contiguous rule found "sum" in "3Sum": `tree sum` lists 0508 Most Frequent Subtree Sum by "Subtree". (3) The
+CHANGELOG bullet is under a new `## [Unreleased]`, above `## 1.0.5`: a lane edits no versioned section (Autonomy rule 3), so
+the integrator folds it into 1.0.5 or leaves it — against the published 1.0.4, whose search LeetCode made by words, it gives back
+most of what that found. (4) 0124's title, difficulty and being free are as known, not captured: the human's pages of today hold
+the problems 1 to 100 and 601 to 900.
+**Not measured:** (a) a search may list a row the filter hides — words next to each other in a title and typed apart: "str str" for
+0028, `Implement strStr()`. Read from the filter's rule, and the class of "7. Keys" (INFRA-34a), which was measured; not run —
+P2-306 below, with the space typed away. (b) That 0124 and 0508 are the first two of LeetCode's list for `tree sum`: as known, and
+held over the spec's catalogue alone. 234 raw lines over ten files, 125 of them specs.
+
+### [ ] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
+**Why:** Found in the review of P2-56. Since P2-56 a title is matched by the words typed, and a space typed is where one word ends.
+Typed without it — `twosum` — the text is one word that no title holds, and the search lists nothing, although VS Code's filter,
+matching characters one by one, would show `0001. Two Sum` [read from its rule; not run]. The other way round, `str str` — words
+next to each other in `Implement strStr()` (28), typed apart — the search lists the row and the filter hides it, its line having no
+space there [read; the class of "7. Keys" (INFRA-34a), which was measured]. In 1.0.4 LeetCode's search was asked: what it made of
+`twosum` is in no capture under `src/test/`.
+**Done when:** a human decides whether a title matches with the spaces of the typed text done away with — the letters as typed,
+`twosum` and `two  sum` alike —, having read or measured what LeetCode's search made of them; if it does, `searchProblemList`
+matches so with its specs, README's "Search Examples" says so, and the filter is measured on VS Code's own list for both inputs; if
+it does not, the decision is written here and the item is closed.
+
+### [ ] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
+**Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
+pins it), so `LCP 06` and `lcp` are a title's text, and no title is an id: nothing is listed, although the list holds such ids and
+the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, whose two titles are made up). `numberOf` of
+`src/search/local.ts` tells such an id from a number, for the order alone (P0-10a).
+**Done when:** a human decides whether an id like `LCP 06` — as the list writes it, in either case, with or without its zeros (P2-43)
+— is matched against the ids, as a number is by its first digits; if it is, `searchProblemList` matches so with its specs, the order
+of P0-10a kept, and README's "Search Examples" says so.
 
 ### [ ] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.

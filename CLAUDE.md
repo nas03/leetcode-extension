@@ -99,7 +99,9 @@ src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" do
                         runs — `showHints`, a rejection of it reported as `Error: …` —, and its registration (P1-10h)
 src/search/query.ts     parseSearchQuery: QuickPick input → number prefix + title text (pure)
 src/search/local.ts     searchProblemList(problems, query, limit): the search over a list of problems in memory
-                        (pure; P0-10a; `searchProblems` answers every form of a query with it, over the kept list (P0-10d, P0-10e);
+                        (pure; P0-10a; a title is matched by its words — each somewhere after the one before it, whatever the case and
+                        whatever lies between them (`holdsWordsInOrder`; P2-56, a human's decision) —; `searchProblems` answers every
+                        form of a query with it, over the kept list (P0-10d, P0-10e);
                         a difficulty prefix — `e:`, `m:`, `h:`, which `parseSearchQuery` reads as `difficulty` before the number
                         and the title (P1-3) — narrows every form to the problems LeetCode gives that difficulty)
 src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchHints, fetchExamples, searchProblems and fetchProblemList
@@ -518,8 +520,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   active row. The filter tells no case apart — "TWO SUM" typed lists `0001. Two Sum` as "Two Sum" does — and a row the
   search lists in the fallback of "number. title" is hidden unless its line matches what was typed: "41. Keys" listed
   `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34a) [executed 2026-11-30, macOS; 1.148.0 for all of it,
-  1.74.0 for the fallback]. To ask of one row among several: give the QuickPick that row alone as its `items`, then read
-  `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's: "command not found".
+  1.74.0 for the fallback]. With the words apart but in the line's order the filter lists the row: `tree sum` lists
+  `0124. Binary Tree Maximum Path Sum`; the other way round, `sum tree`, it hides it [executed 2026-12-02, macOS, VS Code 1.74.0 and
+  1.148.0; two specs of that file, BACKLOG P2-56]. Of that row and those two inputs alone it is measured; of any other it is read from
+  the filter's rule — and it is why a title is matched by its words in the order typed. To ask of one row among several: give the
+  QuickPick that row alone as its `items`, then read `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's:
+  "command not found".
 - With rows that all `alwaysShow`, text typed that some rows contain may move rows — an order of VS Code's, not a filter, and
   not "the rows that match first" [executed 2026-12-01, VS Code 1.74.0 and 1.148.0, the same on both]: in the list of hints
   (`src/showHints.ts`) with every hint of three revealed, `the` typed lists the three rows that contain it first and the two

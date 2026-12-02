@@ -80,6 +80,41 @@ describe('searchProblemList', () => {
     expect(ids('StrStr')).toEqual(['28']);
   });
 
+  // BACKLOG P2-56 (a human's decision of 2026-11-30). A title is matched by its words, as LeetCode's search matched them: every word typed
+  // somewhere in the title, in the order typed, whatever lies between two of them. Until then the title had to hold the text as typed
+  it('a title typed with a word of the title\'s between its own: every problem whose title holds its words in the order typed, lowest number first', () => {
+    // "Sum of Two Coins" holds "sum" and then "two": no title of the list holds "sum two" as the text was typed
+    expect(ids('sum two')).toEqual(['LCP 07']);
+    // The list holds 304 before 303
+    expect(ids('range immutable')).toEqual(['303', '304']);
+    expect(ids('range sum query')).toEqual(['303', '304']);
+    expect(ids('remove sorted array')).toEqual(['80']);
+    // The words next to each other are found as they were
+    expect(ids('two sum')).toEqual(['1']);
+  });
+
+  it('the words of a title are matched in the order typed: out of a title\'s order they find nothing', () => {
+    // "Sum of Two Coins" has "two" after "sum", and "String to Integer (atoi)" "string" before "integer": typed the other way round, nothing
+    expect(ids('two coins sum')).toEqual([]);
+    expect(ids('integer string')).toEqual([]);
+    // ... and as the titles have them, with a word between
+    expect(ids('two coins')).toEqual(['LCP 07']);
+    expect(ids('string integer')).toEqual(['8']);
+    // "Pair Sum" and "Two Sum" have "sum" last
+    expect(ids('sum pair')).toEqual([]);
+    expect(ids('sum two sum')).toEqual([]);
+    // A word typed twice is looked for twice over, the second after the first: no title of the list has "sum" twice
+    expect(ids('sum sum')).toEqual([]);
+  });
+
+  it('the words of a title are matched however much whitespace separates them, and whatever the case', () => {
+    // Spaces, and a tab; the words in either case, against titles spelled the other way
+    expect(ids('SUM   two')).toEqual(['LCP 07']);
+    expect(ids('sum\ttwo')).toEqual(['LCP 07']);
+    expect(ids('Sum Of TWO')).toEqual(['LCP 07']);
+    expect(ids('RANGE    sum')).toEqual(['303', '304']);
+  });
+
   it('a title that no problem has: nothing', () => {
     expect(ids('median')).toEqual([]);
   });
@@ -97,6 +132,15 @@ describe('searchProblemList', () => {
   it('"number. title": all the title matches when no id starts with the number', () => {
     expect(ids('7. Keys')).toEqual(['841']);
     expect(ids('7. Sum')).toEqual(['1', '15', '16', '18', '303', '304', 'LCP 07', 'LCP 42']);
+  });
+
+  // BACKLOG P2-56: the title's words apart, in this form too
+  it('"number. title" with the title\'s words apart: the title matches whose id starts with the number, and all of them when none does', () => {
+    expect(ids('3 range immutable')).toEqual(['303', '304']);
+    expect(ids('7. range immutable')).toEqual(['303', '304']);
+    // The words out of the titles' order: nothing, by the number or by the fallback
+    expect(ids('3 immutable range')).toEqual([]);
+    expect(ids('7. immutable range')).toEqual([]);
   });
 
   // `parseInt` of "LCP 07" is NaN, so a sort by it has no order for such ids
@@ -212,6 +256,23 @@ describe('searchProblemList, with a difficulty prefix', () => {
     expect(of('h: two sum')).toEqual([]);
     // A title that no problem of the difficulty has: nothing
     expect(of('h: keys')).toEqual([]);
+  });
+
+  // BACKLOG P2-56. The title's words apart, as without the prefix: matched among the problems of the difficulty alone
+  it('before a title typed with its words apart: the problems of that difficulty whose title holds them in the order typed', () => {
+    // "Two Sum II - Input Array Is Sorted" (Medium) and "Two Sum IV - Input is a BST" (Easy) hold "two" and then "input"
+    expect(of('two input')).toEqual(['167', '653']);
+    expect(of('m: two input')).toEqual(['167']);
+    expect(of('e: two input')).toEqual(['653']);
+    expect(of('h: two input')).toEqual([]);
+    // "Median of Two Sorted Arrays" is the Hard problem 4, and "Two Sum II - Input Array Is Sorted" the Medium 167: the prefix tells them apart
+    expect(of('two sorted')).toEqual(['4', '167']);
+    expect(of('h: two sorted')).toEqual(['4']);
+    expect(of('m: two sorted')).toEqual(['167']);
+    expect(of('e: two sorted')).toEqual([]);
+    // Out of the titles' order: nothing
+    expect(of('input two')).toEqual([]);
+    expect(of('m: input two')).toEqual([]);
   });
 
   it('before a number: the problems of that difficulty whose id starts with it', () => {

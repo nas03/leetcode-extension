@@ -636,19 +636,25 @@ describe('searchProblems', () => {
     ]);
   });
 
-  it('a title is matched whatever the case and as the text was typed, and at most `limit` problems are listed', async () => {
+  it('a title is matched whatever the case and by its words in the order typed, and at most `limit` problems are listed', async () => {
     post.mockResolvedValue(questionListResponse(sumProblems));
     const crawler = new LeetCodeCrawler();
 
     const upper = await crawler.searchProblems('TWO sUm', 10);
     const five = await crawler.searchProblems('sum', 5);
-    // LeetCode's search matched the words of a title one at a time, so "sum two" found Two Sum. The list is matched by its text:
-    // a word out of its place finds nothing
-    const apart = await crawler.searchProblems('sum two', 10);
+    // BACKLOG P2-56 (a human's decision of 2026-11-30). The list is matched by its words, one at a time and in the order typed:
+    // "two input" is in no title as the text was typed, and by its words in two of the four
+    const apart = await crawler.searchProblems('two input', 10);
+    // LeetCode's search matched the words of a title with no order of their own, so "sum two" found Two Sum. Decided on purpose
+    // (P2-56): the words are matched in the order typed, and "sum two" has them in the order of no title of this list — Two Sum has
+    // them the other way round —, so it finds nothing. It is no loss: VS Code's own list hides a row whose line does not match what
+    // was typed
+    const reversed = await crawler.searchProblems('sum two', 10);
 
     expect(upper.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
     expect(five.map(r => r.questionId)).toEqual(['1', '15', '16', '39', '112']);
-    expect(apart).toEqual([]);
+    expect(apart.map(r => r.questionId)).toEqual(['167', '653']);
+    expect(reversed).toEqual([]);
   });
 
   it('"number. title": the title matches whose number starts with the number, and all the title matches when none does', async () => {

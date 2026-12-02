@@ -52,6 +52,11 @@ const twoSumIIRow = { label: '0167. Two Sum II - Input Array Is Sorted', descrip
 const twoSumIIIRow = { label: '0170. Two Sum III - Data structure design', description: 'Difficulty: Easy', detail: 'two-sum-iii-data-structure-design', problemNumber: 170, problemName: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design' };
 const keysAndRoomsRow = { label: '0841. Keys and Rooms', description: 'Difficulty: Medium', detail: 'keys-and-rooms', problemNumber: 841, problemName: 'Keys and Rooms', titleSlug: 'keys-and-rooms' };
 
+// BACKLOG P2-56. A problem whose title holds "tree" and, with two words between, "sum": LeetCode's number, title and slug as known on
+// 2026-12-02 — the loop is offline —; Hard, and not Premium-only
+const maximumPathSum: ListedProblem = { questionId: '124', title: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum', difficulty: 'Hard', paidOnly: false };
+const maximumPathSumRow = { label: '0124. Binary Tree Maximum Path Sum', description: 'Difficulty: Hard', detail: 'binary-tree-maximum-path-sum', problemNumber: 124, problemName: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum' };
+
 /** The same row with the mark of one that stays listed whatever is typed: the rows of a search typed with a difficulty prefix. */
 function alwaysShown(row: vscode.QuickPickItem): vscode.QuickPickItem {
     return { ...row, alwaysShow: true };
@@ -1048,6 +1053,43 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
 
         assert.deepStrictEqual(fetched, [[841, 'Keys and Rooms', 'keys-and-rooms', 'python3']]);
         assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n');
+    });
+
+    // BACKLOG P2-56 (a human's decision of 2026-11-30). A title is matched by its words, each somewhere after the one before it. "tree sum" is
+    // in no title as the text was typed, and the search lists 0124 Binary Tree Maximum Path Sum for it: until P2-56 the list was empty. The
+    // real list shows the row — its line holds the words as typed —, and Enter fetches the problem
+    test('a title typed with its words apart: the search lists the problem whose title holds them in that order, VS Code shows its row, and Enter fetches it', async () => {
+        const fetched: Fetched[] = [];
+        const { pick, run } = await typedOnQuickPick([twoSum, keysAndRooms, maximumPathSum, threeSum], 'tree sum', fetched);
+
+        assert.deepStrictEqual(pick.items, [maximumPathSumRow], 'the search lists that problem alone');
+        await until(() => pick.activeItems.length === 1 && !pick.busy, 'the row is listed');
+        assert.deepStrictEqual(pick.activeItems, [maximumPathSumRow], "VS Code's list shows the row");
+
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await run;
+
+        assert.deepStrictEqual(fetched, [[124, 'Binary Tree Maximum Path Sum', 'binary-tree-maximum-path-sum', 'python3']]);
+    });
+
+    // The same row with no command running, so that what lists it and what hides it is VS Code's filter alone. The words in the title's
+    // order are in the line as typed, and the row is shown; the other way round — what "sum two" is for Two Sum, which LeetCode's
+    // search found — the line does not match, and a search that listed such a row would show nothing (BACKLOG P2-56: no loss). The
+    // row is waited for first: a list just shown reads empty before VS Code has listed anything, which would pass for hidden
+    test("the words of a title in the other order: VS Code's own list hides the row, so the search's finding nothing there is no loss", async () => {
+        const pick = ownQuickPick();
+        pick.items = [maximumPathSumRow];
+        pick.show();
+        // The premise: the words as the line has them, apart from each other — the row is listed
+        pick.value = 'tree sum';
+        await until(() => pick.activeItems.length === 1, 'the row is listed');
+        assert.deepStrictEqual(pick.activeItems, [maximumPathSumRow]);
+        // The other way round: the row that was listed goes — a list that had it and has it no more
+        pick.value = 'sum tree';
+        await until(() => pick.activeItems.length === 0, 'VS Code hides the row');
+
+        pick.hide();
+        pick.dispose();
     });
 
     // BACKLOG P2-86. What the real list holds after a keystroke, until the search it starts answers. That search is asked at once here —

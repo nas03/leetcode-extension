@@ -264,6 +264,10 @@ const catalogue: ListedProblem[] = [
   listed('2', 'Add Two Numbers', 'Medium'),
   listed('170', 'Two Sum III - Data structure design', 'Easy'),
   listed('81', 'Search in Rotated Sorted Array II', 'Medium'),
+  // For a title typed with its words apart (BACKLOG P2-56): "tree" and, after it, "sum" — two words between in 124, none in 508, whose
+  // "tree" is the end of "Subtree"
+  listed('124', 'Binary Tree Maximum Path Sum', 'Hard'),
+  listed('508', 'Most Frequent Subtree Sum', 'Medium'),
 ];
 
 /** The limit the command gives a search (`src/pickProblem.ts`): at most 10 problems. */
@@ -295,6 +299,8 @@ const FIRST_LISTED: [input: string, first: string[]][] = [
   ['84',['0084', '0840', '0841', '0842']],
   ['Two Sum', ['0001', '0167']],
   ['sum', ['0001', '0015', '0016', '0018']],
+  // The title's words apart, each after the one before it (BACKLOG P2-56)
+  ['tree sum', ['0124', '0508']],
   ['841. Keys', ['0841']],
   // A difficulty prefix before each form: a title, a number, and alone (BACKLOG P1-3)
   ['e: sum', ['0001']],

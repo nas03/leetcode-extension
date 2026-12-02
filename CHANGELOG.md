@@ -2,6 +2,14 @@
 
 All notable changes to the "LeetCode Problem Fetcher" extension will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **A title typed with its words apart from each other is found**: `tree sum` lists 124 Binary Tree Maximum Path Sum and `two input` the
+  "Two Sum" problems with "Input" in their titles — every word you type somewhere in the title, whatever the case and however much space
+  you leave between the words, as LeetCode's own search matched them, here in the order you type them. Since the search runs over the
+  problem list the extension keeps, a title had to contain the text as typed, its words next to each other (BACKLOG P2-56).
+
 ## 1.0.5
 
 ### Highlights
