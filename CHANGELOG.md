@@ -64,6 +64,17 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Dependabot no longer proposes a new major of `@types/node`, which follows CI's oldest Node (22) and is now pinned by
   `manifest.test.ts`; its version updates are allowed for the development dependencies alone (beside the ignore rule for `axios`, until
   a human reads Dependabot's reference); `dependabot.test.ts` reads each pinned rule from the gate's pins and `package.json` (INFRA-11).
+- The keybinding probe sees a key from the desktop in a terminal where VS Code logs it by a soft dispatch alone, as on Linux, and
+  reports a failed check there as `DISTURBED`; a line VS Code logs in chord mode names the key it resolves (BACKLOG INFRA-132).
+- The keybinding probe closes every toast before it brings about the state with no editor, so on VS Code 1.74.0 the copy-link chord
+  no longer waits on the open-link chord's toast; a state not seen says which part was missing, and a command not seen says when the
+  window lacked the desktop's focus (BACKLOG INFRA-140; INFRA-111 not reproduced in 18 floor runs).
+- The keybinding probe's instance without the extension waits until VS Code's built-in extensions have registered their keybindings —
+  a key of markdown's, pressed in a markdown file, starts its chord — instead of sleeping 3 s (BACKLOG INFRA-112).
+- The keybinding probe reads each key of a chord from where the key before it stopped reading VS Code's log (BACKLOG INFRA-113a).
+- The keybinding probe presses a key again, three attempts at most, in a state it did not get to — on VS Code 1.74.0 a completion
+  provider registered late re-runs the suggest list under it — and says at which attempt it got there and why the ones before did
+  not (BACKLOG INFRA-111).
 
 ## 1.0.5
 

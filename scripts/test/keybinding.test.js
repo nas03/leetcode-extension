@@ -131,12 +131,15 @@ const loggedKey = (parts) => {
  * the code the probe presses the key with, in brackets: `KeyJ`, `Escape`, `Space`, and so a `Digit1` were the key table to hold one.
  * [read 2026-12-02, CI run 46779746558, ubuntu-latest, VS Code 1.148.0: the soft dispatch of ctrl+alt+j and of Escape in a terminal;
  * macOS logs "meta+[KeyD]" after "Received keydown" for cmd+d, executed 2026-11-30] (INFRA-130)
+ * In chord mode the line names the keys of the chord so far before the key, each followed by a comma — VS Code logs
+ * `| Resolving ${[...chords, key]}` [read 2026-12-02, workbench.desktop.main.js of 1.148.0] —: the key is the last of them. 1.74.0
+ * names the key first, the chord after it: `| Resolving ${key} chorded from ${chord}` [read the same day, its own] (INFRA-132).
  */
 const dispatchedKey = (parts) => {
   const { code } = keyEvent(parts); // refuses a key the probe cannot press
   const mods = parts.slice(0, -1);
   const printed = ['ctrl', 'shift', 'alt', 'cmd'].filter((mod) => mods.includes(mod)).map((mod) => `${mod === 'cmd' ? 'meta' : mod}+`);
-  return new RegExp(`\\| Resolving ${printed.join('').replace(/\+/g, '\\+')}\\[${code}\\](?=\\s|$)`);
+  return new RegExp(`\\| Resolving (?:[^\\s,]+,)*${printed.join('').replace(/\+/g, '\\+')}\\[${code}\\](?=\\s|$)`);
 };
 
 /**
@@ -379,14 +382,33 @@ const HINTS_MESSAGE = MESSAGE_SHOWN("No problem found to show hints for. No open
  * touched: no editor open and no code editor focused (NO_EDITOR) — nothing gives the daily command an editor, the link commands a
  * link or Show Hints a problem, as no problem was fetched in the instance. `reach` and `undo` are titles of commands of the
  * Command Palette; `ready` is true once the state is there and false while a message holding `message` is up already — a message
- * left by an earlier chord passes no later one —, and `readyIs` says that in words.
+ * left by an earlier chord passes no later one —, and `readyIs` says that in words; `whyNot`, read from the page when the state is not
+ * seen, says which part of it was missing. `clear` is run before `reach`: it closes every toast. [read 2026-12-02, 1.74.0's
+ * workbench.desktop.main.js] An info toast is purged 15 s after it came, and only while the window has the desktop's focus; in one floor
+ * run of eight [executed 2026-12-02, macOS] "Copy Problem Link" never saw its state — the toast of "Open Problem in Browser", which shows
+ * the same text, the likely cause: CLEAR_ALERTS empties the announcement, not a toast. A new notification equal to one up closes that
+ * one and is shown in its place [read, the same file], so the old toast keeps `ready` false until the key that would raise the new one
+ * (INFRA-140).
  */
 const noEditorState = (message) => ({
+  clear: 'Notifications: Clear All Notifications',
   reach: 'View: Close All Editors',
   ready: `(${NO_EDITOR}) && !(${message})`,
   readyIs: 'a window with no editor and no code editor focused, and no message of an earlier chord',
+  whyNot: `[(${NO_EDITOR}) ? '' : 'an editor is open or a code editor has the focus', (${message}) ? 'a message of the command is up already, in a toast or announced' : ''].filter(Boolean).join('; ')`,
   undo: 'View: Reopen Closed Editor',
 });
+
+/** The detail of a chord whose last key was not pressed: the state `state` was not seen, `whyNot` (null when not read) saying what was missing. */
+const notReadyDetail = (state, whyNot) => `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}${whyNot ? ` (${whyNot})` : ''}. The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode`;
+
+/**
+ * The detail of a chord that ran its command without the probe seeing `what` it shows; `focused`, whether the window had the desktop's
+ * focus as the probe looked (null when not read): VS Code hides a QuickPick when the window loses it (INFRA-43). Seen once on 1.74.0
+ * [executed 2026-12-02, macOS, one floor run of eight]: "LeetCode: New Problem File" ran and its QuickPick was not seen — cause not
+ * known (INFRA-140, INFRA-141).
+ */
+const notSeenDetail = (what, focused) => `, but the probe does not see ${what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it${focused === false ? "; the window did not have the desktop's focus as the probe looked, and VS Code hides a QuickPick when the window loses it (INFRA-43)" : ''}`;
 
 /**
  * What the probe can see of a command, to tell that its chord ran it: `seen`, an expression of the workbench page that is
@@ -666,22 +688,50 @@ const firstKeys = (chords) => [...new Set(chords.map(({ keys }) => keys[0].join(
  * key is pressed (INFRA-76): its check lines print then, so a later key whose read throws — `unresolvedKeyError` — no longer takes
  * those of the keys before it with it. The probe's passes judge through it; the map returned is read by the unit spec alone.
  */
-async function reachAndPress(app, context, keys, press, judge) {
+async function reachAndPress(app, context, keys, press, judge, notThere = () => '') {
   const firsts = new Map(); // each key's label → what `press` reported of it
   for (const key of keys) {
-    const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
     const label = key.join('+');
-    const first = { ...(await press(key)), reached };
-    firsts.set(label, first);
-    if (context.undo) {
-      await context.undo(app);
+    let first;
+    const missed = []; // why each attempt before the last did not get there: said in the check's detail (attemptsSaid)
+    for (let attempts = 1; attempts <= REACH_ATTEMPTS; attempts++) {
+      const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
+      first = { ...(await press(key)), reached, attempts, missed: [...missed] };
+      if (context.undo) {
+        await context.undo(app);
+      }
+      const why = notThere(first);
+      if (!why) {
+        break;
+      }
+      missed.push(why);
     }
+    firsts.set(label, first);
     if (judge) {
       judge(label, first);
     }
   }
   return firsts;
 }
+
+/**
+ * How often reachAndPress presses a key in its state reached anew when, by `notThere`, the probe did not get there (INFRA-111). [read
+ * 2026-12-02, workbench.desktop.main.js of 1.74.0] A change of the completion providers cancels the active suggest session or triggers it
+ * again (`completionProvider.onDidChange` in the suggest model): an extension that registers one late — its activation — re-runs the list
+ * under the probe, and the state proved before the key is gone after it. [executed 2026-12-02, macOS, 1.74.0 with --floor] Seen in 3 of 11
+ * floor runs, never in 18 before: with the extension the Escape that was to end the chord and the one after it bound to nothing, twice;
+ * without it, once, Escape bound to nothing after the key. Which provider came then the log does not say. `notThere` gives why a key
+ * was pressed outside its state, '' when it was not; the reasons of the attempts before the last are kept for the detail, so a miss
+ * passed at a later attempt still says what it was. The last attempt is judged: a key VS Code binds fails all the same, at each attempt
+ * where its command also left the state. In ten floor runs after this, one key was pressed again — in the notebook state, at
+ * attempt 2 —, and none in the suggest list [executed 2026-12-02, macOS].
+ */
+const REACH_ATTEMPTS = 3;
+
+/** What a check's detail adds of a key reachAndPress pressed at more than one attempt: none for the first. */
+const attemptsSaid = ({ attempts, missed = [] }) => (attempts > 1
+  ? `; got there at attempt ${attempts} of ${REACH_ATTEMPTS}, after ${missed.map((why, index) => `attempt ${index + 1}${why}`).join('; ')} (INFRA-111)`
+  : '');
 
 /** Whether a `when` clause has the context key `key` as itself: not negated with `!`, nor as part of a longer name. */
 const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when ?? '');
@@ -801,7 +851,8 @@ function pressedKeys(command, keys) {
 }
 
 /**
- * Presses the keys of a chord one after the other — `press(key, last)` presses one and gives what `resolve` reports of it —, and
+ * Presses the keys of a chord one after the other — `press(key, last, from)` presses one and gives what `resolve` reports of it, `from`
+ * being where the key before it stopped reading the log —, and
  * stops after a key before the last that VS Code's log saw start no chord (INFRA-24): outside a chord the next key is a key of its
  * own, which runs whatever VS Code binds it to where it is pressed — `cmd+o` Open File, `cmd+c` Copy. Gives what each pressed key
  * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it.
@@ -810,7 +861,8 @@ async function pressChord(keys, press) {
   const results = [];
   for (const [index, key] of keys.entries()) {
     const last = index === keys.length - 1;
-    const result = await press(key, last);
+    // From where the key before it stopped reading the log (its `end`), so that nothing logged between the two is read by neither (INFRA-113).
+    const result = await press(key, last, results[index - 1]?.end);
     results.push(result);
     // A key from the desktop that came in after it ends the chord too (INFRA-30): the next key would run alone — cmd+r reloaded the window.
     const stray = result.stray ?? [];
@@ -851,7 +903,7 @@ function contributedChords() {
  * where macOS and Windows log a dispatch after it (INFRA-130). Anywhere else the soft dispatch is not read: there the pass that acts
  * is the one after "Received keydown".
  */
-function resolution(lines, pressed, { soft = false } = {}) {
+function keyLog(lines, pressed, { soft = false } = {}) {
   const received = loggedKey(pressed);
   const dispatched = lines.findLastIndex((line) => received.test(line));
   const softly = dispatched < 0 && soft;
@@ -864,6 +916,11 @@ function resolution(lines, pressed, { soft = false } = {}) {
     log.push(line.replace(/^.*\[KeybindingService\]: /, ''));
   }
   const summary = start < 0 ? undefined : log.find((line) => /^\\ (From \d+ keybinding entries|No keybinding entries)/.test(line));
+  return { log, summary, softly };
+}
+
+function resolution(lines, pressed, { soft = false } = {}) {
+  const { log, summary, softly } = keyLog(lines, pressed, { soft });
   if (!summary) {
     return undefined;
   }
@@ -880,14 +937,49 @@ function resolution(lines, pressed, { soft = false } = {}) {
 }
 
 /**
+ * The source VS Code's log names for the binding the key `pressed` matched or whose chord it started — "built-in extension
+ * vscode.git", "user extension <id>", "built-in", "user", as both versions print it [read 2026-12-02, workbench.desktop.main.js of 1.74.0
+ * and 1.148.0] —, read from the key's own lines as `resolution` reads them; null when the log names none: a key bound to nothing, or
+ * no line of the key (INFRA-112).
+ */
+const bindingSource = (lines, pressed, options) => /, source: (.+)\.$/.exec(keyLog(lines, pressed, options).summary ?? '')?.[1] ?? null;
+
+/**
  * The keys in `lines` of VS Code's log that the probe did not press — none of `pressed` (["cmd", "d"], ["escape"]) —, as the log names
  * them ("modifiers: [], code: ArrowRight"): a keystroke from the desktop, meant for another app, that landed in the probe's window
- * (INFRA-4, INFRA-30). Only the lines that say a key was received count, not a first pass that lets an editor claim it.
+ * (INFRA-4, INFRA-30). Outside a terminal only the lines that say a key was received count, not a first pass that lets an editor claim it.
+ *
+ * With `soft` — the keys were pressed in a terminal — a soft dispatch that no "Received keydown" line follows counts too, by the key its
+ * "| Resolving" line names — not a key of the chord so far, which the line may name too (dispatchedKey) — ("soft dispatch of [ArrowRight]"): on Linux a key in a terminal is logged by that pass alone [read
+ * 2026-12-02, CI run 46779746558, ubuntu-latest, 1.148.0: the probe's ctrl+alt+j and Escape], so a keystroke from the desktop there is
+ * too. A soft dispatch a dispatch follows is that key's first pass — macOS and Windows log a key in a terminal so (INFRA-130) — and the
+ * key is read from its "Received keydown" line, once. A key named otherwise than by its scan code in brackets — Windows' keyboard
+ * mapper names keys by their key code — is not read from a soft dispatch: the probe's keys could not be told from it (INFRA-132).
  */
-function strayKeys(lines, pressed) {
-  return lines
-    .filter((line) => RECEIVED.test(line) && !pressed.some((key) => loggedKey(key).test(line)))
-    .map((line) => /modifiers: \[[^\]]*\], code: [^,\s]+/.exec(line)?.[0] ?? line.replace(/^.*Received\s+keydown event - /, ''));
+function strayKeys(lines, pressed, { soft = false } = {}) {
+  const stray = [];
+  lines.forEach((line, index) => {
+    if (RECEIVED.test(line)) {
+      if (!pressed.some((key) => loggedKey(key).test(line))) {
+        stray.push(/modifiers: \[[^\]]*\], code: [^,\s]+/.exec(line)?.[0] ?? line.replace(/^.*Received\s+keydown event - /, ''));
+      }
+      return;
+    }
+    if (!soft || !KEY_BEGINS.test(line)) {
+      return;
+    }
+    const rest = lines.slice(index + 1);
+    const ends = rest.findIndex((next) => KEY_BEGINS.test(next));
+    if (ends >= 0 && RECEIVED.test(rest[ends])) {
+      return; // dispatched after: read from its "Received keydown" line
+    }
+    const resolving = rest.slice(0, ends < 0 ? undefined : ends).find((next) => /\| Resolving /.test(next));
+    const key = /\| Resolving (?:[^\s,]+,)*([^\s,]*\[\w+\])(?=\s|$)/.exec(resolving ?? '')?.[1];
+    if (key && !pressed.some((parts) => dispatchedKey(parts).test(resolving))) {
+      stray.push(`soft dispatch of ${key}`);
+    }
+  });
+  return stray;
 }
 
 /**
@@ -1071,17 +1163,67 @@ const REGISTER_INTERVAL = 500;
  * start not ready, an error that says so — not a check that fails "does not start with a chord" (INFRA-29). Until INFRA-29 the probe
  * slept 3 s instead, measured on one machine.
  */
-async function registered(press, { label, version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL }) {
+async function registered(press, { label, version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, by = (key) => key.chord, whose = "the extension's keybindings" }) {
   const started = Date.now();
   for (let presses = 1; ; presses++) {
-    if ((await press()).chord) {
+    if (by(await press())) {
       return presses;
     }
     if (Date.now() - started >= deadline) {
-      throw new Error(`VS Code ${version} did not start a chord on ${label} within ${deadline} ms (${presses} presses): the extension's keybindings were not registered. No check was read: run the probe again`);
+      throw new Error(`VS Code ${version} did not start a chord on ${label} within ${deadline} ms (${presses} presses): ${whose} were not registered. No check was read: run the probe again`);
     }
     await sleep(interval);
   }
+}
+
+// The markdown file of the instance without the extension (launch writes it), where a key of a built-in extension's applies, and that key.
+const MARKDOWN = 'probe.md';
+const BUILT_IN_CHORD_KEY = MAC ? ['cmd', 'k'] : ['ctrl', 'k'];
+/** Whether `key`, as `resolve` reports it, started the chord of a built-in extension's binding: the log names that extension as its source. */
+const builtInBinding = (key) => !!key?.chord && /^built-in extension \S/.test(key.source ?? '');
+
+/**
+ * Waits until the instance without the extension has registered the keybindings of VS Code's built-in extensions, as `registered` waits
+ * for the extension's (INFRA-29), and gives how many presses that took and the source the log named last. Every binding a built-in extension contributes has a `when` that is
+ * false in the probe's plain text file [read 2026-12-02, the package.json of each built-in extension of 1.74.0 and 1.148.0]; in a markdown
+ * file markdown's `cmd+k v` / `ctrl+k v` applies on both versions (on 1.148.0 git's `cmd+k cmd+alt+s` too, in any file on disk), so
+ * BUILT_IN_CHORD_KEY pressed in MARKDOWN starts the chord of a built-in extension's binding, and the log names the extension (bindingSource).
+ * Until those are registered it starts one of VS Code's own, `source: built-in` — as cmd+k in the probe's plain text file did on 1.74.0
+ * [executed 2026-12-02, macOS; on 1.148.0 git's binding there]. This proves markdown's bindings registered; that every built-in extension's
+ * are with them rests on VS Code handing the keybindings extension point all scanned extensions at once [inferred, not read]. On both
+ * versions the proof came at the first press [executed 2026-12-02, macOS]: no longer wait has been seen. The chord is ended by `resolve`'s Escape: completing it
+ * would open a preview. The file is opened by Quick Open, as the notebook is (reachNotebook), and closed after: the probe's own file is
+ * active again for the checks — by "View: Revert and Close Editor", which the palette lists first for its title, where for "View: Close
+ * Editor" it listed "View: Close All Editor Groups" [executed 2026-12-02, macOS, 1.148.0]; the file is never changed. Until INFRA-112 the instance slept 3 s instead. `wait` is each step's wait for the page.
+ */
+async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, wait = 5000 }) {
+  await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
+  if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
+    throw new Error(`Quick Open did not open: VS Code ${version} cannot open ${MARKDOWN}, where the probe sees the keybindings of its built-in extensions registered`);
+  }
+  await app.text(MARKDOWN);
+  if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(MARKDOWN)})`), wait))) {
+    await app.press(['escape']);
+    throw new Error(`Quick Open did not list ${MARKDOWN} first: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
+  }
+  await app.press(['enter']);
+  if (!(await waitFor(() => app.inPage(ACTIVE_TAB(MARKDOWN)), wait))) {
+    throw new Error(`${MARKDOWN} did not become the active tab after Enter in Quick Open`);
+  }
+  const inFile = `document.querySelector(${JSON.stringify(FILE_FOCUS_TARGET)})?.focus()`;
+  let source = null; // what the log named last, said when the wait is done
+  const presses = await registered(async () => {
+    const key = await app.resolve(BUILT_IN_CHORD_KEY, { focus: inFile });
+    source = key.source;
+    return key;
+  }, {
+    label: BUILT_IN_CHORD_KEY.join('+'), version, deadline, interval, by: builtInBinding, whose: 'the keybindings of its built-in extensions',
+  });
+  await app.runCommand('View: Revert and Close Editor');
+  if (!(await waitFor(() => app.inPage(ACTIVE_TAB('probe.txt')), wait))) {
+    throw new Error(`probe.txt is not the active tab after "View: Revert and Close Editor" closed ${MARKDOWN}: the checks would read another file`);
+  }
+  return { presses, source };
 }
 
 // Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
@@ -1109,6 +1251,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
   if (contexts) {
     fs.writeFileSync(python, 'alpha alpha alpha\nbeta beta\n');
     fs.writeFileSync(path.join(work, NOTEBOOK), JSON.stringify(NOTEBOOK_CELLS));
+    fs.writeFileSync(path.join(work, MARKDOWN), '# probe\n');
     const snippets = path.join(tmp, 'user', 'User', 'snippets');
     fs.mkdirSync(snippets, { recursive: true });
     fs.writeFileSync(path.join(snippets, 'plaintext.json'), JSON.stringify({ 'Probe snippet': SNIPPET }));
@@ -1266,17 +1409,20 @@ async function launch(executable, version, extension, { contexts = false, env = 
      * set, an expression of the page, `at` says whether it is true right after the key. `leftBy` is what Escape then
      * resolved to — null when `stay` is set: a binding whose `when` clause names the state the key was pressed in (CONTEXTS).
      */
-    async resolve(parts, { stay = false, until, onlyIf, focus = FOCUS_EDITOR, at } = {}) {
+    async resolve(parts, { stay = false, until, onlyIf, whyNot, focus = FOCUS_EDITOR, at, from } = {}) {
       const label = parts.join('+');
       // From here on — before the focus is given and the state awaited — the log is this key's: a key the probe did not press that comes
-      // in meanwhile, between the keys of a chord too, is in `stray` (INFRA-30).
-      const before = cdp.consoleLines().length;
+      // in meanwhile, between the keys of a chord too, is in `stray` (INFRA-30). With `from`, the line the key before it in a chord stopped
+      // reading at (its `end`), from there on: a key that came in between the two is this key's, not in neither (INFRA-113).
+      const before = from ?? cdp.consoleLines().length;
       await evaluate(focus);
       if (onlyIf && !(await waitFor(() => evaluate(onlyIf)))) {
         // Not pressed. Escape then leaves the chord the key before started.
+        // What was missing, read before the Escape (`whyNot` of the state).
+        const missing = whyNot ? await evaluate(whyNot) : null;
         await app.press(['escape']);
         await sleep(400);
-        return { label, notReady: true };
+        return { label, notReady: true, whyNot: missing };
       }
       await app.press(parts);
       // A key pressed in a terminal (TERMINAL) may be resolved by the terminal's soft dispatch alone, and may reach no line of the log
@@ -1293,7 +1439,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
       }
       // `shown`: whether `until` is true now; null when nothing was waited for. `at`: whether that expression is true now,
       // with the state the key was pressed in still there — the Escape below leaves it.
-      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'} })`);
+      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'}, focused: document.hasFocus() })`);
       let chordEnd = null; // what the Escape that ended a chord the key started resolved to
       let leftBy = null; // what Escape resolved to: a binding whose `when` clause names the state the key was pressed in
       if (!stay) {
@@ -1314,8 +1460,10 @@ async function launch(executable, version, extension, { contexts = false, env = 
       if (!logged) {
         logged = unresolvedKey(version, parts, cdp.consoleLines().slice(before), { terminal });
       }
-      const stray = strayKeys(cdp.consoleLines().slice(before), [parts, ['escape']]);
-      return { label, ...logged, ...seen, leftBy, chordEnd, stray };
+      // `end`: where this key's reading stopped — the next key of a chord reads on from there (pressChord).
+      const read = cdp.consoleLines();
+      const stray = strayKeys(read.slice(before), [parts, ['escape']], { soft: terminal });
+      return { label, ...logged, source: bindingSource(read.slice(before), parts, { soft: terminal }), ...seen, leftBy, chordEnd, stray, end: read.length };
     },
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
@@ -1339,9 +1487,13 @@ async function launch(executable, version, extension, { contexts = false, env = 
     const presses = await guarded(() => registered(() => app.resolve(chordKey, { focus: inFile }), { label: chordKey.join('+'), version }));
     console.log(`with the extension: ${chordKey.join('+')} started a chord at press ${presses} — the extension's keybindings are registered`);
   } else {
-    // Without the extension nothing proves VS Code's own keybindings registered, its built-in extensions' among them: the pause of
-    // before INFRA-29 is kept for that instance (INFRA-112).
-    await sleep(3000);
+    // Without the extension: VS Code's built-in extensions register their keybindings some time after the log is on too (INFRA-112).
+    // The proof is read in MARKDOWN, which only an instance with `contexts` has.
+    if (!contexts) {
+      throw new Error('an instance without the extension is launched with `contexts`: only there does the probe see the keybindings of the built-in extensions registered');
+    }
+    const { presses, source } = await guarded(() => builtInsRegistered(app, { version }));
+    console.log(`without the extension: ${BUILT_IN_CHORD_KEY.join('+')} in ${MARKDOWN} started the chord of a binding of ${source} at press ${presses} — the keybindings of the built-in extensions are registered`);
   }
   return app;
 }
@@ -1389,7 +1541,7 @@ async function main() {
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`, [single]);
     const chord = await app.resolve(MAC ? ['cmd', 'k'] : ['ctrl', 'k']);
-    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}`, [chord]);
+    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}, the log naming the binding's source "${chord.source}"`, [chord]);
     const unbound = await app.resolve(unboundKey(process.platform));
     check(unboundSeen(unbound), 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`, [unbound]);
     for (const { command, keys } of chords) {
@@ -1409,9 +1561,9 @@ async function main() {
         for (const { command } of chords.filter(({ keys }) => keys[0].join('+') === label)) {
           const { there, said } = seenIn(context, first);
           const free = first.command === null && !first.chord;
-          check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
+          check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${attemptsSaid(first)}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
         }
-      });
+      }, (first) => (seenIn(context, first).there ? '' : seenIn(context, first).said));
     }
     // A terminal is where the chords do not start, so VS Code keeps whatever it binds the key to there: the first key is pressed
     // once per distinct key and what it did is reported. The state must be reached — a key read elsewhere is no report —; its
@@ -1446,8 +1598,8 @@ async function main() {
       // Each key judged as soon as it was read (INFRA-76).
       await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {
         const { ok, detail } = startedIn(context, first);
-        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail, [first]);
-      });
+        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, `${detail}${attemptsSaid(first)}`, [first]);
+      }, (first) => (seenIn(context, first).there ? '' : seenIn(context, first).said));
     }
     // The prefix typed and the snippet inserted left the probe's file changed: "View: Close All Editors", which the chords with a
     // state run, would ask whether to save it and close nothing.
@@ -1473,16 +1625,19 @@ async function main() {
       // of an earlier chord is emptied first (CLEAR_ALERTS): `ready` is false while a message of the command's is up already.
       if (state) {
         await app.inPage(CLEAR_ALERTS);
+        await app.runCommand(state.clear);
         await app.runCommand(state.reach);
       }
       // lastKey: for a chord pressed to the end, the key that runs the command. A key before it that starts no chord ends the
       // chord there (pressChord).
-      const { results, unstarted, unpressed, stray: strayAfter } = await pressChord(pressed, (key, lastKey) => app.resolve(key, {
+      const { results, unstarted, unpressed, stray: strayAfter } = await pressChord(pressed, (key, lastKey, from) => app.resolve(key, {
+        from,
         stay: !lastKey,
         until: lastKey ? seen : undefined,
         // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
         // with a state is pressed with no editor focused: FOCUS_EDITOR would give its keys to a panel's code editor.
         onlyIf: lastKey ? state?.ready : undefined,
+        whyNot: lastKey ? state?.whyNot : undefined,
         focus: state ? NO_EDITOR_FOCUS : FOCUS_EDITOR,
       }));
       if (unstarted) {
@@ -1503,13 +1658,11 @@ async function main() {
       const last = results[results.length - 1];
       // VS Code writes "Invoking command" before it runs the command, as it does for an extension that fails to activate:
       // only what the command shows tells that this build's did.
-      const notSeen = `, but the probe does not see ${shown.what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it`;
-      const onlyThere = 'The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode';
       const detail = unstarted
         ? unstartedDetail(unstarted, unpressed, strayAfter)
         : last.notReady
-          ? `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}. ${onlyThere}`
-          : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeen}`;
+          ? notReadyDetail(state, last.whyNot)
+          : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeenDetail(shown.what, last.focused)}`;
       check(!unstarted && !last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail, results);
       if (state) {
         await app.runCommand(state.undo);
@@ -1576,5 +1729,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary, notebookKey, joinedBelow, reachNotebook };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook };
 }
