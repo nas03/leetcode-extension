@@ -12,6 +12,7 @@ import { parseSearchQuery } from '../../search/query';
 import { showHints } from '../../showHints';
 import { LANGUAGES, problemLanguage } from '../../text/languages';
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
+import { capturedDifficulties } from './capturedList';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none, and to register the command. Neither runs
@@ -246,8 +247,10 @@ function listed(questionId: string, title: string, difficulty: 'Easy' | 'Medium'
  * search's rules: a problem between Two Sum and 3Sum, numbers that share a first digit, two more titled "Two Sum", and — for a
  * difficulty prefix (BACKLOG P1-3) — a Hard problem and a Medium one under the first digit 8. The list is in no order of its
  * own, so that lowest-number-first is the search's doing.
- * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline — and their difficulties as
- * known the same day, except 167 and 170, which `src/test/unit/responses/live-list-page-skip100.json` sends as Medium and Easy.
+ * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline —; their difficulties are LeetCode's own for
+ * the seventeen that the captured pages of the list hold, which the spec 'the catalogue's difficulties are LeetCode's own' reads back (BACKLOG
+ * P2-298), and as known the same day for 508 alone, which no page holds. `paidOnly` is `false` throughout — `listed()`'s doing —, the spec's
+ * choice, held to no capture (BACKLOG P2-379).
  */
 const catalogue: ListedProblem[] = [
   listed('841', 'Keys and Rooms', 'Medium'),
@@ -986,6 +989,22 @@ describe('README.md', () => {
     for (const piece of Object.values(NAMED_BY_HAND)) {
       expect(pieces, `NAMED_BY_HAND: ${piece}`).toContain(piece);
     }
+  });
+
+  // BACKLOG P2-298. The catalogue is written by hand, and README's search text is held to what the search lists over it: so its difficulties
+  // are held to LeetCode's for every problem of it that the captured pages of the list hold — seventeen of the eighteen, 1, 2, 8 and the
+  // rest up to 170 on the pages of the problems 1 to 100 and 101 to 200, 840 to 842 on that of 801 to 900 —, as
+  // `src/test/unit/leetcodeCrawler.network.test.ts` holds its lists. Which they are is stated first, so that a reading that found none
+  // could not pass (sorted: the catalogue is in no order of its own), and so is the one problem no page holds
+  it("the catalogue's difficulties are LeetCode's own: every problem the captured pages hold has the difficulty they give it (BACKLOG P2-298)", () => {
+    const onThePages = catalogue.filter(problem => capturedDifficulties.has(problem.questionId));
+    expect(onThePages.map(problem => problem.questionId).sort()).toEqual(
+      ['1', '124', '15', '16', '167', '17', '170', '18', '2', '8', '80', '81', '82', '84', '840', '841', '842']);
+    for (const problem of onThePages) {
+      expect(problem.difficulty, problem.questionId).toBe(capturedDifficulties.get(problem.questionId));
+    }
+    // 508, Most Frequent Subtree Sum: its difficulty is as known
+    expect(catalogue.filter(problem => !capturedDifficulties.has(problem.questionId)).map(problem => problem.questionId)).toEqual(['508']);
   });
 
   it('names in Search Examples every input it is held to, and for each the problems the search lists first (BACKLOG INFRA-7)', () => {

@@ -9,7 +9,7 @@ import type Mocha from 'mocha';
 import * as vscode from 'vscode';
 import { HintsCrawler, showHints, ShowHintsDeps, showHintsCommand } from '../../showHints';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
-import { formatProblemContent } from '../../text/python';
+import { formatProblemContent, problemUrl } from '../../text/python';
 import { noWait, twoSumQuestion } from '../unit/fixtures';
 import { openUntitled } from './untitled';
 
@@ -633,6 +633,21 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
       await escape();
       await ended(state, 1);
     }
+  });
+
+  // BACKLOG P2-83. A `URL:` line written by hand as a contest page's address — a path stands before `problems/` — gave no slug up to P2-83,
+  // and the command fell back on the problem the crawler remembers: the hints of another problem. The contest is made up: the slug after
+  // the last `problems/` is what is read. Pascal's Triangle in the file, Two Sum remembered
+  test('asks for the hints of the problem a file names through a contest page\'s address in its URL line, before the problem the crawler remembers', async () => {
+    const address = 'https://leetcode.com/contest/weekly-contest-121/problems/pascals-triangle/';
+    const file = pascalsTriangleFile.replace(pascalsTriangle.url, address);
+    assert.strictEqual(problemUrl(file), address, 'the premise: the file names its problem through a contest page');
+    await showDocument(file);
+    const { pick, asked, state } = await revealing(hints);
+    assert.deepStrictEqual(asked.map((request) => request.slug), ['pascals-triangle']);
+    assert.strictEqual(pick.title, 'Hints for pascals-triangle');
+    await escape();
+    await ended(state, 1);
   });
 
   // BACKLOG P2-290. The same for a file in another language's comments whose comments name no problem: under code the reader finds none

@@ -19,6 +19,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
   and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
   the search starts until it answers. The favourites listed before you typed stay above it and can be picked meanwhile (BACKLOG P2-49).
+- **The list says which problems are Premium-only**: the row of a problem whose description LeetCode gives to subscribers only reads
+  `Difficulty: Medium (Premium)`, in the rows of a search and among the favourites the kept problem list holds. It read like a free
+  problem's, and the message came only after the pick (BACKLOG P2-55).
 ### Added
 
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument
@@ -37,15 +40,33 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   on a `# URL:` line at its top, where they fell back on the problem fetched last (BACKLOG P2-67, P2-290).
 - A download of the problem list stopped by its cap of 2 minutes or by Cancel aborts the request it was waiting for at once,
   where that request went on in the background until its own deadline — up to `leetcode.requestTimeoutSeconds` later (BACKLOG P2-320).
+- A download of the problem list stopped by its cap or by Cancel while it waits before asking for a page again — after a 429, or a
+  failure that passes — clears the timer of that wait too, where it ran out on its own up to 30 s later, with nothing sent when it
+  did (BACKLOG P2-365).
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a linked list or a tree that a method changed in place and left with a node
   reached twice fails its example with `the linked list has a cycle` / `the tree has a cycle`, where the line named a return the method
   does not make (`the tree returned has a cycle`) (BACKLOG P2-302).
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count fails its example when it
   returns no `int` — a float, a bool, nothing —, with `FAIL example 1: returned 2.0, expected the whole number 2`, as LeetCode's typed
   judge refuses it; a float equal to the number passed where the argument was exactly that long (BACKLOG P2-351).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count may return its
+  number as `numpy`'s `int64`, or as any whole number with `__index__`: it counts as that number, where its example failed with
+  `FAIL example 1: returned 2, expected the whole number 2` under numpy 1.x, as if the number were wrong (BACKLOG P2-362).
+- **A `URL:` line written by hand as a contest page's address names its problem**: `https://leetcode.com/contest/<contest>/problems/<slug>/`
+  is read from after the last `problems/` of its path, as `https://leetcode.com/problems/<slug>/` is. `LeetCode: Show Hints` asks for that
+  problem's hints, where it asked for the problem fetched last — another problem's, when another was fetched since —, and `LeetCode: Run
+  Examples` and `LeetCode: Debug Examples` run its examples, where they refused the file. The two link commands are as before: they use the
+  address as it is (BACKLOG P2-83).
 
 ### Development
 
+- CI finds out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
+  `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
+  the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step
+  `node out/test/ciVersions.js` outputs that release (`stable=<version>`) and the oldest version the extension supports
+  (`floor=<version>`); where it cannot read the service's answer it fails and outputs nothing. No workflow calls the step
+  yet: the next change keys the VS Code cache on the two, so that a build is downloaded once per release (BACKLOG INFRA-12a,
+  INFRA-12b). No change to the extension's behaviour.
 - The README's "Daily Challenge" section said the daily problem came as "a Python docstring with Python3's starter code
   by default" — as if a `.java` file got Python at the default, the reading the diagram of "How It Works" gave until 1.0.5. The
   sentence says what the default does, as the diagram does: by default a docstring or comments in the language of the file, with
@@ -60,11 +81,19 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   is, command mode: a cell focused, its editor not. Until now the page said only that the focus was in the notebook, which holds
   with a cell's editor focused too. Measured on macOS with VS Code 1.148.0 and 1.74.0. No change to the extension's behaviour
   (BACKLOG INFRA-68b).
+- CI's job on Windows runs `npm run check` and the extension tests before the keybinding probe, as its Node 22 and 24 jobs do. Until
+  now it ran the probe alone, and neither the gate nor the extension tests had run on Windows; what they do there is read from
+  the job's first result after a push. The three specs of the unit tests that skip themselves on Windows stay as they are. No
+  change to the extension's behaviour (BACKLOG INFRA-64).
 - The README's "Keyboard Shortcut" section said the Windows/Linux chords were not measured, and `Ctrl+D` and `Ctrl+Alt+J` with
   them. CI has measured them since: on Windows every check of the keybinding probe passed, and on Linux some. The section says
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
   test holds its two lists of chords to what the probe presses to the end and to what it does not. No change to the extension's
   behaviour.
+- Three specs of the extension suite hold what the list does once a difficulty prefix is typed away, before the newer search
+  answers: a star clicked makes the rows again and they stay unmarked, left to VS Code's filter as the rows of any search without
+  the prefix; and the focus is on the first row, as it is after every keystroke — VS Code's own doing, measured on 1.74.0,
+  1.148.0 and 1.149.0; the rows made anew do not move it further. No change to the extension's behaviour (BACKLOG P2-340).
 ### Development
 
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
@@ -74,6 +103,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   removes it beside its instances' profiles (INFRA-21).
 - The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
   the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+- A closed output during the second launch of `npm run test:ext` no longer leaves that launch's folder and its profile in the
+  temporary folder: once that VS Code has closed with status 0 after the interrupt, the test library ends the launcher itself past
+  the launch's cleanup; both are removed on the launcher's exit as well (INFRA-146).
+- `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
+  extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
+  tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the
+  gate, naming file and line. The sources as they stood compiled clean. No change to the extension's behaviour (INFRA-148).
 - The development tree's `cross-spawn` (eslint's) moved from 7.0.6 to 7.1.2, out of a critical advisory (GHSA-ghv9-86vm-4v8m); the two
   findings `npm audit` still names — `minimatch` under vsce, `serialize-javascript` under mocha 10 — are dev-only and recorded as
   accepted; the runtime tree has none (INFRA-13).

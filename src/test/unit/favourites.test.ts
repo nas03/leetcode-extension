@@ -3,6 +3,7 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import { favouritesAsListed, favouritesFirst, favouritesOf, isStarred, syncFavourites, toggledFavourites } from '../../favourites';
 import type { LeetCodeProblemInfo } from '../../leetcodeCrawler';
+import type { ListedProblem } from '../../search/local';
 
 // BACKLOG P1-6. The favourites of the list, as they are kept in `globalState` and read back. What the list does with them — the
 // star on a row, the favourites first, the store written — is in src/test/suite/pickProblem.test.ts, as src/pickProblem.ts
@@ -88,10 +89,15 @@ describe('favouritesFirst', () => {
 // takes the title and the difficulty LeetCode lists its problem under now — a title capitalised, a difficulty changed —, where up to it
 // each stayed as it was when starred. Nothing kept is written: the rows alone change. "Pascal's Triangle" is here as above — a
 // favourite is found by its slug —, and a list entry that carries the slug under another number says that the number is not followed.
+// BACKLOG P2-55: whether LeetCode makes the problem Premium-only is taken from the list with them, so that the row of a favourite says so.
+// The flags of Premium-only here are as the captured pages say them — 167 and 118 free, 170 Premium-only [read 2026-12-02, one entry a
+// line] —, but for 170 free in one list of the last spec, by design; held to no capture (BACKLOG P2-379)
 describe('favouritesAsListed', () => {
   // Starred on a day LeetCode wrote the title as here and called the problem Easy; its list of later has it capitalised and Medium
   const twoSumII: LeetCodeProblemInfo = { questionId: '167', title: 'Two Sum II - Input array is sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Easy' };
-  const twoSumIIAsListed: LeetCodeProblemInfo = { ...twoSumII, title: 'Two Sum II - Input Array Is Sorted', difficulty: 'Medium' };
+  const twoSumIIAsListed: ListedProblem = { ...twoSumII, title: 'Two Sum II - Input Array Is Sorted', difficulty: 'Medium', paidOnly: false };
+  // The problem of the fixture above, as the list holds it: free
+  const pascalsTriangleListed: ListedProblem = { ...pascalsTriangle, paidOnly: false };
   // A problem LeetCode's list no longer holds
   const unlisted: LeetCodeProblemInfo = { questionId: '230', title: 'Kth Smallest Element in a BST', titleSlug: 'kth-smallest-element-in-a-bst', difficulty: 'Medium' };
 
@@ -108,14 +114,15 @@ describe('favouritesAsListed', () => {
   it('finds a favourite by its slug alone, a title being no key', () => {
     // Starred with a title LeetCode no longer uses: the slug finds the problem all the same
     const titledOtherwise = { ...pascalsTriangle, title: 'Pascals triangle' };
-    expect(favouritesAsListed([titledOtherwise], [pascalsTriangle])).toEqual([pascalsTriangle]);
+    expect(favouritesAsListed([titledOtherwise], [pascalsTriangleListed])).toEqual([pascalsTriangleListed]);
     // A title of the list is not its slug: this favourite's slug is in no list, whatever its title
     const anotherProblem = { ...pascalsTriangle, questionId: '9002', titleSlug: 'pascals-triangle-again' };
-    expect(favouritesAsListed([anotherProblem], [pascalsTriangle])).toEqual([anotherProblem]);
+    expect(favouritesAsListed([anotherProblem], [pascalsTriangleListed])).toEqual([anotherProblem]);
   });
 
+  // As it was kept, four fields: nothing says it is Premium-only, whatever LeetCode makes of it (BACKLOG P2-55)
   it('leaves a favourite whose slug the kept list does not hold as it was kept', () => {
-    expect(favouritesAsListed([unlisted, twoSumII], [twoSumIIAsListed, pascalsTriangle])).toEqual([unlisted, twoSumIIAsListed]);
+    expect(favouritesAsListed([unlisted, twoSumII], [twoSumIIAsListed, pascalsTriangleListed])).toEqual([unlisted, twoSumIIAsListed]);
   });
 
   it('is the favourites as they were kept when no list is kept', () => {
@@ -124,16 +131,25 @@ describe('favouritesAsListed', () => {
 
   it('keeps the order they were starred in, and changes neither the favourites nor the list', () => {
     const favourites = [pascalsTriangle, twoSumII];
-    const list = [twoSumIIAsListed, pascalsTriangle];
+    const list = [twoSumIIAsListed, pascalsTriangleListed];
 
-    expect(favouritesAsListed(favourites, list)).toEqual([pascalsTriangle, twoSumIIAsListed]);
+    expect(favouritesAsListed(favourites, list)).toEqual([pascalsTriangleListed, twoSumIIAsListed]);
     expect(favourites).toEqual([pascalsTriangle, twoSumII]);
-    expect(list).toEqual([twoSumIIAsListed, pascalsTriangle]);
+    expect(list).toEqual([twoSumIIAsListed, pascalsTriangleListed]);
   });
 
   it('is none for no favourite, with a list kept and without one', () => {
     expect(favouritesAsListed([], [twoSumIIAsListed])).toEqual([]);
     expect(favouritesAsListed([], undefined)).toEqual([]);
+  });
+
+  // BACKLOG P2-55. Whether LeetCode makes the problem Premium-only is taken from the kept list with the title and the difficulty, so that the
+  // row of a favourite says so as a search's row of the problem does. Both ways: a row that says nothing is the old one
+  it('gives a favourite whether LeetCode makes its problem Premium-only, as the kept list says it now', () => {
+    const twoSumIII: LeetCodeProblemInfo = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy' };
+    const premiumOnly: ListedProblem = { ...twoSumIII, paidOnly: true };
+    expect(favouritesAsListed([twoSumIII], [premiumOnly])).toEqual([premiumOnly]);
+    expect(favouritesAsListed([twoSumIII], [{ ...premiumOnly, paidOnly: false }])).toEqual([{ ...twoSumIII, paidOnly: false }]);
   });
 });
 

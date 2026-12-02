@@ -178,6 +178,10 @@ what you typed: as you type on, a row whose line no longer does is hidden at onc
 search. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
 line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
 
+Each row says the problem's difficulty, and the row of a Premium-only problem says so beside it — `Difficulty: Medium (Premium)` —
+for LeetCode gives the description of such a problem to subscribers only. You know it before you pick it; picked all the same, the
+problem shows the message in "Troubleshooting" and nothing goes into your file.
+
 The list searches again once you stop typing. Until the new rows are in, the old ones stay and the list shows that it is busy. So
 after `m: two` was found, typing on to `m: two zzz` still shows the problems found for `m: two`, and Enter fetches the one that
 has the focus. Type the prefix away — `two` — and those rows stay too, but no longer whatever you type: VS Code's filter narrows
@@ -199,9 +203,10 @@ VS Code session to the next, for every workspace, and with Settings Sync on they
 
 - **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
   without asking LeetCode. Each is shown with the title and the difficulty that the problem list the extension keeps holds for
-  it, so a problem LeetCode has renamed or given another difficulty is listed as it is now. Until the extension keeps that list —
-  it is downloaded by a search, and kept for a day —, a favourite is as it was when you starred it. Pick one as any other
-  problem. A favourite you unstar there stays listed, with an empty star, until you type.
+  it, so a problem LeetCode has renamed or given another difficulty is listed as it is now, and a Premium-only one says so, as
+  the rows of a search do. A favourite the list does not hold — and every one until the extension keeps that list: it is
+  downloaded by a search, and kept for a day — is as it was when you starred it, and nothing says then whether it is
+  Premium-only. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until you type.
 - **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
   most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
   other problems with lower numbers match. The row you starred stays where it is until the next search.
@@ -278,7 +283,10 @@ are not kept: each run asks LeetCode once.
 The problem is the one named in the `URL:` line at the top of the active file, in the comments a fetched problem is written
 in: a Python docstring, or the comments of another language — a block comment in a Java file, a line comment in a Go file. The
 line must hold an address of a problem's page like `https://leetcode.com/problems/two-sum/`, and comments that stand under
-imports or other code are not read.
+imports or other code are not read. An address written by hand may lead to the problem through a contest:
+`https://leetcode.com/contest/<contest>/problems/<slug>/` names `<slug>`, the text after the last `problems/` of the address's
+path. `LeetCode: Run Examples` and `LeetCode: Debug Examples` read the line the same way, and the two link commands use such an
+address as it is.
 When the active file names none — `leetcode.showHeader` is off, another file is active, no file is open —, the problem is the
 one the extension fetched last since VS Code loaded it. With neither, the command says so and asks LeetCode for nothing. A
 problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause (see
@@ -314,14 +322,16 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   and what stands past them — written `_` — is not; a number other than the one expected fails whatever the elements. The
   elements are compared in order, or sorted when the judge the description shows sorts them (`sort(nums, 0, k);`, as Remove
   Element's does): a `FAIL` shows both sides as compared — `FAIL example 1: got [2,[2,3]], expected [2,[2,2]]`. A return
-  that is no `int` — a float, a bool, nothing — fails, as LeetCode's typed judge refuses it, whatever it equals:
-  `FAIL example 1: returned 2.0, expected the whole number 2` (a bool is shown `true` or `false`, nothing `null`).
+  that is no whole number — a float, a bool, nothing — fails, as LeetCode's typed judge refuses it, whatever it equals:
+  `FAIL example 1: returned 2.0, expected the whole number 2` (a bool is shown `true` or `false`, nothing `null`). A whole
+  number of another type, as `numpy`'s `int64`, counts as the number it gives.
 - **Not run:** the examples of a problem whose types the extension cannot build, and of a problem whose description does not
   state one output per example — of a design problem, one output per call: a message says which. Among the types is a
   method that returns nothing where LeetCode names no argument it changes: its message names the type LeetCode gives the
   return, `void`.
-- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without
-  it is refused, even when a problem was fetched before.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file — the extension's own address, or one
+  written by hand that leads to the problem through a contest ([Show Hints](#show-hints)) —, and no other: a file without it is
+  refused, even when a problem was fetched before.
 - **The names LeetCode gives a solution** are given here too, without an import: `List`, `Optional` and the rest of
   `typing`; `deque`, `defaultdict`, `Counter`, `OrderedDict` and the rest of `collections`; the functions of `heapq`,
   `bisect`, `math` (`inf`, `gcd`, `sqrt`…), `itertools` and `functools` (`lru_cache`, `reduce`…), but never in the place of a
@@ -346,8 +356,8 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 - **Needs the Python extension** (`ms-python.python`, with its Python Debugger). Without it a message offers to install it.
 - **The interpreter** is the one the Python extension has selected (*Python: Select Interpreter*), not `python.defaultInterpreterPath`
   as for Run Examples, and there is no time limit.
-- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without it
-  is refused.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file — the extension's own address, or one
+  written by hand that leads to the problem through a contest ([Show Hints](#show-hints)) —, and no other: a file without it is refused.
 - **The report** (`PASS example 1`, `FAIL example 2: …`) goes to the Debug Console, among what your code prints.
 - **An exception your solution raises does not stop the debugger** at *Uncaught Exceptions*: the runner catches it and reports
   the example as a `FAIL`. Tick *Raised Exceptions* in the Breakpoints view to stop where it is raised.
@@ -630,12 +640,15 @@ leetcode-extension/
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
 │   ├── test/runTest.ts         # Downloads VS Code and runs the extension tests in it
+│   ├── test/ciVersions.ts      # CI's step before it restores the VS Code build: which versions the run will download
+│   ├── test/stableReleases.ts  # The request that step makes: which releases of VS Code are stable
 │   ├── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
 │   ├── test/vscodeDownload.ts  # The download of VS Code behind npm run test:ext, under a deadline
 │   └── test/brokenOutput.ts    # A test run whose output fails is interrupted, which ends the VS Code it started
 ├── out/                    # Compiled JavaScript
 ├── package.json            # Extension manifest
 ├── tsconfig.json           # TypeScript configuration
+├── tsconfig.node16.json    # The extension's own sources compiled against the types of Node 16 (npm run compile:node16)
 ├── CHANGELOG.md            # Version history
 ├── BACKLOG.md              # What to do next
 ├── LICENSE                 # MIT License
@@ -670,7 +683,8 @@ npm run package
 npm test                 # Unit tests (Vitest), no network
 npm run test:ext         # Extension tests inside a downloaded VS Code (~370 MB on first run)
 npm run test:ext:floor   # The same tests on the oldest VS Code version the extension supports (a second download)
-npm run check            # Compile + lint + unit tests
+npm run compile:node16   # The extension's own sources compiled against the types of Node 16, the Node of the oldest VS Code it supports
+npm run check            # Compile, compile:node16, lint + unit tests
 ```
 
 A download of VS Code that has not finished after ten minutes fails the run — `npm run test:ext`, the floor run and the
@@ -694,8 +708,8 @@ Every push and pull request also runs
 on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check`, the extension tests and the keybinding probe
 (`node scripts/test/keybinding.test.js`: what that VS Code does with the default shortcuts); a job of its own, on Node 22, runs
 the extension tests again on the oldest VS Code version the extension supports (`npm run test:ext:floor`); and a job of its own,
-on Node 22 and Windows, runs the keybinding probe again, which no other job does on Windows. The three runs on Ubuntu are on a
-virtual display; the one on Windows is not.
+on Node 22 and Windows, runs `npm run check`, the extension tests and the keybinding probe again, without a virtual display. The
+three runs on Ubuntu each have one.
 [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev
 dependencies; a maintainer reviews and merges them.

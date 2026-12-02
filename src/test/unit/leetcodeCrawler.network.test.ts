@@ -22,10 +22,10 @@ import lruCacheCapture from './responses/live-lru-cache.json';
 import meetingRoomsCapture from './responses/live-meeting-rooms.json';
 import secondHighestSalaryCapture from './responses/live-second-highest-salary.json';
 import wordFrequencyCapture from './responses/live-word-frequency.json';
-// Captured by a human the same day (`.claude/loop/live-capture/capture.mjs`, the crawler's own query for the list, `limit: 100, skip: 100`,
-// unauthenticated, HTTP 200), byte for byte: a full page of LeetCode's problem list, the problems 101 to 200. The spec 'title query "sum"'
-// reads the difficulties of three problems of the hand-written list below from it (BACKLOG P2-85)
-import listPage from './responses/live-list-page-skip100.json';
+// Captured by a human, byte for byte: a page of LeetCode's problem list on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, the crawler's
+// own query for the list, `limit: 100, skip: 100`, unauthenticated, HTTP 200; the problems 101 to 200) and four more on 2026-12-02 — all five as
+// `capturedList.ts` reads them, from which the spec 'title query "sum"' takes the difficulties of the hand-written list below (BACKLOG P2-85, P2-298)
+import { capturedDifficulties } from './capturedList';
 
 // axios is a CommonJS package consumed via a default import. Vitest replaces
 // the module for every importer (including src/leetcodeApi.ts) and the
@@ -96,9 +96,8 @@ function leetCodeListing(count: number): Transport {
 /**
  * Problems whose titles share a word, "sum", for a search by title (BACKLOG P0-10e): LeetCode's numbers and titles, written for
  * these specs and not captured. `paidOnly` is the spec's choice, so that both values occur. In an order that is neither
- * alphabetical nor by number, so that the order of a search is seen to be the search's. The difficulties are LeetCode's as far as
- * the captured page `live-list-page-skip100.json` goes — the spec 'title query "sum"' holds those of 112, 167 and 170 to it (BACKLOG
- * P2-85) — and as known otherwise.
+ * alphabetical nor by number, so that the order of a search is seen to be the search's. The difficulties are LeetCode's own, all eight:
+ * the spec 'title query "sum"' holds each to the captured pages of the list for the page that holds it (BACKLOG P2-85, P2-298).
  */
 const sumProblems: RawQuestion[] = [
   { frontendQuestionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
@@ -499,6 +498,16 @@ describe('searchProblems', () => {
   it('a difficulty prefix ("h:") is answered from the list: its problems of that difficulty alone, and the list\'s page is the only request', async () => {
     post.mockResolvedValue(questionListResponse(questionListFixture));
 
+    // BACKLOG P2-298. `questionListFixture` (`src/test/unit/fixtures.ts`) is written by hand too: its difficulties are LeetCode's own, held
+    // here to the captured pages of the list for every problem of it that they hold — all seven: 800 on the page of the problems 701 to 800,
+    // the rest on that of 1 to 100 —, as 'title query "sum"' holds its list. Which they are is stated first (sorted: the fixture is in no
+    // order of its own)
+    const onThePages = questionListFixture.filter(problem => capturedDifficulties.has(problem.frontendQuestionId));
+    expect(onThePages.map(problem => problem.frontendQuestionId).sort()).toEqual(['1', '4', '8', '80', '800', '85', '86']);
+    for (const problem of onThePages) {
+      expect(problem.difficulty, problem.frontendQuestionId).toBe(capturedDifficulties.get(problem.frontendQuestionId));
+    }
+
     // The fixture holds two Hard problems (4, 85) and three Medium ones whose id starts with 8 (8, 80, 86); 85 is Hard
     expect((await new LeetCodeCrawler().searchProblems('h:', 10)).map(r => r.questionId)).toEqual(['4', '85']);
     expect((await new LeetCodeCrawler().searchProblems('m: 8', 10)).map(r => r.questionId)).toEqual(['8', '80', '86']);
@@ -606,15 +615,14 @@ describe('searchProblems', () => {
   // words of the title. It takes the problem list now, as a number alone does (above), and matches the text against the titles itself
   it('title query "sum": takes the problem list, and lists the problems whose title contains the text, lowest number first', async () => {
     // BACKLOG P2-85. The list is written by hand, so its difficulties are held to LeetCode's for every problem of it that a captured page of
-    // the list holds — 112, 167 and 170, on the page of the problems 101 to 200 —, as `src/test/unit/search/local.test.ts` reads 167 and 170
-    // back from that page for its own list. 170 is Easy there; the list said Medium until this item. Which three they are is stated first,
-    // so that the reading is of three and not of none (sorted: the list is in no order of its own)
-    const page = listPage.data.problemsetQuestionList.questions;
-    const onThePage = sumProblems.filter(problem => page.some(entry => entry.frontendQuestionId === problem.frontendQuestionId));
-    expect(onThePage.map(problem => problem.frontendQuestionId).sort()).toEqual(['112', '167', '170']);
-    for (const problem of onThePage) {
-      const captured = page.find(entry => entry.frontendQuestionId === problem.frontendQuestionId);
-      expect(problem.difficulty, problem.frontendQuestionId).toBe(captured?.difficulty);
+    // the list holds, as `src/test/unit/search/local.test.ts` does for its own list. 170 is Easy on the page of the problems 101 to 200; the
+    // list said Medium until that item. Which problems these are is stated first, so that the reading is of some and not of none (sorted: the
+    // list is in no order of its own). BACKLOG P2-298: three on that page — 112, 167 and 170 —, and since four more pages were captured, all
+    // eight: 1, 15, 16 and 39 on that of the problems 1 to 100, 653 on that of 601 to 700
+    const onThePages = sumProblems.filter(problem => capturedDifficulties.has(problem.frontendQuestionId));
+    expect(onThePages.map(problem => problem.frontendQuestionId).sort()).toEqual(['1', '112', '15', '16', '167', '170', '39', '653']);
+    for (const problem of onThePages) {
+      expect(problem.difficulty, problem.frontendQuestionId).toBe(capturedDifficulties.get(problem.frontendQuestionId));
     }
 
     post.mockResolvedValue(questionListResponse(sumProblems));
@@ -2904,6 +2912,11 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
     return { store, update };
   }
 
+  /** What axios rejects with for an HTTP 429 with the `Retry-After` header `retryAfter`: as the retry spec builds it. */
+  function tooManyRequests(retryAfter: string): Error {
+    return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: { 'retry-after': retryAfter } } });
+  }
+
   it('is the decided 2 minutes', () => {
     expect(PROBLEM_LIST_DEADLINE_MS).toBe(2 * 60 * 1000);
   });
@@ -2999,12 +3012,17 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
     result.catch(() => undefined);
     await vi.advanceTimersByTimeAsync(100);
     expect(transport).toHaveBeenCalledTimes(1);
+    // The download's deadline, and the timer of the wait before the retry — 500 ms, the backoff's least (BACKLOG P2-365)
+    expect(vi.getTimerCount()).toBe(2);
 
     source.cancel();
 
     await expect(result).rejects.toMatchObject({ kind: 'cancelled' });
+    // The wait's timer is cleared with the download, not left to run out on its own (BACKLOG P2-365)
+    expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60 * 1000);
     expect(transport).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   // BACKLOG P2-320: the request on its way is aborted at the stop, not left to its own deadline — up to 600 s later —, and that
@@ -3048,10 +3066,9 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
   });
 
   it('a cap that falls during the wait a 429 asks for ends the download then, not when the wait is over', async () => {
-    const tooMany = Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: { 'retry-after': '30' } } });
     // The first page comes after 100 s, the second is refused with a Retry-After of 30 s: its retry would be at 130 s
     const listing = slowListing(250, 100_000);
-    const transport = vi.fn<Transport>(listing).mockImplementationOnce(listing).mockRejectedValueOnce(tooMany);
+    const transport = vi.fn<Transport>(listing).mockImplementationOnce(listing).mockRejectedValueOnce(tooManyRequests('30'));
     const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 }).fetchProblemList();
     result.catch(() => undefined);
 
@@ -3059,8 +3076,43 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
 
     // At 2 minutes, 10 s before the wait is over; and no retry after it
     await expect(result).rejects.toMatchObject({ kind: 'timeout', message: TIMED_OUT });
+    // The wait's timer is cleared with the download, not left to run out on its own (BACKLOG P2-365)
+    expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60 * 1000);
     expect(transport).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // BACKLOG P2-365: the wait before a retry is given up with the download too. Its timer used to be left to run out on its own — up
+  // to the 30 s a 429's `Retry-After` asks for —, although nothing is sent when it fired
+  it('Cancel during the wait a 429 asks for clears the timer of that wait at once: none is left, and no retry is sent', async () => {
+    // The first page comes at once; the second is refused with a Retry-After of 30 s, and its retry would be asked for at 30 s
+    const listing = leetCodeListing(250);
+    const transport = vi.fn<Transport>(listing).mockImplementationOnce(listing).mockRejectedValueOnce(tooManyRequests('30'));
+    const { store, update } = recordingStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+    const source = cancellationSource();
+    const result = crawler.refreshProblemList(source.token);
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(transport).toHaveBeenCalledTimes(2);
+    // The download's deadline, and the timer of the 30 s wait — and nothing else
+    expect(vi.getTimerCount()).toBe(2);
+    // 100 ms short of the 30 s, the same two and no retry asked for: the download sits in the wait the 429 asked for — a request on
+    // its way would have met the 15 s of its own deadline, and a shorter wait have ended
+    await vi.advanceTimersByTimeAsync(29_800);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(2);
+
+    source.cancel();
+
+    await expect(result).rejects.toMatchObject({ kind: 'cancelled', message: CANCELLED });
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(update).not.toHaveBeenCalled();
+    expect(source.listeners()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a cancelled download does not poison the next call: it starts a download of its own, from the first page, and keeps it', async () => {

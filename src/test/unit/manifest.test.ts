@@ -122,6 +122,16 @@ describe('package.json', () => {
         expect(Math.min(...versions)).toBe(22);
     });
 
+    it('compiles the extension\'s own sources against the types of the floor\'s Node, installed under an alias (INFRA-148)', () => {
+        // The spec above follows the Node of the tooling. The extension itself runs on the Node of the oldest VS Code's extension
+        // host, v16.14.2 (1.74.0), and `tsconfig.node16.json` compiles `src/` outside `src/test` against the types of that Node
+        // (`npm run compile:node16`, in `npm run check`; src/test/unit/node16.test.ts holds it). They are `@types/node` at 16 under
+        // another name: in node_modules/@types every package is loaded whole by `tsconfig.json`, Node 22's types and these at once.
+        // A major of the alias would make that compile a second compile against Node 22; .github/dependabot.yml ignores its majors
+        // as long as this line stands. Move it with the floor (`engines.vscode`).
+        expect(manifest.devDependencies['node16-types']).toMatch(/^npm:@types\/node@\^16\./);
+    });
+
     it('declares onStartupFinished as its one activation event, and no onCommand: entry', () => {
         // Changed on purpose (BACKLOG P1-8b), under a human's decision of 2026-11-30: the extension activates once VS Code has
         // started, so that its status-bar item is there before any command ran. Up to then this spec pinned the list as
@@ -143,8 +153,10 @@ describe('package.json', () => {
         // `npm approve-scripts` writes an answer was not read (npm's reference is offline for the loop), and an answer elsewhere —
         // a project `.npmrc`, of which there is none — fails nothing here. [read] vsce 4.1.1 calls the one package's module in its
         // `package` command for `--signTool` alone, and the other package declares no install script at all.
-        // The same decision says both scripts stay off. In the one install that was looked at, that npm had run the postinstall all
-        // the same — whether it is to run is open, and a human's to settle (INFRA-37): not this spec's to say.
+        // INFRA-32's decision, as a human read it (2026-11-30, INFRA-37): "no `allowScripts` entry; the script runs" — for
+        // esbuild's postinstall too, which puts the platform binary in place (P2-150). In the one install that was looked at,
+        // npm had run `@vscode/vsce-sign`'s postinstall: by that decision. Whether a script is to run is a human's to say,
+        // not this spec's: it pins the entry and the mark alone.
         expect(read('package.json').includes('allowScripts'), 'package.json names allowScripts').toBe(false);
         expect(read('package-lock.json').includes('allowScripts'), 'package-lock.json names allowScripts').toBe(false);
     });

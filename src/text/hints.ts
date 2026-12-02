@@ -68,11 +68,17 @@ export function hintList(hints: readonly string[], shown: number): HintRow[] {
 }
 
 /**
- * The slug in the address of a problem's page on LeetCode: the text after `problems/` in the address, up to a slash, a `?`, a `#` or the end —
- * `https://leetcode.com/problems/two-sum/` gives `two-sum`, as the addresses the crawler writes are made (`problemUrl`, src/leetcodeCrawler.ts), and so
- * does the address without its last slash. The host is not looked at: the address is LeetCode's when the crawler wrote it, and the user's when it is the
- * `URL:` line of a docstring written by hand. Any other address, and no address, give `undefined`.
+ * The slug in the address of a problem's page on LeetCode: the text after the last `problems/` of the address's path — the part before a
+ * `?` or a `#` —, up to a slash, a `?`, a `#` or the end. `https://leetcode.com/problems/two-sum/` gives `two-sum`, as the addresses the
+ * crawler writes are made (`problemUrl`, src/leetcodeCrawler.ts), and so does the address without its last slash. A path may stand before
+ * `problems/`, an empty part too: the address of a problem's page in a contest, `https://leetcode.com/contest/<contest>/problems/<slug>/`,
+ * written by hand in a `URL:` line — no file the extension writes holds one —, gives the problem's slug (BACKLOG P2-83). Of the `problems/` of
+ * a path the last one with text after it is read: `https://leetcode.com/problems/two-sum/problems/` gives `two-sum`, and
+ * `https://leetcode.com/problems/`, with nothing after its only one, gives `undefined`. The host is not looked at: the address is LeetCode's
+ * when the crawler wrote it, and the user's when it is the `URL:` line of a docstring written by hand. Any other address, and no address,
+ * give `undefined`.
  */
 export function problemSlug(url: string | undefined): string | undefined {
-  return url?.match(/^https?:\/\/[^/?#]+\/problems\/([^/?#]+)/)?.[1];
+  // What stands before `problems/` is taken as long as it can be, so that of a path holding `problems/` more than once the last with text after it is read
+  return url?.match(/^https?:\/\/[^/?#]+(?:\/[^?#]*)?\/problems\/([^/?#]+)/)?.[1];
 }
