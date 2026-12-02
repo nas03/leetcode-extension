@@ -9319,6 +9319,7 @@ after the next push is read; the pull request that bumps `@types/node` 22 → 26
 `node16-types`, `npm:@types/node@^16.18.126` in package.json: whether it proposes updates inside the alias's target, and whether the rule
 `dependency-name: node16-types` — which ignores that alias's majors, as the gate pins them — matches it. Written without the reference: if the
 rule matches nothing, it skips nothing, and a pull request for a newer major of the alias is red on `manifest.test.ts` until a human closes it.
+**Done by a human (2026-12-02):** the pull request that bumps `@types/node` 22 → 26 (#4) is closed. What stays: GitHub's check of the config, read once `autonomy` reaches `main`; the user said no release is cut now, so that waits for the next push to `main`.
 
 ### [x] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
 **Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
