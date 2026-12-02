@@ -56,6 +56,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of
+  `leetcodeCrawler.network.test.ts`, for the specs of the retries and for those of the problem list's download, where each had a copy
+  of the same lines. No change to the extension's behaviour (BACKLOG P2-385).
 - CI finds out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
   `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
   the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step

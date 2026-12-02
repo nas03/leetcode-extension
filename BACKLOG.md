@@ -3966,10 +3966,30 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
+### [ ] P2-388 · `httpError` is one copy by spec file, in five, and `tooManyRequests` in two: one of each in `fixtures.ts`? `S`
+**Why:** The review of P2-385. [read 2026-12-02, `git grep`] `httpError` — `Object.assign(new Error(…), { response: { status, data } })` — is
+declared at the file's level of `daily.test.ts`, `examples.test.ts`, `hints.test.ts`, `leetcodeApi.test.ts` and `leetcodeCrawler.network.test.ts`;
+P2-385 made `tooManyRequests` one helper in the last, and `readme.test.ts` keeps a copy of its own, a `const`. `fixtures.ts` holds data alone
+(`graphqlResponse`, `noWait`) and no error. What P2-385's Why says of two describes goes for the files: a change to how a spec builds a 429, or
+an error of a status, is made in one and not the others.
+**Done when:** one `httpError` and one `tooManyRequests` are exported from `src/test/unit/fixtures.ts`, each of the six spec files imports them
+and its own copy is gone, their specs are green and so is `npm run check`; or the copies stand and this record says why.
+**Notes:** to route: `fixtures.ts` and five of the six files are the core lane's, `readme.test.ts` is lane infra's. Free to take.
+
+### [x] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
 **Why:** Found in the second read of P2-365, which gave the P2-98 describe a helper of that name for a 429 with a `Retry-After` header, beside the
 one the retry spec has had since P1-7: the same four lines twice, and a change to how the spec builds a 429 is made in one and not the other.
 **Done when:** one helper at the file's level, beside `httpError`, called by both describes; their specs stay green, and so does `npm run check`.
+**Done:** this commit — the retry spec's helper is at the file's level of `src/test/unit/leetcodeCrawler.network.test.ts`, under `httpError`, and the
+P2-98 describe's copy is gone: both describes call the one. Its body is the retry spec's, as it stood — `retryAfter` may be left out, and then there
+is no header —; the P2-98 describe's two calls pass `'30'`, as they did to its own. [executed 2026-12-02, the file alone under vitest] Two mutants of
+the one helper, each restored: the status made 503 — 7 red, five of the retries describe and the two of the P2-98 describe that wait on a 429 —; the
+header left out whoever asks for it — 5 red, three of the retries describe and the same two. `npm run check` exit 0 (2785 tests), `npm run test:ext`
+exit 0 (315 passing, 3 pending, VS Code 1.149.0); the floor run, the probe and CI not run: no file of the extension's own is touched. Not taken: a
+third copy of the lines is `readme.test.ts`'s (`const tooManyRequests`), a file that has no `httpError`; `httpError` itself is one copy by spec
+file, in five — one helper by file is the specs' way; one of each for every spec file is P2-388's to decide. Review (loop-reviewer): APPROVE, no
+must-fix; two should-fix, both taken — this record said `readme.test.ts` held an `httpError`, and miscounted its own lines. Size: 42 raw lines
+(the spec 6 + 11, `CHANGELOG.md` 3 + 0, `BACKLOG.md` 21 + 1): `S`.
 
 ### [ ] P2-384 · What axios rejects with at a cancel is built in two modules: `giveUp` of `sendWithTimeout` and the crawler's `cancelledError` `S`
 **Why:** Found in the review of P2-365. `Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })` is written twice: in `giveUp`
