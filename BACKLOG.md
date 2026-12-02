@@ -3782,18 +3782,48 @@ the block it would replace is not the block the first attempt read, line for lin
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. The second attempt replaces the description, which is what the command was run to do; a keystroke typed into the old description is part of what is being replaced. Closed with no code.
 
-### [ ] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
+### [x] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
 **Why:** From the review of P2-297. Since P2-297 `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration
 statement by the end of its block. In `for (await using x of xs)` (or a `for (await using …;;)`) the declaration list is the loop's
 initializer, not a `VariableStatement`, so it is not collected; its resource is disposed — awaited — at the end of each iteration, so a loop
-around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`). Read, not run.
-Implausible in this seam, the class of P2-205 and P2-297.
+around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`).
+[executed 2026-12-02, Node v24.18.0; a throwaway in `src/test/unit/fetchAndInsert.source.test.ts`, since removed] Sources with a step that
+queues a microtask, transpiled by TypeScript 5.9.3's `transpileModule` to ES2022 and run. `for (await using held of [r]) { step } edit`: step,
+disposal start, the step's microtask, disposal end, edit — with `Symbol.dispose` alone, and with `null`, a turn. The loop around the two, the
+step in its iterable and the edit in its body, the two in one body: step, edit, disposal. `for (await using held = r; ;) { step; break } edit`:
+step, disposal start, the step's microtask, disposal end, edit — once, where the loop ends, over two iterations and through `continue` too.
+`for (using …)`: no wait, in either head. An iterable with both iterators: `Symbol.iterator` alone is asked. The checker
+(`ts.getPreEmitDiagnostics` over a program of one file kept in memory) accepts a plain `for` with `await using` in its head and `for await
+(await using … of …)`, and refuses `for (using held in {})` (TS1493), the control. Implausible in this seam, the class of P2-205 and P2-297.
 **Done when:** the reading counts such a loop as it counts a `for await` around the step (the edit after the loop; the loop put between), and
 not when it is the loop around the two; rows of the table say so, and a mutant that leaves it out turns the first red. First run TypeScript
 5.9.3's emit of it once, as P2-297's Why did, to confirm where it waits.
 **Notes:** free.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) collects a loop whose head declares an `await using`
+resource, the declaration list being the loop's initializer (`declaresAwaitUsingInHead`; the flags test of P2-297 is `isAwaitUsingList`, asked
+of a statement's list and of a loop's). `for (await using … of …)`, counted as a `for await` is: put between; around the step, the edit after
+the loop; the step in its iterable. `for (await using …;;)`, counted when the loop's end lies between the two calls. Neither as the loop
+around the two; `for await (await using … of …)` once, as the `for await` it also is. Eleven rows: around the step (counted); put between
+(counted); the iterable calling the step, the edit after the loop (counted); around the two (nothing); the iterable calling the step and the
+body the edit (counted — what may wait: a later iteration's edit waits for the first's disposal, read from the disposal at each iteration's
+end in the Why and not run for that shape, and the first iteration's does not wait, run); the iterable calling the edit (nothing); `for
+await (await using … of …)` (counted, once); a plain `for (using … of …)` around the step (nothing); a plain `for` with `await using` in
+its head around the step (counted), around the two (nothing) and before the step (nothing). [executed 2026-12-02] Mutants, each the spec
+file alone: the loops left out of the reading — five red, the first
+row among them; both waits of one statement collected — six red, the `for await (await using …)` row among them; `loopAroundStep` without "the
+edit after the loop" — the two rows of a loop around the two red; the flags tested as `(flags & Using) !== 0` — the two plain-`using` rows red;
+the plain `for`'s end not held before the edit — one red; not held after the step — one red; the edit no longer kept out of what is waited for —
+34 red, the row of the iterable calling the edit among them. Gate: `npm run check` exit 0 (2580 tests in 46 files; 2569 before);
+`npm run test:ext` exit 0 (304 passing, 4 pending before the review, 306 passing, 2 pending after it, VS Code 1.148.0; no suite file
+changed); the floor and the probe not run. Review (loop-reviewer):
+CHANGES_REQUIRED; taken: the follow-up's id — P2-370 was taken by lane text (`843abbb`) as this was built —; a carve-out that did not count the
+step in the iterable of a `for (await using … of …)`, which left a later iteration's wait uncounted where the mirror shape, the step before the
+loop, was counted — that row is counted now, as a `for await`'s is —; a row name that said "the first iteration ends" where none may; and this
+Why's "Read, not run". Not covered, filed as P2-371: a loop around the two whose body calls the step in one iteration and the edit in a later
+one. From the review, filed as P2-372: a source that does not parse is read as the parser left it. Size: 126 added + 23 removed in the spec; `S`
+was the estimate (2026-12-02).
 
-### [ ] P2-321 · The spec of the suite's copies follows no call, and exempts a whole variable `S`
+### [x] P2-321a · The spec of the suite's copies follows no call, and exempts a whole variable `S`
 **Why:** Found in the review of P2-152. `src/test/unit/suiteImports.test.ts` counts an exported function as an accessor of activation state
 only when its own text names a module's top-level `let`: one that reaches it through another function (`registerFetchProblem` in
 `src/pickProblem.ts` reads `favouritesStore()`, the registration of `src/newFile.ts` too) is not counted, so a suite import of it passes.
@@ -3801,6 +3831,46 @@ And `NOT_ACTIVATION_STATE` exempts `keptFolder` whole: a getter of it added late
 exempt unnoticed. A top-level `const` holding a mutable object, a `var` and a destructured `let` are not counted either.
 **Done when:** the reading follows calls within a module and across `src/` modules to the accessors it finds, the exemption names the
 functions it covers rather than the variable, and a row of the spec's own text shows each; or a human decides the gaps are fine.
+**Done:** this commit — `src/test/unit/suiteImports.test.ts` reads every module together: `accessorsOf(sources, exempt)` (`readModule`: a
+module's `let`s, its declarations, what each candidate names, its import bindings, its exports) passes over the candidates until no set gains,
+so a function reaches a `let` by naming it, by naming a function of its module that does, or through a binding of a module whose export does —
+a named import under either name, a default import, `import * as`, `import x = require`, a named `export … from` in one statement or two —,
+a cycle included; a name is read wherever it stands, save as the name of a property access (`other.read` names no `read`), a class member
+named as a function being read as that function. On the tree: `registerFetchProblem` (`src/pickProblem.ts`) and
+`registerNewProblemFile` (`src/newFile.ts`, through the module) are accessors now; `runExamples` and `debugExamplesCommand` reach their module's
+`let` through a call, and `registerDebugExamples` through a name handed on (`{ dispose: removeDebugFolderNow }`). `NOT_ACTIVATION_STATE`
+names six functions as they are declared, each with why — four of `src/debugExamples.ts`, two of `src/runExamples.ts` — and two specs hold
+the table: each name is declared in its module, and would be counted but for it; what reaches the `let` through a named function is counted
+unless named too. No file of the suite is flagged: none imports an accessor, as before. [executed] Eleven mutants, each red: no following in
+a module (12), no following of a named import (6), the exemption ignored (7), a property's name read as a reference (2), a table name that
+reaches nothing (1), a table name no module declares (2), a re-export from a module not followed (2), a namespace import not followed (1), a
+default import not bound (1), a re-export in two statements not followed (1), a re-export from a module keyed as a binding of the text (3); the
+exemption's was 6 until its row over a module was given its module — the import had resolved to nothing, so the row passed for either reading.
+`npm run check` exit 0 (2611 tests), `npm run test:ext` exit 0 (308 passing, VS Code 1.148.0) (2026-12-02); the floor, the probe
+and CI not run. No CHANGELOG entry: nothing a user sees. Size: 347 added + 71 removed in the spec, 41 added + 1 removed in `BACKLOG.md`, 5 + 2
+in `CLAUDE.md` — 467 raw lines, past the loop's about 400, for the old reading is replaced whole; what was built past the Done when was taken
+out again and is P2-321b. Not measured: that no call of the suite reaches `outputChannel()` — read from the code of `runExamples` and of the
+suite, as the table's why says. Review (loop-reviewer): CHANGES_REQUIRED; taken: the table's comment promised a check the spec did not have —
+that the suite still imports each name, now P2-321b's; a re-export in two statements and a default import, each followed now with a row;
+the key of an `export { a as b } from`, which overwrote a binding of the module's text; six rows called seven, and `removeDebugFolderNow`
+called a call; a local named as the spec's `modules()`; the tree parsed six times for the table's specs; and a pin asked for: a class member
+named as a function that reads the `let` counts for its class. Not taken, filed in P2-321b: `export *` across modules and an exported `let`.
+
+### [ ] P2-321b · The reading of the suite's copies: what it still misses, and a table row that outlives its use `M`
+**Why:** P2-321's Why named state the reading does not count — a top-level `const` holding a mutable object, a `var` and a destructured `let`
+— and P2-321a, its first slice, took two of them out again, built and green, to keep its commit near the loop's size. Nor does anything hold
+a row of `NOT_ACTIVATION_STATE` to the suite: a name whose function no file of the suite imports any more stays green, and so would a row
+added to let a later import pass. The review of P2-321a found three more: `export * from './m'` and `export * as ns from './m'` are not
+followed across modules (a barrel under `src/` would hide every accessor it relays), and an exported top-level `let` that a file of the suite
+imports by name is not flagged, there since P2-152.
+**Done when:** a `var` and a destructured `let` at the top level of a module are counted as a `let` is, with a row each (a `var`'s declaration
+list carries none of `Const`, `Using` and `AwaitUsing`: `ts.NodeFlags.Var` is not in the public API, TS2339); a name in `NOT_ACTIVATION_STATE`
+that no file of the suite imports under a name it is exported as fails the spec — `wrongCopies` split into what a suite file takes of a
+module and the filter over that list; `export * from './m'` and `export * as ns from './m'` are followed across modules, with a row each; an
+exported top-level `let` that a file of the suite imports by name is flagged; and what is written through a top-level `const`'s property is
+counted, or a human decides it is fine. `npm run check` green.
+**Notes:** free to take, the lane's next by file order. Built on 2026-12-02 and taken out: `bindingNames(name)` over an object or array
+pattern with three rows, and `takings(file, text)` with the spec `names in NOT_ACTIVATION_STATE only functions the suite imports`.
 
 ### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human — needs human `S`
 **Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
@@ -3842,6 +3912,32 @@ Nothing is sent when it fires. Harmless but for the timer.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
+**Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with
+`ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)` and never reads its `parseDiagnostics`: a source TypeScript cannot parse — a brace
+too many, a keyword misplaced — still gives nodes, and what the walk collects of them is read as the seam's. Nothing shows it today: `npm run
+check`'s `tsc` fails on a `src/fetchAndInsert.ts` that does not parse before the spec runs, so such a source is the spec's rows' alone, and
+those parse. Not measured: what the parser makes of a broken source — whether the two calls are each found once and the reading answers
+`{ awaited: [] }`, or is "unreadable" for another reason.
+**Done when:** `readSeam` is not made of a source with a parse diagnostic, and says so, naming the first (its line and its message); a row of
+the table says so; `npm run check` is green.
+**Notes:** free to take. One reading: `source.parseDiagnostics.length > 0` once the file is made. Not asked: whether a row may hold a diagnostic
+that harms nothing — none does.
+
+### [ ] P2-371 · A loop around the two whose body calls the step in one iteration and the edit in a later one: the wait between the two is counted nowhere `S`
+**Why:** Found while P2-311 was built. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`) counts nothing of a `for await` —
+and since P2-311 of a `for (await using … of …)` — that is the loop around the two: in an iteration the edit is called in the step's turn. That
+holds while the two are called in one iteration. [executed 2026-12-02, Node v24.18.0, TypeScript 5.9.3's emit to ES2022, run; a throwaway in
+that spec, since removed] With the loop around the two and in its body, before the edit, `if (n++ === 0) { deps.beforeEdit(); continue; }`:
+step, disposal start, the step's microtask, disposal end, edit — the edit of the second iteration comes after the first's wait. `for await`
+waits there by its own account (it awaits each answer before the next body runs), read and not run. The other side of the `break` the reading
+counts in a loop around the step ("what may wait is counted"), under the same kind of `if`.
+**Done when:** a `continue` after the step and before the edit, in the body of a waiting loop around the two — `for await` or `for (await using
+… of …)`: the innermost loop around the `continue`, or the one a label names —, makes the reading count that loop; rows of the table say so (the
+`continue` between, counted; one after the edit, not), and a mutant that leaves it out turns the first red. First run the `for await` form
+once, as the `for (await using … of …)` one was above.
+**Notes:** free to take. Not asked: which branch runs — the condition of the `if` is not read, as it is not for `break`.
 
 ### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
 **Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
