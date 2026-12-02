@@ -6875,7 +6875,7 @@ the older search's timer, and nothing runs between the callback and that line. B
 search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
 answer and one for the failure.
 
-### [ ] P2-368 · Where VS Code lists the row under typed text that matches its own label — `list`, `problem`, `download` — is not measured `S`
+### [!] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
 **Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text
 that its own label matches is measured by nothing: P2-49b's suite spec typed `pasc`, which is in no line of the row, and found the row under
 the favourite. With `problem` typed, and a favourite whose line holds the word too, VS Code may sort the row first. The command sets the
@@ -6883,6 +6883,46 @@ rows in its order — the favourites, then the row — and reads none of it back
 **Done when:** a suite spec on VS Code's own list types each of the three words, with a favourite kept by the test whose line holds it, and
 holds the order VS Code gives; where that puts the row above the favourite, a human decides whether that stands — README's sentence then
 says so — or the label is worded so that no word a search is likely to type is in it.
+**Notes:** needs human. Measured and pinned before the decision [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, the same on both]:
+five specs at the end of `src/test/suite/pickProblem.test.ts`, on VS Code's own QuickPick, each typing a word in two steps while the search
+waits — the word without its last letter, then the word.
+(1) The order. VS Code lists the rows that match what is typed in an order of its own (P2-410), the row among them as its label matches. With
+`list` typed and `0021. Merge Two Sorted Lists` the one favourite kept, the row is listed above it. With five kept — Rotate List, Merge Two
+Sorted Lists, Two Sum, and two of the test's own, `9001. Problem Solver` and `9002. Download Manager`; no title of the five captured pages
+holds "problem" or "download" [read by `git grep -o`] —: `list` lists the row under `0061. Rotate List` and above Merge Two Sorted Lists,
+`download` above Download Manager, the one row matching, `problem` under Problem Solver, and `sum`, in no part of the label, under `0001. Two
+Sum`; the favourites whose line does not hold the word are hidden. So README's "The favourites listed before you typed stay above it" is
+false under `download`, and under `list` for some favourites.
+(2) The focus. When the row comes, it is on a favourite, not on the row: where VS Code lists the row first under the first step's text,
+`download`, the command's giving the focus back to the problem focused before is what keeps it there (P2-366). Typed on, VS Code puts it
+on the first row it lists, as at every value change (P2-340): on the row under `download`, and under `list` with Merge Two Sorted Lists the
+one favourite. [executed, the same day, 1.149.0, by throwaway specs since removed] Typed one letter at a time through the command, the
+favourite named the only one kept: with Download Manager, `d` to `download` — on the favourite at `d`, on the row from `do` on —; with Merge
+Two Sorted Lists, `l` to `list` — on the favourite through `lis`, on the row at `list` —, the same with Two Sum kept too; and in a list of
+VS Code's own with no command, Download Manager and the row, under `d` to `download`: on the row at every letter. Enter on the row closes
+the list and fetches nothing (P2-49), so a user who types `list` or `download` letter by letter, a favourite kept whose line matches worse
+than the label, would close the list at Enter. That is what the decision is about.
+(3) The other road, under a mutant since restored [executed, both versions]: with the label `Waiting for the first fetch of the day` and the
+table of the spec so, the row went under every favourite that matched — the five specs green on 1.149.0 and on 1.74.0 —, the focus after
+typing on the first favourite.
+(4) [executed 2026-12-03, 1.149.0, each on the spec as committed] Under mutants, red: the focus not given back at the row's coming (1: the
+`download` spec, the focus on the row; P2-366's spec red with it); a favourite the table names below the row left out (1: "the favourites VS
+Code lists below the row").
+(5) Seen once [1.149.0, a throwaway since removed], not read why: with the rows of the command's list set again from without before each
+letter, `9002. Download Manager` went from the list under `downlo`, `downloa` and `download`, which list it when nothing is set again.
+The loop's recommendation: the label — the Done when's second road —, a wording that holds no word a search is likely to type, the detail
+saying what is waited for; to decide with P2-369, which asks for the detail's wording. Or P2-410's `sortByLabel` set to false, which keeps
+the command's order under every label. Not README alone: by (2) the row as it is costs a user the list at Enter, and `list` is in the title
+of many a favourite. A label can only be less likely to match, never unable to: VS Code matches the letters typed, a space for a space
+(P2-306).
+Under "it stands" README's sentence and CHANGELOG `[Unreleased]`'s, which says the same of the row, say what VS Code lists, and this closes
+as now. Under the label, the row's constants in `src/test/unit/pickProblem.test.ts` and `src/test/suite/pickProblem.test.ts` follow, with
+the table of the spec — the word's rows with the row under the favourites —, README's two lines and CHANGELOG's, which name the label as
+it is, and the doc comment of `downloadingRow` (`src/pickProblem.ts`), which tells of VS Code's order under text the label holds. Under
+`sortByLabel`, P2-410's build turns the table with its own spec.
+**Blocked:** a human's decision — the loop recommends the label's rewording, or P2-410's `sortByLabel`; unblocked when a human decides.
+**Attempts:** 0
+About 159 raw lines over four files for an `S` — the spec's 92, BACKLOG's 54, `src/pickProblem.ts`'s comment 8, CLAUDE.md's 5 (2026-12-03).
 
 ### [ ] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
 **Why:** Found in the review of P2-49. The detail of the row (`downloadingRow`, `src/pickProblem.ts`) is `The first search of the day
@@ -6904,10 +6944,14 @@ stands (P2-368). `sortByLabel` is in no typings of 1.74.0 — P2-81's Notes say 
 **Done when:** measured on the floor; then a human's decision, written: `sortByLabel` set to false — through a cast, or the typings raised — so that
 the list shows the command's order, with README's two sentences held on VS Code's own list by a suite spec; or README says what VS Code lists.
 **Notes:** needs human. The loop's recommendation: set it to false — that the favourites come first is a promise the extension makes, and a sort
-of "0001. Two Sum" against "0015. 3Sum" by VS Code's score is no order a user looks for. Not measured: which order the floor lists in — read only
-as the control of P2-366's suite spec, that of three rows under `0` its first is not the longest line [executed 2026-12-03, macOS arm64, VS Code
-1.74.0] —, a spec that rests on VS Code's order and fails by name where another platform's differs: not run on CI's Linux or Windows yet; whether
-a `description` or a `detail` counts in the score.
+of "0001. Two Sum" against "0015. 3Sum" by VS Code's score is no order a user looks for. Not measured here: which order the floor lists in
+— read since, under the note of P2-368 below; before that only as the control of P2-366's suite spec, that of three rows under `0` its first
+is not the longest line [executed 2026-12-03, macOS arm64, VS Code 1.74.0] —; a spec that rests on VS Code's order and fails by name where
+another platform's differs: not run on CI's Linux or Windows yet; whether a `description` or a `detail` counts in the score.
+**Notes (P2-368, 2026-12-03):** the floor listed as 1.149.0 did in six readings taken on both [executed 2026-12-03, macOS arm64; VS Code 1.74.0
+and 1.149.0; by P2-368's five specs, and by a throwaway probe since removed — eight favourites kept, `0707. Design Linked List` set first of
+them, and `list` typed: VS Code listed 0061, 0143 (Reorder List), 0707, the row, 0021, 0141 (Linked List Cycle), the other three hidden, the
+order set gone —]. Not a rule read: six cases on one platform.
 
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.

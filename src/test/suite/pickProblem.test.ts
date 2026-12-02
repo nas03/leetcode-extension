@@ -212,6 +212,29 @@ async function listedLabels(pick: vscode.QuickPick<vscode.QuickPickItem>): Promi
 }
 
 /**
+ * The labels of the rows VS Code lists, from the focused row round to it, the focus left where it was. The caller sees that the focus is on
+ * VS Code's first listed row, on which it is put whenever rows are set and at every value change (CLAUDE.md, Gotchas): from any other row a
+ * walk reads the listed rows as a cycle, which of them is listed first being told by the focus alone (BACKLOG P2-368). `listedLabels` reads
+ * as many labels as there are rows — it walks to `items[0]` first —, so it needs every row listed; the rows VS Code hides are left out here.
+ * Two rows at least must be listed: with one, the move finds no other row and fails its own wait. Fails the test when the walk does not come
+ * round in as many moves as there are rows.
+ */
+async function listedRound(pick: vscode.QuickPick<vscode.QuickPickItem>): Promise<string[]> {
+    const first = focusedLabel(pick);
+    assert.ok(first !== undefined, 'a row has the focus');
+    const labels = [first];
+    for (let moves = 0; moves < pick.items.length; moves++) {
+        const next = await moveFocus(pick, 'the focus moves on');
+        assert.ok(next !== undefined, 'a row has the focus');
+        if (next === first) {
+            return labels;
+        }
+        labels.push(next);
+    }
+    return assert.fail(`the walk does not come round to ${first}: ${labels.join(' | ')}`);
+}
+
+/**
  * Runs the command on a real QuickPick, with the search of the real one over `problems`, types `text` and resolves once the search
  * is answered: the list has stopped waiting with its rows, and VS Code's filter has had its time over them.
  */
@@ -1549,6 +1572,75 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         pick.hide();
         await run;
     });
+
+    // BACKLOG P2-368. Where the row that says a search waits for the problem list stands under typed text that its own label holds, and which
+    // row has the focus there. The row is marked `alwaysShow`, and VS Code lists the rows that match what is typed in an order of its own
+    // (BACKLOG P2-410): the row among them, as its label matches. [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0] With `list`
+    // typed, VS Code lists the row under `0061. Rotate List` and above `0021. Merge Two Sorted Lists`; with `download` typed, above `9002.
+    // Download Manager`, the one row matching; with `problem` typed, under `9001. Problem Solver`; under `sum`, which the label does not hold,
+    // under `0001. Two Sum`. So README's "The favourites listed before you typed stay above it — those that match what you typed" holds of
+    // some favourites and not of others: the table's first row is the item's own case, one favourite kept and the row listed above it. Each
+    // row of the table is one run of the command — the favourites kept, the word typed, and the favourites VS Code lists above the row and
+    // below it; the favourites whose line does not hold the word it hides. The word is typed in two steps, the row being on the list from
+    // the first: when it comes, the focus is on a favourite, not on the row — where VS Code lists the row first under the first step's text,
+    // `download`, the command's giving the focus back to the problem focused before is what keeps it there (BACKLOG P2-366) —; typed on,
+    // the focus is on the first row VS Code lists, as at every value change (BACKLOG P2-340): the row, where that is first, and Enter on
+    // the row closes the list. The order is read by a walk from the focus after the second step, on VS Code's first listed row; from the
+    // focus after the first it would be read turned round — a walk reads the rows as a cycle —, the row being listed above the favourite
+    // focused. No title of the five captured pages holds "problem" or "download" [read 2026-12-03, `git grep -o` over
+    // `src/test/unit/responses/`], so those two favourites are the test's own
+    const line = (problem: ListedProblem): string => `${problem.questionId.padStart(4, '0')}. ${problem.title}`;
+    const ofThePage = (slug: string): ListedProblem => {
+        const problem = capturedProblems.find((entry) => entry.titleSlug === slug);
+        assert.ok(problem, `the captured page holds the problem ${slug}`);
+        return problem;
+    };
+    const rotateList = ofThePage('rotate-list');
+    const mergeTwoSortedLists = ofThePage('merge-two-sorted-lists');
+    const problemSolver: ListedProblem = { questionId: '9001', title: 'Problem Solver', titleSlug: 'problem-solver', difficulty: 'Easy', paidOnly: false };
+    const downloadManager: ListedProblem = { questionId: '9002', title: 'Download Manager', titleSlug: 'download-manager', difficulty: 'Easy', paidOnly: false };
+    const five = [rotateList, mergeTwoSortedLists, twoSum, problemSolver, downloadManager];
+    const places: { word: string; keptProblems: ListedProblem[]; inLabel: boolean; above: string[]; below: string[] }[] = [
+        { word: 'list', keptProblems: [mergeTwoSortedLists], inLabel: true, above: [], below: [line(mergeTwoSortedLists)] },
+        { word: 'list', keptProblems: five, inLabel: true, above: [line(rotateList)], below: [line(mergeTwoSortedLists)] },
+        { word: 'problem', keptProblems: five, inLabel: true, above: [line(problemSolver)], below: [] },
+        { word: 'download', keptProblems: five, inLabel: true, above: [], below: [line(downloadManager)] },
+        { word: 'sum', keptProblems: five, inLabel: false, above: [line(twoSum)], below: [] },
+    ];
+    for (const { word, keptProblems, inLabel, above, below } of places) {
+        test(`under "${word}" typed while the search waits, with ${keptProblems.length === 1 ? 'one favourite kept' : `${keptProblems.length} favourites kept`}: where VS Code lists the row that says so among the favourites, and which row has the focus`, async () => {
+            assert.strictEqual(downloadingRow.label.toLowerCase().includes(word), inLabel, inLabel ? 'the word is in the label of the row' : 'the control: its word is in no part of the label');
+            // A fixture is a claim too: each favourite the table names is kept, and its line holds the word
+            for (const label of [...above, ...below]) {
+                assert.ok(keptProblems.some((problem) => line(problem) === label && problem.title.toLowerCase().includes(word)), `kept, its line holding the word: ${label}`);
+            }
+            const pick = ownQuickPick();
+            const asked: Asked[] = [];
+            const run = pickAndFetchProblem(crawlerKeepingNoList(asked), { ...onList(pick, []), favourites: storeOf(keptProblems.map(kept)) });
+            // The first step: the word without its last letter. The search is asked, and the row comes
+            pick.value = word.slice(0, -1);
+            await until(() => asked.length === 1, 'the search is asked');
+            assert.deepStrictEqual(pick.items.at(-1), downloadingRow, 'the row came, the last of the rows as the command sets them');
+            // VS Code filters on its own time, and `activeItems` is read after it could
+            await pause(250);
+            // A favourite has the focus, the row where VS Code lists it: under `download` VS Code lists the row first, and the command's giving
+            // the focus back to the problem focused before (BACKLOG P2-366) is what keeps the favourite focused
+            assert.ok(keptProblems.some((problem) => line(problem) === focusedLabel(pick)), `the row came: the focus is on a favourite: ${focusedLabel(pick)}`);
+            // Typed on to the word
+            pick.value = word;
+            await pause(250);
+            assert.strictEqual(focusedLabel(pick), [...above, downloadingRow.label][0], 'typed on: the focus is on the first row VS Code lists');
+            const listed = await listedRound(pick);
+            const place = listed.indexOf(downloadingRow.label);
+            assert.notStrictEqual(place, -1, `the row is listed: ${listed.join(' | ')}`);
+            assert.deepStrictEqual(listed.slice(0, place), above, 'the favourites VS Code lists above the row');
+            assert.deepStrictEqual(listed.slice(place + 1), below, 'the favourites VS Code lists below the row');
+            assert.strictEqual(asked.length, 2, 'the two searches were asked, the later one still waiting');
+
+            pick.hide();
+            await run;
+        });
+    }
 });
 
 // BACKLOG P1-1d. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader

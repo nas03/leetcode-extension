@@ -119,9 +119,11 @@ function failureRow(cause: string): vscode.QuickPickItem {
 /**
  * The row that says a search waits for LeetCode's problem list (BACKLOG P2-49): the crawler keeps none, so the search downloads
  * it — the first search of a day does — before it can answer. On the list from the moment such a search is asked until it answers,
- * under the rows the list shows: the favourites listed before anything was typed stay above it and stay pickable, for they are no
- * answer of the search; a row of a failed search gives way to it, as the rows are made again from the problems alone. Like that
- * row it stays listed whatever is typed (`alwaysShow`) and is no `ProblemRow`: Enter on it closes the list and fetches nothing.
+ * under the rows the list shows: the favourites listed before anything was typed stay above it — as the command sets the rows; under typed
+ * text that this row's label holds VS Code lists the rows that match in an order of its own, this row among them (BACKLOG P2-368) — and
+ * stay pickable, for they are no answer of the search; a row of a failed search gives way to it, as the rows are made again from the
+ * problems alone. Like that row it stays listed whatever is typed (`alwaysShow`) and is no `ProblemRow`: Enter on it closes the list and
+ * fetches nothing.
  */
 function downloadingRow(): vscode.QuickPickItem {
   return {

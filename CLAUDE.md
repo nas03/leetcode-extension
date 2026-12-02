@@ -44,7 +44,10 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         (`keepsProblemList()`): the first search of a day downloads it —, one row under the rows shown,
                         `Downloading LeetCode's problem list`, says so from the moment the search is asked until it answers: the
                         favourites stay above it — those VS Code's filter still lists — and pickable, a failed search's row gives way to
-                        it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49);
+                        it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49) — as the
+                        command sets them; under typed text that the row's label holds VS Code lists the row among the favourites that match by
+                        its own match, above some, and a later keystroke puts the focus on it where it is listed first (BACKLOG P2-368, pinned,
+                        a human's decision pending; P2-410);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
                         which asks for the problem in that language (P1-1d)
