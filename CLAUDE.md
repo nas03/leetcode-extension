@@ -100,7 +100,8 @@ src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(
                         the editor, the browser, the clipboard and the messages injectable (P1-10d)
 src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does — the problem from the active editor's comments
                         (`problemSlug` of `problemUrl`, a Python docstring or another language's comments, as the link commands read
-                        it since P2-67: Show Hints since P2-290; else of `lastFetchedProblem()`), its hints (`fetchHints`) under a progress
+                        it since P2-67: Show Hints since P2-290; else of `lastFetchedProblem()`; a `URL:` line whose address names no problem is
+                        reported and the remembered one not asked for — a human's decision, as P2-110's (P2-381) —), its hints (`fetchHints`) under a progress
                         indicator, then a QuickPick that reveals one hint at a time — each with the list's text cleared, for under text standing
                         VS Code orders the rows (P2-81) —, Enter on the last, Escape and the focus leaving
                         closing it; resolves with how many were revealed, and rejects when the progress indicator does; the editor, the
@@ -139,7 +140,9 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         a search answers at once while it is true, and while it is false — nothing kept, a download on its way or not —,
                         the search downloads the list first, and the list says it waits (P2-49): false while a refresh is on its way when
                         nothing is kept and true when a list is; false again once the list is a day old, from memory or from the store;
-                        `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e);
+                        `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e) — as
+                        captured 2026-11-30, a hint is HTML and is handed over as text (`htmlToText`, its examples kept); `[]` is no hints
+                        and `null` a Premium-only problem's, reported `paid-only` (P2-73);
                         `fetchExamples(slug)` asks for a problem's `content`, `exampleTestcases` and `metaData`, in a request of their own that keeps
                         nothing (P1-11b: nothing calls it until P1-11e)
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
@@ -303,7 +306,8 @@ or between a block comment's opener and closer; P2-67), else that of the problem
 nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`, the second writes it to `vscode.env.clipboard` and says so.
 `LeetCode: Show Hints` (`src/showHints.ts`): `showHintsCommand(crawler)` → `showHints` → the slug of the problem at hand, found from the
 active editor's comments as a link's URL is (`problemSlug` of `problemUrl`: a Python docstring or another language's comments; since P2-290, as the link commands do since P2-67) → `crawler.fetchHints(slug)` under a progress notification — with no problem, on a failed
-request and for a problem without hints, a message and no list — → a QuickPick that reveals one hint at a time (`hintList`, the newest on
+request and for a problem without hints, a message and no list — and for a `URL:` line whose address names no problem, a message naming the
+address and nothing asked, the remembered problem not used (P2-381) — → a QuickPick that reveals one hint at a time (`hintList`, the newest on
 top): Enter reveals the next; Enter on the last, Escape and the focus leaving hide it; the command resolves with how many were revealed.
 Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P1-13).
 `LeetCode: Run Examples` (`src/runExamples.ts`): `runExamplesCommand(crawler)` → `runExamples` → the active editor's saved Python file → the

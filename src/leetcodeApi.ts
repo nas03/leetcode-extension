@@ -173,13 +173,14 @@ export interface DailyChallengeData {
 
 /**
  * `data` of the `questionHints` query, which asks a question for its `hints` alone (the crawler's `fetchHints`, BACKLOG P1-10e).
- * No capture of an answer is under `src/test/` (P2-73): `hints` is written as a list of strings, and whether LeetCode sends
- * null for a problem it lists no hints for is not known. `question` is null when LeetCode has no such problem, as with the
- * problem query.
+ * As captured (`src/test/unit/responses/live-hints-*.json`, 2026-11-30): `hints` is a list of strings that are HTML — Two Sum's
+ * second hint holds `<code>` tags —, an empty list for a problem LeetCode lists no hints for (`add-two-numbers`,
+ * `combine-two-tables`), and null for a Premium-only problem (`meeting-rooms`), which the crawler reports as `paid-only` (P2-73).
+ * `question` is null when LeetCode has no such problem, as with the problem query.
  */
 export interface HintsData {
 	question: {
-		hints: string[];
+		hints: string[] | null;
 	} | null;
 }
 

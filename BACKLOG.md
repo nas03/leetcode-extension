@@ -10196,7 +10196,38 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `S`
+### [ ] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
+**Why:** Found by the review of P2-73. `fetchHints` (`src/leetcodeCrawler.ts`) reports `hints` null as `paid-only`, "is a LeetCode Premium
+problem". The captures (`src/test/unit/responses/live-hints-*.json`, 2026-11-30) show null for one Premium-only problem (`meeting-rooms`)
+and `[]` for two free problems without hints: a free problem LeetCode answers with null would be called Premium. So would
+`fetchProblem`'s `content: null` and `fetchExamples`' be, by the same reading. Not captured either: a hint holding more than sentences
+and `<code>` tags — an image, which `htmlToText` writes as `[image: …]` and `hintRows` cuts across rows; a list; a `<pre>`.
+**Done when:** a human captures the hints query for more problems — a recent one, a contest one, a SQL one, a Premium one known to have
+no hints, and any whose hints hold an image or a list — under `src/test/unit/responses/`, byte for byte (needs human: the network).
+This item says what they show. Null for a free problem: `fetchHints` reports it by what the captures show it means, its spec changed
+on purpose. A hint with an image or a list: a spec on its capture, and a rule of `hintRows` for a placeholder too long for a row where
+a human says one is wanted.
+**Notes:** needs human — the captures, and the decision on a row too narrow for a placeholder.
+
+### [ ] P2-394 · Two Sum's hints as text are written out twice: in the unit spec of `fetchHints` and in the suite's of Show Hints `S`
+**Why:** Found by the review of P2-73; not urgent. `twoSumHintsAsText` (`src/test/unit/hints.test.ts`,
+`src/test/suite/showHints.test.ts`) is one list of three strings in two files. Both copies must match what `fetchHints` resolves
+with, so a drift between them turns one spec red and passes nothing silently.
+**Done when:** one copy, in a module that is no spec file, where both read it — `src/test/unit/fixtures.ts`, as the suite reads
+`twoSumQuestion` from —, or this item says why two stand. A fixture's move needs no spec of its own.
+**Notes:** `src/test/unit/fixtures.ts` is the core lane's file: route there, or decide here.
+### [ ] P2-389 · A `URL:` line that holds no address reads as no line: Show Hints still asks for the problem fetched last `S`
+**Why:** Found by P2-381. `headerUrl` (`src/text/python.ts`) gives `undefined` where the header has no `URL:` line and where its first one
+holds anything but an address (`URL: see the contest page`, `URL: https://leetcode.com/two sum/`), and `problemUrl` hands that on; so
+`showHints` cannot tell the two apart, and such a line — written by hand, as an explore card's address is — sends the command to the
+problem fetched last: the hints of another problem, under a list titled with its slug, as an explore card's address did before P2-381.
+**Done when:** a reader in `src/text/python.ts` tells a `URL:` line that holds no address from no `URL:` line — or a human says the two are
+one case, and README says so —; Show Hints reports the first as P2-381 reports an address naming no problem, with a suite spec in
+`src/test/suite/showHints.test.ts`, README and CHANGELOG; the two link commands change nothing.
+**Notes:** `src/text/python.ts` is the text lane's file, and P2-381 stayed in `src/showHints.ts`: route there, or decide here. Not
+measured: how often such a line is written.
+
+### [x] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `M`
 **Why:** Found by P2-83. `problemSlug` reads the slug after the last `problems/` of an address's path since it, so a contest page's address names
 its problem. An address with no `problems/` — an explore card's, `https://leetcode.com/explore/interview/card/…/546/`, pasted into a `URL:` line
 by hand —, or one whose `problems/` is followed by nothing, gives no slug, and `showHints` (`hintsSlug`, `src/showHints.ts`) asks for the problem
@@ -10210,6 +10241,34 @@ suite spec in `src/test/suite/showHints.test.ts`, and the behaviour follows the 
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the second: such a line is reported — a message that its `URL:` line names no LeetCode problem, the remembered problem not asked for —, as P2-110 decided for Run Examples; a suite spec in `src/test/suite/showHints.test.ts`, README and CHANGELOG `[Unreleased]` with it. The fallback stays where the file has no `URL:` line at all. Ready.
 **Attempts:** 0.
 **Notes:** the two link commands are as they should be: they use the address as it is. Not measured: how often an address of another shape is pasted.
+**Done:** this commit — the decision's second way (2026-12-02). `showHints` (`src/showHints.ts`) reads the file's address (`lineAddress`:
+`problemUrl`) and its slug (`hintsSlug`) apart: a line that names a problem gives its slug; a file that gives no address at all gives the
+problem the crawler remembers, as before; a file that gives an address naming no problem shows `noProblemInLineMessage(address)` — `No
+LeetCode problem is named by the URL line of the active file: <address>. Show Hints asks LeetCode for the hints of the problem that
+line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the
+line.` —, asks LeetCode for nothing, opens no list and resolves with 0. A `URL:` line that holds no address at all is as no line
+(`headerUrl` gives none): P2-389. Specs: a unit one of its own (`src/test/unit/readme.test.ts`: three addresses, each with another
+problem remembered and with nothing remembered; the README's sentence and row; the P1-10h spec's list names the third piece); in
+`src/test/suite/showHints.test.ts` four specs (an explore card's address in a docstring and in a Java block comment, and
+`https://leetcode.com/problems/` in a docstring — Pascal's Triangle's file with its line replaced, Two Sum remembered —; and with no
+problem remembered, the line's message all the same, a clause for a human to ratify), a control row in the table of the problem asked
+for (a docstring with no `URL:` line at all: the remembered one) and the helper `endedWithNoList`, whose failure says what was shown and
+asked; a case of `src/test/suite/defaultMessages.test.ts` through VS Code's own `showErrorMessage`. README ("Show Hints", a row of
+Troubleshooting), the CHANGELOG's first Fixed, CLAUDE.md (the row of `src/showHints.ts`, the data flow). Gate on the final tree: check
+2786 in 50; ext on VS Code 1.149.0 324 passing, none pending, then 1 passing, exit 0 (earlier runs read 320 passing, 3 pending, and 321,
+2: specs that skip themselves when the window lacks the desktop's focus are among those that can); `npx vsce ls` the six; the floor, the
+probe and CI not run.
+232 raw lines over 8 files (the heading's `S` is `M`). Mutants, each red and restored: the condition of the fallback inverted — 33 red in
+the suite, the three of P2-381 by `endedWithNoList` naming `Asked of LeetCode: two-sum. Lists made: 1`; the old message always — 4 red
+in the suite (the three, and the default's case) and 1 in unit; the old message where nothing is remembered — 1 red in the suite (the spec
+of that case) and 1 in unit; the new message always — 1 red in unit (the probe's spec of the message with no editor and nothing fetched:
+the control that the old message stays where no address is); the README's sentence changed — 1 red in unit; its row removed — 2 red in
+unit.
+**Review:** loop-reviewer, foreground: CHANGES REQUIRED — one must-fix (the follow-up was filed as P2-388, which `autonomy-core` took at
+`6429a96` while this session worked: renamed P2-389 here, free on all eight branches at the commit), three should-fix, all taken (the
+table's rows give `formatProblemContent` the language's slug, not VS Code's id, which fell back to a docstring; the case of nothing
+remembered pinned by a spec; README's sentence names the command, for the link commands report nothing); 5.4 min / 114k tokens / 48 tool
+uses; the fixes were not read again — the gate and the fourth mutant cover them.
 
 ### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
 **Why:** Found by the review of P2-195. The three files that read a capture ask `src/test/suite/captured.ts` since, and no other file of the suite
@@ -10926,15 +10985,21 @@ times, which a prefix as short as possible fails too, where a row of twice passe
 JSDoc's "the last `problems/`" made "the last one with text after it", with a row. Its follow-up taken too: the two examples' bullet links
 to "Show Hints" by an anchor, as the README links to its Settings.
 
-### [ ] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
+### [!] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
 **Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f
 was cut again, into the pure part, the function and the command. Three live texts were put right with it (the bullet of P1-10e under Unreleased in the CHANGELOG, the comment of
 `src/test/unit/hints.test.ts`, P2-73). The Done record of P1-10e says six times that the command is P1-10f, and that the README rows of its two messages are owed to it. Nothing
 checks that what a record says is owed still points at an open item.
 **Done when:** decided once for every record: either the records of Done items are history and stay as written, and the loop section of CLAUDE.md says so, or such a pointer is
 rewritten at the split — then the six of P1-10e name P1-10h. It touches the loop section of CLAUDE.md, so it is the integrator's.
+**Blocked (2026-12-02, lane features):** the first Ready item of the lane's list in file order, and the integrator's by its own words.
+Its Done when is one decision for every record — the records of Done items are history and stay as written, or such a pointer is
+rewritten at the split — and its first branch is written into the loop section of CLAUDE.md: a lane session decides neither.
+Read and not changed: the six are in P1-10e's Why, the fourth clause of its Done when, its Notes, its Review (twice) and its size line.
+Unblocked when a **Decision** line here says which of the two; then the six pointers of P1-10e's record to P1-10h are the loop's, or nothing is.
+**Attempts:** 0 (not built; no WIP branch).
 
-### [ ] P2-73 · No capture shows LeetCode's answer to the hints query `S`
+### [x] P2-73 · No capture shows LeetCode's answer to the hints query `M`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** every answer HTTP 200, byte for byte in `src/test/unit/responses/live-hints-*.json`. A problem with hints (`two-sum`): a list of 3 strings, and they hold HTML (`<code>x</code>`). Without hints (`add-two-numbers`, `combine-two-tables`): `"hints":[]`. Premium-only (`meeting-rooms`): `"hints":null` — today refused as `blocked` (an answer of an unexpected shape), so a Premium problem must be read as having no hints or reported as Premium; and the hints' HTML wants `htmlToText`. Left: specs on the captures, and those two fixes.
 **Why:** P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) asks `question(titleSlug: $titleSlug) { hints }`, and its 17 specs answer with a shape written to the backlog's words,
 `hints` a list of strings: no capture of an answer is under `src/test/`, and the loop reads neither LeetCode (CLAUDE.md, rule 9) nor `handoff/repro/api-probe/` (P2-14). Unknown:
@@ -10944,6 +11009,31 @@ unexpected shape today —; and what it sends for a Premium-only problem.
 into `src/test/unit/responses/`, a spec in `src/test/unit/hints.test.ts` uses it, and it is said here what the three show. If LeetCode sends null for no hints, `fetchHints` reads it
 as none, its specs changed on purpose. Either this item records the date of the answers, or the field is refused: then this item says so, and P1-10g is blocked on a field LeetCode
 does not serve.
+**Done:** this commit — the date of the answers is the Captured paragraph's, 2026-11-30, and the spec's header names it with the commit that
+brought the copies (`8853559`); the originals of `.claude/loop/live-capture/` are outside a lane's worktree, so the copies were not compared again.
+`fetchHints` (`src/leetcodeCrawler.ts`) hands each hint over as text (`htmlToText`) and reports `hints` null as `paid-only`,
+with `fetchExamples`' kind and wording: `"…" is a LeetCode Premium problem: its hints are only available to subscribers.` Decided, the Captured
+paragraph's second way, since LeetCode answers a problem without hints with `[]` (two captures) and the Premium-only problem with null (one,
+`meeting-rooms`): "no hints" said of a Premium problem would hide what is wrong, as P1-10e's record reasoned on no capture. Up to now that answer
+was `blocked` — an answer of an unexpected shape, which asks for an update of the extension —, and the list showed a hint's `<code>` tags as LeetCode
+wrote them. Decided too: the examples are kept in the conversion — a hint is no description, and one starting with "Example:" is cut out whole by
+the default (a spec holds it) —; the conversion is the crawler's, where the description's is (`fetchExamples` resolves with
+`description: htmlToText(…)`), so a list row shows what the crawler resolved with. Specs: unit (`src/test/unit/hints.test.ts`) — the four
+captures, each with its shape pinned; Two Sum's three hints as text, written out; six shapes no capture holds (an entity in code, bold and italic,
+a superscript and a subscript, two paragraphs, a list, tags alone); the "Example:" hint; `hints` null out of the table of unexpected shapes;
+suite (`src/test/suite/showHints.test.ts`) — the capture's answer, whole, through the real crawler into VS Code's own list: the rows those of
+the texts; a Premium-only problem among the messages shown. README ("Show Hints"; the hints' `Error: ` row), CHANGELOG's first Fixed, CLAUDE.md
+(the crawler's row), `HintsData` (`string[] | null`, its comment). [executed 2026-12-02, macOS arm64, VS Code 1.149.0] `npm run check` exit 0 (2797
+tests in 50 files; INFRA-153's spec was red once in the first of two runs, green in the second on the same tree, which touches none of its files
+— its lines were read through a filter, no further); `npm run test:ext` exit 0 — before the review's fixes 322 passing, 4 pending, and
+after them 326 passing and none pending (the four need the desktop's focus), the folder run 1 passing. Mutants, each restored: the hints
+handed over as sent → 7 red in unit, 1 in the suite; null not Premium → 1 and 1; the examples not kept → 1 in unit; README's row and its
+sentence → 1 each. Not run: the floor, the probe, CI.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its four should-fix three taken — the fixture of the `lastFetchedProblem` spec named
+as a Premium-only answer since P2-73, CLAUDE.md's "handed over as text", README's "with a message that says so" — and one not, by
+evidence: the suite's "no tag and no entity in a row" was read as catching tags alone, where its class `/[<&>]/` holds the ampersand.
+Its follow-ups, in the lane's inbox: P2-393 (the captures of more problems — needs human), P2-394 (Two Sum's texts written out in two
+spec files).
 
 ### [ ] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
 **Why:** Review of P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) reads `data.question` and its `hints` outside any `try`: a transport that resolves with a throwing getter makes it reject

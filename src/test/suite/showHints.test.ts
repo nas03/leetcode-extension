@@ -9,8 +9,10 @@ import type Mocha from 'mocha';
 import * as vscode from 'vscode';
 import { HintsCrawler, showHints, ShowHintsDeps, showHintsCommand } from '../../showHints';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
+import { hintList } from '../../text/hints';
 import { formatProblemContent, problemUrl } from '../../text/python';
 import { noWait, twoSumQuestion } from '../unit/fixtures';
+import { captured } from './captured';
 import { openUntitled } from './untitled';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -35,6 +37,25 @@ const thirdHint: Row[] = [
 /** Every hint revealed, the newest on top: in no order that a sort by label gives. */
 const everyRow: Row[] = [...thirdHint, ...secondHint, ...firstHint];
 const labelsOf = (rows: readonly Row[]): string[] => rows.map((row) => row.label);
+
+/**
+ * BACKLOG P2-73. Two Sum's hints as `fetchHints` hands them over: LeetCode's captured answer (`live-hints-two-sum.json`) as text. Its second
+ * hint holds three names in <code> tags, in single quotes here as a docstring shows them. The texts are the unit spec's
+ * (`src/test/unit/hints.test.ts`, "as LeetCode's capture gives them").
+ */
+const twoSumHintsAsText = [
+  "A really brute force way would be to search for all possible pairs of numbers but that would be too slow. Again, it's best to try out brute force solutions just for completeness. It is from these brute force solutions that you can come up with optimizations.",
+  "So, if we fix one of the numbers, say 'x', we have to scan the entire array to find the next number 'y' which is 'value - x' where value is the input parameter. Can we change our array somehow so that this search becomes faster?",
+  'The second train of thought is, without changing the array, can we use additional space somehow? Like maybe a hash map to speed up the search?',
+];
+
+/**
+ * The rows of the list for hints given as text, once `shown` of them are revealed: what `showHints` makes of `hintList`, the first row of a
+ * hint tagged with its number and every row always shown. For a spec that holds a hint's text (BACKLOG P2-73).
+ */
+function rowsOf(hints: readonly string[], shown: number): Row[] {
+  return hintList(hints, shown).map((row) => ({ label: row.label, ...(row.hint === undefined ? {} : { description: `Hint ${row.hint}` }), alwaysShow: true }));
+}
 
 /** "Pascal's Triangle" as a problem the crawler resolved with — no topics, no starter. Another problem than the crawler below remembers, so the two are told apart. */
 const pascalsTriangle: LeetCodeProblem = {
@@ -273,6 +294,20 @@ async function enterUntil(pick: vscode.QuickPick<Row>, count: number): Promise<v
 async function ended(state: Run, revealed: number): Promise<void> {
   await until(() => state.settled, 'the run ends');
   assert.deepStrictEqual([state.rejected, state.revealed], [false, revealed], state.rejected ? `the run rejected: ${textOf(state.cause)}` : undefined);
+}
+
+/**
+ * Waits for the run to end, and states that it resolved — not rejected — with no hint revealed: a run that reports instead of
+ * asking. Its failure says what was shown and asked of LeetCode when the run is still pending after 2 s — as one is that opened a
+ * list and waits for it to be hidden (BACKLOG P2-381).
+ */
+async function endedWithNoList(state: Run, shown: Shown, asked: Asked[], lists: readonly vscode.QuickPick<Row>[]): Promise<void> {
+  // The 2 s of `until`, in a loop of its own as `revealing` has it: the failure says what was shown and asked once the wait is over
+  for (let i = 0; i < 400 && !state.settled; i++) {
+    await pause(5);
+  }
+  assert.ok(state.settled, `the run ends with no list: not within 2 s. ${cameToNoList(shown, asked, lists, state)}`);
+  assert.deepStrictEqual([state.rejected, state.revealed], [false, 0], state.rejected ? `the run rejected: ${textOf(state.cause)}` : undefined);
 }
 
 /** The label of the focused row; undefined when no row has the focus. */
@@ -601,6 +636,8 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
   for (const [what, file, slug] of [
     ['as the extension wrote it', pascalsTriangleFile, 'pascals-triangle'],
     ['whose docstring is under imports, which gives no URL', `import os\n\n${pascalsTriangleFile}`, 'two-sum'],
+    // BACKLOG P2-381: the fallback stands where the file has no `URL:` line at all, where a line naming no problem is reported (the next specs)
+    ['whose docstring has no URL line', pascalsTriangleFile.replace(/^URL:.*\n/m, ''), 'two-sum'],
     ['no file open', undefined, 'two-sum'],
   ] as const) {
     test(`asks for the hints of "${slug}" with ${file === undefined ? what : `a file ${what}`}`, async () => {
@@ -660,6 +697,56 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     await ended(state, 1);
   });
 
+  // BACKLOG P2-381, a human's decision — as P2-110's for the examples commands. A `URL:` line whose address names no problem of LeetCode's
+  // — an explore card's page, pasted into the line by hand; `problems/` with nothing after it — gave no slug, and the command fell back
+  // on the problem the crawler remembers: the hints of another problem, under a list titled with its slug. Since P2-381 the line is
+  // reported and LeetCode is asked for nothing. Read from the comments of each syntax named here as a problem's address is (P2-290).
+  // Pascal's Triangle's file with another address in its line, Two Sum remembered. The file is written in the language's slug and opened
+  // as VS Code gives that language's files (`otherLanguages`): `formatProblemContent` finds no row for an id of VS Code's and writes
+  // a docstring in its fallback, so a file said to be of another language would hold one still (the review of P2-381)
+  const exploreCard = 'https://leetcode.com/explore/interview/card/top-interview-questions-easy/127/arrays/546/';
+  for (const [language, slug, address] of [
+    ['python', 'python3', exploreCard],
+    ['java', 'java', exploreCard],
+    ['python', 'python3', 'https://leetcode.com/problems/'],
+  ] as const) {
+    test(`with a URL line whose address names no problem — "${address}" in ${language} — it says so: LeetCode is asked for nothing, the problem the crawler remembers is not used, no list opens and no hint is revealed`, async () => {
+      const text = formatProblemContent({ ...pascalsTriangle, language: slug }).replace(pascalsTriangle.url, address);
+      assert.strictEqual(problemUrl(text), address, 'the premise: the file names the address in its URL line');
+      await showDocumentIn(language, text);
+      assert.strictEqual(vscode.window.activeTextEditor?.document.getText(), text, 'the premise: the file is the active one, as it was written');
+      const shown: Shown = { information: [], errors: [] };
+      const asked: Asked[] = [];
+      const { deps, lists } = onVSCode(shown, { on: false });
+      const crawler = await crawlerRememberingTwoSum(hints, asked, { on: false });
+
+      await endedWithNoList(track(showHints(crawler, deps)), shown, asked, lists);
+      assert.deepStrictEqual(shown, {
+        information: [],
+        errors: [`No LeetCode problem is named by the URL line of the active file: ${address}. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.`],
+      });
+      assert.deepStrictEqual(lists, []);
+      assert.deepStrictEqual(asked, []);
+    });
+  }
+
+  // BACKLOG P2-381, the review's. With no problem remembered the line is what is wrong all the same, and the message is the line's: the
+  // other would say that no open file starts with the comments of a problem with its URL line, which this file does
+  test('with a URL line whose address names no problem and no problem remembered, it says so by the same message: LeetCode is asked for nothing and no list opens', async () => {
+    await showDocument(pascalsTriangleFile.replace(pascalsTriangle.url, exploreCard));
+    const shown: Shown = { information: [], errors: [] };
+    const asked: Asked[] = [];
+    const { deps, lists } = onVSCode(shown, { on: false });
+
+    await endedWithNoList(track(showHints(crawlerOnNothing(asked), deps)), shown, asked, lists);
+    assert.deepStrictEqual(shown, {
+      information: [],
+      errors: [`No LeetCode problem is named by the URL line of the active file: ${exploreCard}. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.`],
+    });
+    assert.deepStrictEqual(lists, []);
+    assert.deepStrictEqual(asked, []);
+  });
+
   test('reads the editor it is given in place of the active one', async () => {
     // The active file names no problem and the crawler remembers Two Sum: Pascal's Triangle can come from the editor given alone
     await showDocument('x = 1\n');
@@ -685,9 +772,38 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     assert.deepStrictEqual(asked, []);
   });
 
-  // A problem LeetCode lists no hints for, and a failed request: `Error: ` with the cause, as the crawler words it (P1-10e)
+  // BACKLOG P2-73. LeetCode sends a hint as HTML — in Two Sum's second hint, as captured, three names stand in <code> tags —, and up to
+  // P2-73 the list showed the tags themselves. The crawler hands the hints over as text, as it does the description. LeetCode's captured
+  // answer is what the transport resolves with, whole
+  test("shows LeetCode's captured hints of Two Sum as text: the words of the code, not its tags", async () => {
+    const html = (captured('live-hints-two-sum.json') as { data: { question: { hints: string[] } } }).data.question.hints;
+    assert.strictEqual(html.length, 3, 'the premise: the capture holds three hints');
+    assert.ok(html[1].includes('<code>'), 'the premise: the second hint holds code tags');
+    const crawler = new LeetCodeCrawler({ transport: async (query) => (query.includes('hints') ? captured('live-hints-two-sum.json') : { data: { question: twoSumQuestion } }) });
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    const shown: Shown = { information: [], errors: [] };
+    const { deps, lists } = onVSCode(shown, { on: false });
+    const state = track(showHints(crawler, deps));
+    await until(() => lists.length === 1 && lists[0].placeholder !== undefined, 'the first hint is revealed');
+
+    const pick = lists[0];
+    assert.strictEqual(pick.title, 'Hints for two-sum');
+    assert.deepStrictEqual(shown, { information: [], errors: [] });
+    assert.deepStrictEqual(pick.items, rowsOf(twoSumHintsAsText, 1));
+    await enterUntil(pick, 3);
+    assert.deepStrictEqual(pick.items, rowsOf(twoSumHintsAsText, 3));
+    assert.ok(labelsOf(pick.items).every((label) => !/[<&>]/.test(label)), 'no tag and no entity in a row');
+
+    await escape();
+    await ended(state, 3);
+  });
+
+  // A problem LeetCode lists no hints for, a Premium-only problem, and a failed request: `Error: ` with the cause, as the crawler words it
+  // (P1-10e, P2-73)
   for (const [what, answer, errors] of [
     ['a problem without hints', [], []],
+    // [captured 2026-11-30, live-hints-meeting-rooms.json] `hints` null is how LeetCode answers a Premium-only problem (BACKLOG P2-73)
+    ['a Premium-only problem, which LeetCode answers with null hints', { hints: null }, ['Error: "two-sum" is a LeetCode Premium problem: its hints are only available to subscribers.']],
     ['a problem LeetCode no longer has', null, [`Error: LeetCode has no problem "two-sum". It may have been removed or renamed.`]],
     ['a transport that cannot be reached', unreachable, ['Error: Could not reach LeetCode (Network Error). Check your internet connection, then try again.']],
   ] as const) {

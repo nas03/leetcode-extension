@@ -5,6 +5,15 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: Show Hints` shows a hint's text, not the HTML LeetCode sends it in**: a hint comes as HTML, as the description does, and
+  a name in `<code>` tags was listed with its tags — `say <code>x</code>`. The list now shows the hint as text, `say 'x'`, as a docstring
+  shows it. A Premium-only problem, whose hints LeetCode gives to subscribers only, was reported as an answer of an unexpected shape that
+  asks for an update; it is reported as a Premium problem (BACKLOG P2-73).
+- **`LeetCode: Show Hints` no longer shows another problem's hints when the file's `URL:` line names no problem**: an address pasted
+  into the line by hand that is no problem's page — an explore card's, `https://leetcode.com/explore/…` — sent the command to the
+  problem fetched last, and the list was titled with that problem's name. The line is now reported by a message that gives the
+  address, and LeetCode is asked for nothing, as `LeetCode: Run Examples` and `LeetCode: Debug Examples` refuse such a file. The
+  problem fetched last is still used where the active file has no `URL:` line at all (BACKLOG P2-381).
 - **A file ends with one line break, whatever LeetCode's starter ends with**: LeetCode ends some of its starters — SQL and Bash among
   them — with a line break of their own, and a file of such a problem — `LeetCode: Fetch Problem` in MySQL, or `New Problem File` — ended
   with a blank line. The line breaks at a starter's end are left out; a file whose starter ends without one is as it was (BACKLOG P2-66).
