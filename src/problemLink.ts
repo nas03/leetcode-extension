@@ -1,11 +1,12 @@
 // The commands "LeetCode: Open Problem in Browser" and "LeetCode: Copy Problem Link" (BACKLOG P1-10d). Neither asks
-// LeetCode: the link is read from the header of the active editor's docstring (`docstringUrl`, src/text/python.ts) —
-// the problem the file holds —, and when the file gives none, from the problem the crawler last resolved with
-// (`lastFetchedProblem()`). The editor, the browser, the clipboard and the messages can be replaced through `deps`, as
-// the other commands' can, so that a test reads what would have been opened, written and shown.
+// LeetCode: the link is read from the header of the active file's comments (`problemUrl`, src/text/python.ts) — a Python
+// docstring or the comments of another language, BACKLOG P2-67 —, the problem the file holds, and when the file gives
+// none, from the problem the crawler last resolved with (`lastFetchedProblem()`). The editor, the browser, the clipboard
+// and the messages can be replaced through `deps`, as the other commands' can, so that a test reads what would have
+// been opened, written and shown.
 import * as vscode from 'vscode';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
-import { docstringUrl } from './text/python';
+import { problemUrl } from './text/python';
 
 /** What the commands need of the crawler: the problem `fetchProblem` last resolved with. */
 export type LinkCrawler = Pick<LeetCodeCrawler, 'lastFetchedProblem'>;
@@ -31,19 +32,19 @@ export interface ProblemLinkDeps {
 }
 
 /**
- * Shown when neither the active file nor the crawler gives a link: no docstring of a problem stands at the top of the
- * active file — with `leetcode.showHeader` off it has no `URL:` line, and under imports it is not read —, and no fetch
- * has resolved since the extension was activated.
+ * Shown when neither the active file nor the crawler gives a link: no comments of a problem stand at the top of the
+ * active file — with `leetcode.showHeader` off they have no `URL:` line, and under imports or other code they are not
+ * read —, and no fetch has resolved since the extension was activated.
  */
-const noLinkMessage = 'No problem link found. No open file starts with a problem\'s docstring with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.';
+const noLinkMessage = 'No problem link found. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.';
 
 /**
- * The link of the problem at hand, as both commands find it: the URL in the header of the active editor's docstring,
- * else the URL of the problem the crawler last resolved with (BACKLOG P1-10c); with neither, `undefined`. The file comes
- * first: it is the problem the user is looking at.
+ * The link of the problem at hand, as both commands find it: the URL in the header of the active file's comments — a
+ * Python docstring or another language's, `problemUrl` (BACKLOG P1-10c, P2-67) —, else the URL of the problem the
+ * crawler last resolved with; with neither, `undefined`. The file comes first: it is the problem the user is looking at.
  */
 function problemLink(crawler: LinkCrawler, editor: LinkEditor | undefined): string | undefined {
-  return (editor === undefined ? undefined : docstringUrl(editor.document.getText())) ?? crawler.lastFetchedProblem()?.url;
+  return (editor === undefined ? undefined : problemUrl(editor.document.getText())) ?? crawler.lastFetchedProblem()?.url;
 }
 
 /**

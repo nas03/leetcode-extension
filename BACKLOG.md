@@ -5249,12 +5249,71 @@ text, not as behaviour anybody chose.
 **Done when:** a decision — the line breaks at a starter's end are left out, so that every file ends with one newline, or they stay — and, for the
 first, a spec in `comments.test.ts` for it, with the Python3 specs as they are. Best taken with P1-1c, which first fetches such a starter.
 
-### [ ] P2-67 · The link commands read no URL from a file written in another language's comments `S`
+### [x] P2-67 · The link commands read no URL from a file written in another language's comments `S`
 **Why:** Found while building P1-1b. `docstringUrl` (`src/text/python.ts`) reads the `URL:` line of a Python docstring alone. In a file written in
 a block or a line comment it finds none, so `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (P1-10d, lane features) fall
 back on `lastFetchedProblem()` — the link of another problem when that was the last one fetched. No command writes another language before P1-1d.
 **Done when:** the reader finds the header's `URL:` line in every syntax `LANGUAGES` names — under its prefix, or between a block comment's opener
 and closer —, with a spec on the text `formatProblemContent` writes for each; and a spec of P1-10d covers a file that is not Python's.
+**Done (this commit, 2026-12-02):** `problemUrl(text)` (`src/text/python.ts`, pure) reads the header's `URL:` line from the comments a document starts with, in
+every syntax `LANGUAGES` names — a docstring, a block comment between its opener and its closer, a line comment under its prefix —, through `commentHeader`,
+which looks where `problemComments` does (`commentsStart`, now shared by both); `docstringUrl` reads through the same two helpers and stays the docstring's
+reader, which Run Examples and Debug Examples read (P2-110). The two link commands read `problemUrl` (`src/problemLink.ts`); `LeetCode: Show Hints` goes on
+reading the docstring alone — P2-290 takes it, with its message and README's section. Specs: `src/test/unit/text/comments.test.ts` (every row of the table on the
+text `formatProblemContent` writes, under blank lines, a shebang and both line endings; with the header off; the rules of each syntax on documents of the
+test's own; `#` against the docstring; `docstringUrl` reading none of the other syntaxes), `src/test/suite/problemLink.test.ts` (per command: a file in the
+comments of Java, Go, Bash and PostgreSQL, opened in each language through `openUntitled`, gives its own link before the problem remembered; such a file with its comments under
+imports falls back on it) and `src/test/unit/readme.test.ts` (P2-77's spec turned: "Problem Link" says such a file gives its address). The message of the link
+commands with no link says "the comments of a problem" where it said "a problem's docstring" — in the probe's `LINK_MESSAGE` and `defaultMessages.test.ts`
+with it. README's section, Troubleshooting row and tree line; CHANGELOG `[Unreleased]`; CLAUDE.md; the header comment of `src/showHints.ts`, which said
+the hints found their problem as the link commands do. 467 raw lines over 13 files — over the ~400 and past the `S`: the code, the specs and the docs of this item are 391 of
+them (the unit specs 133, the reader's code and docs 142, 24 of them the docstring reader's lines moved into the helpers both share, the suite's spec 40), nine are `autonomy`'s
+CHANGELOG lines carried, and this record, the note under P2-290 and the item filed are the rest.
+**For the integrator (CHANGELOG):** `autonomy` moved during the session, to `d921d08`, and has an `[Unreleased]` of its own now — `### Added`, the bullet of P2-194 —, at
+the lines where this change adds one: a conflict there was certain. The lane's file carries those nine lines as they are (`git restore --source=autonomy -- CHANGELOG.md`), with
+this item's `### Fixed` and its bullet under them: `git diff autonomy -- CHANGELOG.md` is this item's nine lines alone. So the two sections are one already — a merge that
+conflicts there is resolved to this commit's file, when `autonomy`'s nine lines are still as they were. Its other sixteen files are not in this lane, and the sync is the
+integrator's: no hunk of `autonomy`'s in BACKLOG.md, CLAUDE.md or README.md lies near this change's.
+**For the integrator (`src/test/suite/problemLink.test.ts`):** lane core's `3fd395e` (P2-201b, not in this lane) opens the file's two untitled documents
+through `openUntitled` — an import after its line 15, the first suite's open and the body of `showDocument`. This commit leaves those lines as they were, adds the
+same import line as they wrote it, and opens the files of its new specs by a helper of its own, `showDocumentIn(language, text)`, through `openUntitled` already:
+the two merge into the file without a conflict, and the spec of P2-201b, which reads the suite for an untitled `openTextDocument`, finds none there.
+**Decisions (loop, 2026-12-02), to ratify:** (a) Show Hints is left to P2-290, so that its reader, its message and its README change together. (b) Run
+Examples and Debug Examples keep `docstringUrl`: they run Python files, which the extension writes as a docstring under `auto`, and their messages and README
+rows say "docstring" and are still true — a `.py` file holding another syntax's comments, by the setting, is still reported by them as naming no problem.
+(c) Of the syntaxes whose comments a document starts with, the first is read and the docstring is asked first: a Python file is read by the docstring under
+its `#` comments, whatever they say. With no docstring in it, a document of `#` comments is read as the line comments of Ruby, Bash and MySQL — so a Python
+file of `#` comments alone that says `# URL: <address>` at its top gives the link commands that address, where they fell back on the problem fetched last.
+(d) A line comment's text is what follows the prefix and a space, as the writer writes it: `//URL: x` ends the header, and is no URL line.
+[executed 2026-12-02, macOS arm64] The baseline on the clean tree: `npm run check` 2256 tests; `npm run test:ext` 290 passing, exit 0. The gate on the final tree, every leg
+again after the review and once more after the amendment: `npm run check` 2451 tests; `npm run test:ext` on 1.148.0 `294 passing`, the folder run 1 passing, exit 0 (a run
+before it, the window unfocused: `290 passing, 4 pending` — the pending the window's focus, none of the four new specs skipping itself); the floor, 1.74.0, `294 passing`, the
+folder run 1 passing, exit 0 (two runs before it, unfocused: `289 passing, 3 pending`; and one before the review's rows red in a spec of Show Hints, "the focus leaving the
+list closes it", `the run ends: not within 2 s` — the one that moves the desktop's focus, in a module this item does not touch —, and green in the four runs after it); the probe (`node scripts/test/keybinding.test.js`, 1:07) `all checks passed; 2 chord(s) not pressed to the end`, 103 lines `PASS`: it sees the new
+message of each link command. Mutants in `src/text/python.ts`, each red by its rows and reverted (the numstat 118/24 after each): the docstring asked last (1); a block comment's
+closer not ending the header (12, two rows per block language — one of them sharpened after a first pass left it green for another reason); a line comment read without its space
+(56, its row 12 of them); a line the prefix does not start read on (33, its two rows 24); a blank line not ending the header (16); any text on the URL line handed on (45 on the
+final tree, 27 before the review's rows); the shebang above the comments not skipped (46); blank lines above them not skipped (45); `docstringUrl` reading every syntax (18,
+P2-77's spec among them); a block comment's opener with text on its line (6); the docstring alone asked (70, the row of every language 17 of them); a closer with trailing
+whitespace not closing (6, the review's row); a URL line that is no address passed over for the next (18: the six block languages, the eleven of line comments and the docstring's).
+A fifteenth in `src/problemLink.ts`, the commands on `docstringUrl` again, before the review's rows: the suite red by the two new specs alone (`288 passing, 2 pending, 2 failing`).
+Review: 5.5 min / 100.9k tokens / 28 tool uses, foreground: CHANGES REQUIRED on a first read — two must-fix, both taken (the number of this record, left a placeholder; a sentence
+of README's "Problem Link" said the demo shows a Go file, and it shows a Python file and a Java one) —; five should-fix, all taken (the header comment of `showHints.ts`, which
+claimed the parity the change ended; a Python spec of the suite that my edit had replaced instead of adding the Java one beside it — restored, and rule 4 is plain about it —;
+the CHANGELOG's silence on decision (c); two rules no row pinned, a closer with trailing whitespace and the first `URL:` line deciding though it holds no address, each with a row
+and a mutant); three follow-ups: P2-308, filed below; P2-201b/c, `showDocument` of `problemLink.test.ts` being one more opener of untitled documents that reads none back — its new
+spec asserts the document it got —; and the two README rows, filed as P2-308. Read after the review: lane core's `3fd395e` opens `showDocument` through
+`openUntitled`, at the lines this change had given a second parameter — so the old helper is as it was again, and the new one reads the document back too.
+
+### [ ] P2-308 · README's features row of the header and its Settings rows of `leetcode.keepExamples` and `leetcode.showHeader` say "docstring" of what every language's comments carry `S`
+**Why:** From the review of P2-67. Since P1-1b the three commands that fetch a problem write the header and the description — the examples kept or
+left out — in the comments of the problem's language, a block or a line comment outside Python. README says "the docstring" of it in three places: the
+features row "Topics and Link" ("The docstring's header names the problem's topics and its URL on LeetCode"), and the Settings rows of `leetcode.keepExamples`
+("left out of the docstring") and of `leetcode.showHeader` ("The docstring starts with the problem's header"). A reader with a Java file is told of a
+docstring their file does not have.
+**Done when:** the three say "the comments" — a Python docstring, or the comments of another language —, as "Problem Link" does since P2-67, and
+`src/test/unit/readme.test.ts` stays green: its readers hold every number a row states. An orphan beside P2-67, as the text lane has no inbox: the
+integrator routes it.
 
 ### [ ] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field `S`
 **Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is
@@ -6048,7 +6107,7 @@ so far"), and say what the fallback then gives: the file's own problem only when
 `readme.test.ts` holds both sentences, and pins that `docstringUrl` finds the Python Two Sum's address and none in the Java one, so P2-67's fix
 turns the spec red until the section changes with it. Show Hints' section has the same gap: P2-290 (2026-12-01)
 
-### [ ] P2-290 · README's "Show Hints": a file written in another language is not among the cases where no problem is read `S`
+### [x] P2-290 · README's "Show Hints": a file written in another language is not among the cases where no problem is read `S`
 **Why:** Filed by P2-77. `LeetCode: Show Hints` finds its problem as the link commands do — `problemSlug` of `docstringUrl`, which reads a Python
 docstring alone (P2-67) — so in a file written in another language's comments it falls back on the problem fetched last, the hints of another
 problem when another was fetched since. P2-77 wrote that case into "Problem Link"; the section "Show Hints" lists its cases (`leetcode.showHeader`
@@ -6056,6 +6115,58 @@ off, another file active, no file open) without it.
 **Done when:** the section says, as "Problem Link" does, that such a file names no problem — until P2-67 — and which problem's hints the
 fallback then shows, held by a spec as P2-77's is; and the Troubleshooting rows `No problem link found` and `No problem found to show
 hints for` name such a file among their causes (the review of P2-77). Best built with P2-67.
+**Note (from P2-67, 2026-12-02):** the link commands read `problemUrl` since that item, and its premise is gone for them: such a file names its problem to them, and
+README's "Problem Link" and the row `No problem link found` say so. What is left is Show Hints: `hintsSlug` still reads `docstringUrl` (`src/showHints.ts`), so in
+such a file it falls back on the problem fetched last, as the Why says. With the reader go its message — "a problem's docstring", in the probe's `HINTS_MESSAGE`,
+`defaultMessages.test.ts` and `showHints.test.ts` too —, the section "Show Hints" and the row `No problem found to show hints for`, each to say what is read, as
+"Problem Link" does now; and a spec of the suite per kind of comment, as `problemLink.test.ts` has since P2-67. The header comment of `src/showHints.ts` says since
+P2-67 that the hints found their problem as the link commands did up to it: it is to say they do again.
+**Done (this commit, 2026-12-02):** `LeetCode: Show Hints` finds its problem as the two link commands do: `hintsSlug` (`src/showHints.ts`) reads the slug of the `URL:` line
+of the active editor's comments through `problemUrl` — a Python docstring or the comments of another language —, and falls back on the problem fetched last only where the file
+names none. Its message with no problem says "the comments of a problem with its URL line" where it said "a problem's docstring whose URL line names a LeetCode problem": in the
+probe's `HINTS_MESSAGE`, `defaultMessages.test.ts` and `showHints.test.ts` with it, and `keybindingProbe.test.ts` holds the probe's text to the command's. README's section "Show
+Hints" says what is read — "in the comments a fetched problem is written in: a Python docstring, or the comments of another language — a block comment in a Java file, a line
+comment in a Go file" — and its cases of the fallback are the three that remain; its Troubleshooting row says "comments", as the row `No problem link found` does since P2-67. The
+Done when's "until P2-67" and its two rows are of the tree before P2-67: such a file names its problem to all three commands now, and each row says what is read. CHANGELOG: the
+unreleased bullet of P2-67, which ended "Show Hints still reads a Python docstring alone (BACKLOG P2-290)", is rewritten to cover the three commands — it had not left this branch.
+CLAUDE.md's two places; `problemUrl`'s doc comment in `src/text/python.ts`. Specs: `src/test/suite/showHints.test.ts` — Pascal's Triangle in Java, Go, Bash and PostgreSQL, each
+opened in its language through `openUntitled` (`showDocumentIn`), asks for `pascals-triangle` before the Two Sum remembered, under a title naming it; such a file with its comments
+under imports asks for `two-sum` —; `src/test/unit/readme.test.ts` — the command itself, `vscode` mocked, asks LeetCode for `two-sum` with the Java file and with the Python one
+while the crawler remembers Pascal's Triangle, and for `pascals-triangle` with a file that names none; the section's sentence, its cases, its fallback and the row. Red when
+written, on the tree before the fix: the unit spec by the Java file's `[]`, the probe's spec by the message, and three of the suite. Mutants after: A the section's old sentence,
+B "a file in another language" among the cases, C the fallback sentence, D the row's "docstring", and after the review F, the remembered problem read before the file in
+`hintsSlug` — each red by its own assertion. **B was green the first time**: the cases were read as `exec(section)?.[1] ?? ''`, so a sentence the pattern no longer matched gave `''`, and nothing was absent
+from that. P2-77's spec read its cases so too; both read them now as the exact list, matched first, and a fifth mutant, on "Problem Link" (E), is red by it. The gate on the final tree, every leg again after the review's fixes:
+`npm run check` 2452; `npm run test:ext` on 1.148.0 `296 passing`, exit 0 (the window focused; the baseline on the clean tree `291 passing, 3 pending`); the floor on 1.74.0
+`296 passing`, exit 0; the probe `all checks passed`, the chord of Show Hints seeing its message. Review: APPROVE, no must-fix; three should-fix, all taken — the unit spec's crawler
+remembers another problem, so that the file is shown to come first; `problemUrl`'s line of CLAUDE.md's Layout named Show Hints too; the paragraph below, which had `autonomy` as it
+was when the build began —; of two follow-ups one is filed as P2-312 and one is taken (a blank line after `### Fixed`, as the other headings have). 229 raw lines over 10 files.
+**For the integrator:** `autonomy` moves as the lane works — `c3e6492`, 13 commits ahead of the lane, when the build began; `4df2e8f`, 26, when this was written; read it again.
+**CHANGELOG conflicts.** Since `c3e6492` `autonomy` has a `### Fixed` of its own under `[Unreleased]`, with three bullets — P2-320, P2-302, P2-351 —, at the lines where the lane's
+`### Fixed` and its one bullet stand: it is resolved by keeping all four under one heading. P2-67's record and the body of `80a8f66` say a conflict there "is resolved to this
+commit's file", which was true of the tree they were written on and would now drop `autonomy`'s three. In the other files `autonomy`'s hunks since `712a901` are README's six lines
+at 287 and its row at 718, CLAUDE.md's 27 and 167, the probe's (INFRA-130: none at 338–339), `keybindingProbe.test.ts`'s — none beside this change's —, and none at all in
+`showHints.ts`, `python.ts`, `showHints.test.ts`, `defaultMessages.test.ts`, `readme.test.ts`. Lane core's `3fd395e` (P2-201b; its lane is at `463e72d`, P2-201c, neither on
+`autonomy` when this was written) adds to `showHints.test.ts` the line `import { openUntitled } from './untitled';` where this change adds the same line — identical, so it merges
+clean — and rewrites `showDocument`, which is left as it was: `showDocumentIn` stands before the `suite(` line, two unchanged lines from that hunk, and its call gives the language
+first, as P2-201b's reading of every call asks. In `defaultMessages.test.ts` this change is line 53 alone; core's are its import and line 85.
+
+### [ ] P2-309 · `src/test/unit/settings.test.ts` says of `src/showHints.ts` that "no unit spec loads" it: two do `S`
+**Why:** From the build of P2-290. The comment above `describe('the command LeetCode: Show Hints')` — "It runs inside VS Code (src/test/suite/showHints.test.ts), as
+src/showHints.ts imports `vscode`, which no unit spec loads. What a unit spec can hold is what the Command Palette runs" — says why that spec holds the contribution and the
+registration alone. The spec of the keybinding probe (`src/test/unit/keybindingProbe.test.ts`) imports `showHintsCommand` with `vscode` mocked, to read the message the command
+shows with no editor; since P2-290 `src/test/unit/readme.test.ts` imports `showHints` the same way, to read the slug it asks LeetCode for. What a unit spec can hold of the
+command is more than the comment says.
+**Done when:** the comment says what is so — that the contribution and the registration are VS Code's to tie together, which is what that spec holds — without the claim about
+the import; no spec changes. An orphan beside P2-290, as the text lane has no inbox: the integrator routes it.
+
+### [ ] P2-312 · Two comments of the text modules describe the `URL:` line as a docstring's alone: `problemSlug`'s doc and `URL_LINE`'s `S`
+**Why:** From the review of P2-290. `problemSlug`'s doc (`src/text/hints.ts`) says the host is the user's "when it is the `URL:` line of a docstring written by hand", and `URL_LINE`'s
+(`src/text/python.ts`) that `formatProblemContent` writes the line "and `docstringUrl` reads back". Both predate P2-67: since it `problemUrl` reads the line from the comments of
+every language, and the link commands and — since P2-290 — the hints command go through it to `problemSlug`. A comment that says "docstring" of what is read in any syntax
+misleads the next loop, as README's three places did (P2-308).
+**Done when:** both comments say what is so — the line `formatProblemContent` writes in the comments of any language, read back by `docstringUrl` from a Python docstring and by
+`problemUrl` from every syntax —; no code changes. An orphan beside P2-290, as the text lane has no inbox: the integrator routes it.
 
 ---
 

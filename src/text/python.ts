@@ -1,11 +1,12 @@
 // The problem as the extension inserts it: the description in the comments of the problem's language (BACKLOG P1-1b) — a
 // Python docstring for Python3, a block comment or a line comment for the other languages of `./languages.ts` — above
 // LeetCode's starter code, with the class definitions LeetCode ships as Python comments (TreeNode, ListNode, etc.)
-// uncommented. And read back from a document: the URL of the docstring's header.
+// uncommented. And read back from a document: the URL of the header of the comments it starts with — `docstringUrl` from a Python docstring,
+// `problemUrl` from the comments of every language (BACKLOG P2-67).
 // Pure: no I/O, no `vscode` import. `LeetCodeProblem` is a type-only import: erased when compiled, so this
 // module never loads the crawler.
 import type { LeetCodeProblem } from '../leetcodeCrawler';
-import { CommentStyle, languageBySlug, ProblemLanguage, PYTHON } from './languages';
+import { CommentStyle, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './languages';
 
 /**
  * Uncomment class definitions in the code snippet (TreeNode, ListNode, etc.)
@@ -249,6 +250,16 @@ function docstringOpener(lines: readonly string[]): number {
 }
 
 /**
+ * The line the comments `comments` name open on in a document of `lines`: the first that is neither blank nor a shebang — which a text
+ * keeps on the first line of a file, above the description, where alone a kernel reads it (`formatProblemContent`) — and, for a docstring,
+ * nor a comment, which Python lets stand above it, an encoding line among them (`docstringOpener`). `-1` when the document has no such
+ * line. `problemComments` and the two readers of the header's URL, `docstringUrl` and `problemUrl`, look for the comments from this line.
+ */
+function commentsStart(lines: readonly string[], comments: CommentStyle): number {
+  return comments.kind === 'docstring' ? docstringOpener(lines) : lines.findIndex(line => line.trim() !== '' && !line.startsWith('#!'));
+}
+
+/**
  * The lines the comments the extension wrote for `problem` take at the start of a document of `lines` — counted as `vscode` counts
  * them, the first and the last —, or undefined when the document holds none there (BACKLOG P1-4b). A fetch of the problem takes their
  * place instead of writing itself in a second time; the code under them is the user's by then and is not touched.
@@ -270,11 +281,7 @@ export function problemComments(problem: LeetCodeProblem, lines: readonly string
   const language = languageBySlug(problem.language) ?? PYTHON;
   const { comments } = language;
   const { kind } = comments;
-  // What may stand above the comments is skipped: blank lines; the shebang a text keeps on the first line of a file, which a starter
-  // opens with; and, above a docstring, any comment, as Python lets them (`docstringOpener`)
-  const start = kind === 'docstring'
-    ? docstringOpener(lines)
-    : lines.findIndex(line => line.trim() !== '' && !line.startsWith('#!'));
+  const start = commentsStart(lines, comments);
   if (start < 0) {
     return undefined;
   }
@@ -303,34 +310,122 @@ export function problemComments(problem: LeetCodeProblem, lines: readonly string
 }
 
 /**
+ * The header of the comments a document of `lines` starts with, when they are written in the syntax `comments` names — the text of each
+ * of the header's lines with the syntax taken off —, or `undefined` when the document starts with no comments of that syntax. They open
+ * on the line `commentsStart` names, as `problemComments` finds them: a docstring is `r"""` on a line of its own, a block comment its
+ * opener on a line of its own, and a line comment opens with its first line.
+ *
+ * The header is what follows the line the comments open with — for a line comment, that line itself —, up to its first blank line or to
+ * the line that closes them: a docstring's closing quotes, a block comment's closer. A line comment has no line that closes it: it ends
+ * where its prefix does, and each of its lines is the prefix, a space and the text, the prefix alone being a blank line. What stands after
+ * the header is not looked at: the description may say `URL: ` and so may the code.
+ */
+function commentHeader(lines: readonly string[], comments: CommentStyle): string[] | undefined {
+  const start = commentsStart(lines, comments);
+  const from = start < 0 ? [] : lines.slice(start);
+  // The text of a line of the comments with the syntax taken off; `undefined` where the line is none of theirs or closes them
+  let read: (line: string) => string | undefined;
+  switch (comments.kind) {
+    case 'docstring':
+      if (from[0] !== 'r"""') {
+        return undefined;
+      }
+      from.shift();
+      read = line => (line.startsWith('"""') ? undefined : line);
+      break;
+    case 'block': {
+      const { close } = comments;
+      if (from[0] !== comments.open) {
+        return undefined;
+      }
+      from.shift();
+      read = line => (line.trimEnd().endsWith(close) ? undefined : line);
+      break;
+    }
+    default: {
+      // The prefix, its space and the text
+      const lead = `${comments.prefix} `;
+      if (from[0]?.startsWith(comments.prefix) !== true) {
+        return undefined;
+      }
+      read = line => (line.startsWith(lead) ? line.slice(lead.length) : undefined);
+    }
+  }
+  const header: string[] = [];
+  for (const line of from) {
+    const text = read(line);
+    // A blank line ends the header
+    if (text === undefined || text.trim() === '') {
+      break;
+    }
+    header.push(text);
+  }
+  return header;
+}
+
+/**
+ * The address on the first of the header's lines that is its `URL:` line, the spaces around it taken off — when it is one: `http://` or
+ * `https://` and the rest of the address, with no space in it. `undefined` when no line of the header is, and when the first that is holds
+ * anything else: that is not handed on, to a browser or to the clipboard.
+ */
+function headerUrl(header: readonly string[]): string | undefined {
+  for (const text of header) {
+    if (text.startsWith(URL_LINE)) {
+      const address = text.slice(URL_LINE.length).trim();
+      return /^https?:\/\/\S+$/.test(address) ? address : undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
  * The URL in the header of the docstring a document starts with — the `URL:` line `formatProblemContent` writes —,
- * or undefined when the document holds none to read (BACKLOG P1-10c). `text` is the whole document.
+ * or undefined when the document holds none to read (BACKLOG P1-10c). `text` is the whole document. The docstring alone, which
+ * the two examples commands read, a Python file's being a docstring (BACKLOG P2-110): a problem written in the comments of
+ * another language is read by `problemUrl` (P2-67).
  *
  * The docstring is the first line that is neither blank nor a comment, and it must be the one the extension writes,
  * `r"""` on a line of its own: a shebang, an encoding line, a comment or a blank line may stand above it, as Python lets
  * them. The header is what follows, up to its first blank line or to the docstring's closing quotes: the description
- * after it may say `URL: ` too, and so may the code, and neither is the header. The first line of the header that begins
- * with `URL: ` gives the address, the spaces around it taken off — when it is one: `http://` or `https://` and the rest
- * of the address, with no space in it. A `URL:` line that holds anything else is not handed on, to a browser or to the
- * clipboard. With the setting `leetcode.showHeader` off the docstring has no header: the description stands where the
+ * after it may say `URL: ` too, and so may the code, and neither is the header (`commentHeader`; `headerUrl` reads the address).
+ * With the setting `leetcode.showHeader` off the docstring has no header: the description stands where the
  * header is, and its first paragraph is read the same way (none of LeetCode's begins with a `URL:` line). A document
  * that holds none of this gives no URL.
  */
 export function docstringUrl(text: string): string | undefined {
+  const header = commentHeader(text.split(/\r?\n/), PYTHON.comments);
+  return header === undefined ? undefined : headerUrl(header);
+}
+
+/**
+ * The comment syntaxes `LANGUAGES` names, each once, with Python3's first whatever the table's order. The rows that share a syntax share
+ * its constant, so a set by identity keeps one of each; were a row to carry a copy of a syntax, it would be asked twice and read the same.
+ */
+const COMMENT_SYNTAXES: readonly CommentStyle[] = [...new Set([PYTHON.comments, ...LANGUAGES.map(language => language.comments)])];
+
+/**
+ * The URL in the header of the comments a document starts with — the `URL:` line `formatProblemContent` writes — in every syntax
+ * `LANGUAGES` names (BACKLOG P2-67): under a line comment's prefix, between a block comment's opener and closer, or in a Python
+ * docstring, which is `docstringUrl`'s. Or undefined when the document holds none to read. `text` is the whole document. It is what the
+ * two link commands read (src/problemLink.ts, since P2-67) and Show Hints (src/showHints.ts, since P2-290): up to those each read
+ * a docstring alone, and in a file of any other language fell back on
+ * the problem fetched last — another problem's link or hints, when another was fetched since.
+ *
+ * The comments are looked for where `problemComments` finds them — under blank lines and a shebang, and a docstring under comments
+ * too, never under code — and the header is read as a docstring's is (`docstringUrl`): a blank line or the line that closes the comments
+ * ends it, and only an address on its `URL:` line is handed on (`headerUrl`).
+ *
+ * Of the syntaxes whose comments the document starts with, the first is the one read. `#` opens a Python comment and the line comments
+ * of Ruby, Bash and MySQL alike, so the docstring is asked first: a Python file is read by the docstring its `#` comments may stand
+ * above, not by them.
+ */
+export function problemUrl(text: string): string | undefined {
   // Either line ending: a document with CRLF holds the same lines
   const lines = text.split(/\r?\n/);
-  // No such line at all (`-1`) reads as no opener
-  const opener = docstringOpener(lines);
-  if (lines[opener] !== 'r"""') {
-    return undefined;
-  }
-  for (const line of lines.slice(opener + 1)) {
-    if (line.trim() === '' || line.startsWith('"""')) {
-      break;
-    }
-    if (line.startsWith(URL_LINE)) {
-      const address = line.slice(URL_LINE.length).trim();
-      return /^https?:\/\/\S+$/.test(address) ? address : undefined;
+  for (const comments of COMMENT_SYNTAXES) {
+    const header = commentHeader(lines, comments);
+    if (header !== undefined) {
+      return headerUrl(header);
     }
   }
   return undefined;

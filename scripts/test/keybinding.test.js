@@ -369,8 +369,8 @@ const CLEAR_ALERTS = `[...document.querySelectorAll('.monaco-alert')].forEach((a
 // open too; the chord is pressed with no editor, where no file can give them a link or a problem.
 const NO_EDITOR_MESSAGE = 'No active editor found. Please open a file first.';
 const DAILY_MESSAGE = MESSAGE_SHOWN(NO_EDITOR_MESSAGE);
-const LINK_MESSAGE = MESSAGE_SHOWN("No problem link found. No open file starts with a problem's docstring with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.");
-const HINTS_MESSAGE = MESSAGE_SHOWN("No problem found to show hints for. No open file starts with a problem's docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.");
+const LINK_MESSAGE = MESSAGE_SHOWN("No problem link found. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.");
+const HINTS_MESSAGE = MESSAGE_SHOWN("No problem found to show hints for. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.");
 
 /**
  * The state in which a command that needs no editor shows its message before LeetCode is asked or anything outside VS Code is

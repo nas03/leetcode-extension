@@ -8,7 +8,7 @@ import * as assert from 'assert';
 import type Mocha from 'mocha';
 import * as vscode from 'vscode';
 import { HintsCrawler, showHints, ShowHintsDeps, showHintsCommand } from '../../showHints';
-import { LeetCodeCrawler } from '../../leetcodeCrawler';
+import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
 import { noWait, twoSumQuestion } from '../unit/fixtures';
 import { openUntitled } from './untitled';
@@ -36,11 +36,20 @@ const thirdHint: Row[] = [
 const everyRow: Row[] = [...thirdHint, ...secondHint, ...firstHint];
 const labelsOf = (rows: readonly Row[]): string[] => rows.map((row) => row.label);
 
-/** A file of "Pascal's Triangle" as the extension writes it. Another problem than the crawler below remembers, so the two are told apart. */
-const pascalsTriangleFile = formatProblemContent({
+/** "Pascal's Triangle" as a problem the crawler resolved with — no topics, no starter. Another problem than the crawler below remembers, so the two are told apart. */
+const pascalsTriangle: LeetCodeProblem = {
   title: "Pascal's Triangle", description: 'Given an integer numRows, return the first numRows of Pascal\'s triangle.', difficulty: 'Easy',
   codeSnippet: '', problemNumber: 118, topics: [], url: 'https://leetcode.com/problems/pascals-triangle/', showHeader: true, language: 'python3',
-});
+};
+/** A Python file of it as the extension writes it. */
+const pascalsTriangleFile = formatProblemContent(pascalsTriangle);
+
+/**
+ * BACKLOG P2-67, P2-290. A file in the comments of another language, as VS Code gives its files: one language of each syntax the table
+ * names besides the docstring — a block comment, and a line comment of each of the three prefixes. The three SQL dialects other than MySQL
+ * have no language of their own to VS Code, which gives their files `sql`.
+ */
+const otherLanguages: readonly (readonly [language: string, slug: string])[] = [['java', 'java'], ['go', 'golang'], ['shellscript', 'bash'], ['sql', 'postgresql']];
 
 /** What the fake LeetCode is asked about the hints: the slug of a request, and whether the progress indicator was on then. */
 interface Asked {
@@ -303,6 +312,15 @@ async function listedRows(pick: vscode.QuickPick<Row>): Promise<string[]> {
 /** An untitled document that holds `text`, shown so that it is the active editor: needs no workspace and writes nothing to disk. */
 async function showDocument(text: string): Promise<vscode.TextEditor> {
   return vscode.window.showTextDocument(await openUntitled('python', text));
+}
+
+/**
+ * An untitled document of `language` that holds `text`, shown so that it is the active editor: what the files of BACKLOG P2-290 are
+ * opened by, in the language VS Code gives them. It is opened through `openUntitled`, which reads the document back (BACKLOG P2-201a).
+ */
+async function showDocumentIn(language: string, text: string): Promise<void> {
+  const document = await openUntitled(language, text);
+  await vscode.window.showTextDocument(document);
 }
 
 suite('Show Hints (BACKLOG P1-10g)', () => {
@@ -598,6 +616,35 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     });
   }
 
+  // BACKLOG P2-67, P2-290. Up to P2-290 a Python docstring alone was read, and a file in another language's comments fell back on the
+  // problem the crawler remembers — the hints of another problem, when another was fetched since. Since P2-290 the command reads
+  // `problemUrl`, as the link commands do since P2-67. Pascal's Triangle in the file, Two Sum remembered
+  test('asks for the hints of the problem of a file written in another language\'s comments, as the extension wrote it, before the problem the crawler remembers', async () => {
+    for (const [language, slug] of otherLanguages) {
+      const text = formatProblemContent({ ...pascalsTriangle, language: slug });
+      await showDocumentIn(language, text);
+      // The premise of what follows: the file shown is the active one, in its language and as it was written
+      assert.strictEqual(vscode.window.activeTextEditor?.document.languageId, language);
+      assert.strictEqual(vscode.window.activeTextEditor?.document.getText(), text);
+
+      const { pick, asked, state } = await revealing(hints);
+      assert.deepStrictEqual(asked.map((request) => request.slug), ['pascals-triangle'], language);
+      assert.strictEqual(pick.title, 'Hints for pascals-triangle');
+      await escape();
+      await ended(state, 1);
+    }
+  });
+
+  // BACKLOG P2-290. The same for a file in another language's comments whose comments name no problem: under code the reader finds none
+  test('with a file written in another language\'s comments that names no problem — its comments are under imports —, it asks for the hints of the problem the crawler remembers', async () => {
+    await showDocumentIn('java', `import java.util.*;\n\n${formatProblemContent({ ...pascalsTriangle, language: 'java' })}`);
+
+    const { asked, state } = await revealing(hints);
+    assert.deepStrictEqual(asked.map((request) => request.slug), ['two-sum']);
+    await escape();
+    await ended(state, 1);
+  });
+
   test('reads the editor it is given in place of the active one', async () => {
     // The active file names no problem and the crawler remembers Two Sum: Pascal's Triangle can come from the editor given alone
     await showDocument('x = 1\n');
@@ -617,7 +664,7 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     assert.strictEqual(await showHints(crawlerOnNothing(asked), deps), 0);
     assert.deepStrictEqual(shown, {
       information: [],
-      errors: ['No problem found to show hints for. No open file starts with a problem\'s docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.'],
+      errors: ['No problem found to show hints for. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.'],
     });
     assert.deepStrictEqual(lists, []);
     assert.deepStrictEqual(asked, []);

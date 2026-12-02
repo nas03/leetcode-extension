@@ -113,9 +113,25 @@ function crawlerOnNothing(requests: string[]): LeetCodeCrawler {
     return new LeetCodeCrawler({ transport: async (query) => { requests.push(query); return { data: { question: twoSumQuestion } }; } });
 }
 
+/**
+ * BACKLOG P2-67. A file in the comments of another language, as VS Code gives its files: one language of each syntax the table names
+ * besides the docstring — a block comment, and a line comment of each of the three prefixes. The three SQL dialects other than MySQL
+ * have no language of their own to VS Code, which gives their files `sql`.
+ */
+const otherLanguages: readonly (readonly [language: string, slug: string])[] = [['java', 'java'], ['go', 'golang'], ['shellscript', 'bash'], ['sql', 'postgresql']];
+
 /** An untitled document that holds `text`, shown so that it is the active editor: needs no workspace and writes nothing to disk. */
 async function showDocument(text: string): Promise<void> {
     const document = await openUntitled('python', text);
+    await vscode.window.showTextDocument(document);
+}
+
+/**
+ * An untitled document of `language` that holds `text`, shown so that it is the active editor: what the files of BACKLOG P2-67 are
+ * opened by, in the language VS Code gives them. It is opened through `openUntitled`, which reads the document back (BACKLOG P2-201a).
+ */
+async function showDocumentIn(language: string, text: string): Promise<void> {
+    const document = await openUntitled(language, text);
     await vscode.window.showTextDocument(document);
 }
 
@@ -187,8 +203,29 @@ for (const command of commands) {
             await expectLink(pascalsTriangleUrl);
         });
 
+        // BACKLOG P2-67. Up to it a Python docstring alone was read, and a file in another language's comments fell back on the problem the
+        // crawler remembers — another problem's link, when another was fetched since. Pascal's Triangle in the file, Two Sum remembered
+        test('acts on the link in the active file written in another language\'s comments, as the extension wrote it, before the problem the crawler remembers', async () => {
+            for (const [language, slug] of otherLanguages) {
+                const text = formatProblemContent({ ...pascalsTriangle, language: slug });
+                await showDocumentIn(language, text);
+                // The premise of what follows: the file shown is the active one, in its language and as it was written
+                assert.strictEqual(vscode.window.activeTextEditor?.document.languageId, language);
+                assert.strictEqual(vscode.window.activeTextEditor?.document.getText(), text);
+
+                await expectLink(pascalsTriangleUrl);
+            }
+        });
+
         test('with a file that gives no link — its docstring is under imports —, it acts on the problem the crawler remembers', async () => {
             await showDocument(`import os\n\n${pascalsTriangleFile}`);
+
+            await expectLink(twoSumUrl);
+        });
+
+        // BACKLOG P2-67. The same for a file in another language's comments, whose link the reader finds too: under code it finds none
+        test('with a file in another language\'s comments that gives no link — its comments are under imports —, it acts on the problem the crawler remembers', async () => {
+            await showDocumentIn('java', `import java.util.*;\n\n${formatProblemContent({ ...pascalsTriangle, language: 'java' })}`);
 
             await expectLink(twoSumUrl);
         });
@@ -223,7 +260,7 @@ for (const command of commands) {
 
             assert.deepStrictEqual(shown, {
                 information: [],
-                errors: ['No problem link found. No open file starts with a problem\'s docstring with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.'],
+                errors: ['No problem link found. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.'],
             });
             // Both records, as the title says: nothing reached the browser or the clipboard
             assert.deepStrictEqual(done, { opened: [], written: [] });

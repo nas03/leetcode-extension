@@ -1,13 +1,14 @@
 // The command "LeetCode: Show Hints": what it does (`showHints`, BACKLOG P1-10g) and its registration (BACKLOG P1-10h). The problem is
-// found as the two commands of a link find it (src/problemLink.ts): the slug in the `URL:` line of the active editor's docstring — the
-// problem the file holds —, and when the file names none, the slug of the problem the crawler last resolved with
+// found as the two commands of a link find it (src/problemLink.ts; BACKLOG P2-67, and P2-290 for this command): the slug in the `URL:` line
+// of the active editor's comments — a Python docstring or the comments of another language, `problemUrl` —, the
+// problem the file holds, and when the file names none, the slug of the problem the crawler last resolved with
 // (`lastFetchedProblem()`). Its hints are asked for in a request of their own (`fetchHints`), under a progress indicator, and a
 // QuickPick reveals them one at a time. The editor, the list, the progress and the messages can be replaced through `deps`, as the
 // other commands' can, so that a test reads what would have been shown.
 import * as vscode from 'vscode';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { HintRow, hintList, problemSlug } from './text/hints';
-import { docstringUrl } from './text/python';
+import { problemUrl } from './text/python';
 
 /** What the function needs of the crawler: the hints of a problem, and the problem `fetchProblem` last resolved with. */
 export type HintsCrawler = Pick<LeetCodeCrawler, 'fetchHints' | 'lastFetchedProblem'>;
@@ -55,21 +56,22 @@ export interface ShowHintsDeps {
 }
 
 /**
- * Shown when neither the active file nor the crawler names a problem: no docstring of a problem stands at the top of the active
- * file — with `leetcode.showHeader` off it has no `URL:` line, and under imports it is not read —, and no fetch has resolved
- * since the extension was activated.
+ * Shown when neither the active file nor the crawler names a problem: no comments of a problem stand at the top of the active
+ * file — with `leetcode.showHeader` off they have no `URL:` line, and under imports or other code they are not read —, and no
+ * fetch has resolved since the extension was activated.
  */
-const noProblemMessage = 'No problem found to show hints for. No open file starts with a problem\'s docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.';
+const noProblemMessage = 'No problem found to show hints for. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.';
 
 /** VS Code's own list, when the function is given no other. */
 const quickPickOfVSCode = (): HintList => vscode.window.createQuickPick();
 
 /**
- * The slug of the problem whose hints are shown: the slug in the `URL:` line of the active editor's docstring, else that of the
- * problem the crawler last resolved with; with neither, `undefined`. The file comes first: it is the problem the user is looking at.
+ * The slug of the problem whose hints are shown: the slug in the `URL:` line of the active editor's comments — a Python docstring or
+ * another language's, `problemUrl` (BACKLOG P2-67, P2-290) —, else that of the problem the crawler last resolved with; with neither,
+ * `undefined`. The file comes first: it is the problem the user is looking at.
  */
 function hintsSlug(crawler: HintsCrawler, editor: HintsEditor | undefined): string | undefined {
-  return (editor === undefined ? undefined : problemSlug(docstringUrl(editor.document.getText())))
+  return (editor === undefined ? undefined : problemSlug(problemUrl(editor.document.getText())))
     ?? problemSlug(crawler.lastFetchedProblem()?.url);
 }
 

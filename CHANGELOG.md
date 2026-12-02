@@ -21,6 +21,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Fixed
 
+- **The two link commands and `LeetCode: Show Hints` read a file written in another language's comments**: `LeetCode: Open
+  Problem in Browser`, `LeetCode: Copy Problem Link` and `LeetCode: Show Hints` find the problem's `URL:` line under a line
+  comment's prefix or between a block comment's opener and closer, as they do in a Python docstring. Before, such a file gave
+  no address and no problem to them, and they fell back on the problem fetched
+  last — another problem's link, or another problem's hints, when another was fetched since. Their message when nothing is found
+  says "comments" for the same reason. So a Python file of `#` comments alone, with no docstring, gives the three commands the address
+  on a `# URL:` line at its top, where they fell back on the problem fetched last (BACKLOG P2-67, P2-290).
 - A download of the problem list stopped by its cap of 2 minutes or by Cancel aborts the request it was waiting for at once,
   where that request went on in the background until its own deadline — up to `leetcode.requestTimeoutSeconds` later (BACKLOG P2-320).
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a linked list or a tree that a method changed in place and left with a node
