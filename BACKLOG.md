@@ -6447,6 +6447,31 @@ with no editor (`clear` of `noEditorState`) — the same step before a list stat
 attempts at most, in a state it did not get to, so a toast hidden by the first attempt's Escape may be survived by the second: to measure after
 the sync. Not in `scripts/lanes.conf` until the integrator lists it.
 
+### [ ] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
+**Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human
+after a push. Neither has ever run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone —, although the extension writes files
+and folders (`src/problemFileDisk.ts`) and starts a debugger (`src/debugExamples.ts`) for users on Windows too. Three unit specs skip themselves
+on `win32`, and the specs that need a `python3` skip themselves where `python3 --version` fails. What is red on Windows alone is not known, and
+nothing in the tree can say: no Windows runner is reached from the machines the loop runs on.
+**Done when:** a human has pushed and read the first run of the job: green — and this closes with the run's number —, or red, and each spec that
+is red on Windows alone is filed by its lane or fixed, and the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
+**Notes:** a red job at the first push is the decision's accepted cost (the human's decision of 2026-12-01 on INFRA-64). Three things for the same
+read (the review of INFRA-64): a required check of a branch protection is keyed by the job's `name`, which that commit changed — if
+`main`'s requires `Keybinding probe on Windows`, the human renames it; a run that times out at 30 minutes is answered by raising the
+limit, not by taking the two steps out again; and a spec red on Windows alone is read for the runner's `core.autocrlf` before it is
+filed: `.gitattributes` has no `eol` rule, so an exact-text spec could see CRLF there. Not in `scripts/lanes.conf`: the integrator
+lists it, or the human reads the run and closes it.
+
+### [ ] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
+**Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
+`continue-on-error` alone. A step that cannot fail the job measures nothing, and the file asks that of the probe's, the floor's and —
+since INFRA-64 — the Windows job's gate and tests, by those two keys. `shell:`, `working-directory:`, `env:` and `timeout-minutes` are
+unread: of them, a custom `shell:` that gives up the exit code could let a red gate through (not verified that the runner accepts
+one); the others can only fail their step.
+**Done when:** a spec fails for a `shell:` or a `working-directory:` on any `run` step of a job of `ci.yml`, seen red on one added
+to a step and green with it gone; whether `env:` and `timeout-minutes` are refused with them is decided in the item.
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
@@ -6981,7 +7006,7 @@ lane at 13:20 while this session ran.
 extension test runs, and holds for the probe's —: of that run the profile stays in the temporary folder, `vsc-kb-vh41Mx`, to be removed by
 hand; whether its instance ended was not read (`ps` is not allowlisted).
 
-### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
+### [x] INFRA-67a · Two places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human") and a spec's comment `S`
 **Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of
 `npm ci` in CLAUDE.md says of esbuild's postinstall "whether INFRA-32's decision covers it is P2-150, needs human" and of `@vscode/vsce-sign`'s "That the
 scripts are off is not what the tree does, and it is **not decided** (INFRA-37, needs human)". Both are `[x]` by a human's decision of 2026-11-30 — INFRA-37's:
@@ -6998,15 +7023,65 @@ one install that was looked at, that npm had run the postinstall all the same �
 to say." (found by the review of this item).
 **Done when:** the row's two clauses say the decisions — esbuild's postinstall runs, and so does `@vscode/vsce-sign`'s, both under "no `allowScripts` entry; the
 script runs" — and the row says "needs human" and "not decided" of neither; nothing else in the row changes: its sentence "Not looked at" stays, for none of the
-records of INFRA-32, INFRA-37, INFRA-1 and INFRA-9b holds any of its three [read 2026-12-01]. CHANGELOG's bullet names the three packages, the spec's third and the
-decisions, with no "open still", and stays under `[Unreleased]`. The spec's comment says the decision in place of "whether it is to run is open, and a human's to
-settle (INFRA-37)": a comment alone, its assertions untouched. No spec reads the row or the comment, and `readme.test.ts` reads CHANGELOG.md for command titles and
-setting names alone, so nothing is seen red: the evidence is the diff and the two records.
+records of INFRA-32, INFRA-37, INFRA-1 and INFRA-9b holds any of its three [read 2026-12-01]. The spec's comment says the decision in place of
+"whether it is to run is open, and a human's to settle (INFRA-37)": a comment alone, its assertions untouched. No spec reads the row or the
+comment, so nothing is seen red: the evidence is the diff and the two records. (INFRA-67's Done when had a third clause, the CHANGELOG's
+bullet: it is INFRA-67b's, cut from this item at its build — its Why says why.)
 **Notes:** INFRA-37's record asks three things "for the same sitting" as its decision — a CI run read for whether the npm of Node 22 on `ubuntu-latest` prints the
 warning, a line in README's Building block that says what to expect, and why npm marks `fsevents` `hasInstallScript` —; none is recorded as done — INFRA-32's record lists
 them under "Not verified". They are the integrator's to file or to close with a sentence. "Do not run
 `npm approve-scripts`" is INFRA-32's decision and stays.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the item is built as its Done when says. Of the three asks in INFRA-37's record: the CI read stays a human's (it comes with the next run read); README gets no line about the warning, since npm prints it and goes on; why npm marks `fsevents` is left unexplained, as the row already says its package.json declares no script. All three are closed with this sentence.
+**Done:** this commit — the two clauses of the `npm ci` row say the decisions: esbuild's postinstall runs, it puts the platform binary in
+place — dev-only, not in the VSIX —, under "no `allowScripts` entry; the script runs" (P2-150); the scripts run by INFRA-37's decision —
+INFRA-32's reads "no `allowScripts` entry; the script runs", esbuild's covered by it —. The row's "needs human" and "not decided" are gone,
+and "all the same" with them, for the script runs by decision; nothing else in it changed but the clause the review added (below): "Not
+looked at" stays. The spec's comment says the decision where it said the running was open; its assertions are untouched [read after the
+edit: `git grep -o -h -E "needs human|not decided|no .allowScripts. entry; the script runs"` on CLAUDE.md and the spec — "needs human"
+once, on another line of CLAUDE.md, "not decided" nowhere, the decision's words in each clause and in the comment]. The item was split in
+place at its build: the CHANGELOG's bullet is INFRA-67b, `[!]` — it stands in `## 1.0.5` since `27cf6ed`, where rule 3 leaves a session no
+bullet to edit. 45 raw lines over three files before the review, 68 after it (BACKLOG.md 37 then 60, CLAUDE.md 2, the spec 6). Gate on
+this tree: `npm run check` exit 0 (47 files, 2640 tests); `npm run test:ext` on VS Code 1.149.0 (v24.22.3): 304 passing, 4 pending, the
+folder run 1 passing, exit 0 for both launches. No user-facing change: no entry of the CHANGELOG.
+**Review (loop-reviewer, foreground; 6.4 min / 107k tokens / 65 tool uses): APPROVE, no must-fix; three should-fix, all taken.** (1)
+INFRA-67b's `**Blocked:**` and `**Attempts:**` on two lines, as the blocked items have them. (2) Its Why said rule 3 keeps a session off "the
+published sections" with no word on whether 1.0.5 is published: the repo says it is on `main` (`bb87dc8`, `27cf6ed` its parent) — in the Why
+now; whether the Marketplace has it stays a human's. (3) INFRA-32's review made a must-fix of a later session's taking a new install script
+for running by decision, and the row as rewritten no longer said of a fourth package that its running is a human's to decide — the spec's
+comment did. Added to the row, past its two clauses and so to ratify: "change it with the spec, and whether its script runs is a human's to
+decide, as `@vscode/vsce-sign`'s and esbuild's were (INFRA-37, P2-150)". The split was read against its four reasons and stands. The
+reviewer read the commits dated after the release as editing under their lanes' `[Unreleased]` alone; one dated before it and no ancestor of
+it, `5e05bb1`, is what changed nine lines of the section on `autonomy` — in INFRA-67b's Why, read after the review. Not taken: a parenthetical
+on the spec's dated quote of "2 packages" — the next spec names the three, and the Done when names the one sentence to replace;
+`[Unreleased]`'s two `### Fixed` and two `### Development` headings, left by the lanes' merges — the integrator's. The reviewer verified
+besides: the two decisions word for word, esbuild a devDependency and `node_modules/**` ignored, the two `expect` lines untouched, no lane's
+pending hunk near this change's. It could not run `npm run test:ext`, nor say whether the Marketplace has 1.0.5.
+
+### [!] INFRA-67b · CHANGELOG's bullet on the `allow-scripts` warning calls the scripts' running "open still" and names two packages: it stands in `## 1.0.5`, where rule 3 leaves a session no bullet to edit — needs human `S`
+**Why:** INFRA-67's third place, cut from INFRA-67a at its build (2026-12-02). INFRA-67's Done when asked that the bullet "stays under
+`[Unreleased]`", as it did when the item was written and when a human decided it (`7ad88bd`, 01:49: "the item is built as its Done when
+says"). It does not: `27cf6ed` (2026-12-02, 02:20, "chore(release): update version to 1.0.5 and update changelog") changed `-## [Unreleased]`
+to `+## 1.0.5` [read: `git show 27cf6ed -- CHANGELOG.md`; the bullet stands at line 393 of the file, `## 1.0.5` at line 88], and the lanes'
+sessions opened `## [Unreleased]` above it again, `4d037dc` (INFRA-69, 07:32) the earliest of four commits to [read: `git log --oneline
+-S"## [Unreleased]" -- CHANGELOG.md`; one heading is left, at line 5]. Autonomy rule 3 keeps a session off the published sections. That 1.0.5
+is on `main` the repo says: `main` is at `bb87dc8` (02:20), `27cf6ed` its parent, and `## 1.0.5` is its CHANGELOG's first section [read
+2026-12-02: `git log -4 main`; `git grep -n -E "^## " main -- CHANGELOG.md`]. Whether the Marketplace has it, and which of its bullets a
+session may correct, is P2-305's, a human's to say: so P2-64 closed on a wording it left alone, as P2-305's Why says — whose "not known
+here" of the publishing the lines about `main` answer in part. Nor is the section on `autonomy` the release's, whole: `git diff --numstat
+27cf6ed HEAD -- CHANGELOG.md` reads `131 9`, and the nine are the two bullets of the download's deadline as the release has them: INFRA-38a's
+`5e05bb1` (01:05; no ancestor of `27cf6ed`, and under `[Unreleased]` on its lane) rewrote them to say "where it stages one — a zip on
+macOS", a phrase neither `main`'s nor `27cf6ed`'s file has [read 2026-12-02: `git show 5e05bb1 -- CHANGELOG.md`; `git grep -c "where it
+stages one"` on `main`, `27cf6ed` and `HEAD` — none, none, twice]. So a bullet's standing in `## 1.0.5` on `autonomy` says neither that a
+session kept off it nor that it was released as it stands. Two commits added to the section while it was the only one, `13036aa` (02:23) and
+`141a957` (02:25). The bullet as it stands: "two packages, `@vscode/vsce-sign` and `fsevents`", "on a third package with an install script",
+"The decision was to leave both scripts off, and that is open still (BACKLOG INFRA-37)".
+**Done when:** a human answers P2-305 for this bullet. If it may be corrected where it stands, it names the three packages —
+`@vscode/vsce-sign`, `esbuild` and `fsevents` —, the spec's fourth package ("a third package" has been wrong since P2-1 named the third) and
+the decisions — "no `allowScripts` entry; the script runs" (INFRA-32, as INFRA-37 read it; P2-150) —, with no "open still". If it may not,
+the human says where the correction goes, or closes this with a sentence. `readme.test.ts` reads CHANGELOG.md for command titles and setting
+names alone, so nothing is seen red: the evidence is the diff.
+**Blocked:** the bullet stands in `## 1.0.5`, on `main` since `bb87dc8` — unblocked when a human answers P2-305.
+**Attempts:** 0 — nothing for the loop to try; no WIP branch, for nothing was written.
 
 ### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
 **Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
@@ -7260,13 +7335,42 @@ The reviewer ran `npm run check` (exit 0, 44 files, 2258 tests) and the spec (44
 Size: 133 raw lines — BACKLOG.md 57, CHANGELOG.md 5, CLAUDE.md 11, README.md 25, `readme.test.ts` 35: `S` was the estimate.
 Follow-ups: INFRA-121; INFRA-61's record without the job's lines, and the ratifying of the Decision above (human).
 
-### [ ] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided `S`
+### [x] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the job `windows` of `ci.yml` also runs `npm run check` and `npm run test:ext` (no xvfb), before the probe; the specs that skip themselves on `win32` stay as they are. `ciWorkflow.test.ts` and CLAUDE.md's CI row say so. Its first result is read by the human after a push.
 **Why:** The job `windows` of INFRA-61 runs the keybinding probe alone on `windows-latest`: its decision names three commands, the probe's. `npm run check` and `npm run test:ext`
 have never run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone — although the extension writes files and folders (`src/problemFileDisk.ts`) and starts a
 debugger (`src/debugExamples.ts`) for users on Windows too, and three specs of what is named when a removal fails skip themselves on `win32`
 (`keybindingProbe.test.ts`, `vscodeDownload.test.ts`). Whether a Windows runner is to run them — in that job, or in a matrix of its own — is the human's: CI's time on Windows is the cost.
 **Done when:** a human has decided, and the workflow, its spec and the CI row say so; or this closes with the sentence that the gate and the suite stay off Windows.
+**Done:** this commit — the job `windows` of `ci.yml` runs `npm ci`, `npm run check`, `npm run test:ext` and the probe, in that order and alone, and
+under no `xvfb-run` (2026-12-02). The step that compiled alone is gone: the gate compiles (`check` is `npm run compile && npm run lint && npm test`).
+A spec of its own reads the four commands in order and alone, and that the steps of the gate and of the tests carry neither `continue-on-error`
+nor an `if`; the older spec of the job asks that the probe is run at all; the cache spec reads the build to be wanted first by the tests, where it
+read the probe before; the npm scripts and the file's header say the same. CLAUDE.md's CI row and README's CI paragraph say it, and a bullet
+of the CHANGELOG's `[Unreleased]` (its `### Development`) says it too.
+**Decision (the loop's, 2026-12-02; for a human to ratify):** (1) `npm run compile` went with the two steps' arrival, as above: the matrix job has
+no step of its own for it either. (2) The job's display name, `Keybinding probe on Windows`, is `Gate, extension tests and keybinding probe on
+Windows` now — a red check under the old name would be read as the probe's; its key is `windows` still, which is what the spec and the CI row
+read. A required check of a branch protection is keyed by that name and not by the job's key (the review's; the rules are not read from
+here): if `main`'s requires the old name, the human renames it there (INFRA-128's Notes). (3) The cache step is held to stand before the
+extension tests, no longer before the probe alone: the tests are what download the build now, and the probe runs on what they left.
+**Not run here:** no Windows runner is reached from this machine, and nothing of the gate and the suite has run on Windows: what they do on
+`windows-latest` is the first run's to say (INFRA-128). Three unit specs skip themselves on `win32`, as the decision leaves them
+(`keybindingProbe.test.ts` twice, `vscodeDownload.test.ts` once: what is named when a removal fails), and the specs that need a `python3` skip
+themselves where `python3 --version` fails — whether the runner has one was not looked up. The floor, the probe and CI were not run.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2, `npm test -- src/test/unit/ciWorkflow.test.ts`; every run below is this session's] Red first, on
+the workflow as it was and with the spec as it is now: 3 failed of 27 — the commands, the cache's place, the npm scripts. The workflow changed:
+27 passing.
+**The reading under mutants [one run of the file's 27 each, the spec as committed]:** the tests step removed — 3 red; the probe before the tests — 1;
+the probe step removed — 2; `npm run compile` for the gate — 2; `xvfb-run -a` before the tests — 2; `continue-on-error: true` on the tests step — 1;
+on the gate's step — 1; `if: always` on the gate's step — 1; the cache step behind the tests — 1. Each was undone by an inverse edit, with
+`git diff --stat` over the staged work empty after it; one inverse needed a wider anchor, the mutant having made a step identical to the
+matrix job's.
+Review: APPROVE, no must-fix; one should-fix, taken — the CHANGELOG's "as its jobs on Ubuntu do" named the floor job, which runs neither the
+gate nor the probe —; the probe comment's "is read by a human" made past, its run having been read (INFRA-114). Not taken as code: INFRA-128's
+Notes (a required check keyed by the job's name, the limit, CRLF on the runner) and INFRA-129, a step's `shell:` and `working-directory:` unread.
+Size: 128 raw lines — BACKLOG.md 56, `ci.yml` 30, `ciWorkflow.test.ts` 32, CHANGELOG.md 4, CLAUDE.md 2, README.md 4; 106 before the review.
+Follow-ups: INFRA-128 — the job's first run on Windows, a human's to read; INFRA-129; the ratifying of the three decisions above (human).
 
 ### [x] INFRA-65 · No spec asks for `actions/checkout` first in any job: a job without it stays green and fails on GitHub at `npm ci` `S`
 **Why:** The review of INFRA-61. `src/test/unit/ciWorkflow.test.ts` reads each job's commands, cache and limit; that a job starts with `actions/checkout`, it asks of none —

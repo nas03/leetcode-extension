@@ -1,7 +1,7 @@
 # CI for every push and pull request: the local gate (`npm run check`) plus the extension tests
 # inside a downloaded VS Code and the keybinding probe on that VS Code, on Node 22 and 24; in a job of its
-# own, the same tests again on the oldest VS Code the extension declares; and in a third job, the keybinding
-# probe on Windows.
+# own, the same tests again on the oldest VS Code the extension declares; and in a third job, the gate, the extension
+# tests and the keybinding probe on Windows.
 # src/test/unit/ciWorkflow.test.ts parses this file, so it must stay valid YAML and only call npm scripts
 # that exist in package.json. It reads every workflow file for both, for the timeout each job must declare, and for a checkout
 # (actions/checkout) as the first step of each job that runs steps: without it, npm ci finds no lockfile there.
@@ -117,16 +117,17 @@ jobs:
       - name: Extension tests on the floor
         run: xvfb-run -a npm run test:ext:floor
 
-  # The keybinding probe on Windows, in a job of its own (INFRA-61, a human's decision). The jobs above run on Ubuntu, so the
+  # The gate, the extension tests and the keybinding probe on Windows, in a job of its own. The jobs above run on Ubuntu, so the
   # probe reads the `key` half of each chord on Linux alone. Before this job, no run had pressed a key on Windows: neither
-  # `ctrl+alt+j`, the chords' first key there, nor the control `alt+y` (scripts/test/keybinding.test.js, `unboundKey`). The probe
-  # alone runs here: `npm run compile` builds `out/extension.js`, which the probe refuses to run without, and neither the gate nor
-  # the extension tests has run on Windows so far, so this job does not ask them to. No `xvfb-run`: it is Linux's, and this job
-  # has no virtual display.
+  # `ctrl+alt+j`, the chords' first key there, nor the control `alt+y` (scripts/test/keybinding.test.js, `unboundKey`). Nor had
+  # the gate and the extension tests run there, until the job asked them to (INFRA-64, a human's decision of 2026-12-01; the
+  # probe's is INFRA-61's): what the two do on Windows is read from this job's first result, by a human after a push. No
+  # `xvfb-run`: it is Linux's, and this job has no virtual display.
   windows:
-    name: Keybinding probe on Windows
+    name: Gate, extension tests and keybinding probe on Windows
     runs-on: windows-latest
-    # One download of VS Code and two launches, as the probe takes in the matrix jobs; the limit of those jobs, which do more.
+    # What the matrix job does on one Node version: one download of VS Code, the suite's two launches and the probe's two. The
+    # limit of that job.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -148,9 +149,14 @@ jobs:
           restore-keys: |
             vscode-test-windows-${{ hashFiles('package-lock.json') }}-
 
-      - run: npm run compile
+      # The matrix job's gate, which also builds `out/extension.js`, without which the probe refuses to run.
+      - run: npm run check
 
-      # The matrix jobs' step, without Xvfb. A first key that VS Code binds here fails the job; the result of the first run is
-      # read by a human after a push, as the floor job's was (BACKLOG INFRA-9b).
+      # The matrix jobs' step, without Xvfb: the result of its first run here is read by a human after a push (BACKLOG INFRA-64).
+      - name: Extension tests
+        run: npm run test:ext
+
+      # The matrix jobs' step, without Xvfb. A first key that VS Code binds here fails the job; the result of its first run here was
+      # read by a human, into INFRA-114's record.
       - name: Keybinding probe
         run: node scripts/test/keybinding.test.js

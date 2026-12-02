@@ -143,8 +143,10 @@ describe('package.json', () => {
         // `npm approve-scripts` writes an answer was not read (npm's reference is offline for the loop), and an answer elsewhere —
         // a project `.npmrc`, of which there is none — fails nothing here. [read] vsce 4.1.1 calls the one package's module in its
         // `package` command for `--signTool` alone, and the other package declares no install script at all.
-        // The same decision says both scripts stay off. In the one install that was looked at, that npm had run the postinstall all
-        // the same — whether it is to run is open, and a human's to settle (INFRA-37): not this spec's to say.
+        // INFRA-32's decision, as a human read it (2026-11-30, INFRA-37): "no `allowScripts` entry; the script runs" — for
+        // esbuild's postinstall too, which puts the platform binary in place (P2-150). In the one install that was looked at,
+        // npm had run `@vscode/vsce-sign`'s postinstall: by that decision. Whether a script is to run is a human's to say,
+        // not this spec's: it pins the entry and the mark alone.
         expect(read('package.json').includes('allowScripts'), 'package.json names allowScripts').toBe(false);
         expect(read('package-lock.json').includes('allowScripts'), 'package-lock.json names allowScripts').toBe(false);
     });

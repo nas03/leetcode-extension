@@ -693,8 +693,8 @@ Every push and pull request also runs
 on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check`, the extension tests and the keybinding probe
 (`node scripts/test/keybinding.test.js`: what that VS Code does with the default shortcuts); a job of its own, on Node 22, runs
 the extension tests again on the oldest VS Code version the extension supports (`npm run test:ext:floor`); and a job of its own,
-on Node 22 and Windows, runs the keybinding probe again, which no other job does on Windows. The three runs on Ubuntu are on a
-virtual display; the one on Windows is not.
+on Node 22 and Windows, runs `npm run check`, the extension tests and the keybinding probe again, without a virtual display. The
+three runs on Ubuntu each have one.
 [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev
 dependencies; a maintainer reviews and merges them.

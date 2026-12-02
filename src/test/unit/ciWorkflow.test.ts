@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
  * runs the gate, the extension tests and the keybinding probe, in a job of its own the suite on the oldest VS Code and in a
- * third the keybinding probe on Windows, and that no job hangs, calls an npm script that does not exist or runs a step before its checkout.
+ * third the same three on Windows, and that no job hangs, calls an npm script that does not exist or runs a step before its checkout.
  * A job of `ci.yml` renamed or removed is red by name, and each spec that reads it is skipped with that as its reason, so the file still
  * loads and its other specs report their own verdicts (INFRA-66: `reads`, in the describe of `ci.yml`).
  */
@@ -360,20 +360,34 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		// would then skip the gate and the extension tests on both Node versions: the coupling the floor's job was taken out of
 		// (INFRA-9b). The floor's own `needs` is read in its spec.
 		expect(job).not.toHaveProperty('needs');
-		// The decision's three commands, in order and alone. `npm run compile` builds `out/extension.js`, without which the probe refuses
-		// to run. No `xvfb-run`: it is Linux's. Neither `npm run check` nor the extension tests: neither has ever run on Windows, and
-		// this job does not ask them to.
-		expect(commandsOf(windows)).toEqual(['npm ci', 'npm run compile', 'node scripts/test/keybinding.test.js']);
+		// The commands in order and alone are the next spec's to read; that the probe is run at all is asked here, of the step below.
+		expect(commandsOf(windows)).toContain('node scripts/test/keybinding.test.js');
 		const step = windows.steps[indexIn(windows, (candidate) => candidate.run === 'node scripts/test/keybinding.test.js')];
 		expect(step).not.toHaveProperty('continue-on-error');
 		expect(step).not.toHaveProperty('if');
 	});
 
+	reads('windows')('runs the local gate, then the extension tests, then the keybinding probe, none on a virtual display', ({ windows }) => {
+		// A human's decision of 2026-12-01 (BACKLOG INFRA-64): this job asks the gate and the extension tests of Windows as well, before the
+		// probe. Until then neither had run there, although the extension writes files and folders and starts a debugger for users on Windows
+		// too; what they do there is read from this job's first result, by a human after a push. The commands in order and alone: `npm run
+		// check` compiles `out/extension.js`, without which the probe refuses to run, so no step compiles on its own; and no command runs
+		// under `xvfb-run`, which is Linux's.
+		expect(commandsOf(windows)).toEqual(['npm ci', 'npm run check', 'npm run test:ext', 'node scripts/test/keybinding.test.js']);
+		// Either would let a red gate or a red suite through: a step that cannot fail the job, or that never runs, measures nothing.
+		for (const command of ['npm run check', 'npm run test:ext']) {
+			const step = windows.steps[indexIn(windows, (candidate) => candidate.run === command)];
+			expect(step, command).not.toHaveProperty('continue-on-error');
+			expect(step, command).not.toHaveProperty('if');
+		}
+	});
+
 	reads('windows', 'ci', 'floor')('caches the Windows build under a key of its own, which neither other job restores for it or from it', ({ windows, ci: job, floor }) => {
 		const cache = windows.steps[indexIn(windows, (step) => step.uses?.startsWith('actions/cache'))];
-		const probe = indexIn(windows, (step) => step.run === 'node scripts/test/keybinding.test.js');
+		// The extension tests download the build, and the probe after them runs on what they left.
+		const tests = indexIn(windows, (step) => step.run === 'npm run test:ext');
 		expect(windows.steps.indexOf(cache)).toBeGreaterThan(-1);
-		expect(windows.steps.indexOf(cache)).toBeLessThan(probe);
+		expect(windows.steps.indexOf(cache)).toBeLessThan(tests);
 		expect(cache.with?.path).toBe('.vscode-test');
 		// A per-run key never exists yet, so no existing entry skips the save, and the prefix restores the previous run's snapshot.
 		expect(cache.with?.key).toContain('-${{ github.run_id }}');
@@ -389,7 +403,7 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 	});
 
 	reads('windows')('gives the Windows job a limit of 30 minutes as well', ({ windows }) => {
-		// One download and two launches of VS Code, as the probe takes in the matrix jobs, whose limit this is.
+		// What the matrix job does on one Node version — one download of VS Code, the suite's two launches and the probe's two —, under that job's limit.
 		expect(windows['timeout-minutes']).toBe(30);
 	});
 
@@ -410,7 +424,7 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		const called = npmScripts(job);
 		expect(called).toEqual(expect.arrayContaining(['check', 'test:ext']));
 		expect(npmScripts(floor)).toEqual(expect.arrayContaining(['compile', 'test:ext:floor']));
-		expect(npmScripts(windows)).toEqual(expect.arrayContaining(['compile']));
+		expect(npmScripts(windows)).toEqual(expect.arrayContaining(['check', 'test:ext']));
 		for (const script of [...called, ...npmScripts(floor), ...npmScripts(windows)]) {
 			expect(scripts, `npm run ${script}`).toHaveProperty(script);
 		}
