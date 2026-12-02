@@ -169,6 +169,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The keybinding probe presses a key again, three attempts at most, in a state it did not get to — on VS Code 1.74.0 a completion
   provider registered late re-runs the suggest list under it — and says at which attempt it got there and why the ones before did
   not (BACKLOG INFRA-111).
+- The extension's own sources can no longer go around the compile that checks them against the types of the oldest supported VS Code's Node
+  without saying so. ESLint refuses a `require()` — also one made by `createRequire` or reached through `process.mainModule` — and a
+  `@ts-ignore`, `@ts-nocheck` or `@ts-expect-error` in them, where each let a call to what that Node lacks pass the compile. A unit test
+  holds that compile to the extension's own sources — none of which may declare a module, augment the global scope, be no module or carry a
+  triple-slash reference — beside the libraries, VS Code's types and Node 16's. A cast to `any` is still lint's warning, as before
+  (BACKLOG INFRA-154). No change to the extension's behaviour.
 
 ## 1.0.5
 

@@ -9766,7 +9766,7 @@ alone does not keep Node's event loop up (Node v24.18.0, macOS; CLAUDE.md, Gotch
 Review: loop-reviewer, foreground: APPROVE, no must-fix; four should-fix, all taken — the Windows skip's reason, a bracket of what ran
 trimmed to it, a watchdog that ends a Node its signal left, README's gloss of the module. Follow-ups: INFRA-160 to INFRA-162 (2026-12-03).
 
-### [ ] INFRA-154 · Three untyped routes pass the compile against Node 16's types: `require()`, `@ts-ignore`, a module augmented in a `.d.ts` `S`
+### [x] INFRA-154 · Three untyped routes pass the compile against Node 16's types: `require()`, `@ts-ignore`, a module augmented in a `.d.ts` `S`
 **Why:** Review of INFRA-148. That compile refuses a typed call of what Node 16 lacks, and only that: `require('util').parseArgs(…)` is `any` to the
 compiler under either set of Node types, `// @ts-ignore` and `// @ts-expect-error` silence the diagnostic in both compiles, and a `.d.ts` under
 `src/` outside `src/test` that augments a module of Node (`declare module 'util' {…}`) gives the compile the member the floor's host lacks. ESLint
@@ -9778,6 +9778,49 @@ of `src/`. None of the three is in the tree [read 2026-12-02: no `require(`, no 
 that a deliberate circumvention needs no guard; whichever is built, one mutant per route turns it red.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox; the infra lane owns `eslint.config.mjs`, so the integrator routes it.
 For the `.d.ts` route, `src/test/unit/node16.test.ts` already walks the files that compile holds.
+**Done:** this commit — decided and built: the guards, not a decision that a deliberate route needs none (2026-12-03). The Why was
+read, and one claim of it did not hold [executed 2026-12-03, macOS arm64, ESLint 10.16.0: `eslint.lintText` on sources of a spec's own,
+`eslint.config.mjs` as it stood]: `tseslint.configs.recommended` refuses a `require()`, a `@ts-ignore` and a `@ts-nocheck` in every
+TypeScript file, `src/test` included, and allows a `@ts-expect-error` with a description. So lint shut the first two routes and nothing
+held it to that, and nothing shut the third. **Run, each through both compiles** (the same spec: Node 16's types, then the tooling's): a
+`require('os').availableParallelism()`, a `require` made by `createRequire(__filename)` and one reached through
+`process.mainModule?.require` pass both; `// @ts-ignore`, `// @ts-nocheck` and `// @ts-expect-error` on a line that has an error of its
+own pass both — on a line the tooling's types find clean the main compile refuses the unused directive, TS2578, so there it is no route
+—; `declare module 'util' {…}` passes, in a `.d.ts` and in a `.ts`; `declare global {…}` in a module passes; a file that is no module
+passes — a script's `declare namespace NodeJS {…}` or `declare function` merges with the types of Node, `.d.ts` and `.ts` alike; a
+`namespace` with no `declare` in a `.ts` did not give the member —; `/// <reference types="node" />` passes and brings every file of the
+tooling's types into the compile; `/// <reference path="../globals.d.ts" />` to a script outside `src/` passes; an import from outside
+`src/` of a `.d.ts` holding `declare global` passes. **Built.** In `eslint.config.mjs`, one block on `src/**` outside `src/test` — three
+specs import `createRequire`, and `src/test` runs on the tooling's Node —: `@typescript-eslint/no-require-imports` and
+`@typescript-eslint/ban-ts-comment` written out, the latter with `@ts-expect-error` refused too, and two rules the recommended set
+lacks: `no-restricted-imports` on `module` and `node:module`, `no-restricted-properties` on `process.mainModule`. In
+`src/test/unit/node16.test.ts`, three describes more: ESLint run on sources of the spec's own — ten routes, each refused by one rule;
+three reported nothing in `src/test`; `.tsx`, `.mts` and `.cts` covered; two ways left open, reported nothing and held so —; the
+routes above, each through both compiles, a package's types that reference Node's among them; and the guard over what the compile
+reads: `bringsIn` — a module declared, the global scope augmented, a file that is no module, a triple-slash reference,
+`NodeFlags.GlobalAugmentation`
+telling `declare global` from a namespace named so — beside which files it may read: the extension's own sources (a `.json` under
+`src/` aside) and, under `node_modules/@types`, at any depth, VS Code's alone at the top; a package's types that reference Node's are
+refused so. `compile()` tells of the folders of the files it serves as existing, that a package served from memory be imported.
+**Mutants, each red where its rows are and green elsewhere:** lint's four rules off in one run, ten rows; `ban-ts-comment` at the
+recommended options, the `@ts-expect-error` row alone; `ignores` emptied, the three `src/test` rows; the block's `files` narrowed to
+`.ts`, one row; the guard's, one a run — the declared-module check gone, three rows; the augmentation's, two; the module's, three; the
+reference's, three; `allowed` made always true, five, and after the review six —; each reverted.
+**Decided here, to ratify:** `@ts-expect-error` is refused outright in the extension's own sources, where the recommended set asks a
+description; every file of them is to be a module, one of side effects alone included (`export {}` makes one); the whole of `module`
+is restricted, not `createRequire` alone, for a namespace import passes that; a declaration for a module that has no types of its own
+(`declare module 'x';`) is refused too — the extension's one dependency has types. **Left open on purpose:** a `require` reached under
+another name (`const p = process; p.mainModule`, `await import('module')`), and a cast to `any`, which `no-explicit-any` warns of —
+the visible way around the types; what the types of a package the sources import declare of the global scope, a package being a
+human's decision; a `.js` file under `src/`, which esbuild bundles and neither compile reads, `allowJs` being off [read, not run: the
+main compile refuses an import of one that has no `.d.ts` beside it]. Not measured: what `npm run bundle` makes of a `declare module`
+in a `.ts`; a nested copy of the tooling's types — a package's `/// <reference types="node" />` resolved the top-level copy, a package
+served from memory —, which `allowed` refuses by its path; no file on disk was a mutant, as nothing allowlisted deletes one — the
+guard's rows are files served from memory, the whole tree for one. Review: loop-reviewer, foreground: APPROVE, no must-fix; four
+should-fix, all taken — rows for the doors left open, `allowed` at any depth, the message of a whole `module`, `own` gone from the
+guard's spec with the extra names held by a row — and three of its follow-ups taken: the guard's rows compile Node 16's types alone
+(the file 4.7 s by its own run, 6.6 before), a `.json` under `src/` not refused, the CHANGELOG bullet at the list's end, for
+`autonomy-core` adds one at its top. Follow-ups: none; the four clauses to ratify are in the human follow-ups.
 
 ### [ ] INFRA-157 · A failed write of the probe's output during the download of VS Code leaves the archive it staged `S`
 **Why:** Review of INFRA-150. A signal removes the archive the download staged (INFRA-21): `downloadVSCode` in
