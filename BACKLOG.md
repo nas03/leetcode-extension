@@ -8488,7 +8488,7 @@ on GitHub). Whether a job whose tests failed should still save the download is f
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
 
-### [ ] INFRA-13 · Name the audit findings that are left after P2-40 `S`
+### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
 (2 moderate, 3 high)` to `4 vulnerabilities (3 moderate, 1 high)`. The line counts and does not name, and how npm counts is
 not known here, so which of the four belong to the mocha chain — which did not change — and which, if any, are new is open.
@@ -8517,6 +8517,25 @@ So two real findings (minimatch in vsce's tree, serialize-javascript in mocha's)
 `"Bash(npm audit)"` there or pastes the output here. The output is pasted above.
 **Attempts:** 0 — nothing was built; the loop cannot run the command that names them.
 **Needs human (guardrail):** this item is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it.
+**Done:** this commit — built outside lane mode, by a session the integrator started with `npm audit` allowed to be read (so the
+Attempts and guardrail lines above are history). [executed 2026-12-02, npm 11.16.0, on `autonomy` @ `86d97db`] `npm audit` → `5 vulnerabilities (3 moderate,
+1 high, 1 critical)`: the two of 2026-11-29, each counted twice, and one new, `cross-spawn` 7.0.0 - 7.0.6, critical,
+GHSA-ghv9-86vm-4v8m (command injection on Windows when spawning batch files), at 7.0.6 under `eslint` (`^7.0.6`). Classified as P2-2
+did:
+- `cross-spawn` — dev-only (eslint's; not in the VSIX). Moved within its range: `npm update cross-spawn` → 7.1.2 (lockfile only, with
+  `resolved` and `integrity`); `manifest.test.ts` holds it above the advisory's range (mutant: 7.0.6 back, red). npm also wrote the
+  lockfile's own root `version` as `package.json`'s 1.0.5, which the release commit had left at 1.0.4 — a sync, not a bump.
+- `minimatch` 10.2.6 (+ `@vscode/vsce`, counted again) — dev-only; reachable only through the patterns vsce reads, ours
+  (`.vscodeignore`). Cannot move: 10.2.6 is the newest 10.x and vsce 4.1.1 asks `^10.2.6`; npm's fix is vsce 3.9.1, a downgrade.
+  Accepted until a vsce on minimatch 11.0.8 or later.
+- `serialize-javascript` 6.0.2 (+ `mocha`, counted again) — dev-only; mocha 10.8.2 loads it for `--parallel` alone, which the suite
+  does not use (P2-40). Cannot move: 6.0.2 is the newest 6.x and mocha 10 asks `^6.0.2`; npm's fix is mocha 12, which the floor cannot
+  load (Gotchas). Accepted while mocha stays on 10.
+After it: `npm audit` → `4 vulnerabilities (3 moderate, 1 high)`, the two accepted; `npm audit --omit=dev` → `found 0 vulnerabilities`.
+The spec reads every `cross-spawn` entry of the lockfile, a nested one too (mutant: a nested 7.0.6, red). Review: approved; applied —
+nested copies, this clause. Left as the review's follow-ups, not filed: look again once a vsce on minimatch 11.0.8 or later is out
+(`npm audit` names it then), and the `--parallel` claim is [read] — the acceptance of `serialize-javascript` holds while the suite
+runs mocha without it.
 
 ### [x] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
 **Why:** Review of P2-40. `.gitignore` ignores `*.log`; `.vscodeignore` does not, and vsce — which walks the folder without

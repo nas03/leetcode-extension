@@ -215,6 +215,21 @@ describe('package-lock.json', () => {
         expect(bare, 'entries without resolved and integrity').toEqual([]);
     });
 
+    it('holds cross-spawn above the range of its advisory, as INFRA-13 moved it (eslint\'s, dev-only)', () => {
+        // [executed 2026-12-02] `npm audit`: cross-spawn 7.0.0 - 7.0.6, critical, GHSA-ghv9-86vm-4v8m (command injection on Windows
+        // when spawning batch files); `npm update cross-spawn` moved it to 7.1.2 inside eslint's `^7.0.6`. A lockfile written
+        // again from an older state would bring 7.0.6 back without a word: npm's summary counts and does not name.
+        // Every copy, a nested one too. A major other than 7 is red on purpose: eslint asks `^7.0.6`, and another major is a
+        // change to read, and this line to move with it.
+        const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, { version?: string }> };
+        const copies = Object.entries(packages).filter(([path]) => path === 'node_modules/cross-spawn' || path.endsWith('/node_modules/cross-spawn'));
+        expect(copies.length, 'cross-spawn entries in the lockfile').toBeGreaterThan(0);
+        for (const [path, { version = '0.0.0' }] of copies) {
+            const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
+            expect(major === 7 && (minor > 0 || patch > 6), `${path} ${version}`).toBe(true);
+        }
+    });
+
     it('carries `hasInstallScript` for three packages alone: npm\'s mark, on the three its warning names (INFRA-32, P2-1)', () => {
         // The mark is npm's, not a script: [read] fsevents declares none (the spec above says so), and only this entry says it has
         // one. The three that npm's allow-scripts warning names at `npm ci` on macOS (the spec above quotes it; on Linux `fsevents`,

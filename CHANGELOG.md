@@ -58,6 +58,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   removes it beside its instances' profiles (INFRA-21).
 - The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
   the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+- The development tree's `cross-spawn` (eslint's) moved from 7.0.6 to 7.1.2, out of a critical advisory (GHSA-ghv9-86vm-4v8m); the two
+  findings `npm audit` still names — `minimatch` under vsce, `serialize-javascript` under mocha 10 — are dev-only and recorded as
+  accepted; the runtime tree has none (INFRA-13).
 
 ## 1.0.5
 

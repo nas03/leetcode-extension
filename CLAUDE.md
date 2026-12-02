@@ -416,7 +416,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   suite passes on 1.74.0 and on 1.148.0); that line depends on the deprecated `glob@8` (dev-only, not in the VSIX).
   The pin keeps `npm audit`'s finding for `mocha` 10.x through `serialize-javascript` 6.0.2 in the development tree; it is
   accepted as dev-only (P2-40): neither is in the VSIX, and mocha 10.8.2 loads `serialize-javascript` only in its worker pool
-  for `--parallel`, which the suite does not use [read].
+  for `--parallel`, which the suite does not use [read]. Accepted the same way (INFRA-13): vsce 4.1.1's `minimatch` 10.2.6, the newest
+  10.x, which reads only our `.vscodeignore`. `npm audit` then names these two alone, each counted twice, and `--omit=dev` none.
 - Never pipe an extension test run through `head` [executed 2026-11-29]. `head` exits first and the launcher dies of the
   broken pipe. Observed next: the two floor runs that followed (2 s and 35 s on) failed with "Running extension tests
   from the command line is currently only supported if no other instance of Code is running", `npm run test:ext` on the
