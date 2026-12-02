@@ -1639,7 +1639,7 @@ offline. No capture of a successful answer is under `src/test/` (the loop cannot
 to the queried fields; the captured refusal stands for a rejected lookup. What speaks for that shape: the refusal's own "Did you mean" list
 names `questionId`, it shows that the question there is a `QuestionNode`, and `r07` has such a node's `questionId` as a string (the review).
 Not known either: whether LeetCode gives an anonymous request
-the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31.
+the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31b.
 `npm run check` exit 0 (0 errors / 1 warning, 184/184), `npm run test:ext` 10/10, `npx vsce ls` = the 14 project files (P0-5c's 13 +
 `out/daily.js`) + the axios tree, no test/dev/loop file. Size: raw 529 added + 20 removed — code, manifest and suite registration 141,
 specs 317, the rest this file, CHANGELOG, README and CLAUDE.md; over the ~400 of rule 8, whose measure is still open (P0-1) (2026-11-29).
@@ -11741,6 +11741,17 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
+**Needs human:** a capture, which the loop cannot make (rule 9).
+**Why:** Review of P2-31a. The six specs it added to `src/test/unit/daily.test.ts` hold the guard to `live-daily.json`, whose problem
+(1459, "Apply Discount Every n Orders") has the slug its title gives: asked for by the title's slug, the captured spec that says the
+problem is asked for is green [executed under a mutant; P2-31a's record]. That LeetCode's own slug is the one asked for is told by five
+written specs, on Pascal's Triangle, alone. A capture of the lookup on a day whose challenge's title gives not its slug (an apostrophe,
+a symbol) would hold it to LeetCode's answer too.
+**Done when:** a human captures the lookup's answer on such a day, byte for byte under `src/test/unit/responses/`, and this record names
+the day and the title; a spec of `src/test/unit/daily.test.ts` gives it as the lookup's answer and holds the slug asked of LeetCode to
+the capture's; a mutant asking for the title's slug is red; `npm run check` exits 0.
+
 ### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
 **Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
 (`src/test/unit/fixtures.ts`: a representative snapshot and no live capture, as its header says), and `src/test/unit/readme.test.ts` holds
@@ -12949,7 +12960,7 @@ an `Input:` line. A spec's title in `runnable.test.ts` that said `Input:` stands
 label's line, was made true. Follow-up filed: P2-409, README's Two Sum demo a written snapshot of two examples where LeetCode's page
 states three.
 
-### [ ] P2-31a · No capture of a successful daily-challenge answer `S`
+### [x] P2-31a · No capture of a successful daily-challenge answer `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-daily.json`: HTTP 200, `{"data":{"activeDailyCodingChallengeQuestion":{"question":{"questionId":"1459","title":"Apply Discount Every n Orders","titleSlug":"apply-discount-every-n-orders"}}}}` — `questionId` is a string. Left: a spec checks `isDailyChallenge` against it.
 **Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under
 `src/test/` is the refusal of `frontendQuestionId` (`responses/r10-daily.json`), and the loop is offline (P2-14 for `handoff/`). So the
@@ -12962,14 +12973,39 @@ byte.
 on its day as the challenge, "recorded here, with a spec either way". Split here by the loop, in place, for a human to ratify: the first
 two are this item's; the third waits on a second capture, of a day whose challenge is a Premium problem, which only a human can make
 (rule 9): P2-31b's.
+**Done:** this commit. `src/test/unit/daily.test.ts` imports `live-daily.json`, and its header names the source, a human's of 2026-11-30
+(P2-299's convention). Byte for byte is the human's word for the copy, the Done when's: [read] the file's one line is the body the
+record's line names; a copy against the capture's own file nobody proved, the loop reading neither folder. Six specs in a `describe` of
+their own hold the guard to the capture through `fetchDailyProblem`: the fixture's claim, the whole body as the record's line gives it
+(a question with `questionId`, `title` and `titleSlug`, each a string, and nothing else); the capture as the lookup's answer is taken,
+and the problem is asked for and linked by the lookup's slug (for this problem the one its title gives: see below); the challenge's
+title and id, the id read as a number, name it in the error where LeetCode then has no such problem; and the capture with each of its
+three fields made a number is refused as an unexpected shape before any problem is asked for. No source changed. What the capture shows,
+and what is held now: the shape the specs of P1-2 wrote after the query is LeetCode's, `questionId` a string. Not held here, said by a
+run: the day's problem has the slug its title gives, so a fetch by the title's slug passes the captured specs (five of the written ones,
+on Pascal's Triangle, are red under it; P2-411); no capture of problem 1459's own answer is on file, so the problem's answer in these
+specs is the fixture's under the captured question, and the problem's title and number are asserted nowhere in them. Mutants, each run
+once on the final spec and restored: the guard asking a string of `questionId` alone, four red (two written rows, two of the table); the
+capture's id made a number in the file, three red, this file alone of the unit suite; the id not read as a number, two red (the written
+spec of the message and the captured one); the lookup's title dropped, the same two. Red once before the first mutant, by a slip of this
+session's: `liveDailyResponse.data` was given where the transport takes a body, and `responseData` refused it. Gate: check 3415 in 55,
+before the review and after it; ext on VS Code 1.149.0 336 passing, 4 pending, then 1 passing, exit 0, before the review, on a tree whose
+product code is the committed one; the floor not run, nothing of the extension suite having changed. 136 raw lines for the item, the
+block commit's 23 among them (BACKLOG.md, CHANGELOG.md and the spec's), 11 of them P2-411's. README not edited, no user-facing change
+(2026-12-03).
+**Review:** loop-reviewer, foreground, one pass (6.0 min / 106.7k tokens / 49 tool uses): APPROVE, no must-fix; four should-fix, all
+taken. The spec's title, its comment, the CHANGELOG's bullet and this record said "the slug LeetCode sent" where the captured spec
+cannot tell it from the title's; the two placeholders for the size; P2-31b's Why said of 2026-11-28 "an ordinary day", which nothing
+read; P1-2's record pointed at P2-31, a heading gone, and points at P2-31b now. Follow-ups: P2-411 filed, a captured lookup of a day
+whose title gives not its slug (needs human); "byte for byte" said here as the human's word.
 
 ### [!] P2-31b · Is a Premium problem described on its day as the challenge? A capture of such a day, and a spec either way `S`
 **Why:** The last clause of P2-31's Done when, which this slice holds: whether LeetCode gives an anonymous request the description of a
 Premium problem on its day as the challenge is not known (P1-2's record says so too). Today one spec of `src/test/unit/daily.test.ts`
 holds the way in which LeetCode withholds it, `reports a Premium-only challenge (captured answer, problem 163)`: a lookup written to
 name problem 163, and the capture of its `question` answer of 2026-11-28 (`r07-details-paid-missing-ranges.json`, `content: null`), asked
-of LeetCode on an ordinary day. Whether it answers so on the day is what the capture is to show; the way in which LeetCode gives the
-description has no capture and no spec.
+of LeetCode that day; whether that was the problem's day as the challenge was not read. Whether LeetCode answers so on the day is what
+the capture is to show; the way in which LeetCode gives the description has no capture and no spec.
 **Done when:** a human captures, on a day whose challenge is a Premium problem, LeetCode's answers to the crawler's lookup and to its
 problem query, from a request that is not signed in, byte for byte under `src/test/unit/responses/`; what they show is recorded here; a
 spec in `src/test/unit/daily.test.ts` states the daily command's outcome on them: the problem, where LeetCode gives the description;
