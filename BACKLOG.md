@@ -7485,7 +7485,7 @@ that the four states name the command; and that every state whose Escape is read
 command after the key, on the first attempt alone, not awaited, a state's `clear` removed, and a list state without it. Not measured: Linux
 and Windows — a human reads CI.
 
-### [ ] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
+### [!] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
 **Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human
 after a push. Neither has ever run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone —, although the extension writes files
 and folders (`src/problemFileDisk.ts`) and starts a debugger (`src/debugExamples.ts`) for users on Windows too. Three unit specs skip themselves
@@ -7497,8 +7497,28 @@ is red on Windows alone is filed by its lane or fixed, and the record of INFRA-6
 read (the review of INFRA-64): a required check of a branch protection is keyed by the job's `name`, which that commit changed — if
 `main`'s requires `Keybinding probe on Windows`, the human renames it; a run that times out at 30 minutes is answered by raising the
 limit, not by taking the two steps out again; and a spec red on Windows alone is read for the runner's `core.autocrlf` before it is
-filed: `.gitattributes` has no `eol` rule, so an exact-text spec could see CRLF there. Not in `scripts/lanes.conf`: the integrator
-lists it, or the human reads the run and closes it.
+filed: `.gitattributes` has no `eol` rule, so an exact-text spec could see CRLF there. In the infra line of `scripts/lanes.conf`
+at 2026-12-03 [read]: the lane took it and blocked it, below.
+**Measured before the block [executed 2026-12-03, `autonomy-infra` at `defbe94`, `git log` and `git show`; no CI run was read —
+a run is a human's to read]:** no run that the tree's records name has run the gate or the suite on Windows. The three the records name
+for that job — 46778249713 (`autonomy` @ 712a901; INFRA-63's, INFRA-114's and INFRA-130's lines), 46783402820 (@ c3e6492;
+INFRA-131's, INFRA-132's and INFRA-114's Done) and 46825992373 (@ 2bd58b9; INFRA-112's) — are at commits before `117d34e`
+(INFRA-64's, 2026-12-02): `git log 117d34e..712a901`, `..c3e6492` and `..2bd58b9` list no commit, and
+`git show <commit>:.github/workflows/ci.yml` holds at each the job as INFRA-61 shaped it — `name: Keybinding probe on Windows`,
+`npm run compile` and the probe alone. At `117d34e` the job is `Gate, extension tests and keybinding probe on Windows`, with
+`npm run check` and `npm run test:ext` before the probe: the run to read is the first of a commit at or after it. Not known here:
+which commits the human has pushed since, and what their runs showed.
+For the same read: INFRA-112's, INFRA-131's and INFRA-114's lines say of runs 46825992373 and 46783402820 "all five jobs green",
+where the workflow at both commits defines four — `ci` over Node 22 and 24, `floor`, `windows` —; `.github/workflows/` has held
+`ci.yml` alone since it was added (`c0b0abd`). Whether a run listed five or the three lines miscounted is the human's to say, and
+the three lines follow.
+**Blocked:** the reading is a human's — no Windows runner is reached from the loop's machines; a run is read by a human, or by the
+integrator where a human so decides, as for INFRA-12d —; unblocked when the first run of a commit at or after `117d34e` has been
+read for the job `Gate, extension tests and keybinding probe on Windows`: green, and this closes with the run's number; or red, and
+each spec red on Windows alone is filed by its lane or fixed, the runner's `core.autocrlf` read first, as the Notes say. With it
+the reading says whether those runs listed five jobs. The human sets the item back to `[ ]` with the reading here; the loop then
+makes the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
+**Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
 ### [ ] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
 **Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
