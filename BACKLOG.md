@@ -6479,7 +6479,7 @@ Not measured: how a tab typed between two words is filtered; how often a user ty
 before that.
 **Attempts:** 0
 
-### [!] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
+### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
 pins it), so `LCP 06` and `lcp` are a title's text, and no title is an id: nothing is listed, although the list holds such ids and
 the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, whose two titles are made up). `numberOf` of
@@ -6516,6 +6516,7 @@ the letters stripped as P2-43 strips a number's, which holds only if the list wr
 order of P0-10a kept (`byNumber`), with specs and README's "Search Examples".
 **Blocked:** a human's decision — the loop recommends "it is not", the item closing as now; unblocked when a human decides; a capture of
 the whole list showing an id that is not a number reopens it, the decision still a human's.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** it is not, as the loop recommends. LeetCode's list holds no id that is not a number (the captures of 2026-11-30 and 2026-12-01), so there is no id to match `LCP 06` against; the item closes as it stands. A capture of the whole list showing such an id reopens it. P2-400's rewording of the spec list's doc goes on.
 **Attempts:** 0
 
 ### [ ] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
