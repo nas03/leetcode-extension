@@ -6876,7 +6876,7 @@ lane at 13:20 while this session ran.
 extension test runs, and holds for the probe's —: of that run the profile stays in the temporary folder, `vsc-kb-vh41Mx`, to be removed by
 hand; whether its instance ended was not read (`ps` is not allowlisted).
 
-### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
+### [x] INFRA-67a · Two places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human") and a spec's comment `S`
 **Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of
 `npm ci` in CLAUDE.md says of esbuild's postinstall "whether INFRA-32's decision covers it is P2-150, needs human" and of `@vscode/vsce-sign`'s "That the
 scripts are off is not what the tree does, and it is **not decided** (INFRA-37, needs human)". Both are `[x]` by a human's decision of 2026-11-30 — INFRA-37's:
@@ -6893,15 +6893,65 @@ one install that was looked at, that npm had run the postinstall all the same �
 to say." (found by the review of this item).
 **Done when:** the row's two clauses say the decisions — esbuild's postinstall runs, and so does `@vscode/vsce-sign`'s, both under "no `allowScripts` entry; the
 script runs" — and the row says "needs human" and "not decided" of neither; nothing else in the row changes: its sentence "Not looked at" stays, for none of the
-records of INFRA-32, INFRA-37, INFRA-1 and INFRA-9b holds any of its three [read 2026-12-01]. CHANGELOG's bullet names the three packages, the spec's third and the
-decisions, with no "open still", and stays under `[Unreleased]`. The spec's comment says the decision in place of "whether it is to run is open, and a human's to
-settle (INFRA-37)": a comment alone, its assertions untouched. No spec reads the row or the comment, and `readme.test.ts` reads CHANGELOG.md for command titles and
-setting names alone, so nothing is seen red: the evidence is the diff and the two records.
+records of INFRA-32, INFRA-37, INFRA-1 and INFRA-9b holds any of its three [read 2026-12-01]. The spec's comment says the decision in place of
+"whether it is to run is open, and a human's to settle (INFRA-37)": a comment alone, its assertions untouched. No spec reads the row or the
+comment, so nothing is seen red: the evidence is the diff and the two records. (INFRA-67's Done when had a third clause, the CHANGELOG's
+bullet: it is INFRA-67b's, cut from this item at its build — its Why says why.)
 **Notes:** INFRA-37's record asks three things "for the same sitting" as its decision — a CI run read for whether the npm of Node 22 on `ubuntu-latest` prints the
 warning, a line in README's Building block that says what to expect, and why npm marks `fsevents` `hasInstallScript` —; none is recorded as done — INFRA-32's record lists
 them under "Not verified". They are the integrator's to file or to close with a sentence. "Do not run
 `npm approve-scripts`" is INFRA-32's decision and stays.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the item is built as its Done when says. Of the three asks in INFRA-37's record: the CI read stays a human's (it comes with the next run read); README gets no line about the warning, since npm prints it and goes on; why npm marks `fsevents` is left unexplained, as the row already says its package.json declares no script. All three are closed with this sentence.
+**Done:** this commit — the two clauses of the `npm ci` row say the decisions: esbuild's postinstall runs, it puts the platform binary in
+place — dev-only, not in the VSIX —, under "no `allowScripts` entry; the script runs" (P2-150); the scripts run by INFRA-37's decision —
+INFRA-32's reads "no `allowScripts` entry; the script runs", esbuild's covered by it —. The row's "needs human" and "not decided" are gone,
+and "all the same" with them, for the script runs by decision; nothing else in it changed but the clause the review added (below): "Not
+looked at" stays. The spec's comment says the decision where it said the running was open; its assertions are untouched [read after the
+edit: `git grep -o -h -E "needs human|not decided|no .allowScripts. entry; the script runs"` on CLAUDE.md and the spec — "needs human"
+once, on another line of CLAUDE.md, "not decided" nowhere, the decision's words in each clause and in the comment]. The item was split in
+place at its build: the CHANGELOG's bullet is INFRA-67b, `[!]` — it stands in `## 1.0.5` since `27cf6ed`, where rule 3 leaves a session no
+bullet to edit. 45 raw lines over three files before the review, 68 after it (BACKLOG.md 37 then 60, CLAUDE.md 2, the spec 6). Gate on
+this tree: `npm run check` exit 0 (47 files, 2640 tests); `npm run test:ext` on VS Code 1.149.0 (v24.22.3): 304 passing, 4 pending, the
+folder run 1 passing, exit 0 for both launches. No user-facing change: no entry of the CHANGELOG.
+**Review (loop-reviewer, foreground; 6.4 min / 107k tokens / 65 tool uses): APPROVE, no must-fix; three should-fix, all taken.** (1)
+INFRA-67b's `**Blocked:**` and `**Attempts:**` on two lines, as the blocked items have them. (2) Its Why said rule 3 keeps a session off "the
+published sections" with no word on whether 1.0.5 is published: the repo says it is on `main` (`bb87dc8`, `27cf6ed` its parent) — in the Why
+now; whether the Marketplace has it stays a human's. (3) INFRA-32's review made a must-fix of a later session's taking a new install script
+for running by decision, and the row as rewritten no longer said of a fourth package that its running is a human's to decide — the spec's
+comment did. Added to the row, past its two clauses and so to ratify: "change it with the spec, and whether its script runs is a human's to
+decide, as `@vscode/vsce-sign`'s and esbuild's were (INFRA-37, P2-150)". The split was read against its four reasons and stands. The
+reviewer read the commits dated after the release as editing under their lanes' `[Unreleased]` alone; one dated before it and no ancestor of
+it, `5e05bb1`, is what changed nine lines of the section on `autonomy` — in INFRA-67b's Why, read after the review. Not taken: a parenthetical
+on the spec's dated quote of "2 packages" — the next spec names the three, and the Done when names the one sentence to replace;
+`[Unreleased]`'s two `### Fixed` and two `### Development` headings, left by the lanes' merges — the integrator's. The reviewer verified
+besides: the two decisions word for word, esbuild a devDependency and `node_modules/**` ignored, the two `expect` lines untouched, no lane's
+pending hunk near this change's. It could not run `npm run test:ext`, nor say whether the Marketplace has 1.0.5.
+
+### [!] INFRA-67b · CHANGELOG's bullet on the `allow-scripts` warning calls the scripts' running "open still" and names two packages: it stands in `## 1.0.5`, where rule 3 leaves a session no bullet to edit — needs human `S`
+**Why:** INFRA-67's third place, cut from INFRA-67a at its build (2026-12-02). INFRA-67's Done when asked that the bullet "stays under
+`[Unreleased]`", as it did when the item was written and when a human decided it (`7ad88bd`, 01:49: "the item is built as its Done when
+says"). It does not: `27cf6ed` (2026-12-02, 02:20, "chore(release): update version to 1.0.5 and update changelog") changed `-## [Unreleased]`
+to `+## 1.0.5` [read: `git show 27cf6ed -- CHANGELOG.md`; the bullet stands at line 393 of the file, `## 1.0.5` at line 88], and the lanes'
+sessions opened `## [Unreleased]` above it again, `4d037dc` (INFRA-69, 07:32) the earliest of four commits to [read: `git log --oneline
+-S"## [Unreleased]" -- CHANGELOG.md`; one heading is left, at line 5]. Autonomy rule 3 keeps a session off the published sections. That 1.0.5
+is on `main` the repo says: `main` is at `bb87dc8` (02:20), `27cf6ed` its parent, and `## 1.0.5` is its CHANGELOG's first section [read
+2026-12-02: `git log -4 main`; `git grep -n -E "^## " main -- CHANGELOG.md`]. Whether the Marketplace has it, and which of its bullets a
+session may correct, is P2-305's, a human's to say: so P2-64 closed on a wording it left alone, as P2-305's Why says — whose "not known
+here" of the publishing the lines about `main` answer in part. Nor is the section on `autonomy` the release's, whole: `git diff --numstat
+27cf6ed HEAD -- CHANGELOG.md` reads `131 9`, and the nine are the two bullets of the download's deadline as the release has them: INFRA-38a's
+`5e05bb1` (01:05; no ancestor of `27cf6ed`, and under `[Unreleased]` on its lane) rewrote them to say "where it stages one — a zip on
+macOS", a phrase neither `main`'s nor `27cf6ed`'s file has [read 2026-12-02: `git show 5e05bb1 -- CHANGELOG.md`; `git grep -c "where it
+stages one"` on `main`, `27cf6ed` and `HEAD` — none, none, twice]. So a bullet's standing in `## 1.0.5` on `autonomy` says neither that a
+session kept off it nor that it was released as it stands. Two commits added to the section while it was the only one, `13036aa` (02:23) and
+`141a957` (02:25). The bullet as it stands: "two packages, `@vscode/vsce-sign` and `fsevents`", "on a third package with an install script",
+"The decision was to leave both scripts off, and that is open still (BACKLOG INFRA-37)".
+**Done when:** a human answers P2-305 for this bullet. If it may be corrected where it stands, it names the three packages —
+`@vscode/vsce-sign`, `esbuild` and `fsevents` —, the spec's fourth package ("a third package" has been wrong since P2-1 named the third) and
+the decisions — "no `allowScripts` entry; the script runs" (INFRA-32, as INFRA-37 read it; P2-150) —, with no "open still". If it may not,
+the human says where the correction goes, or closes this with a sentence. `readme.test.ts` reads CHANGELOG.md for command titles and setting
+names alone, so nothing is seen red: the evidence is the diff.
+**Blocked:** the bullet stands in `## 1.0.5`, on `main` since `bb87dc8` — unblocked when a human answers P2-305.
+**Attempts:** 0 — nothing for the loop to try; no WIP branch, for nothing was written.
 
 ### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
 **Why:** Found in INFRA-43. `moveFocus` (`pickProblem.test.ts`, `showHints.test.ts`) waits 150 ms before each move, as CLAUDE.md says a move
