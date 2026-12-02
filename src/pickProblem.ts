@@ -38,9 +38,9 @@ export interface ProblemList {
   onDidChangeValue(listener: (value: string) => unknown): vscode.Disposable;
   onDidAccept(listener: () => unknown): vscode.Disposable;
   onDidHide(listener: () => unknown): vscode.Disposable;
-  /** The focused row, which a click on a star leaves focused (BACKLOG P1-6). Optional, as the two below. */
+  /** The focused row, which a click on a star leaves focused (BACKLOG P1-6), as the row that says a search waits for the problem list does when it comes and when it goes (BACKLOG P2-366). Optional, as the two below. */
   activeItems?: readonly vscode.QuickPickItem[];
-  /** Whether new rows keep the list where it was scrolled to: set while a star is shown. */
+  /** Whether new rows keep the list where it was scrolled to: set while a star is shown, and while that row comes or goes with the same problem focused. */
   keepScrollPosition?: boolean;
   /** A button of a row was clicked: the star (BACKLOG P1-6). Optional: a list without it offers no star. */
   onDidTriggerItemButton?(listener: (event: vscode.QuickPickItemButtonEvent<vscode.QuickPickItem>) => unknown): vscode.Disposable;
@@ -244,11 +244,34 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
   // Whether the search asked last waits for LeetCode's problem list (BACKLOG P2-49): the list says so in a row under those it shows
   // (`downloadingRow`), which a click on a star makes again with them
   let waitingForList = false;
-  const showProblems = (problems: readonly LeetCodeProblemInfo[], alwaysShow: boolean): void => {
+  /**
+   * The rows of the list, as `problems` and the flag that says whether they stay listed whatever is typed. `again` says that the rows replace
+   * others that stood, and by what (BACKLOG P2-366): `'wait'`, the row that says a search waits for the problem list coming or going, or the
+   * answer of a search that waited; `'star'`, a star clicked. VS Code puts the focus on the first row it lists and scrolls back to the top
+   * whenever rows are set, the same rows made again among them [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the page read through its
+   * debugging port], so the problem focused before is looked for among the rows and focused again — VS Code scrolls to a row it is told to
+   * focus —, the list kept scrolled where it was meanwhile. For a star the scroll is kept whatever is focused, for the row clicked must not
+   * move under the pointer (BACKLOG P1-6). For the wait the scroll is kept only where the focus is given back: where no problem row is focused,
+   * or its problem is not among the rows, both are VS Code's — its first row, scrolled to, so that the row Enter takes stays in view —, as at
+   * every making of the rows without `again`.
+   */
+  const showProblems = (problems: readonly LeetCodeProblemInfo[], alwaysShow: boolean, again?: 'wait' | 'star'): void => {
     shown = { problems, alwaysShow };
     const starred = favourites();
     const rows = problems.map(problem => toRow(problem, alwaysShow, starred));
-    quickPick.items = waitingForList ? [...rows, downloadingRow()] : rows;
+    const next = waitingForList ? [...rows, downloadingRow()] : rows;
+    const focused = again === undefined ? undefined : quickPick.activeItems?.[0];
+    const refocused = isProblemRow(focused) ? next.find((row) => isProblemRow(row) && row.titleSlug === focused.titleSlug) : undefined;
+    if (refocused === undefined && again !== 'star') {
+      quickPick.items = next;
+      return;
+    }
+    quickPick.keepScrollPosition = true;
+    quickPick.items = next;
+    if (refocused !== undefined) {
+      quickPick.activeItems = [refocused];
+    }
+    quickPick.keepScrollPosition = false;
   };
   // Before anything is typed, and once the text is cleared: the favourites, in the order they were starred — each with the title and
   // the difficulty the kept problem list holds for its slug (BACKLOG P2-122), as it was kept where the list does not hold it. LeetCode
@@ -288,19 +311,24 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
         // search of a day does. The list says so meanwhile (`downloadingRow`), from here — read as the search is asked — until the answer
         // (BACKLOG P2-49); a crawler that says nothing of the list gets no such row. The rows stay under it, as they do while any search
         // waits (BACKLOG P2-86). Read anew at each search asked, and the rows made again when the answer changed: a row left by a search
-        // whose answer was dropped for a newer one goes with that newer search
+        // whose answer was dropped for a newer one goes with that newer search. The rows made again are the same problems: the focus and the
+        // scroll stay where they were, as the rows stay (BACKLOG P2-366)
         const waits = search === latestSearch && crawler.keepsProblemList !== undefined && !crawler.keepsProblemList();
         if (waits !== waitingForList) {
           waitingForList = waits;
-          showProblems(shown.problems, shown.alwaysShow);
+          showProblems(shown.problems, shown.alwaysShow, 'wait');
         }
         const problems = await answer;
         if (search === latestSearch) {
+          // A search that waited for the problem list may have left the user the time to walk down the rows: the row focused then stays
+          // focused when the answer replaces them, where the answer holds its problem (BACKLOG P2-366). A search that waited for nothing
+          // is VS Code's own: its first row is focused, as at any search
+          const waited = waitingForList;
           waitingForList = false;
           // The rows of a search typed with a difficulty prefix are shown whatever is typed: the search has filtered by it,
           // and VS Code's own filter would hide them all, as no line contains the prefix (`toRow`)
           // The favourites among them first, each part in the search's order (BACKLOG P1-6)
-          showProblems(favouritesFirst(problems, starred), parseSearchQuery(value).difficulty !== null);
+          showProblems(favouritesFirst(problems, starred), parseSearchQuery(value).difficulty !== null, waited ? 'wait' : undefined);
         }
       } catch (error) {
         if (search === latestSearch) {
@@ -333,14 +361,9 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
       // Shown below as the store holds it
     }
     if (!closed) {
-      const focused = quickPick.activeItems?.[0];
-      quickPick.keepScrollPosition = true;
-      showProblems(shown.problems, shown.alwaysShow);
-      const refocused = isProblemRow(focused) ? quickPick.items.find((row) => isProblemRow(row) && row.titleSlug === focused.titleSlug) : undefined;
-      if (refocused !== undefined) {
-        quickPick.activeItems = [refocused];
-      }
-      quickPick.keepScrollPosition = false;
+      // In their place: the rows are the same problems, and the way `showProblems` keeps the focus and the scroll does the rest — the scroll
+      // whatever is focused, as above (BACKLOG P2-366)
+      showProblems(shown.problems, shown.alwaysShow, 'star');
     }
   });
 

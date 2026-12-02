@@ -17,7 +17,7 @@ import { FakeList } from './fakeList';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
-import { capturedDifficulties, capturedPaidOnly } from '../unit/capturedList';
+import { capturedDifficulties, capturedPaidOnly, capturedProblems } from '../unit/capturedList';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-1d. The first suite gives no reader of `leetcode.language` in its specs, so the command's own reads VS Code, where the
@@ -1459,6 +1459,92 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         await pause(200);
         assert.strictEqual(focusedLabel(pick), twoSumIIRow.label, 'the focus is on the first row, the rows untouched');
         assert.strictEqual(await moveFocus(pick, 'the focus reaches the second row'), twoSumIIIRow.label, 'the second row is listed still');
+
+        pick.hide();
+        await run;
+    });
+
+    // BACKLOG P2-366. Where the focus is when the row that says a search waits for the problem list comes and when it goes, on VS Code's own list, on
+    // a list longer than the window shows. VS Code puts the focus on the first row it lists and scrolls back to the top whenever rows are set:
+    // [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the page read through its debugging port, in a run since removed: with the focus on the
+    // eleventh of forty rows and the list scrolled to it — 170 px —, the row's coming left the focus on the first row and the list at the top; the
+    // answer that ended the wait left the focus on VS Code's first row of its own] So the command gives the focus back to the problem focused before,
+    // with the scroll kept, as a click on a star does (`showProblems`, src/pickProblem.ts): [executed, the same run: the focus on the eleventh row
+    // and the list where it was scrolled after the row came; the answer holding the problem focused left it focused, from a list scrolled 698 px].
+    // This spec reads the focused row alone before the row comes, after it came and after it went — the scroll is no API's, and was read from the
+    // page in that run since removed, on 1.149.0 alone (CLAUDE.md, Gotchas) —; what the command sets for the scroll is src/test/unit/pickProblem.test.ts's.
+    // The walk between the keystroke and the row's coming needs a pause longer than the command's, where nobody walks; that after the row came is
+    // the user's during the wait, which lasts as long as the download does
+    test('the row that says a search waits for the problem list leaves the focused row focused when it comes and when it goes', async () => {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        // Forty favourites of LeetCode's own, more than the list shows at once; every line of them holds what is typed, the first character of
+        // each row's number, so VS Code hides none — read below, by one walk round
+        const forty = capturedProblems.slice(0, 40);
+        const line = (problem: ListedProblem): string => `${problem.questionId.padStart(4, '0')}. ${problem.title}`;
+        const lines = forty.map(line);
+        assert.strictEqual(lines[0], '0001. Two Sum', 'the captured page lists Two Sum first');
+        // The answer the test gives: two of the shortest lines and the longest of the forty. VS Code lists rows by its own match score, and its
+        // first of the three is not the long one [executed 2026-12-03, macOS arm64, VS Code 1.149.0: listed 0015, 0018, 0003] — read here on a
+        // list of VS Code's own with no command, as the premise of what follows: with the focus left to VS Code as the answer came, it would go to
+        // that first row and not to the problem focused before, which is what tells the command's giving it back from VS Code's doing
+        const answer = [forty[14], forty[17], forty[2]];
+        const answerLines = answer.map(line);
+        assert.deepStrictEqual(answerLines, ['0015. 3Sum', '0018. 4Sum', '0003. Longest Substring Without Repeating Characters']);
+        const control = ownQuickPick();
+        control.matchOnDescription = false;
+        control.matchOnDetail = false;
+        control.items = answerLines.map((label) => ({ label }));
+        control.show();
+        control.value = '0';
+        await pause(250);
+        const ofVSCode = focusedLabel(control);
+        control.hide();
+        control.dispose();
+        assert.notStrictEqual(ofVSCode, undefined, 'a row of the control has the focus');
+        assert.notStrictEqual(ofVSCode, answerLines[2], "VS Code's first row of the answer is not the longest line");
+        // 150 ms, the fixed wait the walks use (`listedLabels`), between the control's list and the command's
+        await pause(150);
+        // The pause after the keystroke is the spec's — 1200 ms, where the command's own is 50, which leaves nobody the time to walk —: the walk
+        // below must be over before the search is asked, for the row's coming mid-walk undoes the move in flight
+        const run = pickAndFetchProblem(crawlerKeepingNoList(asked), { ...onList(pick, []), favourites: storeOf(forty.map(kept)), searchDelay: 1200 });
+        pick.value = '0';
+        // VS Code lists the rows in its own order under the typed text and puts the focus on the first of them, on its own time
+        await pause(200);
+        const first = focusedLabel(pick);
+        assert.notStrictEqual(first, undefined, 'a row has the focus');
+        // One walk round, as far as there are rows: it reaches every row only if VS Code lists all forty
+        const reached: (string | undefined)[] = [first];
+        for (let step = 1; step < forty.length; step++) {
+            reached.push(await moveFocus(pick, 'the focus reaches the next row'));
+        }
+        assert.deepStrictEqual(reached.slice().sort(), lines.slice().sort(), 'VS Code lists all forty');
+        // The walk leaves the focus on the row before the first, past the first screen
+        const before = focusedLabel(pick);
+        assert.notStrictEqual(before, first, 'the focus is off the first row');
+        // A machine too slow for the walk in the second the spec leaves it fails here by name, where the row came between two moves; a row
+        // landing while one is in flight fails in the move's own wait
+        assert.strictEqual(asked.length, 0, 'the walk is over before the search is asked');
+
+        // The row comes: the same favourites made again, with the row under them
+        await until(() => asked.length === 1, 'the search is asked');
+        assert.deepStrictEqual(pick.items.at(-1), downloadingRow, 'the row is on the list');
+        // VS Code draws the rows on its own time, and `activeItems` is read after it could
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), before, 'the row came: the focused row is focused still');
+
+        // Walked on while the search waits, to the problem of the longest line — the one the control says VS Code does not list first of the
+        // three —; the answer holds it
+        for (let step = 0; focusedLabel(pick) !== answerLines[2]; step++) {
+            assert.ok(step <= forty.length, 'the walk reaches the problem: VS Code lists it, as every favourite');
+            await moveFocus(pick, 'the focus moves on');
+        }
+        assert.notStrictEqual(answerLines[2], before);
+        asked[0].resolve(answer);
+        await until(() => !pick.busy, 'the search is answered');
+        assert.strictEqual(pick.items.length, 3, 'the row went with the answer');
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), answerLines[2], "the row went: the problem focused is focused still, among the answer's rows");
 
         pick.hide();
         await run;

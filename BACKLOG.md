@@ -5242,6 +5242,10 @@ keystroke is known.
 among them that a focus asked for by name in a listener of the change lands on 1.74.0 and on 1.149.0, and that one set at every change of the
 active row loops on 1.74.0 — so the question is what the list should do, not whether it can. Whether the scroll goes with the focus was not
 measured (a list of two rows does not scroll).
+**Notes (P2-366, 2026-12-03):** [executed, macOS arm64, VS Code 1.149.0, the page read through its debugging port, in a run since removed] With
+forty plain rows, the focus on the 16th and the list scrolled 38 px, a keystroke put the focus on the first row and the list at the top: the scroll
+goes with the focus. And the first row is the first as VS Code lists them under the typed text — by its own match score (P2-410) —, not the
+command's first.
 **Blocked:** a human's decision — the loop recommends as now; unblocked when a human decides, as P2-296's was (2026-12-02: taken as this lane's
 first item by file order once `scripts/lanes.conf`'s search line held it, and left to the human: nothing here is the loop's to build).
 **Attempts:** 0
@@ -6688,7 +6692,7 @@ brought over from the WIP, line for line —; APPROVE at the second, no must-fix
 of the rows after a failed search (`shown` in the `catch`) was held by no spec with favourites — the spec gives a store now. The four
 follow-ups of P2-49a's review are P2-366 to P2-369 (2026-12-02).
 
-### [ ] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
+### [x] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
 **Why:** Found in the review of P2-49. `showProblems` (`src/pickProblem.ts`) sets `quickPick.items` to a new array when a search begins to
 wait for LeetCode's problem list and when it stops, and on VS Code's own list a new set of rows puts the focus on the first row (CLAUDE.md,
 Gotchas). The row comes 300 ms after the keystroke (50 ms since P2-54) and goes with the answer: a user who had walked down the
@@ -6699,6 +6703,39 @@ the favourite and the focus belongs there.
 scroll: if the focus and the scroll stay, the item closes with that measurement; if not, the row's coming and going leave both where they
 were, as a click on a star does, and the spec holds it.
 **Notes:** Needs a human's say on whether it is worth it: that typing into the list moves the focus anyway was not measured either.
+**Done:** this commit — measured first, then the second road. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the page read through its debugging
+port in a run since removed — `--remote-debugging-port` among the launcher's `launchArgs`, `fetch` of `/json/list`, a `WebSocket` and
+`Runtime.evaluate`, the ext host's Node having both —] VS Code puts the focus on the first row it lists and scrolls the list to the top whenever rows
+are set, the same rows made again among them: with the focus on the 11th of forty rows and the list scrolled 170 px, the row's coming left the focus
+on the first row and the list at the top; the answer that ended the wait left the focus on VS Code's first row of its own, the problem focused among
+the answer's rows or not. So `showProblems(…, again)` (`src/pickProblem.ts`), told that the rows are made again — by `'wait'`, that row coming or
+going, or by `'star'`, a star clicked —, reads the focused row before the rows are set, looks for its problem among the new ones, and where it is
+found keeps the scroll around the rows and gives the focus to the row made again of that problem. For a star the scroll is kept whatever is focused,
+as before (BACKLOG P1-6: the row clicked must not move under the pointer); for the wait's row only where the focus is given back, and a row that is
+no problem, or whose problem is not among the rows, leaves both to VS Code. It runs where the row comes, where it goes with no answer (a newer search
+asked once the crawler keeps the list) and where the answer ends a wait; a click on a star goes through it since, its two StarList specs unchanged
+and green. After it [executed, the same run]: the row came and the focus was on the 11th row still, the list at 170 px; the answer holding the
+problem focused left it focused, from a list scrolled 698 px; one holding it not left VS Code's first row. Those readings of the page are the session
+cut off's, not run again by the one that finished the item, and on the floor's 1.74.0 the scroll is not measured: there the suite reads the focus
+alone. The Notes' question is answered since by P2-340's: typing moves the focus at every value change, to the first row as VS Code lists them.
+Specs: nine unit (`src/test/unit/pickProblem.test.ts`, where the list of the spec's own now says where the focus is and what `keepScrollPosition`
+was set to; two of them are a star's click, with a problem row focused and with the row itself focused) and one on VS Code's own list
+(`src/test/suite/pickProblem.test.ts`: forty favourites of the captured page, `capturedProblems` in `src/test/unit/capturedList.ts`, walked round
+once, the focus read before the row comes, after it came and after it went; a control list of VS Code's own reads that its first row of the answer
+is not the problem focused before, so the focus read there after the answer is the command's giving it back). [executed 2026-12-03, the finishing
+session, each mutant on the spec as committed] Under mutants, unit red: the flag at the row's coming dropped (4), that at the answer (1), the
+scroll kept for the wait where no row is refocused (4: the two that leave both to VS Code, and the two of a star's click, through the row's
+coming with nothing focused), the focus given to the row of before instead of the one made again (4), a star's click keeping nothing (2), a
+star's click taken as the wait's row (1), a star's click keeping the scroll but giving no focus back (1). The suite under four of them: under
+the first the spec red at "the row came", under the second at "the row went"; under the fourth red with P2-49b's spec of the favourite's focus
+and the two StarList specs — the row of before, not among `items`, is not where VS Code puts the focus —; under a star's click keeping nothing
+the two StarList specs alone. The other three were not run on the suite. Two decisions the loop took, for a human to ratify: (1) where no
+problem row is focused, or the rows made again hold its problem not, the wait's row leaves both to VS Code — its first row, scrolled to —; (2)
+the answer of a search that waited keeps the focus where the answer holds the problem focused, and a search that waited for nothing keeps
+nothing, its answer being VS Code's as at any search. The session cut off had a star's click keep nothing where no problem row is focused;
+undone at the review, the row clicked having to stay under the pointer. Found on the way and filed as P2-410: VS Code lists the rows by its own
+match score once text is typed.
+About 494 raw lines over eight files for an `S` — `L` by its lines: the two specs' 351, BACKLOG's 55 —, past the ~400 by 94 (2026-12-03).
 
 ### [ ] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
 **Why:** Found in the review of P2-49. In the search's callback (`src/pickProblem.ts`) `crawler.keepsProblemList()` is called after
@@ -6728,6 +6765,22 @@ search. The label is true in each case.
 **Done when:** a human decides the wording — `LeetCode's problem list is being downloaded, before the search can answer` says each case —,
 or that the row stands as it is; with a new one, the row's constants in `src/test/unit/pickProblem.test.ts` and
 `src/test/suite/pickProblem.test.ts` follow.
+
+### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
+**Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,
+forty rows of the captured page of the problems 1 to 100 set in reverse order, read by one walk round] With nothing typed VS Code lists the rows
+as they are set. With `0` typed — the first character of every line, so none is hidden — it listed 0015, 0018, 0001, 0016, 0036, 0037, 0038,
+0027 first: by its own match score, the order set gone; with `sortByLabel` set to false it lists them as set under that text too. So README's "the
+favourites among the problems found come first, each part lowest number first" is what the command sets, and not what the list shows once text
+is typed, on 1.149.0. The same order decides which row has the focus after a keystroke and after an answer (P2-376), and where the row of P2-49
+stands (P2-368). `sortByLabel` is in no typings of 1.74.0 — P2-81's Notes say as much —, and the command sets it nowhere.
+**Done when:** measured on the floor; then a human's decision, written: `sortByLabel` set to false — through a cast, or the typings raised — so that
+the list shows the command's order, with README's two sentences held on VS Code's own list by a suite spec; or README says what VS Code lists.
+**Notes:** needs human. The loop's recommendation: set it to false — that the favourites come first is a promise the extension makes, and a sort
+of "0001. Two Sum" against "0015. 3Sum" by VS Code's score is no order a user looks for. Not measured: which order the floor lists in — read only
+as the control of P2-366's suite spec, that of three rows under `0` its first is not the longest line [executed 2026-12-03, macOS arm64, VS Code
+1.74.0] —, a spec that rests on VS Code's order and fails by name where another platform's differs: not run on CI's Linux or Windows yet; whether
+a `description` or a `detail` counts in the score.
 
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.

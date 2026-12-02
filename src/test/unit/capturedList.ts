@@ -11,8 +11,9 @@
  * Imported, as the unit specs import their captures (`src/test/unit/search/local.test.ts`). The extension suite imports this module too,
  * from `out/`, where its files run: the compiler carries each page there with it — a JSON file is written to `out/` when a file of the program
  * imports it, and not otherwise [executed 2026-12-02: after `npm run compile` the five pages are under `out/test/unit/responses/`; while no spec
- * imported the four newer ones, they were not].
+ * imported the four newer ones, they were not]. The problems of the first page are handed out as `ListedProblem`s since BACKLOG P2-366 (`capturedProblems`, last).
  */
+import type { ListedProblem } from '../../search/local';
 import skip0 from './responses/live-list-page-skip0.json';
 import skip100 from './responses/live-list-page-skip100.json';
 import skip600 from './responses/live-list-page-skip600.json';
@@ -38,3 +39,16 @@ export const capturedPaidOnly: ReadonlyMap<string, boolean> = new Map(
     .flatMap(page => page.data.problemsetQuestionList.questions)
     .map(question => [question.frontendQuestionId, question.paidOnly] as const),
 );
+
+/**
+ * The problems of the page of the problems 1 to 100 as LeetCode lists them, in its order — the number, the title, the slug, the difficulty and
+ * whether LeetCode makes the problem Premium-only —, as `searchProblems` resolves with them: a list of LeetCode's own, written by no hand, for
+ * a spec that needs many rows, as the suite's list long enough to scroll (BACKLOG P2-366).
+ */
+export const capturedProblems: readonly ListedProblem[] = skip0.data.problemsetQuestionList.questions.map((question) => ({
+  questionId: question.frontendQuestionId,
+  title: question.title,
+  titleSlug: question.titleSlug,
+  difficulty: question.difficulty,
+  paidOnly: question.paidOnly,
+}));
