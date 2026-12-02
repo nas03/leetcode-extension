@@ -569,7 +569,9 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
 
   // VS Code hides a quick input that loses the focus, and nothing keeps this one open. That needs a window with the desktop's focus:
   // without it the focus cannot leave what the window does not have, and the list stays [executed 2026-11-30, VS Code 1.148.0:
-  // an unattended run]. Such a run skips the spec rather than fail on a premise it cannot get
+  // an unattended run]. Such a run skips the spec rather than fail on a premise it cannot get — at the start, and since BACKLOG P2-377
+  // at the end too: the focus may leave the window after that first reading, as another VS Code starting takes it, and the list then
+  // stays with nothing wrong in it
   test('the focus leaving the list closes it', function (this: Mocha.Context) {
     if (!vscode.window.state.focused) {
       this.skip();
@@ -583,6 +585,16 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
       await pause(150);
 
       await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+      // The 2 s of `until`, in a loop of its own: a list that stays is pending, not red, where VS Code then says the window has not the
+      // desktop's focus — the list is hidden first, as nothing else ends the run —; with the focus the window's, `ended` fails the spec
+      // as before (BACKLOG P2-377)
+      for (let i = 0; i < 400 && !state.settled; i++) {
+        await pause(5);
+      }
+      if (!state.settled && !vscode.window.state.focused) {
+        pick.hide();
+        this.skip();
+      }
       await ended(state, 1);
     })();
   });

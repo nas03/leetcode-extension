@@ -5074,7 +5074,7 @@ folded two into one and named a fifth that was the loop's and the pinned spec's;
 follow-ups, both taken as wording. None returned APPROVE: the third's fixes were not read again, and were held to this record by hand.
 Follow-ups: P2-376 (a human's decision on the focus), P2-377.
 
-### [ ] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
+### [!] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
 **Why:** P2-340's reading. With the focus on the second of two rows, `m: ` typed away leaves the focus on the first, and Enter fetches that one.
 It is VS Code's doing at every value change — also where the command redraws nothing —, and done before `onDidChangeValue` reaches the command:
 what `activeItems` holds there is the first row already. So the star's way (the focused row read before the rows are set and given back after)
@@ -5087,8 +5087,11 @@ keystroke is known.
 among them that a focus asked for by name in a listener of the change lands on 1.74.0 and on 1.149.0, and that one set at every change of the
 active row loops on 1.74.0 — so the question is what the list should do, not whether it can. Whether the scroll goes with the focus was not
 measured (a list of two rows does not scroll).
+**Blocked:** a human's decision — the loop recommends as now; unblocked when a human decides, as P2-296's was (2026-12-02: taken as this lane's
+first item by file order once `scripts/lanes.conf`'s search line held it, and left to the human: nothing here is the loop's to build).
+**Attempts:** 0
 
-### [ ] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
+### [x] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
 **Why:** P2-289 asks that a later run read whole be filed with its title. [executed 2026-12-02, macOS arm64, lane search; each while P2-340's
 throwaway probes stood in `pickProblem.test.ts`, and the floor run also under a mutant of the unmarking in `src/pickProblem.ts`, since restored —
 nothing in either that these two specs read] On 1.148.0, `npm run test:ext`, one run in seventeen: `fetchAndInsert` — `shown again while the focus
@@ -5099,7 +5102,52 @@ test:ext:floor`, one run in three: `Show Hints (BACKLOG P1-10g)` — `the focus 
 lane's suite ran at the same moment was not looked at.
 **Done when:** each of the two ends pending, not red, where what it needs does not come — a second key that does not arrive, a list that does not
 hide —, with no assertion weakened; or a human decides they stay as they are and the flake is accepted.
-**Notes:** the files are the core lane's (`fetchAndInsert.test.ts`) and the features lane's (`showHints.test.ts`): to route.
+**Notes:** the files are the core lane's (`fetchAndInsert.test.ts`) and the features lane's (`showHints.test.ts`): routed to lane search by the
+integrator (`85a9b68`; `scripts/lanes.conf`'s search line holds the id since) and taken from that lane: the edits stay inside three specs' bodies.
+**Done:** this commit — each ends pending where the window has not the desktop's focus when what it needs has not come; no assertion is
+dropped or weakened, and one moved after those that need no key: where the focus is the window's, each is red as before.
+`src/test/suite/fetchAndInsert.test.ts`, `shown again while the focus is in another group`: what needs no key is read first — the problem in,
+the file in front of its own group and the other not, VS Code's active editor still the other group's file, the other file unchanged, no
+error shown —, then the three files holding what they held before the key, so the second key is in none, means pending where
+`vscode.window.state.focused` reads `false` 100 ms after the key; a key in `document` is red at the first assertion, as before; in no file
+with the state read `true`, or anywhere but after the first key in `beside`, red at the assertion on `beside`, which follows. The spec after
+it (P2-185's) types a second key the same way and is read the same way: not named in the Done when, and the same failure by construction —
+what needs no key read first too (the file in front of its own group and the other not, no error, the message shown), pending where the two
+files hold what they held before the key and the state reads `false`; its comment says so. `src/test/suite/showHints.test.ts`, `the focus
+leaving the list closes it`: the 2 s of `until` in a loop of its own, as `revealing` has one; a run not settled after them is pending — the
+list hidden first, by `pick.hide()` — where the state reads `false`, and `ended` fails the spec as before where it reads `true`. The 100 ms
+follow `waitingForItsList` (`extension.test.ts`), which reads a loss that long after its run returned: VS Code tells of the window's state on
+its own time.
+The cause, measured: the window lost the desktop's focus between its two readings. [executed 2026-12-02, macOS arm64, VS Code 1.149.0; throwaway
+probes since removed, each in the spec itself, waiting up to 150 s for the focus to leave the window — it did in both] (1) In `fetchAndInsert`'s
+spec, the first key arrived; the focus left 20.8 s later; the key typed after the problem, the seam's work done, was in no file;
+`state.focused` read `false` at once and 100 ms after; the spec ended pending. (2) In `showHints`' spec the focus passed its first reading and
+left 111 s later, before the list was shown; the list was shown without it and its first row had the focus;
+`workbench.action.focusActiveEditorGroup` hid nothing in 2 s; the state read `false`; the list hidden, the spec ended pending. (3) A run that
+began without the focus: `type('#')` reached no file and the state read `false` — the first key's skip, read again on 1.149.0. What took the
+focus was not looked at; in the same half hour three runs of the tree with the change, before any probe, printed `318 passing`, `315 passing,
+3 pending` and `317 passing, 1 pending`. The probes and the first controls ran on the tree before the review's two tightenings — the
+conditions made exact, and four assertions of P2-185's spec moved before its skip. Controls then, one run, each of the three waiting for the
+focus first and logging it there (throwaways since removed): `315 passing, 3 failing` — the second key not typed and the condition forced
+off: `Expected values to be strictly equal`, at `beside`'s text; in P2-185's spec the other file shown again before the key, so the key went
+into it: `the key typed after the problem went into the file shown again`; the command not run and the condition forced off: `the run ends:
+not within 2 s`. On the final tree, nothing forced, the second key not typed and the command not run: with the focus at the read, as each
+logged — in one run the two of `fetchAndInsert` red (`315 passing, 2 failing`: `Expected values to be strictly equal`, `'#beside\n'` for
+`'#*beside\n'`, and `the key typed after the problem went into the file shown again`; that run printed no line of the third and counted 317
+tests where the suite holds 318, not explained; in the run before it, the third with its condition forced off and the window focused, red:
+`the run ends: not within 2 s`); in another run, the window without the focus from the start (`314 passing, 4 pending`): the list stayed,
+the state read `false` at the read, and that spec ended pending — the two of `fetchAndInsert` at their first key, as before. Not measured:
+a focus lost and regained inside one spec (the state read at its end says `true`, and the spec is red; P2-392); P2-185's spec between a real
+loss and its second key; the keybinding probe; CI.
+**Review:** loop-reviewer, foreground, one read, on the tree before its two fixes: APPROVE, no must-fix; two should-fix, both taken — the
+record's "no assertion moved" against an assertion moved, and the conditions made exact (what each file held before the key, not the key's
+absence) with what needs no key read before the skip in P2-185's spec too, where a document otherwise changed in a window without the focus
+went pending; three follow-ups: one filed (P2-392), the floor's pending titles to keep noted there, a clause on P2-185's own entry declined.
+The fixes were not read again.
+Gate on the final tree, the probes and the controls removed: `npm run check` 2785 tests in 50 files; `npm run test:ext` on VS Code 1.149.0
+`314 passing`, `4 pending`, then `1 passing` — the window without the desktop's focus from about 23:20 on, the four specs pending at their
+first checks, in a second run too —; `npm run test:ext:floor` on 1.74.0 `315 passing`, `3 pending`, then `1 passing`; exit 0 for both
+launches of each. The last plain run with the focus, `318 passing`, none pending, is of the tree before the review's fixes (2026-12-02).
 
 ### [x] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
 **Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows
@@ -5172,7 +5220,7 @@ forms; a verb missing from P2-379's Done when. For the integrator, from the seco
 `capturedDifficulties` is the unit specs' route, a module that imports the pages, and after the integration the two are to be reconciled or named
 together. The fixes of the second read were not read again.
 
-### [ ] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and six entries in five lists say the opposite of the pages `S`
+### [x] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and six entries in five lists say the opposite of the pages `S`
 **Why:** P2-298's reading holds difficulties alone. [measured 2026-12-02, `git grep -o` over the pages, one problem a line] The pages give 800
 Similar RGB Color Premium-only and 841 Keys and Rooms free; that of the problems 1 to 100 gives 85 free and, with that of 101 to 200, 170
 Premium-only. Written the other way round: 800 free in `questionListFixture` (`src/test/unit/fixtures.ts`), whose doc said until P2-298 that none
@@ -5191,6 +5239,35 @@ which a human extends. [2026-12-02, P2-55] `keysAndRooms` of `src/test/suite/pic
 now, the heading counted with it. Flags are on two lists more since, none the other way round: the page of that file's spec of P2-55 — 1 free,
 170 Premium-only — and the entries of `favouritesAsListed`'s spec (`src/test/unit/favourites.test.ts`: 167, 118 and 170 as the pages say them;
 170 free in one list of its last spec, by design). All held to no capture.
+**Done:** this commit — `capturedPaidOnly` beside `capturedDifficulties` (`src/test/unit/capturedList.ts`: the same five pages, `paidOnly` by id),
+and a reading of the flags in each list's spec file, as P2-298's read the difficulties: which problems the pages hold, which of them the pages
+give Premium-only — so that a helper reading no flag is red in each —, then each flag. Three of the six entries are LeetCode's now, the one spec
+built on an old flag changed with them: 800 Premium-only in `questionListFixture` ('numeric query "8"': the entries as they are, `paidOnly`
+included); 841 free in `withDifficulties`, which no spec read but a title's clause, said in a comment now; 170 Premium-only in the catalogue of
+`readme.test.ts`, `listed()` taking the flag. The other three are `list`'s, and that list took the Done when's other road, its difficulties
+being Easy by design as P2-380 notes: its doc says its two Premium-only flags are by design too — 841 and 85 Premium-only and 800 free, where
+the pages say the opposite of each —, and its reading holds the eight others the pages hold and leaves the three out, named, each stated to
+differ. Read as well: all eight of `sumProblems`; the seven problems of `src/test/suite/pickProblem.test.ts` (a spec after the first) and that
+file's two hand-written pages, in place — P2-122's and P2-55's. Left to P2-380 with a Notes line: the entries of `favouritesAsListed`'s spec and
+that file's other lists. [executed 2026-12-02, macOS arm64] Tests first: the five readings red on the lists that differ — `800: expected false to
+be true` (the fixture), `841: expected true to be false` (the eight), `170: expected false to be true` (the catalogue) — and green on the two that do
+not; green with the lists changed, 452 tests in four unit files. Mutants, each restored and `git diff --numstat` read after: the helper reading
+`isFavor` — 5 red, the five readings; 800 free in the fixture — 2 red, its reading and 'numeric query "8"'; 841 Premium-only in the eight,
+`1` Premium-only in `list` and 170 free in the catalogue, at once — 3 red, each list's reading alone, the list's `1: expected true to be false`.
+In the extension suite on VS Code 1.149.0, three at once with no red spec in common: the seven's 170 free — 6 red, the new spec first,
+`AssertionError: 170`, and five older specs of the row that says Premium; the page of P2-55's spec with 170 free — 1 red, that spec, at its
+reading; the page of P2-122's spec with 167 Premium-only — 1 red, that spec, `AssertionError: 167`: `308 passing`, `3 pending`, `8 failing`.
+Gate on the final tree, after the review's fixes: `npm run check` 2790 tests in 50 files; `npm run test:ext` on VS Code 1.149.0 `319 passing`,
+none pending, then `1 passing`, exit 0 for both launches — the baseline, before the change: 2785 in 50, `314 passing`, `4 pending`. No doc of
+the lists read here says their flags are held to no capture now: each says whose they are. No source changed, nothing a user sees: no
+CHANGELOG or README entry; CLAUDE.md's Testing bullet names the sibling. Not run: the floor, the probe, CI. 176 insertions and 35 deletions
+over 9 files — 212 raw lines, 37 of them this file's: the heading's `S` is `M`.
+**Review:** loop-reviewer, foreground, one read: APPROVE, no must-fix, four should-fix (all taken: this record's "no list's doc" was false of
+`favourites.test.ts`'s, which still points to P2-380 — scoped to the lists read here; a clause of the suite's comment without its verb; "free
+for 508 alone", read as "only 508 is free", now "508's is free by default"; a comment on the `not.toBe` of the three by design, red when an
+entry agrees with its page), two follow-ups taken as wording (the heading's "five lists" counted the suite's entry, fixed by P2-55 before this
+— left, its Notes saying so; that `list`'s flags are read by no spec — a clause in P2-380's Notes). The fixes were not read again; the gate
+above ran after them.
 
 ### [ ] P2-380 · Three more hand-written lists spell LeetCode's difficulties, and no spec reads them `S`
 **Why:** P2-298 held the five lists its Why names. [read 2026-12-02] Also spelling a difficulty for a problem of LeetCode's:
@@ -5200,6 +5277,25 @@ a starred entry's, by design). Each is as the pages say today, and none is held 
 `list` of `src/test/unit/search/local.test.ts`, all Easy by design, as its doc says — no query of it carries a difficulty prefix.
 **Done when:** a line of each of the three holds its difficulties to `capturedDifficulties` as P2-298's lines do, the entries that are by design
 left out and named.
+**Notes:** [2026-12-02, P2-379] The flags of Premium-only of the same lists are read by nothing either, as that item's Notes found: the entries of
+`favouritesAsListed`'s spec — 167, 118 and 170 as the pages say them, and 170 free in one list of its last spec, by design —, the 1 and 118 of
+`src/test/unit/pickProblem.test.ts` and the page of `src/test/suite/newFile.test.ts`, all free but 170; read them with the difficulties, through
+`capturedPaidOnly`, in the same lines. Named by neither item: the page of Two Sum in `src/test/suite/acceptance.test.ts`. `list`'s flags are
+read by no spec of its own (`searchProblemList` ignores `paidOnly`): should this item ever make its difficulties LeetCode's, make its flags so
+too and retire `byDesign` in its reading.
+
+### [ ] P2-392 · Three specs read the desktop's focus at a moment, not its loss: lost and regained inside one, the spec is red `S`
+**Why:** P2-377's review. The three specs it made pending read `vscode.window.state.focused` once — 100 ms after the key, 2 s after the
+command. A window that lost the desktop's focus and got it back inside the spec reads `true` there, and the spec is red: the one red P2-377's
+record leaves unmeasured. `waitingForItsList` (`src/test/suite/extension.test.ts`) reads the loss instead: a listener of
+`vscode.window.onDidChangeWindowState` from before, `lostFocus ||= !state.focused`.
+**Done when:** each of the three keeps such a listener from before its first reading to its end and is pending where the window lost the
+focus at any time between, the state read as now where it never did, and red where the window kept the focus throughout; and the next
+unattended `npm run test:ext:floor` keeps its pending titles (mocha prints them `[36m  - `), so 1.74.0's host is seen to take the skip after
+`pick.hide()`, which P2-377's floor run did not show.
+**Notes:** lane search's, its own follow-up (filed beside P2-379, as that lane has no inbox): the files are `src/test/suite/fetchAndInsert.test.ts`
+and `src/test/suite/showHints.test.ts`. Whether the loop can bring a loss and a return of the focus about inside one spec is not known: the
+probes of P2-377's record waited for losses that other windows brought.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.

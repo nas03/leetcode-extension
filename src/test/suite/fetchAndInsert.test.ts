@@ -377,7 +377,10 @@ suite('fetchAndInsert', () => {
     // BACKLOG P2-180 (decided by a human, 2026-11-30): never take the focus. Up to it the file shown again took it, so keys typed meanwhile
     // in another group — or in the terminal, a QuickPick — went into it. Where keys go is read from where VS Code's `type` command writes
     // them: into the editor that has the focus. That needs a window keys reach; in one they do not the spec skips itself rather than pass
-    // without looking. P2-185 (2026-12-01) excepts one case, the focus in a file of the group shown into: the spec after the next one
+    // without looking. The key typed after the problem is read the same way since BACKLOG P2-377, with one difference: it comes once the
+    // seam has shown the file again, so a key that reaches no file is put down to the window where VS Code then says it has not the
+    // desktop's focus; with the focus the window's, that key is red, as the assertion says. P2-185 (2026-12-01) excepts one case, the focus
+    // in a file of the group shown into: the spec after the next one
     test('shown again while the focus is in another group: the focus stays there, and keys keep going into the file that has it', function (this: Mocha.Context) {
         return (async () => {
             const { document, editor } = await openDocument();
@@ -405,15 +408,26 @@ suite('fetchAndInsert', () => {
             await type('*');
 
             assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
-            // Still the file that has the focus: both keys went into it, the one typed after the problem was put in included — where the
-            // cursor stands, after the first
-            assert.strictEqual(beside.getText(), '#*beside\n');
             // In front of its own group, and not focused: VS Code's active editor is still the other group's file
             assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
             assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
             assert.strictEqual(vscode.window.activeTextEditor?.document, beside);
             assert.strictEqual(other.getText(), 'other\n');
             assert.deepStrictEqual(shown.errors, []);
+            // Read before the second skip, as above: nothing of it needs the key. The three files hold what they held before the key — so
+            // the key typed after the problem reached no file —: pending, not red, where VS Code then says the window has not the desktop's
+            // focus, lost since the first key, as another VS Code starting takes it. VS Code tells of the window's state on its own time, so
+            // 100 ms pass first, as `waitingForItsList` in `extension.test.ts` waits before it reads a loss; any other text is red below
+            // (BACKLOG P2-377)
+            if (beside.getText() === '#beside\n') {
+                await pause(100);
+                if (!vscode.window.state.focused) {
+                    this.skip();
+                }
+            }
+            // Still the file that has the focus: both keys went into it, the one typed after the problem was put in included — where the
+            // cursor stands, after the first
+            assert.strictEqual(beside.getText(), '#*beside\n');
         })();
     });
 
@@ -424,7 +438,8 @@ suite('fetchAndInsert', () => {
     // of another group (the spec above) — the seam tells apart by VS Code's active editor: a file of this group here, which does not say
     // whether it has the focus [executed 2026-12-01, both versions: named as well with the focus in the terminal or in a QuickPick, so
     // there the focus is taken too — BACKLOG P2-190]. Where keys go is read from where VS Code's `type` command writes them, as in the
-    // spec above, and the spec skips itself where keys do not reach the window
+    // spec above, and the spec skips itself where keys do not reach the window — the key typed after the problem too, since BACKLOG
+    // P2-377, as the spec above reads it
     test('shown again over the focused file of its own group: the file shown again takes the focus, and a key typed afterwards goes into it', function (this: Mocha.Context) {
         return (async () => {
             const { document, editor } = await openDocument();
@@ -446,17 +461,26 @@ suite('fetchAndInsert', () => {
             }
             await type('*');
 
+            // In front of its own group, over the file that had the focus. Read before the skip, as the spec above reads what needs no key
+            assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+            // As in the spec above (BACKLOG P2-377): the two files hold what they held before the key — so it reached no file —. Pending,
+            // not red, where VS Code then says the window has not the desktop's focus; any other text is red below — the key in the other
+            // file, a file otherwise changed
+            if (document.getText() === [...problemLines, 'x = 1', ''].join('\n') && other.getText() === '#other\n') {
+                await pause(100);
+                if (!vscode.window.state.focused) {
+                    this.skip();
+                }
+            }
             // The key typed after the problem is in the file shown again, which took the focus — alone: with it taken off, the file is as
             // an insert leaves it —, and the file that had the focus got nothing more
             const withKey = document.getText();
             assert.ok(withKey.includes('*'), 'the key typed after the problem went into the file shown again');
             assert.strictEqual(withKey.replace('*', ''), [...problemLines, 'x = 1', ''].join('\n'));
             assert.strictEqual(other.getText(), '#other\n');
-            // In front of its own group, over the file that had the focus
-            assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
-            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === other));
-            assert.deepStrictEqual(shown.errors, []);
-            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
         })();
     });
 

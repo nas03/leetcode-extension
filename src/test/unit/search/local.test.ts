@@ -3,7 +3,7 @@
 // difficulty prefix.
 import { describe, expect, it } from 'vitest';
 import { ListedProblem, searchProblemList } from '../../../search/local';
-import { capturedDifficulties } from '../capturedList';
+import { capturedDifficulties, capturedPaidOnly } from '../capturedList';
 import listPage from '../responses/live-list-page-skip100.json';
 
 /**
@@ -26,7 +26,9 @@ const keysAndRooms = problem('841', 'Keys and Rooms', 'Easy', true);
 /**
  * A list that stands for LeetCode's full one: in no order of its own, with two Premium-only problems and with two
  * problems whose id is not a number — LeetCode has such ids, and `parseInt` gives NaN for them. Not a capture: the two
- * titles of those problems are made up.
+ * titles of those problems are made up. Its difficulties are Easy and its two Premium-only flags are by design, no claim
+ * about LeetCode: 841 and 85 are Premium-only here and 800 free, where the captured pages say the opposite of each. The
+ * spec of BACKLOG P2-379 reads the flags of the other problems the pages hold, and leaves those three out, named.
  */
 const list: ListedProblem[] = [
   problem('80', 'Remove Duplicates from Sorted Array II'),
@@ -184,6 +186,24 @@ describe('searchProblemList', () => {
       '80', '1', 'LCP 42', '841', '86', '800', '15', '85', '28', '18', '8', 'LCP 07', '16', '304', '303',
     ]);
   });
+
+  // BACKLOG P2-379. The list's difficulties are Easy and its two Premium-only flags are by design, as its doc says, so its flags are read where they
+  // are LeetCode's alone: for every problem of it that the captured pages hold but the three whose flag the list gives the other way on purpose —
+  // 841 and 85 Premium-only and 800 free, where the pages say the opposite of each; those three are stated to be the ones left out. Which the
+  // pages hold is stated first (sorted: the list is in no order of its own)
+  it('the flags of Premium-only of the list are free as the captured pages give them, the three by design left out', () => {
+    const byDesign = ['800', '841', '85'];
+    const onThePages = list.filter(problem => capturedPaidOnly.has(problem.questionId));
+    expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['1', '15', '16', '18', '28', '8', '80', '800', '841', '85', '86']);
+    expect(onThePages.filter(problem => byDesign.includes(problem.questionId)).map(problem => problem.questionId).sort()).toEqual(byDesign);
+    // The three differ from the pages, and so are left out. Red here: an entry that now agrees with its page, to take out of `byDesign`
+    for (const problem of onThePages.filter(problem => byDesign.includes(problem.questionId))) {
+      expect(problem.paidOnly, problem.questionId).not.toBe(capturedPaidOnly.get(problem.questionId));
+    }
+    for (const problem of onThePages.filter(problem => !byDesign.includes(problem.questionId))) {
+      expect(problem.paidOnly, problem.questionId).toBe(capturedPaidOnly.get(problem.questionId));
+    }
+  });
 });
 
 // BACKLOG P2-120 (the human's decision): a favourite that matches is listed first even when it is outside the search's 10 rows
@@ -217,9 +237,9 @@ describe('searchProblemList, with the favourites first', () => {
  * Eight problems with LeetCode's difficulties, for a difficulty prefix: two or three of each, numbers that share a first digit across
  * the difficulties (8, 85, 841), and a Premium-only one. In no order of its own, so that lowest-number-first is the search's doing.
  * The difficulties are LeetCode's own, all eight: the spec 'the difficulties of the eight are LeetCode's own' holds each to the captured
- * pages of the list under `responses/` for the page that holds it (BACKLOG P2-298; P2-85 read 167 and 170 from one page before). `paidOnly`
- * is the spec's choice and not LeetCode's for every problem: the last spec's premise holds 167's and 170's to one page, and nothing holds the rest
- * (BACKLOG P2-379).
+ * pages of the list under `responses/` for the page that holds it (BACKLOG P2-298; P2-85 read 167 and 170 from one page before). So are
+ * the flags of Premium-only since BACKLOG P2-379, held by the spec after it: 170 Premium-only, as the page of the problems 101 to 200
+ * says — 841 said Premium-only until that item, where the page of 801 to 900 says free. The last spec's premise holds 167's and 170's to one page.
  */
 const withDifficulties: ListedProblem[] = [
   problem('1', 'Two Sum', 'Easy'),
@@ -227,7 +247,7 @@ const withDifficulties: ListedProblem[] = [
   problem('8', 'String to Integer (atoi)', 'Medium'),
   problem('653', 'Two Sum IV - Input Array Is a BST', 'Easy'),
   problem('167', 'Two Sum II - Input Array Is Sorted', 'Medium'),
-  problem('841', 'Keys and Rooms', 'Medium', true),
+  problem('841', 'Keys and Rooms', 'Medium'),
   problem('85', 'Maximal Rectangle', 'Hard'),
   problem('4', 'Median of Two Sorted Arrays', 'Hard'),
 ];
@@ -242,6 +262,7 @@ describe('searchProblemList, with a difficulty prefix', () => {
   }
 
   it('alone: every problem of that difficulty, lowest number first, and a Premium-only one like the others', () => {
+    // The Premium-only one is 170, listed under `e:` like the others
     expect(of('m:')).toEqual(['8', '167', '841']);
     expect(of('e:')).toEqual(['1', '170', '653']);
     expect(of('h:')).toEqual(['4', '85']);
@@ -324,6 +345,18 @@ describe('searchProblemList, with a difficulty prefix', () => {
     expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['1', '167', '170', '4', '653', '8', '841', '85']);
     for (const problem of onThePages) {
       expect(problem.difficulty, problem.questionId).toBe(capturedDifficulties.get(problem.questionId));
+    }
+  });
+
+  // BACKLOG P2-379. The same eight for whether LeetCode makes the problem Premium-only: the list's flags are LeetCode's own too, held to the captured
+  // pages for every problem of them that they hold — all eight, on the pages named above. Which the pages give Premium-only is stated first, so that
+  // the reading is of some and not of none: 841 said Premium-only until that item, where the page of the problems 801 to 900 says free
+  it("the flags of Premium-only of the eight are LeetCode's own: every problem the captured pages hold has the flag they give it", () => {
+    const onThePages = withDifficulties.filter(problem => capturedPaidOnly.has(problem.questionId));
+    expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['1', '167', '170', '4', '653', '8', '841', '85']);
+    expect(onThePages.filter(problem => capturedPaidOnly.get(problem.questionId)).map(problem => problem.questionId).sort()).toEqual(['170']);
+    for (const problem of onThePages) {
+      expect(problem.paidOnly, problem.questionId).toBe(capturedPaidOnly.get(problem.questionId));
     }
   });
 

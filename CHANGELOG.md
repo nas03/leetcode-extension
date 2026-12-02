@@ -114,6 +114,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   answers: a star clicked makes the rows again and they stay unmarked, left to VS Code's filter as the rows of any search without
   the prefix; and the focus is on the first row, as it is after every keystroke — VS Code's own doing, measured on 1.74.0,
   1.148.0 and 1.149.0; the rows made anew do not move it further. No change to the extension's behaviour (BACKLOG P2-340).
+- Three specs of the extension suite end pending, not red, where the window of the test has lost the desktop's focus — taken by another
+  window, another VS Code starting — between its reading of the focus and the key or the list it waits for: the two of `fetchAndInsert`
+  whose key typed after the problem reached no file, and the one of `Show Hints` whose list did not hide. With the focus the window's,
+  each is red as before: no assertion is dropped or weakened, and one is read after those that need no key. Measured on macOS with VS
+  Code 1.149.0. No change to the extension's behaviour (BACKLOG P2-377).
 ### Development
 
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the

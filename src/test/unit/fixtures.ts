@@ -86,17 +86,17 @@ export interface RawQuestion {
 }
 
 /**
- * Mixed problem list used for the numeric-prefix ("8") search path. Its difficulties are LeetCode's own, all seven: held to the captured
- * pages of the list for every problem of it that they hold by the spec 'a difficulty prefix ("h:") is answered from the list' of
- * `leetcodeCrawler.network.test.ts` (BACKLOG P2-298). `paidOnly` is held to no capture: LeetCode's page gives 800 Premium-only, where the
- * list has it free (BACKLOG P2-379).
+ * Mixed problem list used for the numeric-prefix ("8") search path. Its difficulties and its flags of Premium-only are LeetCode's own, all seven:
+ * held to the captured pages of the list for every problem of it that they hold by the spec 'a difficulty prefix ("h:") is answered from the list'
+ * of `leetcodeCrawler.network.test.ts` and by the one after it (BACKLOG P2-298, P2-379) — 800 Premium-only, as the page of the problems 701 to
+ * 800 says; the list had it free until P2-379.
  */
 export const questionListFixture: RawQuestion[] = [
   { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
   { frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '80', title: 'Remove Duplicates from Sorted Array II', titleSlug: 'remove-duplicates-from-sorted-array-ii', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '86', title: 'Partition List', titleSlug: 'partition-list', difficulty: 'Medium', paidOnly: false },
-  { frontendQuestionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy', paidOnly: false },
+  { frontendQuestionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy', paidOnly: true },
   { frontendQuestionId: '85', title: 'Maximal Rectangle', titleSlug: 'maximal-rectangle', difficulty: 'Hard', paidOnly: false },
   { frontendQuestionId: '4', title: 'Median of Two Sorted Arrays', titleSlug: 'median-of-two-sorted-arrays', difficulty: 'Hard', paidOnly: false },
 ];

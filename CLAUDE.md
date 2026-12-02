@@ -403,7 +403,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   [executed 2026-12-02, `npm run compile`: `out/test/unit/responses/` held `live-list-page-skip100.json`, which `local.test.ts` imports, and
   none of the four pages no spec imported; all five once `src/test/unit/capturedList.ts` imported them]. So a module under `src/test/unit/` that
   imports captures loads in the extension suite too, from `out/`: `capturedDifficulties` there does — the difficulties of LeetCode's list as
-  five captured pages give them, by id —, and `src/test/suite/pickProblem.test.ts` imports it (P2-298). Reading a capture by eye, take one
+  five captured pages give them, by id, and `capturedPaidOnly` since P2-379, whether LeetCode makes each Premium-only —, and
+  `src/test/suite/pickProblem.test.ts` imports it (P2-298). Reading a capture by eye, take one
   problem a command line (`git grep -o`): seventeen entries in one listing were misread once.
 
 ## Gotchas (verified 2026-11-28)
@@ -601,8 +602,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   (P2-191). So a spec reads where keys go from VS Code's `type` command
   (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in
   `src/test/suite/fetchAndInsert.test.ts`, whose two specs of the focus skip themselves when a key typed into the file in front does not
-  arrive; `this.skip()` after an `await` is a pending spec to mocha 10). Not measured: the terminal and a QuickPick, where the seam's
-  `preserveFocus` (P2-180) is the API's promise alone.
+  arrive — and since P2-377 when the key typed after the problem is in no file and `vscode.window.state.focused` reads `false` 100 ms after
+  it; with the focus the window's that key is red —; `this.skip()` after an `await` is a pending spec to mocha 10). Not measured: the terminal
+  and a QuickPick, where the seam's `preserveFocus` (P2-180) is the API's promise alone.
 - A diff editor's sides are editors too [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: with a diff open, both are among `visibleTextEditors`,
   the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
   `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a
@@ -684,7 +686,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `workbench.action.focusActiveEditorGroup` takes the focus from a list only in a window with the desktop's focus
   (`vscode.window.state.focused`) [on 1.148.0: in the run that probed an unfocused one the list stayed, as it did after
   `workbench.action.focusWindow` — no command of 1.74.0: "command not found" [executed 2026-12-01]]; in every other such run the
-  spec that needs the focus skipped itself (`src/test/suite/showHints.test.ts`). On 1.148.0, text typed that some rows contain has
+  spec that needs the focus skipped itself (`src/test/suite/showHints.test.ts`) — at its start, and since P2-377 at its end too: a list
+  still shown 2 s after the command is hidden and the spec is pending where the state then reads `false`, red where it reads `true`
+  [executed 2026-12-02, 1.149.0: the focus left the window between the two readings]. On 1.148.0, text typed that some rows contain has
   VS Code list those rows first.
 - VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus — another window taking it, another VS Code
   starting — and the hidden list then takes no command and no keystroke and fires no event [executed 2026-11-30, VS Code 1.148.0: the list's
