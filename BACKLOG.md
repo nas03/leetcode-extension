@@ -12949,7 +12949,7 @@ an `Input:` line. A spec's title in `runnable.test.ts` that said `Input:` stands
 label's line, was made true. Follow-up filed: P2-409, README's Two Sum demo a written snapshot of two examples where LeetCode's page
 states three.
 
-### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
+### [ ] P2-31a · No capture of a successful daily-challenge answer `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-daily.json`: HTTP 200, `{"data":{"activeDailyCodingChallengeQuestion":{"question":{"questionId":"1459","title":"Apply Discount Every n Orders","titleSlug":"apply-discount-every-n-orders"}}}}` — `questionId` is a string. Left: a spec checks `isDailyChallenge` against it.
 **Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under
 `src/test/` is the refusal of `frontendQuestionId` (`responses/r10-daily.json`), and the loop is offline (P2-14 for `handoff/`). So the
@@ -12957,7 +12957,26 @@ guard `isDailyChallenge` (`src/leetcodeCrawler.ts`) was never checked against wh
 string there, as in the `question(titleSlug:)` answer. Unknown too: whether LeetCode gives an anonymous request the description of a
 Premium problem on its day as the challenge.
 **Done when:** a human captures the answer to the crawler's query (needs human); a spec in `src/test/unit/daily.test.ts` uses it byte for
-byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
+byte.
+**Notes:** P2-31 as filed asked for three things in one Done when: the capture, a spec on it, and whether a Premium problem is described
+on its day as the challenge, "recorded here, with a spec either way". Split here by the loop, in place, for a human to ratify: the first
+two are this item's; the third waits on a second capture, of a day whose challenge is a Premium problem, which only a human can make
+(rule 9): P2-31b's.
+
+### [!] P2-31b · Is a Premium problem described on its day as the challenge? A capture of such a day, and a spec either way `S`
+**Why:** The last clause of P2-31's Done when, which this slice holds: whether LeetCode gives an anonymous request the description of a
+Premium problem on its day as the challenge is not known (P1-2's record says so too). Today one spec of `src/test/unit/daily.test.ts`
+holds the way in which LeetCode withholds it, `reports a Premium-only challenge (captured answer, problem 163)`: a lookup written to
+name problem 163, and the capture of its `question` answer of 2026-11-28 (`r07-details-paid-missing-ranges.json`, `content: null`), asked
+of LeetCode on an ordinary day. Whether it answers so on the day is what the capture is to show; the way in which LeetCode gives the
+description has no capture and no spec.
+**Done when:** a human captures, on a day whose challenge is a Premium problem, LeetCode's answers to the crawler's lookup and to its
+problem query, from a request that is not signed in, byte for byte under `src/test/unit/responses/`; what they show is recorded here; a
+spec in `src/test/unit/daily.test.ts` states the daily command's outcome on them: the problem, where LeetCode gives the description;
+`paid-only`, where it withholds it; `npm run check` exits 0.
+**Blocked:** the loop is offline (rule 9), and no capture of such a day is on file. Unblocked when the two captures are under
+`src/test/unit/responses/` and this record names the day.
+**Attempts:** 0 (blocked at selection: nothing built; BACKLOG.md alone)
 
 ### [x] P2-32 · Nothing pins that the daily lookup is not cached `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
