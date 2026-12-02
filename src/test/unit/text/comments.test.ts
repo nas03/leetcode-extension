@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LeetCodeProblem } from '../../../leetcodeCrawler';
 import { htmlToText } from '../../../text/html';
 import { CommentStyle, LANGUAGES } from '../../../text/languages';
-import { docstringUrl, formatProblemComments, formatProblemContent, problemComments } from '../../../text/python';
+import { docstringUrl, formatProblemComments, formatProblemContent, problemComments, problemUrl } from '../../../text/python';
 import sqlProblem from '../responses/combine-two-tables.json';
 
 // BACKLOG P1-1b. The header and the description of a problem in the comment syntax of its language — the one its row of `LANGUAGES`
@@ -10,6 +10,8 @@ import sqlProblem from '../responses/combine-two-tables.json';
 // python.test.ts, whose specs stayed as they were; here every syntax, by its exact lines.
 
 /** A small problem as `fetchProblem` hands it to the extension, with the header on; the language it is written in is each spec's choice. */
+const anotherUrl = 'https://leetcode.com/problems/add-two-numbers/';
+
 const problem: Omit<LeetCodeProblem, 'language'> = {
   title: 'Two Sum',
   description: 'Given an array of integers nums, return indices of the two numbers such that they add up to target.\n\nConstraints:\n• 2 <= nums.length <= 10^4',
@@ -590,5 +592,112 @@ describe('the comments of a problem, found in a document and written again in th
 
     expect(after).toEqual([...commentsOf(language.slug, { description }), 'x = my solution', '']);
     expect(problemComments(again, after)).toEqual({ start, end: start + commentsOf(language.slug, { description }).length - 1 });
+  });
+});
+
+// BACKLOG P2-67. The URL of the header, read back from the text `formatProblemContent` writes for every language of the table: `problemUrl`
+// finds it under a line comment's prefix or between a block comment's opener and closer, where `docstringUrl` reads a Python docstring
+// alone — so in a file of any other language the two link commands fell back on the problem fetched last, another problem's link when
+// another was fetched since. That the writer and the reader agree is shown on the writer's own text for each row of the table; the
+// reader's rules for the syntaxes that are not a docstring's are on documents of the test's own, as `docstringUrl`'s are in
+// python.test.ts. What the two commands do with what they read is the suite's (src/test/suite/problemLink.test.ts)
+describe('the URL of the header, read back from the comments of every language', () => {
+  const url = problem.url;
+
+  it.each(LANGUAGES)('$name: reads the URL from the text formatProblemContent writes, whatever the line ending of the document', (language) => {
+    const text = formatProblemContent(written(language.slug));
+
+    expect(problemUrl(text)).toBe(url);
+    expect(problemUrl(text.split('\n').join('\r\n'))).toBe(url);
+  });
+
+  // Blank lines may stand above the comments, and the shebang a starter opens with stands on the first line of the file, above the
+  // description, in every language
+  it.each(LANGUAGES)('$name: reads it under blank lines, and under the shebang of the starter', (language) => {
+    const withShebang = formatProblemContent(written(language.slug, { codeSnippet: `#!/usr/bin/env bash\n${problem.codeSnippet}` }));
+
+    // The premise of what follows: the shebang is the first line, and the comments open under it
+    expect(withShebang.split('\n')[0]).toBe('#!/usr/bin/env bash');
+    expect(problemUrl(withShebang)).toBe(url);
+    expect(problemUrl(['', '  ', ...lines(written(language.slug))].join('\n'))).toBe(url);
+  });
+
+  // With the header off the comments hold the description alone, and its first paragraph is read as a header is: none of LeetCode's
+  // begins with a URL line. What follows a blank line is not the header
+  it.each(LANGUAGES)('$name: reads none from a text written with the header off, and the first paragraph of its description as a header', (language) => {
+    const headerOff = (description: string): string => formatProblemContent(written(language.slug, { showHeader: false, description }));
+
+    expect(problemUrl(headerOff(problem.description))).toBeUndefined();
+    expect(problemUrl(headerOff(`URL: ${url}`))).toBe(url);
+    expect(problemUrl(headerOff(`Given the root of a binary tree.\n\nURL: ${url}`))).toBeUndefined();
+  });
+
+  // The URL line is handed to a browser and to the clipboard: it is read only when it holds an address, `http://` or `https://` and the
+  // rest of it with no space in
+  it.each(LANGUAGES)('$name: reads none from a URL line that is not an address', (language) => {
+    for (const address of ['leetcode.com/problems/two-sum/', 'file:///etc/hosts', 'javascript:alert(1)', 'https://two sum/']) {
+      expect(problemUrl(formatProblemContent(written(language.slug, { url: address }))), address).toBeUndefined();
+    }
+    expect(problemUrl(formatProblemContent(written(language.slug, { url: 'http://localhost:8000/a' })))).toBe('http://localhost:8000/a');
+  });
+
+  // Comments are read at the start of the document alone
+  it.each(LANGUAGES)('$name: reads none from its comments under code', (language) => {
+    expect(problemUrl(['x = my_solution', ...lines(written(language.slug))].join('\n'))).toBeUndefined();
+  });
+
+  /** A document of the test's own that carries no header the extension writes: what it is, and its lines. */
+  type NoHeader = readonly [what: string, document: readonly string[]];
+
+  const line = `URL: ${url}`;
+
+  // A block comment opens with `/*` on a line of its own and ends at the line its closer ends — as `problemComments` holds it for a re-fetch.
+  // What the header's lines must be to give an address is `docstringUrl`'s rule, held in python.test.ts; here what is the syntax's own
+  const BLOCK_NONE: readonly NoHeader[] = [
+    ['a header without a URL line, the description saying one after its blank line', ['/*', 'Two Sum', '', line, '*/']],
+    ['a URL line after the closer', ['/*', 'Two Sum', '*/', line]],
+    // The address runs into the closer, so that only the closer's line being left out makes it none
+    ["a URL line on the closer's line", ['/*', `${line.slice(0, -1)}*/`]],
+    ['an opener with text on its line', ['/* Two Sum', line]],
+    // The whitespace an editor may leave on a line's end does not keep the closer from closing
+    ['a closer with trailing whitespace', ['/*', 'Two Sum', '*/   ', line]],
+    ['a URL line that is no address, before the address', ['/*', 'URL: see the printed sheet', line, '*/']],
+  ];
+
+  it.each(BLOCK.flatMap(slug => BLOCK_NONE.map(([what, document]) => [slug, what, document] as const)))('%s: reads none from %s', (slug, _, document) => {
+    expect(problemUrl(document.join('\n'))).toBeUndefined();
+  });
+
+  /** For a language whose comments are line comments of `prefix`: what `BLOCK_NONE` is for a block comment. */
+  const lineNone = (prefix: string): readonly NoHeader[] => [
+    ['a URL line after the blank comment line that ends the header', [`${prefix} Two Sum`, prefix, `${prefix} ${line}`]],
+    ['line comments without the space after the prefix', [`${prefix}${line}`]],
+    ["the code's URL line right under the comments, with no blank line between", [`${prefix} Two Sum`, line]],
+    ['a URL line that is no address, before the address', [`${prefix} URL: see the printed sheet`, `${prefix} ${line}`]],
+  ];
+
+  it.each(LINE.flatMap(([slug, prefix]) => lineNone(prefix).map(([what, document]) => [slug, what, document] as const)))('%s: reads none from %s', (slug, _, document) => {
+    expect(problemUrl(document.join('\n'))).toBeUndefined();
+  });
+
+  // `#` opens a Python comment and the line comments of three languages of the table. A Python file is read by the docstring its `#`
+  // comments may stand above, whatever they say — of the syntaxes whose comments the document starts with, the docstring's is the one
+  // read —, and where the docstring gives no URL the comments above it are not turned to
+  it('reads a Python file by the docstring under its # comments, whatever URL line they hold', () => {
+    const comments = [`# URL: ${anotherUrl}`];
+
+    expect(problemUrl([...comments, ...lines(written('python3'))].join('\n'))).toBe(url);
+    expect(problemUrl([...comments, ...lines(written('python3', { showHeader: false }))].join('\n'))).toBeUndefined();
+  });
+
+  // With no docstring in it, a document of `#` comments is read as the line comments Ruby, Bash and MySQL write
+  it('reads a document of # comments with no docstring in it as line comments', () => {
+    expect(problemUrl(['# Two Sum', '# LeetCode 1 - Difficulty: Easy', `# URL: ${url}`, '#', '# Given an array of integers nums.'].join('\n'))).toBe(url);
+  });
+
+  // `docstringUrl` stays the docstring's reader, which the two examples commands read a Python file by (BACKLOG P2-110): `problemUrl` is
+  // the link commands'
+  it.each(LANGUAGES.filter(language => language.comments.kind !== 'docstring'))('$name: docstringUrl reads none from its text', (language) => {
+    expect(docstringUrl(formatProblemContent(written(language.slug)))).toBeUndefined();
   });
 });

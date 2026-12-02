@@ -88,10 +88,12 @@ src/refreshList.ts       refreshProblemList(crawler, deps) and its registration:
                         command — the list fetched again, whatever memory and the store hold; the count or the cause shown (P0-10f)
 src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(crawler, deps), and their registrations: the
                         "Open Problem in Browser" and "Copy Problem Link" commands — the link read from the header of the active
-                        editor's docstring (`docstringUrl`), else from `lastFetchedProblem()`; nothing asked of LeetCode;
+                        file's comments (`problemUrl`: a Python docstring or another language's comments, P2-67), else from
+                        `lastFetchedProblem()`; nothing asked of LeetCode;
                         the editor, the browser, the clipboard and the messages injectable (P1-10d)
-src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does — the problem as the link commands find it
-                        (`problemSlug` of `docstringUrl`, else of `lastFetchedProblem()`), its hints (`fetchHints`) under a progress
+src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does — the problem from the active editor's docstring
+                        (`problemSlug` of `docstringUrl`, else of `lastFetchedProblem()`; not yet `problemUrl`, the link commands' reader
+                        since P2-67 — P2-290), its hints (`fetchHints`) under a progress
                         indicator, then a QuickPick that reveals one hint at a time — each with the list's text cleared, for under text standing
                         VS Code orders the rows (P2-81) —, Enter on the last, Escape and the focus leaving
                         closing it; resolves with how many were revealed, and rejects when the progress indicator does; the editor, the
@@ -142,7 +144,9 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
-                        document's docstring starts with; P1-10c), formatProblemComments (the comments alone, no line break after the
+                        document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
+                        comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
+                        docstring, asked first; the link commands' reader; P2-67; both through `commentHeader`, which looks where `problemComments` does), formatProblemComments (the comments alone, no line break after the
                         last: what a re-fetch puts where the old ones were) and problemComments (the lines of the description of a problem
                         at the start of a document, known by the number line of its header; P1-4b; for a line comment, at the extension's last
                         line where the document holds the comments the extension writes for the problem fetched now, line for line, and comment
@@ -250,10 +254,11 @@ list opens, and by `newProblemFile` when it is given one. The command needs no e
 which asks LeetCode for the whole list again, whatever memory and the store hold (a fetch on its way is shared), keeps it and
 resolves with its length → a message with the count, or `Error: …` with the cause. The command reads no editor (P0-10f).
 `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link` (`src/problemLink.ts`): the URL of the header of the
-active editor's docstring (`docstringUrl`), else that of the problem `lastFetchedProblem()` hands out — with neither, a message and
+active file's comments (`problemUrl`: a Python docstring, or a block or a line comment in another language's syntax — under a line comment's prefix,
+or between a block comment's opener and closer; P2-67), else that of the problem `lastFetchedProblem()` hands out — with neither, a message and
 nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`, the second writes it to `vscode.env.clipboard` and says so.
 `LeetCode: Show Hints` (`src/showHints.ts`): `showHintsCommand(crawler)` → `showHints` → the slug of the problem at hand, found from the
-same two sources as a link's URL (`problemSlug`) → `crawler.fetchHints(slug)` under a progress notification — with no problem, on a failed
+active editor's docstring as a link's URL was up to P2-67 (`problemSlug` of `docstringUrl`; `problemUrl` is P2-290's) → `crawler.fetchHints(slug)` under a progress notification — with no problem, on a failed
 request and for a problem without hints, a message and no list — → a QuickPick that reveals one hint at a time (`hintList`, the newest on
 top): Enter reveals the next; Enter on the last, Escape and the focus leaving hide it; the command resolves with how many were revealed.
 Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P1-13).

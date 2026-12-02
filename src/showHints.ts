@@ -1,5 +1,6 @@
 // The command "LeetCode: Show Hints": what it does (`showHints`, BACKLOG P1-10g) and its registration (BACKLOG P1-10h). The problem is
-// found as the two commands of a link find it (src/problemLink.ts): the slug in the `URL:` line of the active editor's docstring — the
+// found as the two commands of a link found it up to BACKLOG P2-67 (src/problemLink.ts; they read `problemUrl` since, this is P2-290's):
+// the slug in the `URL:` line of the active editor's docstring — the
 // problem the file holds —, and when the file names none, the slug of the problem the crawler last resolved with
 // (`lastFetchedProblem()`). Its hints are asked for in a request of their own (`fetchHints`), under a progress indicator, and a
 // QuickPick reveals them one at a time. The editor, the list, the progress and the messages can be replaced through `deps`, as the

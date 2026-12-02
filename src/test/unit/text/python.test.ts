@@ -312,6 +312,8 @@ describe('docstringUrl', () => {
     ['a URL line after the closing quotes', file('Two Sum', '"""', `URL: ${url}`)],
     ['a line that begins like the URL line and is another word', file(`URLs: ${url}`)],
     ['a URL line that is indented', file(`  URL: ${url}`)],
+    // BACKLOG P2-67. The first line that is the URL line decides, though it holds no address: the one after it is not turned to
+    ['a URL line that is no address, before the address', file('URL: see the printed sheet', `URL: ${url}`)],
   ])('reads none from %s', (_, text) => {
     expect(docstringUrl(text)).toBeUndefined();
   });

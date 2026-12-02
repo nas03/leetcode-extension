@@ -233,12 +233,12 @@ a page that is not answered ends with that message, not with `LeetCode did not a
 
 `LeetCode: Open Problem in Browser` opens a problem's page on LeetCode in your browser, and `LeetCode: Copy Problem Link`
 puts the page's address on the clipboard and says which address it copied. Neither asks LeetCode. The address is the
-`URL:` line of the docstring at the top of the active file — the docstring `LeetCode: Fetch Problem`, `LeetCode: Fetch
-Daily Problem` and `LeetCode: New Problem File` write in Python (see the demo below); a docstring that stands under imports
-is not read. When the active file gives none — `leetcode.showHeader` is off, the file was written in another language's
-comments (a Java file, say: only a Python docstring is read so far), another file is active, no file is open —, the
-address is that of the problem the extension fetched last since VS Code loaded it: the file's own problem only when it was
-the last one fetched, otherwise another one's. With neither, the command says so
+`URL:` line at the top of the active file, in the comments `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and
+`LeetCode: New Problem File` write the problem in: a Python docstring, or the comments of another language — a block
+comment in a Java file, a line comment in a Go file; the demo below shows a Python file and a Java one. Comments that
+stand under imports or other code are not read. When the active file gives none — `leetcode.showHeader` is off, another
+file is active, no file is open —, the address is that of the problem the extension fetched last since VS Code loaded it:
+the file's own problem only when it was the last one fetched, otherwise another one's. With neither, the command says so
 (see "Troubleshooting"). Their shortcuts: `Option+Cmd+J Cmd+O` / `Ctrl+Alt+J Ctrl+O` opens, `Option+Cmd+J Cmd+C` /
 `Ctrl+Alt+J Ctrl+C` copies.
 
@@ -586,7 +586,7 @@ leetcode-extension/
 │   ├── text/html.ts            # LeetCode's HTML as plain text
 │   ├── text/languages.ts       # The languages a problem can be written in, each with the comments its description is written in, and how the setting and the editor choose one
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
-│   ├── text/python.ts          # The docstring; docstringUrl, which reads the link of a problem back from it; problemComments, which finds the description a fetch of the same problem replaces; the starter code with its class definitions uncommented
+│   ├── text/python.ts          # The docstring; docstringUrl, which reads the link of a problem back from it, and problemUrl from the comments of every language; problemComments, which finds the description a fetch of the same problem replaces; the starter code with its class definitions uncommented
 │   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block and the calls
 │   ├── text/hints.ts           # The rows a hint becomes for a list, at most 50 characters each, and the slug in the address of a problem's page
 │   ├── text/literal.ts         # The value of an example as LeetCode writes it, read into a tree and written back as Python writes it
@@ -698,7 +698,7 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment and once more as the problem was put in again — something typed into the file as the problem goes in is no obstacle by itself: the problem is put in once more, by the file as it is by then — save where it would have replaced its description and would no longer by the file as it is then (a line typed above the description, say): nothing is written then, rather than a second description and starter. A file that is still open takes the problem all the same, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
-| `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
+| `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the comments of a problem with its `URL:` line — `leetcode.showHeader` is off, or the comments stand under imports or other code —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such comments |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
 | `Error: ` and then VS Code's message, from one of the two link commands or from `LeetCode: Show Hints` | The browser could not be opened for the address, or the clipboard could not be written. From `LeetCode: Show Hints`: VS Code's progress notification or its list failed | Nothing was opened, copied or shown. Try again |
