@@ -109,6 +109,19 @@ function awaitsEvaluatedIn(flow: ts.Node): (Wait | ts.VariableStatement)[] {
 }
 
 /**
+ * The parser's diagnostics of a source file (BACKLOG P2-372): a `SourceFile` has them at run time and its public type does not say so — `tsc`
+ * refuses the property with TS2339 —, so they are read through one cast, as `watch.test.ts` reads `ts.Diagnostics`. Were the property to go
+ * under a `typescript` bump, every reading would throw naming it, and not answer of a source that does not parse that nothing is awaited.
+ */
+function parseDiagnosticsOf(source: ts.SourceFile): ts.DiagnosticWithLocation[] {
+  const { parseDiagnostics } = source as unknown as { parseDiagnostics?: ts.DiagnosticWithLocation[] };
+  if (parseDiagnostics === undefined) {
+    throw new Error(`a SourceFile made by typescript ${ts.version} has no parseDiagnostics: this reading asks for it (BACKLOG P2-372)`);
+  }
+  return parseDiagnostics;
+}
+
+/**
  * Reads a seam — `deps.beforeEdit`, the step, and `target.edit`, the edit — for what is awaited from the one call to the other: between
  * them as they are evaluated, which is after the step was called and before the edit was. So the step's own result counts (the seam drops
  * it, and the edit follows in its turn), and so does an argument of the edit's (it is evaluated before the edit is called). What is not
@@ -127,11 +140,21 @@ function awaitsEvaluatedIn(flow: ts.Node): (Wait | ts.VariableStatement)[] {
  * it waits between the two only when the edit is reached in an iteration after the first, and with no iteration not at all. A plain `for`
  * with such a head — `for (await using held = open(); ;)` — waits once, where the loop ends, and is counted when the loop ends after the step
  * and before the edit. Neither is counted when it is the loop around the two. A source is not read that does not hold one call of each, in
- * one function and the step first: its reading says so, for a reading of nothing would be green and say nothing.
+ * one function and the step first: its reading says so, for a reading of nothing would be green and say nothing. Nor is one that does not
+ * parse (BACKLOG P2-372): the parser gives nodes of a source it cannot read — [executed 2026-12-03, TypeScript 5.9.3] a seam in little with a
+ * brace too many and one with a keyword misplaced were each read as `{ awaited: [] }`, the two calls found —, so the parser's first
+ * diagnostic is read before the calls, and the reading names it by its line and its message.
  */
 function readSeam(text: string, file: string): Reading {
   // Parent pointers are asked for: the function a call is in is read by walking up from the call, and the parser sets none unless asked
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  // A source TypeScript cannot parse still gives nodes, and the walk below would read them as the seam's (BACKLOG P2-372): the parser's first
+  // diagnostic is the reading instead, by its line and its message
+  const [first] = parseDiagnosticsOf(source);
+  if (first !== undefined) {
+    const line = source.getLineAndCharacterOfPosition(first.start).line + 1;
+    return { unreadable: `${file} does not parse: line ${line}: ${ts.flattenDiagnosticMessageText(first.messageText, ' ')}` };
+  }
   const steps = callsOf(source, 'deps.beforeEdit', source);
   const edits = callsOf(source, 'target.edit', source);
   if (steps.length !== 1) {
@@ -441,6 +464,18 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
       '}',
     ].join('\n'),
     reading: { unreadable: 'seam.ts calls deps.beforeEdit in one function and target.edit in another: this reading is of the two in one, and of nothing that passes between two' },
+  },
+  // BACKLOG P2-372. [executed 2026-12-03, TypeScript 5.9.3] The parser gives nodes of a source it cannot read: with the step and the edit
+  // where the reading finds them, each of these two was read as `{ awaited: [] }` — a green reading of a seam that is no code.
+  {
+    name: 'is not made of a source that does not parse, a brace too many: the parser leaves the two calls where the reading finds them',
+    source: inLittle(['    }']),
+    reading: { unreadable: 'seam.ts does not parse: line 10: Declaration or statement expected.' },
+  },
+  {
+    name: 'is not made of a source that does not parse, a keyword misplaced: the first of its diagnostics is the one named',
+    source: inLittle(['    const if = 1;']),
+    reading: { unreadable: "seam.ts does not parse: line 6: 'if' is not allowed as a variable declaration name." },
   },
 ];
 

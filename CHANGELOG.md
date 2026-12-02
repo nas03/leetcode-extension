@@ -69,6 +69,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit refuses a source that does not
+  parse, naming the parser's first diagnostic by its line and its message (BACKLOG P2-372). The parser still gives nodes of such a source:
+  a seam in little with a brace too many and one with a keyword misplaced were each read as "nothing is awaited" — a green reading of a
+  seam that is no code. No change to the extension's behaviour.
 - A unit spec no longer turns a green gate red at random on macOS: `hears a real pipe closed under a Node writing to it`
   (`src/test/unit/brokenOutput.test.ts`) starts a Node over a pipe, closes the reader's end and asks what ended the Node. Its control
   held the kernel's answer to one errno, `EPIPE`; macOS answers `ENOTCONN` too — about one child in a hundred where eight write at

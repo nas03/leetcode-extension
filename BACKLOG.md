@@ -4162,7 +4162,7 @@ beyond the `EPIPE` every green gate of CI has read; Windows, whose job's gate is
 106 + 3, 43 of them the two reports; `BACKLOG.md` 42 + 2; `CLAUDE.md` 10; `CHANGELOG.md` 6 —: the heading's `S` is `M` by its lines, as
 P2-383's was. (2026-12-03)
 
-### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
+### [x] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
 **Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with
 `ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)` and never reads its `parseDiagnostics`: a source TypeScript cannot parse — a brace
 too many, a keyword misplaced — still gives nodes, and what the walk collects of them is read as the seam's. Nothing shows it today: `npm run
@@ -4173,6 +4173,22 @@ those parse. Not measured: what the parser makes of a broken source — whether 
 the table says so; `npm run check` is green.
 **Notes:** free to take. One reading: `source.parseDiagnostics.length > 0` once the file is made. Not asked: whether a row may hold a diagnostic
 that harms nothing — none does.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads the parser's diagnostics first, once its source is
+made: a source with one is `unreadable`, naming the first by its line and its message — `seam.ts does not parse: line 10: Declaration or
+statement expected.` The Notes' one line does not compile: `parseDiagnostics` is not in `typescript`'s public types (TS2339 under `tsc`; vitest
+type-checks nothing, so the spec alone was green with it), so it is read through `parseDiagnosticsOf`, one cast, as `watch.test.ts` reads
+`ts.Diagnostics`. [executed 2026-12-03, macOS, TypeScript 5.9.3; throwaways in the spec, since removed] A file without the property makes
+`parseDiagnosticsOf` throw naming the property and the version; the reading calls it first of all [read], so no reading would then
+answer of a source that does not parse that nothing is awaited. Before the change the reading answered `{ awaited: [] }`, a green
+reading, for a seam in little with a brace too many — a `}` after the step, the edit left outside the loop; the parser says `Declaration
+or statement expected.` on the file's last line — and for one with a keyword misplaced — `const if = 1;` after the step, three
+diagnostics on its line, the first `'if' is not allowed as a variable declaration name.`. Two rows of the table, each red before the
+change and green after. Refused too, measured with the change and held by no row: a seam in little without the last character of its
+text — the function's `}`, its last line left empty —, `line 9: '}' expected.`; and one without its loop's `  }`, `line 8: '}' expected.`.
+Left as it is: the rows pin the wording of TypeScript's messages, so a `typescript` minor that rewords one turns them red, to be changed
+with it. Not taken: the public typed route — a program's `getSyntacticDiagnostics` of a `.ts` file returns that same array, and a
+program would be made for each of the table's sources [read in 5.9.3's `typescript.js`, not run]. Not refused: a source that parses and
+the checker refuses for a grammar error alone (P2-401).
 
 ### [ ] P2-371 · A loop around the two whose body calls the step in one iteration and the edit in a later one: the wait between the two is counted nowhere `S`
 **Why:** Found while P2-311 was built. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`) counts nothing of a `for await` —
@@ -4224,6 +4240,17 @@ which failed its own spec every time.
 `activeTextEditor` names then, in an empty group and in one with editors —; and where that can take a spec's reading of no editor, the helper
 shows what it gave up and closes that editor (`workbench.action.closeActiveEditor`), with a spec for it; or the record says why it does not.
 **Notes:** free to take. The helper's module comment (`src/test/suite/untitled.ts`) says the same.
+
+### [ ] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
+**Why:** The review of P2-372, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) refuses a source with a
+parse diagnostic alone (P2-372). The checker's grammar errors — `await` outside an `async` function, a modifier misplaced (TS1184) — are
+semantic diagnostics, reported once the file parses [read in TypeScript 5.9.3's `typescript.js`: `hasParseDiagnostics` gates them, and a
+program's `getSyntacticDiagnostics` of a `.ts` file returns the file's `parseDiagnostics`]. So a seam `tsc` refuses for one alone still
+gives the reading its nodes, as one that did not parse did: `npm run check`'s `tsc` fails first, so such a source is the spec's rows' alone.
+**Done when:** a human decides one of two: the reading asks the checker too — a program for each source, as `node16.test.ts` makes one —,
+with a row for a grammar error; or CLAUDE.md's Gotchas keep saying it is not refused, and this item is closed as kept.
+**Notes:** free to take once decided. To measure first, in a throwaway: what the reading makes of a seam in little whose function lost
+its `async` — whether its `await`s are counted the same. The decision is a human's.
 
 ### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
