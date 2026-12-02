@@ -71,6 +71,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   window lacked the desktop's focus (BACKLOG INFRA-140; INFRA-111 not reproduced in 18 floor runs).
 - The keybinding probe's instance without the extension waits until VS Code's built-in extensions have registered their keybindings —
   a key of markdown's, pressed in a markdown file, starts its chord — instead of sleeping 3 s (BACKLOG INFRA-112).
+- The keybinding probe reads each key of a chord from where the key before it stopped reading VS Code's log (BACKLOG INFRA-113a).
 
 ## 1.0.5
 

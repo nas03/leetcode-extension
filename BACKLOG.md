@@ -8853,12 +8853,32 @@ a human to push and read CI.
 **CI, read 2026-12-02 (run 46778249713, `autonomy` @ 712a901, the human's push):** Windows measured. The job "Keybinding probe on Windows" (VS Code 1.148.0 on win32) passed: 104 PASS, "all checks passed; 2 chord(s) not pressed to the end". Of them, `ctrl+alt+j` is bound to nothing with a notebook open and its list of cells focused, for each of the nine chords, and with the extension it starts a chord there; the controls `ctrl+d`, `ctrl+k` and `alt+y` read as INFRA-61 expected. Linux is still unmeasured: the matrix jobs failed `npm run check` before their probe step, on the Python 3.12 hint fixed in `5bc1c11`. The next push reads it.
 **Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Linux: in the same run, 10 PASS lines name the notebook state (Node 22's job) — `ctrl+alt+j` bound to nothing with a notebook's list of cells focused, and with the extension starting a chord there. Windows was read from run 46778249713. Both platforms measured.
 
-### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
+### INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured
 **Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next
 key's begin is in neither's `stray`, and between the keys of a chord it still ends the chord unseen. INFRA-30 measured with an ArrowRight the
 probe pressed itself through DevTools, not with a keystroke typed into another app.
+Split in place on 2026-12-02: the second clause needs a person at an unlocked desktop.
+
+### [x] INFRA-113a · Each key of a chord reads the log from where the key before it stopped `S`
 **Done when:** each key's window begins where the one before it ended — the line index handed through `pressChord`, or another way — with a
-spec, and one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
+spec.
+**Done:** this commit (2026-12-02) — `resolve` takes `from` (`before = from ?? cdp.consoleLines().length`), reads the log once at its end for
+`stray` and `source` and returns `end`; `pressChord` hands `results[index - 1]?.end` to the next key, and the chords of the pass with the
+extension pass it on. A spec on a fake press and a fake log, the wiring read from the script's text; six mutants, each red. Probe on macOS
+1.148.0 and 1.74.0 "all checks passed", 104 PASS each. The gap the Why names had zero width already [read]: the console lines grow only in
+`ws.onmessage`, a macrotask, and between one `resolve`'s last read and the next one's `before` there are only microtasks — so no key was
+lost there; the change makes that hold by construction, should an `await` ever come between two keys of a chord. Deliberately left: the keys
+of CONTEXTS, VIEWS and TERMINAL hand on no `end`, as their reach steps press keys of the probe's own (F1, Enter, `down`) that would be read
+as stray, and no chord is open between them.
+
+### [!] INFRA-113b · One run on macOS with a real keystroke from another app, reported `DISTURBED` `S`
+**Done when:** one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
+**Blocked:** needs a person at an unlocked desktop — on 2026-12-02 the frontmost process was `loginwindow` (pid 420: the desktop locked, read
+with `osascript` asking System Events for the frontmost process), so no keystroke can reach a window; none was sent. Unblocked when a human
+runs: `node scripts/test/keybinding.test.js`, and once it prints "with the extension, in 5 more states of the editor:", clicks into the
+probe's VS Code window — a key typed while another app has the focus goes to that app — and taps ArrowRight a few times. Expected: one or
+more `DISTURBED` lines naming `modifiers: [], code: ArrowRight`, and the run ending "… check(s) disturbed by a key from the desktop: run the
+probe again" (exit 1). The tap lands inside one key's window, as the gap between two has zero width (INFRA-113a). **Attempts:** 0.
 
 ### [x] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
 **Why:** Review of INFRA-29. The instance without the extension still sleeps 3 s after its log is proven, as both did before INFRA-29: a

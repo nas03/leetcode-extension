@@ -91,7 +91,7 @@ interface Probe {
    * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it. */
   pressChord<R extends { label: string; chord?: boolean; stray?: string[] }>(
     keys: string[][],
-    press: (key: string[], last: boolean) => Promise<R>,
+    press: (key: string[], last: boolean, from?: number) => Promise<R>,
   ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[]; stray: string[] }>;
   /** The detail of the check "runs" for a chord `pressChord` stopped. */
   unstartedDetail(unstarted: string, unpressed: string[], stray?: string[]): string;
@@ -617,7 +617,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(text.match(/await guarded\(\(\) => builtInsRegistered\(app, \{ version \}\)\)/g)).toHaveLength(1);
     expect(text).not.toMatch(/sleep\(3000\)/);
     // `resolve` reports the source of each key it read, from the key's own lines as it reads the rest.
-    expect(text.match(/source: bindingSource\(cdp\.consoleLines\(\)\.slice\(before\), parts, \{ soft: terminal \}\)/g)).toHaveLength(1);
+    expect(text.match(/source: bindingSource\(read\.slice\(before\), parts, \{ soft: terminal \}\)/g)).toHaveLength(1);
   });
 
   it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells, and left as it was (INFRA-26)', async () => {
@@ -1135,6 +1135,40 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.unstartedDetail('alt+cmd+j', ['cmd+r'], ['modifiers: [], code: ArrowRight'])).toBe(
       'not pressed to the end: after alt+cmd+j a key the probe did not press came in, which ends a chord, so cmd+r was not pressed — outside a chord it runs whatever VS Code binds it to there',
     );
+  });
+
+  it('pressChord: each key of a chord is handed where the key before it stopped reading the log — strayKeys over a window from there holds a key logged between the two; resolve\'s use of it is read from its text (INFRA-113a)', async () => {
+    const chord = (...keys: string[]) => keys.map((key) => key.split('+'));
+    // The first key is read from where `resolve` begins (no line given); each after it from the line the key before it ended at.
+    const froms: (number | undefined)[] = [];
+    let line = 10;
+    const press = async (key: string[], _last: boolean, from?: number) => {
+      froms.push(from);
+      const begins = from ?? line;
+      line = begins + 7; // the key's lines, read up to here
+      return { label: key.join('+'), chord: true, stray: [], end: line };
+    };
+    await probe.pressChord(chord('ctrl+k', 'ctrl+y', 'ctrl+z'), press);
+    expect(froms).toEqual([undefined, 17, 24]);
+    // A key from the desktop logged after alt+cmd+j's lines were read and before cmd+l's were begun: in cmd+l's window now, so cmd+l's
+    // check is DISTURBED. Read as the probe reads a window: strayKeys over the lines from `from` on.
+    const log = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const lines = [
+      log('/ Received  keydown event - modifiers: [alt,meta], code: KeyJ, keyCode: 74, key: j'),
+      log('\\ From 1 keybinding entries, awaiting 1 more chord(s), when: editorTextFocus, source: user extension nas03.leetcode-problem-fetcher.'),
+      log('/ Received  keydown event - modifiers: [], code: ArrowRight, keyCode: 39, key: ArrowRight'),
+      log('/ Received  keydown event - modifiers: [meta], code: KeyL, keyCode: 76, key: l'),
+    ];
+    const ends = 2; // where alt+cmd+j's reading stopped: its two lines
+    expect(probe.strayKeys(lines.slice(0, ends), [['alt', 'cmd', 'j'], ['escape']])).toEqual([]);
+    expect(probe.strayKeys(lines.slice(ends), [['cmd', 'l'], ['escape']])).toEqual(['modifiers: [], code: ArrowRight']);
+    // As the probe's text wires it: `resolve` begins at `from` when it is given and says where it stopped; pressChord hands that on; the
+    // chords of the pass with the extension pass it to `resolve`.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/const before = from \?\? cdp\.consoleLines\(\)\.length;/g)).toHaveLength(1);
+    expect(text.match(/const result = await press\(key, last, results\[index - 1\]\?\.end\);/g)).toHaveLength(1);
+    expect(text.match(/pressChord\(pressed, \(key, lastKey, from\) => app\.resolve\(key, \{\s+from,/g)).toHaveLength(1);
+    expect(text.match(/const read = cdp\.consoleLines\(\);\s+const stray = strayKeys\(read\.slice\(before\), [^\n]*\n\s+return \{ label, \.\.\.logged, [^\n]*, stray, end: read\.length \};/g)).toHaveLength(1);
   });
 
   it('SHOWN: names the commands the probe can see the effect of — commands package.json contributes — and says what it sees of each; every chord is pressed to the end but those of two commands', () => {

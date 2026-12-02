@@ -823,7 +823,8 @@ function pressedKeys(command, keys) {
 }
 
 /**
- * Presses the keys of a chord one after the other — `press(key, last)` presses one and gives what `resolve` reports of it —, and
+ * Presses the keys of a chord one after the other — `press(key, last, from)` presses one and gives what `resolve` reports of it, `from`
+ * being where the key before it stopped reading the log —, and
  * stops after a key before the last that VS Code's log saw start no chord (INFRA-24): outside a chord the next key is a key of its
  * own, which runs whatever VS Code binds it to where it is pressed — `cmd+o` Open File, `cmd+c` Copy. Gives what each pressed key
  * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it.
@@ -832,7 +833,8 @@ async function pressChord(keys, press) {
   const results = [];
   for (const [index, key] of keys.entries()) {
     const last = index === keys.length - 1;
-    const result = await press(key, last);
+    // From where the key before it stopped reading the log (its `end`), so that nothing logged between the two is read by neither (INFRA-113).
+    const result = await press(key, last, results[index - 1]?.end);
     results.push(result);
     // A key from the desktop that came in after it ends the chord too (INFRA-30): the next key would run alone — cmd+r reloaded the window.
     const stray = result.stray ?? [];
@@ -1379,11 +1381,12 @@ async function launch(executable, version, extension, { contexts = false, env = 
      * set, an expression of the page, `at` says whether it is true right after the key. `leftBy` is what Escape then
      * resolved to — null when `stay` is set: a binding whose `when` clause names the state the key was pressed in (CONTEXTS).
      */
-    async resolve(parts, { stay = false, until, onlyIf, whyNot, focus = FOCUS_EDITOR, at } = {}) {
+    async resolve(parts, { stay = false, until, onlyIf, whyNot, focus = FOCUS_EDITOR, at, from } = {}) {
       const label = parts.join('+');
       // From here on — before the focus is given and the state awaited — the log is this key's: a key the probe did not press that comes
-      // in meanwhile, between the keys of a chord too, is in `stray` (INFRA-30).
-      const before = cdp.consoleLines().length;
+      // in meanwhile, between the keys of a chord too, is in `stray` (INFRA-30). With `from`, the line the key before it in a chord stopped
+      // reading at (its `end`), from there on: a key that came in between the two is this key's, not in neither (INFRA-113).
+      const before = from ?? cdp.consoleLines().length;
       await evaluate(focus);
       if (onlyIf && !(await waitFor(() => evaluate(onlyIf)))) {
         // Not pressed. Escape then leaves the chord the key before started.
@@ -1429,8 +1432,10 @@ async function launch(executable, version, extension, { contexts = false, env = 
       if (!logged) {
         logged = unresolvedKey(version, parts, cdp.consoleLines().slice(before), { terminal });
       }
-      const stray = strayKeys(cdp.consoleLines().slice(before), [parts, ['escape']], { soft: terminal });
-      return { label, ...logged, source: bindingSource(cdp.consoleLines().slice(before), parts, { soft: terminal }), ...seen, leftBy, chordEnd, stray };
+      // `end`: where this key's reading stopped — the next key of a chord reads on from there (pressChord).
+      const read = cdp.consoleLines();
+      const stray = strayKeys(read.slice(before), [parts, ['escape']], { soft: terminal });
+      return { label, ...logged, source: bindingSource(read.slice(before), parts, { soft: terminal }), ...seen, leftBy, chordEnd, stray, end: read.length };
     },
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
@@ -1597,7 +1602,8 @@ async function main() {
       }
       // lastKey: for a chord pressed to the end, the key that runs the command. A key before it that starts no chord ends the
       // chord there (pressChord).
-      const { results, unstarted, unpressed, stray: strayAfter } = await pressChord(pressed, (key, lastKey) => app.resolve(key, {
+      const { results, unstarted, unpressed, stray: strayAfter } = await pressChord(pressed, (key, lastKey, from) => app.resolve(key, {
+        from,
         stay: !lastKey,
         until: lastKey ? seen : undefined,
         // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
