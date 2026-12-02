@@ -239,6 +239,24 @@ describe('transportError', () => {
     });
     expect(error.cause).toBe(rejection);
   });
+
+  // BACKLOG P2-9, a human's decision of 2026-11-30: a rejection whose `response` is a record and whose later read throws stays
+  // `network`, although LeetCode may have answered — `blocked` was the other way. Only an injected transport can reject so.
+  it.each([
+    ['whose `status` getter throws', { get status(): number { throw new Error('the status getter threw'); } }],
+    ['whose `data` getter throws', { status: 400, get data(): object { throw new Error('the data getter threw'); } }],
+    ['whose GraphQL `errors` entry throws from `String()`', { status: 400, data: { errors: [{ toString(): string { throw new Error('toString threw'); } }] } }],
+  ])('reports a rejection whose response is a record and %s as a network failure, the rejection kept as its cause', (_, response) => {
+    const rejection = { response };
+
+    const error = transportError(rejection);
+
+    expect(error).toMatchObject({
+      kind: 'network',
+      message: 'Could not reach LeetCode (unknown error). Check your internet connection, then try again.',
+    });
+    expect(error.cause).toBe(rejection);
+  });
 });
 
 describe('responseData', () => {

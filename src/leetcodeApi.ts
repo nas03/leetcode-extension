@@ -269,7 +269,9 @@ export function transportError(error: unknown): LeetCodeError {
 	try {
 		return classifyRejection(error);
 	} catch {
-		// A rejection that cannot even be read (an object whose getter throws) is reported like one without a detail
+		// A rejection that cannot even be read (an object whose getter throws) is reported like one without a detail. So is one whose
+		// `response` is a record and a later read of it throws, although LeetCode may have answered then: it stays `network`, the
+		// rejection kept as `cause` (BACKLOG P2-9, a human's decision of 2026-11-30). Only an injected transport rejects so.
 		return networkError(error, '');
 	}
 }

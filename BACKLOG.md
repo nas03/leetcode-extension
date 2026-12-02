@@ -5390,7 +5390,7 @@ wait a minute, then try again."): the 4xx with a JSON body and no GraphQL `error
 that stated the old wording in `leetcodeApi.test.ts` were changed on purpose, under the decision; README's Troubleshooting row names
 `Try again later.` (2026-11-30)
 
-### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
+### [x] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave it: the rejection stays `network`, kept as `cause`; the spec says so. Closes with that sentence.
 **Why:** Review of P0-4d. `transportError` never throws (P0-4d): when reading the rejection throws, it reports the `network`
 error "Could not reach LeetCode (unknown error)". That is faithful for an object without a readable `response`, less so when
@@ -5399,6 +5399,13 @@ throws): LeetCode did answer then, so `blocked` ("its answer could not be read")
 axios; only an injected transport can produce it.
 **Done when:** a human decides — leave it (the rejection is kept as `cause`) or make the fallback report `blocked` once
 `response` is known to be a record, flipping the spec "reports a rejection that cannot be read" into two.
+**Done:** this commit — left as decided: the rejection stays `network`, kept as `cause`; the spec says so. Three rows of an `it.each` under
+`describe('transportError')` in `src/test/unit/leetcodeApi.test.ts` — a `response` record whose `status` getter throws, one whose `data` getter
+throws, one whose GraphQL `errors` entry throws from `String()` — each `network`, "unknown error", `cause` the rejection itself; the spec "reports a
+rejection that cannot be read" is unchanged, and the catch of `transportError` names the decision. No code path changed. [executed] Two mutants: the
+catch reporting `blocked` for a record `response` turned the three rows red; the cause dropped turned them and the old spec red. `npm run check`
+exit 0 (2294 tests), `npm run test:ext` exit 0 (292 passing on VS Code 1.148.0, 1 in the folder run) (2026-12-02). Review (loop-reviewer):
+CHANGES_REQUIRED for this line alone; each row traced to the catch.
 
 ### [ ] P2-10 · `LeetCodeProblem` is declared in the crawler although pure modules import its type `S`
 **Why:** Review of P0-5b (hygiene, optional). `src/text/python.ts` imports the type `LeetCodeProblem` from `src/leetcodeCrawler.ts`, which imports
