@@ -3856,7 +3856,7 @@ the key of an `export { a as b } from`, which overwrote a binding of the module'
 called a call; a local named as the spec's `modules()`; the tree parsed six times for the table's specs; and a pin asked for: a class member
 named as a function that reads the `let` counts for its class. Not taken, filed in P2-321b: `export *` across modules and an exported `let`.
 
-### [ ] P2-321b · The reading of the suite's copies: what it still misses, and a table row that outlives its use `M`
+### [x] P2-321b · The reading of the suite's copies: what it still misses, and a table row that outlives its use `M`
 **Why:** P2-321's Why named state the reading does not count — a top-level `const` holding a mutable object, a `var` and a destructured `let`
 — and P2-321a, its first slice, took two of them out again, built and green, to keep its commit near the loop's size. Nor does anything hold
 a row of `NOT_ACTIVATION_STATE` to the suite: a name whose function no file of the suite imports any more stays green, and so would a row
@@ -3869,8 +3869,42 @@ that no file of the suite imports under a name it is exported as fails the spec 
 module and the filter over that list; `export * from './m'` and `export * as ns from './m'` are followed across modules, with a row each; an
 exported top-level `let` that a file of the suite imports by name is flagged; and what is written through a top-level `const`'s property is
 counted, or a human decides it is fine. `npm run check` green.
-**Notes:** free to take, the lane's next by file order. Built on 2026-12-02 and taken out: `bindingNames(name)` over an object or array
-pattern with three rows, and `takings(file, text)` with the spec `names in NOT_ACTIVATION_STATE only functions the suite imports`.
+**Done:** this commit — `src/test/unit/suiteImports.test.ts` alone. State is what `topLevelState` names: a `let`; a `var` (`declaresLetOrVar`: a
+list with none of `Const`, `Using` and `AwaitUsing`); each name a pattern binds (`bindingNames`); a top-level `const` something is written through
+(`writtenThrough`: an assignment to its property or element, `++`/`--` of one, a `delete` of one). A `let` or a `var` is held by its declaration and
+a `const` by its initializer (`valueOf`), so one exported — `export let s`, `export { s }`, `export default s` — is an accessor under its own name,
+with an initializer and without. `export * from` relays each name of its module but its default as the binding `* name` — each star of a module, a
+chain deep —, a name the barrel exports itself left alone; a cycle adds nothing going back, and ends. `export * as ns from` binds `ns` to the whole
+module (`m#*`): a function naming `ns.read` is an accessor, and so is `ns`. `wrongCopies` is `takings(file, text)` — what a suite file takes of the
+extension's modules, a name or the whole of one — and a filter over that list; `takesName` holds each name of the table to a taking of the suite;
+a table row naming a `let` or a `var` is refused.
+[executed 2026-12-02] Counted, the tree has two such `const`s, in one module — two as the reading counts, for a write through a name the
+`const` is handed to is not seen: `at()` sets `lastIndex` of five sticky patterns more of that module [read: before each use] —:
+`LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` (`src/text/examples.ts`), which make `LeetCodeCrawler` an accessor — through `htmlToText`
+(`src/text/html.ts`) — in twelve files of the suite. [read] `listAt`, `exampleStart` and `exampleEnd` set each cursor before its loop: no call
+reads what another left. So the table names the class, the first in it — **to ratify**, for the row hides a `let` the class reaches later too
+—, and P2-383 would make the cursors local, which turns the row red. [executed] Twenty mutants before the review, each red and undone: a `var`
+not counted (2 red); a pattern's names not bound (2); nothing written through a `const` (5); every `const` state (11 in a batch of six; 13 alone,
+the three pinned rows among them); an
+exported `let` held by its initializer (6); `export *` relaying nothing (3); a barrel's own name relayed over (2); `ns` not exported (1) and
+`ns` bound to nothing (1); the cycle's guard gone (1, a stack overflow); a table row no taking of the suite backs (3); a re-export by name not
+listed (3); an element imported as a type listed (1); `import *` (3), `export *` (1), `export * as` (1), `import = require` (1),
+`require()`/`import()` (2) and a default import (1) not listed; any name taken for "exported as" (1). One more stayed green — `ns` of
+`export * as ns` read as a namespace import —, so that line is gone. Five after the first review: the star's guard on the module being read,
+as built — its must-fix, a module's second `export *` dropped (1); a default relayed by a star (1); a table row naming a `let` (3); the
+cycle's guard gone, under its new form (1); a default left out of what `export * as ns` names (1). Gate: `npm run check` exit 0 (2671 tests in
+47 files; 2640 before), `npm run test:ext` exit 0 (304 passing, 4 pending, VS Code 1.149.0; run before the review's fixes, which touched the
+unit spec and the docs alone — no suite file changed); the floor, the probe and CI not run. Red once in about twenty-five runs of `npm test`,
+by a spec of another file: INFRA-153. Not counted, P2-382 (needs human), its rows KNOWN QUIRK, pinned: a call that changes what a top-level
+`const` holds — `kept.set(k, v)`, `Object.assign(kept, v)` —, a destructuring assignment's target, a `for` head's; and, with no row, a write
+through a parameter. Not run: a function exported under another name than it is declared as — the tree has none, so the table's matching is
+read on text of the spec's own. Read, no row: a name two stars relay is the first star's, where ES exports it from neither. Review
+(loop-reviewer): a first read CHANGES_REQUIRED, a second APPROVE; taken: the must-fix above; the record's size, its count of the runs and its
+"one such `const`"; `CLAUDE.md`'s "never a variable", refused by the spec now and said of a `let` or a `var`; P2-383's Done when, which
+`at()`'s writes made unmeetable; the comment's list of what `writtenThrough` does not see, with a row pinning each statement form; the pin's
+order, sorted. Not taken, in P2-382: a destructuring assignment's and a `for` head's target, counted in a few lines — the size. No CHANGELOG
+entry: nothing a user sees.
+Size: 277 added + 79 removed in the spec, 10 + 5 in `CLAUDE.md`, 76 + 3 in `BACKLOG.md` — about 450 raw lines, past the loop's about 400.
 
 ### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human — needs human `S`
 **Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
@@ -3912,6 +3946,45 @@ Nothing is sent when it fires. Harmless but for the timer.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-383 · `src/text/examples.ts` keeps two cursors in module-level regular expressions: `LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` `S`
+**Why:** Found while P2-321b was built. [executed 2026-12-02] With what is written through a top-level `const` counted, the reading of the
+suite's copies makes `LeetCodeCrawler` an accessor of the two patterns, through `htmlToText` (`src/text/html.ts`), and twelve files of the suite
+import the class. [read] `listAt`, `exampleStart` and `exampleEnd` set each cursor before its loop, so no copy's state is stale; the table
+`NOT_ACTIVATION_STATE` names the class for it, which hides a `let` the class reaches later as well.
+**Done when:** no write the reading counts is left in `src/text/examples.ts` — `LIST_TAGS` and `STARTING_TAG` made where `listAt`,
+`exampleStart` and `exampleEnd` use them, or another way —, with the module's unit specs green; the row `LeetCodeCrawler` of
+`NOT_ACTIVATION_STATE` goes, which "names in NOT_ACTIVATION_STATE only functions that would be counted but for it" and "counts on the tree what
+is written through a top-level const" of `src/test/unit/suiteImports.test.ts` turn red until it does; `npm run check` is green.
+**Notes:** for lane text, the file being its. Not the reading's: five sticky patterns more keep a cursor at the module level, which `at()`
+(`readBlock`) sets through its parameter — `CODE_TAGS`, `IMAGE_TAG`, `PARAGRAPH_TAGS`, `BOLD_TAGS`, `TABLE_TAGS` —; whether they are made local
+too is the lane's, and the comment above them ("Sticky and indifferent to the case of a tag") tells of cursors kept at the module's level: it is
+re-read with a change. A pattern made per call is a new `RegExp` each time.
+
+### [ ] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter — needs human `S`
+**Why:** Found while P2-321b was built. The reading counts what is written *through* a top-level `const` — an assignment to its property or
+element, `++`/`--` of one, a `delete` of one (`writtenThrough`, `src/test/unit/suiteImports.test.ts`) — and tells no call from a read: a function
+that changes what such an object holds by a method, or by `Object.assign(kept, value)`, is no accessor, and a suite import of it is flagged by
+nothing. Its row is a KNOWN QUIRK, pinned and not endorsed. Nor does it see a destructuring assignment's target (`[kept.a] = xs`), a `for`
+head's (`for (kept.a of xs)`), or a write through a name the `const` is handed to — a parameter's: `at()` (`readBlock`,
+`src/text/examples.ts`) sets `lastIndex` of five sticky patterns of its module, and the reading counts none of them. [read, not run] Counting
+every method called on a top-level `const` would make `LANGUAGES` of `src/text/languages.ts` state (`LANGUAGES.find(…)`,
+`LANGUAGES.filter(…)`, `LANGUAGES.map(…)`) and every function naming it an accessor.
+**Done when:** a human decides, and the decision is written here: the forms are counted — a list of names that change what an object holds, the
+two statement forms in `writtenThrough` — and the rows flipped; the type checker is asked; or the gaps stand, the row and `writtenThrough`'s
+comment saying so.
+**Notes:** needs human. Not measured: how many top-level `const`s of `src/` have a method called on them in a function a suite file imports.
+Nor read, none in the tree [executed 2026-12-02, `git grep`]: state a class's static keeps, a namespace's `let`, a `declare global`. Read the
+other way: a write at a module's top level is counted, run alike in every copy.
+
+### [ ] INFRA-153 · `hears a real pipe closed under a Node writing to it` was red once in a green suite: its record names no timing `S`
+**Why:** [executed 2026-12-02, macOS arm64, lane core] The spec of `src/test/unit/brokenOutput.test.ts` (INFRA-10) failed once in about
+twenty-five runs of `npm test` of one session — in a batch of eight mutants of another file, none touching it —; its message was not read, the
+run's titles being filtered. The other runs and four more of the file alone were green. It starts two real Node children and reads
+which of an `EPIPE` and an interrupt ends each; other lanes were running on the machine. A race under load, by inference.
+**Done when:** the failure is read from a red run — under load, or from the next red gate on a clean tree — and the spec rests on no timing
+the load can turn; or this record says how rare it is, and a red gate is run once more before an item is blocked on it.
+**Notes:** to route: tooling, INFRA-146 being the module's.
 
 ### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
 **Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with
