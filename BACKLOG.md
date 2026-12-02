@@ -8434,6 +8434,7 @@ the line shows them. Its follow-up of a spec of Debug Examples' line was not fil
 numpy 1.x, so the line reads as if the number were right. Whether LeetCode's judge takes such a return is not known: no capture or run holds it.
 **Done when:** a human says whether a return of a `numpy` integer is taken (LeetCode run once, or the decision taken without); the runner takes it, or its line says the type
 (`returned 2 (int64)`), with a spec either way.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a count is any whole number but a `bool`: a value with `__index__` (`operator.index` succeeds), as a `numpy` integer has, counts as the whole number it gives. A spec with a stand-in class that has `__index__`, since numpy is not installed here.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
@@ -9240,6 +9241,7 @@ own: P2-361.
 **Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — Run Examples' specs keep their own encoding, the record says the
 client skipped VS Code's resolver and that the type `python` was not measured, the lines rewrapped. Its follow-up of an empty output on the debugged
 path was not taken: the solution prints there by design.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** closed on the protocol-level measurement, as the commit says; what only a human can see (the Debug Console window, the older debugger type) is P2-361's.
 
 ### [ ] P2-361 · The Debug Console's window is not looked at for a FAIL line holding a lone surrogate, nor the debugger type `python` `S`
 **Why:** P2-300 measured what debugpy 1.8.20's adapter sends (DAP `output` events, the surrogate by its code) and holds the plain error output by a
