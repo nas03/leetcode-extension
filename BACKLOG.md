@@ -7966,8 +7966,12 @@ its message (`since`), which `gh run view --log-failed` holds whole.
 **Done when:** in a terminal, a first key VS Code logs no line for is reported — named as not dispatched by VS Code's keybinding service, the
 terminal's own — and the run goes on, with a unit spec on a fake log of no line; everywhere else such a key stays `resolve`'s error. The next
 CI run on Linux gets past the terminal; its lines for the terminal and for the pass with the extension are read and written here.
-**Notes:** release item: CI is red on `autonomy` and on `main` until this is done. The infra lane's. The error's `since` lines are to be read first
-(`gh run view 46779746558 --log-failed`).
+**Notes:** release item: CI is red on `autonomy` and on `main` until this is done. The infra lane's. The error's `since` lines [read 2026-12-02, Node 22's job]: the key did reach the keybinding service, as a
+*soft* dispatch named by its scan code — `/ Soft dispatching keyboard event`, `| Resolving ctrl+alt+[KeyJ]`, `\ No keybinding entries.`, twice —,
+then Escape the same way (`| Resolving [Escape]`, `From 84 keybinding entries, no when clauses matched the context.`). So the probe's reading
+misses the scan-code form `[KeyJ]` (and, may be, the soft dispatch): reading `ctrl+alt+[KeyJ]` as `ctrl+alt+j` is likely the whole fix — the
+key is then bound to nothing there, as on the other two platforms. Which of the two the probe misses is to be settled on a fake log of
+these lines first.
 
 ### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured — needs human `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
