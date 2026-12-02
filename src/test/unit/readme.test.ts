@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { createRequire } from 'module';
 import { join, resolve, sep } from 'path';
 import ts from 'typescript';
+import type { RunnerTask, RunnerTestCase, TestContext } from 'vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BACKOFF_BASE_MS, LeetCodeError, MAX_RETRY_AFTER_MS, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
 import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
@@ -326,7 +327,8 @@ const FIRST_LISTED: [input: string, first: string[]][] = [
  * A reader of a number the README states: the phrasing it reads the number in — "50 ms", "10 problems" — and the spec that holds the code
  * to what it reads, one thing (BACKLOG INFRA-71). A reader's spec reads its number through `numberStated`, which keeps what the reader read,
  * and the catch-all of INFRA-41 takes a number as read from what a reader's spec read in the run alone: a reader whose spec is deleted, or
- * emptied, reads nothing, and the numbers its phrasing covers are red in the catch-all, the reader named.
+ * emptied, reads nothing, and the numbers its phrasing covers are red in the catch-all, the reader named. A spec declared in this file
+ * that has not run when the catch-all runs has its body run there (INFRA-115).
  */
 interface Reader {
   /**
@@ -377,6 +379,14 @@ function numberStated(reader: Reader): number {
 /** The two numbers of the range the README states everywhere `reader` reads it — "five to ten seconds", "46 to 48 seconds". */
 function rangeStated(reader: Reader): [number, number] {
   return readBy(reader) as [number, number];
+}
+
+/**
+ * A reader's spec, as the `it` of its reader runs it: what holds the code to the number the reader reads. The catch-all of INFRA-41 runs it
+ * for a reader whose spec the runner has not run when it runs (INFRA-115).
+ */
+function specOf(reader: Reader): Promise<void> {
+  return reader.holds(() => numberStated(reader));
 }
 
 // The diagram of "How It Works" (BACKLOG INFRA-42). It drew three boxes — "User Input", "LeetCode API", "Format & Insert" — with no stage for
@@ -1168,9 +1178,10 @@ describe('README.md', () => {
 
     // Each spec is its reader's, and no other's (INFRA-71): a reader is its phrasing and the spec that holds the code to it, one thing in
     // READERS, and the spec reads through its own reader — the loop does not read for it, or an emptied body would count as a spec. The
-    // specs run in the table's order, and before the catch-all of INFRA-41, which takes a number as read from what they read here.
+    // specs run in the table's order, and before the catch-all of INFRA-41, which takes a number as read from what they read here — and
+    // runs the body of one the runner has not run by then, wherever in the file it is declared (INFRA-115).
     for (const reader of Object.values(READERS)) {
-      it(reader.title, () => reader.holds(() => numberStated(reader)));
+      it(reader.title, () => specOf(reader));
     }
 
     it('shows in its diagram the problems the search lists first for what it says was typed', () => {
@@ -1230,7 +1241,17 @@ describe('README.md', () => {
       }
     });
 
-    it('every number the README states with one of their units is read by a reader, or is named here as no code\'s', () => {
+    /**
+     * Every test under `tasks` of the runner, of a suite and of a suite's suite. Asked of the file at run time — `task.file` of the test
+     * that runs —, it sees a spec declared anywhere in the file, in a suite after this one included (INFRA-115).
+     */
+    function testsUnder(tasks: RunnerTask[]): RunnerTestCase[] {
+      return tasks.flatMap((task) => (task.type === 'test' ? [task] : testsUnder(task.tasks)));
+    }
+    /** Whether the runner has finished `spec`: its result says `pass` or `fail` then, and nothing while it waits or is skipped. */
+    const ran = (spec: RunnerTestCase): boolean => spec.result?.state === 'pass' || spec.result?.state === 'fail';
+    /** The catch-all, as its `it` runs it; the spec after it runs it again, with none of their specs run before it (INFRA-115). */
+    const catchAll = async ({ task }: TestContext): Promise<void> => {
       const stated = statedWithUnit();
       // What is no code's: each names the place the README states its number in — a pattern with the `g` flag, as `matchAll` reads them —.
       // A name whose place is gone is red below, and so is a number it should have named: it is then read by no reader. A number the list
@@ -1239,6 +1260,24 @@ describe('README.md', () => {
         'the time a problem takes by hand, a guess in "Why This Extension?"': /\*\*Time: \d+-\d+ minutes per problem\*\*/g,
         'the time the extension takes, a guess in "After (With This Extension)"': /\*\*Time: \d+ seconds\*\*/g,
       };
+      // A reader whose spec has not read in this run (INFRA-115). In the file's order each runs before this spec; alone — by its title,
+      // under `.only` —, before them in a shuffle, or declared after it, one has not, and every number was red with "not run before this
+      // spec". So the file is asked for the reader's spec: one it does not declare is red here, by its reader — deleted, or never
+      // registered —; one declared that the runner has not run has its body run here, as its `it` was given; one that ran and read nothing
+      // is left to the message below
+      for (const [of, reader] of Object.entries(READERS)) {
+        if (reader.read !== undefined) continue;
+        const spec = testsUnder(task.file.tasks).find((candidate) => candidate.name === reader.title);
+        expect.soft(spec, `no spec of this file is titled "${reader.title}": the reader ${of} has none — deleted, or never registered`).toBeDefined();
+        if (spec === undefined || ran(spec)) continue;
+        try {
+          await specOf(reader);
+        } finally {
+          // As the `afterEach` of their suite does after each of them: a body leaves the clock and the timers faked
+          vi.useRealTimers();
+        }
+      }
+
       // What the readers' specs read in this run, and nothing else (INFRA-71): a reader whose spec is deleted, or emptied, is not among it
       const read = Object.values(READERS).flatMap((reader) => reader.read ?? []);
       const named = Object.entries(NO_CODE).map(([of, pattern]) => {
@@ -1280,16 +1319,36 @@ describe('README.md', () => {
 
       for (const hit of hits) {
         const line = readme.slice(0, hit.index).split('\n').length;
-        // The readers whose phrasing covers this number and whose spec read nothing in this run: a reader left without its spec
+        // The readers whose phrasing covers this number and whose spec read nothing in this run: a reader left without its spec, or whose
+        // spec is emptied or fails before it reads — one not run before this spec was run above
         const unread = Object.entries(READERS)
           .filter(([, reader]) => reader.read === undefined && inside(hit, [...readme.matchAll(reader.pattern)]))
           .map(([of]) => of);
         expect.soft(inside(hit, read) || named.some((matches) => inside(hit, matches)),
           `README.md:${line} states "${hit[0]}" in "${sentenceAt(hit.index ?? 0, line)}" — a number with a unit of the search's numbers, and no reader reads it. `
           + (unread.length > 0
-            ? `The reader ${unread.join(', ')} reads this phrasing, but its spec read nothing in this run: deleted, emptied, or not run before this spec.`
+            ? `The reader ${unread.join(', ')} reads this phrasing, but its spec read nothing in this run: deleted, emptied, or failed before it read.`
             : 'Give it a reader that holds the code to it — a phrasing and a spec in READERS, as the download of the problem list has —, or name it in NO_CODE of this spec as no code\'s.'))
           .toBe(true);
+      }
+    };
+    it('every number the README states with one of their units is read by a reader, or is named here as no code\'s', catchAll);
+
+    it('is green with none of their specs run before it: it runs the body of each itself (INFRA-115)', async (context) => {
+      // The catch-all as the runner runs it alone — by its title, under `.only` —, or before the specs of the readers in a shuffle: every
+      // reader as before its spec read, and each of their specs as the runner holds one it has not run — those that have run; one still
+      // running, where the tests of a file run together, is left alone. Both are put back after
+      const titles = Object.values(READERS).map((reader) => reader.title);
+      const specs = testsUnder(context.task.file.tasks).filter((spec) => titles.includes(spec.name) && ran(spec));
+      const results = specs.map((spec) => spec.result);
+      const read = Object.values(READERS).map((reader) => reader.read);
+      specs.forEach((spec) => { spec.result = undefined; });
+      Object.values(READERS).forEach((reader) => { delete reader.read; });
+      try {
+        await catchAll(context);
+      } finally {
+        specs.forEach((spec, at) => { spec.result = results[at]; });
+        Object.values(READERS).forEach((reader, at) => { reader.read = read[at]; });
       }
     });
   });

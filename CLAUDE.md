@@ -854,7 +854,10 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   holds the code to what it reads, the specs run from the table), and a number is read only from what a reader's spec
   read in the run — a pattern alone counted before —: a spec deleted, or one that no longer reads its number, leaves
   its reader's numbers red, the reader named; what it asserts is not read — a body that reads and asserts nothing
-  passes (INFRA-71's record); a number with another unit
+  passes (INFRA-71's record); since INFRA-115 the catch-all runs itself the body of a reader's spec — found by its title anywhere in the
+  file, at run time — that the runner has not run when it runs: alone by its title, under `.only`, in a shuffle or declared after it,
+  green on a good tree; a reader with no spec in the file is red by name, and a spec of the file runs the catch-all again with none of
+  their specs run; a number with another unit
   — "10 results", "42 requests" — is read by nothing, and one with none only where a spec knows its place — the
   diagram's "8" (the spec of the diagram), the Settings table's `15` (against `package.json`), the `120` (`downloadSeconds`). The diagram of "How It
   Works" is read box by box (INFRA-42): its four titles in order — `User Input`, `Problem List`, `LeetCode API`, `Format &
