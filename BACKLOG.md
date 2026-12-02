@@ -3823,7 +3823,7 @@ Why's "Read, not run". Not covered, filed as P2-371: a loop around the two whose
 one. From the review, filed as P2-372: a source that does not parse is read as the parser left it. Size: 126 added + 23 removed in the spec; `S`
 was the estimate (2026-12-02).
 
-### [ ] P2-321 · The spec of the suite's copies follows no call, and exempts a whole variable `S`
+### [x] P2-321a · The spec of the suite's copies follows no call, and exempts a whole variable `S`
 **Why:** Found in the review of P2-152. `src/test/unit/suiteImports.test.ts` counts an exported function as an accessor of activation state
 only when its own text names a module's top-level `let`: one that reaches it through another function (`registerFetchProblem` in
 `src/pickProblem.ts` reads `favouritesStore()`, the registration of `src/newFile.ts` too) is not counted, so a suite import of it passes.
@@ -3831,6 +3831,46 @@ And `NOT_ACTIVATION_STATE` exempts `keptFolder` whole: a getter of it added late
 exempt unnoticed. A top-level `const` holding a mutable object, a `var` and a destructured `let` are not counted either.
 **Done when:** the reading follows calls within a module and across `src/` modules to the accessors it finds, the exemption names the
 functions it covers rather than the variable, and a row of the spec's own text shows each; or a human decides the gaps are fine.
+**Done:** this commit — `src/test/unit/suiteImports.test.ts` reads every module together: `accessorsOf(sources, exempt)` (`readModule`: a
+module's `let`s, its declarations, what each candidate names, its import bindings, its exports) passes over the candidates until no set gains,
+so a function reaches a `let` by naming it, by naming a function of its module that does, or through a binding of a module whose export does —
+a named import under either name, a default import, `import * as`, `import x = require`, a named `export … from` in one statement or two —,
+a cycle included; a name is read wherever it stands, save as the name of a property access (`other.read` names no `read`), a class member
+named as a function being read as that function. On the tree: `registerFetchProblem` (`src/pickProblem.ts`) and
+`registerNewProblemFile` (`src/newFile.ts`, through the module) are accessors now; `runExamples` and `debugExamplesCommand` reach their module's
+`let` through a call, and `registerDebugExamples` through a name handed on (`{ dispose: removeDebugFolderNow }`). `NOT_ACTIVATION_STATE`
+names six functions as they are declared, each with why — four of `src/debugExamples.ts`, two of `src/runExamples.ts` — and two specs hold
+the table: each name is declared in its module, and would be counted but for it; what reaches the `let` through a named function is counted
+unless named too. No file of the suite is flagged: none imports an accessor, as before. [executed] Eleven mutants, each red: no following in
+a module (12), no following of a named import (6), the exemption ignored (7), a property's name read as a reference (2), a table name that
+reaches nothing (1), a table name no module declares (2), a re-export from a module not followed (2), a namespace import not followed (1), a
+default import not bound (1), a re-export in two statements not followed (1), a re-export from a module keyed as a binding of the text (3); the
+exemption's was 6 until its row over a module was given its module — the import had resolved to nothing, so the row passed for either reading.
+`npm run check` exit 0 (2611 tests), `npm run test:ext` exit 0 (308 passing, VS Code 1.148.0) (2026-12-02); the floor, the probe
+and CI not run. No CHANGELOG entry: nothing a user sees. Size: 347 added + 71 removed in the spec, 41 added + 1 removed in `BACKLOG.md`, 5 + 2
+in `CLAUDE.md` — 467 raw lines, past the loop's about 400, for the old reading is replaced whole; what was built past the Done when was taken
+out again and is P2-321b. Not measured: that no call of the suite reaches `outputChannel()` — read from the code of `runExamples` and of the
+suite, as the table's why says. Review (loop-reviewer): CHANGES_REQUIRED; taken: the table's comment promised a check the spec did not have —
+that the suite still imports each name, now P2-321b's; a re-export in two statements and a default import, each followed now with a row;
+the key of an `export { a as b } from`, which overwrote a binding of the module's text; six rows called seven, and `removeDebugFolderNow`
+called a call; a local named as the spec's `modules()`; the tree parsed six times for the table's specs; and a pin asked for: a class member
+named as a function that reads the `let` counts for its class. Not taken, filed in P2-321b: `export *` across modules and an exported `let`.
+
+### [ ] P2-321b · The reading of the suite's copies: what it still misses, and a table row that outlives its use `M`
+**Why:** P2-321's Why named state the reading does not count — a top-level `const` holding a mutable object, a `var` and a destructured `let`
+— and P2-321a, its first slice, took two of them out again, built and green, to keep its commit near the loop's size. Nor does anything hold
+a row of `NOT_ACTIVATION_STATE` to the suite: a name whose function no file of the suite imports any more stays green, and so would a row
+added to let a later import pass. The review of P2-321a found three more: `export * from './m'` and `export * as ns from './m'` are not
+followed across modules (a barrel under `src/` would hide every accessor it relays), and an exported top-level `let` that a file of the suite
+imports by name is not flagged, there since P2-152.
+**Done when:** a `var` and a destructured `let` at the top level of a module are counted as a `let` is, with a row each (a `var`'s declaration
+list carries none of `Const`, `Using` and `AwaitUsing`: `ts.NodeFlags.Var` is not in the public API, TS2339); a name in `NOT_ACTIVATION_STATE`
+that no file of the suite imports under a name it is exported as fails the spec — `wrongCopies` split into what a suite file takes of a
+module and the filter over that list; `export * from './m'` and `export * as ns from './m'` are followed across modules, with a row each; an
+exported top-level `let` that a file of the suite imports by name is flagged; and what is written through a top-level `const`'s property is
+counted, or a human decides it is fine. `npm run check` green.
+**Notes:** free to take, the lane's next by file order. Built on 2026-12-02 and taken out: `bindingNames(name)` over an object or array
+pattern with three rows, and `takings(file, text)` with the spec `names in NOT_ACTIVATION_STATE only functions the suite imports`.
 
 ### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human — needs human `S`
 **Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's

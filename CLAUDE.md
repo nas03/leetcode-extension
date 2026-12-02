@@ -373,8 +373,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `favouritesStore`). Seams the suite drives with deps of its own (`fetchAndInsert`, `pickProblem`, a crawler) are unaffected.
   Since P2-152 `src/test/unit/suiteImports.test.ts` fails on a suite import of an exported function that names a module's
   top-level `let`, from any module but `extension` (by name or default, `import * as`, a re-export, `require` or `import()`;
-  no call is followed, P2-321); a `let` that is no
-  activation's state — the suite sets and reads it through its own copy alone — is named with why in its `NOT_ACTIVATION_STATE`.
+  calls are followed since P2-321a, in a module and across `src/` modules — through a function of its module, or an
+  import, that reaches it —; a function that is no
+  activation's state — the suite reaches that state through its own copy alone — is named as it is declared, with why, in its
+  `NOT_ACTIVATION_STATE`, which holds functions alone: a name there must be declared, must reach the `let` but for the table, and covers no
+  other function (`registerFetchProblem` and `registerNewProblemFile` are accessors since P2-321a; P2-321b is what it left).
 - `@vscode/vsce` is on 4.x (4.1.1 since P2-40; it needs Node 22 or later). It finds the files by walking the folder and
   filtering with `.vscodeignore` and its own defaults — nothing reads `.gitignore` [read, its `out/package.js`] — and counts
   a folder that is a symlink as one file. `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane
