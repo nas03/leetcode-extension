@@ -236,7 +236,8 @@ export interface ListCancellation {
 /**
  * The end of a download that is stopped before it is over: `reason` once it is stopped, and `stopped`, which rejects
  * with it then. A request of the download stops waiting for its answer, or for its retry, at once; `signal` is aborted then
- * too, so that the request on its way is aborted with its deadline's timer, not left to that deadline (BACKLOG P2-320).
+ * too, so that the request on its way is aborted with its deadline's timer, not left to that deadline (BACKLOG P2-320), and
+ * the wait before a retry loses its timer (BACKLOG P2-365).
  */
 interface Stop {
   reason?: LeetCodeError;
@@ -423,8 +424,31 @@ function runnableStarter(content: string, code: string): string {
   return runnableCode(starter, sampleCalls(starter, exampleInputs(htmlToText(content, { keepExamples: true }))));
 }
 
-/** Resolves after `ms` milliseconds: the wait before a retry, on the timers a test can fake. */
-const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Resolves after `ms` milliseconds: the wait before a retry, on the timers a test can fake. With a `signal`, one aborted first ends
+ * the wait where it stands: its timer is cleared, so that it does not run out on its own — up to the 30 s a 429's `Retry-After`
+ * asks for (BACKLOG P2-365) —, and the promise rejects with what axios rejects with at a cancel, `ERR_CANCELED` "canceled": the
+ * caller, which gave the wait up, reports its own reason (`request`, with the stop's). With `signal` aborted already, nothing is waited.
+ */
+const waitFor = (ms: number, signal?: AbortSignal): Promise<void> => new Promise<void>((resolve, reject) => {
+  if (signal !== undefined && signal.aborted) {
+    // Aborted already: the wait is over before it begins, and no timer is set
+    reject(cancelledError());
+    return;
+  }
+  const timer = setTimeout(() => {
+    signal?.removeEventListener('abort', giveUp);
+    resolve();
+  }, ms);
+  const giveUp = (): void => {
+    clearTimeout(timer);
+    reject(cancelledError());
+  };
+  signal?.addEventListener('abort', giveUp, { once: true });
+});
+
+/** What axios rejects with at a cancel, `ERR_CANCELED` "canceled", as `sendWithTimeout` rejects: the caller reports its own reason. */
+const cancelledError = (): Error => Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' });
 
 /** The retries a request may still make (BACKLOG P1-7): its own, or shared by the pages of the problem list. */
 interface RetryBudget {
@@ -446,8 +470,11 @@ export class LeetCodeCrawler {
   private readonly requestTimeoutSeconds: () => number;
   /** The jitter of a retry's wait, from 0 to 1 (`retryDelayMs`): `Math.random` unless a test gives its own. */
   private readonly random: () => number;
-  /** Resolves after the milliseconds it is given: the wait before a retry. */
-  private readonly wait: (ms: number) => Promise<void>;
+  /**
+   * Resolves after the milliseconds it is given: the wait before a retry. Given the signal of the download's stop as well, an abort
+   * ends the wait where it stands — its timer cleared — and the promise rejects as axios does at a cancel (BACKLOG P2-365).
+   */
+  private readonly wait: (ms: number, signal?: AbortSignal) => Promise<void>;
   private readonly keepExamples: () => boolean;
   private readonly showHeader: () => boolean;
   private readonly makeRunnable: () => boolean;
@@ -472,12 +499,14 @@ export class LeetCodeCrawler {
    * `requestTimeoutSeconds` says after how many seconds a request LeetCode has not answered is given up as a `timeout` (the
    * setting `leetcode.requestTimeoutSeconds`, BACKLOG P1-14). It is asked at every request, and must not throw.
    * `random` picks the jitter of the wait before a failed request is sent again (BACKLOG P1-7): a number from 0 to 1.
-   * `wait` is that wait: it resolves after the milliseconds it is given (a timer, unless a test gives its own).
+   * `wait` is that wait: it resolves after the milliseconds it is given (a timer, unless a test gives its own). It is given the
+   * signal of the problem list's download when the request is one of its pages: aborted, the wait is over before the time — the
+   * timer cleared, and the promise rejected as axios is at a cancel —, and the caller reports the stop's reason.
    *
    * `listStore` keeps the problem list from one activation of the extension to the next; with none given, the
    * list lives in the crawler's memory for as long as the crawler does.
    */
-  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, cacheTtlMinutes = () => DEFAULT_CACHE_TTL_MINUTES, requestTimeoutSeconds = () => DEFAULT_REQUEST_TIMEOUT_SECONDS, random = Math.random, wait = waitFor, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; cacheTtlMinutes?: () => number; requestTimeoutSeconds?: () => number; random?: () => number; wait?: (ms: number) => Promise<void>; listStore?: ProblemListStore } = {}) {
+  constructor({ transport = axiosTransport, keepExamples = examplesRemoved, showHeader = headerShown, makeRunnable = starterAsWritten, cacheTtlMinutes = () => DEFAULT_CACHE_TTL_MINUTES, requestTimeoutSeconds = () => DEFAULT_REQUEST_TIMEOUT_SECONDS, random = Math.random, wait = waitFor, listStore }: { transport?: Transport; keepExamples?: () => boolean; showHeader?: () => boolean; makeRunnable?: () => boolean; cacheTtlMinutes?: () => number; requestTimeoutSeconds?: () => number; random?: () => number; wait?: (ms: number, signal?: AbortSignal) => Promise<void>; listStore?: ProblemListStore } = {}) {
     this.transport = transport;
     this.random = random;
     this.wait = wait;
@@ -537,7 +566,8 @@ export class LeetCodeCrawler {
           throw failure;
         }
         budget.retries--;
-        await until(this.wait(delay));
+        // The stop's signal ends the wait before the retry at the stop, its timer cleared (BACKLOG P2-365)
+        await until(this.wait(delay, stop?.signal));
       }
     }
   }

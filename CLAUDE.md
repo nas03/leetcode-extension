@@ -380,12 +380,17 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `out/pickProblem.js` answered `undefined`. The suite reads such state through an export of `src/extension.ts` (it re-exports
   `favouritesStore`). Seams the suite drives with deps of its own (`fetchAndInsert`, `pickProblem`, a crawler) are unaffected.
   Since P2-152 `src/test/unit/suiteImports.test.ts` fails on a suite import of an exported function that names a module's
-  top-level `let`, from any module but `extension` (by name or default, `import * as`, a re-export, `require` or `import()`;
-  calls are followed since P2-321a, in a module and across `src/` modules — through a function of its module, or an
-  import, that reaches it —; a function that is no
+  top-level state — a `let`; since P2-321b a `var`, a `let` bound by a pattern, a top-level `const` something is written through (an
+  assignment to its property or element, `++`/`--` of one, a `delete` of one; what a call, a destructuring assignment, a `for` head or a
+  parameter writes is not counted, P2-382)
+  and a `let` or `var` exported under its own name —, from any module but `extension` (by name or default, `import * as`, a
+  re-export, `require` or `import()`; calls are followed since P2-321a, in a module and across `src/` modules — through a
+  function of its module, or an import, that reaches it —, and `export * from` and `export * as ns from` since P2-321b; a function that is no
   activation's state — the suite reaches that state through its own copy alone — is named as it is declared, with why, in its
-  `NOT_ACTIVATION_STATE`, which holds functions alone: a name there must be declared, must reach the `let` but for the table, and covers no
-  other function (`registerFetchProblem` and `registerNewProblemFile` are accessors since P2-321a; P2-321b is what it left).
+  `NOT_ACTIVATION_STATE`, which names declared functions and a class, never a `let` or a `var`: a name there must be declared, must reach the state
+  but for the table, must still be taken by the suite under a name it is exported as, and covers no other function
+  (`registerFetchProblem` and `registerNewProblemFile` are accessors since P2-321a; `LeetCodeCrawler` is in the table since P2-321b for two
+  cursors of `src/text/examples.ts`, which P2-383 would make local).
 - `@vscode/vsce` is on 4.x (4.1.1 since P2-40; it needs Node 22 or later). It finds the files by walking the folder and
   filtering with `.vscodeignore` and its own defaults — nothing reads `.gitignore` [read, its `out/package.js`] — and counts
   a folder that is a symlink as one file. `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane
