@@ -14,8 +14,11 @@ import * as path from 'path';
 import { downloadAndUnzipVSCode, runTests, TestOptions } from '@vscode/test-electron';
 import { expectedVersionEnv, profileDir, vscodeVersion, workspaceFolderEnv } from './vscodeVersion';
 import { downloadVSCode } from './vscodeDownload';
+import { endRunWhenOutputFails, interruptRun } from './brokenOutput';
 
 async function main(): Promise<void> {
+    // A run piped into `head` loses its output: that is an interrupt, which ends the VS Code it started (INFRA-10).
+    endRunWhenOutputFails([process.stdout, process.stderr], interruptRun);
     try {
         // __dirname = <repo>/out/test  ->  repo root is two levels up.
         const extensionDevelopmentPath = path.resolve(__dirname, '..', '..');

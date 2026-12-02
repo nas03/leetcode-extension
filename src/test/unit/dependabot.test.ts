@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { load } from 'js-yaml';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
+import { floorOf } from '../vscodeVersion';
 
 /**
  * `.github/dependabot.yml` (P2-6). Dependabot runs on GitHub only, so this is the local check that the file stays
@@ -24,6 +25,7 @@ interface Update {
     'package-ecosystem': string;
     directory: string;
     schedule: { interval: string };
+    allow?: Record<string, string>[];
     groups?: Record<string, Group>;
     ignore?: IgnoreRule[];
 }
@@ -39,6 +41,7 @@ interface Workflow {
 }
 
 interface Manifest {
+    engines: { vscode: string };
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
 }
@@ -49,7 +52,8 @@ const read = (file: string): string => readFileSync(resolve(root, file), 'utf8')
 
 const config = load(read('.github/dependabot.yml')) as DependabotConfig;
 // Absent when package.json has no dependencies of that kind.
-const { dependencies = {}, devDependencies = {} } = JSON.parse(read('package.json')) as Manifest;
+const manifest = JSON.parse(read('package.json')) as Manifest;
+const { dependencies = {}, devDependencies = {} } = manifest;
 
 /** The entries for `ecosystem` at the repository root. One for a folder of its own is not among them. */
 const entries = (ecosystem: string): Update[] =>
@@ -69,18 +73,54 @@ const sorted = (value: object): string[] => Object.keys(value).sort();
 const ignored = (entry: Update | undefined, name: string): string[][] =>
     (entry?.ignore ?? []).filter((rule) => rule['dependency-name'] === name).map((rule) => rule['update-types'] ?? []);
 
+/** What one `expect(manifest.devDependencies…)` line of the gate pins: `every` version (`~<floor>`), or the `major` it names. */
+type Pin = { name: string; every: true } | { name: string; major: number };
+
+// A pin of manifest.test.ts, as it is written: `expect(manifest.devDependencies.mocha).toMatch(/^\^10\./)` or
+// `expect(manifest.devDependencies['@types/vscode']).toBe(`~${floor}`)`.
+const PIN = /expect\(manifest\.devDependencies(?:\.(\w+)|\['([^']+)'\])\)\.(?:toMatch\(\/\^\\\^(\d+)\\\.\/\)|toBe\(`~\$\{floor\}`\))/g;
+
 /**
- * The devDependencies `npm run check` pins in `src/test/unit/manifest.test.ts`, each with the rules the pin needs,
- * in the shape `ignored` returns: `[[]]` is one rule that ignores every update.
+ * The pins of the gate, read from the source of `src/test/unit/manifest.test.ts` (INFRA-11). Every line that names
+ * `devDependencies` must be one pin of the two forms, a `toBeDefined()`, or the field of the manifest's type: any other —
+ * a pin written through a variable, with a message, negated — is refused, not passed over, for a pin this reader does not
+ * know would have no rule and the specs below would ask for none. A pin in a comment counts as a pin: red, not green.
  */
-const pinned: Record<string, readonly (readonly string[])[]> = {
-    // The types follow the `engines.vscode` floor (`~1.74.0`), so no newer version passes the gate.
-    '@types/vscode': [[]],
-    // 12 cannot load in the oldest VS Code, so the test runner stays on 10.x (P2-5).
-    mocha: [['version-update:semver-major']],
-    // 5.x until typescript-eslint supports 6.1+/7 (P2-170).
-    typescript: [['version-update:semver-major']]
-};
+function pinsIn(source: string): Pin[] {
+    const pins: Pin[] = [];
+    for (const line of source.split('\n').filter((text) => text.includes('devDependencies'))) {
+        const found = [...line.matchAll(PIN)];
+        if (found.length === 1) {
+            const [match] = found;
+            const name = match[1] ?? match[2];
+            pins.push(match[3] === undefined ? { name, every: true } : { name, major: Number(match[3]) });
+        } else if (!/^\s*devDependencies\??: Record<string, string>;\s*$/.test(line) && !/^\s*expect\(manifest\.devDependencies\.\w+\)\.toBeDefined\(\);\s*$/.test(line)) {
+            throw new Error(`manifest.test.ts names devDependencies in a form pinsIn does not read — teach pinsIn the new form: ${line.trim()}`);
+        }
+    }
+    if (pins.length === 0) {
+        throw new Error('manifest.test.ts holds no pin pinsIn reads — teach pinsIn the new form');
+    }
+    return pins;
+}
+
+/**
+ * The ignore rules the pins need, in the shape `ignored` returns, for the pins `package.json` still keeps: `[[]]` ignores every
+ * update of a dependency held on the floor (`~<floor>`), and a semver-major rule keeps one on its major. A pin the manifest
+ * left — `@types/vscode` no longer `~<floor>`, `mocha` on another major — needs no rule, and a rule for it outlives its pin.
+ */
+function rulesFor(pins: Pin[], devDependencies: Record<string, string>, floor: string): Record<string, string[][]> {
+    const rules: Record<string, string[][]> = {};
+    for (const pin of pins) {
+        const range = devDependencies[pin.name] ?? '';
+        if ('every' in pin ? range === `~${floor}` : range.startsWith(`^${pin.major}.`)) {
+            rules[pin.name] = 'every' in pin ? [[]] : [['version-update:semver-major']];
+        }
+    }
+    return rules;
+}
+
+const pinned = rulesFor(pinsIn(read('src/test/unit/manifest.test.ts')), devDependencies, floorOf(manifest.engines.vscode));
 
 describe('Dependabot configuration (.github/dependabot.yml)', () => {
     it('updates the GitHub Actions and the npm dependencies once a week, from the repository root', () => {
@@ -114,15 +154,33 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         }
     });
 
-    it('ignores every runtime dependency, and keeps the group to development dependencies', () => {
-        // Runtime dependencies ship in the VSIX; a new version of one is a human's decision (BACKLOG.md, P2-2). This is
-        // all the file can promise of "devDependencies only": whether Dependabot still bumps their dependencies in
-        // package-lock.json is not known here (INFRA-11).
+    it('allows version updates of the development dependencies alone, and still ignores every runtime dependency', () => {
+        // Runtime dependencies ship in the VSIX; a new version of one is a human's decision (BACKLOG.md, P2-2). `allow` by
+        // dependency type limits the version updates to the devDependencies (INFRA-11, the item's proposal). Both are written
+        // from memory, offline: until a human reads Dependabot's reference (INFRA-147) the ignore rule per runtime dependency
+        // stays beside it — which, as P2-6's review remembers it, also suppresses that dependency's security updates.
+        expect(npm?.allow).toEqual([{ 'dependency-type': 'development' }]);
+        expect(Object.keys(dependencies).length, 'runtime dependencies of package.json').toBeGreaterThan(0);
         for (const name of Object.keys(dependencies)) {
             // A rule without `update-types` leaves no update to propose.
             expect(ignored(npm, name), name).toEqual([[]]);
         }
         expect(Object.values(npm?.groups ?? {}).map((group) => group['dependency-type'])).toEqual(['development']);
+    });
+
+    it('names for every entry an ecosystem this repository has and a folder that holds what it reads', () => {
+        // An entry for a folder of its own is not among `entries` (the root's): nothing else reads what it names.
+        for (const entry of config.updates) {
+            const where = `${entry['package-ecosystem']} at ${entry.directory}`;
+            expect(['github-actions', 'npm'], where).toContain(entry['package-ecosystem']);
+            expect(entry.directory, where).toMatch(/^\//);
+            if (entry['package-ecosystem'] === 'npm') {
+                expect(existsSync(resolve(root, `.${entry.directory}`, 'package.json')), `${where}: a package.json`).toBe(true);
+            } else {
+                // The workflows are read from .github/workflows under the folder named: the root's are the only ones.
+                expect(entry.directory, where).toBe('/');
+            }
+        }
     });
 
     it('groups the minor and patch updates, and leaves every major version a pull request of its own', () => {
@@ -131,6 +189,34 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         const groups = Object.values(npm?.groups ?? {});
         expect(groups).toHaveLength(1);
         expect([...(groups[0]['update-types'] ?? [])].sort()).toEqual(['minor', 'patch']);
+    });
+
+    it('reads the pins of the gate from manifest.test.ts, and needs a rule for a pin only while package.json keeps it', () => {
+        const source = [
+            "expect(manifest.devDependencies['@types/vscode']).toBe(`~${floor}`);",
+            'expect(manifest.devDependencies.mocha).toMatch(/^\\^10\\./);',
+            'expect(manifest.devDependencies.esbuild).toBeDefined();'
+        ].join('\n');
+        const pins = pinsIn(source);
+        expect(pins).toEqual([{ name: '@types/vscode', every: true }, { name: 'mocha', major: 10 }]);
+        expect(rulesFor(pins, { '@types/vscode': '~1.74.0', mocha: '^10.8.2' }, '1.74.0')).toEqual({
+            '@types/vscode': [[]],
+            mocha: [['version-update:semver-major']]
+        });
+        // The floor moved, or the runner let another major in: the pin is gone from package.json, and so is the rule's reason.
+        expect(rulesFor(pins, { '@types/vscode': '~1.80.0', mocha: '^11.0.0' }, '1.74.0')).toEqual({});
+        // A pin in a form the reader does not know is refused, not read as no pin.
+        expect(() => pinsIn(`${source}\nexpect(manifest.devDependencies.vitest).toMatch(/^\\^5/);`)).toThrow('teach pinsIn the new form');
+        expect(() => pinsIn('')).toThrow('teach pinsIn the new form');
+        for (const other of [
+            'const { devDependencies } = manifest;',
+            "expect(manifest.devDependencies.mocha, 'the runner').toMatch(/^\\^10\\./);",
+            'expect(manifest.devDependencies.mocha).not.toMatch(/^\\^11\\./);'
+        ]) {
+            expect(() => pinsIn(`${source}\n${other}`), other).toThrow('teach pinsIn the new form');
+        }
+        // What manifest.test.ts pins today, read so: the four the gate holds on purpose.
+        expect(Object.keys(pinned).sort()).toEqual(['@types/node', '@types/vscode', 'mocha', 'typescript']);
     });
 
     it('ignores the devDependencies the gate pins, as far as the gate pins them, and nothing else', () => {
@@ -154,10 +240,15 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
             // Every entry names its ecosystem, its folder and its schedule; the npm entry at the root also its group
             // and its rules.
             const keys = entry === npm
-                ? ['directory', 'groups', 'ignore', 'package-ecosystem', 'schedule']
+                ? ['allow', 'directory', 'groups', 'ignore', 'package-ecosystem', 'schedule']
                 : ['directory', 'package-ecosystem', 'schedule'];
             expect(sorted(entry), entry['package-ecosystem']).toEqual(keys);
         }
+    });
+
+    it('holds only the keys these specs read: the allow rules', () => {
+        // `dependency-name` beside the type would narrow it; another type (`all`, `production`) would let the runtime tree in.
+        expect((npm?.allow ?? []).map(sorted)).toEqual([['dependency-type']]);
     });
 
     it('holds only the keys these specs read: the group', () => {
@@ -173,6 +264,7 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         }
         expect(rules).toEqual({
             axios: [['dependency-name']],
+            '@types/node': [['dependency-name', 'update-types']],
             '@types/vscode': [['dependency-name']],
             mocha: [['dependency-name', 'update-types']],
             typescript: [['dependency-name', 'update-types']]
