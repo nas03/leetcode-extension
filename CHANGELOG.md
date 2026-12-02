@@ -69,6 +69,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The keybinding probe closes every toast before it brings about the state with no editor, so on VS Code 1.74.0 the copy-link chord
   no longer waits on the open-link chord's toast; a state not seen says which part was missing, and a command not seen says when the
   window lacked the desktop's focus (BACKLOG INFRA-140; INFRA-111 not reproduced in 18 floor runs).
+- The keybinding probe's instance without the extension waits until VS Code's built-in extensions have registered their keybindings —
+  a key of markdown's, pressed in a markdown file, starts its chord — instead of sleeping 3 s (BACKLOG INFRA-112).
 
 ## 1.0.5
 

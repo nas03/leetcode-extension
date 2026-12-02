@@ -873,7 +873,7 @@ function contributedChords() {
  * where macOS and Windows log a dispatch after it (INFRA-130). Anywhere else the soft dispatch is not read: there the pass that acts
  * is the one after "Received keydown".
  */
-function resolution(lines, pressed, { soft = false } = {}) {
+function keyLog(lines, pressed, { soft = false } = {}) {
   const received = loggedKey(pressed);
   const dispatched = lines.findLastIndex((line) => received.test(line));
   const softly = dispatched < 0 && soft;
@@ -886,6 +886,11 @@ function resolution(lines, pressed, { soft = false } = {}) {
     log.push(line.replace(/^.*\[KeybindingService\]: /, ''));
   }
   const summary = start < 0 ? undefined : log.find((line) => /^\\ (From \d+ keybinding entries|No keybinding entries)/.test(line));
+  return { log, summary, softly };
+}
+
+function resolution(lines, pressed, { soft = false } = {}) {
+  const { log, summary, softly } = keyLog(lines, pressed, { soft });
   if (!summary) {
     return undefined;
   }
@@ -900,6 +905,14 @@ function resolution(lines, pressed, { soft = false } = {}) {
     ...(softly ? { soft: true } : {}),
   };
 }
+
+/**
+ * The source VS Code's log names for the binding the key `pressed` matched or whose chord it started — "built-in extension
+ * vscode.git", "user extension <id>", "built-in", "user", as both versions print it [read 2026-12-02, workbench.desktop.main.js of 1.74.0
+ * and 1.148.0] —, read from the key's own lines as `resolution` reads them; null when the log names none: a key bound to nothing, or
+ * no line of the key (INFRA-112).
+ */
+const bindingSource = (lines, pressed, options) => /, source: (.+)\.$/.exec(keyLog(lines, pressed, options).summary ?? '')?.[1] ?? null;
 
 /**
  * The keys in `lines` of VS Code's log that the probe did not press — none of `pressed` (["cmd", "d"], ["escape"]) —, as the log names
@@ -1120,17 +1133,67 @@ const REGISTER_INTERVAL = 500;
  * start not ready, an error that says so — not a check that fails "does not start with a chord" (INFRA-29). Until INFRA-29 the probe
  * slept 3 s instead, measured on one machine.
  */
-async function registered(press, { label, version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL }) {
+async function registered(press, { label, version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, by = (key) => key.chord, whose = "the extension's keybindings" }) {
   const started = Date.now();
   for (let presses = 1; ; presses++) {
-    if ((await press()).chord) {
+    if (by(await press())) {
       return presses;
     }
     if (Date.now() - started >= deadline) {
-      throw new Error(`VS Code ${version} did not start a chord on ${label} within ${deadline} ms (${presses} presses): the extension's keybindings were not registered. No check was read: run the probe again`);
+      throw new Error(`VS Code ${version} did not start a chord on ${label} within ${deadline} ms (${presses} presses): ${whose} were not registered. No check was read: run the probe again`);
     }
     await sleep(interval);
   }
+}
+
+// The markdown file of the instance without the extension (launch writes it), where a key of a built-in extension's applies, and that key.
+const MARKDOWN = 'probe.md';
+const BUILT_IN_CHORD_KEY = MAC ? ['cmd', 'k'] : ['ctrl', 'k'];
+/** Whether `key`, as `resolve` reports it, started the chord of a built-in extension's binding: the log names that extension as its source. */
+const builtInBinding = (key) => !!key?.chord && /^built-in extension \S/.test(key.source ?? '');
+
+/**
+ * Waits until the instance without the extension has registered the keybindings of VS Code's built-in extensions, as `registered` waits
+ * for the extension's (INFRA-29), and gives how many presses that took and the source the log named last. Every binding a built-in extension contributes has a `when` that is
+ * false in the probe's plain text file [read 2026-12-02, the package.json of each built-in extension of 1.74.0 and 1.148.0]; in a markdown
+ * file markdown's `cmd+k v` / `ctrl+k v` applies on both versions (on 1.148.0 git's `cmd+k cmd+alt+s` too, in any file on disk), so
+ * BUILT_IN_CHORD_KEY pressed in MARKDOWN starts the chord of a built-in extension's binding, and the log names the extension (bindingSource).
+ * Until those are registered it starts one of VS Code's own, `source: built-in` — as cmd+k in the probe's plain text file did on 1.74.0
+ * [executed 2026-12-02, macOS; on 1.148.0 git's binding there]. This proves markdown's bindings registered; that every built-in extension's
+ * are with them rests on VS Code handing the keybindings extension point all scanned extensions at once [inferred, not read]. On both
+ * versions the proof came at the first press [executed 2026-12-02, macOS]: no longer wait has been seen. The chord is ended by `resolve`'s Escape: completing it
+ * would open a preview. The file is opened by Quick Open, as the notebook is (reachNotebook), and closed after: the probe's own file is
+ * active again for the checks — by "View: Revert and Close Editor", which the palette lists first for its title, where for "View: Close
+ * Editor" it listed "View: Close All Editor Groups" [executed 2026-12-02, macOS, 1.148.0]; the file is never changed. Until INFRA-112 the instance slept 3 s instead. `wait` is each step's wait for the page.
+ */
+async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, wait = 5000 }) {
+  await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
+  if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
+    throw new Error(`Quick Open did not open: VS Code ${version} cannot open ${MARKDOWN}, where the probe sees the keybindings of its built-in extensions registered`);
+  }
+  await app.text(MARKDOWN);
+  if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(MARKDOWN)})`), wait))) {
+    await app.press(['escape']);
+    throw new Error(`Quick Open did not list ${MARKDOWN} first: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
+  }
+  await app.press(['enter']);
+  if (!(await waitFor(() => app.inPage(ACTIVE_TAB(MARKDOWN)), wait))) {
+    throw new Error(`${MARKDOWN} did not become the active tab after Enter in Quick Open`);
+  }
+  const inFile = `document.querySelector(${JSON.stringify(FILE_FOCUS_TARGET)})?.focus()`;
+  let source = null; // what the log named last, said when the wait is done
+  const presses = await registered(async () => {
+    const key = await app.resolve(BUILT_IN_CHORD_KEY, { focus: inFile });
+    source = key.source;
+    return key;
+  }, {
+    label: BUILT_IN_CHORD_KEY.join('+'), version, deadline, interval, by: builtInBinding, whose: 'the keybindings of its built-in extensions',
+  });
+  await app.runCommand('View: Revert and Close Editor');
+  if (!(await waitFor(() => app.inPage(ACTIVE_TAB('probe.txt')), wait))) {
+    throw new Error(`probe.txt is not the active tab after "View: Revert and Close Editor" closed ${MARKDOWN}: the checks would read another file`);
+  }
+  return { presses, source };
 }
 
 // Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
@@ -1158,6 +1221,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
   if (contexts) {
     fs.writeFileSync(python, 'alpha alpha alpha\nbeta beta\n');
     fs.writeFileSync(path.join(work, NOTEBOOK), JSON.stringify(NOTEBOOK_CELLS));
+    fs.writeFileSync(path.join(work, MARKDOWN), '# probe\n');
     const snippets = path.join(tmp, 'user', 'User', 'snippets');
     fs.mkdirSync(snippets, { recursive: true });
     fs.writeFileSync(path.join(snippets, 'plaintext.json'), JSON.stringify({ 'Probe snippet': SNIPPET }));
@@ -1366,7 +1430,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
         logged = unresolvedKey(version, parts, cdp.consoleLines().slice(before), { terminal });
       }
       const stray = strayKeys(cdp.consoleLines().slice(before), [parts, ['escape']], { soft: terminal });
-      return { label, ...logged, ...seen, leftBy, chordEnd, stray };
+      return { label, ...logged, source: bindingSource(cdp.consoleLines().slice(before), parts, { soft: terminal }), ...seen, leftBy, chordEnd, stray };
     },
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
@@ -1390,9 +1454,13 @@ async function launch(executable, version, extension, { contexts = false, env = 
     const presses = await guarded(() => registered(() => app.resolve(chordKey, { focus: inFile }), { label: chordKey.join('+'), version }));
     console.log(`with the extension: ${chordKey.join('+')} started a chord at press ${presses} — the extension's keybindings are registered`);
   } else {
-    // Without the extension nothing proves VS Code's own keybindings registered, its built-in extensions' among them: the pause of
-    // before INFRA-29 is kept for that instance (INFRA-112).
-    await sleep(3000);
+    // Without the extension: VS Code's built-in extensions register their keybindings some time after the log is on too (INFRA-112).
+    // The proof is read in MARKDOWN, which only an instance with `contexts` has.
+    if (!contexts) {
+      throw new Error('an instance without the extension is launched with `contexts`: only there does the probe see the keybindings of the built-in extensions registered');
+    }
+    const { presses, source } = await guarded(() => builtInsRegistered(app, { version }));
+    console.log(`without the extension: ${BUILT_IN_CHORD_KEY.join('+')} in ${MARKDOWN} started the chord of a binding of ${source} at press ${presses} — the keybindings of the built-in extensions are registered`);
   }
   return app;
 }
@@ -1440,7 +1508,7 @@ async function main() {
     const single = await app.resolve(MAC ? ['cmd', 'd'] : ['ctrl', 'd']);
     check(single.command === 'editor.action.addSelectionToNextFindMatch' && !single.chord, 'control: a single-key binding is seen', `${single.label} ${outcome(single)}`, [single]);
     const chord = await app.resolve(MAC ? ['cmd', 'k'] : ['ctrl', 'k']);
-    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}`, [chord]);
+    check(chord.chord && chord.chordMessage, 'control: chord mode is seen', `${chord.label} ${outcome(chord)}${statusBarSaid(chord)}, the log naming the binding's source "${chord.source}"`, [chord]);
     const unbound = await app.resolve(unboundKey(process.platform));
     check(unboundSeen(unbound), 'control: an unbound key is seen', `${unbound.label} ${outcome(unbound)}`, [unbound]);
     for (const { command, keys } of chords) {
@@ -1627,5 +1695,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook };
 }

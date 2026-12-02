@@ -105,7 +105,10 @@ interface Probe {
   /** Brings the suggest widget up with the probe's snippet focused: what proved it, or null. */
   reachFocusedSuggestion(app: unknown, attempts?: number): Promise<{ proof: string | null; tried: string[] }>;
   /** Presses a chord's first key until it starts a chord — the extension's keybindings registered —: how many presses; rejects after `deadline` ms. */
-  registered(press: () => Promise<{ chord: boolean }>, options: { label: string; version: string; deadline?: number; interval?: number }): Promise<number>;
+  registered(press: () => Promise<{ chord: boolean }>, options: { label: string; version: string; deadline?: number; interval?: number; by?: (key: { chord: boolean }) => boolean; whose?: string }): Promise<number>;
+  bindingSource(lines: string[], pressed: string[]): string | null;
+  builtInBinding(key: { chord: boolean; source: string | null }): boolean;
+  builtInsRegistered(app: unknown, options: { version: string; deadline?: number; interval?: number; wait?: number }): Promise<{ presses: number; source: string | null }>;
   /** The key VS Code binds to notebook.cell.joinBelow under notebookEditorFocused on `platform`. */
   notebookKey(platform: string): string[];
   /** Whether a key, as `resolve` reports it, ran VS Code's binding of a focused notebook editor. */
@@ -553,6 +556,68 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     );
     expect(Date.now() - before).toBeGreaterThanOrEqual(200);
     expect(tried).toBeGreaterThan(2);
+  });
+
+  it('without the extension: the first check waits until a key of a built-in extension starts its chord — the log names that extension as the source —, in a markdown file opened for it and closed after; the 3 s pause is gone (INFRA-112)', async () => {
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const cmdK = line('/ Received  keydown event - modifiers: [meta], code: KeyK, keyCode: 75, key: k');
+    // The source of the binding a key matched or whose chord it started, as each version prints it [read 2026-12-02, both bundles:
+    // "built-in extension ${id}", "user extension ${id}", "built-in", "user"]; none for a key that matched nothing.
+    expect(probe.bindingSource([cmdK, line('\\ From 32 keybinding entries, awaiting 1 more chord(s), when: editorFocus && editorLangId =~ /^(markdown|prompt)$/, source: built-in extension vscode.markdown-language-features.')], ['cmd', 'k']))
+      .toBe('built-in extension vscode.markdown-language-features');
+    expect(probe.bindingSource([cmdK, line('\\ From 30 keybinding entries, matched chord, when: undefined, source: built-in.')], ['cmd', 'k'])).toBe('built-in');
+    expect(probe.bindingSource([cmdK, line('\\ No keybinding entries.')], ['cmd', 'k'])).toBeNull();
+    expect(probe.bindingSource([line('\\ From 30 keybinding entries, matched chord, when: undefined, source: built-in.')], ['cmd', 'k'])).toBeNull();
+    // A chord started by a built-in extension's binding is the proof; VS Code's own chords on that key, and a key bound to nothing, are not.
+    expect(probe.builtInBinding({ chord: true, source: 'built-in extension vscode.git' })).toBe(true);
+    expect(probe.builtInBinding({ chord: true, source: 'built-in' })).toBe(false);
+    expect(probe.builtInBinding({ chord: false, source: 'built-in extension vscode.git' })).toBe(false);
+    expect(probe.builtInBinding({ chord: true, source: 'user extension nas03.leetcode-problem-fetcher' })).toBe(false);
+    expect(probe.builtInBinding({ chord: true, source: null })).toBe(false);
+
+    // The wait itself: Quick Open, the file's name, Enter on the row that lists it, the key pressed in the file until the proof — here
+    // at its third press —, then the file closed and the probe's own file active again.
+    const steps: string[] = [];
+    const sources = ['built-in', 'built-in', 'built-in extension vscode.markdown-language-features'];
+    let active = 'probe.txt';
+    const app = {
+      press: vi.fn(async (parts: string[]) => { steps.push(`press ${parts.join('+')}`); if (parts.join('+') === 'enter') active = 'probe.md'; }),
+      text: vi.fn(async (text: string) => { steps.push(`text ${text}`); }),
+      inPage: vi.fn(async (expression: string) => (expression.includes('aria-label') ? expression.includes(JSON.stringify(active)) : true)),
+      resolve: vi.fn(async (parts: string[], options: { focus?: string }) => {
+        steps.push(`resolve ${parts.join('+')} in ${active}`);
+        expect(options.focus).toContain('.editor-group-container.active');
+        return { chord: true, source: sources.shift() ?? null };
+      }),
+      runCommand: vi.fn(async (title: string) => { steps.push(title); active = 'probe.txt'; }),
+    };
+    const key = process.platform === 'darwin' ? 'cmd+k' : 'ctrl+k';
+    const open = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
+    expect(await probe.builtInsRegistered(app, { version: '1.74.0', interval: 10 })).toEqual({ presses: 3, source: 'built-in extension vscode.markdown-language-features' });
+    expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press enter', ...Array(3).fill(`resolve ${key} in probe.md`), 'View: Revert and Close Editor']);
+    // Never: the start is not ready, an error that names the built-in extensions.
+    sources.push(...Array(100).fill('built-in'));
+    await expect(probe.builtInsRegistered(app, { version: '1.148.0', deadline: 100, interval: 10 })).rejects.toThrow(
+      /^VS Code 1\.148\.0 did not start a chord on (cmd|ctrl)\+k within 100 ms \(\d+ presses\): the keybindings of its built-in extensions were not registered\. No check was read: run the probe again$/,
+    );
+    // A Quick Open that does not list the file is an error that says so; Escape closes it.
+    steps.length = 0;
+    const unlisted = { ...app, inPage: vi.fn(async (expression: string) => !expression.includes('monaco-list-row')) };
+    await expect(probe.builtInsRegistered(unlisted, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not list probe.md first');
+    expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press escape']);
+    // The file did not close back onto the probe's: an error, for the checks after read the probe's file.
+    const stuck = { ...app, runCommand: vi.fn(async () => {}) };
+    sources.length = 0;
+    sources.push('built-in extension vscode.git');
+    active = 'probe.txt';
+    await expect(probe.builtInsRegistered(stuck, { version: '1.74.0', wait: 50 })).rejects.toThrow('probe.txt is not the active tab after "View: Revert and Close Editor"');
+
+    // The instance without the extension waits so, and sleeps no more: read from the probe's text.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/await guarded\(\(\) => builtInsRegistered\(app, \{ version \}\)\)/g)).toHaveLength(1);
+    expect(text).not.toMatch(/sleep\(3000\)/);
+    // `resolve` reports the source of each key it read, from the key's own lines as it reads the rest.
+    expect(text.match(/source: bindingSource\(cdp\.consoleLines\(\)\.slice\(before\), parts, \{ soft: terminal \}\)/g)).toHaveLength(1);
   });
 
   it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells, and left as it was (INFRA-26)', async () => {

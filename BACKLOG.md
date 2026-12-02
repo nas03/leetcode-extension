@@ -8860,12 +8860,25 @@ probe pressed itself through DevTools, not with a keystroke typed into another a
 **Done when:** each key's window begins where the one before it ended — the line index handed through `pressChord`, or another way — with a
 spec, and one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
 
-### [ ] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
+### [x] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
 **Why:** Review of INFRA-29. The instance without the extension still sleeps 3 s after its log is proven, as both did before INFRA-29: a
 binding of a built-in extension registered after that would leave a first key free for the wrong reason — the mirror of the FAIL INFRA-29
 removed. Not seen; the extension's own bindings were there at the first press on 1.148.0 and 1.74.0.
 **Done when:** that instance waits, within a deadline, until a key a built-in extension binds resolves to its command in the log — or the
 record shows why the workbench's contributions are complete once the log is on —, the 3 s go, and both versions pass.
+**Done:** this commit (2026-12-02) — `builtInsRegistered`: the instance without the extension opens `probe.md` by Quick Open, presses
+`cmd+k` / `ctrl+k` in it until the log says the chord was started by a binding of `built-in extension …` (`bindingSource`, read from the
+key's summary line; `builtInBinding`), 30 s at most (`registered` with `by` and `whose`), then closes it with "View: Revert and Close Editor"
+("View: Close Editor" had the palette list "View: Close All Editor Groups" first) and requires probe.txt active again; `sleep(3000)` is gone.
+Read from the package.json of each built-in extension: every binding of theirs has a `when` false in the probe's plain text file on 1.74.0,
+and markdown's `cmd+k v` applies in a markdown file on both versions. Deviation from the wording, the loop's decision: the key starts that
+binding's chord — the source the log names proves the binding is in the table — rather than resolving to its command, as completing
+`cmd+k v` would open a preview. That every built-in extension's bindings come with markdown's rests on VS Code handing the extension point
+all scanned extensions at once [inferred]. [executed, macOS arm64] 1.148.0: "started the chord of a binding of built-in extension
+vscode.markdown-language-features at press 1", the `cmd+k` control in probe.txt naming git's binding; 1.74.0 the same at press 1, the
+control naming "built-in" — a plain file would never prove it. Both "all checks passed; 2 chord(s) not pressed to the end", 104 PASS. No
+wait longer than one press has been seen. Eleven mutants, each red. Not measured on Linux and Windows: the next CI push should print
+"without the extension: ctrl+k in probe.md started the chord of a binding of built-in extension …" in the matrix jobs and in the Windows job.
 
 ### [ ] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
 **Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
