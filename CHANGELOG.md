@@ -85,6 +85,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
+  second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
+  "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is
+  read by the list of the README's numbers too (BACKLOG INFRA-117).
 - A unit spec fails when a step of a workflow file would run its command by another shell than the keyword `bash` or from a folder of its
   own: a `shell:` or a `working-directory:` on the step, or in the `run` defaults of its job or of the workflow (BACKLOG INFRA-129). As
   GitHub's documentation describes a shell of a step's own — read as remembered, not run —, it ends the step as it ends: a command that fails

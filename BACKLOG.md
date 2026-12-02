@@ -7390,6 +7390,34 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-176 · An `unlisted` reader whose spec is deleted or emptied leaves nothing red: the catch-all of INFRA-41 sees no number in a phrasing of words `S`
+**Why:** The review of INFRA-117. INFRA-71 made a reader one thing — its phrasing and the spec that holds the code to it — and the catch-all
+of INFRA-41 names a reader whose spec read nothing in the run under each number its phrasing covers. A phrasing `unlisted` states its
+number in words or with no unit, and the list reads digits with a unit: its first loop lets an `unlisted` reader pass, and its `unread`
+branch runs for a hit of the list alone. [executed 2026-12-03, macOS arm64] The two assertions of `rateLimitWait` taken out of its `holds`
+and README's "waits five to ten" made "waits five to fifteen": `npm test -- src/test/unit/readme.test.ts`, 52 passed. So of the seven
+readers `unlisted` since INFRA-117 — `downloadSeconds`, `rateLimitWait`, `aboutAMinute` and its four — the README alone states another
+number and stays green once the spec is gone or emptied; three were so before it.
+**Done when:** the catch-all is red when the spec of an `unlisted` reader read nothing in the run, the reader named — one assertion after
+the loop over the readers: every entry of `READERS` has `read` by then —, seen red on the probe above and green on the tree; what that
+assertion says where INFRA-115's catch-all is red alone is said in its message. Or a human says the gap stands, and this closes with
+that sentence.
+**Notes:** of the same class, by design since INFRA-41: a number in digits followed by a word that is no unit of the list — "3 times",
+"3 tries", "3 answers" — is seen by nothing (the review's example). To take such words is to widen `UNITS`, and a number stated with one
+is then read by a reader or named as no code's. Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-177 · The readers of a retry's waits hold `retryDelayMs` at a literal index: that the crawler's first retry is its index 0 is INFRA-70's specs' alone `S`
+**Why:** The review of INFRA-117. `firstRetryWait` and `secondRetryWait` call `retryDelayMs` with the retry 0 and with 1, as that item's
+Done when asked; that the crawler's own loop — `request` in `src/leetcodeCrawler.ts`, `for (let retry = 0; ; retry++)` — counts so is
+read by nothing in them. [executed 2026-12-03, macOS arm64] With the loop begun at 1 both stay green, and INFRA-70's `requestTimeout`
+and `reportedAfter` are red: 2 failed, 50 passed, of the file's 52. So the waits are held to the README through the crawler by those two
+alone, whose numbers follow from the waits.
+**Done when:** the two readers hold the gaps between the tries of a request LeetCode never answers, as the crawler makes them under the
+fake clock — the deadline and then the README's first wait, then its second —, seen red on the loop begun at 1 and on `BACKOFF_BASE_MS`
+changed; or the record says why INFRA-70's red is enough.
+**Notes:** a helper beside `triesOf` that records the fake clock at each try. The file is every lane's: no line of another reader's moves.
+Not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-173 · The job `ci` may say `continue-on-error` or `if` of its own: its gate, tests and probe go red with the run green `S`
 **Why:** Found while INFRA-129 was built, by reading `src/test/unit/ciWorkflow.test.ts`. The specs of the floor job and of the Windows job refuse
 each one's `needs`, `if` and `continue-on-error`, and the Windows job's spec refuses the `needs` of the matrix job alone; a `continue-on-error` or an
@@ -7872,7 +7900,7 @@ that names the version goes stale at every release, and under the first road the
 follows it — a release being the human's, that red would be the loop's to clear. **Attempts:** 0 — nothing was built: the blocker is a
 human's decision.
 
-### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
+### [x] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
 after half a second to a second, then after one to two seconds" — `MAX_RETRIES` and `BACKOFF_BASE_MS`, `src/leetcodeApi.ts` —, and of a request
 LeetCode keeps rate-limiting that its message comes "after about a minute and three answers". Since INFRA-70 eight readers hold the README's
@@ -7888,6 +7916,32 @@ and of the second ("then after one to two seconds": 1000 and 2000) —, each see
 requests/second", "5 per second" pass unflagged —: take those forms, or say here why not.
 **Notes:** the lists of INFRA-41 and INFRA-70 read digits alone: the waits in words are no hit of theirs, so nothing is red until a reader
 reads them.
+**Done:** this commit — four readers more in `READERS`, each `unlisted`, its number in words: `firstRetryWait` ("after half a second
+to a second") and `secondRetryWait` ("then after one to two seconds") hold `retryDelayMs` of a `timeout` at the ends of its jitter to
+the README's two numbers (`half` is a number word since this); `retries` reads how many times a request is sent again in its four
+phrasings — "is sent again, twice at most", "each of the two retries", "share those two retries", "asked at most two times more than
+there are pages" —, one number of four places, and `answers` "minute and three answers": each holds the tries of a request under the
+fake clock (`triesOf`: the first try and one a retry) to the README's number, so `MAX_RETRIES` is held both ways. The list of INFRA-41
+reads a rate's unit — behind a slash, after a word or after none, and after "per" (`statedWithUnit`; four rows in the table of its
+forms, red before: `about 42 requests/second: expected [] to deeply equal [ '42 requests/second' ]`). README's sentence in
+Contributing names the waits and the two forms. Mutants [executed 2026-12-03, macOS arm64, `npm test -- src/test/unit/readme.test.ts`,
+one a run, each restored from the index after]: the README alone — "to a second" made "to two seconds" (`firstRetryWait`: `the longest
+wait: expected 1000 to be 2000`), "half" made "one" (`the shortest wait: expected 500 to be 1000`), "one to two seconds" made "two to
+three" (`secondRetryWait`: `expected 1000 to be 2000`), "twice" made "thrice" (`retries`: `one number where the README states NaN; 2;
+2; 2`, which is the four places), "three answers" made "two" (`answers`: `expected 3 to be 2`), "share those two" made "share those
+three" (`2; 2; 3; 2`); the code alone — `BACKOFF_BASE_MS` 2000 (both waits' readers red, `reportedAfter` with them; `requestTimeout`
+not, as the Why says), `MAX_RETRIES` 3 (`retries` and `answers` red, with three of INFRA-70's); a rate put into README's line 391 —
+"about 42 requests/second" and "fetched 5 per second at most", each `README.md:391 states "…" … and no reader reads it`. The loop's
+reading, to ratify: (1) `retries` reads four phrasings where the Done when names "twice at most", and `answers` is built too, where it
+asks for one or the other; (2) the list reads a unit behind a slash after no word as well ("42/s"). A number stated in a word
+`NUMBER_WORDS` lacks ("thrice", "four") is red by the reader's one-number check, which names no code's number.
+Size: 164 raw lines for an `S`, 26 of them the two items filed in the lane's inbox. Gate: `npm run check` 3306 in 53;
+`npm run test:ext` 336 passing, 4 pending, then 1 passing, exit 0 — each before the review's fix and after it.
+Review (loop-reviewer, foreground, 8.3 min / 119.7k tokens / 35 tool uses): APPROVE, no must-fix; its should-fix taken:
+`triesOf` asserts that the request was reported within the ten minutes, as `reportedAfterSeconds` does, for tries that outran the
+clock would be counted too few and the count would point at the retries. Its three follow-ups are INFRA-176 and INFRA-177 in the lane's
+inbox, the third — a count in digits with a word that is no unit — in the Notes of the first. Not run: the floor suite (no file the
+suite loads changed), CI.
 
 ### [ ] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
 **Why:** The review of INFRA-71. The catch-all takes a number as read from what a reader's spec read in the run (`READERS`,

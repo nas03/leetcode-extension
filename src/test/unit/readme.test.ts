@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 import { join, resolve, sep } from 'path';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BACKOFF_BASE_MS, MAX_RETRY_AFTER_MS, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
+import { BACKOFF_BASE_MS, LeetCodeError, MAX_RETRY_AFTER_MS, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
 import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { TIME_LIMIT_MS } from '../../runExamples';
@@ -348,8 +348,11 @@ interface Reader {
   read?: RegExpMatchArray[];
 }
 
-/** A number the README states in a word, as a retry's waits are — "waits five to ten seconds", "about a minute" —, read as its digits are (INFRA-70). */
-const NUMBER_WORDS = new Map(Object.entries({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, a: 1 }));
+/**
+ * A number the README states in a word, as a retry's waits are — "waits five to ten seconds", "about a minute" —, read as its digits are
+ * (INFRA-70); "half a second" and "twice at most" since INFRA-117.
+ */
+const NUMBER_WORDS = new Map(Object.entries({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, a: 1, half: 0.5, twice: 2 }));
 
 /**
  * The numbers the README states everywhere `reader` reads them — "50"; "10"; the "five" and the "ten" of a range —, one list per place; the
@@ -508,6 +511,23 @@ async function reportedAfterSeconds(transport: Transport, end: 0 | 1): Promise<n
   await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
   expect(at, 'the request reported within ten minutes').toBeGreaterThan(-1);
   return at / 1000;
+}
+
+/**
+ * How many tries a request of a crawler at the defaults of its settings was given — the first and each retry — before it was reported for
+ * good, when LeetCode answers each try with what `transport` gives. The clock and the timers are faked; a spec restores them (INFRA-117).
+ */
+async function triesOf(transport: Transport): Promise<number> {
+  vi.useRealTimers();
+  vi.useFakeTimers();
+  const sent = vi.fn<Transport>(transport);
+  let reported = false;
+  new LeetCodeCrawler({ transport: sent, random: () => 0 }).fetchProblem(1, 'Two Sum', 'two-sum').catch(() => { reported = true; });
+  // Ten minutes: past any time the README states for a request
+  await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+  // Reported by then: tries that outran the clock would be counted too few, and the count would point at the retries
+  expect(reported, 'the request reported within ten minutes').toBe(true);
+  return sent.mock.calls.length;
 }
 
 // The readers, each with the phrasing the README states its number in and the spec that holds the code to it (INFRA-71): the specs are run
@@ -724,6 +744,51 @@ const READERS: Record<string, Reader> = {
     title: 'when a request LeetCode keeps rate-limiting is reported, "about a minute" — what follows from the longest `Retry-After`',
     holds: async (stated) => {
       expect(await reportedAfterSeconds(answers429(String(MAX_RETRY_AFTER_MS / 1000)), 1), 'the seconds to the message').toBe(stated() * 60);
+    },
+  },
+  // Since INFRA-117. The waits before a failed request is sent again, in words: "after half a second to a second, then after one to two
+  // seconds". A retry of a request that did not answer in time, as the crawler waits for it (`retryDelayMs`): half of `BACKOFF_BASE_MS` to all
+  // of it before the first retry, of twice that before the second
+  firstRetryWait: {
+    pattern: /after (\w+) a second\s+to (\w+) seconds?, then/g,
+    unlisted: true,
+    title: 'the wait before the first retry of a failed request: from the README\'s first number to its second',
+    holds: async () => {
+      const [shortest, longest] = rangeStated(READERS.firstRetryWait);
+      // A request that did not answer in time, as the crawler classifies it; the wait at the ends of its jitter
+      const delay = (random: number) => retryDelayMs(new LeetCodeError('timeout', 't'), 0, () => random, NOW);
+      expect(delay(0), 'the shortest wait').toBe(shortest * 1000);
+      expect(delay(1), 'the longest wait').toBe(longest * 1000);
+    },
+  },
+  secondRetryWait: {
+    pattern: /then after (\w+) to (\w+) seconds/g,
+    unlisted: true,
+    title: 'the wait before the second retry of a failed request: from the README\'s first number to its second',
+    holds: async () => {
+      const [shortest, longest] = rangeStated(READERS.secondRetryWait);
+      const delay = (random: number) => retryDelayMs(new LeetCodeError('timeout', 't'), 1, () => random, NOW);
+      expect(delay(0), 'the shortest wait').toBe(shortest * 1000);
+      expect(delay(1), 'the longest wait').toBe(longest * 1000);
+    },
+  },
+  // Since INFRA-117. How many times a request is sent again (`MAX_RETRIES`), in words and in four phrasings: "is sent again, twice at most",
+  // "before each of the two retries", "asked at most two times more than there are pages", "share those two retries"
+  retries: {
+    pattern: /(?:is sent again, |each of the |at most |share those )(\w+)(?: at most|\s+retries|\s+times more)/g,
+    unlisted: true,
+    title: 'how many times a request LeetCode never answers is sent again: the first try and one for each of the README\'s times, and no more',
+    holds: async (stated) => {
+      expect(await triesOf(neverAnswers), 'tries of a request LeetCode never answers').toBe(stated() + 1);
+    },
+  },
+  // Since INFRA-117. "reported … after about a minute and three answers": each answer is a try
+  answers: {
+    pattern: /minute and (\w+) answers/g,
+    unlisted: true,
+    title: 'how many answers a request LeetCode keeps rate-limiting is given before its message: the README\'s answers, each one a try',
+    holds: async (stated) => {
+      expect(await triesOf(answers429(String(MAX_RETRY_AFTER_MS / 1000))), 'tries of a request LeetCode keeps rate-limiting').toBe(stated());
     },
   },
 };
@@ -1132,10 +1197,14 @@ describe('README.md', () => {
     // them is read by a reader, or named in the catch-all as no code's
     const UNITS = 'ms|milliseconds?|s|secs?|seconds?|problems?|minutes?|mins?|hours?|hrs?';
 
-    /** A number and its unit: the digits and the unit — of `UNITS` —, with nothing, whitespace, a hyphen or an entity between them, in any case. */
-    const statedWithUnit = (): RegExp => new RegExp(`\\d+(?:\\.\\d+)?(?:\\s|&nbsp;|-)*(?:${UNITS})\\b`, 'gi');
+    /**
+     * A number and its unit: the digits and the unit — of `UNITS` —, with nothing, whitespace, a hyphen or an entity between them, in any
+     * case. A rate's unit is read too (INFRA-117): behind a slash, after a word — "42 requests/second" — or after none — "42/s" —, and
+     * after "per" — "5 per second".
+     */
+    const statedWithUnit = (): RegExp => new RegExp(`\\d+(?:\\.\\d+)?(?:\\s|&nbsp;|-)*(?:[A-Za-z]*\\s*/\\s*|per\\s+)?(?:${UNITS})\\b`, 'gi');
 
-    it('reads a unit in its singular, abbreviated and hyphenated forms, and behind an entity (INFRA-70)', () => {
+    it('reads a unit in its singular, abbreviated and hyphenated forms, behind an entity, and as a rate\'s: behind a slash or after "per" (INFRA-70, INFRA-117)', () => {
       // A sentence, and what the list reads in it: each number with its unit as written. A number it takes for one with a unit and is not
       // — a year, "the 2000s" — is flagged like any other in the spec below; this README holds none, and one it held would be named there
       const rows: [sentence: string, read: string[]][] = [
@@ -1144,6 +1213,13 @@ describe('README.md', () => {
         ['a 24-hour download', ['24-hour']],
         ['given 300&nbsp;ms', ['300&nbsp;ms']],
         ['1 second, 3 secs, 2 hrs, one problem', ['1 second', '3 secs', '2 hrs']],
+        // Since INFRA-117. A rate — its unit behind a slash, after a word or after none, or after "per" — is a number with a unit too; a number
+        // that is followed by no unit is read as none, whatever lies between
+        ['about 42 requests/second', ['42 requests/second']],
+        ['about 42 requests / second', ['42 requests / second']],
+        ['about 42/s', ['42/s']],
+        ['asked 5 per second', ['5 per second']],
+        ['42 requests in all', []],
         ['in the 2000s', ['2000s']],
         ['that many seconds, twice at most', []],
       ];

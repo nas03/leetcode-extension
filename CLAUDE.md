@@ -821,7 +821,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   longest `Retry-After` (30), the wait of an HTTP 429 without one ("five to ten"), and what follows from those (`20`,
   `46 to 48`, "about a minute") —, the download's deadline in seconds (`120`) among them: a reader's groups may hold
   words (`NUMBER_WORDS`), and `unlisted` marks a phrasing the list does not read — no unit, or words —; "5 seconds"
-  of "After (With This Extension)" is no code's. A reader is one thing since INFRA-71 (`READERS` in the spec: its
+  of "After (With This Extension)" is no code's. Since INFRA-117 the list reads a rate's unit too — behind a slash, after a word or after
+  none: "42 requests/second", "42/s" —, and after "per" ("5 per second"); and four readers more hold what the README states of a retry in
+  words to the code: the waits before the first retry and before the second ("half a second to a second", then "one to two seconds"; `half`
+  is a number word) to `BACKOFF_BASE_MS` through `retryDelayMs`, and how many times a request is sent again ("twice at most", with "the two
+  retries", "two times more" and "those two retries" in one reader; "three answers" in another) to `MAX_RETRIES` through the tries of a
+  request under the fake clock (`triesOf`). A reader is one thing since INFRA-71 (`READERS` in the spec: its
   pattern and the spec that
   holds the code to what it reads, the specs run from the table), and a number is read only from what a reader's spec
   read in the run — a pattern alone counted before —: a spec deleted, or one that no longer reads its number, leaves

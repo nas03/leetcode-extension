@@ -708,10 +708,11 @@ the project structure above against the files under `src/`, the demo against the
 examples against what the search finds, the diagram of "How It Works" against sentences of its text that the spec repeats — of a
 search, of the problem picked and of the starter code —, and the numbers it states for the search — the pause after a keystroke, how many
 problems are listed, how long a problem and the list are kept, how long the download of the list is given — and the seconds it states for a
-request's deadline, for what LeetCode's rate limiting adds to a request, for "Run Examples" and for that download — against what the code
-does, each way: a number changed in this README alone, or in the code alone, fails it; and so does a number stated anywhere in this README
-with one of their units (`ms`, `s`, `problems`, `hours`, `minutes`; `seconds` too, and each in any form: singular, abbreviated, hyphenated,
-behind an entity) that nothing reads — the spec's message says which line, and what to do.
+request's deadline, for the waits before a failed request is sent again, for what LeetCode's rate limiting adds to a request, for
+"Run Examples" and for that download — against what the code does, each way: a number changed in this README alone, or in the code
+alone, fails it; and so does a number stated anywhere in this README with one of their units (`ms`, `s`, `problems`, `hours`,
+`minutes`; `seconds` too, and each in any form: singular, abbreviated, hyphenated, behind an entity, behind a slash or after "per")
+that nothing reads — the spec's message says which line, and what to do.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
