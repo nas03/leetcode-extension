@@ -8899,6 +8899,7 @@ vscode.markdown-language-features at press 1", the `cmd+k` control in probe.txt 
 control naming "built-in" — a plain file would never prove it. Both "all checks passed; 2 chord(s) not pressed to the end", 104 PASS. No
 wait longer than one press has been seen. Eleven mutants, each red. Not measured on Linux and Windows: the next CI push should print
 "without the extension: ctrl+k in probe.md started the chord of a binding of built-in extension …" in the matrix jobs and in the Windows job.
+**Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the proof is a built-in extension's chord started by cmd+k / ctrl+k in `probe.md`, not a command run to the end: ending `cmd+k v` would open a markdown preview. Merged on `autonomy`; both probes green on macOS after the merge.
 
 ### [x] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
 **Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
