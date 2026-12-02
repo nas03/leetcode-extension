@@ -8455,7 +8455,7 @@ probe piped into `head` was not tried.
 after it, (2) by a second emit after a deadline if a stalled SIGINT is seen, (3) on the Windows job once it runs the suite (INFRA-64),
 (4) by `node scripts/test/keybinding.test.js | head -3` followed by `ps` for its profiles; what is found is fixed or recorded.
 
-### [ ] INFRA-11 · Dependabot: the ignore rules are tied to nothing; two questions only its reference answers `S`
+### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
 fails when P2-3 moves the VS Code floor or lets another major of `mocha` in and leaves that dependency's rule in
 `.github/dependabot.yml` behind, and nothing reads what an entry for a folder names as its ecosystem and directory (the second
@@ -8470,6 +8470,42 @@ reference at hand (the loop is offline: rule 9) settles both — whether an opti
 dependencies as such (the review proposed `allow: - dependency-type: development`, unverified: `allow` is known here only with
 `dependency-name` and `source`), and what `ignore` does to the transitive runtime tree and to security updates — and the config
 follows, with its specs.
+**Done:** this commit — (1) `dependabot.test.ts` reads the gate's pins from the source of `manifest.test.ts` (`pinsIn`: each
+`expect(manifest.devDependencies…)` line, `toBe(`~${floor}`)` or `toMatch(/^\^N\./)`; any other form but `toBeDefined()` is refused)
+and needs a rule for each only while `package.json` keeps the pin (`rulesFor`: `~<floor>` for `@types/vscode`, `^N.` for a major), so a
+rule that outlives its pin, and a pin without a rule, are red; each entry's ecosystem and folder are checked (npm: a `package.json`
+there; actions: the root). Reading the pins found the hole the integrator reported: Dependabot opened a pull request for `@types/node`
+22 → 26, which nothing pinned. `manifest.test.ts` now pins it to the major of CI's oldest Node (22, read from `ci.yml`, every
+`node-version:` line read or refused), and the config ignores its majors. (2) is split out of this item on purpose, into INFRA-147
+(needs human): a human with the reference settles it, and no spec can. What was done of it is additive, as the item's text proposes
+(no reference at hand, rule 9): `allow: - dependency-type: development` on the npm entry; the `axios` ignore rule stays beside it until
+INFRA-147 says whether it suppresses security updates. Review: CHANGES_REQUIRED on closing (2) here — applied by the split; the
+`axios` rule kept; the reader refuses every other line naming `devDependencies`; the `ci.yml` reader refuses every line naming
+`node-version` it cannot read, a `node-version-file:` among them (second review: APPROVE). The split was the loop's, not a human's:
+**to ratify**. 13 mutants, each red: no `@types/node` rule; no `allow`; no `axios` rule; `allow: all`; the npm entry at `/src`; a third
+npm entry at `/docs`; `rulesFor` blind to the range; `pinsIn` refusing no other form; `pinsIn` taking an empty source; `package.json`'s
+`@types/node` on `^24`; CI's oldest Node 20; a quoted `'20'`; a `node-version-file:`. Follow-up INFRA-148.
+
+### [!] INFRA-147 · Dependabot: INFRA-11's second half, which only its reference answers; close the `@types/node` 26 pull request `S`
+**Why:** INFRA-11's Done when (2), split out: whether an option limits the npm entry to development dependencies as such, and what
+`ignore` does to the transitive runtime tree and to security updates. INFRA-11 added, offline (rule 9), what its text proposed:
+`allow: - dependency-type: development` on the npm entry, and kept the `axios` ignore rule beside it. Written from memory: that
+`dependency-type` is a key `allow` takes, with `development` among its values; that `allow` limits version updates and leaves security
+updates alone; that an `ignore` rule by name suppresses security updates too; that version updates touch no transitive dependency,
+`axios`'s (`follow-redirects`, `form-data`) among them. If GitHub refuses the key, its check of the config fails and no update comes.
+**Done when:** a human reads Dependabot's options reference and settles each; the config follows — the `axios` rule goes if it
+suppresses security updates and `allow` covers version updates —, with `src/test/unit/dependabot.test.ts`; GitHub's check of the config
+after the next push is read; the pull request that bumps `@types/node` 22 → 26 is closed (the config ignores that major since INFRA-11).
+**Blocked:** needs a human — the reference is online and a pull request is GitHub's.
+
+### [ ] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
+**Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
+itself runs in the floor's extension host, Node v16.14.2 (VS Code 1.74.0). The compiler accepts a Node 17–22 API in `src/` outside
+`src/test`, and esbuild's `--target=node16` lowers syntax, not APIs: such a call would fail on the floor alone, where only
+`npm run test:ext:floor` would show it, if a spec reaches it.
+**Done when:** decided and built: a compile of the extension's own sources against Node 16's types (a second tsconfig with
+`@types/node@16` under an alias, say) in `npm run check`, or a recorded decision that the floor run is enough; one API newer than
+Node 16 put in `src/` turns it red.
 
 ### [ ] INFRA-12 · CI's VS Code cache: a snapshot per run `M`
 **Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in

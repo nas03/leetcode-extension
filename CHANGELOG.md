@@ -61,6 +61,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The development tree's `cross-spawn` (eslint's) moved from 7.0.6 to 7.1.2, out of a critical advisory (GHSA-ghv9-86vm-4v8m); the two
   findings `npm audit` still names — `minimatch` under vsce, `serialize-javascript` under mocha 10 — are dev-only and recorded as
   accepted; the runtime tree has none (INFRA-13).
+- Dependabot no longer proposes a new major of `@types/node`, which follows CI's oldest Node (22) and is now pinned by
+  `manifest.test.ts`; its version updates are allowed for the development dependencies alone (beside the ignore rule for `axios`, until
+  a human reads Dependabot's reference); `dependabot.test.ts` reads each pinned rule from the gate's pins and `package.json` (INFRA-11).
 
 ## 1.0.5
 

@@ -101,6 +101,27 @@ describe('package.json', () => {
         expect(atLeast(installedCompiler, below ?? '0.0.0'), `typescript ${installedCompiler}, typescript-eslint wants <${below}`).toBe(false);
     });
 
+    it('compiles the tooling against the Node types of the oldest Node CI runs (INFRA-11)', () => {
+        // As `@types/vscode` follows the floor: a newer major of the types lets the compiler accept what Node 22 lacks, and the
+        // launcher, the probe and vsce 4 run on Node 22 in CI. vite 8 asks `^20.19.0 || >=22.12.0` of them (CLAUDE.md, "Install
+        // order"). Dependabot opened a pull request for 26 while nothing pinned the major; .github/dependabot.yml ignores its
+        // majors as long as this line stands. Move it with CI's oldest Node.
+        expect(manifest.devDependencies['@types/node']).toMatch(/^\^22\./);
+        // Every line of ci.yml that names `node-version` but the matrix's reference is read, or refused: `'20'`, `20.x`, `lts/*`
+        // or a `node-version-file:` passed over would leave an older Node unseen.
+        const versions: number[] = [];
+        for (const line of read('.github/workflows/ci.yml').split('\n').filter((text) => text.includes('node-version'))) {
+            if (/^\s*(?:node-version|name): (?:Node )?\$\{\{ matrix\.node-version \}\}\s*$/.test(line)) {
+                continue;
+            }
+            const match = /node-version: (?:\[([\d, ]+)\]|(\d+))\s*$/.exec(line);
+            expect(match, `a node-version line this spec does not read: ${line.trim()}`).not.toBeNull();
+            versions.push(...(match?.[1] ?? match?.[2] ?? '').split(',').map(Number));
+        }
+        expect(versions.length, 'node-version lines read from ci.yml').toBeGreaterThan(0);
+        expect(Math.min(...versions)).toBe(22);
+    });
+
     it('declares onStartupFinished as its one activation event, and no onCommand: entry', () => {
         // Changed on purpose (BACKLOG P1-8b), under a human's decision of 2026-11-30: the extension activates once VS Code has
         // started, so that its status-bar item is there before any command ran. Up to then this spec pinned the list as

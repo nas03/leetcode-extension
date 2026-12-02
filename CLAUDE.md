@@ -222,8 +222,10 @@ src/test/brokenOutput.ts  endRunWhenOutputFails / interruptRun: the launcher's s
                         closed) is an interrupt — runTests' SIGINT handler ends its VS Code; with none listening, exit 1 (INFRA-10)
 .github/workflows/      CI (ci.yml): the gate + extension tests on Node 22 and 24 — see Commands
 .github/dependabot.yml  Dependabot, weekly (P2-6): the actions of ci.yml and the devDependencies — minor and patch
-                        updates grouped, each major version a pull request of its own; runtime dependencies, and what
-                        manifest.test.ts pins as far as it pins them, are ignored. Checked by src/test/unit/dependabot.test.ts
+                        updates grouped, each major version a pull request of its own; version updates `allow`ed for the
+                        development dependencies alone (INFRA-11; unverified against the reference, INFRA-147), `axios` and what
+                        manifest.test.ts pins ignored, the pins as far as it pins them. Checked by src/test/unit/dependabot.test.ts, which reads
+                        the pins from manifest.test.ts and package.json: a pin without its rule and a rule past its pin are red
 BACKLOG.md              the only source of "what to do next"
 handoff/                evidence from the 2026-11-28 investigation (repros, fixtures, API captures,
                         verified toolchain files). Delete once BACKLOG has consumed it.
@@ -367,7 +369,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 ## Gotchas (verified 2026-11-28)
 
 - `tsconfig.json` needs `"include": ["src"]`, otherwise root `*.mts` configs break `compile` (TS6059).
-- Install order: `@types/node@^22` before vitest (vite 8 peer range), else npm ERESOLVE.
+- Install order: `@types/node@^22` before vitest (vite 8 peer range), else npm ERESOLVE. The major follows CI's oldest Node (22):
+  `manifest.test.ts` pins it and Dependabot ignores its majors (INFRA-11), after a pull request for 26.
 - `.vscodeignore` (P2-1): `out/**` then `!out/extension.js` — the bundle is the one script that ships, and `node_modules/**`
   is ignored (axios is inside the bundle). Root files ship by default — loop/dev files must be listed. A line without a slash names
   the root's files alone to vsce, unlike git [executed 2026-12-02, vsce 4.1.1: with `*.log` alone it listed `media/run.log`], so
