@@ -5483,18 +5483,12 @@ This commit's own merges should pass — read from `git diff autonomy...autonomy
 line next to theirs, and its CHANGELOG bullet sits after P0-12b's README bullet because lane features adds one where it stood first. Whether
 those two lanes merge with each other is not this commit's to say. Delete this paragraph once the lines are in.
 
-### [!] P2-12 · The seam's `withProgress` drops VS Code's cancellation token `S`
+### [ ] P2-12 · The seam's `withProgress` drops VS Code's cancellation token `S`
 **Why:** Review of P0-5c. `FetchAndInsertDeps.withProgress` and `ProgressTask` (`src/fetchAndInsert.ts`) have no `CancellationToken`, although VS Code
 passes one to every `withProgress` task. Harmless while the progress is `cancellable: false`, as it is today; an item that makes the fetch cancellable
 (P1-9 and P2-4 reuse the seam) would have to change the seam's signature first.
 **Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
-**Blocked:** needs human (2026-12-02). Taken up by the integrator's batch; nothing has made the fetch cancellable — the seam's default and every
-command that reuses it (`src/fetchAndInsert.ts`, `src/newFile.ts`, `src/daily.ts`) still show `cancellable: false`, and the refresh of the list
-(P2-98) has its own `CancellableProgressTask` in `src/refreshList.ts`. The item's own text says "no code change" until then, and whether
-"Fetching LeetCode problem..." gets a Cancel — and what a Cancel does: insert nothing, abort the request (as P2-320 does for the list), or both —
-is a decision no text recommends. A token in the types that VS Code never cancels would be code no user reaches. Unblocked when a human decides
-to make the fetch cancellable (then this item is built with it: both types, a spec that cancels through the seam, and nothing awaited between
-`deps.beforeEdit` and the edit), or decides it stays not cancellable and the item closes as is. **Attempts:** 0 (not built: a decision).
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the progress "Fetching LeetCode problem..." gets a Cancel button. Cancel aborts the request through the signal P2-320 gave `sendWithTimeout`, inserts nothing, and shows no error message. The token reaches the fetch through the seam, with a spec of a Cancel before LeetCode answers and one after.
 
 ### [ ] P2-13 · Parse the inserted docstring with Python itself `S`
 **Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
