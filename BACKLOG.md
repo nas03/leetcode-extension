@@ -11610,6 +11610,32 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
+**Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a
+`teardown` that writes the setting back, asserts the default, then runs `workbench.action.closeAllEditors` and `rm(root)`: the order P2-65 took
+out of `extension.test.ts`, whose spec reads that file alone. A failed check would throw out of the teardown before the editors and the folder
+are removed — the next suite finds the editor of the created file, and the folder of `mkdtemp` stays in `os.tmpdir()` [read, not run; that a
+hook's throw leaves the editor to the next suite, and that a hook after one that fails does not run, was executed for P2-65 on 1.149.0].
+**Done when:** that teardown closes the editors before it writes the setting and checks it, and `rm(root)` runs though the check fail; the spec
+of P2-65 (`src/test/unit/suiteTeardown.test.ts`) reads every spec file of `src/test/suite`, as `suiteUntitled.test.ts` does, with this suite in
+its table; `npm run test:ext` exits 0.
+**Notes:** two suites write a setting, then close the editors, and check nothing — `the setting leetcode.keepExamples` of `extension.test.ts`
+and the root suite of `acceptance.test.ts` (about line 146; it removes its folder after): of no kind to the reading, and not this item's.
+Whether they close first too, and `judged()` widens to "closes and writes", is a human's call — by uniformity with the four that close first.
+By the second review of P2-65 [read]: hooks that close, write and check already close first in `daily.test.ts` (about 391) and
+`fetchAndInsert.test.ts` (about 903), and are to be read in `pickProblem.test.ts` (1475), `newFile.test.ts` (733), `problemLink.test.ts`
+(30) and `defaultMessages.test.ts` (75) — each a row of the table; `cacheTtlMinutes`'s and `requestTimeoutSeconds`'s
+(`extension.test.ts`, 494, 548) write and check without closing, and open no editor.
+
+### [ ] P2-406 · `suiteTeardown.test.ts`: a close under a condition is read too loosely both ways — a `finally` as none, a `return` ahead as made `S`
+**Why:** Found by the second review of P2-65. Its `isConditional` marks all under a `try` — its `finally` included —, an `if`, a `while`, a
+`switch`: a close that surely runs reads as none, and a suite of the table is red "closes the editors nowhere". A `return` or a `throw` ahead
+of the close in its block, a `break` to a label, a logical assignment (`x ||= await close()`, in no list) leave it reading as made. Nothing in
+the suite writes any of these [read].
+**Done when:** a close in a `finally`, in the head of an `if`, a `while` or a `switch`, reads as made, the `finally` with a probe row; a `return`,
+a `throw`, a `break` ahead of the close and the three logical assignments read as none, each with a row; the header, the record of P2-65
+and CLAUDE.md say so.
+
 ### [ ] P2-403 · A design problem's class line is followed by an empty line: a file made runnable gets `pass` under the class, above its methods `S`
 **Why:** Found by P2-63. LeetCode's starter for a design problem puts an empty line between the class line and its first method — LRU Cache and
 Find Median from Data Stream as captured (`src/test/unit/responses/live-lru-cache.json`, `live-find-median-from-data-stream.json`). The rule of
@@ -12666,11 +12692,41 @@ same claim. That text is a bullet of `## 1.0.5` since `27cf6ed` renamed `[Unrele
 of that section since, only added entries (P2-305), and rule 3 of CLAUDE.md's Autonomy rules lets a session edit `[Unreleased]`
 alone, so the word was left. `No setting asks for the calls` is in no tracked file but this one [read 2026-12-02, `git grep`].
 
-### [ ] P2-65 · The teardown of the suite of `leetcode.showHeader` closes the editors only after it checks that the setting is back `S`
+### [x] P2-65 · The teardown of the suite of `leetcode.showHeader` closes the editors only after it checks that the setting is back `S`
 **Why:** Review of P1-5c. In `src/test/suite/extension.test.ts` that suite's `teardown` resets the setting, asserts the default, then runs
 `workbench.action.closeAllEditors`: a failed assertion skips the last step and leaves a dirty untitled editor to the next suite. The suite of
 `leetcode.makeRunnable` closes first; this one is P1-10b's.
 **Done when:** the editors are closed before the setting is reset and checked; `npm run test:ext` exits 0.
+**Done:** this commit — the teardown of `the setting leetcode.showHeader` (`src/test/suite/extension.test.ts`) closes the editors
+first, as the suite of `leetcode.makeRunnable` does, then puts the setting back and checks it. The order is held by a new unit
+spec, `src/test/unit/suiteTeardown.test.ts`, which reads the file as TypeScript: a teardown that both closes the editors and
+checks a setting (`assert.…`) is red where a statement ahead of the closing writes a setting (`update('<key>', …)`) or checks
+one; the table names the two suites and is red on any other such teardown of the file, on one of the two whose teardown stops
+closing, writing or checking — "nothing found" is no pass —, and on a second hook of one of them that writes or checks without
+closing; a close made under a condition, a loop or a `try`, or inside a function of the hook, reads as none — a write or a check
+there counts —; a text that does not parse is refused; twenty-three rows, four more and one spec hold the reading on text of its
+own. Beyond the letter of the Done when, which names one suite: the table holds `makeRunnable`'s to the same order — the Why's
+model. Executed [2026-12-03, macOS arm64, VS Code 1.149.0, a mocha 10.8.2 of the suite's own through `runMocha`, throwaways
+since removed; with after-each hooks — what the `tdd` `teardown` is — and with after-all ones, one reading]: a suite's teardown
+that throws its check before it closes the editors leaves one to the next suite — its test read the dirty untitled document,
+`y = 2\nx = 1\n` —, and after an after-each failure the tests of the suite's own after the failed one do not run; with the
+editors closed first the next suite finds none; the run is red by one failure either way; and mocha runs a suite's hooks of one
+kind in the order they are registered and stops at the first that fails: a hook that checks and closes nothing, before the
+closing one, kept that one from running. Mutants on the tree, each red and restored: the order as it was — the spec's run before the
+fix: the order spec red, naming line 408 (one probe row of the spec's own was red there too, and righted) —; the check dropped
+and the close dropped from the suite of `showHeader`, two specs each; the order of `makeRunnable` swapped, one; the three after
+the dash run again after the review's changes, with two more then: that second hook, one; the close made conditional, two. Not changed,
+filed as P2-405: the suite of `leetcode.workspaceFolder` in `newFile.test.ts` has the same order; the suite of
+`leetcode.keepExamples` writes its setting, then closes, and checks nothing — of no kind here (P2-405's Notes name it). Not
+seen by the reading: a hook whose function is handed over by name, written elsewhere; whether a statement awaits its call; a
+check that does not go through `assert`; a setting written with a key that is no string literal; a command run through an
+element access; a `return` or a `throw` ahead of the close in the same block, past which it reads as made (P2-406). Review:
+loop-reviewer, two passes, APPROVE each, no must-fix; three should-fix taken at the first (the second hook; a close under a
+condition, read as closed before; the two "not seen" lists made one), one at the second: a comment called `teardown` after-all
+— it is `afterEach` —, and the executions were run again with after-each hooks. Gate: check 3309 in 54; ext 336 passing, 4
+pending, then 1 passing, exit 0; the floor, `npm run test:ext:floor` on VS Code 1.74.0: 337 passing, 3 pending, then 1 passing,
+exit 0. 410 raw lines for an `S` — `L` by its lines, 326 the spec's and 84 the records': past an iteration's ~400 by ten.
+CHANGELOG's Development and CLAUDE.md's Testing name the spec; README not edited, no user-facing change (2026-12-03).
 
 ### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `question` answers with `content`, byte for byte: an ordinary one with lists and strings (`live-two-sum.json`, `live-minimum-window-substring.json`), design ones (`live-lru-cache.json`, `live-find-median-from-data-stream.json`), bits (`live-reverse-bits.json` 190, `live-number-of-1-bits.json` 191), and linked lists / trees (`live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`). Left: a spec runs `exampleInputs` and `sampleCalls` on them.
