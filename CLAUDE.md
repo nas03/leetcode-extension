@@ -211,9 +211,15 @@ src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints
                         set it runs `workspaceFolder.test.js` alone (P2-36)
 src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
                         then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
+src/test/stableReleases.ts  the request by which CI finds out which VS Code it will download before the download does
+                        (INFRA-12a; the step that makes it is INFRA-12b's, and no workflow calls that before INFRA-12c): `getJson`,
+                        over `https` — the update service's address as @vscode/test-electron's out/download.js spells it, a timeout
+                        of 15 s, a rejection that says what came back; a spec holds the address and the timeout to the library's module
 src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest
                         stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
-                        for it (pure)
+                        for it; `newestStable` (the release `stable` resolves to for an extension: the first of the update
+                        service's list that the range admits, as the library resolves it before it downloads; read through
+                        `admits`, semver's rule for ^x.y.z and ~x.y.z; INFRA-12a) (pure)
 src/test/vscodeDownload.ts  downloadVSCode: the launcher's download of VS Code under a deadline — ten minutes, as the
                         keybinding probe's — and the archive it staged removed when it did not finish, where the library stages one — a zip off
                         Windows; a `.tar.gz` it streams into `tar` and a zip on Windows it reads into memory stage none (INFRA-38) — (pure; INFRA-18b)

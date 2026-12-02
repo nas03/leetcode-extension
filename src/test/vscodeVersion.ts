@@ -1,6 +1,7 @@
 /**
  * What `src/test/runTest.ts` decides before it starts VS Code: the version to run the extension tests on,
- * and the profile to give it. Pure, and in a module of its own, so that a unit test can call it: the
+ * and the profile to give it; and the release `stable` resolves to, which CI asks for before the download
+ * does (BACKLOG INFRA-12a). Pure, and in a module of its own, so that a unit test can call it: the
  * launcher starts VS Code as soon as it is loaded.
  */
 import { createHash } from 'crypto';
@@ -70,4 +71,54 @@ export function profileDir(tmp: string, extensionPath: string, version?: string)
     const key = version === undefined ? extensionPath : `${extensionPath}\n${version}`;
     const id = createHash('sha1').update(key).digest('hex').slice(0, 8);
     return join(tmp, `vscode-test-${id}`);
+}
+
+/** A release as the update service lists one, and as @vscode/test-electron names the folder it unpacks one into: `x.y.z`, and nothing else. */
+const release = /^\d+\.\d+\.\d+$/;
+
+const isRelease = (entry: unknown): entry is string => typeof entry === 'string' && release.test(entry);
+
+/** `value` as a message shows it: as JSON, cut to its first 80 characters — an error page is longer and says no more. */
+const shown = (value: unknown): string => (JSON.stringify(value) ?? String(value)).slice(0, 80);
+
+/**
+ * Whether `range` — `^x.y.z` or `~x.y.z`, the two forms `floorOf` reads — admits the release `version`: one not below the
+ * floor, of the major the range names and, under `~`, of its minor too. Semver's rule for the two — save for a major of 0,
+ * where semver's caret keeps the minor and no VS Code range ever had it —, which is what @vscode/test-electron asks semver of
+ * each stable release before it downloads `stable` (its out/download.js, `fetchTargetInferredVersion`).
+ *
+ * @throws when `range` names no version (`floorOf`).
+ */
+export function admits(range: unknown, version: string): boolean {
+    const [floorMajor, floorMinor, floorPatch] = floorOf(range).split('.').map(Number);
+    const [major, minor, patch] = version.split('.').map(Number);
+    const below =
+        major < floorMajor || (major === floorMajor && (minor < floorMinor || (minor === floorMinor && patch < floorPatch)));
+    const ofTheMinor = typeof range === 'string' && range.startsWith('~') ? minor === floorMinor : true;
+    return major === floorMajor && ofTheMinor && !below;
+}
+
+/**
+ * The VS Code `stable` resolves to for an extension whose `engines.vscode` is `range`: the first release of `listed` — the
+ * update service's stable releases, whose first the library takes for the newest — that the range admits, and the newest
+ * listed when it admits none, as
+ * @vscode/test-electron falls back to it with a warning. CI asks for the list before the download does, to key its cache on the
+ * build (BACKLOG INFRA-12a; the step that asks is INFRA-12b's), so this is the library's rule as its module spells it. Asked of a list
+ * that is not one, it refuses: a build named that is not the one the run downloads.
+ *
+ * @throws when `listed` is not a list of releases, and when `range` names no version (`floorOf`).
+ */
+export function newestStable(listed: unknown, range: unknown): string {
+    if (!Array.isArray(listed) || listed.length === 0) {
+        throw new Error(`the update service answered ${shown(listed)}, not a list of the stable releases`);
+    }
+    const other = listed.findIndex((entry) => !isRelease(entry));
+    if (other !== -1) {
+        throw new Error(
+            `the update service's list of the stable releases holds ${shown(listed[other])} at ${other}: every entry is a release, x.y.z`,
+        );
+    }
+    const releases: string[] = listed.filter(isRelease);
+    const admitted = releases.find((version) => admits(range, version));
+    return admitted === undefined ? releases[0] : admitted;
 }

@@ -625,6 +625,7 @@ leetcode-extension/
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
 │   ├── test/runTest.ts         # Downloads VS Code and runs the extension tests in it
+│   ├── test/stableReleases.ts  # The request by which CI finds out which VS Code a run will download: which releases are stable
 │   ├── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
 │   └── test/vscodeDownload.ts  # The download of VS Code behind npm run test:ext, under a deadline
 ├── out/                    # Compiled JavaScript

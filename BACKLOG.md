@@ -7481,6 +7481,8 @@ Size: 59 raw lines — BACKLOG.md 57 (56 added, 1 removed), CLAUDE.md 2 (1 added
 deadline messages to what it stages. `.github/dependabot.yml` ignores none of the library, so its minor and patch updates come in the weekly group
 of the devDependencies, and one that recompiles `unzipVSCode` fails `npm run check` until the reading is made again. The file's own rule: "a
 dependency that `npm run check` refuses to move must be ignored here: a pull request that bumps one is red until a human closes it."
+INFRA-12a reads the same file twice more — the address of the update service and the library's timeout, in `src/test/unit/stableReleases.test.ts` —,
+so a bump that only moves or reformats those turns the gate red as well.
 **Done when:** a human has said which it is: the library stays in the groups, the rule gets its exception written in `dependabot.yml`'s comment,
 and the reading's red stands as the signal to read the library again (INFRA-38a's Decision (1)); or the library is ignored, as `mocha`'s majors
 are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are the infra lane's: route this item there.
@@ -8449,20 +8451,76 @@ dependencies as such (the review proposed `allow: - dependency-type: development
 `dependency-name` and `source`), and what `ignore` does to the transitive runtime tree and to security updates — and the config
 follows, with its specs.
 
-### [ ] INFRA-12 · CI's VS Code cache: a snapshot per run `M`
-**Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
+### [x] INFRA-12a · CI's VS Code cache: which VS Code a run will download, asked and read as the library does `M`
+**Why:** INFRA-12 — the optional part of P2-7 — was `M` and is about 600 changed lines with its specs and records, so it is cut in place into
+four slices, in the order its parts build on one another. The cache key of `.github/workflows/ci.yml` has to name the VS Code build before
+the build is there, and @vscode/test-electron resolves `stable` only inside its download: so the update service is asked first, as the
+library asks it, and its list is read as the library reads it.
+**Done when:** `getJson` (`src/test/stableReleases.ts`) asks the update service where @vscode/test-electron asks — its address as its
+out/download.js spells it, `released=true`, 15 s — and rejects with what came: no answer in time, a status other than 200, a body that is not
+JSON. `newestStable(listed, range)` (`src/test/vscodeVersion.ts`, pure) is what `npm run test:ext` resolves to: the first release of the list
+— newest first — that `engines.vscode` admits (`admits`: semver's rule for `^x.y.z` and `~x.y.z`), and the newest listed when it admits none,
+as the library falls back; a list that is not one of releases is refused. A request of this repository's own, not a deep import of the
+library's private module. Unit specs hold each rule, offline, the address and the timeout against the library's module; README's tree and
+CLAUDE.md's Layout list the new file. Not here: the step that asks (INFRA-12b), the workflow and its spec (INFRA-12c).
+**Notes:** How the library resolves is read from its `out/download.js` (`fetchTargetInferredVersion`: `semver.satisfies` over the stable
+releases, then the insiders, then a warning and the newest stable); no spec holds this rule to that, for semver is no dependency of this
+repository's. The service's answer was not captured: that it is an array of versions, newest first, is the library's reading of it.
+**Done:** this commit — `getJson` (`src/test/stableReleases.ts`) and `newestStable` over `admits` (`src/test/vscodeVersion.ts`), with their
+specs: 22 more in `vscodeVersion.test.ts`, 10 in the new `stableReleases.test.ts`, the address and the timeout held to the library's module;
+README's tree and CLAUDE.md's Layout list the file; a bullet under `### Development`. 439 raw lines over 8 files — over the ~300 of an
+`M`, said here. Built whole with INFRA-12b's part (489 lines before any record), and cut after its gate: the step and its four specs are on
+`wip/INFRA-12` (`2bc5872`), as INFRA-12b's Notes say. Twelve mutants, each red by its rows: the fallback, the tilde read from the caret, the
+major and the floor dropped from `admits`, an empty list and its entries not read, a release of any shape, a status under 400 let through,
+a request not ended after its time, `released=false`, another timeout, a body that is not JSON resolving; and, after the review gave the
+request a clock of its own — `request.setTimeout` is the socket's silence, and a lookup that never ends has no socket —, three more: the
+clock not ending the request, it outliving the answer, and a silent answer not ended. 439 is over the ~400 of a limit too — 381 before
+the review, 58 added by its four should-fixes and by the lint one of them met, all taken; its three follow-ups are in INFRA-12b's Notes,
+in INFRA-116 and in two doc comments (2026-12-02).
+
+### [ ] INFRA-12b · CI's VS Code cache: the step that asks — `node out/test/ciVersions.js` `M`
+**Why:** The second slice of INFRA-12: a workflow calls a command, and INFRA-12a's pieces are modules.
+**Done when:** `node out/test/ciVersions.js` — plain Node, after `npm run compile` — prints `stable=<version>` and `floor=<version>` and appends
+both to the file `$GITHUB_OUTPUT` names, one `name=value` a line, both found before either is written (`ciVersionLines`); an answer it cannot
+read ends the process with 1 and writes no line. Unit specs load the step with `https` mocked and read what it printed, wrote and ended with;
+README's tree and CLAUDE.md's Layout list the file. Not here: the workflow (INFRA-12c).
+**Notes:** Built with INFRA-12a, before the two were cut apart, and parked whole on `wip/INFRA-12` (`2bc5872`): `src/test/ciVersions.ts`,
+`ciVersionLines` in `src/test/vscodeVersion.ts` with its spec, and the step's four specs at the end of `src/test/unit/stableReleases.test.ts`
+— `git restore --source=wip/INFRA-12 --worktree -- <those files>`, then INFRA-12a's part of each put back as it is on this branch, for the
+lane will have moved (P2-49a's lesson). Not run by the loop: `node` is not on its allowlist, and the step asks the service. A decision the
+slice makes, from INFRA-12a's review: where the service cannot be reached the library falls back to the newest build in the cache folder
+(`fallbackToLocalEntries`), and the step as built ends the process with 1 — an outage would fail a CI that runs on its cache today. Say
+whether a failed request is no line and no restore, or a failure.
+
+### [!] INFRA-12d · CI's VS Code cache: the jobs' durations before and after the key by build — needs human `S`
+**Why:** The last slice of INFRA-12. Whether the key by build saves time is read from GitHub's runs, and only a human can push and read one.
+It stands above INFRA-12c, not under it: INFRA-13's heading follows INFRA-12's block, and `autonomy` turned that line — a block under it
+would cut a hunk of the integration's; `[!]` keeps the lane's choice by file order on INFRA-12b and INFRA-12c.
+**Done when:** the duration of each of the three jobs is recorded here from the Actions tab: before INFRA-12c — of a run that restored the run
+before it, and of the first run after a release — and after it — of a run that hit its key, and of the first run of a new build.
+**Notes:** A hit on the key leaves the download out of a job: about 370 MB for the newest build on Ubuntu, 118 MB for 1.74.0. What that is in
+the job's minutes is what this records; until then the gain is an inference from the workflow's log lines.
+**Blocked:** only a human can read a run, and INFRA-12c has been pushed by none — unblocked when its first runs are on the Actions tab.
+**Attempts:** 0 — nothing is the loop's to build.
+
+### [ ] INFRA-12c · CI's VS Code cache: a key that names the build, and a save in a step of its own `M`
+**Why:** The third slice of INFRA-12, after INFRA-12b's step, whose answer its keys name.
+The cache step of `.github/workflows/ci.yml` has a key that ends in
 `${{ github.run_id }}`, so its primary key never hits and every job that reaches its end uploads the whole build again (the second matrix
 job's save is skipped with a warning); and a run restores the build of the run before it, which `npm run test:ext` downloads again whenever
 a newer VS Code was released. Since INFRA-9a the folder holds a second build, the floor's: an entry is the larger for it, and a key by
 build has to name that version too. And a red floor step — the first run on Linux may be one (INFRA-9b) — keeps every entry from
 being saved, the newest build's with it: a save in a step of its own, before the floor step, would keep that one (review of INFRA-9a).
-**Done when:** the key names the VS Code build, so that one is saved once and restored by every later run until the next release:
-`actions/cache/restore` before the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach —
-P2-7 made cancelled runs routine — keyed on the version the run resolves (`stable` was 1.148.0 on 2026-11-28), which a step has to find out
-before the restore; `src/test/unit/ciWorkflow.test.ts` follows; the job's duration before and after is recorded here (a human reads the runs
-on GitHub). Whether a job whose tests failed should still save the download is for that change to decide.
+**Done when:** the key of each job names the VS Code build that INFRA-12b's step finds out — `stable` for the matrix jobs and the Windows one,
+`floor` for the floor job —, so that one is saved once and restored by every later run until the next release: `actions/cache/restore` before
+the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach (P2-7 made cancelled runs routine).
+A build is saved whatever the tests said, and only where @vscode/test-electron marked it complete (`is-complete`): saved under the version's
+key, a download that failed would be restored in the build's place, and never replaced, until the next release. So the question the item
+left open — whether a job whose tests failed still saves — is decided here, by the slice that builds it. `src/test/unit/ciWorkflow.test.ts`
+follows; CLAUDE.md's CI row, README's section "Automated Tests and CI" and the CHANGELOG say it. The durations are INFRA-12d's.
 **Notes:** Written from memory of the actions' documentation, offline (rule 9); nothing of it has run. `@vscode/test-electron` resolves
-`stable` inside `runTests`, so a version known before the tests needs either its download code called ahead of time or a request of its own;
+`stable` inside its download. INFRA-12a's request and INFRA-12b's step are the request of its own that finds it out first; the other way
+it named — the library's download code called ahead of time — was not taken: the tests and the probe resolve `stable` again on their own;
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
 
