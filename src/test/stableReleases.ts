@@ -1,6 +1,7 @@
 /**
  * The request by which CI finds out which VS Code it will download, before the download resolves it (BACKLOG INFRA-12a;
- * the step that makes it is INFRA-12b's). No `vscode`, and nothing runs as the module is loaded: the unit spec mocks `https`.
+ * the step that makes it is `src/test/ciVersions.ts`, INFRA-12b). No `vscode`, and nothing runs as the module is loaded: the
+ * unit spec mocks `https`.
  */
 import { ClientRequest, IncomingMessage } from 'http';
 import { get } from 'https';

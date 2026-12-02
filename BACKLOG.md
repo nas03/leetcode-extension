@@ -8478,19 +8478,46 @@ clock not ending the request, it outliving the answer, and a silent answer not e
 the review, 58 added by its four should-fixes and by the lint one of them met, all taken; its three follow-ups are in INFRA-12b's Notes,
 in INFRA-116 and in two doc comments (2026-12-02).
 
-### [ ] INFRA-12b · CI's VS Code cache: the step that asks — `node out/test/ciVersions.js` `M`
+### [x] INFRA-12b · CI's VS Code cache: the step that asks — `node out/test/ciVersions.js` `M`
 **Why:** The second slice of INFRA-12: a workflow calls a command, and INFRA-12a's pieces are modules.
 **Done when:** `node out/test/ciVersions.js` — plain Node, after `npm run compile` — prints `stable=<version>` and `floor=<version>` and appends
 both to the file `$GITHUB_OUTPUT` names, one `name=value` a line, both found before either is written (`ciVersionLines`); an answer it cannot
 read ends the process with 1 and writes no line. Unit specs load the step with `https` mocked and read what it printed, wrote and ended with;
 README's tree and CLAUDE.md's Layout list the file. Not here: the workflow (INFRA-12c).
-**Notes:** Built with INFRA-12a, before the two were cut apart, and parked whole on `wip/INFRA-12` (`2bc5872`): `src/test/ciVersions.ts`,
-`ciVersionLines` in `src/test/vscodeVersion.ts` with its spec, and the step's four specs at the end of `src/test/unit/stableReleases.test.ts`
-— `git restore --source=wip/INFRA-12 --worktree -- <those files>`, then INFRA-12a's part of each put back as it is on this branch, for the
-lane will have moved (P2-49a's lesson). Not run by the loop: `node` is not on its allowlist, and the step asks the service. A decision the
-slice makes, from INFRA-12a's review: where the service cannot be reached the library falls back to the newest build in the cache folder
-(`fallbackToLocalEntries`), and the step as built ends the process with 1 — an outage would fail a CI that runs on its cache today. Say
-whether a failed request is no line and no restore, or a failure.
+**Done:** this commit — `src/test/ciVersions.ts`, the step: as it is loaded it asks the update service once (`getJson`, INFRA-12a's address
+and time), reads `engines.vscode` from the repository's `package.json`, and prints and appends the two lines of `ciVersionLines`
+(`src/test/vscodeVersion.ts`, pure: `stable=<version>`, then `floor=<version>`, neither made before both were found). An answer it cannot
+read ends the process with 1, and no line is printed or written. A file it cannot write to ends it with 1 too, the lines printed and the
+cause named — the review's should-fix: one lead said "were not found" of a failure to write. Specs: seven of the step at the end of
+`src/test/unit/stableReleases.test.ts` (one with two rows) and two of `ciVersionLines` in `vscodeVersion.test.ts`; README's tree, CLAUDE.md's
+Layout and INFRA-12a's bullet in the CHANGELOG. Its parts came from `wip/INFRA-12` (`2bc5872`) as its Notes said; nothing on that branch is
+not on this one now.
+**Decision (a human's to ratify):** where the update service's answer cannot be read, the step is a failure — exit 1, no line — not "no
+line and no restore". (a) With nothing restored the library's own fallback finds no build and throws what it got [read: its out/download.js,
+`fetchTargetStableVersion` → `fallbackToLocalEntries` → `throw fromError`]: in an outage that other is red as well, at the step of the
+tests, with the library's message. (b) The one run it lets pass and this does not: a transient failure of the step's one request where the
+tests' own request answers — the build is then downloaded anew; neither asks twice for the list [read: `onceWithoutRejections`, and `download`
+resolving the version once, before its retries]. (c) What CI does today in an outage — green on a stale cached build, by that fallback, the
+cache restoring the run before's entry — is a run on a build nobody asked for, which `floorOf`'s comment refuses for the floor. If
+availability in an outage is wanted after all, INFRA-12c's workflow can set `continue-on-error: true` on the step and restore by the prefix
+of its key: the exit code keeps the fact (`steps.<id>.outcome`). Left as it was, from the review: the range is read from the manifest only
+after the request — one request, under a second, in a case `manifest.test.ts` turns red in the same run. The floor job is the one that
+loses by the decision: INFRA-124.
+**Evidence:** fourteen mutants, each red by its rows and reverted — `git diff HEAD --stat` back at its reference after every batch —: the exit
+code 0; a range written into the step; an overwrite in place of the append; no report on a failure; a floor written into the rule; an
+unguarded append; another timeout; the lines in the other order; a line printed on a failure; another address (the insider list); printing
+only under the guard; a rule that swallows a refusal; the inner exit taken out; the inner report given the outer one's lead. A manifest of
+the spec's own (`~1.80.2`, through `vi.doMock('fs')`) is what makes the two written-in mutants show.
+**Not run:** the compiled `out/test/ciVersions.js` in plain Node — `node` is not on the loop's allowlist, and the step asks the network; the
+unit specs, which load the TypeScript through vitest, are its only execution evidence. So not seen: that the process ends by itself on the
+success path (the clock is cleared once the answer is in, and an idle keep-alive socket is Node's to unref — read, not run), and that
+`process.exit(1)` right after `console.error` keeps the line on every platform's pipes. Nor the floor, the probe and CI.
+**Gate:** `npm run check` 2610 tests in 47 files (the baseline: 2601); `npm run test:ext` on VS Code 1.148.0 — `305 passing (24s)`, `3
+pending`, exit 0, and `1 passing` in the run with a folder; before the review's fix `306 passing, 2 pending`; the baseline `308 passing`: the
+pending count moves with the window's focus. `npx vsce ls`: the six files.
+Size: 299 added + 27 removed over nine files — BACKLOG.md 57 + 8, `src/test/unit/stableReleases.test.ts` 139 + 6, `src/test/ciVersions.ts`
+50, `vscodeVersion.test.ts` 21 + 1, `src/test/vscodeVersion.ts` 13 + 3, CLAUDE.md 9 + 3, CHANGELOG.md 6 + 4, README.md 2 + 1,
+`src/test/stableReleases.ts` 2 + 1 — an `M`'s (2026-12-02).
 
 ### [!] INFRA-12d · CI's VS Code cache: the jobs' durations before and after the key by build — needs human `S`
 **Why:** The last slice of INFRA-12. Whether the key by build saves time is read from GitHub's runs, and only a human can push and read one.
@@ -8502,6 +8529,21 @@ before it, and of the first run after a release — and after it — of a run th
 the job's minutes is what this records; until then the gain is an inference from the workflow's log lines.
 **Blocked:** only a human can read a run, and INFRA-12c has been pushed by none — unblocked when its first runs are on the Actions tab.
 **Attempts:** 0 — nothing is the loop's to build.
+
+### [!] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes — needs human `S`
+**Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
+answer cannot be read. The floor job needs none of that: its build is `engines.vscode`'s floor, and @vscode/test-electron asks the service
+nothing for a named version whose folder is in its cache [read: its out/download.js, `download` — `isValidVersion` only where
+`vscode-<platform>-<version>` is not there]. So today the floor job passes an outage of the service on its restored build, and with the step
+before its restore — INFRA-12c's plan: "the key of each job names the VS Code build that INFRA-12b's step finds out … `floor` for the floor
+job" — it fails first.
+**Done when:** a human chooses one, and it is written here: (1) the floor job fails with the others — INFRA-12c runs the step there as in
+every job, and this item closes with the reason; (2) a step asked for the floor alone asks nothing — `node out/test/ciVersions.js floor`
+prints and appends `floor=<version>` and never ends with 1 for the service's sake —, with its specs, before INFRA-12c wires the floor job;
+(3) that job's step gets `continue-on-error: true` — it then writes no `floor` line in an outage, so the floor's key cannot come from it:
+INFRA-12c's to build. The recommendation of INFRA-12b's session: (1) for INFRA-12c as planned, unless a human wants CI green in an outage.
+**Blocked:** a decision is a human's — unblocked when one of the three is chosen here.
+**Attempts:** 0 — nothing is built; the step's contract is INFRA-12b's as committed.
 
 ### [ ] INFRA-12c · CI's VS Code cache: a key that names the build, and a save in a step of its own `M`
 **Why:** The third slice of INFRA-12, after INFRA-12b's step, whose answer its keys name.
@@ -8523,6 +8565,13 @@ follows; CLAUDE.md's CI row, README's section "Automated Tests and CI" and the C
 it named — the library's download code called ahead of time — was not taken: the tests and the probe resolve `stable` again on their own;
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
+**Notes (INFRA-12b, 2026-12-02):** the step exists: `node out/test/ciVersions.js` outputs `stable` and `floor`, and fails — exit 1, no
+line — where the update service's answer cannot be read (INFRA-12b's decision, to ratify). After a failed step no step of the job runs,
+so a restore keyed on `steps.<id>.outputs.stable` is never reached with an empty version — unless the step is given
+`continue-on-error: true`: then nothing is restored unless the restore goes by the prefix of its key, which hands the library's fallback a
+build to run on, as today's cache does. Whether a job is to go on after a failed step is this slice's to decide with a human
+(INFRA-12b's record, its Decision); the floor job's case is INFRA-124. For a human, before the step runs anywhere: `npm run compile && node
+out/test/ciVersions.js`, with `GITHUB_OUTPUT` naming a file and without it — the compiled step has not run in plain Node.
 
 ### [ ] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities

@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { admits, floorOf, floorSwitch, newestStable, profileDir, vscodeVersion } from '../vscodeVersion';
+import { admits, ciVersionLines, floorOf, floorSwitch, newestStable, profileDir, vscodeVersion } from '../vscodeVersion';
 
 /**
  * `npm run test:ext:floor` (P2-5). `npm run test:ext` always runs the newest stable VS Code, so the oldest
@@ -157,5 +157,25 @@ describe('admits: whether a range of engines.vscode admits a release', () => {
   it('refuses a range that names no version, as the floor does', () => {
     expect(() => admits('>=1.74.0', '1.148.0')).toThrow('engines.vscode of package.json is');
     expect(() => admits(undefined, '1.148.0')).toThrow('engines.vscode of package.json is');
+  });
+});
+
+/**
+ * The two lines CI's step outputs before it restores the VS Code build (src/test/ciVersions.ts; BACKLOG INFRA-12a): both found before either
+ * is written, so that an answer half read leaves no line. What the step does with them is its own spec's (stableReleases.test.ts).
+ */
+describe('the lines CI outputs before it restores the VS Code build (ciVersionLines)', () => {
+  it('are stable and floor, each a name=value line, in that order', () => {
+    expect(ciVersionLines(['1.148.0', '1.74.0'], '^1.74.0')).toEqual(['stable=1.148.0', 'floor=1.74.0']);
+    // The floor follows the range.
+    expect(ciVersionLines(['1.148.0', '1.80.2'], '^1.80.2')).toEqual(['stable=1.148.0', 'floor=1.80.2']);
+    // And the stable release follows it too: under ~ the newest of the range's minor, not the newest listed.
+    expect(ciVersionLines(['1.148.0', '1.80.2'], '~1.80.2')).toEqual(['stable=1.80.2', 'floor=1.80.2']);
+  });
+
+  it('are refused, as the rules refuse, when the list or the range names no version: a half-read answer is no line', () => {
+    expect(() => ciVersionLines(['1.148.0', 147], '^1.74.0')).toThrow(' at 1: ');
+    expect(() => ciVersionLines([], '^1.74.0')).toThrow('not a list of the stable releases');
+    expect(() => ciVersionLines(['1.148.0'], '>=1.74.0')).toThrow('engines.vscode of package.json is');
   });
 });

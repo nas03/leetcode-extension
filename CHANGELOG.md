@@ -39,11 +39,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
-- CI can find out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
+- CI finds out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
   `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
-  the answer as the library does — the first stable release the extension's `engines.vscode` admits. No step of the workflow
-  asks yet: the step is the next change, and the cache keyed on its answer the one after, so that a build is downloaded
-  once per release (BACKLOG INFRA-12a). No change to the extension's behaviour.
+  the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step
+  `node out/test/ciVersions.js` outputs that release (`stable=<version>`) and the oldest version the extension supports
+  (`floor=<version>`); where it cannot read the service's answer it fails and outputs nothing. No workflow calls the step
+  yet: the next change keys the VS Code cache on the two, so that a build is downloaded once per release (BACKLOG INFRA-12a,
+  INFRA-12b). No change to the extension's behaviour.
 - The README's "Daily Challenge" section said the daily problem came as "a Python docstring with Python3's starter code
   by default" — as if a `.java` file got Python at the default, the reading the diagram of "How It Works" gave until 1.0.5. The
   sentence says what the default does, as the diagram does: by default a docstring or comments in the language of the file, with

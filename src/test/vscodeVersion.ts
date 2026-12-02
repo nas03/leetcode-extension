@@ -1,7 +1,7 @@
 /**
  * What `src/test/runTest.ts` decides before it starts VS Code: the version to run the extension tests on,
- * and the profile to give it; and the release `stable` resolves to, which CI asks for before the download
- * does (BACKLOG INFRA-12a). Pure, and in a module of its own, so that a unit test can call it: the
+ * and the profile to give it; and the two versions CI's step outputs before it restores the VS Code build
+ * (`src/test/ciVersions.ts`; BACKLOG INFRA-12a). Pure, and in a module of its own, so that a unit test can call it: the
  * launcher starts VS Code as soon as it is loaded.
  */
 import { createHash } from 'crypto';
@@ -103,7 +103,7 @@ export function admits(range: unknown, version: string): boolean {
  * update service's stable releases, whose first the library takes for the newest — that the range admits, and the newest
  * listed when it admits none, as
  * @vscode/test-electron falls back to it with a warning. CI asks for the list before the download does, to key its cache on the
- * build (BACKLOG INFRA-12a; the step that asks is INFRA-12b's), so this is the library's rule as its module spells it. Asked of a list
+ * build (BACKLOG INFRA-12a; the step that asks is `src/test/ciVersions.ts`), so this is the library's rule as its module spells it. Asked of a list
  * that is not one, it refuses: a build named that is not the one the run downloads.
  *
  * @throws when `listed` is not a list of releases, and when `range` names no version (`floorOf`).
@@ -121,4 +121,14 @@ export function newestStable(listed: unknown, range: unknown): string {
     const releases: string[] = listed.filter(isRelease);
     const admitted = releases.find((version) => admits(range, version));
     return admitted === undefined ? releases[0] : admitted;
+}
+
+/**
+ * What CI's step outputs before it restores the VS Code build (`src/test/ciVersions.ts`; BACKLOG INFRA-12a): `stable=<version>`
+ * and `floor=<version>`, in that order — the two builds a run downloads —, both found before the step prints or writes either.
+ *
+ * @throws as `newestStable` and `floorOf`.
+ */
+export function ciVersionLines(listed: unknown, range: unknown): string[] {
+    return [`stable=${newestStable(listed, range)}`, `floor=${floorOf(range)}`];
 }

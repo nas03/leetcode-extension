@@ -1,15 +1,17 @@
 import { EventEmitter } from 'events';
-import { readFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { IncomingMessage } from 'http';
-import { resolve } from 'path';
+import { tmpdir } from 'os';
+import { dirname, join, resolve } from 'path';
 import { Readable } from 'stream';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getJson, requestTimeoutMs, stableReleasesUrl } from '../stableReleases';
+import { floorOf } from '../vscodeVersion';
 
 /**
- * The request by which CI finds out which VS Code it will download, before the download resolves it (src/test/stableReleases.ts; BACKLOG
- * INFRA-12a). The update service is not asked: `https.get` stands in for it, and each spec hands `getJson` an answer or a failure of its
- * own. What an answer is read as is `newestStable`'s (vscodeVersion.test.ts).
+ * The request by which CI finds out which VS Code it will download, before the download resolves it (src/test/stableReleases.ts), and the
+ * step that makes it (src/test/ciVersions.ts; BACKLOG INFRA-12a, INFRA-12b). The update service is not asked: `https.get` stands in for it,
+ * and each spec hands `getJson` an answer or a failure of its own. What an answer is read as is `newestStable`'s (vscodeVersion.test.ts).
  */
 
 const https = vi.hoisted(() => ({ get: vi.fn() }));
@@ -19,6 +21,9 @@ vi.mock('https', () => https);
 const root = resolve(__dirname, '..', '..', '..');
 // @vscode/test-electron's module of the download: where alone the address it asks the update service at, and its timeout of a request, are written.
 const librarySource = () => readFileSync(resolve(root, 'node_modules', '@vscode', 'test-electron', 'out', 'download.js'), 'utf8');
+// The floor of package.json as it is: what the step outputs for `floor`, read by the rule the step reads it with.
+const { engines } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { engines: { vscode: string } };
+const floor = floorOf(engines.vscode);
 
 /** A request as `getJson` reads it: the time it is told to wait and what to do then, and whether it was destroyed. */
 interface FakeRequest extends EventEmitter {
@@ -139,5 +144,133 @@ describe('getJson: the answer of the update service, read as JSON', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('src/test/ciVersions.ts: the step CI runs before it restores the VS Code build', () => {
+  // It asks the update service as soon as it is loaded, so each spec loads it afresh — with the answer and the output file of its own,
+  // and with what it would end the process with caught —, and reads what it printed, wrote and ended with.
+  let output: string;
+  let previous: string | undefined;
+  let exits: unknown[][];
+  let printed: unknown[][];
+  let reported: unknown[][];
+
+  beforeEach(() => {
+    output = join(mkdtempSync(join(tmpdir(), 'ci-versions-')), 'github-output');
+    // The file a step on GitHub Actions writes its outputs to, as the step reads the variable; here it is this spec's file.
+    previous = process.env.GITHUB_OUTPUT;
+    process.env.GITHUB_OUTPUT = output;
+    exits = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never).mock.calls;
+    printed = vi.spyOn(console, 'log').mockImplementation(() => undefined).mock.calls;
+    reported = vi.spyOn(console, 'error').mockImplementation(() => undefined).mock.calls;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (previous === undefined) {
+      delete process.env.GITHUB_OUTPUT;
+    } else {
+      process.env.GITHUB_OUTPUT = previous;
+    }
+    rmSync(dirname(output), { recursive: true, force: true });
+  });
+
+  /** Loads the step, which asks the service as it loads; the request it made is then the last of `requests`. */
+  const load = async (): Promise<void> => {
+    vi.resetModules();
+    await import('../ciVersions');
+  };
+
+  /** A macrotask: past the microtasks of the answer, the reading, the printing and the writing. */
+  const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+  const run = async (): Promise<void> => {
+    await load();
+    await settled();
+  };
+
+  it('prints the two versions and appends them, one name=value a line, to the file GITHUB_OUTPUT names', async () => {
+    // What the file held is kept: the lines are appended.
+    writeFileSync(output, 'earlier=kept\n');
+    reply = [200, '["1.148.0",', '"1.147.2"]'];
+    await run();
+    expect(printed).toEqual([['[ci] stable=1.148.0'], [`[ci] floor=${floor}`]]);
+    expect(readFileSync(output, 'utf8')).toBe(`earlier=kept\nstable=1.148.0\nfloor=${floor}\n`);
+    expect(exits).toEqual([]);
+    // Asked once, where and for as long as `getJson` asks — the library's address and time (the specs above).
+    expect(https.get).toHaveBeenCalledTimes(1);
+    expect(https.get.mock.calls[0][0]).toBe(stableReleasesUrl);
+    expect(requests[0].setTimeout.mock.calls[0][0]).toBe(requestTimeoutMs);
+  });
+
+  it('prints them and writes no file where GITHUB_OUTPUT names none: the step run by hand', async () => {
+    delete process.env.GITHUB_OUTPUT;
+    reply = [200, '["1.148.0"]'];
+    await run();
+    expect(printed).toEqual([['[ci] stable=1.148.0'], [`[ci] floor=${floor}`]]);
+    expect(existsSync(output)).toBe(false);
+    expect(exits).toEqual([]);
+  });
+
+  it('reads the range from package.json as it loads: the floor and the stable release follow it', async () => {
+    // A manifest of this spec's own in place of the repository's — its floor is not the repository's, so one written into the step
+    // would show —; under ~ the stable release is the newest of the range's minor, not the newest listed.
+    vi.doMock('fs', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('fs')>();
+      const read = actual.readFileSync;
+      return {
+        ...actual,
+        readFileSync: ((file: Parameters<typeof read>[0], encoding: Parameters<typeof read>[1]) =>
+          String(file).endsWith('package.json') ? '{"engines":{"vscode":"~1.80.2"}}' : read(file, encoding)) as typeof read,
+      };
+    });
+    try {
+      reply = [200, '["1.148.0", "1.80.2",', ' "1.147.2"]'];
+      await run();
+      expect(printed).toEqual([['[ci] stable=1.80.2'], ['[ci] floor=1.80.2']]);
+      expect(readFileSync(output, 'utf8')).toBe('stable=1.80.2\nfloor=1.80.2\n');
+      expect(exits).toEqual([]);
+    } finally {
+      vi.doUnmock('fs');
+    }
+  });
+
+  it.each([
+    [503, '["1.148.0"]', 'answered HTTP 503'],
+    [200, '{"versions":[]}', 'not a list of the stable releases'],
+  ])('ends the process with 1, reporting an answer of %s it cannot read, and writes no line', async (status, body, piece) => {
+    reply = [status, body];
+    await run();
+    expect(exits).toEqual([[1]]);
+    expect(reported).toHaveLength(1);
+    expect(reported[0][0]).toBe('[ci] the VS Code versions of this run were not found:');
+    expect(String(reported[0][1])).toContain(piece);
+    expect(printed).toEqual([]);
+    expect(existsSync(output)).toBe(false);
+  });
+
+  it('ends the process with 1, reporting what the connection failed with, and writes no line', async () => {
+    await load();
+    // No answer comes: the request fails, as one does where the service cannot be reached.
+    requests[0].emit('error', new Error('getaddrinfo ENOTFOUND update.code.visualstudio.com'));
+    await settled();
+    expect(exits).toEqual([[1]]);
+    expect(reported).toHaveLength(1);
+    expect(String(reported[0][1])).toContain('ENOTFOUND update.code.visualstudio.com');
+    expect(printed).toEqual([]);
+    expect(existsSync(output)).toBe(false);
+  });
+
+  it('ends the process with 1, reporting a file it cannot write to, with the two versions printed', async () => {
+    // A directory where the file should be: nothing is appended to one.
+    process.env.GITHUB_OUTPUT = dirname(output);
+    reply = [200, '["1.148.0"]'];
+    await run();
+    expect(printed).toEqual([['[ci] stable=1.148.0'], [`[ci] floor=${floor}`]]);
+    expect(exits).toEqual([[1]]);
+    expect(reported).toHaveLength(1);
+    expect(reported[0][0]).toBe(`[ci] the VS Code versions were found, but not written to ${JSON.stringify(dirname(output))}:`);
+    expect(String(reported[0][1])).toMatch(/EISDIR|EPERM|EACCES/);
   });
 });

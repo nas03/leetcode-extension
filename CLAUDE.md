@@ -211,15 +211,21 @@ src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints
                         set it runs `workspaceFolder.test.js` alone (P2-36)
 src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
                         then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
-src/test/stableReleases.ts  the request by which CI finds out which VS Code it will download before the download does
-                        (INFRA-12a; the step that makes it is INFRA-12b's, and no workflow calls that before INFRA-12c): `getJson`,
+src/test/ciVersions.ts   CI's step before it restores the VS Code build (INFRA-12a, INFRA-12b; no workflow calls it before INFRA-12c):
+                        `node out/test/ciVersions.js`, plain Node, after `npm run compile` — prints `stable=<version>` and
+                        `floor=<version>` and appends both to the file `GITHUB_OUTPUT` names; an answer it cannot read ends the
+                        process with 1 and leaves no line — a run that cannot name its build does not start its tests: INFRA-12b's
+                        decision, a human's to ratify —, and so does a file it cannot write, the lines printed and the cause named;
+                        it asks the update service as soon as it is loaded, and a unit spec loads it with `https` mocked
+src/test/stableReleases.ts  the request that step makes (INFRA-12a): `getJson`,
                         over `https` — the update service's address as @vscode/test-electron's out/download.js spells it, a timeout
                         of 15 s, a rejection that says what came back; a spec holds the address and the timeout to the library's module
 src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest
                         stable release, or with --floor the oldest one engines.vscode admits) and the profile dir
                         for it; `newestStable` (the release `stable` resolves to for an extension: the first of the update
                         service's list that the range admits, as the library resolves it before it downloads; read through
-                        `admits`, semver's rule for ^x.y.z and ~x.y.z; INFRA-12a) (pure)
+                        `admits`, semver's rule for ^x.y.z and ~x.y.z; INFRA-12a) and `ciVersionLines` (the two lines CI's step
+                        outputs; INFRA-12a) (pure)
 src/test/vscodeDownload.ts  downloadVSCode: the launcher's download of VS Code under a deadline — ten minutes, as the
                         keybinding probe's — and the archive it staged removed when it did not finish, where the library stages one — a zip off
                         Windows; a `.tar.gz` it streams into `tar` and a zip on Windows it reads into memory stage none (INFRA-38) — (pure; INFRA-18b)
