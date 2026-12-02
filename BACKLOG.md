@@ -9426,7 +9426,7 @@ Size: 299 added + 27 removed over nine files — BACKLOG.md 57 + 8, `src/test/un
 50, `vscodeVersion.test.ts` 21 + 1, `src/test/vscodeVersion.ts` 13 + 3, CLAUDE.md 9 + 3, CHANGELOG.md 6 + 4, README.md 2 + 1,
 `src/test/stableReleases.ts` 2 + 1 — an `M`'s (2026-12-02).
 
-### [!] INFRA-12d · CI's VS Code cache: the jobs' durations before and after the key by build — needs human `S`
+### [!] INFRA-12d · CI's VS Code cache: the jobs' durations before and after the key by build `S`
 **Why:** The last slice of INFRA-12. Whether the key by build saves time is read from GitHub's runs, and only a human can push and read one.
 It stands above INFRA-12c, not under it: INFRA-13's heading follows INFRA-12's block, and `autonomy` turned that line — a block under it
 would cut a hunk of the integration's; `[!]` keeps the lane's choice by file order on INFRA-12b and INFRA-12c.
@@ -9435,9 +9435,10 @@ before it, and of the first run after a release — and after it — of a run th
 **Notes:** A hit on the key leaves the download out of a job: about 370 MB for the newest build on Ubuntu, 118 MB for 1.74.0. What that is in
 the job's minutes is what this records; until then the gain is an inference from the workflow's log lines.
 **Blocked:** only a human can read a run, and INFRA-12c has been pushed by none — unblocked when its first runs are on the Actions tab.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** not a human's to read. The integrator reads the jobs' durations with `gh run view` once INFRA-12c has reached CI through a human's push; the item waits for that push alone.
 **Attempts:** 0 — nothing is the loop's to build.
 
-### [!] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes — needs human `S`
+### [ ] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
 **Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
 answer cannot be read. The floor job needs none of that: its build is `engines.vscode`'s floor, and @vscode/test-electron asks the service
 nothing for a named version whose folder is in its cache [read: its out/download.js, `download` — `isValidVersion` only where
@@ -9450,6 +9451,7 @@ prints and appends `floor=<version>` and never ends with 1 for the service's sak
 (3) that job's step gets `continue-on-error: true` — it then writes no `floor` line in an outage, so the floor's key cannot come from it:
 INFRA-12c's to build. The recommendation of INFRA-12b's session: (1) for INFRA-12c as planned, unless a human wants CI green in an outage.
 **Blocked:** a decision is a human's — unblocked when one of the three is chosen here.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** option (2): a step for the floor alone that asks the update service nothing (`node out/test/ciVersions.js floor` prints and appends `floor=<version>` and never ends with 1 for the service's sake), with its specs, before INFRA-12c wires the floor job. Ready.
 **Attempts:** 0 — nothing is built; the step's contract is INFRA-12b's as committed.
 
 ### [ ] INFRA-12c · CI's VS Code cache: a key that names the build, and a save in a step of its own `M`
@@ -10042,7 +10044,7 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [!] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `S`
+### [ ] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `S`
 **Why:** Found by P2-83. `problemSlug` reads the slug after the last `problems/` of an address's path since it, so a contest page's address names
 its problem. An address with no `problems/` — an explore card's, `https://leetcode.com/explore/interview/card/…/546/`, pasted into a `URL:` line
 by hand —, or one whose `problems/` is followed by nothing, gives no slug, and `showHints` (`hintsSlug`, `src/showHints.ts`) asks for the problem
@@ -10052,7 +10054,9 @@ problem at all (README: "When the active file names none"); that fallback is not
 **Done when:** a human says which of the two: the fallback stays for a line whose address names no problem — this item closes on that wording, and
 README says so —, or such a line is reported — a message that its `URL:` line names no LeetCode problem, the remembered one not asked for —, with a
 suite spec in `src/test/suite/showHints.test.ts`, and the behaviour follows the decision.
-**Blocked:** a human's decision, as P2-110's was — unblocked when a human decides. **Attempts:** 0.
+**Blocked:** a human's decision, as P2-110's was — unblocked when a human decides.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the second: such a line is reported — a message that its `URL:` line names no LeetCode problem, the remembered problem not asked for —, as P2-110 decided for Run Examples; a suite spec in `src/test/suite/showHints.test.ts`, README and CHANGELOG `[Unreleased]` with it. The fallback stays where the file has no `URL:` line at all. Ready.
+**Attempts:** 0.
 **Notes:** the two link commands are as they should be: they use the address as it is. Not measured: how often an address of another shape is pasted.
 
 ### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
@@ -10067,7 +10071,7 @@ table names the files that ask the helper, and is exactly those that do.
 Of a kind, and not filed: `acceptance.test.ts`'s `root` and the module's `captures` resolve the repository each on its own — a wrong one fails
 every spec that reads through it.
 
-### [ ] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
+### [x] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
 **Why:** Found while closing P2-64 (2026-12-02). `27cf6ed` renamed `## [Unreleased]` to `## 1.0.5` and set `package.json` to 1.0.5, and no commit
 since opened an `[Unreleased]` again: `git diff --numstat 27cf6ed HEAD -- CHANGELOG.md` reads `24 0`, the lines of P2-60, of P2-271 and of the
 icon fix `141a957` among them, all inside `## 1.0.5`. CLAUDE.md's Conventions send every user-visible change to `## [Unreleased]`, and Autonomy
@@ -10077,6 +10081,7 @@ here: `141a957`'s own bullet, in that section, tells of an icon the Marketplace 
 **Done when:** a human says whether 1.0.5 is published. If it is, `## [Unreleased]` is opened above it with the entries added since `27cf6ed`
 under it. If it is not, CLAUDE.md's Conventions and rule 3 say where a session writes until the release is cut — the bullets of the version
 being released, and which of its bullets a session may correct —, and that wording closes this item. Needs human.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** 1.0.5 is published (the user uploaded it to the Marketplace on 2026-12-02). `## [Unreleased]` stands above `## 1.0.5` again (CHANGELOG.md line 5), and the entries written since are under it. Closed.
 
 ### [x] P2-294 · INFRA-72 is the infra lane's `df07faa` (2026-12-01, 23:32), not yet on `autonomy`: a tree that lacks it is red on the two `runExamples` specs where Python writes bytecode — that is no item to build again; the features lane's own version is parked on `wip/INFRA-72-features` `S`
 **Why:** The session of the features lane that began on 2026-12-01 at 23:02 took INFRA-72 by the skill's step 1: its baseline's `npm run test:ext` was red on a
@@ -10349,7 +10354,7 @@ held by three rows; the `returned 2` line marked read, with the CHANGELOG's "und
 Of its follow-ups, two are in P2-373: `numpy`'s `bool_`, and an `int` subclass with an `__index__` of its own; the stand-in's having no `__eq__` and no
 `__repr__` is said in its comment alone: a `Count` that gains either unholds its row silently (not filed).
 
-### [!] P2-373 · A `bool` that an `__index__` gives counts as 1 on Python 3.10: the decision's "but a `bool`" does not reach it `S`
+### [x] P2-373 · A `bool` that an `__index__` gives counts as 1 on Python 3.10: the decision's "but a `bool`" does not reach it `S`
 **Why:** Found while P2-362 was built. [executed 2026-12-02, python3 3.10.20, macOS arm64, a throwaway spec since removed] `operator.index` of a class
 whose `__index__` gives `True` answers `1`, with a DeprecationWarning (`__index__ returned non-int (type bool)`), which the Output channel shows under
 `--- error output ---` [read: `runExamples.ts`]: Python takes it, as deprecated. So the runner's `SIZED` loop, which reads the count through
@@ -10359,6 +10364,7 @@ Not run: another Python, and `numpy`'s `bool_`.
 **Done when:** a human decides whether the runner refuses a `bool` that an `__index__` gives — read by calling `__index__` itself, where
 `operator.index` converts it — or leaves it as Python has it; a spec either way, or the record that it is left on purpose.
 **Blocked (2026-12-02, lane features):** the Done when's first ask is a human's. Unblocked when a **Decision** line here says which.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** left as Python has it. A `bool` that a class's `__index__` gives counts as 1, as `operator.index` answers with its DeprecationWarning; Python itself deprecates that path, and no LeetCode solution returns such a class. The item closes with this record, on purpose; no spec.
 **Attempts:** 0 (not built; no WIP branch).
 **Notes:** the recommendation is to leave it: no example of a solution returning one is at hand, Python deprecates it, and refusing it means reading
 `__index__` by hand, where the decision of P2-362 names `operator.index`.
