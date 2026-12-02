@@ -27,6 +27,7 @@ import { runExamplesCommand } from '../../runExamples';
 import { showHintsCommand } from '../../showHints';
 import { unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
+import { openUntitled } from './untitled';
 
 /** A problem as the crawler resolves with it: "Pascal's Triangle", as src/test/suite/newFile.test.ts has it. */
 const resolved: LeetCodeProblem = {
@@ -82,7 +83,7 @@ suite("the commands' default messages", () => {
 
     /** An untitled Python document in an editor, for a command that inserts into one. */
     async function pythonEditor(): Promise<vscode.TextEditor> {
-        return vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: '' }));
+        return vscode.window.showTextDocument(await openUntitled('python', ''));
     }
 
     // `runs` names the default of `deps` whose function shows the case's message — `<module under src/> <its top-level function> <the

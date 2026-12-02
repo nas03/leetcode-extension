@@ -18,6 +18,7 @@ import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
 import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler } from '../../pickProblem';
 import { FakeList } from './fakeList';
+import { openUntitled } from './untitled';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
 import { noWait } from '../unit/fixtures';
@@ -293,8 +294,11 @@ suite('newProblemFile', () => {
         const editor = await vscode.window.showTextDocument(vscode.Uri.file(file));
         assert.ok(await editor.edit(edit => edit.insert(new vscode.Position(0, 0), solution)), 'the unsaved edit');
         assert.ok(editor.document.isDirty, 'the premise: the document has unsaved edits');
-        // Another file in front, so that the command's showing it is what puts it there
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content: 'other' }));
+        // Another file in front, so that the command's showing it is what puts it there. Up to BACKLOG P2-201c it was opened with no
+        // language, which VS Code answers with `plaintext` [executed 2026-12-02, VS Code 1.148.0]: the helper takes a language, and is asked
+        // for that one — by a name, for the suite's reading takes a literal language from `LANGUAGES` alone (src/test/unit/suiteUntitled.test.ts)
+        const languageId = 'plaintext';
+        await vscode.window.showTextDocument(await openUntitled(languageId, 'other'));
         const shown = nothingShown();
         const requests: Request[] = [];
 
@@ -448,7 +452,7 @@ suite('newProblemFile', () => {
     ] as const) {
         test(`asks LeetCode for the problem in ${caseName}, and names the file by that language`, async () => {
             // A Java file is the active editor when the command runs: the command needs no file and reads none (P1-9f)
-            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'java', content: 'x = 1\n' }));
+            await vscode.window.showTextDocument(await openUntitled('java', 'x = 1\n'));
             assert.strictEqual(vscode.window.activeTextEditor?.document.languageId, 'java');
             const folder = await emptyFolder();
             const asked: (string | undefined)[] = [];

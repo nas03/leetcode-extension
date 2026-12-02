@@ -25,6 +25,7 @@ import { refreshProblemList } from '../../refreshList';
 import { runExamples, RunOutput } from '../../runExamples';
 import { HintList, showHints } from '../../showHints';
 import { FakeList } from './fakeList';
+import { openUntitled } from './untitled';
 
 /** The repository, from `out/test/suite`. */
 const root = path.resolve(__dirname, '../../..');
@@ -187,7 +188,7 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
   });
 
   test('Fetch Daily Problem: today\'s challenge into the active editor, with no search', async () => {
-    const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: '' }));
+    const editor = await vscode.window.showTextDocument(await openUntitled('python', ''));
     await fetchDailyProblem(crawler, { ...shown, languageSetting: () => 'auto', insertPositionSetting: () => 'top' });
     assert.deepStrictEqual(errors, []);
     assert.ok(editor.document.getText().includes(`URL: ${twoSumUrl}`), editor.document.getText());
