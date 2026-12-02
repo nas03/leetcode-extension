@@ -7988,12 +7988,13 @@ passed; 2 chord(s) not pressed to the end" — the terminal's lines read from th
 push reads it (INFRA-131). With the extension a key no line names passes "starts no chord in a terminal" on the status bar and the page
 alone — the keybinding service never saw it —, which its detail says (review, should-fix, kept). (2026-12-02)
 
-### [ ] INFRA-131 · Read the first Linux CI run after INFRA-130: the terminal's lines and the pass with the extension — needs human `S`
+### [x] INFRA-131 · Read the first Linux CI run after INFRA-130: the terminal's lines and the pass with the extension `S`
 **Why:** INFRA-130's Done when: "The next CI run on Linux gets past the terminal; its lines for the terminal and for the pass with the
 extension are read and written here." Linux cannot be run where the loop runs, and only a human pushes and reads CI.
 **Done when:** the matrix jobs' probe step of the first run after INFRA-130 is read: the terminal's line without the extension (expected
 "ctrl+alt+j is bound to nothing, as the soft dispatch …"), every line of the pass with the extension — never run on Linux so far —, and
 the last line; they are written here, and whatever fails is a new item.
+**Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Node 22 and Node 24 on `ubuntu-latest`, VS Code 1.148.0 on linux: `npm run check` 2291, the suite 292 + 1, and the probe "all checks passed; 2 chord(s) not pressed to the end" (104 PASS lines in Node 22's job). In the terminal: `ctrl+alt+j` "is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it", without and with the extension, and starts no chord there. The pass with the extension ran whole on Linux for the first time.
 
 ### [ ] INFRA-132 · In a terminal on Linux a key from the desktop, and Escape, are logged by a soft dispatch alone, which `strayKeys` and `leftBy` do not read `S`
 **Why:** Review of INFRA-130. `strayKeys` finds a key the probe did not press by its "Received keydown" line; on Linux a key in a terminal
@@ -8003,7 +8004,7 @@ a line of chord mode that printed the earlier keys before it would not match.
 **Done when:** `strayKeys` reads the soft dispatch's keys in a terminal, with a spec on a fake log, or this record shows from CI's lines
 why no key from the desktop reaches a terminal of the probe's.
 
-### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured — needs human `S`
+### [x] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
 (`['alt', 'cmd', 'j']`, the DevTools meta bit), read from VS Code's defaults (`KeyMod.WinCtrl | KeyMod.Alt | KeyJ`). Only macOS ran it. CI's
 Linux jobs (xvfb) and the `windows` job will press it; if Quick Open, the notebook's focus or the proof key behaves otherwise there, the run fails.
@@ -8011,6 +8012,7 @@ Linux jobs (xvfb) and the `windows` job will press it; if Quick Open, the notebo
 notebookEditorFocused`, and the chords' first key bound to nothing there — and the probe or this record is corrected to what they show. Needs
 a human to push and read CI.
 **CI, read 2026-12-02 (run 46778249713, `autonomy` @ 712a901, the human's push):** Windows measured. The job "Keybinding probe on Windows" (VS Code 1.148.0 on win32) passed: 104 PASS, "all checks passed; 2 chord(s) not pressed to the end". Of them, `ctrl+alt+j` is bound to nothing with a notebook open and its list of cells focused, for each of the nine chords, and with the extension it starts a chord there; the controls `ctrl+d`, `ctrl+k` and `alt+y` read as INFRA-61 expected. Linux is still unmeasured: the matrix jobs failed `npm run check` before their probe step, on the Python 3.12 hint fixed in `5bc1c11`. The next push reads it.
+**Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Linux: in the same run, 10 PASS lines name the notebook state (Node 22's job) — `ctrl+alt+j` bound to nothing with a notebook's list of cells focused, and with the extension starting a chord there. Windows was read from run 46778249713. Both platforms measured.
 
 ### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
 **Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next
