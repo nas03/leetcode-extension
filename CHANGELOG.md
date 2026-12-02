@@ -56,6 +56,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit test holds the keybinding probe's loop without the extension — the five states of an editor and the three places outside
+  it — to judging each first key by what VS Code's log says of it, no command and no chord, and by the state having been seen. Until
+  now a judge weakened to the log's chord alone passed the unit tests and every real run that passes; the two loops with the extension
+  were held already. No change to the probe or to the extension's behaviour (BACKLOG INFRA-123).
 - The keybinding probe holds each first key, in the five states of an editor it presses with the extension, to what the `when`
   clauses of its chords allow there — read, as elsewhere in the probe, by one key, `editorTextFocus`. In the two states with the focus in no editor — the find widget open, a notebook in command
   mode — a chord that asks for an editor's focus does not apply, so a first key that only such chords have is no longer held to

@@ -6642,6 +6642,25 @@ the manifest.
 or `||` —, and the probe names such a clause in an error before a VS Code starts; or a human says one key is all the probe reads, and this
 closes with that sentence. Not in `scripts/lanes.conf` until the integrator lists it.
 
+### [ ] INFRA-158 · No unit spec reads the `check` of the four checks of a first key that go through no `reachAndPress`: in a plain editor and in a terminal without the extension, and with it "starts with a chord" and the terminal's `S`
+**Why:** INFRA-123 held the judges of the three loops through `reachAndPress`. `main` has twelve more `check`s, and none is read by a unit
+spec [read 2026-12-02: a grep of `src/test/unit` for each check's name, for `judged > 0`, `outside.length > 0`, `single.command ===` and
+`first.at;` reads none — names in comments alone —; the one hit of `first.command === null` is INFRA-123's pin of the loop's line (1642),
+not the plain editor's (1629), though the two read alike]: their helpers alone are, on fakes. Four judge a first key. Without the
+extension: in the editor the instance starts in — `check(free, …)`, the log alone, no state to see — and in a terminal —
+`check(there, …)`, a report —. With the extension: in a terminal — `check(ok, …)`, `ok` the log's and the status bar's having no chord and
+the page's seeing the terminal — and in the loop over the chords — `check(first.chord && first.chordMessage, …)`, "starts with a chord",
+which INFRA-31's record names as held by nothing, with its control. A judge weakened to the log's chord alone passes the unit specs, as
+the loops' did (INFRA-123's Why). [executed 2026-12-02, macOS] So does one in the helper: `reachAndPress` handing `judge` the report with
+`command` null and `chord` false left the 56 specs of the file green. The other eight — three controls; "Add Selection To Next Find Match
+is still VS Code's own"; "at least one chord is pressed to the end" and "runs", the two of a chord pressed to the end; "the probe's file
+is open again"; "at least one chord applies outside an editor" — are of other kinds, each a matter of its own.
+**Done when:** a unit spec reads each of the four, in its slice of the probe's text, and is red on a judge weakened as INFRA-123's mutants
+were: the terminal's with the extension with `ok` replaced by `!first.chord` — the status bar's and the page's read dropped —; the terminal's
+without it with `there` replaced by `true`; the first key in a plain editor with `free` replaced by `!first.chord`; "starts with a chord"
+with `first.chord && first.chordMessage` replaced by `first.chord`. And what `reachAndPress` hands `judge` is held: the report with
+`command` null and `chord` false makes a spec red. Not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [x] INFRA-122 · INFRA-27's check is red for a first key that only `editorTextFocus` chords have: with the find widget open and with a notebook focused VS Code starts none there, and the manifest's one first key passes through the six chords that hold `!terminalFocus` `S`
 **Why:** Found in the runs of INFRA-68a with a throwaway chord on a second first key. `main` of `scripts/test/keybinding.test.js` holds each first
 key to start a chord in every state of CONTEXTS with the extension, on the ground that "the chords hold no `when` a state makes false —
@@ -6690,7 +6709,7 @@ in the docs. Review (loop-reviewer): APPROVE, no must-fix; two should-fix, both 
 follow-ups filed in the lane's inbox, INFRA-155 and INFRA-156; INFRA-123's title and Done when name three loops, one more than is left, and
 its Notes says so (2026-12-02)
 
-### [ ] INFRA-123 · No unit spec reads the `check` in the judges of the two older loops through `reachAndPress`: one weakened to the log's chord alone is green in every run that passes `S`
+### [x] INFRA-123 · No unit spec reads the `check` in the judges of the two older loops through `reachAndPress`: one weakened to the log's chord alone is green in every run that passes `S`
 **Why:** The review of INFRA-68a. INFRA-76's spec reads each call of `reachAndPress` up to `(label, first) => {`, and INFRA-27's spec holds `startedIn`
 on fakes; that the loop of CONTEXTS with the extension and the loops without it judge each key through `startedIn` and `seenIn` is read by nothing. A
 judge changed to `check(first.chord, …)` — the status bar and the page's read of the state dropped — passes the unit specs and every real run that
@@ -6701,6 +6720,22 @@ the integrator lists it.
 **Notes:** since INFRA-122 the loop of CONTEXTS with the extension is read: the spec of INFRA-122 (`src/test/unit/keybindingProbe.test.ts`) holds
 `check(ok, …)` in that loop's slice, and is red on `ok` replaced by `first.chord`; the loop without the extension — CONTEXTS and VIEWS together —
 is left.
+**Done:** this commit — a unit spec reads, in the slice of the loop without the extension, its judge of a key whole
+(`src/test/unit/keybindingProbe.test.ts`): in `scripts/test/keybinding.test.js`, from `for (const context of [...CONTEXTS, ...VIEWS]) {`
+to the terminal after it, in the instance launched with `null` — the call of `reachAndPress`, one `check` for each chord the key is the
+first key of and no other in the loop, `seenIn`'s `there`, the free key — `first.command === null && !first.chord` — and `check(free &&
+there, …)` with its name and detail. The other two loops were held: INFRA-68a's spec reads `check(ok, …)` in the slice of VIEWS with the
+extension, INFRA-122's in that of CONTEXTS. Mutants of the script, each restored — the script's diff empty after —: this loop's judge as
+`check(!first.chord, …)` — the Why's, the log's chord alone —, as `check(free, …)` (the state not asked), as `check(there, …)` (the log
+not asked), its `free` as `!first.chord` alone, its `there` and `said` as constants (`seenIn` not asked), and its `for` over `[]` (no check
+at all): six, each red on the new spec alone, `1 failed | 55 passed`; and the `ok` of each loop with the extension replaced by
+`first.chord`, two at once: `2 failed | 54 passed`, INFRA-68a's spec and INFRA-122's. [executed 2026-12-02, macOS] A ninth, the review's
+by reading and run here: `reachAndPress` handing `judge` the report with `command` null and `chord` false left the 56 green — the helper's,
+filed as INFRA-158's with the four checks of a first key that go through no loop. The probe not run: its script is unchanged. `npm run
+check` exit 0 (2787 tests in 50 files, one spec more than the tree's); `npm run test:ext` on 1.149.0 exit 0 (314 passing, 4 pending, then 1
+passing with a folder). Review (loop-reviewer): APPROVE, no must-fix; three should-fix, all taken — INFRA-158 names four checks, not three,
+and says which line its grep's one hit is; the spec's comment says which loop went unheld —; two follow-ups noted, the helper's in
+INFRA-158 (2026-12-02)
 
 ### [ ] INFRA-125 · A panel's list — the Problems view with a problem in it — is nowhere the first key is pressed in `S`
 **Why:** The Notes of INFRA-68 asked to think of it with that item, and INFRA-68b took the palette and the notebook: of a panel, INFRA-51 measured

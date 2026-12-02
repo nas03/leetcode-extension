@@ -926,6 +926,32 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(text).not.toMatch(/const firsts = await reachAndPress/);
   });
 
+  it('without the extension: each first key, in the states of CONTEXTS and in the places of VIEWS, is judged by what the log says of it — no command and no chord — and by seenIn, the state having been seen; read in the loop\'s slice of the probe\'s text (INFRA-123)', () => {
+    // Without the extension a first key passes a state when VS Code's log gives it no command and no chord (`free`) and the probe got
+    // to the state (`seenIn`). A judge weakened to the log's chord alone — `check(!first.chord, …)`, the state not asked — passed this
+    // file's readings and every real run that passes, as the loop of CONTEXTS with the extension did before INFRA-122 held it; the loop
+    // of VIEWS has been held since INFRA-68a's commit. Each reads `check(ok, …)` in its slice, `ok` from `startedIn`. This loop is read
+    // where it stands, in the instance without the extension: from its loop over CONTEXTS and VIEWS to the terminal after it.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/for \(const context of \[\.\.\.CONTEXTS, \.\.\.VIEWS\]\) \{/g)).toHaveLength(1);
+    const without = text.indexOf('app = await launch(executable, version, null,');
+    const states = text.indexOf('for (const context of [...CONTEXTS, ...VIEWS]) {');
+    const terminal = text.indexOf('await TERMINAL.reach(app);', states);
+    const withExtension = text.indexOf('app = await launch(executable, version, REPO,');
+    expect(without).toBeGreaterThan(-1);
+    expect(states).toBeGreaterThan(without);
+    expect(terminal).toBeGreaterThan(states);
+    expect(withExtension).toBeGreaterThan(terminal);
+    const pass = text.slice(states, terminal);
+    // The judge, whole: one check for each chord the key is the first key of, and no other check in the loop.
+    expect(pass.match(/check\(/g)).toHaveLength(1);
+    expect(pass).toContain('await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {');
+    expect(pass).toContain('for (const { command } of chords.filter(({ keys }) => keys[0].join(\'+\') === label)) {');
+    expect(pass).toContain('const { there, said } = seenIn(context, first);');
+    expect(pass).toContain('const free = first.command === null && !first.chord;');
+    expect(pass).toContain('check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${attemptsSaid(first)}${free ? \'\' : \': with the extension installed, that no longer works\'}`, [first]);');
+  });
+
   it('statusBarSaid: a chord the status bar did not show is said as such, with what may have done it and neither as the cause — never "and the status bar says so" (INFRA-31)', () => {
     expect(probe.statusBarSaid({ chord: true, chordMessage: true })).toBe(', and the status bar says so');
     // [executed 2026-11-30, macOS, 1.148.0, INFRA-4's throwaway] An ArrowRight between the keys ended the chord: the log saw it start, the
