@@ -12,13 +12,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
 
 ### Fixed
-- **The two link commands read a file written in another language's comments**: `LeetCode: Open Problem in Browser` and
-  `LeetCode: Copy Problem Link` find the `URL:` line under a line comment's prefix or between a block comment's opener and
-  closer, as they do in a Python docstring. Before, such a file gave no address and they fell back on the problem fetched
-  last — another problem's link, when another was fetched since. Their message when no address is found says "comments"
-  for the same reason. So a Python file of `#` comments alone, with no docstring, gives the two commands the address on a
-  `# URL:` line at its top, where they fell back on the problem fetched last. `LeetCode: Show Hints` still reads a Python
-  docstring alone (BACKLOG P2-290).
+
+- **The two link commands and `LeetCode: Show Hints` read a file written in another language's comments**: `LeetCode: Open
+  Problem in Browser`, `LeetCode: Copy Problem Link` and `LeetCode: Show Hints` find the problem's `URL:` line under a line
+  comment's prefix or between a block comment's opener and closer, as they do in a Python docstring. Before, such a file gave
+  no address and no problem to them, and they fell back on the problem fetched
+  last — another problem's link, or another problem's hints, when another was fetched since. Their message when nothing is found
+  says "comments" for the same reason. So a Python file of `#` comments alone, with no docstring, gives the three commands the address
+  on a `# URL:` line at its top, where they fell back on the problem fetched last (BACKLOG P2-67, P2-290).
 
 ## 1.0.5
 

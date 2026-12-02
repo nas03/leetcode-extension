@@ -8,6 +8,7 @@ import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { TIME_LIMIT_MS } from '../../runExamples';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { parseSearchQuery } from '../../search/query';
+import { showHints } from '../../showHints';
 import { LANGUAGES, problemLanguage } from '../../text/languages';
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
 import { treeSnippet, twoSumQuestion } from './fixtures';
@@ -1238,10 +1239,63 @@ describe('README.md', () => {
     // Read as one line, wherever the paragraph is wrapped
     const section = readme.slice(readme.indexOf('### Problem Link'), readme.indexOf('### Show Hints')).replace(/\n/g, ' ');
     expect(section.length).toBeGreaterThan(0);
-    const cases = /When the active file gives none — (.*?) —, the address is/.exec(section)?.[1] ?? '';
-    expect(cases, 'the cases where the active file gives no address').not.toContain('another language');
+    // The cases as the sentence lists them. The sentence is matched before anything is asked of what it lists: a pattern that
+    // matches nothing gave no text, and nothing was absent from that (found by a mutant of BACKLOG P2-290, on the spec after this one)
+    const cases = /When the active file gives none — (.*?) —, the address is/.exec(section)?.[1];
+    expect(cases, 'the cases where the active file gives no address').toBe('`leetcode.showHeader` is off, another file is active, no file is open');
     expect(section).toContain('a Python docstring, or the comments of another language');
     expect(section).toContain("the file's own problem only when it was the last one fetched, otherwise another one's");
+  });
+
+  // BACKLOG P2-290, P2-67. Since P1-1d a problem is written in the comments of another language too. The hints command found its problem
+  // as the link commands did up to P2-67 — the `URL:` line of a Python docstring alone (`docstringUrl`) —, so in a file written in another
+  // language's comments it fell back on the problem fetched last: the hints of another problem, when another was fetched since. Since
+  // P2-290 it reads `problemUrl`, as they do since P2-67. The section "Show Hints" and its row of Troubleshooting say what is read, as
+  // "Problem Link" does; the command itself is held to the file here, by what it asks LeetCode for
+  it('says in "Show Hints" that a file written in another language\'s comments names its own problem, whose hints the command asks for (BACKLOG P2-290, P2-67)', async () => {
+    const crawler = new LeetCodeCrawler({ transport: async () => ({ data: { question: twoSumQuestion } }) });
+    const python = formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum'));
+    const java = formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum', 'java'));
+    expect(problemUrl(java), 'the address of the Java file, with the same header').toBe('https://leetcode.com/problems/two-sum/');
+    expect(docstringUrl(java), 'from the docstring alone').toBeUndefined();
+
+    // The crawler remembers another problem than the file's — Pascal's Triangle, by its address on the problem fetched above —, so that
+    // the file is shown to come first: what the command asks LeetCode for is the file's problem with the Python file and with the Java
+    // one, and the remembered one where the file names none. A problem LeetCode lists no hints for ends the run with a message and no
+    // list, so the command resolves here without one
+    const remembered = { ...await crawler.fetchProblem(1, 'Two Sum', 'two-sum'), url: 'https://leetcode.com/problems/pascals-triangle/' };
+    for (const [file, text, slug] of [
+      ['Python', python, 'two-sum'],
+      ['Java', java, 'two-sum'],
+      ['no problem', 'x = 1\n', 'pascals-triangle'],
+    ] as const) {
+      const asked: string[] = [];
+      const shown: string[] = [];
+      await showHints({ lastFetchedProblem: () => remembered, fetchHints: async (askedFor) => { asked.push(askedFor); return []; } }, {
+        activeEditor: () => ({ document: { getText: () => text } }),
+        withProgress: (task) => task(),
+        showErrorMessage: (message) => { shown.push(message); },
+        showInformationMessage: (message) => { shown.push(message); },
+      });
+      expect(asked, `the ${file} file: the problem asked for`).toEqual([slug]);
+      expect(shown, `the ${file} file: what was shown`).toEqual([`No hints to show: LeetCode lists none for the problem "${slug}".`]);
+    }
+
+    // Read as one line, wherever the paragraph is wrapped
+    const section = readme.slice(readme.indexOf('### Show Hints'), readme.indexOf('### Run Examples')).replace(/\n/g, ' ');
+    expect(section.length).toBeGreaterThan(0);
+    expect(section).toContain('a Python docstring, or the comments of another language');
+    expect(section).not.toContain('a docstring that stands under imports is not read');
+    // The cases as the sentence lists them. The sentence is matched before anything is asked of what it lists: a pattern that
+    // matches nothing gave no text, and nothing was absent from that (the mutant of BACKLOG P2-290's record, B)
+    const cases = /When the active file names none — (.*?) —, the problem is/.exec(section)?.[1];
+    expect(cases, 'the cases where the active file names no problem').toBe('`leetcode.showHeader` is off, another file is active, no file is open');
+    expect(section).toContain('the problem is the one the extension fetched last since VS Code loaded it');
+    const row = table('| The message contains').find((line) => line.includes('`No problem found to show hints for`'));
+    expect(row, 'the Troubleshooting row of the message').toBeDefined();
+    expect(row).toContain('no open file starts with the comments of a problem with its `URL:` line');
+    expect(row).toContain('or open a file that starts with such comments');
+    expect(row).not.toContain('docstring');
   });
 
   it('shows the uncommented TreeNode definition as the extension writes it', () => {

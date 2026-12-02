@@ -407,8 +407,9 @@ const COMMENT_SYNTAXES: readonly CommentStyle[] = [...new Set([PYTHON.comments, 
  * The URL in the header of the comments a document starts with — the `URL:` line `formatProblemContent` writes — in every syntax
  * `LANGUAGES` names (BACKLOG P2-67): under a line comment's prefix, between a block comment's opener and closer, or in a Python
  * docstring, which is `docstringUrl`'s. Or undefined when the document holds none to read. `text` is the whole document. It is what the
- * two link commands read (src/problemLink.ts): up to P2-67 they read a docstring alone, and in a file of any other language fell back on
- * the problem fetched last — another problem's link, when another was fetched since.
+ * two link commands read (src/problemLink.ts, since P2-67) and Show Hints (src/showHints.ts, since P2-290): up to those each read
+ * a docstring alone, and in a file of any other language fell back on
+ * the problem fetched last — another problem's link or hints, when another was fetched since.
  *
  * The comments are looked for where `problemComments` finds them — under blank lines and a shebang, and a docstring under comments
  * too, never under code — and the header is read as a docstring's is (`docstringUrl`): a blank line or the line that closes the comments

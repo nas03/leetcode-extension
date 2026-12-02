@@ -253,8 +253,10 @@ reveals the next hint, leaving it on top with its rows together. **Enter** on th
 and the focus leaving it for the editor. A hint is a spoiler, so nothing is asked for until the command runs, and the hints
 are not kept: each run asks LeetCode once.
 
-The problem is the one named in the `URL:` line of the docstring at the top of the active file, when the line holds an address
-of a problem's page like `https://leetcode.com/problems/two-sum/`; a docstring that stands under imports is not read.
+The problem is the one named in the `URL:` line at the top of the active file, in the comments a fetched problem is written
+in: a Python docstring, or the comments of another language — a block comment in a Java file, a line comment in a Go file. The
+line must hold an address of a problem's page like `https://leetcode.com/problems/two-sum/`, and comments that stand under
+imports or other code are not read.
 When the active file names none — `leetcode.showHeader` is off, another file is active, no file is open —, the problem is the
 one the extension fetched last since VS Code loaded it. With neither, the command says so and asks LeetCode for nothing. A
 problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause (see
@@ -702,7 +704,7 @@ failed search left the list empty, as if nothing matched:
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
 | `Error: ` and then VS Code's message, from one of the two link commands or from `LeetCode: Show Hints` | The browser could not be opened for the address, or the clipboard could not be written. From `LeetCode: Show Hints`: VS Code's progress notification or its list failed | Nothing was opened, copied or shown. Try again |
-| `No problem found to show hints for` | `LeetCode: Show Hints` found no problem to ask about: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
+| `No problem found to show hints for` | `LeetCode: Show Hints` found no problem to ask about: no open file starts with the comments of a problem with its `URL:` line — `leetcode.showHeader` is off, or the comments stand under imports or other code —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such comments |
 | `No hints to show` | `LeetCode: Show Hints` asked LeetCode for the hints of the problem the message names, and LeetCode lists none for it | Nothing to fix |
 | `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the hints of` `"…"` `has an unexpected shape` or another of LeetCode's messages above, from `LeetCode: Show Hints` | The hints could not be fetched. The first: LeetCode has no problem by that name — the `URL:` line of the active file was written by hand, or the problem was removed or renamed. The second: LeetCode's API changed in a way this version does not know. Another message: the request failed, as it can for a fetched problem | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch the problem again by its title, then run the command on that file. For an answer of an unexpected shape: update the extension |
 | `Run Examples needs a Python file open in the editor` | `LeetCode: Run Examples` found no active editor | Open the Python file of your solution and run the command again |

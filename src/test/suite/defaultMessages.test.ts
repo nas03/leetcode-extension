@@ -50,7 +50,7 @@ type Shown = [kind: 'error' | 'information', message: string];
 
 /** The messages the extension raises itself, as their modules write them (each module's own specs state them too). */
 const noLinkMessage = "No problem link found. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.";
-const noHintsProblemMessage = "No problem found to show hints for. No open file starts with a problem's docstring whose URL line names a LeetCode problem, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.";
+const noHintsProblemMessage = "No problem found to show hints for. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.";
 const noFolderMessage = 'No folder to put the problem file in. Open a folder in VS Code, or set "leetcode.workspaceFolder" to an absolute path.';
 
 suite("the commands' default messages", () => {
