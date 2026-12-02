@@ -134,7 +134,7 @@ interface Probe {
   /** Whether what VS Code did with a key is nothing — no command run, no chord started —: what the control requires of its key. */
   unboundSeen(key: { chord: boolean; command: string | null }): boolean;
   /** `download()` — @vscode/test-electron's download of VS Code — under a deadline. When the call did not finish, the archive
-   * it staged in `tmp` since it began is removed. */
+   * it staged in `tmp` since it began is removed where the library stages one (INFRA-38). */
   downloadVSCode(download: () => Promise<string>, folders?: { tmp?: string; deadline?: number }): Promise<string>;
   /** The states of an editor the first keys are pressed in without the extension: how each is reached, where the key is
    * pressed, and how the probe sees that it was there. */
@@ -1319,6 +1319,16 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   // An archive as @vscode/test-electron stages one in the temporary folder while it downloads: by this name.
   const archive = (tmp: string, name = 'vscode-test-1.zip') => join(tmp, name);
 
+  // INFRA-38. The name the library gives that archive, as its own module spells it, with its milliseconds fixed; and the message the
+  // probe's `downloadVSCode` fails with when `download` has not finished 100 ms after it began.
+  const stagedArchiveName = (): string => {
+    const template = /`(vscode-test-\$\{Date\.now\(\)\}\.zip)`/.exec(readFileSync(join(root, 'node_modules', '@vscode', 'test-electron', 'out', 'download.js'), 'utf8'))?.[1]; // inside the library's backticks
+    expect(template, 'the name @vscode/test-electron gives the archive it stages, as its out/download.js spells it').toBeDefined();
+    return template?.replace('${Date.now()}', '1') ?? '';
+  };
+  const failureMessage = (download: () => Promise<string>, tmp: string): Promise<string> =>
+    probe.downloadVSCode(download, { tmp, deadline: 100 }).then(() => '', (error: Error) => error.message);
+
   describe('the download of VS Code', () => {
     // Each download stands in for @vscode/test-electron's and does to the folder what that does. The deadline is the
     // spec's: the probe's is ten minutes.
@@ -1360,6 +1370,30 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         }, { tmp });
         await expect(run).rejects.toThrow('Failed to download and unzip VS Code 1.148.0');
         expect(readdirSync(tmp)).toEqual([]);
+      }));
+
+    // INFRA-38. The message says of both the library's ways what became of the archive, as `src/test/unit/vscodeDownload.test.ts` reads
+    // them in its out/download.js: removed where it stages one (a zip off Windows); staged nowhere, so removed nowhere, where it
+    // streams (a .tar.gz into tar). Each download here does to the folder what the library does. The message's two sentences are
+    // pinned as written, platforms named: a message reworded turns its spec red, and the sentence here is changed with it.
+    it('says that the archive is removed where the library stages one — a zip off Windows, under the name the library gives it — and removes it', async () =>
+      withTempDir(async (tmp) => {
+        // Read before the download begins: a library that stages under another name fails here, by its own message.
+        const staged = join(tmp, stagedArchiveName());
+        const message = await failureMessage(async () => {
+          writeFileSync(staged, 'half the archive');
+          return new Promise<never>(() => {});
+        }, tmp);
+        expect(message).toContain('Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed;');
+        expect(readdirSync(tmp)).toEqual([]);
+      }));
+
+    it('says that none is staged where the library streams a .tar.gz into tar, or reads a zip into memory', async () =>
+      withTempDir(async (tmp) => {
+        // As the library streams a .tar.gz, this writes nothing to the temporary folder: tar fills a folder of the cache.
+        const message = await failureMessage(async () => new Promise<never>(() => {}), tmp);
+        expect(message).toContain('where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none.');
+        expect(readdirSync(tmp)).toEqual([]); // the stand-in staged nothing, as the library stages nothing
       }));
 
     // Permissions hold nobody back as root, and on Windows they do not stop a file from being removed.
