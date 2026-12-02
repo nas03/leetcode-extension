@@ -6339,7 +6339,7 @@ passes one to every `withProgress` task. Harmless while the progress is `cancell
 **Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the progress "Fetching LeetCode problem..." gets a Cancel button. Cancel aborts the request through the signal P2-320 gave `sendWithTimeout`, inserts nothing, and shows no error message. The token reaches the fetch through the seam, with a spec of a Cancel before LeetCode answers and one after.
 
-### [ ] P2-13 · Parse the inserted docstring with Python itself `S`
+### [x] P2-13 · Parse the inserted docstring with Python itself `M`
 **Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
 literal ("three quotes in a row that no backslash precedes end the string") as `docstringEnd` in `src/test/unit/text/python.test.ts`,
 but Python itself was not run: nothing allowlisted in `dontAsk` mode executes it. So "the output parses as Python" rests on the
@@ -6351,6 +6351,53 @@ there, neither handled by P0-6: a NUL character in a description (Python source 
 that LeetCode sends one) and a carriage return inside a line (Python reads a line break for it; P0-7a since turns CR into LF). Also a human's taste (review of P0-6): a backslash before every third quote of a run (`""\"""\"…`) is valid by the same
 rule and leaves fewer backslashes in the text Python reads than P0-6's "every quote after the second"; either way that text differs
 from LeetCode's at the quotes.
+**Decision (the loop's, 2026-12-02 — to ratify):** the second road, a spec. The Done when left it to a human to say who runs it, when no
+loop could start Python; the same question was a human's on P2-87 the day before — "no more hands-on runs. What is left is the loop's: …
+a unit or suite spec has `python3` read the texts …", where the machine has one —. To undo: the describe `a real python3 reads the docstring
+(P2-13)` leaves `src/test/unit/text/python.test.ts`, the two tables becoming the specs' alone again; the run's output stays here.
+**Done:** this commit — [executed 2026-12-02, macOS arm64 (27.2.1), Python 3.10.20] that describe, at the end of `formatProblemContent` in
+`src/test/unit/text/python.test.ts`: one `python3 -c` runs `ast.parse` on the texts of a JSON list. The two tables are named — `BACKSLASHES`
+(22 rows), `RUNS` (6) — and the generated runs a function, `generatedRuns()` (36: six lengths of a run, each next to six pairs of what may
+stand around it), so that the specs above and Python read the same rows; the rows' own lines are as they were.
+(1) 66 texts accepted — the 22, the 6, the 36, a title with a run of quotes in it, a topic and a URL with runs —, each docstring read as the
+lines between `r"""` and `"""`: the string ends where the extension closes it, and where `docstringEnd` says. They are read above the
+fixture's starter as `leetcode.makeRunnable` writes it (`runnableCode(code, [])`), for the starter as the crawler hands it over — LeetCode's
+tree snippet, its class definitions uncommented — is refused whatever stands above it: `IndentationError: expected an indented block after
+function definition on line 8` by itself, `… on line 20` under its docstring. `src/text/runnable.ts` says so of the starter by reading;
+measured here, and the spec's control holds it by the type and the first words of the message. So these files are Python's no earlier than
+their bodies; most captured Python3 starters end in that empty body (`formatProblemContent`'s doc). (2) [readings of a throwaway spec of the
+session, since removed] Two Sum's starter (`… line 2`) and the linked list's (`… line 7`) as LeetCode wrote them: refused the same way. The
+header off, a title empty or blank, no topic, the starter with a call, U+2028 and a form feed inside a line: accepted and read as written.
+(3) A NUL. From a description none reaches the comments —
+`htmlToText` drops every NUL of the HTML first, and `&#0;` is the replacement character —: accepted. Handed on as it is: `ValueError:
+source code string cannot contain null bytes`; from a field of the header, which is written as LeetCode sent it: the same. One KNOWN QUIRK row
+(pinned, not endorsed) holds it, and P2-390 asks whether a NUL is to be dropped there. (4) A carriage return inside a line: from a
+description it is a line feed before the docstring is written (P0-7a, P2-16) — accepted, read as written —; handed on as it is: accepted, and
+read with a line feed where it stood; in a title, which keeps one, it is read as a title of two lines (P2-386's ground) — both pinned. A
+description whose last line ends in one [a throwaway reading]: accepted. (5) The backslash before every third quote: a human's taste still,
+not touched, and no item is filed: either way the text Python reads is LeetCode's at every quote but these. Mutants, one run each, on the
+final spec: `docstringText` returning its text — 9 red titles of the file,
+Python's among them (`SyntaxError: invalid syntax` for three quotes; `unterminated triple-quoted string literal (detected at line 21)` for a
+run at the start of a line); plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the title — that KNOWN QUIRK row
+alone, over the whole unit suite (3055 tests). Gate, on the final tree: `npm run check` 3055 tests in 50 files; `npm run test:ext` on 1.149.0
+317 passing, 2 pending, then 1 passing — 319 passing and none pending before the edits; the pending are, by the skip sites of the sources,
+the specs that need the desktop's focus. The extension suite loads nothing this
+commit changes. The floor, the probe and CI were not run: CI's first run of the spec is its first on another Python (`ubuntu-latest`'s, as
+far as known — read, not run); the IndentationError's message is held by its first words alone, for its end names the line in 3.10's words.
+
+### [!] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
+**Why:** P2-13's check, measured there with Python 3.10.20: `ast.parse` refuses a source that holds a NUL — `ValueError: source code string
+cannot contain null bytes`. A description's never reaches the comments, for `htmlToText` drops every NUL of the HTML first; the title, the
+difficulty, a topic and the URL do not go through it, and in a docstring each is written as LeetCode sent it — `fieldIn` drops nothing there
+(`src/text/python.ts`). So a Python3 file is written that Python will not read — by anything that compiles it,
+Run Examples' import among them [read; the import was not run]. No evidence that LeetCode sends a NUL in any of them. Pinned as one KNOWN
+QUIRK row in the describe of P2-13 (`src/test/unit/text/python.test.ts`): over the unit suite that row alone holds it. An orphan beside
+P2-13, the text lane having no inbox: the integrator routes it.
+**Done when:** a human decides — a NUL is dropped from the header's fields before they are written, in a docstring alone or in every kind
+of comment, with a spec, the KNOWN QUIRK row flipping on purpose; or it stays, and this closes with that sentence.
+**Blocked:** a human's decision — unblocked when a human decides. The loop recommends dropping it in a docstring: none of the four fields
+can hold a NUL that a reader wants, and what the other kinds of comment make of one is P2-387's question.
+**Attempts:** 0
 
 ### [ ] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
 **Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was

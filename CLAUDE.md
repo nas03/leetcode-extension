@@ -399,6 +399,19 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `src/test/unit/text/pythonReads.test.ts`, which skips itself where a plain `import` writes no bytecode either. [executed
   2026-12-01, macOS arm64, VS Code 1.148.0] With `PYTHONDONTWRITEBYTECODE=1` before `npm run test:ext` the two of the suite were green on a
   tree whose runner wrote the folder, and red once the wrapper was in.
+- `src/test/unit/text/python.test.ts` has a real `python3` read the docstring `formatProblemContent` writes, where the machine has one
+  (`describe.skipIf(!hasPython3)`, as `pythonReads.test.ts` asks; BACKLOG P2-13): `ast.parse` accepts the text of every row of its two tables
+  (`BACKSLASHES`, `RUNS`), of its 36 generated runs (`generatedRuns()`) and of the header's fields with runs of quotes in them, and the docstring
+  Python reads is the lines between `r"""` and `"""` — so the string ends where the extension closes it. The rows are read above the fixture's
+  starter as `leetcode.makeRunnable` writes it (`runnableCode(code, [])`), for the starter as the crawler hands it over is refused whatever
+  stands above it: its method's body is a line of spaces, `IndentationError: expected an indented block after function definition on line N`
+  [executed 2026-12-02, macOS arm64, Python 3.10.20] — so a file over such a starter is Python's no earlier than its body; most captured
+  Python3 starters end in that empty body —; the spec's control holds that refusal by the type and the first words of the message. A carriage
+  return inside a line Python reads as a line break, in a field of the header as in a description handed on as it is. A NUL in a field of the
+  header is kept and Python then refuses the file (`ValueError: source code string cannot contain null bytes`; one KNOWN QUIRK row, BACKLOG
+  P2-390), a description's being dropped by `htmlToText` first. [executed, the same day: `docstringText` returning its text — 9 red titles of
+  the file, Python's among them; plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the title — that one row alone,
+  over the whole unit suite. The extension suite: 317 passing, 2 pending, on VS Code 1.149.0]
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose
   when fixing the defect.
 - The compiler writes a JSON file into `out/` when a file of the program imports it — on one line, with spaces —, and not otherwise
