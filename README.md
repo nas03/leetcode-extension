@@ -190,10 +190,10 @@ No search is needed for the problem LeetCode features today: run `LeetCode: Fetc
 Command Palette. It inserts today's daily coding challenge where `LeetCode: Fetch Problem` puts a problem you
 searched for: at the top of the file that was active when you ran the command, or where the cursor is when
 `leetcode.insertPosition` says so (see "Settings"). It is written in the language the setting
-`leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code
-by default. It reports a failure with the same messages (see "Troubleshooting"), and a setting that names no
-language too, before LeetCode is asked for the challenge. Its shortcut is `Option+Cmd+J Cmd+D` (Mac) /
-`Ctrl+Alt+J Ctrl+D` (Windows/Linux).
+`leetcode.language` and that file choose (see "Settings"), so, by default, a docstring or comments in the
+language of the file, with its starter code; Python3 otherwise. It reports a failure with the same messages
+(see "Troubleshooting"), and a setting that names no language too, before LeetCode is asked for the
+challenge. Its shortcut is `Option+Cmd+J Cmd+D` (Mac) / `Ctrl+Alt+J Ctrl+D` (Windows/Linux).
 
 ### New Problem File
 

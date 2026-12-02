@@ -1205,6 +1205,34 @@ describe('README.md', () => {
     }
   });
 
+  // BACKLOG INFRA-69. The section "Daily Challenge" ended its sentence "so a Python docstring with Python3's starter code by default" — the
+  // reading the diagram gave until INFRA-44 —, as if a `.java` file got Python at the default. A human's decision (2026-12-02): the sentence
+  // says what the default does, in INFRA-44's words
+  it('says in "Daily Challenge" what the default chooses — the language of the file, Python3 otherwise — and so today\'s challenge is written in it (BACKLOG INFRA-69)', async () => {
+    // Read as one line, wherever the paragraph is wrapped
+    const section = readme.slice(readme.indexOf('### Daily Challenge'), readme.indexOf('### New Problem File')).replace(/\n/g, ' ');
+    expect(section.length).toBeGreaterThan(0);
+    expect(section).toContain('the setting `leetcode.language` and that file choose (see "Settings"), so, by default, a docstring or comments in the language of the file, with its starter code; Python3 otherwise');
+
+    // And so today's challenge is written, in the pieces the daily command uses: the command (src/daily.ts) asks the crawler for the
+    // language that `problemLanguage` chose for the setting's default and the active file's language — that choice is the extension
+    // suite's (src/test/suite/daily.test.ts) — and that is the one the challenge is asked for in here, written as that language writes
+    // it: a block comment above Java's starter for a `.java` file, a docstring above Python3's for a file in none of the languages
+    // the extension writes in. One request answers the lookup, one the problem: no network
+    const language = manifest.contributes.configuration?.properties['leetcode.language'] as { default?: unknown } | undefined;
+    const crawler = new LeetCodeCrawler({
+      transport: async (query) => ({ data: query.includes('activeDailyCodingChallengeQuestion')
+        ? { activeDailyCodingChallengeQuestion: { question: { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' } } }
+        : { question: twoSumQuestion } }),
+    });
+    const dailyInto = async (editorLanguage: string): Promise<string | undefined> => {
+      const chosen = problemLanguage(language?.default, editorLanguage);
+      return 'language' in chosen ? lines(formatProblemContent(await crawler.fetchDailyProblem(chosen.language.slug))) : undefined;
+    };
+    expect(await dailyInto('java')).toMatch(/^\/\*\nTwo Sum\n[\s\S]*\n\*\/\n\nclass Solution \{\n/);
+    expect(await dailyInto('plaintext')).toMatch(/^r"""\nTwo Sum\n[\s\S]*\n"""\n\nclass Solution:\n/);
+  });
+
   it('shows as its demo the text the extension inserts for Two Sum', async () => {
     // One request, answered with the fixture: no network. A transport resolves with the response body.
     const crawler = new LeetCodeCrawler({ transport: async () => ({ data: { question: twoSumQuestion } }) });

@@ -2,6 +2,16 @@
 
 All notable changes to the "LeetCode Problem Fetcher" extension will be documented in this file.
 
+## [Unreleased]
+
+### Development
+
+- The README's "Daily Challenge" section said the daily problem came as "a Python docstring with Python3's starter code
+  by default" — as if a `.java` file got Python at the default, the reading the diagram of "How It Works" gave until 1.0.5. The
+  sentence says what the default does, as the diagram does: by default a docstring or comments in the language of the file, with
+  its starter code; Python3 otherwise. A unit test holds the sentence to what the default of `leetcode.language` chooses and to
+  how today's challenge is written in that language. No change to the extension's behaviour.
+
 ## 1.0.5
 
 ### Highlights

@@ -5765,6 +5765,15 @@ hints for` name such a file among their causes (the review of P2-77). Best built
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+**Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
+changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
+-- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
+human's.
+**Done when:** a human says which: the line names the version, and a spec — `src/test/unit/manifest.test.ts` reads the manifest already — holds it
+to `package.json`'s `version`, seen red on the manifest alone and on CLAUDE.md alone; or it names none and points to `package.json` for it, and it
+does. "Up to 1.0.4" in CLAUDE.md's Gotchas is history and stays.
+
 ### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
 after half a second to a second, then after one to two seconds" — `MAX_RETRIES` and `BACKOFF_BASE_MS`, `src/leetcodeApi.ts` —, and of a request
@@ -6121,7 +6130,7 @@ Size: 325 raw lines — BACKLOG.md 86, CHANGELOG.md 6, CLAUDE.md 12, README.md 9
 `git diff HEAD --numstat` after the record's last edit.
 Follow-ups: INFRA-117.
 
-### [ ] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 `S`
+### [x] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 `S`
 **Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting
 `leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code by default." — the reading INFRA-44
 took out of the diagram, Python3 by default for what a `.java` file gets at the default, where the extension writes Java comments and Java's
@@ -6134,7 +6143,32 @@ tables, its numbers and the "8" of two places alone.
 docstring or comments in the language of the file, with its starter code; Python3 otherwise" —, and then it does; or that it stays, and this closes
 with that sentence. It may be taken with P2-76, if the human widens that item to this section.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the sentence says what the default does, in INFRA-44's words: "so, by default, a docstring or comments in the language of the file, with its starter code; Python3 otherwise". A lane takes it once its id is in `scripts/lanes.conf` (infra).
-**Attempts:** 0 — nothing for the loop to try.
+**Attempts:** 1 — done at the first, on the decision above.
+**Done:** this commit — the sentence of README's "Daily Challenge" says what the setting's default does, in the decision's words: "so, by default, a
+docstring or comments in the language of the file, with its starter code; Python3 otherwise" where "so a Python docstring with Python3's starter code
+by default" stood; the paragraph is wrapped again around it, and nothing else of the section changed. No source. `readme.test.ts` holds the section's
+sentence — read as one line, wherever the paragraph is wrapped — and what it says to the code, in the pieces the daily command uses: today's challenge
+is asked for in the language the default of `leetcode.language` and the active file's choose, and it is written as that language writes it — a block
+comment above Java's starter for a `.java` file, a docstring above Python3's for a file in none of the languages the extension writes in. The command
+itself (`src/daily.ts`) is not run there: its choice is the extension suite's (`src/test/suite/daily.test.ts`). A bullet of the CHANGELOG, under a
+`## [Unreleased]` made anew above `## 1.0.5`, under `### Development` as INFRA-44's is: the release renamed the one section there was. For the human,
+two things the loop leaves: 1.0.5's entry of `LeetCode: Fetch Daily Problem` says "a docstring and Python3's starter code by default" still, the same
+loose reading in a published section; and "with its starter code" is not so where P2-60 writes another language's starter for the file's — Pandas' for
+a `.py` file, a SQL dialect's for a `.sql` one, a problem LeetCode offers in that one alone —, which README's Settings says: the words are the
+decision's (2026-12-02).
+Review (the `loop-reviewer`, foreground: APPROVE, no must-fix, three should-fix, all taken; three follow-ups): the spec's comment and title, the
+bullet and this record said "the daily command writes" of pieces the command uses — by its reading, no run: a mutation of `src/daily.ts` would leave
+the spec green; the bullet goes under `### Development`, 1.0.5's sort of INFRA-44's, not under `### Fixed`; a missing full stop and the bullet's
+wrap. Of the follow-ups two are the human's, the lines above; the third is filed as INFRA-119.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2] Red when written, on the README as it was: `expected '### Daily Challenge  No search is nee…' to contain
+'the setting `leetcode.language` and t…'`, 2256 green. Red on each mutant, one at a time and each restored by its inverse Edit, the restores proved by the
+`git diff --numstat` taken before them: the same three files after each. In the code alone: `problemLanguage` Python3 at the default whatever the file
+(`src/text/languages.ts`) — `expected 'r"""\nTwo Sum\nLeetCode 1 - Difficult…' to match /^\/\*\nTwo S…/`, the challenge of a `.java` file come as a
+docstring, 11 red in all, this spec among them; `fetchDailyProblem` handing `PYTHON.slug` on whatever it was asked for (`src/leetcodeCrawler.ts`) —
+the same row of this spec and two of `daily.test.ts`'s, 3 red in all. In the README alone nothing was run beyond the red of the sentence as it was:
+one assertion reads it. The gate on the final tree, before the review's fixes and after them: `npm run check` 2257 tests in 44 files; `npm run test:ext`
+on 1.148.0 exit 0, `288 passing, 2 pending` (the window without the desktop's focus: the baseline's run, with it, printed `290 passing`), the folder run
+1 passing. The floor was not run.
 
 ### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
 **Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
