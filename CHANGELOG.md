@@ -11,6 +11,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   sentence says what the default does, as the diagram does: by default a docstring or comments in the language of the file, with
   its starter code; Python3 otherwise. A unit test holds the sentence to what the default of `leetcode.language` chooses and to
   how today's challenge is written in that language. No change to the extension's behaviour.
+- The README's "Keyboard Shortcut" section said the Windows/Linux chords were not measured, and `Ctrl+D` and `Ctrl+Alt+J` with
+  them. CI has measured them since: on Windows every check of the keybinding probe passed, and on Linux some. The section says
+  now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
+  test holds its two lists of chords to what the probe presses to the end and to what it does not. No change to the extension's
+  behaviour.
 
 ## 1.0.5
 
