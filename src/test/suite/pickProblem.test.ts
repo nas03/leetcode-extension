@@ -1004,11 +1004,20 @@ suite('LeetCode: Fetch Problem', () => {
     // list, which the crawler keeps for a day (P0-10c): the list's one page is the only request, and the search keeps nothing of its own
     test("the problem list a search took is still kept when the list is opened again: the same search asks LeetCode once", async () => {
         const requests: { query: string; variables: unknown }[] = [];
+        // LeetCode's answer to the problem-list query: one page, holding the one problem
+        const page = { data: { problemsetQuestionList: { total: 1, questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false }] } } };
+        // BACKLOG P2-380. The page is written by hand and spells a difficulty and a flag: each is LeetCode's own, held to the captured pages
+        // of the list — they hold 118 —, as the spec of P2-122 reads its page further down
+        const onTheCapturedPages = page.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
+        assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['118']);
+        for (const question of onTheCapturedPages) {
+            assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+            assert.strictEqual(question.paidOnly, capturedPaidOnly.get(question.frontendQuestionId), question.frontendQuestionId);
+        }
         const crawler = new LeetCodeCrawler({
-            // LeetCode's answer to the problem-list query: one page, holding the one problem
             transport: async (query, variables) => {
                 requests.push({ query, variables });
-                return { data: { problemsetQuestionList: { total: 1, questions: [{ frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false }] } } };
+                return page;
             },
         });
 
@@ -1816,6 +1825,9 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         // Starred in the order of the rows. LeetCode makes Similar RGB Color Premium-only too — the captured page of the problems 701 to 800 says
         // so [read 2026-12-02] —, but the crawler's list does not hold it: nothing kept of the favourite says so
         const similarRgbColor = { questionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy' };
+        // BACKLOG P2-380. A favourite is kept with four fields: its difficulty alone is LeetCode's here, as the captured page of the problems
+        // 701 to 800 gives 800. Whether LeetCode makes the problem Premium-only is for a listed entry to say, and none of it is spelled here
+        assert.strictEqual(similarRgbColor.difficulty, capturedDifficulties.get(similarRgbColor.questionId), '800');
         const store = storeOf([similarRgbColor, kept(twoSumIII)]);
         const run = pickAndFetchProblem({ ...crawlerAskedBy([]), keptProblemList: () => crawler.keptProblemList() }, { ...onList(list, []), favourites: store });
 

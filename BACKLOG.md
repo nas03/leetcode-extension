@@ -5355,7 +5355,7 @@ entry agrees with its page), two follow-ups taken as wording (the heading's "fiv
 — left, its Notes saying so; that `list`'s flags are read by no spec — a clause in P2-380's Notes). The fixes were not read again; the gate
 above ran after them.
 
-### [ ] P2-380 · Three more hand-written lists spell LeetCode's difficulties, and no spec reads them `S`
+### [x] P2-380 · Three more hand-written lists spell LeetCode's difficulties, and no spec reads them `S`
 **Why:** P2-298 held the five lists its Why names. [read 2026-12-02] Also spelling a difficulty for a problem of LeetCode's:
 `src/test/unit/favourites.test.ts` (1, 15 and 118, and 167 as LeetCode lists it, Medium; the same 167 as starred, Easy, and 230 are by design),
 `src/test/unit/pickProblem.test.ts` (1 and 118) and `src/test/suite/newFile.test.ts` (118 on a page of its own; its "Pascal's triangle", Medium, is
@@ -5369,6 +5369,49 @@ left out and named.
 `capturedPaidOnly`, in the same lines. Named by neither item: the page of Two Sum in `src/test/suite/acceptance.test.ts`. `list`'s flags are
 read by no spec of its own (`searchProblemList` ignores `paidOnly`): should this item ever make its difficulties LeetCode's, make its flags so
 too and retire `byDesign` in its reading.
+**Done:** this commit — every entry was as the pages say already; what the lists lacked is the reading, difficulties and flags both, through
+`capturedDifficulties` and `capturedPaidOnly` as P2-298's and P2-379's lines are. No list changed, no source changed, nothing a user sees: no
+CHANGELOG or README entry. The three of the Why: `src/test/unit/favourites.test.ts`, two specs at the end of the `favouritesAsListed`
+describe — 1, 15 and 118 of the top of the file, the describe's 167 as listed and its 170: 1, 118 and 170 Easy, 15 and 167 Medium; the flags of
+167, 118 and 170, 170 alone Premium-only; `twoSumIII` and `premiumOnly` are the describe's now, until here declared inside its last spec —;
+`src/test/unit/pickProblem.test.ts`, a describe at the end — 1 and 118, the pages giving neither Premium-only, said —;
+`src/test/suite/newFile.test.ts`, `found` in place in the spec of P2-291 — 118 Easy and free. Left out, named where each is read: by design, 167
+starred Easy and 118 starred Medium — a difficulty LeetCode changed is each spec's point —, 170 free in one list of the spec of
+`favouritesAsListed` on whether LeetCode makes a favourite Premium-only, 15 Premium-only in the spec of `toggledFavourites` on the four fields
+kept; on no captured page, 230, three times; unread, 1 free in the spec of `favouritesOf` on the four fields of a problem, an entry of that
+spec's own. [measured 2026-12-03: `git grep` for every spelled difficulty under `src/test`]
+Four more of the kind, read here though the Why names three: the page of Two Sum of `src/test/suite/acceptance.test.ts`, which the Notes
+named for no item (a spec after the first asks `leetCode` for it: 1 Easy and free); the third hand-written page of
+`src/test/suite/pickProblem.test.ts`, Pascal's Triangle alone on it — that of the spec on a list kept from one search to the next, P2-298's
+"Not read"; hoisted to a `page` that the spec reads before its crawler answers with it —; `similarRgbColor` of that file's spec of P2-55, a
+starred entry: 800 Easy, four fields, no flag spelled; and `capturedListEntry` of `leetcodeCrawler.network.test.ts`, typed by hand from a
+capture too large to copy (in place in its spec, on the review's finding: 1 Easy and free). Not a list's difficulty, or not read: `list` of
+`local.test.ts`, by design as before; the entries of the tables of refusal in `leetcodeCrawler.network.test.ts` (a field missing, or the list
+around them of another shape, as the `entry` of its describe on the store is), and `premium` of that file, 1 Premium-only by design; the results
+a spec spells by hand for a search over a list or an entry read here, held through it; the invented problems (`Problem N`, `Sum N`); a fetched
+problem's own difficulty, in fifteen files under `src/test` (P2-397). [executed
+2026-12-03, macOS arm64] The three unit files green with the readings in, 45 tests, no list changed. Mutants, each restored, `git diff --stat`
+empty after each batch: five unit entries at once (167 as Hard where listed, 170 free, 118 as Hard and 1 Premium-only in the unit
+`pickProblem.test.ts`, 118 as Hard in `pickedProblem.test.ts`) — 5 red, each reading alone; the helper without the page of 101 to 200 — 5 red,
+the same five at their premises; in the suite four difficulties at once (`found`'s 118 and the hoisted page's as Hard, 800 as Hard, 1 as
+Medium) — `320 passing`, `4 pending`, `5 failing`: four readings and the first spec of `newFile.test.ts`, at its row; three flags at once (118
+of `found`, the hoisted page's 118, 1 Premium-only) — `321 passing`, `4 pending`, `4 failing`: three readings and that spec again; the
+excerpt's 1 as Hard — 2 red, its two specs. The review's mutant, run after it: the helper reading `isFavor` — in six unit files 6 red,
+P2-379's five readings and this item's favourites one; in the suite `323 passing`, `4 pending`, `2 failing`, the reading of P2-379 in the
+first suite of `pickProblem.test.ts` and the page of P2-55's spec. So a reading of a list the pages give no Premium-only problem is blind to
+such a helper alone — it says the empty set —, and the readings with a Premium-only entry are what is red. 114 insertions and 6 deletions
+over seven spec files before this record — the heading's `S` is `M`.
+Gate on the final tree, after the review's fixes: `npm run check` 3085 tests in 50 files; `npm run test:ext` on VS Code 1.149.0 `325 passing`,
+`4 pending`, then `1 passing`, exit 0 for both launches — the baseline, before the change: 3080 in 50, `328 passing`, none pending, then `1
+passing` —; `npx vsce ls` the six. Not run: the floor, the probe, CI.
+**Review:** loop-reviewer, foreground, one read (8.6 min / 130k tokens / 71 tool uses): APPROVE WITH FIXES, no must-fix, six should-fix, all
+taken — three pointers of the comments and of this record named a spec by its place, two of them wrongly from the first and the third stale
+once two specs followed it: the specs are named by their subject now; `capturedListEntry`, typed by hand and read by nothing, is read in its
+spec; "the third page of Pascal's Triangle", two pages holding it: the file's third hand-written page; P2-397's heading counted a fixture
+module among spec files, and its two shapes are named apart —; two follow-ups: a sibling of P2-378's table for the three suite files that
+import `../unit/capturedList`, noted on P2-378; a spec of the helper's own content (the count of its entries, the bounds of its pages, which
+are Premium-only) proposed and not filed — the readings are to follow a re-capture, and a helper that reads no flag is red where a Premium-only
+entry is among the pages, as its mutant shows. The fixes were not read again; the gate above ran after them.
 
 ### [ ] P2-392 · Three specs read the desktop's focus at a moment, not its loss: lost and regained inside one, the spec is red `S`
 **Why:** P2-377's review. The three specs it made pending read `vscode.window.state.focused` once — 100 ms after the key, 2 s after the
@@ -5382,6 +5425,19 @@ unattended `npm run test:ext:floor` keeps its pending titles (mocha prints them 
 **Notes:** lane search's, its own follow-up (filed beside P2-379, as that lane has no inbox): the files are `src/test/suite/fetchAndInsert.test.ts`
 and `src/test/suite/showHints.test.ts`. Whether the loop can bring a loss and a return of the focus about inside one spec is not known: the
 probes of P2-377's record waited for losses that other windows brought.
+
+### [ ] P2-397 · A fetched problem's difficulty is spelled in fifteen files under `src/test`; no reading holds one to a capture `S`
+**Why:** P2-380's sweep, which read problem-list entries alone. Also spelled in the specs is a fetched problem's difficulty — the `question` of an
+answer to the problem query as a spec writes it, a `LeetCodeProblem` as `fetchProblem` resolves with one —: [measured 2026-12-03, `git grep
+"difficulty: '" -- src/test`] fifteen files spell one, every
+line but the lists' saying Easy. Under `src/test/suite/`: `daily`, `newFile`, `pickProblem`, `defaultMessages`, `fetchAndInsert`, `problemLink`,
+`showHints`, `workspaceFolder`; under `src/test/unit/`: `fixtures`, `daily`, `fetchAndInsert`, `leetcodeCrawler.network`, `problemFile`,
+`text/comments`, `text/python`. Whether a spec holds one to a capture was not read: no item's reading names the kind, and the header a spec
+expects carries the fixture's word.
+**Done when:** a human decides first (Decision): the kind is read — each through `capturedDifficulties` by the problem's number, LeetCode's list
+being taken to give a problem the difficulty its page does, or through a capture of that query where one holds the problem —, or the item closes
+with a sentence here that such a difficulty is a fixture's choice. If read: a line of each file, as P2-380's are; README's blocks unchanged.
+**Notes:** lane search's, its own follow-up (filed beside P2-392, as that lane has no inbox). The files are other lanes'.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -6165,7 +6221,7 @@ the problems 1 to 100 and 601 to 900.
 P2-306 below, with the space typed away. (b) That 0124 and 0508 are the first two of LeetCode's list for `tree sum`: as known, and
 held over the spec's catalogue alone. 234 raw lines over ten files, 125 of them specs.
 
-### [ ] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
+### [!] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
 **Why:** Found in the review of P2-56. Since P2-56 a title is matched by the words typed, and a space typed is where one word ends.
 Typed without it — `twosum` — the text is one word that no title holds, and the search lists nothing, although VS Code's filter,
 matching characters one by one, would show `0001. Two Sum` [read from its rule; not run]. The other way round, `str str` — words
@@ -6176,6 +6232,59 @@ space there [read; the class of "7. Keys" (INFRA-34a), which was measured]. In 1
 `twosum` and `two  sum` alike —, having read or measured what LeetCode's search made of them; if it does, `searchProblemList`
 matches so with its specs, README's "Search Examples" says so, and the filter is measured on VS Code's own list for both inputs; if
 it does not, the decision is written here and the item is closed.
+**Notes:** needs human. Measured before the decision [executed 2026-12-03, macOS arm64, VS Code 1.149.0, by throwaway specs of the suite, since
+removed; the floor and CI not run]. The extension's own list matches a row by its line alone (`matchOnDescription` and `matchOnDetail` off,
+`src/pickProblem.ts`). Read through the command on VS Code's own QuickPick, the real search over the problems of `pickProblem.test.ts` — 1, 15,
+118, 124, 167, 170 and 841 — and 28 and 51 as remembered; and with no command running, a row alone in a list, and in a list of nine:
+(1) `twosum`: the search lists nothing, and VS Code's filter does not list `0001. Two Sum` either: the Why's "would show" is wrong as read. By
+its line alone that row is hidden for `twosum`, `twosu`, `twos`, `tosum`, `tsum` and `wosum`. What the filter does with letters typed across a
+space of the line depends on the line, its length among others; VS Code's reason was not read. Hidden, 13 to 20 characters, for `twosum`:
+`0001. Two Sum`, `0001. Two Sumx`, `0001. Two Sum II` and `0001. Two Sum abcdef`; for `nqueens`: `0051. N-Queens` and `0051. N-Queens II`; for
+`keysandrooms`: `0841. Keys and Rooms`. Listed, 21 and more: `0001. Two Sum abcdefg`, `0118. Pascal's Triangle` for `pascalstriangle`, `0124.
+Binary Tree Maximum Path Sum` for `binarytree`, `treemax` and `pathsum`, `0167. Two Sum II - Input Array Is Sorted` and `0170. Two Sum III -
+Data structure design` for `twosum`. A first run wrote 167's title "Is a Sorted" for "Is Sorted": its readings are not cited here. Listed too, at
+6 to 10 characters: `Two Sum` and `TwoSum` for `twosum`, `N-Queens` for `nqueens`, `0. Two Sum` for `twosum` — the letters start at the first
+character, save in the last. In a list of VS Code's own, where `description` and `detail` match too, `twosum` listed `0001. Two Sum` after
+167's row — inferred to be by its `detail`, `two-sum`, its line being hidden and its description holding no "w" —; by itself with those
+defaults, read 300 ms after the keystroke, it was not listed: not looked at why.
+(2) The other way round, through the command: `str str` has the search list `0028. Implement strStr()` and VS Code hide it; `two  sum` — two
+spaces — has the search list 0001, 0167 and 0170 and VS Code list none; `n queens` has it list `0051. N-Queens` and VS Code hide the row: an
+empty list each. As the readings have it, a space typed matches a space of the line, one for one — `two sum` and `implement strstr` listed,
+`two  sum`, `str str` and `n queens` not —; VS Code's source is unread. P2-399 below.
+(3) The Why's title of 28 is one LeetCode no longer lists: the captured page of the problems 1 to 100 (`live-list-page-skip0.json`) gives 28
+as "Find the Index of the First Occurrence in a String", Easy and free. The row was written as remembered, and `local.test.ts`'s list names 28
+so too.
+(4) LeetCode's search, read: 1.0.4 (`af2719b`, `src/leetcodeCrawler.ts`) sent the text typed, trimmed, as `searchKeywords` of
+`problemsetQuestionList` — "token-OR, relevance-ranked", as the comment above the heading of P0-10a in this file has the investigation of
+2026-11-28 —, so `twosum` went as one word. What LeetCode answered is a live run's, a human's (Autonomy rule 9).
+The loop's recommendation: it does not — as now. On `twosum` the search and the filter agree on 0001; a title matched with the spaces done away
+with would have the search list 0001, a row the list hides, beside 0167 and 0170, which it shows.
+Under "it does", readings (1) and (2) on VS Code's own list are the Done when's "measured", to be pinned with the build, the floor run first;
+under "it does not" nothing is built, and pinning (1) would keep the premise of the decision checked: the loop's to write either way, once
+this is unblocked.
+**Blocked:** a human's decision — the loop recommends "it does not", the item closing as now; unblocked when a human decides, having run or read
+what LeetCode's search makes of `twosum`.
+**Attempts:** 0
+
+### [!] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
+**Why:** P2-306's measurements of 2026-12-03 (VS Code 1.149.0, through the command on VS Code's own QuickPick). The search matches by words, the
+whitespace typed collapsed, and each typed word may end where the title has a hyphen — `n queens` finds `N-Queens` by "n" and by "queens" (P2-56).
+As five readings have VS Code's filter, unread in its source, a space typed matches a space of the line, one for one. So `two  sum` has the
+search list 0001, 0167 and 0170 and the list show no row; `n queens` has it list `0051. N-Queens` and VS Code hide that row; `str str` the same
+for a row `0028. Implement strStr()`: an empty list each. README says of the words typed "it does not matter how much space you leave between
+them" (Search Examples) — true of the search, false of the list —, and the unit spec 'the words of a title are matched however much whitespace
+separates them' (`src/test/unit/search/local.test.ts`) holds the search alone. P2-56 read a row the filter hides as no loss where the search
+finds nothing; that a search finding such rows shows an empty list it named under "Not measured" and did not run.
+**Done when:** a human decides: (a) the rows of an answered search stay listed whatever is typed — `alwaysShow`, as a difficulty prefix's rows
+do (P1-3) —, the search being the filter; given up: VS Code's narrowing of the rows in the pause before a search answers (P2-295), by which
+Enter in that pause takes a row that matches what was typed, and the order the search lists its rows in, where VS Code moves rows that all stay
+listed (P2-81). Or (b) as now, and README says that two spaces, or a space where the title has none, show nothing. Built with specs on VS
+Code's own QuickPick for `two  sum`, `n queens` and `str str`; README's sentence with it.
+**Notes:** needs human. The loop's recommendation: (b) — a wording, the smaller change, (a) giving up two behaviours the suite pins on purpose.
+Not measured: how a tab typed between two words is filtered; how often a user types so; 1.74.0.
+**Blocked:** a human's decision — the loop recommends (b); unblocked when a human decides. Filed blocked: nothing in it is the loop's to build
+before that.
+**Attempts:** 0
 
 ### [ ] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
@@ -10782,6 +10891,8 @@ table names the files that ask the helper, and is exactly those that do.
 **Notes (2026-12-02, lane features):** a duplication is all it would catch, so it comes after the lane's other items by value.
 Of a kind, and not filed: `acceptance.test.ts`'s `root` and the module's `captures` resolve the repository each on its own — a wrong one fails
 every spec that reads through it.
+[2026-12-03, lane search, the review of P2-380] Of a kind too: three suite files import `../unit/capturedList` — `pickProblem`, `newFile`,
+`acceptance` —, and no table names them: a fourth could be red until named.
 
 ### [x] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
 **Why:** Found while closing P2-64 (2026-12-02). `27cf6ed` renamed `## [Unreleased]` to `## 1.0.5` and set `package.json` to 1.0.5, and no commit

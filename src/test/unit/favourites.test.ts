@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { favouritesAsListed, favouritesFirst, favouritesOf, isStarred, syncFavourites, toggledFavourites } from '../../favourites';
 import type { LeetCodeProblemInfo } from '../../leetcodeCrawler';
 import type { ListedProblem } from '../../search/local';
+import { capturedDifficulties, capturedPaidOnly } from './capturedList';
 
 // BACKLOG P1-6. The favourites of the list, as they are kept in `globalState` and read back. What the list does with them — the
 // star on a row, the favourites first, the store written — is in src/test/suite/pickProblem.test.ts, as src/pickProblem.ts
@@ -91,8 +92,8 @@ describe('favouritesFirst', () => {
 // favourite is found by its slug —, and a list entry that carries the slug under another number says that the number is not followed.
 // BACKLOG P2-55: whether LeetCode makes the problem Premium-only is taken from the list with them, so that the row of a favourite says so.
 // The flags of Premium-only here are as the captured pages say them — 167 and 118 free, 170 Premium-only [read 2026-12-02, one entry a
-// line] —, but for 170 free in one list of the last spec, by design; held to no capture — to be read with the difficulties of this file's
-// lists (BACKLOG P2-380, its Notes)
+// line] —, but for 170 free in one list of the spec on whether LeetCode makes a favourite Premium-only, by design; held to the pages with
+// the difficulties of this file's entries since BACKLOG P2-380, by the two specs at the end of this describe
 describe('favouritesAsListed', () => {
   // Starred on a day LeetCode wrote the title as here and called the problem Easy; its list of later has it capitalised and Medium
   const twoSumII: LeetCodeProblemInfo = { questionId: '167', title: 'Two Sum II - Input array is sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Easy' };
@@ -101,6 +102,10 @@ describe('favouritesAsListed', () => {
   const pascalsTriangleListed: ListedProblem = { ...pascalsTriangle, paidOnly: false };
   // A problem LeetCode's list no longer holds
   const unlisted: LeetCodeProblemInfo = { questionId: '230', title: 'Kth Smallest Element in a BST', titleSlug: 'kth-smallest-element-in-a-bst', difficulty: 'Medium' };
+  // A problem the pages give Premium-only (BACKLOG P2-55): 170, Easy on the page
+  const twoSumIII: LeetCodeProblemInfo = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy' };
+  // The same problem, as the list holds it
+  const premiumOnly: ListedProblem = { ...twoSumIII, paidOnly: true };
 
   it('gives a favourite the title and the difficulty the kept list holds for its slug', () => {
     expect(favouritesAsListed([twoSumII], [twoSumIIAsListed])).toEqual([twoSumIIAsListed]);
@@ -147,10 +152,35 @@ describe('favouritesAsListed', () => {
   // BACKLOG P2-55. Whether LeetCode makes the problem Premium-only is taken from the kept list with the title and the difficulty, so that the
   // row of a favourite says so as a search's row of the problem does. Both ways: a row that says nothing is the old one
   it('gives a favourite whether LeetCode makes its problem Premium-only, as the kept list says it now', () => {
-    const twoSumIII: LeetCodeProblemInfo = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy' };
-    const premiumOnly: ListedProblem = { ...twoSumIII, paidOnly: true };
     expect(favouritesAsListed([twoSumIII], [premiumOnly])).toEqual([premiumOnly]);
     expect(favouritesAsListed([twoSumIII], [{ ...premiumOnly, paidOnly: false }])).toEqual([{ ...twoSumIII, paidOnly: false }]);
+  });
+
+  // BACKLOG P2-380. The entries of this file are written by hand, so each difficulty of a problem the captured pages of the list hold is
+  // LeetCode's own, held to theirs as `src/test/suite/pickProblem.test.ts` holds its seven: the three problems of the top of the file and
+  // this describe's. Which they are is stated first. Left out, named: `twoSumII`, starred Easy where the page says Medium — a difficulty
+  // LeetCode changed is this describe's point —; `unlisted`, on no captured page; and every entry the specs spread from these, which takes
+  // its difficulty from the one it is spread from
+  it("the difficulties of the entries of this file are LeetCode's own: each is what the captured pages of the list give its problem", () => {
+    const onThePages = [twoSum, threeSum, pascalsTriangle, twoSumIIAsListed, pascalsTriangleListed, twoSumIII]
+      .filter(problem => capturedDifficulties.has(problem.questionId));
+    expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['1', '118', '118', '15', '167', '170']);
+    for (const problem of onThePages) {
+      expect(problem.difficulty, problem.questionId).toBe(capturedDifficulties.get(problem.questionId));
+    }
+  });
+
+  // Their flags of Premium-only the same way, as the Notes of that item ask. Which the pages give Premium-only is stated first. Left out,
+  // named: 170 free in one list of the spec on whether LeetCode makes a favourite Premium-only, by design — both ways are shown there —;
+  // 15 Premium-only in the spec of `toggledFavourites` on the four fields kept, by design — a listed entry's flag is shown there to be
+  // left out of what is kept —; and 1 free in the spec of `favouritesOf` on the four fields of a problem, as the page says it
+  it("the flags of Premium-only of the entries of this file are LeetCode's own: each is what the captured pages of the list give its problem", () => {
+    const onThePages = [twoSumIIAsListed, pascalsTriangleListed, premiumOnly].filter(problem => capturedPaidOnly.has(problem.questionId));
+    expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['118', '167', '170']);
+    expect(onThePages.filter(problem => capturedPaidOnly.get(problem.questionId)).map(problem => problem.questionId)).toEqual(['170']);
+    for (const problem of onThePages) {
+      expect(problem.paidOnly, problem.questionId).toBe(capturedPaidOnly.get(problem.questionId));
+    }
   });
 });
 

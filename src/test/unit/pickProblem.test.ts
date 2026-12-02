@@ -7,6 +7,7 @@ import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem } from '../../search/local';
+import { capturedDifficulties, capturedPaidOnly } from './capturedList';
 
 /**
  * The row that says a search waits for LeetCode's problem list (BACKLOG P2-49): the first search of a day downloads the list before it can
@@ -367,5 +368,30 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
 
         list.escape();
         await run;
+    });
+});
+
+// BACKLOG P2-380. The two problems of this file are written by hand, so their difficulties are LeetCode's own, held to the captured pages
+// of the list for every problem of them that the pages hold — 1 on the page of the problems 1 to 100, 118 on that of 101 to 200 —, and
+// since the Notes
+// of that item their flags of Premium-only too, as `src/test/suite/pickProblem.test.ts` holds its seven. Which they are is stated first.
+// The page the last spec makes of `pascalsTriangle`, in LeetCode's shape, takes all five fields from it
+describe("the two problems of this file are LeetCode's own (BACKLOG P2-380)", () => {
+    it('each difficulty is what the captured pages of the list give its problem', () => {
+        const onThePages = [twoSum, pascalsTriangle].filter(problem => capturedDifficulties.has(problem.questionId));
+        expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['1', '118']);
+        for (const problem of onThePages) {
+            expect(problem.difficulty, problem.questionId).toBe(capturedDifficulties.get(problem.questionId));
+        }
+    });
+
+    // The pages give neither Premium-only: said, so that the reading tells a page making both Premium-only from one making neither
+    it('each flag of Premium-only is what the captured pages of the list give its problem', () => {
+        const onThePages = [twoSum, pascalsTriangle].filter(problem => capturedPaidOnly.has(problem.questionId));
+        expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['1', '118']);
+        expect(onThePages.filter(problem => capturedPaidOnly.get(problem.questionId))).toEqual([]);
+        for (const problem of onThePages) {
+            expect(problem.paidOnly, problem.questionId).toBe(capturedPaidOnly.get(problem.questionId));
+        }
     });
 });

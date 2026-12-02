@@ -22,6 +22,7 @@ import { openUntitled } from './untitled';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
 import { noWait } from '../unit/fixtures';
+import { capturedDifficulties, capturedPaidOnly } from '../unit/capturedList';
 
 // BACKLOG P1-1f. The first suites and the first specs of the last give no reader of `leetcode.language`, so the command's own reads VS
 // Code, where the setting is at `auto` unless a test wrote it. The last spec writes one, and the teardown of its suite puts it back: a
@@ -745,6 +746,15 @@ suite('LeetCode: New Problem File', () => {
         const crawler = asked(requests);
         // The list kept, as a search or an earlier activation leaves it: one page, Pascal's Triangle capitalised and Easy
         assert.strictEqual((await crawler.fetchProblemList()).length, 1);
+        // BACKLOG P2-380. `found` is written by hand and spells a difficulty and a flag: each is LeetCode's own, held to the captured page
+        // of the problems 101 to 200 as `src/test/suite/pickProblem.test.ts` holds its pages. `starred` is left out, by design: its 118 is
+        // Medium where the page says Easy — a difficulty LeetCode changed is this spec's point —, and its 230 is on no captured page
+        const onTheCapturedPages = found.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
+        assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['118']);
+        for (const question of onTheCapturedPages) {
+            assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+            assert.strictEqual(question.paidOnly, capturedPaidOnly.get(question.frontendQuestionId), question.frontendQuestionId);
+        }
         // Starred on a day LeetCode wrote the title in lower case and called it Medium; the second is in no list of LeetCode's
         const starred = [
             { questionId: '118', title: "Pascal's triangle", titleSlug: 'pascals-triangle', difficulty: 'Medium' },
