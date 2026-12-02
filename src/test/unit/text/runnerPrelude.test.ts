@@ -145,6 +145,11 @@ describe.skipIf(!hasPython3)("a real python3 runs the runner on a solution that 
   // README says so: a bare bisect(a, x) is not supported
   it('and a bare `bisect(a, x)` is not supported: the module is called, and the example fails', () => {
     const run = runRunner(WHERE, 'class Solution:\n    def where(self):\n        return bisect([1, 3], 2)\n', undefined);
-    expect([run.status, run.lines]).toEqual([1, ["FAIL example 1: raised TypeError: 'module' object is not callable", '0/1 examples passed']]);
+    // Python 3.12 and later add a hint to the message, ". Did you mean: 'bisect.bisect(...)'?" [read in CI run 46778249713,
+    // ubuntu-latest's python3, 2026-12-02]; 3.10 writes none [executed, macOS]. Either is the module called; nothing else is.
+    expect(run.status).toBe(1);
+    expect(run.lines).toHaveLength(2);
+    expect(run.lines[0]).toMatch(/^FAIL example 1: raised TypeError: 'module' object is not callable(\. Did you mean: 'bisect\.bisect\(\.\.\.\)'\?)?$/);
+    expect(run.lines[1]).toBe('0/1 examples passed');
   });
 });
