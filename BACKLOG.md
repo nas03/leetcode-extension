@@ -7852,7 +7852,7 @@ then makes README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md sa
 records in the Why's last sentence are reconciled with the same reading. The loop's reading, to ratify: the integrator's reading of a
 run stands for the human's, as INFRA-128's block has it. **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [ ] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+### [!] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
 changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
 -- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
@@ -7860,6 +7860,17 @@ human's.
 **Done when:** a human says which: the line names the version, and a spec — `src/test/unit/manifest.test.ts` reads the manifest already — holds it
 to `package.json`'s `version`, seen red on the manifest alone and on CLAUDE.md alone; or it names none and points to `package.json` for it, and it
 does. "Up to 1.0.4" in CLAUDE.md's Gotchas is history and stays.
+**Read before the block [read 2026-12-03, `autonomy-infra` at `7738215`; `git grep`]:** CLAUDE.md names a version twice — "v1.0.4" at
+line 7 ("What this is") and "up to 1.0.4" at line 515 (Gotchas, the old chord: history, which the Done when says stays) — and
+`package.json` says 1.0.5. No spec reads CLAUDE.md's text: `manifest.test.ts` names the file in its comments and as an entry of
+`.vscodeignore` alone. So the line is stale today and nothing is red.
+**Blocked:** the Done when opens with "a human says which", and the two roads are one line of CLAUDE.md apart — unblocked when the
+human writes the road here and sets the item back to `[ ]`, or makes the change and closes the item with a word. The loop's road, to
+decide: the second — line 7 names no version and points to `package.json` for it —, held by a spec on the paragraph of "What this is"
+alone (no version in it, `package.json` named), as the first road's spec would hold the other way. For the Why's own reason: a line
+that names the version goes stale at every release, and under the first road the gate is red from each release until CLAUDE.md's line
+follows it — a release being the human's, that red would be the loop's to clear. **Attempts:** 0 — nothing was built: the blocker is a
+human's decision.
 
 ### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
