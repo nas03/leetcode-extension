@@ -10813,13 +10813,19 @@ times, which a prefix as short as possible fails too, where a row of twice passe
 JSDoc's "the last `problems/`" made "the last one with text after it", with a row. Its follow-up taken too: the two examples' bullet links
 to "Show Hints" by an anchor, as the README links to its Settings.
 
-### [ ] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
+### [!] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
 **Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f
 was cut again, into the pure part, the function and the command. Three live texts were put right with it (the bullet of P1-10e under Unreleased in the CHANGELOG, the comment of
 `src/test/unit/hints.test.ts`, P2-73). The Done record of P1-10e says six times that the command is P1-10f, and that the README rows of its two messages are owed to it. Nothing
 checks that what a record says is owed still points at an open item.
 **Done when:** decided once for every record: either the records of Done items are history and stay as written, and the loop section of CLAUDE.md says so, or such a pointer is
 rewritten at the split — then the six of P1-10e name P1-10h. It touches the loop section of CLAUDE.md, so it is the integrator's.
+**Blocked (2026-12-02, lane features):** the first Ready item of the lane's list in file order, and the integrator's by its own words.
+Its Done when is one decision for every record — the records of Done items are history and stay as written, or such a pointer is
+rewritten at the split — and its first branch is written into the loop section of CLAUDE.md: a lane session decides neither.
+Read and not changed: the six are in P1-10e's Why, the fourth clause of its Done when, its Notes, its Review (twice) and its size line.
+Unblocked when a **Decision** line here says which of the two; then the six pointers of P1-10e's record to P1-10h are the loop's, or nothing is.
+**Attempts:** 0 (not built; no WIP branch).
 
 ### [ ] P2-73 · No capture shows LeetCode's answer to the hints query `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** every answer HTTP 200, byte for byte in `src/test/unit/responses/live-hints-*.json`. A problem with hints (`two-sum`): a list of 3 strings, and they hold HTML (`<code>x</code>`). Without hints (`add-two-numbers`, `combine-two-tables`): `"hints":[]`. Premium-only (`meeting-rooms`): `"hints":null` — today refused as `blocked` (an answer of an unexpected shape), so a Premium problem must be read as having no hints or reported as Premium; and the hints' HTML wants `htmlToText`. Left: specs on the captures, and those two fixes.
