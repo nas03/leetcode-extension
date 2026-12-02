@@ -3985,6 +3985,17 @@ names the blocks and the `try` statements it leaves. A plain `for` whose head de
 of P2-371; read, not run]. Nothing is asked of `break`, `return` or `throw` [read, not run]: the code a `break` goes on with stands after
 all it passes, in the text as in the evaluation, and `return` and `throw` end the flow.
 
+### [ ] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
+**Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`
+alone — the hazard's second way on 1.74.0, where a closed document keeps its text (CLAUDE.md, Gotchas) —, but no row of
+`src/test/unit/untitled.test.ts` hands a third such document and reads the message: the two rows of `thirdTime` whose document is closed
+take it from the documents too, and the row `closed under the helper as its opening settles` leaves it listed and asserts no message. With
+the reading narrowed to `isClosed && !textDocuments.includes(document)` the spec stays green [the reviewer's mutant; read, not run].
+**Done when:** `thirdTime` has a row whose three documents are closed and left among the documents, and it expects `closed as it opened`;
+that mutant is red; `npm run check` is green.
+**Notes:** free to take; the lane core's file, beside P2-404. About five lines: a `close` that sets `isClosed` and takes nothing from the
+documents, three documents handed over, `state.settles` set to it three times.
+
 ### [ ] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
 **Why:** P2-383's record [executed 2026-12-02, lane text] names line 87 of `src/test/unit/brokenOutput.test.ts`, `expect(control.status).toBe(1)`,
 for one red gate of three, two other lanes running vitest beside it: by its lines the child died of `EPIPE` — line 86 passed — and of
@@ -4246,7 +4257,7 @@ passes a `finally` that awaits, waits between the two — each run — and is re
 `awaitsEvaluatedIn`. No product source changed. About 208 raw lines, 148 of them the spec's, over four files: the heading's `S` is `M` by
 its lines.
 
-### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
+### [x] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
 **Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
 asked for and asks nothing of its language. With an empty content — `acceptance.test.ts` (the daily command's spec) and
 `defaultMessages.test.ts` — that comparison holds of any open, empty document: of the first way the hazard shows (the module's comment), where
@@ -4259,8 +4270,43 @@ for; `src/test/unit/untitled.test.ts` has a row for it; the suite is green on bo
 asked for, an open empty document in it is what was asked for and nothing is lost; the reviewer's "default-language document" is an inference.
 The name of a language is read from `document.languageId`, as the suite asserts it (`pickProblem.test.ts`, `daily.test.ts`). Of the openings
 P2-201c took, `acceptance.test.ts`'s is the one with an empty content.
+**Done:** this commit — `isAsAsked` (`src/test/suite/untitled.ts`) reads the language back with the text: a document is as asked when it
+is open, among the documents, in the language asked for and with the content's lines; so one handed over in another language is given up
+and the helper opens again. `whatBecame` names the language before the text — `in plaintext, not java (untitled:Unit-3)` —, for asked for
+an empty content "empty" would name what was asked for; closed and gone are told first still. `src/test/unit/untitled.test.ts`, 24 specs:
+its fake document has a language and the mock's new one the language asked for; eight rows more — a document handed over in another
+language, its text as asked, is given up; asked for an empty document and handed an empty one in another language, the opening of
+`acceptance.test.ts` and `defaultMessages.test.ts`, it opens again and resolves with the second; asked for an empty document, it resolves
+with the empty one VS Code hands it, in the language asked for (the control); asked for an empty document in Java and handed a third in
+`plaintext` or in Python, it rejects naming its language, the three openings each asked for in Java (two rows, the review's); a third in
+another language with its text as asked, one closed as it opened and one gone from the open documents, by three rows of the table.
+**Measured** [executed 2026-12-03, throwaway specs of the suite since removed; each closed all editors, opened a Python document, waited
+10 ms, read it and showed it, and was given its time and not a count]: the empty `Untitled-1` is in `plaintext`. On 1.74.0, asked for
+`x = 1\n` — the loop of P2-201a's shape —: 15680 openings in 420 s, 4 taken (1 in 3920), the four alike: the document asked for opened in
+Python and was closed, an empty `Untitled-1` in `plaintext` opened in its place, `openTextDocument` resolved with that one, and it was
+the one untitled document left. Asked for an empty document: none taken in 16103 openings (420 s) with an empty document closed before
+each opening, nor in 11968 (480 s) with one holding `x = 1\n` shown and closed right before each — 28,071, where the control's rate
+expects seven —, so where the document opened is empty the hazard is far rarer or does not come: an inference from three loops, none
+reversed. So the helper as it was would take the empty one for the one asked for where the hazard comes, and reads its language now;
+whether the hazard reaches the two openings of the suite, which ask for an empty document, is not seen. Not measured: 1.149.0 — the
+one run meant for it opened the whole suite instead, compiled afresh from a source the throwaway was gone from.
+**Mutants** [executed 2026-12-03, the helper's source against the unit spec as committed, each restored to an empty unstaged diff]: the
+language not read (5 red); the report's language test inverted (4); every language Python (2); an empty document named before its
+language (2); the report naming Python whatever was asked (2 — green until the Java rows: the review's); a Python document taken for any
+language asked (1, the review's); the language named before the closing, and before its going from the documents (1 each, the review's).
+**Gate** on the tree as committed: `npm run check` 3284 unit tests in 53 files, exit 0; `npm run test:ext` on VS Code 1.149.0 336 passing,
+4 pending (the desktop's focus), then 1 passing, exit 0; `npm run test:ext:floor` on 1.74.0 337 passing, 3 pending, then 1 passing, exit 0;
+`npx vsce ls` the six; every leg again on the tree as committed. No CHANGELOG entry:
+nothing a user sees changed. 194 raw lines over four files — BACKLOG.md 47, the unit spec 109, the helper 29, CLAUDE.md 9 —: the heading's
+`S` is `M` by its lines. Found and filed as P2-407 (the
+core inbox, Ready): a third document closed as it opened and left among the documents is named "not what was asked for".
+**Review:** APPROVE WITH FIXES at the first pass — one must-fix (the mutants' counts were read against the spec before its last rows:
+re-run against the committed spec), two should-fix taken (the report's language held in a row asked for in Java — two rows, by
+`it.each`; the comment's claim on the real `Untitled-1`, reworded once measured), three follow-ups: two built as rows (closed and gone,
+in another language), one filed (P2-407); APPROVE at the second — one should-fix taken (gone, held by its row). A third pass was asked
+on the Measured paragraph and the comments; it had not answered at the commit.
 
-### [ ] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
+### [x] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
 **Why:** The review of P2-201c, by reading; not run. `callsOf` (`src/test/unit/suiteUntitled.test.ts`) knows a callee that is a property access
 or an identifier. `(vscode.workspace.openTextDocument)({ … })`, `vscode.workspace.openTextDocument!({ … })` and
 `(vscode.workspace.openTextDocument as …)({ … })` are neither, so such an opening is seen by nothing — the spec's head names the shapes
@@ -4268,6 +4314,30 @@ since P2-201c. `unwrapped` takes such wrappers off an argument, and is not asked
 **Done when:** `callsOf` unwraps the callee with `unwrapped`; the reading's table has a row for each of the three shapes; an opening so written
 in a spec file is red (a mutant, undone); `npm run check` is green.
 **Notes:** free to take. One token: `const callee = unwrapped(node.expression);`.
+**Done:** this commit — `callsOf` (`src/test/unit/suiteUntitled.test.ts`) reads the callee through `unwrapped`, as it read an argument
+before: the Notes' one token, `const callee = unwrapped(node.expression);`. A call behind parentheses, `!` or `as` on its callee is a
+call of the function still. The reading's table has a row for each of the three shapes — each opens an untitled document —, and a
+control: such a callee handed `vscode.Uri.file(file)` opens none, `[false]` and not `[]`. `callsOf` reads `openUntitled` too, so the
+table of its order has two rows: the helper behind `as`, asked (language, content), and asked the other way round. The module's comment
+counts the three shapes as seen; its "not seen" list keeps an object built elsewhere, an argument that is no object literal on its
+face, a function renamed and `workspace['openTextDocument']`. No source of the suite changed.
+**Executed** [2026-12-03, the unit spec alone after each step; each mutant undone, to an empty diff for its file]: the Why was by
+reading and is by a run now. The four rows of `openTextDocument` red on the reading as it stood, `[]` for each; with a mutant in
+`openDocument` (`src/test/suite/daily.test.ts`: an opening in each of the three shapes) the two specs that read the suite green, 41
+passed — the reading was blind to its three lines. The token in, the mutant still there: the four rows green, the two specs red and
+naming them — `src/test/suite/daily.test.ts:142`, `:143`, `:144` by the file's row, the file three times by the folder's. The helper's
+mutant, `(openUntitled as typeof openUntitled)('x = 1\n', 'python')` in the same function: two red — the order spec's, one fault in its
+array, and the next spec's, `daily.test.ts:142` named as accepted once its arguments are swapped, which a call in the right order
+never is.
+**Gate** on the tree as committed: `npm run check` 3290 unit tests in 53 files, exit 0; `npm run test:ext` on VS Code 1.149.0 336
+passing, 4 pending (the desktop's focus), then 1 passing, exit 0 — that run before the helper's two rows went in, which no source of
+the suite reads. The floor was not run: no source of the suite changed. No CHANGELOG entry: nothing a user sees changed.
+**Review** (loop-reviewer, foreground, 5.5 min / 81.7k tokens / 14 tool uses): APPROVE; no must-fix; three should-fix taken — the
+Gate's clause said of `npm run test:ext` alone, a check without the helper's rows printing 3288; the size, recounted; the comments
+named three of the five wrappers `unwrapped` knows, and point at its list now. Follow-ups: `workspace['openTextDocument']` and the
+other shapes not seen stay so by the review's reading too — an honest limit, one more branch if ever wanted; the helper's two rows
+belong, `callsOf` serving both readings. The reviewer ran `npm run check` (3290 in 53) and the spec (47); the mutants it read.
+About 50 raw lines over two files — BACKLOG.md 26, the unit spec 24 —: an `S` by its lines.
 
 ### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life

@@ -575,9 +575,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   had answered, 5 had their document closed 0.1 to 0.3 ms after it opened, and none of 9958 on 1.148.0 did [executed
   2026-12-02] — (BACKLOG P2-201a). So the suite's `openDocument` helpers (`fetchAndInsert.test.ts`, `daily.test.ts`) open an
   untitled document through `openUntitled(language, content)` (`src/test/suite/untitled.ts`, a module and no spec file): 2 ms after
-  `openTextDocument` answered it reads the document back, and while that is not as asked — empty, closed, gone —, it opens again, twice at
-  most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); a document it gave up stays
-  open (BACKLOG P2-304). Since P2-201b six more spec files open their untitled documents through the helper as well —
+  `openTextDocument` answered it reads the document back, and while that is not as asked — empty, closed, gone, or in another language than
+  the one asked for, read back with the text since P2-342: asked for an empty content, as `acceptance.test.ts` and `defaultMessages.test.ts`
+  ask, the text alone takes any open empty document for the one asked for, and the empty `Untitled-1` is in `plaintext` [executed
+  2026-12-03, 1.74.0: 4 of 4 where a document with content was asked; asked for an empty document, none of 28,071 openings was taken] —, it
+  opens again, twice at most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); a document
+  it gave up stays open (BACKLOG P2-304). Since P2-201b six more spec files open their untitled documents through the helper as well —
   `fetchAndInsert.test.ts`, `pickProblem.test.ts`, `problemLink.test.ts`, `showHints.test.ts`, `defaultMessages.test.ts` and
   `daily.test.ts` —, and since P2-201c the last three, `extension.test.ts`, `newFile.test.ts` and `acceptance.test.ts`: no spec file
   opens an untitled document with `openTextDocument`; a file on disk is still opened by `openTextDocument(vscode.Uri.file(…))`.
