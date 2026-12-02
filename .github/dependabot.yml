@@ -13,6 +13,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Version updates for the devDependencies alone (INFRA-11). Runtime dependencies ship in the VSIX: a new version of
+    # one is a human's decision (BACKLOG.md, P2-2). Written from memory, offline: until a human reads Dependabot's
+    # reference (BACKLOG.md, INFRA-147) the ignore rule for `axios` stays below as well.
+    allow:
+      - dependency-type: development
     # One pull request for the minor and patch updates of the devDependencies. A major version comes in a pull
     # request of its own, with a CI run of its own: one major is one decision (TypeScript 6/7 is BACKLOG.md, P2-170),
     # and one that breaks the gate must not hold up the updates that pass it.
@@ -23,12 +28,18 @@ updates:
           - minor
           - patch
     ignore:
-      # Runtime dependencies ship in the VSIX: a new version of one is a human's decision (BACKLOG.md, P2-2). Not known
-      # here is whether this rule also keeps Dependabot from proposing a security update — P2-6 in BACKLOG.md says so.
+      # The runtime dependency. Not known here is whether this rule also keeps Dependabot from proposing a security
+      # update — P2-6's review remembers so; INFRA-147 decides whether it goes.
       - dependency-name: axios
-      # Pinned by src/test/unit/manifest.test.ts, so move these rules with the pins. The types follow the
-      # `engines.vscode` floor (`~1.74.0`): no newer version passes the gate. mocha 12 cannot load in the oldest VS
-      # Code, so the test runner stays on 10.x (P2-5): its minor and patch updates still come.
+      # Pinned by src/test/unit/manifest.test.ts, so move these rules with the pins: dependabot.test.ts reads them from
+      # there and from package.json, and fails on a pin without its rule and on a rule that outlived its pin (INFRA-11).
+      # The Node types follow CI's oldest Node (22): a major of them lets the compiler accept what Node 22 lacks. A pull
+      # request for 26 came while nothing pinned it.
+      - dependency-name: '@types/node'
+        update-types:
+          - version-update:semver-major
+      # The types of VS Code follow the `engines.vscode` floor (`~1.74.0`): no newer version passes the gate. mocha 12
+      # cannot load in the oldest VS Code, so the test runner stays on 10.x (P2-5): its minor and patch updates still come.
       - dependency-name: '@types/vscode'
       - dependency-name: mocha
         update-types:

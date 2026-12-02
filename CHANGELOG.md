@@ -44,6 +44,15 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   sentence says what the default does, as the diagram does: by default a docstring or comments in the language of the file, with
   its starter code; Python3 otherwise. A unit test holds the sentence to what the default of `leetcode.language` chooses and to
   how today's challenge is written in that language. No change to the extension's behaviour.
+- The keybinding probe presses the first key of the six chords that work outside an editor with the file tree of the Explorer and
+  with the Output panel focused in the instance with the extension as well, where each must start a chord and nothing more is
+  pressed; until now those two places were measured without the extension alone. Measured on macOS with VS Code 1.148.0 and
+  1.74.0. No change to the extension's behaviour (BACKLOG INFRA-68a).
+- The keybinding probe presses the first key with the Command Palette open on its input as well — without the extension it must be
+  bound to nothing there; with it, the chords that work outside an editor must start —, and it holds the notebook's state to what it
+  is, command mode: a cell focused, its editor not. Until now the page said only that the focus was in the notebook, which holds
+  with a cell's editor focused too. Measured on macOS with VS Code 1.148.0 and 1.74.0. No change to the extension's behaviour
+  (BACKLOG INFRA-68b).
 - The README's "Keyboard Shortcut" section said the Windows/Linux chords were not measured, and `Ctrl+D` and `Ctrl+Alt+J` with
   them. CI has measured them since: on Windows every check of the keybinding probe passed, and on Linux some. The section says
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
@@ -53,6 +62,32 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   answers: a star clicked makes the rows again and they stay unmarked, left to VS Code's filter as the rows of any search without
   the prefix; and the focus is on the first row, as it is after every keystroke — VS Code's own doing, measured on 1.74.0,
   1.148.0 and 1.149.0; the rows made anew do not move it further. No change to the extension's behaviour (BACKLOG P2-340).
+### Development
+
+- `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
+  root's files alone, so `**/*.log` is there too; `manifest.test.ts` pins both lines and lists a folder of its own with vsce (INFRA-14).
+- Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
+  temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
+  removes it beside its instances' profiles (INFRA-21).
+- The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
+  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+- The development tree's `cross-spawn` (eslint's) moved from 7.0.6 to 7.1.2, out of a critical advisory (GHSA-ghv9-86vm-4v8m); the two
+  findings `npm audit` still names — `minimatch` under vsce, `serialize-javascript` under mocha 10 — are dev-only and recorded as
+  accepted; the runtime tree has none (INFRA-13).
+- Dependabot no longer proposes a new major of `@types/node`, which follows CI's oldest Node (22) and is now pinned by
+  `manifest.test.ts`; its version updates are allowed for the development dependencies alone (beside the ignore rule for `axios`, until
+  a human reads Dependabot's reference); `dependabot.test.ts` reads each pinned rule from the gate's pins and `package.json` (INFRA-11).
+- The keybinding probe sees a key from the desktop in a terminal where VS Code logs it by a soft dispatch alone, as on Linux, and
+  reports a failed check there as `DISTURBED`; a line VS Code logs in chord mode names the key it resolves (BACKLOG INFRA-132).
+- The keybinding probe closes every toast before it brings about the state with no editor, so on VS Code 1.74.0 the copy-link chord
+  no longer waits on the open-link chord's toast; a state not seen says which part was missing, and a command not seen says when the
+  window lacked the desktop's focus (BACKLOG INFRA-140; INFRA-111 not reproduced in 18 floor runs).
+- The keybinding probe's instance without the extension waits until VS Code's built-in extensions have registered their keybindings —
+  a key of markdown's, pressed in a markdown file, starts its chord — instead of sleeping 3 s (BACKLOG INFRA-112).
+- The keybinding probe reads each key of a chord from where the key before it stopped reading VS Code's log (BACKLOG INFRA-113a).
+- The keybinding probe presses a key again, three attempts at most, in a state it did not get to — on VS Code 1.74.0 a completion
+  provider registered late re-runs the suggest list under it — and says at which attempt it got there and why the ones before did
+  not (BACKLOG INFRA-111).
 
 ## 1.0.5
 

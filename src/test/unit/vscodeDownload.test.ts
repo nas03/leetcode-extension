@@ -1,8 +1,9 @@
+import { EventEmitter } from 'events';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { describe, expect, it, vi } from 'vitest';
-import { downloadDeadlineMs, downloadVSCode } from '../vscodeDownload';
+import { downloadDeadlineMs, downloadVSCode, endAsSignalled } from '../vscodeDownload';
 
 /**
  * The deadline on the download of VS Code behind `npm run test:ext` (INFRA-18). `src/test/runTest.ts` starts VS Code as
@@ -134,6 +135,84 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
     expect(library).toMatch(/if \(process\.platform === 'win32'\) \{\s*const \[buffer, JSZip\] = await Promise\.all\(\[\(0, util_2\.streamToBuffer\)\(stream\), import\('jszip'\)\]\);/);
     // The tar.gz way hands the stream to tar as it comes.
     expect(library).toMatch(/spawnDecompressorChild\('tar', \['-xzf', '-', [^\n]*\], stream\);/);
+  });
+
+  // INFRA-21. A signal that ends the launcher while it downloads: the library's own cleanup does not run, and runTests has no
+  // handler yet. The signals are an emitter of the spec's own, and `end` stands in for ending the process.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    it(`removes the archive it staged when ${signal} comes during the download, and then ends as the signal would have`, async () =>
+      withTempDir(async (tmp) => {
+        writeFileSync(archive(tmp, 'vscode-test-0.zip'), 'an archive a run that was killed left');
+        const signals = new EventEmitter();
+        const ended: { signal: string; left: string[] }[] = [];
+        const end = (by: NodeJS.Signals) => ended.push({ signal: by, left: readdirSync(tmp).sort() });
+        let staged!: () => void;
+        const arrived = new Promise<void>((resolve) => (staged = resolve));
+        void downloadVSCode(async () => {
+          writeFileSync(archive(tmp), 'half the archive');
+          staged();
+          return new Promise<never>(() => {});
+        }, { tmp, signals, end });
+        await arrived;
+        expect(signals.listenerCount(signal), 'a listener while it downloads').toBe(1);
+        signals.emit(signal);
+        // Removed before the end, and only the archive of this download; its listeners are gone, so the signal sent again is
+        // the default's, which ends the process.
+        expect(ended).toEqual([{ signal, left: ['vscode-test-0.zip'] }]);
+        for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+          expect(signals.listenerCount(each), each).toBe(0);
+        }
+      }));
+  }
+
+  it('leaves no listener behind once the download is over, finished or failed: a signal after it is not its business', async () =>
+    withTempDir(async (tmp) => {
+      const signals = new EventEmitter();
+      const end = vi.fn();
+      await downloadVSCode(async () => 'the executable', { tmp, signals, end });
+      await expect(downloadVSCode(async () => {
+        throw new Error('Failed to download');
+      }, { tmp, signals, end })).rejects.toThrow('Failed to download');
+      for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+        expect(signals.listenerCount(each), each).toBe(0);
+      }
+      expect(end).not.toHaveBeenCalled();
+    }));
+
+  it('ends the process by default: the signal sent again to itself once its listeners are gone', async () =>
+    withTempDir(async (tmp) => {
+      const signals = new EventEmitter();
+      const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
+      try {
+        let staged!: () => void;
+        const arrived = new Promise<void>((resolve) => (staged = resolve));
+        void downloadVSCode(async () => {
+          writeFileSync(archive(tmp), 'half the archive');
+          staged();
+          return new Promise<never>(() => {});
+        }, { tmp, signals });
+        await arrived;
+        signals.emit('SIGTERM');
+        expect(kill).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+        expect(readdirSync(tmp)).toEqual([]);
+      } finally {
+        kill.mockRestore();
+      }
+    }));
+
+  it('exits with 128 + the signal\'s number where the signal cannot be sent again, as SIGHUP on Windows', () => {
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+      throw Object.assign(new Error('kill ENOSYS'), { code: 'ENOSYS' });
+    });
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    try {
+      endAsSignalled('SIGHUP');
+      expect(kill).toHaveBeenCalledWith(process.pid, 'SIGHUP');
+      expect(exit).toHaveBeenCalledWith(129);
+    } finally {
+      kill.mockRestore();
+      exit.mockRestore();
+    }
   });
 
   // Permissions hold nobody back as root, and on Windows they do not stop a file from being removed.
