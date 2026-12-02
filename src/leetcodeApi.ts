@@ -19,6 +19,17 @@ export interface TransportOptions {
 export type Transport = (query: string, variables: Record<string, unknown>, options?: TransportOptions) => Promise<unknown>;
 
 /**
+ * What axios rejects with at a cancel, by its message and its code: an `Error` "canceled" whose `code` is `ERR_CANCELED` — axios's own is a
+ * `CanceledError`, named so and carrying `__CANCEL__`, read by nothing here. The rejection of a request its caller gives up —
+ * `sendWithTimeout`, once the caller's `signal` is aborted (BACKLOG P2-320), and the crawler's wait before a retry, ended by the problem
+ * list's stop (BACKLOG P2-365) —, built here for both (BACKLOG P2-384): a new error at every call; the caller, which gave the request up,
+ * reports its own reason in its place.
+ */
+export function cancelledError(): Error & { code: string } {
+	return Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' });
+}
+
+/**
  * The default transport. With `timeoutMs`, axios gives the request up after that long (`ECONNABORTED`); with `signal`, as soon
  * as the signal is aborted (BACKLOG P2-97).
  */
@@ -57,7 +68,7 @@ export function sendWithTimeout(transport: Transport, query: string, variables: 
 			abort.abort();
 		}, timeoutMs);
 		giveUp = () => {
-			reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' }));
+			reject(cancelledError());
 			abort.abort();
 		};
 	});

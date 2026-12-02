@@ -3966,18 +3966,70 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
+### [ ] P2-391 · Nothing standing holds the cancel error to one builder: its literal written again in a product source turns no spec red `S`
+**Why:** The review of P2-384. `cancelledError` (`src/leetcodeApi.ts`) is what `giveUp` of `sendWithTimeout` and the crawler's `waitFor` reject
+with, and three mutants of it, each restored, turned red the specs of both callers. But those specs compare each caller's rejection with
+literals of their own, as they should; so a third copy of `Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })`, written in a
+product source, would leave every spec green — as the two copies stood from P2-365 to P2-384. [executed 2026-12-02, `git grep -n -E
+"ERR_CANCELED|new Error\('canceled'\)" -- src`] The code is written once in the product sources, in the body of `cancelledError`, and named
+in three doc comments; the rest is under `src/test`.
+**Done when:** a unit spec reads the product sources — `src/` outside `src/test`, as TypeScript, as `readme.test.ts` reads them for
+`new LeetCodeError(` — and fails on a string literal `ERR_CANCELED` or `new Error('canceled')` outside the body of `cancelledError`; a copy
+put back into `waitFor` by hand turns it red and the tree as it stands is green, both shown once; `npm run check` is green.
+**Notes:** to route: the lane core's files. Free to take. A reading counts what is written: a copy with a message or a code of its own is not
+seen, and the callers' specs catch that only where they compare.
+
+### [ ] P2-388 · `httpError` is one copy by spec file, in five, and `tooManyRequests` in two: one of each in `fixtures.ts`? `S`
+**Why:** The review of P2-385. [read 2026-12-02, `git grep`] `httpError` — `Object.assign(new Error(…), { response: { status, data } })` — is
+declared at the file's level of `daily.test.ts`, `examples.test.ts`, `hints.test.ts`, `leetcodeApi.test.ts` and `leetcodeCrawler.network.test.ts`;
+P2-385 made `tooManyRequests` one helper in the last, and `readme.test.ts` keeps a copy of its own, a `const`. `fixtures.ts` holds data alone
+(`graphqlResponse`, `noWait`) and no error. What P2-385's Why says of two describes goes for the files: a change to how a spec builds a 429, or
+an error of a status, is made in one and not the others.
+**Done when:** one `httpError` and one `tooManyRequests` are exported from `src/test/unit/fixtures.ts`, each of the six spec files imports them
+and its own copy is gone, their specs are green and so is `npm run check`; or the copies stand and this record says why.
+**Notes:** to route: `fixtures.ts` and five of the six files are the core lane's, `readme.test.ts` is lane infra's. Free to take.
+
+### [x] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
 **Why:** Found in the second read of P2-365, which gave the P2-98 describe a helper of that name for a 429 with a `Retry-After` header, beside the
 one the retry spec has had since P1-7: the same four lines twice, and a change to how the spec builds a 429 is made in one and not the other.
 **Done when:** one helper at the file's level, beside `httpError`, called by both describes; their specs stay green, and so does `npm run check`.
+**Done:** this commit — the retry spec's helper is at the file's level of `src/test/unit/leetcodeCrawler.network.test.ts`, under `httpError`, and the
+P2-98 describe's copy is gone: both describes call the one. Its body is the retry spec's, as it stood — `retryAfter` may be left out, and then there
+is no header —; the P2-98 describe's two calls pass `'30'`, as they did to its own. [executed 2026-12-02, the file alone under vitest] Two mutants of
+the one helper, each restored: the status made 503 — 7 red, five of the retries describe and the two of the P2-98 describe that wait on a 429 —; the
+header left out whoever asks for it — 5 red, three of the retries describe and the same two. `npm run check` exit 0 (2785 tests), `npm run test:ext`
+exit 0 (315 passing, 3 pending, VS Code 1.149.0); the floor run, the probe and CI not run: no file of the extension's own is touched. Not taken: a
+third copy of the lines is `readme.test.ts`'s (`const tooManyRequests`), a file that has no `httpError`; `httpError` itself is one copy by spec
+file, in five — one helper by file is the specs' way; one of each for every spec file is P2-388's to decide. Review (loop-reviewer): APPROVE, no
+must-fix; two should-fix, both taken — this record said `readme.test.ts` held an `httpError`, and miscounted its own lines. Size: 42 raw lines
+(the spec 6 + 11, `CHANGELOG.md` 3 + 0, `BACKLOG.md` 21 + 1): `S`.
 
-### [ ] P2-384 · What axios rejects with at a cancel is built in two modules: `giveUp` of `sendWithTimeout` and the crawler's `cancelledError` `S`
+### [x] P2-384 · What axios rejects with at a cancel is built in two modules: `giveUp` of `sendWithTimeout` and the crawler's `cancelledError` `S`
 **Why:** Found in the review of P2-365. `Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })` is written twice: in `giveUp`
 (`sendWithTimeout`, `src/leetcodeApi.ts`) and in `cancelledError` (`src/leetcodeCrawler.ts`, the wait before a retry). Each comment says what it
 is — what axios rejects with at a cancel, which the caller replaces by its own reason — and nothing holds the two to each other.
 **Done when:** one function of the HTTP seam (`src/leetcodeApi.ts`) builds it, exported and called by both, with a spec of its own; the specs of
 `sendWithTimeout` (`src/test/unit/leetcodeApi.test.ts`) and of the wait (`src/test/unit/leetcodeCrawler.pure.test.ts`) stay green, and so does
 `npm run check`.
+**Done:** this commit — `cancelledError()` is exported from `src/leetcodeApi.ts`, above `sendWithTimeout`, whose `giveUp` calls it now; the
+crawler imports it: its own `cancelledError` is gone, and `waitFor`'s doc says where the rejection is built. Its body is the crawler's line as
+it stood, and its type says what it builds, `Error & { code: string }`. A `describe` of its own in `src/test/unit/leetcodeApi.test.ts`: an
+`Error` "canceled" whose `code` is `ERR_CANCELED`, and a new error at every call. [read 2026-12-02, axios 1.21.1: `lib/adapters/http.js`,
+`lib/cancel/CanceledError.js`] What its doc says of axios is read there: a signal aborted makes the http adapter reject with
+`new CanceledError(null, config, req)`, "canceled" by `ERR_CANCELED` — axios's is named `CanceledError` and carries `__CANCEL__` as well,
+which nothing of the extension reads: the crawler replaces the rejection by the stop's reason (`request`). [executed 2026-12-02, vitest]
+Written first, the two specs were red (`TypeError: cancelledError is not a function`). Three mutants of the one function, each restored: the
+code made `ERR_ABORTED` — 5 red: two of `sendWithTimeout` and the function's own shape spec in `leetcodeApi.test.ts`, the two of the wait
+in `leetcodeCrawler.pure.test.ts` —; the message made "cancelled" — the whole unit suite, 4 red, in those two files alone: one of
+`sendWithTimeout`, the shape spec and the two of the wait —; one error kept at the module's level — 1 red, the spec of a new error. So each
+caller's specs reach the one function. `npm run check` exit 0 (2787 tests), `npm run test:ext` exit 0 (318 passing, then 1 passing, VS Code
+1.149.0); the floor run, the probe and CI not run: the extension's behaviour is as it was. Left as they are: the literal a fake transport
+rejects with in one spec of `sendWithTimeout`, and `CANCELLED` of the wait's describe — each states what a caller rejects with, beside the
+function's own spec —; and CLAUDE.md's row of `src/leetcodeApi.ts`, which names the seam's parts by their use and no error's builder.
+Review (loop-reviewer): APPROVE, no must-fix, no should-fix; two follow-ups — the doc's saying that axios's own is a `CanceledError`, which
+carries `__CANCEL__` too, taken; a standing reading of the literal in the product sources, filed as P2-391. The extension run was on the tree
+before that clause, a comment alone. Size: 79 raw lines (`src/leetcodeApi.ts` 12 + 1, `src/leetcodeCrawler.ts` 4 + 6, the spec 19 + 1,
+`CHANGELOG.md` 2 + 0, `BACKLOG.md` 33 + 1, P2-391's record 12 of them): `S`.
 
 ### [ ] P2-383 · `src/text/examples.ts` keeps two cursors in module-level regular expressions: `LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` `S`
 **Why:** Found while P2-321b was built. [executed 2026-12-02] With what is written through a top-level `const` counted, the reading of the

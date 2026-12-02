@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { axiosTransport, LeetCodeError, LeetCodeErrorKind, responseData, sendWithTimeout, Transport, TransportOptions, transportError } from '../../leetcodeApi';
+import { axiosTransport, cancelledError, LeetCodeError, LeetCodeErrorKind, responseData, sendWithTimeout, Transport, TransportOptions, transportError } from '../../leetcodeApi';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 // handoff/repro/api-probe/responses/r10-daily.json — the body that came with HTTP 400 for an invalid query.
 import graphqlErrorsResponse from './responses/r10-daily.json';
@@ -177,6 +177,24 @@ describe('sendWithTimeout', () => {
 
     expect(transport.mock.calls[0][2]?.signal?.aborted).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// BACKLOG P2-384. What axios rejects with at a cancel is built in one place: `sendWithTimeout` above rejects with it once its caller's
+// signal is aborted, and so does the crawler's wait before a retry when the problem list's stop ends it (its specs are in
+// leetcodeCrawler.pure.test.ts, each with the error's message and code of its own). Until now each module built its own copy
+describe('cancelledError', () => {
+  it('is what axios rejects with at a cancel: an Error "canceled" whose code is ERR_CANCELED', () => {
+    const error = cancelledError();
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('canceled');
+    expect(error.code).toBe('ERR_CANCELED');
+  });
+
+  // A function, not one error kept: every request given up rejects with an error of its own, its stack included
+  it('is a new error at every call', () => {
+    expect(cancelledError()).not.toBe(cancelledError());
   });
 });
 

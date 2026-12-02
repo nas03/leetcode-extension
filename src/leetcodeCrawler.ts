@@ -1,4 +1,4 @@
-import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, MAX_RETRIES, responseData, retryDelayMs, sendWithTimeout, transportError, Transport } from './leetcodeApi';
+import { axiosTransport, cancelledError, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, MAX_RETRIES, responseData, retryDelayMs, sendWithTimeout, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
 import { isPython, LANGUAGES, languageBySlug, languageToWrite, ProblemLanguage, PYTHON } from './text/languages';
@@ -427,8 +427,9 @@ function runnableStarter(content: string, code: string): string {
 /**
  * Resolves after `ms` milliseconds: the wait before a retry, on the timers a test can fake. With a `signal`, one aborted first ends
  * the wait where it stands: its timer is cleared, so that it does not run out on its own — up to the 30 s a 429's `Retry-After`
- * asks for (BACKLOG P2-365) —, and the promise rejects with what axios rejects with at a cancel, `ERR_CANCELED` "canceled": the
- * caller, which gave the wait up, reports its own reason (`request`, with the stop's). With `signal` aborted already, nothing is waited.
+ * asks for (BACKLOG P2-365) —, and the promise rejects with what axios rejects with at a cancel, `ERR_CANCELED` "canceled", as
+ * `sendWithTimeout` does (`cancelledError`, BACKLOG P2-384): the caller, which gave the wait up, reports its own reason (`request`,
+ * with the stop's). With `signal` aborted already, nothing is waited.
  */
 const waitFor = (ms: number, signal?: AbortSignal): Promise<void> => new Promise<void>((resolve, reject) => {
   if (signal !== undefined && signal.aborted) {
@@ -446,9 +447,6 @@ const waitFor = (ms: number, signal?: AbortSignal): Promise<void> => new Promise
   };
   signal?.addEventListener('abort', giveUp, { once: true });
 });
-
-/** What axios rejects with at a cancel, `ERR_CANCELED` "canceled", as `sendWithTimeout` rejects: the caller reports its own reason. */
-const cancelledError = (): Error => Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' });
 
 /** The retries a request may still make (BACKLOG P1-7): its own, or shared by the pages of the problem list. */
 interface RetryBudget {

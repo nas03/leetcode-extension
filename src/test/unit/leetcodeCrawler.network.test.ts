@@ -42,6 +42,12 @@ function httpError(status: number, data?: unknown): Error {
   return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
 }
 
+/** What axios rejects with for an HTTP 429, with the answer's headers as Node gives them: in lower case. */
+function tooManyRequests(retryAfter?: string): Error {
+  const headers = retryAfter === undefined ? {} : { 'retry-after': retryAfter };
+  return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers } });
+}
+
 /**
  * Opening of the 83 KB HTML page LeetCode sent for a malformed query, as HTTP 499
  * (handoff/repro/api-probe/responses/r13-malformed.txt: Django's "403 Forbidden — CSRF verification failed").
@@ -2593,12 +2599,6 @@ describe('retries (BACKLOG P1-7)', () => {
     vi.useRealTimers();
   });
 
-  /** What axios rejects with for an HTTP 429, with the answer's headers as Node gives them: in lower case. */
-  function tooManyRequests(retryAfter?: string): Error {
-    const headers = retryAfter === undefined ? {} : { 'retry-after': retryAfter };
-    return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers } });
-  }
-
   const answer = graphqlResponse({ question: twoSumQuestion }).data;
 
   /** A transport that rejects with each of `failures` in turn, then answers Two Sum. */
@@ -2910,11 +2910,6 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
     const update = vi.fn<ProblemListStore['update']>(async () => undefined);
     const store: ProblemListStore = { get: () => undefined, update };
     return { store, update };
-  }
-
-  /** What axios rejects with for an HTTP 429 with the `Retry-After` header `retryAfter`: as the retry spec builds it. */
-  function tooManyRequests(retryAfter: string): Error {
-    return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: { 'retry-after': retryAfter } } });
   }
 
   it('is the decided 2 minutes', () => {
