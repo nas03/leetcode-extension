@@ -12,7 +12,7 @@ import { parseSearchQuery } from '../../search/query';
 import { showHints } from '../../showHints';
 import { LANGUAGES, problemLanguage } from '../../text/languages';
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
-import { capturedDifficulties } from './capturedList';
+import { capturedDifficulties, capturedPaidOnly } from './capturedList';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none, and to register the command. Neither runs
@@ -231,14 +231,17 @@ describe('what a source raises', () => {
 // elsewhere are held here to the search over a list of the problems the text names. The rules themselves — the fallback
 // of "number. title" among them — are `src/test/unit/search/local.test.ts`'s to pin.
 
-/** A problem of that list. No search reads the slug, so the slug is made of the id and the title; the difficulty is LeetCode's. */
-function listed(questionId: string, title: string, difficulty: 'Easy' | 'Medium' | 'Hard'): ListedProblem {
+/**
+ * A problem of that list. No search reads the slug, so the slug is made of the id and the title; the difficulty is LeetCode's, and so is
+ * whether LeetCode makes the problem Premium-only — free where none is given, as for 508 alone, which no captured page holds (BACKLOG P2-379).
+ */
+function listed(questionId: string, title: string, difficulty: 'Easy' | 'Medium' | 'Hard', paidOnly = false): ListedProblem {
   return {
     questionId,
     title,
     titleSlug: `${questionId} ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     difficulty,
-    paidOnly: false,
+    paidOnly,
   };
 }
 
@@ -249,8 +252,8 @@ function listed(questionId: string, title: string, difficulty: 'Easy' | 'Medium'
  * own, so that lowest-number-first is the search's doing.
  * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline —; their difficulties are LeetCode's own for
  * the seventeen that the captured pages of the list hold, which the spec 'the catalogue's difficulties are LeetCode's own' reads back (BACKLOG
- * P2-298), and as known the same day for 508 alone, which no page holds. `paidOnly` is `false` throughout — `listed()`'s doing —, the spec's
- * choice, held to no capture (BACKLOG P2-379).
+ * P2-298), and as known the same day for 508 alone, which no page holds. Their flags of Premium-only are LeetCode's for the same seventeen —
+ * 170 Premium-only, as the page of the problems 101 to 200 says —, which the spec after it reads back (BACKLOG P2-379); 508's is free by default.
  */
 const catalogue: ListedProblem[] = [
   listed('841', 'Keys and Rooms', 'Medium'),
@@ -267,7 +270,7 @@ const catalogue: ListedProblem[] = [
   listed('8', 'String to Integer (atoi)', 'Medium'),
   listed('15', '3Sum', 'Medium'),
   listed('2', 'Add Two Numbers', 'Medium'),
-  listed('170', 'Two Sum III - Data structure design', 'Easy'),
+  listed('170', 'Two Sum III - Data structure design', 'Easy', true),
   listed('81', 'Search in Rotated Sorted Array II', 'Medium'),
   // For a title typed with its words apart (BACKLOG P2-56): "tree" and, after it, "sum" — two words between in 124, none in 508, whose
   // "tree" is the end of "Subtree"
@@ -1005,6 +1008,21 @@ describe('README.md', () => {
     }
     // 508, Most Frequent Subtree Sum: its difficulty is as known
     expect(catalogue.filter(problem => !capturedDifficulties.has(problem.questionId)).map(problem => problem.questionId)).toEqual(['508']);
+  });
+
+  // BACKLOG P2-379. The catalogue's flags of Premium-only are LeetCode's for the same seventeen, held to the captured pages as its difficulties are
+  // in the spec above: 170 Premium-only, as the page of the problems 101 to 200 says — the catalogue had it free until that item. Which the pages
+  // give Premium-only is stated first, so that the reading is of some and not of none, and so is the one problem no page holds, its flag read nowhere
+  it("the catalogue's flags of Premium-only are LeetCode's own: every problem the captured pages hold has the flag they give it (BACKLOG P2-379)", () => {
+    const onThePages = catalogue.filter(problem => capturedPaidOnly.has(problem.questionId));
+    expect(onThePages.map(problem => problem.questionId).sort()).toEqual(
+      ['1', '124', '15', '16', '167', '17', '170', '18', '2', '8', '80', '81', '82', '84', '840', '841', '842']);
+    expect(onThePages.filter(problem => capturedPaidOnly.get(problem.questionId)).map(problem => problem.questionId)).toEqual(['170']);
+    for (const problem of onThePages) {
+      expect(problem.paidOnly, problem.questionId).toBe(capturedPaidOnly.get(problem.questionId));
+    }
+    // 508 is on no page: its flag is read nowhere
+    expect(catalogue.filter(problem => !capturedPaidOnly.has(problem.questionId)).map(problem => problem.questionId)).toEqual(['508']);
   });
 
   it('names in Search Examples every input it is held to, and for each the problems the search lists first (BACKLOG INFRA-7)', () => {

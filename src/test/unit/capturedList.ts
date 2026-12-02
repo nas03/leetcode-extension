@@ -3,10 +3,10 @@
  * hand (BACKLOG P2-298): every problem of the list that the pages hold is looked up among them, and its difficulty is the page's — as the
  * spec of BACKLOG P2-85 first read one page for its list (`leetcodeCrawler.network.test.ts`, 'title query "sum"'), which reads them all
  * through this module now. A problem the pages do not hold is absent here, so that such a spec says which it expects to find and reads no other.
+ * Whether LeetCode makes a problem Premium-only is read the same way since BACKLOG P2-379 (`capturedPaidOnly`, under the difficulties).
  *
  * Five pages of 100 entries each, as LeetCode answered the list query: the problems 1 to 100, 101 to 200, 601 to 700, 701 to 800 and 801
- * to 900. The page of 101 to 200 was captured on 2026-11-30, the other four on 2026-12-02. Only difficulties are read: what the pages say
- * of Premium-only is no spec's yet (BACKLOG P2-379).
+ * to 900. The page of 101 to 200 was captured on 2026-11-30, the other four on 2026-12-02.
  *
  * Imported, as the unit specs import their captures (`src/test/unit/search/local.test.ts`). The extension suite imports this module too,
  * from `out/`, where its files run: the compiler carries each page there with it — a JSON file is written to `out/` when a file of the program
@@ -19,9 +19,22 @@ import skip600 from './responses/live-list-page-skip600.json';
 import skip700 from './responses/live-list-page-skip700.json';
 import skip800 from './responses/live-list-page-skip800.json';
 
+const pages = [skip0, skip100, skip600, skip700, skip800];
+
 /** Each problem's difficulty as the captured pages give it, by id. */
 export const capturedDifficulties: ReadonlyMap<string, string> = new Map(
-  [skip0, skip100, skip600, skip700, skip800]
+  pages
     .flatMap(page => page.data.problemsetQuestionList.questions)
     .map(question => [question.frontendQuestionId, question.difficulty] as const),
+);
+
+/**
+ * Each problem's `paidOnly` as the captured pages give it, by id: the problems of `capturedDifficulties` under the same ids, Premium-only
+ * where the page says so [read 2026-12-02, `git grep -o` over the five pages, one entry a line: of the problems that the hand-written lists
+ * hold, 170 and 800 alone].
+ */
+export const capturedPaidOnly: ReadonlyMap<string, boolean> = new Map(
+  pages
+    .flatMap(page => page.data.problemsetQuestionList.questions)
+    .map(question => [question.frontendQuestionId, question.paidOnly] as const),
 );

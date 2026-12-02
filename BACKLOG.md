@@ -5162,7 +5162,7 @@ forms; a verb missing from P2-379's Done when. For the integrator, from the seco
 `capturedDifficulties` is the unit specs' route, a module that imports the pages, and after the integration the two are to be reconciled or named
 together. The fixes of the second read were not read again.
 
-### [ ] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and six entries in five lists say the opposite of the pages `S`
+### [x] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and six entries in five lists say the opposite of the pages `S`
 **Why:** P2-298's reading holds difficulties alone. [measured 2026-12-02, `git grep -o` over the pages, one problem a line] The pages give 800
 Similar RGB Color Premium-only and 841 Keys and Rooms free; that of the problems 1 to 100 gives 85 free and, with that of 101 to 200, 170
 Premium-only. Written the other way round: 800 free in `questionListFixture` (`src/test/unit/fixtures.ts`), whose doc said until P2-298 that none
@@ -5181,6 +5181,35 @@ which a human extends. [2026-12-02, P2-55] `keysAndRooms` of `src/test/suite/pic
 now, the heading counted with it. Flags are on two lists more since, none the other way round: the page of that file's spec of P2-55 — 1 free,
 170 Premium-only — and the entries of `favouritesAsListed`'s spec (`src/test/unit/favourites.test.ts`: 167, 118 and 170 as the pages say them;
 170 free in one list of its last spec, by design). All held to no capture.
+**Done:** this commit — `capturedPaidOnly` beside `capturedDifficulties` (`src/test/unit/capturedList.ts`: the same five pages, `paidOnly` by id),
+and a reading of the flags in each list's spec file, as P2-298's read the difficulties: which problems the pages hold, which of them the pages
+give Premium-only — so that a helper reading no flag is red in each —, then each flag. Three of the six entries are LeetCode's now, the one spec
+built on an old flag changed with them: 800 Premium-only in `questionListFixture` ('numeric query "8"': the entries as they are, `paidOnly`
+included); 841 free in `withDifficulties`, which no spec read but a title's clause, said in a comment now; 170 Premium-only in the catalogue of
+`readme.test.ts`, `listed()` taking the flag. The other three are `list`'s, and that list took the Done when's other road, its difficulties
+being Easy by design as P2-380 notes: its doc says its two Premium-only flags are by design too — 841 and 85 Premium-only and 800 free, where
+the pages say the opposite of each —, and its reading holds the eight others the pages hold and leaves the three out, named, each stated to
+differ. Read as well: all eight of `sumProblems`; the seven problems of `src/test/suite/pickProblem.test.ts` (a spec after the first) and that
+file's two hand-written pages, in place — P2-122's and P2-55's. Left to P2-380 with a Notes line: the entries of `favouritesAsListed`'s spec and
+that file's other lists. [executed 2026-12-02, macOS arm64] Tests first: the five readings red on the lists that differ — `800: expected false to
+be true` (the fixture), `841: expected true to be false` (the eight), `170: expected false to be true` (the catalogue) — and green on the two that do
+not; green with the lists changed, 452 tests in four unit files. Mutants, each restored and `git diff --numstat` read after: the helper reading
+`isFavor` — 5 red, the five readings; 800 free in the fixture — 2 red, its reading and 'numeric query "8"'; 841 Premium-only in the eight,
+`1` Premium-only in `list` and 170 free in the catalogue, at once — 3 red, each list's reading alone, the list's `1: expected true to be false`.
+In the extension suite on VS Code 1.149.0, three at once with no red spec in common: the seven's 170 free — 6 red, the new spec first,
+`AssertionError: 170`, and five older specs of the row that says Premium; the page of P2-55's spec with 170 free — 1 red, that spec, at its
+reading; the page of P2-122's spec with 167 Premium-only — 1 red, that spec, `AssertionError: 167`: `308 passing`, `3 pending`, `8 failing`.
+Gate on the final tree, after the review's fixes: `npm run check` 2790 tests in 50 files; `npm run test:ext` on VS Code 1.149.0 `319 passing`,
+none pending, then `1 passing`, exit 0 for both launches — the baseline, before the change: 2785 in 50, `314 passing`, `4 pending`. No doc of
+the lists read here says their flags are held to no capture now: each says whose they are. No source changed, nothing a user sees: no
+CHANGELOG or README entry; CLAUDE.md's Testing bullet names the sibling. Not run: the floor, the probe, CI. 176 insertions and 35 deletions
+over 9 files — 212 raw lines, 37 of them this file's: the heading's `S` is `M`.
+**Review:** loop-reviewer, foreground, one read: APPROVE, no must-fix, four should-fix (all taken: this record's "no list's doc" was false of
+`favourites.test.ts`'s, which still points to P2-380 — scoped to the lists read here; a clause of the suite's comment without its verb; "free
+for 508 alone", read as "only 508 is free", now "508's is free by default"; a comment on the `not.toBe` of the three by design, red when an
+entry agrees with its page), two follow-ups taken as wording (the heading's "five lists" counted the suite's entry, fixed by P2-55 before this
+— left, its Notes saying so; that `list`'s flags are read by no spec — a clause in P2-380's Notes). The fixes were not read again; the gate
+above ran after them.
 
 ### [ ] P2-380 · Three more hand-written lists spell LeetCode's difficulties, and no spec reads them `S`
 **Why:** P2-298 held the five lists its Why names. [read 2026-12-02] Also spelling a difficulty for a problem of LeetCode's:
@@ -5190,6 +5219,12 @@ a starred entry's, by design). Each is as the pages say today, and none is held 
 `list` of `src/test/unit/search/local.test.ts`, all Easy by design, as its doc says — no query of it carries a difficulty prefix.
 **Done when:** a line of each of the three holds its difficulties to `capturedDifficulties` as P2-298's lines do, the entries that are by design
 left out and named.
+**Notes:** [2026-12-02, P2-379] The flags of Premium-only of the same lists are read by nothing either, as that item's Notes found: the entries of
+`favouritesAsListed`'s spec — 167, 118 and 170 as the pages say them, and 170 free in one list of its last spec, by design —, the 1 and 118 of
+`src/test/unit/pickProblem.test.ts` and the page of `src/test/suite/newFile.test.ts`, all free but 170; read them with the difficulties, through
+`capturedPaidOnly`, in the same lines. Named by neither item: the page of Two Sum in `src/test/suite/acceptance.test.ts`. `list`'s flags are
+read by no spec of its own (`searchProblemList` ignores `paidOnly`): should this item ever make its difficulties LeetCode's, make its flags so
+too and retire `byDesign` in its reading.
 
 ### [ ] P2-392 · Three specs read the desktop's focus at a moment, not its loss: lost and regained inside one, the spec is red `S`
 **Why:** P2-377's review. The three specs it made pending read `vscode.window.state.focused` once — 100 ms after the key, 2 s after the

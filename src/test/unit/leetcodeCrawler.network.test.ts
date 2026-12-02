@@ -25,7 +25,7 @@ import wordFrequencyCapture from './responses/live-word-frequency.json';
 // Captured by a human, byte for byte: a page of LeetCode's problem list on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, the crawler's
 // own query for the list, `limit: 100, skip: 100`, unauthenticated, HTTP 200; the problems 101 to 200) and four more on 2026-12-02 — all five as
 // `capturedList.ts` reads them, from which the spec 'title query "sum"' takes the difficulties of the hand-written list below (BACKLOG P2-85, P2-298)
-import { capturedDifficulties } from './capturedList';
+import { capturedDifficulties, capturedPaidOnly } from './capturedList';
 
 // axios is a CommonJS package consumed via a default import. Vitest replaces
 // the module for every importer (including src/leetcodeApi.ts) and the
@@ -95,9 +95,10 @@ function leetCodeListing(count: number): Transport {
 
 /**
  * Problems whose titles share a word, "sum", for a search by title (BACKLOG P0-10e): LeetCode's numbers and titles, written for
- * these specs and not captured. `paidOnly` is the spec's choice, so that both values occur. In an order that is neither
- * alphabetical nor by number, so that the order of a search is seen to be the search's. The difficulties are LeetCode's own, all eight:
- * the spec 'title query "sum"' holds each to the captured pages of the list for the page that holds it (BACKLOG P2-85, P2-298).
+ * these specs and not captured. `paidOnly` is LeetCode's own too (BACKLOG P2-379): 170 Premium-only, so that both values occur. In
+ * an order that is neither alphabetical nor by number, so that the order of a search is seen to be the search's. The difficulties
+ * are LeetCode's own, all eight: the spec 'title query "sum"' holds each to the captured pages of the list for the page that holds it
+ * (BACKLOG P2-85, P2-298), and the one after it holds the flags.
  */
 const sumProblems: RawQuestion[] = [
   { frontendQuestionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
@@ -472,7 +473,7 @@ describe('searchProblems', () => {
       { questionId: '80', title: 'Remove Duplicates from Sorted Array II', titleSlug: 'remove-duplicates-from-sorted-array-ii', difficulty: 'Medium', paidOnly: false },
       { questionId: '85', title: 'Maximal Rectangle', titleSlug: 'maximal-rectangle', difficulty: 'Hard', paidOnly: false },
       { questionId: '86', title: 'Partition List', titleSlug: 'partition-list', difficulty: 'Medium', paidOnly: false },
-      { questionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy', paidOnly: false },
+      { questionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy', paidOnly: true },
     ]);
   });
 
@@ -516,6 +517,18 @@ describe('searchProblems', () => {
     expect(post).toHaveBeenCalledTimes(2);
     for (const call of post.mock.calls) {
       expect((call[1] as { variables: Record<string, unknown> }).variables).toEqual({ categorySlug: '', limit: 100, skip: 0, filters: {} });
+    }
+  });
+
+  // BACKLOG P2-379. `questionListFixture`'s flags of Premium-only are LeetCode's own too, all seven, held to the captured pages as its difficulties
+  // are in the spec above. Which the pages give Premium-only is stated first, so that the reading is of some and not of none: 800 — the list had
+  // it free until that item, where the page of the problems 701 to 800 says Premium-only
+  it("the fixture's flags of Premium-only are LeetCode's own: every problem the captured pages hold has the flag they give it", () => {
+    const onThePages = questionListFixture.filter(problem => capturedPaidOnly.has(problem.frontendQuestionId));
+    expect(onThePages.map(problem => problem.frontendQuestionId).sort()).toEqual(['1', '4', '8', '80', '800', '85', '86']);
+    expect(onThePages.filter(problem => capturedPaidOnly.get(problem.frontendQuestionId)).map(problem => problem.frontendQuestionId)).toEqual(['800']);
+    for (const problem of onThePages) {
+      expect(problem.paidOnly, problem.frontendQuestionId).toBe(capturedPaidOnly.get(problem.frontendQuestionId));
     }
   });
 
@@ -644,6 +657,17 @@ describe('searchProblems', () => {
       { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
       { questionId: '653', title: 'Two Sum IV - Input is a BST', titleSlug: 'two-sum-iv-input-is-a-bst', difficulty: 'Easy', paidOnly: false },
     ]);
+  });
+
+  // BACKLOG P2-379. The same eight for whether LeetCode makes the problem Premium-only: the list's flags are LeetCode's own too, held to the captured
+  // pages as its difficulties are in the spec above. Which the pages give Premium-only is stated first, so that the reading is of some and not of none
+  it("the flags of Premium-only of the eight of 'title query \"sum\"' are LeetCode's own: every problem the captured pages hold has the flag they give it", () => {
+    const onThePages = sumProblems.filter(problem => capturedPaidOnly.has(problem.frontendQuestionId));
+    expect(onThePages.map(problem => problem.frontendQuestionId).sort()).toEqual(['1', '112', '15', '16', '167', '170', '39', '653']);
+    expect(onThePages.filter(problem => capturedPaidOnly.get(problem.frontendQuestionId)).map(problem => problem.frontendQuestionId)).toEqual(['170']);
+    for (const problem of onThePages) {
+      expect(problem.paidOnly, problem.frontendQuestionId).toBe(capturedPaidOnly.get(problem.frontendQuestionId));
+    }
   });
 
   it('a title is matched whatever the case and by its words in the order typed, and at most `limit` problems are listed', async () => {

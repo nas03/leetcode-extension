@@ -17,7 +17,7 @@ import { FakeList } from './fakeList';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
-import { capturedDifficulties } from '../unit/capturedList';
+import { capturedDifficulties, capturedPaidOnly } from '../unit/capturedList';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-1d. The first suite gives no reader of `leetcode.language` in its specs, so the command's own reads VS Code, where the
@@ -46,9 +46,9 @@ const downloadingRow = { label: "Downloading LeetCode's problem list", detail: '
 
 // BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles and slugs as known on 2026-11-30 — the loop is
 // offline —. The difficulties of the seven problems of this file are LeetCode's own since BACKLOG P2-298: the first spec holds each to the
-// captured pages of the list for the page that holds it. `paidOnly` is held to no capture (BACKLOG P2-379): 170 Premium-only and 841 free are
-// as the pages say them [read 2026-12-02, one entry a command line], the five others free by choice. With Two Sum (Easy) they make a list of
-// five: three of its four "sum" titles are Medium, and Two Sum III is Easy
+// captured pages of the list for the page that holds it. So are their flags of Premium-only since BACKLOG P2-379, held by the spec after it:
+// 170 Premium-only and the six others free, as the pages say them [read 2026-12-02, one entry a command line]. With Two Sum (Easy) they make a
+// list of five: three of its four "sum" titles are Medium, and Two Sum III is Easy
 const threeSum: ListedProblem = { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false };
 const twoSumII: ListedProblem = { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false };
 const twoSumIII: ListedProblem = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true };
@@ -250,6 +250,19 @@ suite('LeetCode: Fetch Problem', () => {
         assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '841']);
         for (const problem of onThePages) {
             assert.strictEqual(problem.difficulty, capturedDifficulties.get(problem.questionId), problem.questionId);
+        }
+    });
+
+    // BACKLOG P2-379. The same seven for whether LeetCode makes the problem Premium-only, held to the captured pages as the spec above holds the
+    // difficulties. Which the pages give Premium-only is stated first, so that the reading is of some and not of none. The two pages written by
+    // hand further down — the spec of P2-122's and that of P2-55 — are read the same way, in place
+    test('the flags of Premium-only of the problems of this file are LeetCode\'s own: each is what the captured pages of the list give it', () => {
+        const onThePages = [twoSum, pascalsTriangle, threeSum, twoSumII, twoSumIII, keysAndRooms, maximumPathSum]
+            .filter(problem => capturedPaidOnly.has(problem.questionId));
+        assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '841']);
+        assert.deepStrictEqual(onThePages.filter(problem => capturedPaidOnly.get(problem.questionId)).map(problem => problem.questionId), ['170']);
+        for (const problem of onThePages) {
+            assert.strictEqual(problem.paidOnly, capturedPaidOnly.get(problem.questionId), problem.questionId);
         }
     });
 
@@ -1708,11 +1721,13 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
             { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
         ] } } };
         // BACKLOG P2-298. The page is written by hand and spells three difficulties: each is LeetCode's, held to the captured pages of the
-        // list — they hold all three —, as the first spec of this file holds the seven problems of it
+        // list — they hold all three —, as the first spec of this file holds the seven problems of it; and since BACKLOG P2-379 each flag of
+        // Premium-only too, as the spec after it holds them — the pages give the three free
         const onTheCapturedPages = page.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
         assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId).sort(), ['118', '15', '167']);
         for (const question of onTheCapturedPages) {
             assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+            assert.strictEqual(question.paidOnly, capturedPaidOnly.get(question.frontendQuestionId), question.frontendQuestionId);
         }
         let requests = 0;
         const leetCode: Transport = async () => { requests++; return page; };
@@ -1783,7 +1798,8 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
             update: async (key, value) => { values.set(key, value); },
         };
         // LeetCode's answer to the problem-list query: one page, with Two Sum III Premium-only, as the captured page of the problems 101 to 200
-        // says it. Its two difficulties are LeetCode's, read as the spec above reads them
+        // says it. Its two difficulties are LeetCode's, read as the spec above reads them, and, since BACKLOG P2-379, its two flags of
+        // Premium-only too
         const page = { data: { problemsetQuestionList: { total: 2, questions: [
             { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
             { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
@@ -1792,6 +1808,7 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['1', '170']);
         for (const question of onTheCapturedPages) {
             assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+            assert.strictEqual(question.paidOnly, capturedPaidOnly.get(question.frontendQuestionId), question.frontendQuestionId);
         }
         const leetCode: Transport = async () => page;
         await new LeetCodeCrawler({ transport: leetCode, listStore }).fetchProblemList();

@@ -91,7 +91,8 @@ describe('favouritesFirst', () => {
 // favourite is found by its slug —, and a list entry that carries the slug under another number says that the number is not followed.
 // BACKLOG P2-55: whether LeetCode makes the problem Premium-only is taken from the list with them, so that the row of a favourite says so.
 // The flags of Premium-only here are as the captured pages say them — 167 and 118 free, 170 Premium-only [read 2026-12-02, one entry a
-// line] —, but for 170 free in one list of the last spec, by design; held to no capture (BACKLOG P2-379)
+// line] —, but for 170 free in one list of the last spec, by design; held to no capture — to be read with the difficulties of this file's
+// lists (BACKLOG P2-380, its Notes)
 describe('favouritesAsListed', () => {
   // Starred on a day LeetCode wrote the title as here and called the problem Easy; its list of later has it capitalised and Medium
   const twoSumII: LeetCodeProblemInfo = { questionId: '167', title: 'Two Sum II - Input array is sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Easy' };
