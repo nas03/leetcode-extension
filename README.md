@@ -182,7 +182,10 @@ new rows are in, and Enter there closes it. Only when you delete all you typed d
 favourites again.
 
 The first search of a day waits for LeetCode's problem list, which it downloads before it can answer, and the list says so: one row,
-`Downloading LeetCode's problem list`, is on the list from the moment the search starts until it answers (see "Autocomplete is slow").
+`Downloading LeetCode's problem list`, is on the list from the moment the search starts until it answers (see "Autocomplete is
+slow"). The favourites listed before you typed stay above it — those that match what you typed, for VS Code hides the others — and can
+be picked meanwhile; the row of a failed search gives way to it. That row is no problem either: Enter on it closes the list and
+fetches nothing.
 
 ### Favourites
 
@@ -700,9 +703,9 @@ dependencies; a maintainer reviews and merges them.
 <summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, its examples are not run or debugged, or a search fails with "Search error"</strong></summary>
 
 The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error`
-with the cause under it. It stays there while you type, until an empty input or the result of a newer search replaces
-it, and nothing pops up. The row is not a problem: pressing Enter on it closes the list and fetches nothing. Before, a
-failed search left the list empty, as if nothing matched:
+with the cause under it. It stays there while you type, until an empty input, the wait of a newer search for LeetCode's problem list
+(see "Search Examples") or the result of a newer search replaces it, and nothing pops up. The row is not a problem: pressing Enter on
+it closes the list and fetches nothing. Before, a failed search left the list empty, as if nothing matched:
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|

@@ -604,6 +604,29 @@ suite('LeetCode: Fetch Problem', () => {
         assert.strictEqual(list.disposed, 1);
     });
 
+    // BACKLOG P2-49. The first search of a day downloads LeetCode's problem list before it can answer, and until then the list was busy with
+    // no row and no word. While such a search waits — the crawler says it keeps no problem list —, the list says so in one row, from the
+    // moment the search is asked until it answers. What else the row does is in src/test/unit/pickProblem.test.ts
+    test('while a search waits for LeetCode\'s problem list, the list says so in one row, and the answer replaces it', async () => {
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerKeepingNoList(asked), onList(list, shown));
+
+        list.type('84');
+        await until(() => asked.length === 1, 'the search is asked');
+        assert.strictEqual(list.busy, true, 'the list waits for the problem list');
+        assert.deepStrictEqual(list.items, [downloadingRow]);
+
+        asked[0].resolve([pascalsTriangle]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(list.items, [pascalsTriangleRow]);
+        assert.deepStrictEqual(shown, []);
+
+        list.escape();
+        await run;
+    });
+
     test('the answer to a search still on its way when the list closes is dropped', async () => {
         const list = new FakeList();
         const asked: Asked[] = [];
@@ -1061,6 +1084,50 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
 
         pick.hide();
         await run;
+    });
+
+    // BACKLOG P2-49. The row is no problem: Enter on it closes the list and fetches nothing, as on the row of a failed search
+    test('Enter on the row that says a search waits for the problem list closes the list and fetches nothing', async () => {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const run = pickAndFetchProblem(crawlerKeepingNoList(asked, fetched), onList(pick, []));
+        pick.value = 'zzzz';
+        await until(() => asked.length === 1, 'the search is asked');
+        await until(() => pick.activeItems.length === 1, 'the row is listed and has the focus');
+        // What the list was accepted with: read in the event, before the command disposes the list
+        let accepted: readonly vscode.QuickPickItem[] = [];
+        pick.onDidAccept(() => { accepted = pick.selectedItems; });
+
+        // The workbench's own Enter, as in 'Enter on the row fetches nothing and closes the list'
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await run;
+        assert.deepStrictEqual(accepted, [downloadingRow], 'the list was accepted on the row, not closed');
+        assert.deepStrictEqual(fetched, []);
+    });
+
+    // BACKLOG P2-49. The favourite listed before stays above the row, with the focus on it, so Enter fetches it while the search still waits
+    test('the row is listed under a favourite that matches what is typed, with the focus on the favourite: Enter fetches it meanwhile', async () => {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerKeepingNoList(asked, fetched), { ...onList(pick, shown), favourites: storeOf([kept(pascalsTriangle)]) });
+        pick.value = 'pasc';
+        await until(() => asked.length === 1, 'the search is asked');
+        // VS Code filters on its own time
+        await pause(200);
+
+        assert.strictEqual(focusedLabel(pick), "0118. Pascal's Triangle", 'the focus is on the favourite, listed first');
+        // The walk: on to the row under the favourite, and past it back to the favourite, the two rows listed
+        assert.strictEqual(await moveFocus(pick, 'the focus moves on'), downloadingRow.label, 'the row is listed under the favourite');
+        assert.strictEqual(await moveFocus(pick, 'the focus moves back'), "0118. Pascal's Triangle");
+        assert.strictEqual(asked.length, 1, 'the search still waits');
+
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await run;
+        assert.deepStrictEqual(fetched, [[118, "Pascal's Triangle", 'pascals-triangle', 'python3']]);
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 
     // BACKLOG P1-3. No line of a problem contains "m:", so on the real list a search typed with that prefix would list nothing: its

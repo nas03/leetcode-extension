@@ -2,8 +2,8 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import type * as vscode from 'vscode';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FavouritesStore } from '../../favourites';
-import { Transport } from '../../leetcodeApi';
+import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
+import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem } from '../../search/local';
@@ -15,7 +15,8 @@ import { ListedProblem } from '../../search/local';
  * pause after a keystroke is the command's own default and nothing rests on a real delay. What only VS Code's own list can show — that the
  * row stays listed whatever is typed — is in src/test/suite/pickProblem.test.ts; what the real crawler answers is its own spec's
  * (src/test/unit/leetcodeCrawler.network.test.ts), and the last spec here joins the two. The row among the rows the list shows — under
- * the favourites, in place of a failed search's row, through a newer search and a click on a star — is BACKLOG P2-49b's.
+ * the favourites, in place of a failed search's row, through a newer search, a click on a star and a search asked once the crawler
+ * keeps the list — has a spec each.
  */
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none — none is opened here — and for the star of a row, a
@@ -47,6 +48,8 @@ interface Use {
     pick(row?: vscode.QuickPickItem): void;
     /** Escape. */
     escape(): void;
+    /** Clicks the star of the row labelled `label`. */
+    star(label: string): void;
 }
 
 /** A list of the spec's own, as the extension suite gives the command one (`src/test/suite/fakeList.ts`): what the command sets, and what the test makes the user do with it. */
@@ -55,6 +58,7 @@ function ownList(): ProblemList & Use {
     const typed: ((value: string) => unknown)[] = [];
     const accepted: (() => unknown)[] = [];
     const hidden: (() => unknown)[] = [];
+    const clicked: ((event: vscode.QuickPickItemButtonEvent<vscode.QuickPickItem>) => unknown)[] = [];
     const list: ProblemList & Use = {
         placeholder: undefined,
         matchOnDescription: true,
@@ -67,9 +71,18 @@ function ownList(): ProblemList & Use {
         onDidChangeValue: (listener) => { typed.push(listener); return nothing; },
         onDidAccept: (listener) => { accepted.push(listener); return nothing; },
         onDidHide: (listener) => { hidden.push(listener); return nothing; },
+        onDidTriggerItemButton: (listener) => { clicked.push(listener); return nothing; },
         type: (value) => { typed.forEach((listener) => listener(value)); },
         pick: (row = list.items[0]) => { list.selectedItems = [row]; accepted.forEach((listener) => listener()); },
         escape: () => { hidden.forEach((listener) => listener()); },
+        star: (label) => {
+            const item = list.items.find((row) => row.label === label);
+            const button = item?.buttons?.[0];
+            if (item === undefined || button === undefined) {
+                throw new Error(`no star on the row ${label}`);
+            }
+            clicked.forEach((listener) => listener({ item, button }));
+        },
     };
     return list;
 }
@@ -90,6 +103,20 @@ function crawlerAskedBy(asked: Asked[], keeps?: () => boolean): PickCrawler {
         fetchProblem: async () => { throw new Error('a problem was picked: none is fetched here'); },
         ...(keeps === undefined ? {} : { keepsProblemList: keeps }),
     };
+}
+
+/** The store of the favourites, as the extension suite gives the command one (`storeOf`): what it holds, which a click on a star rewrites. */
+function storeOf(favourites: unknown): FavouritesStore {
+    const store = {
+        kept: favourites,
+        get<T>(key: string): T | undefined {
+            return key === FAVOURITES_STORE_KEY ? store.kept as T : undefined;
+        },
+        async update(_key: string, value: unknown): Promise<void> {
+            store.kept = value;
+        },
+    };
+    return store;
 }
 
 /** `pickProblem` on `list` with `crawler`, and with the favourites of `store` when one is given. No delay of the spec's own: the pause after a keystroke is the command's default. */
@@ -164,6 +191,141 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
 
         list.escape();
         await run;
+    });
+
+    it('stands under the favourites listed before anything was typed, and Enter on one of them picks it meanwhile', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([pascalsTriangle, twoSum]));
+
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum']);
+        await typed(list, 'two');
+        expect(asked).toHaveLength(1);
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum', downloadingRow.label]);
+        // The stars are the favourites'; the row has none
+        expect(list.items.map((row) => row.buttons?.length)).toEqual([1, 1, undefined]);
+
+        list.pick(list.items[1]);
+        await expect(run).resolves.toEqual({ problemNumber: 1, problemName: 'Two Sum', titleSlug: 'two-sum' });
+    });
+
+    it('stays through a click on the star of a favourite, which makes the rows again', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([twoSum]));
+
+        await typed(list, 'two');
+        expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
+
+        // Unstarred: the row stays listed with an empty star, as it does without a wait (BACKLOG P2-122)
+        list.star('0001. Two Sum');
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
+        expect(list.items[0].buttons?.[0]?.tooltip).toBe('Add to favourites');
+        expect(list.busy).toBe(true);
+
+        list.escape();
+        await run;
+    });
+
+    const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
+
+    // With the favourites given: the favourites listed before are under no failed search's row, and not under the row again once the
+    // next search waits
+    it('takes the place of the row of a failed search, and a failed answer shows the failure row alone', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([twoSum]));
+
+        await typed(list, 'tw');
+        expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
+        asked[0].reject(new LeetCodeError('network', unreachable));
+        await settled();
+        expect(list.items).toEqual([{ label: 'Search error', detail: unreachable, alwaysShow: true }]);
+        expect(list.busy).toBe(false);
+
+        // Typed on: the next search waits for the list, and the row that told of the failure gives way — to the row alone: the favourites
+        // of before are no answer of a search, and come back when the input is cleared
+        await typed(list, 'two');
+        expect(asked).toHaveLength(2);
+        expect(list.items).toEqual([downloadingRow]);
+
+        asked[1].resolve([twoSum]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+
+        list.escape();
+        await run;
+    });
+
+    it('goes when the input is cleared, with the list no longer waiting', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([twoSum]));
+
+        await typed(list, 'tw');
+        expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
+
+        list.type('');
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+
+        list.escape();
+        await run;
+    });
+
+    it('stays while a newer search is typed and waits too: the older answer changes nothing, the newer one replaces it', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false));
+
+        await typed(list, '8');
+        await typed(list, '84');
+        expect(asked).toHaveLength(2);
+        expect(list.items).toEqual([downloadingRow]);
+
+        asked[0].resolve([pascalsTriangle]);
+        await settled();
+        expect(list.items).toEqual([downloadingRow]);
+        expect(list.busy).toBe(true);
+
+        asked[1].resolve([twoSum]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+
+        list.escape();
+        await run;
+    });
+
+    it('goes with the next search asked once the crawler keeps the list, though the waiting search has not answered', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        let keeps = false;
+        const run = opened(list, crawlerAskedBy(asked, () => keeps));
+
+        await typed(list, '8');
+        expect(list.items).toEqual([downloadingRow]);
+
+        keeps = true;
+        await typed(list, '84');
+        expect(asked).toHaveLength(2);
+        expect(labels(list)).toEqual([]);
+        expect(list.busy).toBe(true);
+
+        list.escape();
+        await run;
+    });
+
+    it('is no problem: Enter on it resolves with nothing', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false));
+
+        await typed(list, '8');
+        expect(list.items).toEqual([downloadingRow]);
+        list.pick(list.items[0]);
+        await expect(run).resolves.toBeUndefined();
     });
 
     // The real crawler, asked for the list as the search is: the row is the list's while LeetCode's page is on its way, and the rows once it came

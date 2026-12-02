@@ -1587,6 +1587,54 @@ describe('fetchProblemList', () => {
         // The download's two pages, and no request more for the search
         expect(transport).toHaveBeenCalledTimes(2);
       });
+
+      it.each([
+        ['nothing is kept', false],
+        ['a list younger than a day is kept', true],
+      ] as const)('while a refresh is on its way and %s, says just that, and is true once the refresh is over', async (_, kept) => {
+        const page = heldPage();
+        const leetCode = leetCodeListing(150);
+        let refreshing = false;
+        const transport = vi.fn<Transport>(async (query, variables) => {
+          // The refresh's first page alone waits for the spec
+          if (refreshing && (variables as { skip: number }).skip === 0) {
+            await page.wait();
+          }
+          return leetCode(query, variables);
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+        if (kept) {
+          await crawler.fetchProblemList();
+        }
+
+        refreshing = true;
+        const refresh = crawler.refreshProblemList();
+        await asked();
+        expect(transport.mock.calls.length).toBe(kept ? 3 : 1);
+        expect(crawler.keepsProblemList()).toBe(kept);
+
+        page.answer();
+        await refresh;
+        expect(crawler.keepsProblemList()).toBe(true);
+      });
+
+      it.each([
+        ['in memory', false],
+        ['in the store, read by a later activation', true],
+      ] as const)('is true for a list younger than a day kept %s, and false once it is a day old', async (_, fromStore) => {
+        const { store } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const first = new LeetCodeCrawler({ transport, listStore: fromStore ? store : undefined });
+        await first.fetchProblemList();
+        const crawler = fromStore ? new LeetCodeCrawler({ transport, listStore: store }) : first;
+        const requests = transport.mock.calls.length;
+
+        expect(crawler.keepsProblemList()).toBe(true);
+        vi.setSystemTime(NOW + DAY);
+        expect(crawler.keepsProblemList()).toBe(false);
+        // Asking starts no download, at either age
+        expect(transport).toHaveBeenCalledTimes(requests);
+      });
     });
 
     // BACKLOG P0-10f. `refreshProblemList()` asks LeetCode for the list again, whatever the crawler keeps in memory and
