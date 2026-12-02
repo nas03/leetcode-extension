@@ -519,7 +519,9 @@ class TreeNode:
 With `leetcode.makeRunnable` on, the starter code runs as it is: `from typing import *` stands above it, `pass` fills every
 body LeetCode left empty under a `def` or `class` on one line, and an `if __name__ == "__main__":` block calls the method once
 for each example of the problem, with the input as LeetCode states it (`null`, `true` and `false` become `None`, `True` and
-`False`). The Two Sum file of the demo then goes on below its docstring like this — the docstring is unchanged; a unit test compares this part with the code:
+`False`), without the quotes the extension writes around an input that LeetCode states as a whole in one piece of inline code. The
+Two Sum file of the demo then goes on below its docstring like this — the docstring is unchanged; a unit test compares this part with
+the code:
 
 ```python
 """
@@ -537,10 +539,11 @@ if __name__ == "__main__":
 ```
 
 Not built yet: a tree or a linked list is passed as LeetCode's list of values, so nothing makes nodes of it; the expected
-output is not written next to a call; and a problem whose `Input:` stands alone on its line (a design problem, such as
-`MinStack`) gives no call, so its file has no main block. The starters of thirteen captured LeetCode answers — none with a
-`def` wrapped over two lines, or a body left empty in another way than by a blank line — need no `pass` by hand; a starter
-of a shape no capture holds may still need one.
+output is not written next to a call; and a problem whose examples state no `name = value` input — a design problem, such as
+`LRUCache` or `MedianFinder`, whose examples are lists of calls, or a database problem, such as Combine Two Tables or Second
+Highest Salary, whose `Input:` stands alone above a table — gives no call, so its file has no main block. The starters of
+thirteen captured LeetCode answers — none with a `def` wrapped over two lines, or a body left empty in another way than by a
+blank line — need no `pass` by hand; a starter of a shape no capture holds may still need one.
 
 The docstring is a raw string (`r"""`): a backslash in a problem description is inserted as LeetCode wrote it,
 so it cannot turn into an escape sequence, join two lines or make Python reject the file. Three double quotes in

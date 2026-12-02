@@ -14,6 +14,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem fetched last, and the list was titled with that problem's name. The line is now reported by a message that gives the
   address, and LeetCode is asked for nothing, as `LeetCode: Run Examples` and `LeetCode: Debug Examples` refuse such a file. The
   problem fetched last is still used where the active file has no `URL:` line at all (BACKLOG P2-381).
+- **A file made runnable has a call for each example whose input LeetCode states as a whole in one piece of inline code, as Two Sum's
+  are**: LeetCode states Two Sum's examples in paragraphs, each input in one piece of inline code, and in no code block; with
+  `leetcode.makeRunnable` on the file had no main block, for the quotes the extension writes to mark inline code in a description
+  were read as part of the input. Such an input is read without the quotes, and the file has its three calls (BACKLOG P2-62).
 - **In a language of line comments (`//`, `--`, `#`), a line separator in the description ends the comment line there, and in a field of
   the header it is a space**: U+2028 and U+2029, and a carriage return, would have left what follows them as code in a language that counts it a
   line break. A description's line now ends at each of them, each line under the prefix, and a field of the header keeps its line. A control

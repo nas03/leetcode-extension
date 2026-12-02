@@ -303,11 +303,21 @@ describe('sampleCalls', () => {
     expect(sampleCalls(valueStarter, [input])).toEqual([]);
   });
 
-  it('gives no call for an integer with a leading zero — the bits of a number as LeetCode states them, alone and in a list —, and for 00, which Python takes and LeetCode does not write', () => {
+  it('gives no call for an integer with a leading zero — the bits of a number written to their full width, as no capture states them: alone and in a list —, and for 00, which Python takes and LeetCode does not write', () => {
     expect(sampleCalls(valueStarter, ['v = 00000000000000000000000000001011', 'v = [1, 010, 2]', 'v = 00'])).toEqual([]);
   });
 
-  it('gives no call for a design problem, whose Input: stands alone on its line', () => {
+  it("reads an input between single quotes — where htmlToText puts inline code; LeetCode states Two Sum's examples so (BACKLOG P2-62) — as what stands between them, and only when a quote is the first and the last character of it", () => {
+    expect(sampleCalls(valueStarter, ["'v = 123'"])).toEqual(['print(Solution().value(v=123))']);
+    // The last string may end in a single quote: the quote taken off is the input's last character
+    expect(sampleCalls(valueStarter, ["'v = \"abc'\"'"])).toEqual(['print(Solution().value(v="abc\'"))']);
+    // One quote, at either end alone, is no inline code. Were only the first quote looked for, both ends would come off the first input
+    // and the rest would read as v = 12; only the last, both off the second — which starts with a space, as the reading skips — and
+    // v = 123: a call, where no inline code stands
+    expect(sampleCalls(valueStarter, ["'v = 123", " v = 123'"])).toEqual([]);
+  });
+
+  it('gives no call for a design problem, whose examples state their calls as a list — on the lines under a label Input: that stands alone, or on the line of the label', () => {
     const text = [
       'Example 1:',
       '',

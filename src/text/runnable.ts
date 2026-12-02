@@ -77,9 +77,10 @@ const TOKEN = /("(?:[^"\\]|\\.)*")|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)
 const PYTHON_WORDS: ReadonlyMap<string, string> = new Map([['null', 'None'], ['true', 'True'], ['false', 'False']]);
 
 /**
- * An integer with a leading zero, as LeetCode states the bits of a number (`00000000000000000000000000001011`). Python
+ * An integer with a leading zero (`00000000000000000000000000001011`, the bits of a number written to their full width). Python
  * refuses it — an integer only, not `0.5` —, so it is no literal: the file would not run. `00`, which Python takes, is
- * refused as well: LeetCode does not write it.
+ * refused as well: LeetCode does not write it. No captured description states an input so (BACKLOG P2-62): Reverse Bits and
+ * Number of 1 Bits state a decimal number and write the bits in the explanation. The rule stays: a file holding one would not run.
  */
 const LEADING_ZERO_INTEGER = /^[+-]?0\d+$/;
 
@@ -144,11 +145,21 @@ function asPython(tokens: Token[]): string {
 }
 
 /**
+ * `input` without a single quote at each end: the whole of an input in inline code, as `htmlToText` writes it — LeetCode states
+ * Two Sum's examples so, in paragraphs and in no code block (BACKLOG P2-62). As it is where a quote stands at one end alone, or
+ * is the whole of it.
+ */
+function withoutInlineCode(input: string): string {
+  return input.length > 1 && input.startsWith("'") && input.endsWith("'") ? input.slice(1, -1) : input;
+}
+
+/**
  * The pieces `name = value` that `input` is made of, by name, or `undefined` unless it reads as that whole: a name, an
- * equals sign and a literal, then a comma and the next piece, and no name twice. Nothing (`''`) reads no way.
+ * equals sign and a literal, then a comma and the next piece, and no name twice. Nothing (`''`) reads no way. An input in
+ * inline code, between single quotes, is read without them (`withoutInlineCode`).
  */
 function readInput(input: string): Map<string, Token[]> | undefined {
-  const tokens = tokenize(input);
+  const tokens = tokenize(withoutInlineCode(input));
   const pieces = new Map<string, Token[]>();
   let at = skipSpaces(tokens, 0);
   for (;;) {
@@ -266,7 +277,8 @@ function methods(code: string): Method[] {
  * The input of each example of a problem's description (BACKLOG P1-5b). `text` is the description as `htmlToText` writes
  * it with its examples kept. Each line that starts with `Input:` — after its indentation, the label in any case, as
  * `./examples` reads it — gives what follows it on that line, the spaces around it taken off; in the order of the text,
- * and an empty string where nothing follows on the line.
+ * and an empty string where nothing follows on the line. As LeetCode writes a design problem, the label is `Input` with no
+ * colon: no input is read of its examples at all (BACKLOG P2-62).
  */
 export function exampleInputs(text: string): string[] {
   const inputs: string[] = [];
@@ -285,7 +297,8 @@ export function exampleInputs(text: string): string[] {
  * `print(<Class>().<method>(name=value, …))`. An input gives a call when it reads as pieces `name = value` separated by
  * commas, whose names are exactly the parameters, `self` left out, of a method of `code` (`methods`): the first one
  * whose parameters they are. The arguments follow the order of the `def`, and each value stands as LeetCode wrote it,
- * except `null`, `true` and `false` outside a string, and must be a literal as Python reads LeetCode's (`valueEnd`).
+ * except `null`, `true` and `false` outside a string, and must be a literal as Python reads LeetCode's (`valueEnd`). An input
+ * that stands between single quotes, as `htmlToText` writes inline code (BACKLOG P2-62), is read without them.
  * The crawler's `fetchProblem` makes the calls here when the setting `leetcode.makeRunnable` (BACKLOG P1-5c) is on.
  */
 export function sampleCalls(code: string, inputs: readonly string[]): string[] {

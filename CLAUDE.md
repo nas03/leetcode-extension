@@ -187,7 +187,7 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
                         with its examples kept; sampleCalls(code, inputs): each as a call of the starter's method —
-                        `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
+                        `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b; an input between the single quotes `htmlToText` writes around inline code is read without them — LeetCode states Two Sum's so —, as `src/test/unit/text/capturedInputs.test.ts` holds on the `Input:` lines of nineteen captured descriptions: P2-62); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
 src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
                         tagged with its number; problemSlug(url): the slug in the address of a problem's page — the text after the last `problems/` of the
