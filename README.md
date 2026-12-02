@@ -536,8 +536,9 @@ if __name__ == "__main__":
 
 Not built yet: a tree or a linked list is passed as LeetCode's list of values, so nothing makes nodes of it; the expected
 output is not written next to a call; and a problem whose `Input:` stands alone on its line (a design problem, such as
-`MinStack`) gives no call, so its file has no main block. LeetCode's starters were not captured for the tests, so one of a
-shape they do not know — a `def` wrapped over two lines — may still need a `pass` by hand.
+`MinStack`) gives no call, so its file has no main block. The starters of thirteen captured LeetCode answers — none with a
+`def` wrapped over two lines, or a body left empty in another way than by a blank line — need no `pass` by hand; a starter
+of a shape no capture holds may still need one.
 
 The docstring is a raw string (`r"""`): a backslash in a problem description is inserted as LeetCode wrote it,
 so it cannot turn into an escape sequence, join two lines or make Python reject the file. Three double quotes in

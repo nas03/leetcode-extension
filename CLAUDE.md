@@ -229,7 +229,9 @@ src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints
                         set it runs `workspaceFolder.test.js` alone (P2-36). Spec files share helpers through modules that are no spec
                         files, which `index.ts` does not load — a spec file imported by another would have its suites registered
                         twice (P2-44) —: `fakeList.ts`, `untitled.ts` and `captured.ts`, the one reader of LeetCode's captured answers
-                        (`captured(file)`, and `capturedCrawler(slug)` on `live-examples-<slug>.json`; P2-195)
+                        (`captured(file)`, and `capturedCrawler(slug)` on `live-examples-<slug>.json`; P2-195), and `terminalBuffer.ts`
+                        (`focusTerminalBuffer(text)`: a terminal of the suite's own, its accessible buffer focused; the specs that call it
+                        are in `terminalBuffer.test.js`, which `index.ts` lists last; P2-70b, Gotchas)
 src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
                         then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
 src/test/ciVersions.ts   CI's step before it restores the VS Code build (INFRA-12a, INFRA-12b; no workflow calls it before INFRA-12c):
@@ -496,6 +498,7 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   malformed queries get HTTP 499 + an HTML "CSRF verification failed" page; a query for an unknown
   field got HTTP 400 + JSON `errors` (200 + `errors` was never observed); daily problem query uses
   `questionId` (not `frontendQuestionId`).
+- LeetCode's starters come with LF line endings, and a Python starter leaves a body empty in one way [read 2026-12-03 from the captures under `src/test/unit/responses/` by `src/test/unit/text/capturedStarters.test.ts`; BACKLOG P2-63]: none of the 201 starters of thirteen captured answers — ten problems in nineteen languages, two database problems in five, Bash alone — holds a carriage return. In the twelve Python starters the extension offers (`python3`, `pythondata`; LeetCode's `python` slug is of no row of the table, and was not read) an empty body is a line of spaces alone under a one-line `def` — no `def` runs over two lines, no body holds a comment, no definition block holds an empty comment line —, and a design problem's `class` line is followed by an empty line, which `withPassBodies` fills with `pass` too (BACKLOG P2-403). So the rules of P1-5a are not widened, and with `leetcode.makeRunnable` off the starter is not made LF: `runnableStarter` makes it so with the setting on alone.
 - `nameToSlug` mangles apostrophes (`Pascal's Triangle` → wrong slug): always prefer the API's `titleSlug`.
 - The first key of a contributed chord must be one VS Code binds to nothing: VS Code gives an extension's chord priority
   over its own single-key binding for that key. `cmd+d cmd+l` (up to 1.0.4) so took Cmd+D (Add Selection To Next Find
@@ -834,6 +837,18 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `&lang;`/`&rang;` are U+27E8/U+27E9; U+2329/U+232A look the same.
   A character outside the BMP is `String.fromCodePoint(0x…)`, never `String.fromCharCode(0x…)`: the latter keeps the low 16 bits — `0x1F600` gave
   U+F600, of one unit —, so a spec that means such a character holds another [executed 2026-11-30, `src/test/unit/text/hints.test.ts`].
+- A terminal's accessible buffer, once focused, is the active editor, and stays so [executed 2026-12-03, VS Code 1.149.0]:
+  `workbench.action.terminal.focusAccessibleBuffer` makes `vscode.window.activeTextEditor` a document of the scheme `accessible-view`, in the
+  language `terminal`, holding what the terminal printed, a blank line left out — the two link commands act on the buffer's link and Show Hints
+  asks for its problem (the defect of BACKLOG P2-58, pinned in `src/test/suite/terminalBuffer.test.ts`, P2-70b). It is still the active editor
+  after its terminal is disposed, after `workbench.action.closeAllEditors` and with the secondary side bar closed, and it was the active editor
+  again in the specs after those that had focused it, in four runs of the suite in seven — 25 failing in one. So the specs that focus it are in
+  the file `index.ts` lists last (a unit spec holds the listing, and that nothing is listed below it), and nothing runs after them. On 1.74.0
+  the command does not exist, and with a terminal shown and no file open no editor is active; with a file open `activeTextEditor` still names
+  it, the focus in the terminal, so the helper's `false` takes the window as the spec files before leave it. Measured on macOS arm64 alone:
+  not run on Linux or Windows, and whether the window's desktop focus matters was not read. The terminal is a pseudoterminal of the suite's
+  own (`focusTerminalBuffer`): the text is fired from its `open` with CRLF line endings and a line break after — a last line printed with
+  none did not stand in the buffer.
 
 ## Autonomy rules (binding for every session, interactive or `/iterate`)
 

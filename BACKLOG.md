@@ -11103,13 +11103,37 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 **Notes:** When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): measured
 2026-12-03 on VS Code 1.149.0, with the terminal's accessible buffer holding a problem's file, each acts on the buffer's link and Show
 Hints asks for the buffer's problem. P2-70 as filed had the buffer give no link and the problem remembered be acted on and asked for;
-whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b is to pin what is there.
+whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b pins what is there, in
+`src/test/suite/terminalBuffer.test.ts`: three KNOWN QUIRK specs, one per command, to flip with this item's fix.
 
 ---
 
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-403 · A design problem's class line is followed by an empty line: a file made runnable gets `pass` under the class, above its methods `S`
+**Why:** Found by P2-63. LeetCode's starter for a design problem puts an empty line between the class line and its first method — LRU Cache and
+Find Median from Data Stream as captured (`src/test/unit/responses/live-lru-cache.json`, `live-find-median-from-data-stream.json`). The rule of
+P1-5a (`withPassBodies`, `src/text/runnable.ts`) fills the blank line after a `class` line as it fills the one after a `def`, so with
+`leetcode.makeRunnable` on the file reads `class LRUCache:`, `    pass`, `    def __init__(self, capacity: int):`, `        pass`: Python takes
+it and nothing runs the worse, but the `pass` stands for no empty body — the class's body goes on —, and it took the empty line's place.
+Pinned as it is in `src/test/unit/text/capturedStarters.test.ts` (the row of LRU Cache).
+**Done when:** `withPassBodies` fills the blank line after a `class` line only where the class's body is empty — nothing indented deeper
+follows —; that row keeps its empty line and has one `pass` less, a real `python3` still takes the twelve; `runnable.test.ts` a spec; CHANGELOG.
+**The loop's recommendation: build it**, unless a human wants the rule as it is.
+**Notes:** For lane features (P1-5a's module). README says "`pass` in every body LeetCode left empty under a one-line `def` or `class`" in two
+places and `package.json` in one: still true after it, and no edit of theirs. The written starter of `runnable.test.ts` with a blank line after a
+class line ("a class whose body is the blank line after it") stays as it is: there the body is empty.
+
+### [ ] P2-402 · Nothing holds that no spec file of the suite has a hook at its root, where one would run after the pins of the terminal's buffer `S`
+**Why:** Found by the review of P2-70b. The three pins of the terminal's accessible buffer (`src/test/suite/terminalBuffer.test.ts`) stand on
+two things: that `index.ts` lists their file last — a unit spec holds it —, and that no spec file declares a hook at its root. A `teardown(`
+at column 0 of any file of the suite runs after each of the three, and a `suiteTeardown(` after them all, with the buffer the active editor.
+[read 2026-12-03: none is in the tree; the four root `suiteSetup`s run before the first test of the run.]
+**Done when:** a spec of `src/test/unit/terminalBuffer.test.ts` reads every TypeScript file of `src/test/suite/` and fails on a `teardown(`
+or a `suiteTeardown(` at column 0 of one, naming the file; red under a mutant that adds one to a spec file, and not green on an empty listing.
+**Notes:** For lane features: P2-70b's review named it as a follow-up, left out of that item for its size.
 
 ### [ ] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
 **Why:** Found by the review of P2-73. `fetchHints` (`src/leetcodeCrawler.ts`) reports `hints` null as `paid-only`, "is a LeetCode Premium
@@ -12040,14 +12064,14 @@ passing, 4 pending, then 1 passing, exit 0 for both launches; the floor and the 
 the sixth place, the message that reports a line naming no problem — taken; three should-fix taken (the `Uri`'s form measured and held,
 P2-58's Notes no longer pre-deciding its road, this record's wording). (2026-12-03)
 
-### [ ] P2-70b · The terminal's accessible buffer: what the link commands and Show Hints read from it, pinned to run last `M`
+### [x] P2-70b · The terminal's accessible buffer: what the link commands and Show Hints read from it, pinned to run last `M`
 **Why:** Measured for P2-70a [executed 2026-12-03, VS Code 1.149.0, throwaway specs; INFRA-19 saw the buffer first, on 1.148.0]. A
 terminal the suite makes — a pseudoterminal of its own, printing a problem's file — has its accessible buffer focused by
 `workbench.action.terminal.focusAccessibleBuffer`: `activeTextEditor` is then a document of the scheme `accessible-view`, in the language
 `terminal`, holding what was printed with a blank line of the file left out. Both link commands act on the buffer's link — Pascal's
 Triangle printed, Two Sum remembered — and Show Hints asks for the buffer's problem: the defect P2-58 names, in three commands more. On
-1.74.0 the command does not exist and no editor is active with the terminal shown: there the problem remembered is acted on and asked for
-[executed, the same day]. The buffer stays the active editor after its terminal is disposed, after `closeAllEditors` and with the
+1.74.0 the command does not exist and no editor is active with the terminal shown and no file open: there the problem remembered is acted on
+and asked for [executed, the same day]. The buffer stays the active editor after its terminal is disposed, after `closeAllEditors` and with the
 secondary side bar closed; showing a document takes the editor away, and the specs of the WIP branch pass — but in four runs of seven the
 buffer was the active editor again in the specs after, from `defaultMessages` on (25 failing in one run), and in three it was not. Not by
 whether the specs passed or failed: runs with them red under the helper were of both kinds, and the one run with them green was clean.
@@ -12060,8 +12084,37 @@ can focus the buffer; the problem remembered where it cannot. Each red under a m
 six red in one run). Three runs of the suite green on 1.149.0, and one on 1.74.0.
 **Attempts:** 1 (the WIP branch `wip/P2-70b`, `3efa539`: the helper, its unit spec, and the three specs in `problemLink.test.ts` and
 `showHints.test.ts`).
+**Done:** this commit — the helper, its unit spec and the three pins, taken from `wip/P2-70b` and reshaped for the road above. The helper,
+`src/test/suite/terminalBuffer.ts` — one function, `focusTerminalBuffer(text)` —, makes a terminal through a pseudoterminal of the suite's
+own, shows it and focuses its buffer, and releases nothing: the WIP's release did not stand. The three pins are in
+`src/test/suite/terminalBuffer.test.ts`, which `index.ts` lists last; the suite's setup focuses the buffer once for them all, and each
+states first that the active editor is as the setup left it. KNOWN QUIRK, as P2-70a measured: on 1.149.0 the buffer's link — Pascal's
+Triangle's — is handed to the browser and written to the clipboard, and its problem asked for; on 1.74.0, where no buffer can be focused
+and no file is open — as the spec files before leave the window; with a file open there `activeTextEditor` still names it —, Two Sum's, the
+problem the crawler remembers. The link commands ask LeetCode for nothing; Open Problem in Browser shows no message and Copy Problem Link
+the one naming the link. The list of Show Hints is the spec's own, handed through the seam. The unit spec
+(`src/test/unit/terminalBuffer.test.ts`, 8 specs) reads the helper against a faked clock: the terminal made once and shown once with
+`preserveFocus` false, as the runs that measured the buffer had it, printing the text with CRLF and a line break after; `true` 250 ms
+after the buffer is asked for; asked for anew every 250 ms while the active editor is not the buffer with the text — a document of
+another scheme, the buffer with other text —, 2 s at most, then an error naming what is active; the text without its blank lines held
+as the text; no command to focus: `false` at 500 ms with no editor active, an error naming one that is; and the file's listing last,
+with nothing listed below it whatever the spelling. **The mutant that refuses the buffer** — the default reader of the active editor
+in `src/problemLink.ts` (twice) and `src/showHints.ts` handing back no editor whose document's scheme is `accessible-view` — [executed
+2026-12-03, VS Code 1.149.0]: `329 passing`, `3 failing` — the three pins and no other, each by its own: Two Sum's link to the browser,
+in the clipboard's message, `two-sum` asked of LeetCode. Mutants of the unit spec: the terminal not shown — 7 red; `show(true)` for
+`show(false)` — 7 red; `true` for `false` where no command is, and the file listed before `suiteRun.test.js` — 2 red, each its own; a
+listing below the file, spelled with double quotes and a comment — 1 red. Gate on the final tree: check 3169 in 52; ext on 1.149.0 332
+passing, 4 pending, then 1 passing, exit 0 for both launches, in three runs and once more after the review; the floor on 1.74.0 333
+passing, 3 pending, then 1 passing, exit 0 for both, in one run and once more after the review; the probe not run. All on macOS arm64:
+Linux and Windows not run, and whether the window's desktop focus matters not read.
+Size: raw 531 (526 added + 5 removed) — the helper 80, its unit spec 219, the spec file 163, `index.ts` 2, CLAUDE.md 15 + 1, CHANGELOG.md 4,
+and this file 43 + 4: the record with its checkbox, two lines of the Why, P2-58's Notes and P2-402 in the inbox. Past the ~400 of rule 8: not
+split once built — a cut between the helper with its unit spec and the three pins
+leaves a slice that pins nothing (P0-1 has the measure). Review: loop-reviewer, APPROVE, no must-fix; three should-fix taken — the
+listing held whatever the spelling, "no editor is active" on 1.74.0 made to ask for no file open, the platforms named — and of its
+follow-ups two taken here (`show(false)` pinned, the hint made one of no account) and one filed, P2-402. (2026-12-03)
 
-### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
+### [x] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `M`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.
 **Why:** Review of P1-5c. With `leetcode.makeRunnable` on, `pass` goes only where a blank line follows a one-line `def` or `class`
 (`withPassBodies`, `src/text/runnable.ts`). A body LeetCode fills with a comment alone, or a `def` wrapped over two lines, stays as it is —
@@ -12072,6 +12125,36 @@ not captured (P2-14, P2-62).
 `def` signature, one with a commented class definition, a database one —; a spec states what their `codeSnippets` show of line endings and of
 empty bodies; from that the rules of P1-5a are widened or the case is closed as not LeetCode's, and it is decided whether the starter is made
 LF whatever the setting says.
+**Done:** this commit — the spec and the two decisions; no line of the extension's code changes. `src/test/unit/text/capturedStarters.test.ts`
+(24 specs) reads every capture under `src/test/unit/responses/` that holds starters, and holds that they are thirteen: eleven of the human's
+twelve of 2026-11-30 (Meeting Rooms is Premium-only: `codeSnippets: null`), Binary Tree Inorder Traversal of 2026-12-01 (P2-171) and problem
+175 of 2026-11-28. **Line endings:** 201 starters — ten problems in nineteen languages, two database problems in five, Bash alone —, none holds a
+carriage return. **Empty bodies**, in the twelve starters the crawler makes runnable (`isPython`: ten Python3, two Pandas; LeetCode's `python`
+slug, which the table of languages leaves out, is not read), as the crawler hands a starter over with the setting off: twenty `def` lines, each
+on one line, the longest Add Two Numbers', `def addTwoNumbers(self, l1: ListNode | None, l2: ListNode | None) -> ListNode | None:`; under sixteen
+a line of spaces alone — fourteen under a method, eight of an ordinary problem's and six of a design problem's, and two under a Pandas
+function —, under the other four, the `__init__` of a class definition uncommented, code; no comment in a body; four starters carry a class
+definition shipped as comments, none an empty comment line; a design problem's class line is followed by an empty line. `runnableCode`
+writes eighteen `pass` in the twelve — sixteen under a `def`, two under a class line —; a real `python3` accepts each of the twelve made
+runnable, counting the eighteen `pass`, and refuses each as handed over, `IndentationError: expected an indented block after function
+definition`. Two Sum, Add Two Numbers and LRU Cache line by line. [executed 2026-12-03] Mutants, each restored by `git restore` and seen
+gone in `git diff`: `OPENER` without `class` → 3 red; a line of spaces not read as blank → 5; `# class` not uncommented → 3. Not run: a
+mutant of the reading of a carriage return — the captures are a human's, byte for byte; the count of 201 keeps the empty list from proving
+nothing. Not read: the ten `python` starters. **Decisions (the loop's, to ratify):** (1) The rules of P1-5a are not widened: the two cases
+its Notes left open — a `def` over two lines, a body left empty in another way than by a blank line — are in none of the twelve starters:
+closed as not LeetCode's. (2) The starter is not made LF whatever the setting says: with the setting off it stands as LeetCode wrote it, as
+the crawler's spec of a starter written with CRLF holds, for LeetCode's come with LF; `runnableStarter` keeps making them LF with the
+setting on. A capture holding a carriage return, a `def` over two lines or a body filled in another way fails the first spec of the file
+until it is listed, and that listing reopens (1) or (2). **Found, filed as P2-403:** `withPassBodies` fills the empty line after a design
+problem's class line with `pass`. README's paragraph "Not built yet" no longer says the starters were not captured; the comment above the
+crawler's spec of CRLF says what the captures show; CLAUDE.md's Gotchas has the facts. Gate before the review: `npm run check` 3192 in 53,
+exit 0; `npm run test:ext` on VS Code 1.149.0 332 passing, 4 pending, then 1 passing, exit 0; the floor not run — no file the suite loads
+changed. After it: `npm run check` 3193 in 53 and `npm run test:ext` 332 passing, 4 pending, then 1 passing, both exit 0. **Review
+(loop-reviewer): CHANGES_REQUIRED — one must-fix, taken:** the breakdown of the sixteen lines of spaces in this record did not add up.
+Five should-fix, all taken: two rows of a spec that read no snippet; a helper named for what it does not count; the CHANGELOG's "as LeetCode
+wrote it"; an ellipse in README; the size. Two follow-ups taken here: the longest `def` line held by a spec, the `python` slug named as not
+read. The heading's `S` is `M` by its lines. Size: raw 381 (375 added + 6 removed) — the spec 317, this file 46 (45 + 1), README.md 5
+(3 + 2), CHANGELOG.md 6, the network spec's comment 6 (3 + 3), CLAUDE.md 1.
 
 ### [x] P2-64 · CHANGELOG's entry of P1-5b still says that no setting asks for the calls: lane core's pending commit inserts right after that line `S`
 **Why:** P1-5c changed the line of P1-5a's entry above it but kept this one: `9f0ba64` on `autonomy-core` inserts its entry of P1-1a right after
