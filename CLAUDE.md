@@ -442,7 +442,7 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   Since P2-152 `src/test/unit/suiteImports.test.ts` fails on a suite import of an exported function that names a module's
   top-level state — a `let`; since P2-321b a `var`, a `let` bound by a pattern, a top-level `const` something is written through (an
   assignment to its property or element, `++`/`--` of one, a `delete` of one; what a call, a destructuring assignment, a `for` head or a
-  parameter writes is not counted, P2-382)
+  parameter writes is not counted — by a human's decision, P2-382)
   and a `let` or `var` exported under its own name —, from any module but `extension` (by name or default, `import * as`, a
   re-export, `require` or `import()`; calls are followed since P2-321a, in a module and across `src/` modules — through a
   function of its module, or an import, that reaches it —, and `export * from` and `export * as ns from` since P2-321b; a function that is no

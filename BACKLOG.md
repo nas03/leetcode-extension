@@ -4070,7 +4070,7 @@ loop of the thread's own, which no timeout interrupts: three runs stopped by Tas
 `pgrep -fl vitest` then listing other lanes' runners alone). The floor, the probe and CI not run; 140 raw lines, 83 of them the module and its
 spec — the heading's `S` is `M` by the record's lines.
 
-### [ ] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter `S`
+### [x] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter `S`
 **Why:** Found while P2-321b was built. The reading counts what is written *through* a top-level `const` — an assignment to its property or
 element, `++`/`--` of one, a `delete` of one (`writtenThrough`, `src/test/unit/suiteImports.test.ts`) — and tells no call from a read: a function
 that changes what such an object holds by a method, or by `Object.assign(kept, value)`, is no accessor, and a suite import of it is flagged by
@@ -4084,7 +4084,27 @@ every method called on a top-level `const` would make `LANGUAGES` of `src/text/l
 two statement forms in `writtenThrough` — and the rows flipped; the type checker is asked; or the gaps stand, the row and `writtenThrough`'s
 comment saying so.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the gaps stand: counting every method call would make `LANGUAGES` state, and the type checker is more than the reading is for. The KNOWN QUIRK row stays pinned, and `writtenThrough`'s comment names the forms not counted — a method that changes what the object holds, `Object.assign`, a destructuring assignment's target, a `for` head's, a write through a parameter. Ready: that comment is the loop's.
-**Notes:** Not measured: how many top-level `const`s of `src/` have a method called on them in a function a suite file imports.
+**Done:** this commit — the decision's third road, on a tree that held most of it: `writtenThrough`'s comment named the five forms since
+P2-321b (`bee6ca9`) and since this commit says they stand by decision; the table's KNOWN QUIRK rows pin a call, a destructuring assignment's
+target and a `for` head as before, and a fourth since this commit pins a cursor set through a parameter — the form the tree keeps today in
+`src/text/literal.ts`, `matched()` setting `lastIndex` of three sticky patterns (P2-395) —, the same cursor set by name in the row before it
+for its control. [executed 2026-12-03, macOS arm64: a throwaway `it` and mutants of the reading in the spec, each undone, the numstat and
+the diff read after each] Measured: 43 calls of a method on a top-level `const` in the sources outside `src/test`, in eight modules and on 26
+`const`s; 40 inside a function, none changing what its `const` holds [read: `test` and `exec` on 16 patterns with neither `g` nor `y`, and
+`has`, `get`, `find`, `filter`, `map`; `Object.assign` and its like on no `const`, `git grep`]; the other three run at the top level of
+`src/text/html.ts`, two `NAMED_ENTITIES.set` and the `LATIN_1.forEach` one of them is the callback of. Three mutants of the reading, each
+restored. One counting every method call on a top-level `const` turns one row of the table, the `kept.set` one, and makes the guard flag 43
+suite imports — another count, no relation to the 43 calls — in 16 files of the suite: `LANGUAGES` behind 41, `DIFFICULTY_PREFIX` and
+`src/text/literal.ts`'s `WORDS` behind the other two (a wider first form of this mutant, counting a property read of a `const` handed to a
+call as an argument too, `URL_LINE.length` of `src/text/python.ts` among them, flagged 55; the counts here are the narrower one's). One
+counting a `const` handed to a call as an argument turns the new row (`['value']`) and makes the guard name the tree's instance:
+`debugExamples.test.ts: exampleCases`, reaching `NUMBER`, `STRING` and `WHITESPACE`. The reviewer's, making `writtenThrough` count a `const`
+whose parent is a call once the walk up is done — the callee's object or an argument —, turns exactly two rows of the table, the `kept.set`
+one and the new one. Gate on the final code: check 3082 in 50; ext on VS Code 1.149.0 324 passing, 4 pending, then 1 passing, exit 0, on the
+tree before the review's fixes, which are in comments and the docs; the floor, the probe and CI not run. 19 raw lines in the spec, the rest
+BACKLOG's, the CHANGELOG's and CLAUDE.md's. (2026-12-03)
+**Notes:** Measured at the close: 26 top-level `const`s of `src/`, in eight modules, have a method called on them, 25 inside a function, and
+under the mutant every one of them is reached from a suite file's import; none is changed by a call (the Done line).
 Nor read, none in the tree [executed 2026-12-02, `git grep`]: state a class's static keeps, a namespace's `let`, a `declare global`. Read the
 other way: a write at a module's top level is counted, run alike in every copy.
 

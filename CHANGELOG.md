@@ -69,6 +69,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit test that keeps the extension suite from reading activation state through its own copy of a module
+  (BACKLOG P2-382) counts a top-level `const` something is written through, and by a decision not what a call, a
+  destructuring assignment, a `for` head or a parameter writes: each form has its pinned test, and where the reading is
+  says so. No change to the extension's behaviour.
 - What axios rejects with at a cancel — `ERR_CANCELED` "canceled" — is built in one function of the HTTP seam, `cancelledError`, where
   `sendWithTimeout` and the crawler's wait before a retry each built its own copy. No change to the extension's behaviour (BACKLOG P2-384).
 - The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of
