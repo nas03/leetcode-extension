@@ -94,6 +94,18 @@ describe('problemSlug', () => {
     ['https://leetcode.com/problems/two-sum#content', 'two-sum'],
     // The host is not looked at
     ['https://leetcode.cn/problems/two-sum/', 'two-sum'],
+    // BACKLOG P2-83. A path may stand before `problems/`: the address of a problem's page in a contest, written by hand in a docstring's
+    // `URL:` line — no file the extension writes holds one. Up to P2-83 the slug was read only right after the host, and this gave none
+    ['https://leetcode.com/contest/weekly-contest-121/problems/string-without-aaa-or-bbb/', 'string-without-aaa-or-bbb'],
+    // An empty part before is a path too
+    ['https://leetcode.com//problems/two-sum/', 'two-sum'],
+    // Of the `problems/` of a path the last one with text after it is read. No address of LeetCode's holds it more than once: the rows hold
+    // which of them is taken — of the first row, no path read first would give `a` and a prefix as short as possible `b`
+    ['https://leetcode.com/problems/a/problems/b/problems/two-sum/', 'two-sum'],
+    ['https://leetcode.com/problems/two-sum/problems/', 'two-sum'],
+    // The text after a `?` or a `#` is no path: a `problems/` in it is not looked for
+    ['https://leetcode.com/problems/two-sum/?next=/problems/pascals-triangle', 'two-sum'],
+    ['https://leetcode.com/problems/two-sum#/problems/pascals-triangle', 'two-sum'],
   ])('reads the slug of %s', (url, slug) => {
     expect(problemSlug(url)).toBe(slug);
   });
@@ -103,6 +115,9 @@ describe('problemSlug', () => {
     ['https://leetcode.com/problemset/'],
     ['https://leetcode.com/problems/'],
     ['https://leetcode.com/problems//'],
+    // `problems/` with nothing after it names no problem, with a path before it as without one
+    ['https://leetcode.com/contest/weekly-contest-121/problems/'],
+    ['https://leetcode.com/contest/weekly-contest-121/'],
     ['https://leetcode.com/?next=/problems/two-sum'],
     ['ftp://leetcode.com/problems/two-sum/'],
     // The scheme as `docstringUrl` reads it, in lower case

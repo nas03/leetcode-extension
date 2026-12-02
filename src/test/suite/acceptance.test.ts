@@ -24,12 +24,12 @@ import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
 import { refreshProblemList } from '../../refreshList';
 import { runExamples, RunOutput } from '../../runExamples';
 import { HintList, showHints } from '../../showHints';
+import { captured } from './captured';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 
 /** The repository, from `out/test/suite`. */
 const root = path.resolve(__dirname, '../../..');
-const captured = (file: string): unknown => JSON.parse(fs.readFileSync(path.join(root, 'src/test/unit/responses', file), 'utf8'));
 
 /** What the specs below run, by command: compared with what package.json contributes, so a new command fails here until it is covered. */
 const covered = [

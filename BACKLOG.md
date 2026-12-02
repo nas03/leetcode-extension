@@ -9564,6 +9564,31 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [!] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `S`
+**Why:** Found by P2-83. `problemSlug` reads the slug after the last `problems/` of an address's path since it, so a contest page's address names
+its problem. An address with no `problems/` — an explore card's, `https://leetcode.com/explore/interview/card/…/546/`, pasted into a `URL:` line
+by hand —, or one whose `problems/` is followed by nothing, gives no slug, and `showHints` (`hintsSlug`, `src/showHints.ts`) asks for the problem
+the crawler remembers, under a list titled with that problem's slug, while the two examples commands refuse the file. P2-110 asked the same for
+Run Examples, and a human decided: the file's line alone, never the fallback. For Show Hints and the link commands it stays where a file names no
+problem at all (README: "When the active file names none"); that fallback is not this item's.
+**Done when:** a human says which of the two: the fallback stays for a line whose address names no problem — this item closes on that wording, and
+README says so —, or such a line is reported — a message that its `URL:` line names no LeetCode problem, the remembered one not asked for —, with a
+suite spec in `src/test/suite/showHints.test.ts`, and the behaviour follows the decision.
+**Blocked:** a human's decision, as P2-110's was — unblocked when a human decides. **Attempts:** 0.
+**Notes:** the two link commands are as they should be: they use the address as it is. Not measured: how often an address of another shape is pasted.
+
+### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
+**Why:** Found by the review of P2-195. The three files that read a capture ask `src/test/suite/captured.ts` since, and no other file of the suite
+names the folder of the captures in code — read from the tree that day, by `git grep`. A spec file added since, or one of the three, can read a
+capture inline again, and the gate stays green: the duplication P2-195 took out is back, and nothing is red.
+**Done when:** a unit spec reads every TypeScript file of `src/test/suite` as TypeScript, as `src/test/unit/suiteUntitled.test.ts` does, and is red
+on a string of a file but `captured.ts` that names the folder of the captures (`unit/responses`) — a string literal or a piece of a template;
+a comment is not —, with a reading of its own on text that shows both ways; a mutant that adds an inline reader to one spec file is red. A
+table names the files that ask the helper, and is exactly those that do.
+**Notes (2026-12-02, lane features):** a duplication is all it would catch, so it comes after the lane's other items by value.
+Of a kind, and not filed: `acceptance.test.ts`'s `root` and the module's `captures` resolve the repository each on its own — a wrong one fails
+every spec that reads through it.
+
 ### [ ] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
 **Why:** Found while closing P2-64 (2026-12-02). `27cf6ed` renamed `## [Unreleased]` to `## 1.0.5` and set `package.json` to 1.0.5, and no commit
 since opened an `[Unreleased]` again: `git diff --numstat 27cf6ed HEAD -- CHANGELOG.md` reads `24 0`, the lines of P2-60, of P2-271 and of the
@@ -9786,12 +9811,18 @@ three specs of the focus, which skip themselves in a window without the desktop'
 a string is no longer read as nothing — a row each.
 **Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the three decisions of the commit stand: `_` is whatever stands there and nothing past the first `ret` elements is read; the runner sorts both sides where a line of the description starts `sort(<arg>,` (Remove Element's judge), else compares in order; a FAIL line shows both sides as compared. Merged and gated on `autonomy`: check 2290, test:ext 292 + 1, floor 292 + 1.
 
-### [ ] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
+### [!] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
 **Why:** Found by the review of P2-194. Since P2-194 an `Output:` beside `"size": "ret"` is read as `2, nums = [1,2,_]`, as both captures state it; String Compression (443) states
 `Output: Return 6, and the first 6 characters of the input array should be: ["a","2","b","2","c","3"]`, as remembered, and is refused by `mismatch` where it was by `literal`. Remove Duplicates
 from Sorted Array II (80) is remembered in the shape read. No capture holds either.
 **Done when:** a human captures `fetchExamples`' answer for 443 and 80 under `src/test/unit/responses/`; this item says what their `metaData` and `Output:` lines hold, and a human decides whether
 the other shape is read; a spec on each capture.
+**Notes:** needs human — the two captures (the network: CLAUDE.md, rule 9) and the decision on the other shape.
+**Blocked (2026-12-02, lane features):** no file under `src/test/unit/responses/` holds 443 or 80 — none of its `live-examples-*` names either
+(`git ls-files` there: the two of P2-194 are the newest) —, and no decision says whether an `Output:` in String Compression's shape is read; both are
+the Done when's first asks, and neither is the loop's. Unblocked when the two captures are there — as P2-194's came, by a script of
+`.claude/loop/live-capture/` — and a **Decision** line here says whether the other shape is read; then the spec on each capture is the loop's, or the
+record that the shape is refused on purpose. **Attempts:** 0 (not built; no WIP branch).
 
 ### [x] P2-351 · A sized method that returns no whole number has every element compared `S`
 **Why:** Found by the review of P2-194. The runner's `SIZED` loop compares all the argument's elements when the method returns no whole number (`2.0`, `None`): where the list is exactly as
@@ -9809,16 +9840,71 @@ the sort. A negative or too large `int` is whole: the usual `got … expected �
 **Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — the record, the sort skipped for a return not whole (with Remove Element's row), README's values as
 the line shows them. Its follow-up of a spec of Debug Examples' line was not filed: the command runs the same script, and the Done when asks none.
 
-### [ ] P2-362 · A sized method that returns a `numpy` integer fails with `returned 2, expected the whole number 2` `S`
+### [x] P2-362 · A sized method that returns a `numpy` integer fails with `returned 2, expected the whole number 2` `S`
 **Why:** Found by the review of P2-351. Since P2-351 a sized method's return must be an `int`; `numpy.int64` is not one, and `as_text` falls back to `repr`, which writes `2` under
 numpy 1.x, so the line reads as if the number were right. Whether LeetCode's judge takes such a return is not known: no capture or run holds it.
 **Done when:** a human says whether a return of a `numpy` integer is taken (LeetCode run once, or the decision taken without); the runner takes it, or its line says the type
 (`returned 2 (int64)`), with a spec either way.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a count is any whole number but a `bool`: a value with `__index__` (`operator.index` succeeds), as a `numpy` integer has, counts as the whole number it gives. A spec with a stand-in class that has `__index__`, since numpy is not installed here.
+**Done:** this commit — the runner's `SIZED` loop (`src/text/runnerScript.ts`) reads the count through `operator.index`: a return with
+`__index__` — `numpy`'s `int64` — counts as the whole number that gives, and that `int` is the number compared and cut by, where the return was refused
+as no `int` — its line read `returned 2, expected the whole number 2` under numpy 1.x [read: the Why's, not run]. A float, a `bool`, nothing are
+refused as before (P2-351's rows), and with them an `__index__` that gives no `int` or raises `TypeError`, Python's or its own;
+one that raises anything else is the loop's `raised …` line, and the next example runs. The script imports `operator`. README ("First elements.")
+and CHANGELOG Fixed. Specs: the unit pin of the loop and of the script's imports (`runnerScript.test.ts`); the suite's Remove Duplicates spec
+(`runExamples.test.ts`) — a stand-in of the file's, `Count`, with `__index__` and no `__eq__` or `__repr__`: the distinct values and
+`Count(len(nums))` pass; `Count(len(nums) + 1)` fails, `got [3,[1,2]], expected [2,[1,2]]` and `got [6,[0,1,2,3,4]], expected [5,[0,1,2,3,4]]`, 0/2;
+a `Count` whose `__index__` gives `2.0` or raises `TypeError` fails `returned Count(), expected the whole number 2` and `5`; one whose
+`__index__` raises `ValueError`, `raised ValueError: why`, the next example's line the same. [before the fix] the pin red, and the suite spec with
+`FAIL example 1: returned <leetcode_solution.Count object at 0x…>, expected the whole number 2`. [mutants, each reverted] the `bool` let through →
+the suite red, by P2-351's bool row (`got [1,[1]], expected [2,[1,2]]`); the value let through unconverted after `operator.index` → the suite red
+(`raised TypeError: '>=' not supported between instances of 'Count' and 'int'`); `import operator` gone → the unit pin red; `except TypeError` widened
+to `Exception` → the suite red (`returned Count(), expected the whole number 2` for the `ValueError`); narrowed to `ValueError` → the suite red by
+P2-351's float row first (`raised TypeError: 'float' object cannot be interpreted as an integer`). The two refused rows share their path with that
+float row: no mutant of the runner reaches them alone.
+[executed 2026-12-02, python3 3.10.20, macOS arm64, VS Code 1.148.0] `npm run check` exit 0 (2569 tests in 46 files); `npm run test:ext` exit 0 —
+308 passing, none pending, the folder run 1 passing. Not run: with numpy, which is not installed here (`No module named 'numpy'`, [executed] — the
+stand-in is for it); the floor. Not handled: a `bool` that an `__index__` itself gives, which `operator.index` turns into `1` on 3.10.20 with a
+DeprecationWarning [executed] — P2-373.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its three should-fix all taken — the sentence of an `__index__` that gives no `int` or raises,
+held by three rows; the `returned 2` line marked read, with the CHANGELOG's "under numpy 1.x"; the JSDoc's "no `int`" made "no whole number".
+Of its follow-ups, two are in P2-373: `numpy`'s `bool_`, and an `int` subclass with an `__index__` of its own; the stand-in's having no `__eq__` and no
+`__repr__` is said in its comment alone: a `Count` that gains either unholds its row silently (not filed).
 
-### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
+### [!] P2-373 · A `bool` that an `__index__` gives counts as 1 on Python 3.10: the decision's "but a `bool`" does not reach it `S`
+**Why:** Found while P2-362 was built. [executed 2026-12-02, python3 3.10.20, macOS arm64, a throwaway spec since removed] `operator.index` of a class
+whose `__index__` gives `True` answers `1`, with a DeprecationWarning (`__index__ returned non-int (type bool)`), which the Output channel shows under
+`--- error output ---` [read: `runExamples.ts`]: Python takes it, as deprecated. So the runner's `SIZED` loop, which reads the count through
+`operator.index` and refuses a `bool` by the return's own type, counts such a return as 1, where a `bool` returned as it is refuses the example
+(P2-351). Of a kind with it: an `int` subclass with an `__index__` of its own is read by that `__index__` since P2-362, where P2-351 read its value.
+Not run: another Python, and `numpy`'s `bool_`.
+**Done when:** a human decides whether the runner refuses a `bool` that an `__index__` gives — read by calling `__index__` itself, where
+`operator.index` converts it — or leaves it as Python has it; a spec either way, or the record that it is left on purpose.
+**Blocked (2026-12-02, lane features):** the Done when's first ask is a human's. Unblocked when a **Decision** line here says which.
+**Attempts:** 0 (not built; no WIP branch).
+**Notes:** the recommendation is to leave it: no example of a solution returning one is at hand, Python deprecates it, and refusing it means reading
+`__index__` by hand, where the decision of P2-362 names `operator.index`.
+
+### [x] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
 **Done when:** one helper under `src/test/suite/`, not a spec file, reads a capture by name and makes a crawler on it; the three use it; `npm run check` and `npm run test:ext` exit 0. As P2-44's, it may be the integrator's to assign.
+**Done:** this commit — `src/test/suite/captured.ts`, a module and no spec file, as `fakeList.ts` is (P2-44): `captured(file)` reads a
+capture of `src/test/unit/responses/` by its file's name and parses it, and `capturedCrawler(slug)` is a `LeetCodeCrawler` whose transport
+answers every request with `live-examples-<slug>.json`. The three ask it: `acceptance.test.ts` (`captured`, four calls; its own `root` stays, which
+reads `package.json`), `runExamples.test.ts` (`capturedCrawler`, nine calls) and `debugExamples.test.ts` (two: the helper's one, and the LRU Cache
+spec, which read its capture inline — a third copy of the helper). After it no file of the suite names the folder of the captures in code but the
+module [`git grep -n "unit/responses" -- src/test/suite`: two comments beside it]. P2-195 is in the features line of `scripts/lanes.conf`, so the
+Done when's last sentence is answered: the lane's. A unit spec of two, `src/test/unit/captured.test.ts`: the module runs from two places,
+`out/test/suite` for the suite and `src/test/suite` under vitest — three folders under the repository, both —, so the one root serves both. No
+CHANGELOG entry: nothing a user sees. CLAUDE.md's Layout names the modules of the suite's folder that are no spec files.
+Gate: `npm run check` 2642 in 48; `npm run test:ext` on VS Code 1.149.0 304 passing, 4 pending, exit 0 for both launches — the baseline's counts.
+Not run: the floor, the probe, CI. [mutants, each undone, an empty `git diff` on the module against the index] the root one folder too high: 2
+unit specs red; the crawler on Two Sum's capture whatever the slug: 1; the capture handed over as text, not parsed: 2; and in the suite, `captured`
+answering an empty object: 19 failing and none elsewhere — 9 of `runExamples`, 2 of `debugExamples`, 8 of the acceptance pass —, exit 1.
+Not held here: that a spec file added since reads its captures through the module — filed as P2-378 on the review's follow-up. (2026-12-02)
+**Review (loop-reviewer): APPROVE, no must-fix, no should-fix.** It ran both legs of the gate itself, green, and checked the record's
+claims against the tree. Its follow-ups: the reading filed as P2-378; for the integrator, the tooling lane's rows of INFRA-12a and INFRA-12b in
+CLAUDE.md are inserted two lines under the row this commit ends; the floor was not run: CI's floor job is its first run on 1.74.0.
 
 ### [x] P2-182 · A problem that changes its argument in place is not run: reading the argument back needs a capture of LeetCode's `metaData` `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, `fetchExamples`' own query, unauthenticated):** `src/test/unit/responses/live-examples-rotate-array.json` and `live-examples-merge-sorted-array.json`, byte for byte, HTTP 200. Both `metaData` hold `"return": {"type": "void"}` and `"output": {"paramindex": 0}` (Merge Sorted Array's params also carry `"implicitsizeparam": false`). So `metaData` names the argument to compare: this item is the loop's, by its Done when's first branch.
@@ -10170,7 +10256,7 @@ past tense of a sentence, reworded. Two not taken, with the reason: a `try/final
 spec beside it has the same shape —; and a note on the spec of the number — a pin of VS Code's behaviour that stays green with the two lines dropped: the Done when's letter, said in its
 comment, the lines held by the read-back. Follow-ups: none filed. Not read: why the function's list calls a listener twice for one hiding ((5) above); nothing a user sees depends on it.
 
-### [ ] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
+### [x] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
 **Why:** Review of P1-10g. `problemSlug` reads the slug after `problems/` only when it follows the host, `https://leetcode.com/problems/<slug>/`. An address written by
 hand with a path before it — `https://leetcode.com/contest/<contest>/problems/<slug>/` — gives none, and `showHints` falls back on the problem the crawler remembers,
 which may be another problem. The title of the list names the slug asked for, so the user can see which it is; the two link commands open such an address as it is.
@@ -10178,6 +10264,30 @@ which may be another problem. The title of the list names the slug asked for, so
 such a line is reported as naming no LeetCode problem, with a spec in `src/test/suite/showHints.test.ts`. The README says what the commands make of it.
 **Notes:** No file the extension wrote holds such an address: `problemUrl` writes `https://leetcode.com/problems/<slug>/`. Not measured: what LeetCode's query for
 hints makes of the slug of a problem that belongs to a contest.
+**Decision (loop, 2026-12-02):** read: `problemSlug` takes the slug after the last `problems/` of the address's path — before a `?` or a `#`.
+A contest page's address names its problem, as the extension's own does. Reporting such a line as naming none was not taken: Show Hints would
+refuse a file whose address the two link commands open as it is. `problemSlug` has two callers more than when this item was written — Run Examples
+and Debug Examples read it since P1-11e and P1-12a —, so they change with it: both run a file whose `URL:` line is a contest page's address, where
+they refused it. The two link commands are as before.
+**Done:** this commit — `src/text/hints.ts`: the regular expression takes any path before `problems/`, as long as it can be, so that of a path
+holding it more than once the last with text after it is read; the text after a `?` or a `#` is no path. Unit rows in
+`src/test/unit/text/hints.test.ts`: a contest address (`weekly-contest-121`, `string-without-aaa-or-bbb`), an empty part before `problems/`,
+`problems/` three times, the last of them with nothing after it, a `problems/` in a query and in a fragment, a contest address whose
+`problems/` is followed by nothing, and a contest address with no `problems/`. Three suite specs through the seams, [before the change]
+each red for its own reason, on VS Code 1.149.0: Show Hints asked for `two-sum`, the problem the crawler remembers, where the file named
+Pascal's Triangle through a made-up contest address; Run Examples answered `no-problem` where it resolves `passed`; Debug Examples
+`no-problem` where `started`. [mutants, each undone, all on the final rows] the path before searched into the query and the fragment
+too: 3 unit rows red; the address without a path read first: 1 red; a prefix as short as possible: 1 red — both the row of `problems/` three
+times, `a` and `b`; an empty part before refused: 1 red. README ("Show Hints"; the two examples' bullet of the problem), CLAUDE.md's row of
+`src/text/hints.ts`, the CHANGELOG's Fixed. Not measured: what LeetCode answers for the slug of a problem that belongs to a contest — the
+request is the one made for any slug; a capture needs a human. Filed: P2-381, a `URL:` line whose address names no problem at all (an explore
+card's): there Show Hints still falls back on the problem fetched last — a human's decision, as P2-110's was.
+[executed 2026-12-02, macOS arm64, VS Code 1.149.0] `npm run check` exit 0 (2650 tests in 48 files); `npm run test:ext` exit 0 —
+307 passing, 4 pending, the folder run 1 passing. Not run: the floor, the probe, CI.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its four should-fix all taken — P2-381's `**Done when:**`; a row of `problems/` three
+times, which a prefix as short as possible fails too, where a row of twice passed under it; a row for an empty part before `problems/`; the
+JSDoc's "the last `problems/`" made "the last one with text after it", with a row. Its follow-up taken too: the two examples' bullet links
+to "Show Hints" by an anchor, as the README links to its Settings.
 
 ### [ ] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
 **Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f

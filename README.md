@@ -278,7 +278,10 @@ are not kept: each run asks LeetCode once.
 The problem is the one named in the `URL:` line at the top of the active file, in the comments a fetched problem is written
 in: a Python docstring, or the comments of another language — a block comment in a Java file, a line comment in a Go file. The
 line must hold an address of a problem's page like `https://leetcode.com/problems/two-sum/`, and comments that stand under
-imports or other code are not read.
+imports or other code are not read. An address written by hand may lead to the problem through a contest:
+`https://leetcode.com/contest/<contest>/problems/<slug>/` names `<slug>`, the text after the last `problems/` of the address's
+path. `LeetCode: Run Examples` and `LeetCode: Debug Examples` read the line the same way, and the two link commands use such an
+address as it is.
 When the active file names none — `leetcode.showHeader` is off, another file is active, no file is open —, the problem is the
 one the extension fetched last since VS Code loaded it. With neither, the command says so and asks LeetCode for nothing. A
 problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause (see
@@ -314,14 +317,16 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   and what stands past them — written `_` — is not; a number other than the one expected fails whatever the elements. The
   elements are compared in order, or sorted when the judge the description shows sorts them (`sort(nums, 0, k);`, as Remove
   Element's does): a `FAIL` shows both sides as compared — `FAIL example 1: got [2,[2,3]], expected [2,[2,2]]`. A return
-  that is no `int` — a float, a bool, nothing — fails, as LeetCode's typed judge refuses it, whatever it equals:
-  `FAIL example 1: returned 2.0, expected the whole number 2` (a bool is shown `true` or `false`, nothing `null`).
+  that is no whole number — a float, a bool, nothing — fails, as LeetCode's typed judge refuses it, whatever it equals:
+  `FAIL example 1: returned 2.0, expected the whole number 2` (a bool is shown `true` or `false`, nothing `null`). A whole
+  number of another type, as `numpy`'s `int64`, counts as the number it gives.
 - **Not run:** the examples of a problem whose types the extension cannot build, and of a problem whose description does not
   state one output per example — of a design problem, one output per call: a message says which. Among the types is a
   method that returns nothing where LeetCode names no argument it changes: its message names the type LeetCode gives the
   return, `void`.
-- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without
-  it is refused, even when a problem was fetched before.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file — the extension's own address, or one
+  written by hand that leads to the problem through a contest ([Show Hints](#show-hints)) —, and no other: a file without it is
+  refused, even when a problem was fetched before.
 - **The names LeetCode gives a solution** are given here too, without an import: `List`, `Optional` and the rest of
   `typing`; `deque`, `defaultdict`, `Counter`, `OrderedDict` and the rest of `collections`; the functions of `heapq`,
   `bisect`, `math` (`inf`, `gcd`, `sqrt`…), `itertools` and `functools` (`lru_cache`, `reduce`…), but never in the place of a
@@ -346,8 +351,8 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 - **Needs the Python extension** (`ms-python.python`, with its Python Debugger). Without it a message offers to install it.
 - **The interpreter** is the one the Python extension has selected (*Python: Select Interpreter*), not `python.defaultInterpreterPath`
   as for Run Examples, and there is no time limit.
-- **The problem** is the one named in the `URL:` line of the docstring at the top of the file, and no other: a file without it
-  is refused.
+- **The problem** is the one named in the `URL:` line of the docstring at the top of the file — the extension's own address, or one
+  written by hand that leads to the problem through a contest ([Show Hints](#show-hints)) —, and no other: a file without it is refused.
 - **The report** (`PASS example 1`, `FAIL example 2: …`) goes to the Debug Console, among what your code prints.
 - **An exception your solution raises does not stop the debugger** at *Uncaught Exceptions*: the runner catches it and reports
   the example as a `FAIL`. Tick *Raised Exceptions* in the Breakpoints view to stop where it is raised.

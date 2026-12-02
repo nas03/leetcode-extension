@@ -170,8 +170,11 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
                         `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
 src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
-                        tagged with its number; problemSlug(url): the slug in the address of a problem's page (pure; P1-10f;
-                        used by `src/showHints.ts`, P1-10g)
+                        tagged with its number; problemSlug(url): the slug in the address of a problem's page — the text after the last `problems/` of the
+                        address's path, before a `?` or a `#`, so that an address written by hand with a path before it, a contest page's
+                        `https://leetcode.com/contest/<contest>/problems/<slug>/`, names its problem since P2-83: Show Hints asks for that problem's
+                        hints where it fell back on the problem fetched last, and Run Examples and Debug Examples run it where they refused the file (pure;
+                        P1-10f; used by `src/showHints.ts`, P1-10g, `src/runExamples.ts` and `src/debugExamples.ts`)
 src/text/literal.ts      Literal: a value as LeetCode writes it in an example — nothing, a boolean, a number by its text, a string, a list of values —;
                         parseLiteral(text): the whole of `text` read as one, else `undefined`; pythonLiteral(literal): the same value as Python
                         writes it (pure; P1-11a; nothing uses it yet — the script of "LeetCode: Run Examples" is written from it, P1-11c, P1-11d)
@@ -208,7 +211,10 @@ src/leetcodeApi.ts      HTTP seam: Transport (default axios), sendWithTimeout (e
 src/test/unit/          vitest specs (pure logic, axios mocked); `responses/` holds captured LeetCode bodies
 src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints the VS Code and Node versions
                         and fails a run on another version than the one the launcher asked for; with `workspaceFolderEnv`
-                        set it runs `workspaceFolder.test.js` alone (P2-36)
+                        set it runs `workspaceFolder.test.js` alone (P2-36). Spec files share helpers through modules that are no spec
+                        files, which `index.ts` does not load — a spec file imported by another would have its suites registered
+                        twice (P2-44) —: `fakeList.ts`, `untitled.ts` and `captured.ts`, the one reader of LeetCode's captured answers
+                        (`captured(file)`, and `capturedCrawler(slug)` on `live-examples-<slug>.json`; P2-195)
 src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
                         then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
 src/test/vscodeVersion.ts  floorOf (the oldest version a range admits), the version runTest.ts asks for (the newest

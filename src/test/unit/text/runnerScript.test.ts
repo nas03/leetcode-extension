@@ -392,11 +392,16 @@ describe('runnerScript', () => {
       '            # What is compared is the number the method returns, and as many first elements of the argument after the call: past them, LeetCode compares nothing',
       '            args = arguments()',
       '            returned = getattr(solution(), METHOD)(**args)',
-      '            # A number LeetCode\'s typed judge would refuse — a float, a bool, nothing — is this example\'s FAIL, whatever it equals (BACKLOG P2-351)',
-      '            whole = isinstance(returned, int) and not isinstance(returned, bool)',
+      '            # A number LeetCode\'s typed judge would refuse — a float, a bool, nothing — is this example\'s FAIL, whatever it equals (BACKLOG P2-351). A whole number of',
+      '            # another type — numpy\'s int64 — counts as the int its __index__ gives (BACKLOG P2-362)',
+      '            try:',
+      '                count = operator.index(returned)',
+      '            except TypeError:',
+      '                count = None',
+      '            whole = count is not None and not isinstance(returned, bool)',
       '            changed = list(globals()[RETURNS](args[CHANGED]))',
-      '            kept = changed[:returned] if whole and returned >= 0 else changed',
-      '            got = [returned, sorted(kept) if SORTED and whole else kept]',
+      '            kept = changed[:count] if whole and count >= 0 else changed',
+      '            got = [count, sorted(kept) if SORTED and whole else kept]',
       '            expected = [expected[0], sorted(expected[1]) if SORTED else expected[1]]',
       '            if not whole:',
       '                line = f"FAIL example {number}: returned {as_text(returned)}, expected the whole number {as_text(expected[0])}"',
@@ -410,6 +415,11 @@ describe('runnerScript', () => {
       '        report(line)',
       '    report(f"{passed}/{len(EXAMPLES)} examples passed")',
       '    return passed == len(EXAMPLES)',
+    ].join('\n'));
+    // The imports of the script, `operator` among them: its index reads the number returned. The head is every problem's (held below)
+    expect(block(script, 'import builtins', 'import typing')).toBe([
+      'import builtins', 'import importlib', 'import importlib.machinery', 'import importlib.util', 'import json', 'import math', 'import operator', 'import os',
+      'import sys', 'import threading', 'import traceback', 'import typing',
     ].join('\n'));
     // Around its loop, what a method that returns something has
     const head = (text: string): string => text.slice(text.indexOf('def run(report):'), text.indexOf('    passed = 0'));

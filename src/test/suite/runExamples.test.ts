@@ -14,10 +14,7 @@ import { ExamplesCrawler, interpreterOf, PythonRun, pythonInterpreter, RunEditor
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
-
-/** LeetCode as far as `fetchExamples` asks of it, answering with the capture of a problem's examples (`live-examples-<slug>.json`, read as the acceptance pass reads its captures). */
-const capturedCrawler = (slug: string): LeetCodeCrawler => new LeetCodeCrawler({ transport: async () =>
-  JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../src/test/unit/responses/live-examples-${slug}.json`), 'utf8')) });
+import { capturedCrawler } from './captured';
 
 /** Min Stack's examples as remembered, for no capture holds them (BACKLOG P2-87): the first is LeetCode's, the second is written here, so that each example makes its own instance. */
 const minStackExamples: LeetCodeExamples = {
@@ -237,6 +234,15 @@ suite('runExamples (P1-11e)', () => {
     const last = 'https://leetcode.com/problems/pascals-triangle/';
     await runExamples(fakeCrawler(twoSumExamples, asked, last), deps(editorOf(twoSumHeader, solution()), ended(0), 'x\n'));
     assert.deepStrictEqual(asked, ['two-sum']);
+  });
+
+  // BACKLOG P2-83. The same for a `URL:` line written by hand as a contest page's address — a path before `problems/`; the contest is made
+  // up. Up to P2-83 it named no problem, and the file was refused
+  test('the problem: a URL line that names it through a contest page\'s address, as the extension\'s own address (P2-83)', async () => {
+    const header = twoSumHeader.replace('https://leetcode.com/problems/two-sum/', 'https://leetcode.com/contest/weekly-contest-121/problems/two-sum/');
+    assert.notStrictEqual(header, twoSumHeader, 'the premise: the header holds a contest page\'s address');
+    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked, 'https://leetcode.com/problems/pascals-triangle/'), deps(editorOf(header, solution()), ended(0), 'x\n')), 'passed');
+    assert.deepStrictEqual([asked, messages], [['two-sum'], []]);
   });
 
   test('a failed request: `Error: …` with its cause, and Python is not started', async () => {
@@ -558,6 +564,27 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(output.lines.slice(1), [
       'FAIL example 1: returned null, expected the whole number 2', 'FAIL example 2: returned null, expected the whole number 5', '0/2 examples passed',
     ]);
+    // BACKLOG P2-362: a whole number of another type — numpy's int64, for which this file's class stands, numpy not being installed — counts as the int its __index__ gives: the
+    // examples pass where the return was refused as no int, and another number fails as an int's does, shown as that int. The class is to keep having no __eq__ and no __repr__:
+    // compared as it is, it is equal to no number, so a runner that compares it as it is fails here, and its line would hold an address
+    const count = 'class Count:\n    def __init__(self, value):\n        self.value = value\n\n    def __index__(self):\n        return self.value\n\n\n';
+    assert.strictEqual(await run(count + cut + '        return Count(len(nums))\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', '2/2 examples passed']);
+    assert.strictEqual(await run(count + cut + '        return Count(len(nums) + 1)\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [3,[1,2]], expected [2,[1,2]]', 'FAIL example 2: got [6,[0,1,2,3,4]], expected [5,[0,1,2,3,4]]', '0/2 examples passed',
+    ]);
+    // An __index__ that gives no int, or raises: a TypeError — Python's, for a value that is no int, or the __index__'s own — refuses the example by the line that names what was
+    // returned, as a return with no __index__ is refused; another exception is this example's raised line, and the next example runs. The class says itself in its repr, for that line
+    const indexed = (body: string): string => `class Count:\n    def __repr__(self):\n        return "Count()"\n\n    def __index__(self):\n        ${body}\n\n\n`;
+    for (const body of ['return 2.0', 'raise TypeError("no")']) {
+      assert.strictEqual(await run(indexed(body) + cut + '        return Count()\n'), 'failed', body);
+      assert.deepStrictEqual(output.lines.slice(1), [
+        'FAIL example 1: returned Count(), expected the whole number 2', 'FAIL example 2: returned Count(), expected the whole number 5', '0/2 examples passed',
+      ], body);
+    }
+    assert.strictEqual(await run(indexed('raise ValueError("why")') + cut + '        return Count()\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), ['FAIL example 1: raised ValueError: why', 'FAIL example 2: raised ValueError: why', '0/2 examples passed']);
     assert.deepStrictEqual(messages, []);
   });
 

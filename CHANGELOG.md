@@ -39,6 +39,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count fails its example when it
   returns no `int` — a float, a bool, nothing —, with `FAIL example 1: returned 2.0, expected the whole number 2`, as LeetCode's typed
   judge refuses it; a float equal to the number passed where the argument was exactly that long (BACKLOG P2-351).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count may return its
+  number as `numpy`'s `int64`, or as any whole number with `__index__`: it counts as that number, where its example failed with
+  `FAIL example 1: returned 2, expected the whole number 2` under numpy 1.x, as if the number were wrong (BACKLOG P2-362).
+- **A `URL:` line written by hand as a contest page's address names its problem**: `https://leetcode.com/contest/<contest>/problems/<slug>/`
+  is read from after the last `problems/` of its path, as `https://leetcode.com/problems/<slug>/` is. `LeetCode: Show Hints` asks for that
+  problem's hints, where it asked for the problem fetched last — another problem's, when another was fetched since —, and `LeetCode: Run
+  Examples` and `LeetCode: Debug Examples` run its examples, where they refused the file. The two link commands are as before: they use the
+  address as it is (BACKLOG P2-83).
 
 ### Development
 
