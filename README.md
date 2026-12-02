@@ -446,8 +446,9 @@ class Solution:
 ```
 
 In another language — a `.java` file at the default of `leetcode.language`, or the setting set to `java` — the description goes
-into that language's comments, above the starter code LeetCode gives for it. The same problem in Java (a unit test compares this
-block with the code too):
+into that language's comments, above the starter code LeetCode gives for it. LeetCode ends some of its starters — SQL and Bash among
+them — with a line break of their own; that line break is left out, so that the file ends with one line break, as a Python file does.
+The same problem in Java (a unit test compares this block with the code too):
 
 ```java
 /*

@@ -211,16 +211,47 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
   });
 
   // The starters of the captured problem 175 (src/test/unit/responses/combine-two-tables.json) are comments alone, and stay under the
-  // description as LeetCode sent them. KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-66): each ends with a newline, which leaves a blank
-  // line at the end of the file — its last, empty line
+  // description as LeetCode sent them, but for the line break each ends with (the spec below; BACKLOG P2-66): with it, the file ended
+  // with a blank line (KNOWN QUIRK, flipped on purpose)
   it.each([
-    { index: 0, slug: 'mysql', end: ['', '# Write your MySQL query statement below', '', ''] },
-    { index: 1, slug: 'mssql', end: ['', '/* Write your T-SQL query statement below */', '', ''] },
-    { index: 2, slug: 'postgresql', end: ['', '-- Write your PostgreSQL query statement below', '', ''] },
-    { index: 3, slug: 'oraclesql', end: ['', '/* Write your PL/SQL query statement below */', '', ''] },
-  ])('keeps a starter that is a comment alone: $slug, with LeetCode\'s starter for the captured problem 175', ({ index, slug, end }) => {
+    { index: 0, slug: 'mysql', line: '# Write your MySQL query statement below' },
+    { index: 1, slug: 'mssql', line: '/* Write your T-SQL query statement below */' },
+    { index: 2, slug: 'postgresql', line: '-- Write your PostgreSQL query statement below' },
+    { index: 3, slug: 'oraclesql', line: '/* Write your PL/SQL query statement below */' },
+  ])('keeps a starter that is a comment alone: $slug, with LeetCode\'s starter for the captured problem 175', ({ index, slug, line }) => {
     const starter = sqlProblem.data.question.codeSnippets[index].code;
-    expect(lines(written(slug, { codeSnippet: starter })).slice(-end.length)).toEqual(end);
+    // The premise of what follows: LeetCode's starter is that one line, ending with a line break
+    expect(starter).toBe(`${line}\n`);
+    // A blank line, the starter's one line, and the line break the text ends with
+    expect(lines(written(slug, { codeSnippet: starter })).slice(-3)).toEqual(['', line, '']);
+  });
+
+  // BACKLOG P2-66. The line breaks at a starter's end are left out, so that every file ends with one: a starter LeetCode sends ending
+  // with one gave a file that ended with a blank line — the four SQL starters of the captured problem 175 do, Python3's end without one.
+  // A line break is `\n` or `\r\n`: no capture shows a starter with CRLF line endings (src/test/unit/leetcodeCrawler.network.test.ts),
+  // and the last three rows are of that kind, the last mixing the two
+  it.each(LANGUAGES)('$name: leaves the line breaks at a starter\'s end out: the file ends with one line break, whatever LeetCode sent', (language) => {
+    const without = formatProblemContent(written(language.slug));
+    // The premise of what follows: the text ends with one line break and nothing after it
+    expect(without.endsWith('\n')).toBe(true);
+    expect(without.endsWith('\n\n')).toBe(false);
+    for (const lineBreaks of ['\n', '\n\n', '\n\n\n', '\r\n', '\r\n\r\n', '\n\r\n']) {
+      expect(formatProblemContent(written(language.slug, { codeSnippet: `${problem.codeSnippet}${lineBreaks}` }))).toBe(without);
+    }
+  });
+
+  // The line breaks alone. A line of spaces at a starter's end stays: most captured Python3 starters end with one, the empty body of
+  // their method, and Python3's files are as they were (python.test.ts)
+  it.each(LANGUAGES)('$name: keeps a line of spaces at a starter\'s end: the line breaks alone are left out', (language) => {
+    const without = lines(written(language.slug));
+    expect(lines(written(language.slug, { codeSnippet: `${problem.codeSnippet}\n  ` }))).toEqual([...without.slice(0, -1), '  ', '']);
+  });
+
+  // The line breaks inside a starter are LeetCode's still. A starter is split on `\n` alone, so one with CRLF line endings keeps the
+  // `\r` at the end of each of its lines, among the description's lines that end in LF: what such a file does in an editor is not
+  // measured, and whether it stays so is P2-374's to decide
+  it('keeps the line endings inside a starter with CRLF ones: the CR at the end of each of its lines, the line breaks at its end left out', () => {
+    expect(lines(written('mysql', { codeSnippet: 'a\r\nb\r\n\r\n' })).slice(-3)).toEqual(['a\r', 'b', '']);
   });
 
   it.each(['fortran', 'Python3', ' golang', ''])('writes a problem whose language the table does not hold (%j) in Python3\'s docstring, as every problem was', (language) => {
@@ -229,7 +260,7 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
 
   // The captured problem 175 has no Python3 starter: `LeetCode: Fetch Problem` writes it in another language since BACKLOG P1-1d.
   // Written in MySQL, the language of its first starter: the header, the description and a starter that is a comment come out as
-  // comments alone, and a blank line at the end (P2-66)
+  // comments alone, and one line break at the end, the one LeetCode's starter ends with left out (P2-66)
   it('writes the captured problem 175 in MySQL as comments alone', () => {
     const question = sqlProblem.data.question;
     const description = htmlToText(question.content, { keepExamples: false });
@@ -255,9 +286,9 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
       '#     +-------------+---------+',
       '#     | Column Name | Type    |',
     ]);
-    expect(text.slice(-5)).toEqual(['# The result format is in the following example.', '', '# Write your MySQL query statement below', '', '']);
+    expect(text.slice(-4)).toEqual(['# The result format is in the following example.', '', '# Write your MySQL query statement below', '']);
     // Between them the rest of the description, each line under the prefix
-    expect(text.slice(8, -5)).toEqual(description.split('\n').slice(4, -1).map(line => (line === '' ? '#' : `# ${line}`)));
+    expect(text.slice(8, -4)).toEqual(description.split('\n').slice(4, -1).map(line => (line === '' ? '#' : `# ${line}`)));
   });
 });
 

@@ -153,7 +153,7 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
                         when LeetCode offers none or two of them (P2-60))
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
-                        Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
+                        Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
                         docstring, asked first; the link commands' reader since P2-67 and Show Hints' since P2-290; both through `commentHeader`, which looks where `problemComments` does), formatProblemComments (the comments alone, no line break after the

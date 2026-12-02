@@ -5,6 +5,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A file ends with one line break, whatever LeetCode's starter ends with**: LeetCode ends some of its starters — SQL and Bash among
+  them — with a line break of their own, and a file of such a problem — `LeetCode: Fetch Problem` in MySQL, or `New Problem File` — ended
+  with a blank line. The line breaks at a starter's end are left out; a file whose starter ends without one is as it was (BACKLOG P2-66).
 - **A title typed with its words apart from each other is found**: `tree sum` lists 124 Binary Tree Maximum Path Sum and `two input` the
   "Two Sum" problems with "Input" in their titles — every word you type somewhere in the title, whatever the case and however much space
   you leave between the words, as LeetCode's own search matched them, here in the order you type them. Since the search runs over the
