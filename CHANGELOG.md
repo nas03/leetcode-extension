@@ -42,6 +42,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list searches sooner after you stop typing**: a search starts 50 ms after the last keystroke, where it waited 300 ms — from when
   every search asked LeetCode. A search now runs over the problem list the extension keeps, in memory; only the first search of a day, and
   any typed while that list is still downloading, wait for LeetCode (BACKLOG P2-54).
+- **The README says "the comments" of the header and of the examples in every language**: its features row "Topics and Link" and the
+  rows of `leetcode.keepExamples` and `leetcode.showHeader` said "the docstring" of them, which a `.java` file carries in a block comment
+  and a `.go` file in line comments. The three say "a Python docstring, or the comments of another language" now, as "Problem Link"
+  does (P2-308).
 
 ### Added
 

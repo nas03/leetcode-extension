@@ -33,7 +33,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 |---------|-------------|
 | 🔍 **Smart Autocomplete** | Type the start of a problem number and see its matches, lowest number first (e.g., "8" → 8, 80, 81, 82, ...), from LeetCode's whole problem list, the newest problems included. At most 10 problems are listed, so type more digits to narrow it down |
 | 📝 **Clean Docstrings** | Problem descriptions formatted as Python triple-quote docstrings, or as the comments of another language when the file's language or the setting `leetcode.language` chooses one (see [Settings](#settings)) |
-| 🧭 **Topics and Link** | The docstring's header names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
+| 🧭 **Topics and Link** | The header of the problem's comments — a Python docstring, or the comments of another language — names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
 | 💻 **Starter Code** | Automatically includes LeetCode's code template in the language of the file — Python3 otherwise —, or in the one the setting `leetcode.language` names |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
 | ⭐ **Favourites** | Click the star of a problem in the list of `LeetCode: Fetch Problem` or `LeetCode: New Problem File` to keep it as a favourite: the favourites are listed before you type, and first among the problems a search finds (see [Favourites](#favourites)) |
@@ -376,8 +376,8 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 
 | Setting | Default | Effect |
 |---------|---------|--------|
-| `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the docstring. Turn this on to keep it, as plain text, for every command |
-| `leetcode.showHeader` | `true` | The docstring starts with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone |
+| `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the comments a problem is written in — a Python docstring, or the comments of another language. Turn this on to keep it, as plain text, for every command |
+| `leetcode.showHeader` | `true` | The comments a problem is written in — a Python docstring, or the comments of another language — start with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone |
 | `leetcode.makeRunnable` | `false` | The Python3 starter code runs as it is: `from typing import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block with a call of the method for each example of the problem, for every command that fetches a problem. By default the starter code is inserted as LeetCode wrote it |
 | `leetcode.cacheTtlMinutes` | `5` | For how many minutes a problem fetched once is served again from memory, by every command that fetches a problem, before LeetCode is asked for it again. `0` asks LeetCode every time. A value the setting does not take — a negative number, a string — counts as `5` |
 | `leetcode.requestTimeoutSeconds` | `15` | After how many seconds a request LeetCode has not answered is given up, by every command that asks LeetCode — and reported as `LeetCode did not answer in time` (see "Troubleshooting"). From `1` to `600`. A value the setting does not take — `0`, a negative number, more than `600`, a string — counts as `15` |
