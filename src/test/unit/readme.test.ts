@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'fs';
-import { resolve, sep } from 'path';
+import { createRequire } from 'module';
+import { join, resolve, sep } from 'path';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BACKOFF_BASE_MS, MAX_RETRY_AFTER_MS, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
@@ -774,6 +775,38 @@ describe('README.md', () => {
     }
   });
 
+  // INFRA-63. The section says which chords the keybinding probe pressed to the end — those whose effect it can see (`SHOWN` of
+  // scripts/test/keybinding.test.js, which its own spec holds to the manifest) — and of which it pressed the first key alone. A chord
+  // contributed and missing from both lists failed nothing until now. Where each was measured is in no code: it is read from CI by a human.
+  it('says of every chord in its "Keyboard Shortcut" section what the keybinding probe does with it: the chords whose commands the probe can see run their commands, and of the others the second keys were not pressed', () => {
+    // Read as a reader sees it: a line break inside a paragraph is a space, and the sentences wrap at any word.
+    const section = readme.slice(readme.indexOf('### Keyboard Shortcut'), readme.indexOf('### Quick Start')).replace(/(?<!\n)\n(?!\n)/g, ' ');
+    expect(section.length).toBeGreaterThan(0);
+    // Loaded by Node itself, as src/test/unit/keybindingProbe.test.ts loads it: the script starts VS Code only where it is `require.main`.
+    const { SHOWN } = createRequire(join(__dirname, 'readme.test.ts'))(join(root, 'scripts', 'test', 'keybinding.test.js')) as { SHOWN: Record<string, unknown> };
+    const title = (command: string): string => {
+      const contributed = manifest.contributes.commands.find(({ command: name }) => name === command);
+      expect(contributed, command).toBeDefined();
+      return `${contributed?.category}: ${contributed?.title}`;
+    };
+    /** The backticked names the section lists from `from` to `to`, each of which it holds once. */
+    const listed = (from: string, to: string): string[] => {
+      expect(section.split(from), `"${from}" once in the section`).toHaveLength(2);
+      const start = section.indexOf(from);
+      const end = section.indexOf(to, start);
+      expect(end, `"${to}" after "${from}" in the section`).toBeGreaterThan(start);
+      return [...section.slice(start + from.length, end).matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+    };
+    const sorted = (names: string[]): string[] => [...names].sort();
+    const chords = (manifest.contributes.keybindings as { command: string; key: string }[]).filter(({ key }) => key.includes(' '));
+    const seen = Object.keys(SHOWN);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(sorted(listed('the chords of ', ' run their commands'))).toEqual(sorted(seen.map(title)));
+    expect(sorted(listed('the second keys of ', ' were not pressed'))).toEqual(
+      sorted(chords.map(({ command }) => command).filter((command) => !seen.includes(command)).map(title)),
+    );
+  });
+
   it('lists in its settings table every setting package.json contributes, with its default, and no other', () => {
     const table = readme.slice(readme.indexOf('### Settings'), readme.indexOf('## 📸 Demo'));
     const rows = table.split('\n').filter((line) => line.startsWith('| `leetcode.'));
@@ -1204,6 +1237,34 @@ describe('README.md', () => {
       expect(row, `the features row "${title}"`).toBeDefined();
       expect(row, title).toContain('the setting `leetcode.language`');
     }
+  });
+
+  // BACKLOG INFRA-69. The section "Daily Challenge" ended its sentence "so a Python docstring with Python3's starter code by default" — the
+  // reading the diagram gave until INFRA-44 —, as if a `.java` file got Python at the default. A human's decision (2026-12-02): the sentence
+  // says what the default does, in INFRA-44's words
+  it('says in "Daily Challenge" what the default chooses — the language of the file, Python3 otherwise — and so today\'s challenge is written in it (BACKLOG INFRA-69)', async () => {
+    // Read as one line, wherever the paragraph is wrapped
+    const section = readme.slice(readme.indexOf('### Daily Challenge'), readme.indexOf('### New Problem File')).replace(/\n/g, ' ');
+    expect(section.length).toBeGreaterThan(0);
+    expect(section).toContain('the setting `leetcode.language` and that file choose (see "Settings"), so, by default, a docstring or comments in the language of the file, with its starter code; Python3 otherwise');
+
+    // And so today's challenge is written, in the pieces the daily command uses: the command (src/daily.ts) asks the crawler for the
+    // language that `problemLanguage` chose for the setting's default and the active file's language — that choice is the extension
+    // suite's (src/test/suite/daily.test.ts) — and that is the one the challenge is asked for in here, written as that language writes
+    // it: a block comment above Java's starter for a `.java` file, a docstring above Python3's for a file in none of the languages
+    // the extension writes in. One request answers the lookup, one the problem: no network
+    const language = manifest.contributes.configuration?.properties['leetcode.language'] as { default?: unknown } | undefined;
+    const crawler = new LeetCodeCrawler({
+      transport: async (query) => ({ data: query.includes('activeDailyCodingChallengeQuestion')
+        ? { activeDailyCodingChallengeQuestion: { question: { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' } } }
+        : { question: twoSumQuestion } }),
+    });
+    const dailyInto = async (editorLanguage: string): Promise<string | undefined> => {
+      const chosen = problemLanguage(language?.default, editorLanguage);
+      return 'language' in chosen ? lines(formatProblemContent(await crawler.fetchDailyProblem(chosen.language.slug))) : undefined;
+    };
+    expect(await dailyInto('java')).toMatch(/^\/\*\nTwo Sum\n[\s\S]*\n\*\/\n\nclass Solution \{\n/);
+    expect(await dailyInto('plaintext')).toMatch(/^r"""\nTwo Sum\n[\s\S]*\n"""\n\nclass Solution:\n/);
   });
 
   it('shows as its demo the text the extension inserts for Two Sum', async () => {

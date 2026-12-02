@@ -54,7 +54,17 @@ interface Probe {
   loggedKey(parts: string[]): RegExp;
   /** What VS Code logged for the key the probe pressed — named as the probe presses it, ["cmd", "d"] —; undefined while the log has not caught up,
    * or when no line says VS Code received it. */
-  resolution(lines: string[], pressed: string[]): { chord: boolean; command: string | null; when: string | null; invoked: string | null } | undefined;
+  resolution(lines: string[], pressed: string[], options?: { soft?: boolean }): { chord: boolean; command: string | null; when: string | null; invoked: string | null; soft?: true } | undefined;
+  /** The line of a dispatch that names the key `parts` by its scan code: "| Resolving ctrl+alt+[KeyJ]" (INFRA-130). */
+  dispatchedKey(parts: string[]): RegExp;
+  /** What `resolve` makes of a key it read no resolution of: in a terminal, a key no line names is reported as not dispatched; else the error. */
+  unresolvedKey(version: string, pressed: string[], since: string[], options?: { terminal?: boolean }): { chord: false; command: null; when: null; invoked: null; undispatched: true };
+  /** Whether a key pressed with `focus` — the expression that gives it its focus — is pressed in a terminal. */
+  inTerminal(focus: string | undefined): boolean;
+  /** A key's resolution once the log is read again: `again` in place of `first`, `first` while `again` is none, none without `first`. */
+  reread<T>(first: T | undefined, again: T | undefined): T | undefined;
+  /** What VS Code did with a key, as a check's detail says it. */
+  outcome(key: { chord?: boolean; command?: string | null; soft?: boolean; undispatched?: boolean }): string;
   /** Brings a started instance to where the probe can read it — the log on, proven by a key — and tries again while it is not:
    * `toggle` switches the log, `press` presses a key and gives the log's lines since it, `say` hears of each attempt not ready. */
   ready(steps: { toggle(): Promise<void>; press(): Promise<string[]> }, options?: { version?: string; attempts?: number; say?(line: string): void }): Promise<void>;
@@ -108,7 +118,7 @@ interface Probe {
   /** What the status bar showed of a key, beside what the log said, in words for a check's detail. */
   statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
   /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
-  unresolvedKeyError(version: string, pressed: string[], since: string[]): string;
+  unresolvedKeyError(version: string, pressed: string[], since: string[], options?: { soft?: boolean }): string;
   /** The VS Code version the probe is asked for by `argv`: `vscodeVersion` of `repo`'s compiled src/test/vscodeVersion.ts on its package.json. */
   askedVersion(argv: string[], repo?: string): string | undefined;
   /** The version of the VS Code at `executable`; throws when it is not the version `asked` for. */
@@ -761,6 +771,106 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         `VS Code 1.74.0 logged no line that names the key "cmd+d", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`,
       );
     }
+    // A soft dispatch that names the key by its scan code names it too (INFRA-130). Where the probe reads such a dispatch — a terminal,
+    // `soft` —, one with no summary the probe reads is a log that has changed; anywhere else, the key was resolved in it alone.
+    const softCtrlAltJ = [line('/ Soft dispatching keyboard event'), line('| Resolving ctrl+alt+[KeyJ]')];
+    expect(probe.unresolvedKeyError('1.148.0', ['ctrl', 'alt', 'j'], softCtrlAltJ, { soft: true })).toBe(
+      `VS Code 1.148.0 logged the key "ctrl+alt+j" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${softCtrlAltJ.join('\n')}`,
+    );
+    const softOnly = `VS Code 1.148.0 resolved the key "ctrl+alt+j" in a soft dispatch alone — the pass that lets an editor or a terminal have a key first — and logged no dispatch of it after, which is what this probe reads outside a terminal.\n${softCtrlAltJ.join('\n')}`;
+    expect(probe.unresolvedKeyError('1.148.0', ['ctrl', 'alt', 'j'], softCtrlAltJ)).toBe(softOnly);
+    expect(probe.unresolvedKeyError('1.148.0', ['ctrl', 'alt', 'j'], softCtrlAltJ, { soft: false })).toBe(softOnly);
+    // With a dispatch of the key logged too, it is the log that has changed, soft or not.
+    const both = [...softCtrlAltJ, line('/ Received  keydown event - modifiers: [ctrl,alt], code: KeyJ, keyCode: 74, key: j')];
+    expect(probe.unresolvedKeyError('1.148.0', ['ctrl', 'alt', 'j'], both)).toContain('logged the key "ctrl+alt+j" but no resolution of it');
+  });
+
+  it('a terminal on Linux: a key VS Code resolves in a soft dispatch alone, named by its scan code, is read as what that dispatch says — in a terminal; a key no line names is reported there as not dispatched, and stays the error everywhere else (INFRA-130)', () => {
+    // CI run 46779746558 [read 2026-12-02, ubuntu-latest, VS Code 1.148.0, the lines `since` of the error that ended the run]: ctrl+alt+j
+    // pressed in a terminal, then Escape. Each is resolved in a soft dispatch alone — the one the terminal asks of VS Code's keybinding
+    // service before it hands a key to the shell —, the key named by its scan code, and no "Received keydown" line follows.
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const soft = line('/ Soft dispatching keyboard event');
+    const resolvingJ = line('| Resolving ctrl+alt+[KeyJ]');
+    const noEntries = line('\\ No keybinding entries.');
+    const escape = [soft, line('| Resolving [Escape]'), line('\\ From 84 keybinding entries, no when clauses matched the context.')];
+    const linux = [soft, resolvingJ, noEntries, soft, resolvingJ, noEntries, ...escape];
+    const ctrlAltJ = ['ctrl', 'alt', 'j'];
+    const nothing = { chord: false, command: null, when: null, invoked: null, soft: true };
+    // In a terminal: bound to nothing there, and said to be read from the soft dispatch.
+    expect(probe.resolution(linux, ctrlAltJ, { soft: true })).toEqual(nothing);
+    expect(probe.outcome(nothing)).toBe("is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it — no dispatch of the key followed");
+    // Anywhere else the soft dispatch is not read: the pass that acts is the one after "Received keydown", and without it the key
+    // stays `resolve`'s error.
+    expect(probe.resolution(linux, ctrlAltJ)).toBeUndefined();
+    // The key's own soft dispatch alone: the summary of Escape's, after it, is not read for it while its own is not logged yet.
+    expect(probe.resolution([soft, resolvingJ, ...escape], ctrlAltJ, { soft: true })).toBeUndefined();
+    // Another key's soft dispatch is not the key's: a j typed without modifiers, which a when clause matched.
+    const typedJ = [soft, line('| Resolving [KeyJ]'), line('\\ From 3 keybinding entries, matched workbench.action.terminal.sendSequence, when: terminalFocus, source: user.')];
+    expect(probe.resolution(typedJ, ctrlAltJ, { soft: true })).toBeUndefined();
+    expect(probe.resolution([...linux, ...typedJ], ctrlAltJ, { soft: true })).toEqual(nothing);
+    // Nor is a line that resolves the key in the dispatch of a key received — another's, an Escape here —: only a pass that began with
+    // "Soft dispatching keyboard event" is read for it. Such a line does not name the key for the error either.
+    const inEscape = [line('/ Received  keydown event - modifiers: [], code: Escape, keyCode: 27, key: Escape'), resolvingJ, noEntries];
+    expect(probe.resolution(inEscape, ctrlAltJ, { soft: true })).toBeUndefined();
+    expect(probe.unresolvedKey('1.148.0', ctrlAltJ, inEscape, { terminal: true })).toEqual({ chord: false, command: null, when: null, invoked: null, undispatched: true });
+    // A key that was dispatched after its soft dispatch — a binding VS Code keeps from the shell — is read from the dispatch, not the soft one.
+    const dispatched = [
+      soft, resolvingJ, line('\\ From 2 keybinding entries, matched workbench.action.terminal.focusNext, when: terminalFocus, source: built-in.'),
+      line('/ Received  keydown event - modifiers: [ctrl,alt], code: KeyJ, keyCode: 74, key: j'), resolvingJ,
+      line('\\ From 2 keybinding entries, matched workbench.action.terminal.focusNext, when: terminalFocus, source: built-in.'),
+      line('+ Invoking command workbench.action.terminal.focusNext.'),
+    ];
+    const ran = probe.resolution(dispatched, ctrlAltJ, { soft: true });
+    expect(ran).toEqual({ chord: false, command: 'workbench.action.terminal.focusNext', when: 'terminalFocus', invoked: 'workbench.action.terminal.focusNext' });
+    expect(probe.outcome(ran!)).toBe('runs workbench.action.terminal.focusNext');
+
+    // The scan code's form: VS Code's modifiers in its order — ctrl, shift, alt, meta (cmd) —, each with a "+", then the key's code in
+    // brackets, the code the probe presses the key with. Not a prefix of a longer key, nor the key without one of its modifiers.
+    const resolving = (key: string) => `%c INFO color: #33f [KeybindingService]: | Resolving ${key}`;
+    expect(probe.dispatchedKey(ctrlAltJ).test(resolving('ctrl+alt+[KeyJ]'))).toBe(true);
+    for (const other of ['ctrl+alt+j', 'alt+ctrl+[KeyJ]', 'alt+[KeyJ]', '[KeyJ]', 'ctrl+shift+alt+[KeyJ]', 'ctrl+alt+[KeyK]', 'ctrl+alt+[KeyJ]x']) {
+      expect(probe.dispatchedKey(ctrlAltJ).test(resolving(other)), other).toBe(false);
+    }
+    expect(probe.dispatchedKey(['alt', 'cmd', 'j']).test(resolving('alt+meta+[KeyJ]'))).toBe(true);
+    expect(probe.dispatchedKey(['escape']).test(resolving('[Escape]'))).toBe(true);
+    expect(probe.dispatchedKey(['ctrl', 'space']).test(resolving('ctrl+[Space]'))).toBe(true);
+    expect(probe.dispatchedKey(['down']).test(resolving('[ArrowDown]'))).toBe(true);
+    // Every key of the manifest's chords, on either platform's binding: its code is Key<letter>, as the probe presses it.
+    const manifest = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'package.json'), 'utf8')) as { contributes: { keybindings: { key: string; mac?: string }[] } };
+    const keys = manifest.contributes.keybindings.flatMap(({ key, mac }) => [key, mac ?? key]).flatMap((binding) => binding.split(' '));
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      const parts = key.split('+');
+      const named = ['ctrl', 'shift', 'alt', 'cmd'].filter((mod) => parts.includes(mod)).map((mod) => `${mod === 'cmd' ? 'meta' : mod}+`).join('');
+      expect(probe.dispatchedKey(parts).test(resolving(`${named}[Key${parts[parts.length - 1].toUpperCase()}]`)), key).toBe(true);
+    }
+
+    // No line names the key at all: in a terminal it is reported — not dispatched by VS Code's keybinding service, the terminal's own —
+    // and the run goes on; anywhere else it is the error it was. A line that names it with no resolution read is the error in a terminal too.
+    const undispatched = { chord: false, command: null, when: null, invoked: null, undispatched: true };
+    for (const since of [[], escape]) {
+      expect(probe.unresolvedKey('1.148.0', ctrlAltJ, since, { terminal: true })).toEqual(undispatched);
+      expect(() => probe.unresolvedKey('1.148.0', ctrlAltJ, since)).toThrow(probe.unresolvedKeyError('1.148.0', ctrlAltJ, since));
+      expect(() => probe.unresolvedKey('1.148.0', ctrlAltJ, since, { terminal: false })).toThrow('logged no line that names the key "ctrl+alt+j"');
+    }
+    expect(() => probe.unresolvedKey('1.148.0', ctrlAltJ, [soft, resolvingJ], { terminal: true })).toThrow('logged the key "ctrl+alt+j" but no resolution of it');
+    // Outside a terminal the CI lines themselves are the error, which says the key was resolved in a soft dispatch alone.
+    expect(() => probe.unresolvedKey('1.148.0', ctrlAltJ, linux)).toThrow('resolved the key "ctrl+alt+j" in a soft dispatch alone');
+    // Which keys are pressed in a terminal: those given the terminal's focus, and no other — the editor's (no `focus`), a state's, a view's.
+    expect(probe.inTerminal(probe.TERMINAL.focus)).toBe(true);
+    const others = [undefined, ...[...probe.CONTEXTS, ...probe.VIEWS].map(({ focus }) => focus)];
+    expect(others.length).toBeGreaterThan(2);
+    others.forEach((focus) => expect(probe.inTerminal(focus), String(focus)).toBe(false));
+    // Read again after the pause: the dispatch logged after a soft one replaces it, its `soft` gone; a read of nothing yet keeps the first.
+    const later = probe.resolution(dispatched, ctrlAltJ, { soft: true });
+    const first = probe.resolution(dispatched.slice(0, 3), ctrlAltJ, { soft: true });
+    expect(first).toEqual({ chord: false, command: 'workbench.action.terminal.focusNext', when: 'terminalFocus', invoked: null, soft: true });
+    expect(probe.reread(first, later)).toEqual(ran);
+    expect(probe.reread(first, undefined)).toBe(first);
+    expect(probe.reread(undefined, later)).toBeUndefined();
+    expect(probe.outcome(undispatched)).toBe("reached no line of VS Code's keybinding log: it was not dispatched by VS Code's keybinding service — the terminal's own");
+    expect(probe.outcome({ chord: false, command: null })).toBe('is bound to nothing');
   });
 
   it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {

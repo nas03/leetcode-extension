@@ -34,7 +34,7 @@ suite('what a problem\'s link is found from (BACKLOG P1-10c)', () => {
     test('after the daily command inserted a problem, its URL is read back from the document — one with CRLF line endings too — and the crawler remembers the problem', async () => {
         // Opened with Windows line endings: what the document hands back after an edit is VS Code's to say, so it is read
         // here rather than assumed from the unit specs (which state CRLF by hand)
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\r\ny = 2\r\n' });
+        const document = await openUntitled('python', 'x = 1\r\ny = 2\r\n');
         await vscode.window.showTextDocument(document);
         const crawler = crawlerOnDailyTwoSum();
         const shown: string[] = [];
@@ -122,7 +122,7 @@ const otherLanguages: readonly (readonly [language: string, slug: string])[] = [
 
 /** An untitled document that holds `text`, shown so that it is the active editor: needs no workspace and writes nothing to disk. */
 async function showDocument(text: string): Promise<void> {
-    const document = await vscode.workspace.openTextDocument({ language: 'python', content: text });
+    const document = await openUntitled('python', text);
     await vscode.window.showTextDocument(document);
 }
 

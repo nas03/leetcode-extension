@@ -13,6 +13,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
 import { cacheTtlMinutes, keepExamples, makeRunnable, requestTimeoutSeconds, showHeader, statusBarItem } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
+import { openUntitled } from './untitled';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 const COMMAND_ID = 'leetcode.fetchProblem';
@@ -83,7 +84,7 @@ suite('LeetCode Problem Fetcher', () => {
 
         // With no editor the command reports that and opens no list (P0-9c). Untitled: needs no workspace and
         // writes nothing to disk.
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+        await vscode.window.showTextDocument(await openUntitled('python', 'x = 1\n'));
 
         const run = vscode.commands.executeCommand(COMMAND_ID);
         run.then(() => undefined, () => undefined); // a rejection must not go unhandled while the lines below wait
@@ -159,7 +160,7 @@ suite('LeetCode Problem Fetcher', () => {
         assert.strictEqual(item.command, COMMAND_ID);
         assert.strictEqual(item.alignment, vscode.StatusBarAlignment.Left);
 
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+        await vscode.window.showTextDocument(await openUntitled('python', 'x = 1\n'));
         // A command nobody registered would have returned or rejected by now; this one waits for its list
         const { run } = await waitingForItsList(() => vscode.commands.executeCommand(item.command as string), 'the item\'s command waits for its list');
         let returned = false;
@@ -192,7 +193,7 @@ suite('LeetCode Problem Fetcher', () => {
 
     test('editor automation: open a Python document and edit it via TextEditorEdit', async () => {
         // Untitled document: needs no workspace and writes nothing to disk.
-        const doc = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const doc = await openUntitled('python', 'x = 1\n');
         const editor = await vscode.window.showTextDocument(doc);
         assert.strictEqual(editor.document.languageId, 'python');
         assert.strictEqual(editor.document.getText(), 'x = 1\n');
@@ -262,7 +263,7 @@ suite('the setting leetcode.keepExamples', () => {
     // The daily command as the user runs it — the lookup, the fetch and the insert — with the setting read by VS Code
     test('on, the examples are in the docstring the daily command inserts', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const document = await openUntitled('python', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const shown: string[] = [];
         await vscode.workspace.getConfiguration('leetcode').update('keepExamples', true, vscode.ConfigurationTarget.Global);
@@ -362,7 +363,7 @@ suite('the setting leetcode.makeRunnable', () => {
     // The daily command as the user runs it — the lookup, the fetch and the insert — with the setting read by VS Code
     test('on, the daily command inserts a file that runs: the typing import below the docstring, pass in the body, and the main block with the calls', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const document = await openUntitled('python', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const shown: string[] = [];
         await vscode.workspace.getConfiguration('leetcode').update('makeRunnable', true, vscode.ConfigurationTarget.Global);
@@ -443,7 +444,7 @@ suite('the setting leetcode.showHeader', () => {
     // The daily command as the user runs it — the lookup, the fetch and the insert — with the setting read by VS Code
     test('off, the docstring the daily command inserts holds the description alone', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const document = await openUntitled('python', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const shown: string[] = [];
         await vscode.workspace.getConfiguration('leetcode').update('showHeader', false, vscode.ConfigurationTarget.Global);

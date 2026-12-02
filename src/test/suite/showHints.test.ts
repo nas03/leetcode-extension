@@ -311,7 +311,7 @@ async function listedRows(pick: vscode.QuickPick<Row>): Promise<string[]> {
 
 /** An untitled document that holds `text`, shown so that it is the active editor: needs no workspace and writes nothing to disk. */
 async function showDocument(text: string): Promise<vscode.TextEditor> {
-  return vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: text }));
+  return vscode.window.showTextDocument(await openUntitled('python', text));
 }
 
 /**

@@ -126,6 +126,39 @@ const loggedKey = (parts) => {
 };
 
 /**
+ * The line of a dispatch that names the key `parts` as VS Code resolves it by its scan code: "| Resolving ctrl+alt+[KeyJ]" for
+ * ctrl+alt+j, "alt+meta+[KeyJ]" for alt+cmd+j, "[Escape]" for escape — its modifiers in VS Code's order, each followed by "+", then
+ * the code the probe presses the key with, in brackets: `KeyJ`, `Escape`, `Space`, and so a `Digit1` were the key table to hold one.
+ * [read 2026-12-02, CI run 46779746558, ubuntu-latest, VS Code 1.148.0: the soft dispatch of ctrl+alt+j and of Escape in a terminal;
+ * macOS logs "meta+[KeyD]" after "Received keydown" for cmd+d, executed 2026-11-30] (INFRA-130)
+ */
+const dispatchedKey = (parts) => {
+  const { code } = keyEvent(parts); // refuses a key the probe cannot press
+  const mods = parts.slice(0, -1);
+  const printed = ['ctrl', 'shift', 'alt', 'cmd'].filter((mod) => mods.includes(mod)).map((mod) => `${mod === 'cmd' ? 'meta' : mod}+`);
+  return new RegExp(`\\| Resolving ${printed.join('').replace(/\+/g, '\\+')}\\[${code}\\](?=\\s|$)`);
+};
+
+/**
+ * The index of the last line of `lines` that resolves the key `pressed` in a soft dispatch — a line dispatchedKey names, in a pass
+ * that began with "Soft dispatching keyboard event" —, -1 when none does. Such a line after "Received keydown" belongs to that
+ * received key's pass, which is read from its first line (loggedKey), and after another key's to that key (INFRA-130).
+ */
+function softDispatchOf(lines, pressed) {
+  const named = dispatchedKey(pressed);
+  let soft = false; // whether the pass being read began with "Soft dispatching keyboard event"
+  let found = -1;
+  lines.forEach((line, index) => {
+    if (KEY_BEGINS.test(line)) {
+      soft = !RECEIVED.test(line);
+    } else if (soft && named.test(line)) {
+      found = index;
+    }
+  });
+  return found;
+}
+
+/**
  * The key of the control "an unbound key is seen" on `platform`: one VS Code binds to nothing in an editor by default.
  * macOS: alt+l [executed, 1.148.0]. On Linux alt+l runs editor.action.toggleFindInSelection [executed 2026-11-30, CI on
  * ubuntu-latest, 1.148.0], so Linux presses ctrl+shift+alt+x — chosen from the defaults [read 2026-11-30, the macOS builds
@@ -715,14 +748,43 @@ function startedIn(context, first) {
  * The error of a key `pressed` — named as the probe presses it, its `label` as the probe prints it — that VS Code `version`'s log gave no
  * resolution of that this probe reads: `since`, the log's lines from the key on, name the key — VS Code's wording has changed —, or none
  * does — the log was on when the instance started (ready), so the key did not reach VS Code's keybinding service, or the log names keys
- * otherwise than this probe reads. The first key of a run ended with the first message, whichever of the two it was (INFRA-4).
+ * otherwise than this probe reads. The first key of a run ended with the first message, whichever of the two it was (INFRA-4). A line
+ * that resolves the key by its scan code in a soft dispatch names it too (softDispatchOf, INFRA-130): read with `soft` — in a terminal,
+ * where such a dispatch is read — it is the first message; else a third one says the key was resolved in a soft dispatch alone.
  */
-function unresolvedKeyError(version, pressed, since) {
+const namedIn = (since, pressed) => since.some((line) => loggedKey(pressed).test(line)) || softDispatchOf(since, pressed) >= 0;
+function unresolvedKeyError(version, pressed, since, { soft = false } = {}) {
   const label = pressed.join('+');
-  return since.some((line) => loggedKey(pressed).test(line))
+  if (!soft && !since.some((line) => loggedKey(pressed).test(line)) && softDispatchOf(since, pressed) >= 0) {
+    return `VS Code ${version} resolved the key "${label}" in a soft dispatch alone — the pass that lets an editor or a terminal have a key first — and logged no dispatch of it after, which is what this probe reads outside a terminal.\n${since.join('\n')}`;
+  }
+  return namedIn(since, pressed)
     ? `VS Code ${version} logged the key "${label}" but no resolution of it that this probe reads: its troubleshooting log has changed.\n${since.join('\n')}`
     : `VS Code ${version} logged no line that names the key "${label}", although a key was logged when the instance started: it did not reach VS Code's keybinding service, or the log names keys otherwise than this probe reads.\n${since.join('\n')}`;
 }
+
+/**
+ * What `resolve` makes of a key `pressed` it read no resolution of in `since`, the log's lines from the key on (INFRA-130). In a
+ * `terminal`, where xterm has a key before VS Code's keybinding service does, a key no line names is reported — not dispatched by
+ * that service: the terminal's own — and the run goes on: the terminal's check is a report, not a hold. Anywhere else, and for a key a
+ * line names with no resolution read, it is unresolvedKeyError's error, as before.
+ */
+function unresolvedKey(version, pressed, since, { terminal = false } = {}) {
+  if (terminal && !namedIn(since, pressed)) {
+    return { chord: false, command: null, when: null, invoked: null, undispatched: true };
+  }
+  throw new Error(unresolvedKeyError(version, pressed, since, { soft: terminal }));
+}
+
+/** Whether a key pressed with `focus` — the expression that gives it its focus — is pressed in a terminal (TERMINAL; INFRA-130). */
+const inTerminal = (focus) => focus === FOCUS_TERMINAL;
+
+/**
+ * What a key's resolution is once the log is read again after a pause (`resolve`): the read `again` in place of the `first` — a soft
+ * dispatch read first is no longer the key's once the pass that acts is logged, and the `soft` of that first read must not stay —,
+ * the `first` while the second read has none yet, and nothing when the first read had none (INFRA-130).
+ */
+const reread = (first, again) => (first ? again ?? first : first);
 
 /**
  * The keys of a chord the probe presses with the extension. All of them for a command of SHOWN, whose effect it waits for
@@ -778,10 +840,19 @@ function contributedChords() {
  * the desktop, meant for another app, that lands in the probe's window (INFRA-4) —; the modifiers in that line tell the probe's
  * cmd+d from a d that was typed.
  * [executed 2026-11-30] The summary of a chord's first key: 1.148.0 writes "awaiting 1 more chord(s)", 1.74.0 "matched chord,".
+ *
+ * With `soft` — a key pressed in a terminal —, a key no "Received keydown" line names is read from its soft dispatch, the first
+ * pass, which the terminal asks of the keybinding service before it hands a key to the shell: its lines from the one that resolves
+ * the key by its scan code (softDispatchOf), reported with `soft: true`. [read 2026-12-02, CI run 46779746558, ubuntu-latest, VS Code
+ * 1.148.0] On Linux ctrl+alt+j in a terminal was logged by that pass alone — "Resolving ctrl+alt+[KeyJ]", "No keybinding entries." —,
+ * where macOS and Windows log a dispatch after it (INFRA-130). Anywhere else the soft dispatch is not read: there the pass that acts
+ * is the one after "Received keydown".
  */
-function resolution(lines, pressed) {
+function resolution(lines, pressed, { soft = false } = {}) {
   const received = loggedKey(pressed);
-  const start = lines.findLastIndex((line) => received.test(line));
+  const dispatched = lines.findLastIndex((line) => received.test(line));
+  const softly = dispatched < 0 && soft;
+  const start = softly ? softDispatchOf(lines, pressed) : dispatched;
   const log = [];
   for (const line of start < 0 ? [] : lines.slice(start + 1)) {
     if (KEY_BEGINS.test(line)) {
@@ -801,6 +872,7 @@ function resolution(lines, pressed) {
     // The `when` clause of the binding that matched, as VS Code prints it: null for the first key of a chord and for a key bound to nothing.
     when: chord ? null : /, when: (.+), source: /.exec(summary)?.[1] ?? null,
     invoked: log.reduce((found, line) => /^\+ Invoking command (\S+)\.$/.exec(line)?.[1] ?? found, null),
+    ...(softly ? { soft: true } : {}),
   };
 }
 
@@ -835,7 +907,9 @@ const summary = (failures, disturbed, skipped) => [
 ].join('');
 
 /** What VS Code did with a key, in words: `resolution` of a key the probe pressed, or what Escape resolved to after one. */
-const outcome = ({ chord, command }) => (chord ? 'waits for the rest of the chord' : command ? `runs ${command}` : 'is bound to nothing');
+const outcome = ({ chord, command, soft, undispatched }) => (undispatched
+  ? "reached no line of VS Code's keybinding log: it was not dispatched by VS Code's keybinding service — the terminal's own"
+  : `${chord ? 'waits for the rest of the chord' : command ? `runs ${command}` : 'is bound to nothing'}${soft ? ", as the soft dispatch the terminal asks of VS Code's keybinding service resolved it — no dispatch of the key followed" : ''}`);
 
 /**
  * The entry file of the extension when `repo` has none compiled, undefined when it is there. VS Code takes the
@@ -1184,11 +1258,15 @@ async function launch(executable, version, extension, { contexts = false, env = 
         return { label, notReady: true };
       }
       await app.press(parts);
-      const lines = () => resolution(cdp.consoleLines().slice(before), parts);
-      const logged = await waitFor(lines);
+      // A key pressed in a terminal (TERMINAL) may be resolved by the terminal's soft dispatch alone, and may reach no line of the log
+      // at all: both are read and reported there, and nowhere else (INFRA-130).
+      const terminal = inTerminal(focus);
+      const lines = () => resolution(cdp.consoleLines().slice(before), parts, { soft: terminal });
+      let logged = await waitFor(lines);
       await sleep(400); // the status bar and the command's own widget follow
-      // So can the line that names the command, in a message of VS Code's own: the log is read again before it is judged.
-      Object.assign(logged ?? {}, lines());
+      // So can the line that names the command, in a message of VS Code's own — and the dispatch after a soft one: the log is read
+      // again before it is judged.
+      logged = reread(logged, lines());
       if (until) {
         await waitFor(() => evaluate(until), 5000);
       }
@@ -1213,7 +1291,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
         await sleep(400);
       }
       if (!logged) {
-        throw new Error(unresolvedKeyError(version, parts, cdp.consoleLines().slice(before)));
+        logged = unresolvedKey(version, parts, cdp.consoleLines().slice(before), { terminal });
       }
       const stray = strayKeys(cdp.consoleLines().slice(before), [parts, ['escape']]);
       return { label, ...logged, ...seen, leftBy, chordEnd, stray };
@@ -1477,5 +1555,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, resolution, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary, notebookKey, joinedBelow, reachNotebook };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary, notebookKey, joinedBelow, reachNotebook };
 }

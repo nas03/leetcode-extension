@@ -11,6 +11,8 @@ import mergeKLists from '../responses/live-merge-k-sorted-lists.json';
 import mergeSortedArray from '../responses/live-examples-merge-sorted-array.json';
 import minWindow from '../responses/live-minimum-window-substring.json';
 import numberOf1Bits from '../responses/live-number-of-1-bits.json';
+import removeDuplicates from '../responses/live-examples-remove-duplicates-from-sorted-array.json';
+import removeElement from '../responses/live-examples-remove-element.json';
 import reorderList from '../responses/live-examples-reorder-list.json';
 import rotateArray from '../responses/live-examples-rotate-array.json';
 import twoSum from '../responses/live-two-sum.json';
@@ -43,10 +45,10 @@ const twoSumSource = captured(twoSumExamples);
  * The examples of a problem, as `exampleCases` resolves with them: per example, its arguments as `name=expression` and its expected output — and, of a method that returns nothing, the
  * argument it changes (P2-182).
  */
-function cases(result: ExampleCases): { method: string; returns: string; changed?: string; examples: [string[], string][] } | ExampleCases {
+function cases(result: ExampleCases): { method: string; returns: string; changed?: string; sized?: { sorted: boolean }; examples: [string[], string][] } | ExampleCases {
   return result.kind === 'cases'
     ? {
-      method: result.method, returns: result.returns, changed: result.changed,
+      method: result.method, returns: result.returns, changed: result.changed, sized: result.sized,
       examples: result.examples.map(example => [example.arguments.map(arg => `${arg.name}=${arg.expression}`), example.expected] as [string[], string]),
     }
     : result;
@@ -87,6 +89,8 @@ describe('exampleOutputs', () => {
     ['live-examples-merge-sorted-array.json (a method that returns nothing)', mergeSortedArray, ['[1,2,2,3,5,6]', '[1]', '[1]']],
     ['live-examples-reorder-list.json (a method that returns nothing over a linked list)', reorderList, ['[1,4,2,3]', '[1,5,2,4,3]']],
     ['live-examples-flatten-binary-tree-to-linked-list.json (a method that returns nothing over a tree)', flatten, ['[1,null,2,null,3,null,4,null,5,null,6]', '[]', '[0]']],
+    ['live-examples-remove-duplicates-from-sorted-array.json (a number, then the argument)', removeDuplicates, ['2, nums = [1,2,_]', '5, nums = [0,1,2,3,4,_,_,_,_,_]']],
+    ['live-examples-remove-element.json (a number, then the argument)', removeElement, ['2, nums = [2,2,_,_]', '5, nums = [0,1,4,0,3,_,_,_]']],
   ])('reads the Output: lines of %s', (_capture, capture, outputs) => {
     expect(exampleOutputs(text(capture))).toEqual(outputs);
   });
@@ -191,6 +195,20 @@ describe('exampleCases', () => {
         [['root=tree_node([1, 2, 5, 3, 4, None, 6])'], '[1, None, 2, None, 3, None, 4, None, 5, None, 6]'],
         [['root=tree_node([])'], '[]'],
         [['root=tree_node([0])'], '[0]'],
+      ],
+    }],
+    // BACKLOG P2-194: a method that returns how many first elements of an argument count — the number and those elements are compared, as LeetCode's judge does: in order for Remove
+    // Duplicates, sorted for Remove Element, whose judge sorts them (`sized`); what stands past them, `_` in the outputs, is not read
+    ['Remove Duplicates from Sorted Array (a number, and as many first elements of the argument, in order; as captured)', captured(removeDuplicates), {
+      method: 'removeDuplicates', returns: 'value', changed: 'nums', sized: { sorted: false }, examples: [
+        [['nums=[1, 1, 2]'], '[2, [1, 2]]'],
+        [['nums=[0, 0, 1, 1, 1, 2, 2, 3, 3, 4]'], '[5, [0, 1, 2, 3, 4]]'],
+      ],
+    }],
+    ['Remove Element (a number, and as many first elements of the argument, sorted by its judge; `metaData` with CRLF line endings; as captured)', captured(removeElement), {
+      method: 'removeElement', returns: 'value', changed: 'nums', sized: { sorted: true }, examples: [
+        [['nums=[3, 2, 2, 3]', 'val=3'], '[2, [2, 2]]'],
+        [['nums=[0, 1, 2, 2, 3, 0, 4, 2]', 'val=2'], '[5, [0, 1, 4, 0, 3]]'],
       ],
     }],
   ])('reads each example of %s, in order', (_problem, source, expected) => {
@@ -324,6 +342,82 @@ describe('exampleCases', () => {
     const metaData = JSON.stringify({ ...JSON.parse(twoSumExamples.data.question.metaData), output: { paramindex: 0 } });
     expect(cases(exampleCases({ ...twoSumSource, metaData }))).toEqual(cases(exampleCases(twoSumSource)));
     expect(exampleCases({ ...twoSumSource, metaData })).not.toHaveProperty('changed');
+  });
+
+  // BACKLOG P2-194: the captures' claim — a method that returns a number names, by `output.paramindex`, the argument whose first elements, as many as it returns (`size` `ret`), are compared
+  it('the captured metaData of a method that returns how many first elements of an argument count: `return` integer, `output` the index of the argument and the size `ret`', () => {
+    expect([removeDuplicates, removeElement].map(capture => JSON.parse(capture.data.question.metaData))).toMatchObject([
+      { name: 'removeDuplicates', params: [{ name: 'nums', type: 'integer[]' }], return: { type: 'integer' }, output: { paramindex: 0, size: 'ret' } },
+      { name: 'removeElement', params: [{ name: 'nums', type: 'integer[]' }, { name: 'val', type: 'integer' }], return: { type: 'integer' }, output: { paramindex: 0, size: 'ret' } },
+    ]);
+    // Their judges as their descriptions state them: Remove Element's sorts the elements before it compares them, Remove Duplicates' does not
+    expect([removeDuplicates, removeElement].map(capture => text(capture).includes('sort(nums, 0, k);'))).toEqual([false, true]);
+  });
+
+  /** A source of a method `f(nums: integer[], val: integer) -> integer` whose `output` names `nums` by the size `ret`, its one example's output stated as `output`. */
+  const sized = (output: string, change: { description?: string; params?: [string, string][]; returns?: string; output?: unknown } = {}): ExamplesSource => ({
+    description: change.description ?? `Output: ${output}`,
+    testcases: ['[1,2,3]\n4'],
+    metaData: JSON.stringify({
+      ...JSON.parse(meta('f', change.params ?? [['nums', 'integer[]'], ['val', 'integer']], change.returns ?? 'integer')),
+      output: change.output ?? { paramindex: 0, size: 'ret' },
+    }),
+  });
+
+  it.each([
+    ['the elements past the number are not read, a value or `_`', '2, nums = [3,1,7]', '[2, [3, 1]]'],
+    ['none of the elements, for a number 0', '0, nums = [_,_,_]', '[0, []]'],
+    ['every element, for the number of them', '3, nums = [3,1,2]', '[3, [3, 1, 2]]'],
+    ['`_` with spaces around it, and an output in a code span', "'1, nums = [ 5 , _ ,_ ]'", '[1, [5]]'],
+    ['a list of strings', '1, nums = ["a",_]', '[1, ["a"]]'],
+    ['a string that holds `_` between commas, read as written', '1, nums = ["a,_,b",_]', '[1, ["a,_,b"]]'],
+  ])('reads the output of a method that returns how many first elements count: %s', (_what, output, expected) => {
+    const params: [string, string][] = output.includes('"') ? [['nums', 'string[]'], ['val', 'integer']] : [['nums', 'integer[]'], ['val', 'integer']];
+    const result = exampleCases({ ...sized(output, { params }), testcases: [output.includes('"') ? '["a","b"]\n4' : '[1,2,3]\n4'] });
+    expect(cases(result)).toMatchObject({ changed: 'nums', sized: { sorted: false }, examples: [[expect.any(Array), expected]] });
+  });
+
+  it.each([
+    ['a line `sort(<argument>, …)` in the description: its judge', 'The judge:\n    sort(nums, 0, k); // Sort\nOutput: 1, nums = [1,_]', true],
+    ['spaces inside the call', '  sort( nums , 0, k);\nOutput: 1, nums = [1,_]', true],
+    ['no such line', 'Output: 1, nums = [1,_]', false],
+    ['a sort of another name', 'sort(numbers, 0, k);\nOutput: 1, nums = [1,_]', false],
+    ['a sort that is not where its line starts', 'Do not sort(nums, 0, k) here.\nOutput: 1, nums = [1,_]', false],
+  ])('says whether the judge sorts the elements it compares: %s', (_what, description, sorted) => {
+    const result = exampleCases(sized('', { description }));
+    expect(result.kind === 'cases' && result.sized).toEqual({ sorted });
+  });
+
+  it.each([
+    ['mismatch', 'a number alone', '2', 'Output: 2'],
+    ['mismatch', 'the argument alone', 'nums = [1,2]', 'Output: nums = [1,2]'],
+    ['mismatch', 'another argument named', '2, val = [1,2]', 'Output: 2, val = [1,2]'],
+    ['mismatch', 'a number larger than the list', '3, nums = [1,2]', 'Output: 3, nums = [1,2]'],
+    ['mismatch', 'a negative number', '-1, nums = [1,2]', 'Output: -1, nums = [1,2]'],
+    ['mismatch', 'a number that is not whole', '1.0, nums = [1,2]', 'Output: 1.0, nums = [1,2]'],
+    ['mismatch', 'a `_` among the elements compared', '2, nums = [1,_,3]', 'Output: 2, nums = [1,_,3]'],
+    ['mismatch', 'a value that is no list', '1, nums = 4', 'Output: 1, nums = 4'],
+    ['mismatch', 'an element compared not of the type of the argument\'s items', '2, nums = [1,"b",_]', 'Output: 2, nums = [1,"b",_]'],
+    ['literal', 'a number that is no literal', 'k, nums = [1,2]', 'k, nums = [1,2]'],
+    ['literal', 'a list that is no literal', '1, nums = [1,2', '1, nums = [1,2'],
+  ])('refuses by %s the output of a method that returns how many first elements count: %s', (reason, _what, output, detail) => {
+    expect(exampleCases(sized(output))).toEqual({ kind: 'refused', reason, detail });
+  });
+
+  it.each([
+    ['a return that is no number', { returns: 'string' }, 'string'],
+    ['a return that is a list', { returns: 'integer[]' }, 'integer[]'],
+    ['an argument that is no list', { params: [['nums', 'integer'], ['val', 'integer']] as [string, string][] }, 'integer'],
+    ['an argument that is a linked list', { params: [['nums', 'ListNode'], ['val', 'integer']] as [string, string][] }, 'ListNode'],
+  ])('refuses by type a method whose output has the size `ret`, of %s', (_what, change, detail) => {
+    expect(exampleCases(sized('1, nums = [1,_,_]', change))).toEqual({ kind: 'refused', reason: 'type', detail });
+  });
+
+  it.each([
+    ['a size other than `ret`', { paramindex: 0, size: 'all' }],
+    ['an index of no parameter', { paramindex: 2, size: 'ret' }],
+  ])('reads no argument beside the return when `output` has %s: the return alone is compared, as before', (_what, output) => {
+    expect(cases(exampleCases(sized('7', { output })))).toEqual({ method: 'f', returns: 'value', examples: [[['nums=[1, 2, 3]', 'val=4'], '7']] });
   });
 
   // Changed on purpose (P2-88b): this spec pinned the refusal `design`, which is gone — a design problem is read by `designCases` and run
