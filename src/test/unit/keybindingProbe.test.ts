@@ -158,6 +158,9 @@ interface Probe {
   /** The terminal, where no chord starts: the first key is pressed there without the extension to report what VS Code resolved it
    * to, and with it to see that no chord starts. Seen by the page alone. */
   TERMINAL: ProbeState;
+  /** The file with a problem in it, which the Problems view lists (launch writes it), and what it holds: no JavaScript. */
+  PROBLEM_FILE: string;
+  PROBLEM_SOURCE: string;
   /** The chords' first keys, each distinct key once, as the probe presses them. */
   firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
   /** Of chords as the probe reads them from package.json, those that apply with the focus outside every editor: their `when` clause asks for no
@@ -1095,17 +1098,18 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.outcome({ chord: false, command: null })).toBe('is bound to nothing');
   });
 
-  it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, with the Command Palette open on its input, and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
-    expect(probe.VIEWS.map(({ is }) => is)).toEqual(['the file tree of the Explorer focused', 'the Output panel focused', 'the Command Palette open on its input']);
+  it('VIEWS and TERMINAL: the first keys are pressed with the file tree of the Explorer and the Output panel focused, with the Command Palette open on its input, in the Problems view and in a terminal — each place seen by the page, and a state not reached is no pass', async () => {
+    expect(probe.VIEWS.map(({ is }) => is)).toEqual(['the file tree of the Explorer focused', 'the Output panel focused', 'the Command Palette open on its input', 'the Problems view focused on a problem']);
     expect(probe.TERMINAL.is).toBe('a terminal focused');
-    const [explorer, output, palette] = probe.VIEWS;
-    if (!explorer.at || !output.at || !palette.at || !probe.TERMINAL.at) {
+    const [explorer, output, palette, problems] = probe.VIEWS;
+    if (!explorer.at || !output.at || !palette.at || !problems.at || !probe.TERMINAL.at) {
       throw new Error('each place is seen by the page: without that, the key is pressed anywhere');
     }
     for (const [place, element, seen] of [
       [explorer, '.explorer-folders-view .monaco-list', '.explorer-folders-view'],
       [output, '.output-view .monaco-editor', '.output-view .monaco-editor'],
       [palette, '.quick-input-widget .quick-input-box input', '.quick-input-widget input'],
+      [problems, '.markers-panel .monaco-list', '.markers-panel .monaco-list'],
       [probe.TERMINAL, '.terminal-wrapper .xterm textarea.xterm-helper-textarea', '.terminal-wrapper .xterm'],
     ] as const) {
       // The key is pressed where that place keeps it — by an expression of the place's own: FOCUS_EDITOR would hand the key to a
@@ -1341,6 +1345,153 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.startedIn(palette, { ...started, at: true })).toEqual({ ok: true, detail: 'alt+cmd+j waits for the rest of the chord, and the status bar says so; the Command Palette is open and its input has the focus' });
     expect(probe.startedIn(palette, { ...started, at: false }).ok).toBe(false);
     expect(probe.startedIn(palette, { ...started, chordMessage: false, at: true }).ok).toBe(false);
+  });
+
+  it('the Problems view: a place of VIEWS — a file with a problem opened and the view\'s row focused, each wait an error that says how long —, seen by the page and by Escape, and left as it was (INFRA-125)', async () => {
+    const problems = probe.VIEWS[3];
+    expect(problems.is).toBe('the Problems view focused on a problem');
+    // The file is one line that is no JavaScript: opened in a folder with no configuration, VS Code's TypeScript support reports
+    // `Expression expected.` of it, and the view lists that [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0]. launch writes it,
+    // where it writes the files of CONTEXTS.
+    expect(probe.PROBLEM_FILE).toBe('probe.js');
+    expect(probe.PROBLEM_SOURCE.split('\n')).toHaveLength(2);
+    expect(() => new Function(probe.PROBLEM_SOURCE)).toThrow(SyntaxError);
+    const text = readFileSync(script, 'utf8');
+    const launched = text.indexOf('async function launch(');
+    const files = text.slice(text.indexOf('if (contexts) {', launched), text.indexOf('const args = [', launched));
+    expect(files).toContain('fs.writeFileSync(path.join(work, PROBLEM_FILE), PROBLEM_SOURCE);');
+    // The key is pressed in the list of the view — not in a code editor —, and right after it the page says that the list has the focus
+    // and that a row of it is focused: [executed 2026-12-03, macOS, both versions] `down` gives the file's row the focus.
+    expect(problems.focus).toBe("document.querySelector('.markers-panel .monaco-list')?.focus()");
+    if (!problems.at) {
+      throw new Error('the Problems view is seen by the page: without that, the key is pressed anywhere');
+    }
+    const pageOf = (focusIn: string[], rowFocused: boolean) => ({
+      activeElement: { closest: (selector: string) => (focusIn.includes(selector) ? {} : null) },
+      querySelector: (selector: string) => (selector === '.markers-panel .monaco-list-row.focused' && rowFocused ? {} : null),
+    });
+    const at = (focusIn: string[], rowFocused: boolean) => new Function('document', `return (${problems.at});`)(pageOf(focusIn, rowFocused));
+    expect(at(['.markers-panel .monaco-list'], true)).toBe(true);
+    // The list has the focus and no row of it does; another list has it, a row of it focused; a code editor has it.
+    expect(at(['.markers-panel .monaco-list'], false)).toBe(false);
+    expect(at(['.explorer-folders-view .monaco-list'], true)).toBe(false);
+    expect(at(['.monaco-editor'], false)).toBe(false);
+    // The reach, in its order: the view is focused — which opens it, ready to list —, Quick Open opens the file, the page says the view
+    // lists its problem, and the list takes the focus from the page and `down` gives a row it. A stand-in for the probe's app: what the
+    // page answers to each read, and what is run, pressed, typed and focused, recorded.
+    const standIn = (answer: { quickInput?: boolean; listed?: boolean; tab?: boolean; problem?: boolean }) => {
+      const done: string[] = [];
+      const read = (what: string, value: boolean | undefined) => { done.push(`read ${what}`); return value ?? true; };
+      return {
+        done,
+        runCommand: async (title: string) => { done.push(title); },
+        press: async (parts: string[]) => { done.push(parts.join('+')); },
+        text: async (typed: string) => { done.push(`text ${typed}`); },
+        focus: async (expression: string) => { done.push(`focus ${expression === problems.focus ? 'the list' : 'elsewhere'}`); },
+        inPage: async (expression: string) => (expression.includes('Expression expected') ? read('the problem', answer.problem)
+          : expression.includes('.monaco-list-row.focused') ? read('the row Quick Open lists first', answer.listed)
+            : expression.includes('aria-label') ? read('the active tab', answer.tab)
+              : read('quick input open', answer.quickInput)),
+      };
+    };
+    const quickOpen = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
+    const ok = standIn({});
+    await problems.reach(ok);
+    expect(ok.done).toEqual(['Problems: Focus on Problems View', quickOpen, 'read quick input open', 'text probe.js', 'read the row Quick Open lists first', 'enter', 'read the active tab', 'read the problem', 'focus the list', 'down']);
+    // A step that does not come is an error saying how long was waited — the problem is the TypeScript server's, which starts when the
+    // file opens —, and nothing after it is pressed: Enter on a row that is not the file's would open another file, and `down` in a list
+    // with no row to focus would leave Escape bound to nothing, a check failed for a state "not got to".
+    const notOpened = standIn({ quickInput: false });
+    await expect(problems.reach(notOpened, 300)).rejects.toThrow('Quick Open did not open within 300 ms: probe.js, which gives the Problems view a problem, cannot be opened');
+    expect(notOpened.done.filter((step) => step === 'read quick input open').length).toBeGreaterThan(1);
+    expect(notOpened.done).not.toContain('text probe.js');
+    const unlisted = standIn({ listed: false });
+    await expect(problems.reach(unlisted, 300)).rejects.toThrow("Quick Open did not list probe.js first within 300 ms: its Enter would open another file, and the Problems view no problem of the probe's");
+    expect(unlisted.done[unlisted.done.length - 1]).toBe('escape');
+    expect(unlisted.done).not.toContain('enter');
+    const notActive = standIn({ tab: false });
+    await expect(problems.reach(notActive, 300)).rejects.toThrow('probe.js did not become the active tab within 300 ms after Enter in Quick Open');
+    expect(notActive.done).not.toContain('focus the list');
+    const none = standIn({ problem: false });
+    await expect(problems.reach(none, 300)).rejects.toThrow('the Problems view listed no problem of probe.js within 300 ms after it was opened: with no row to focus, the key would be pressed in a list where VS Code binds Escape to nothing');
+    expect(none.done.filter((step) => step === 'read the problem').length).toBeGreaterThan(1);
+    expect(none.done).not.toContain('down');
+    // The problem's wait is the probe's deadline, 30 s, unless `reach` is given another.
+    vi.useFakeTimers();
+    try {
+      const outcome = problems.reach(standIn({ problem: false })).then(() => 'reached', (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(await outcome).toBe('the Problems view listed no problem of probe.js within 30000 ms after it was opened: with no row to focus, the key would be pressed in a list where VS Code binds Escape to nothing');
+    } finally {
+      vi.useRealTimers();
+    }
+    // The place is left as it was: the file is closed — which takes its problem from the view —, only with it the active tab, for a reach
+    // that opened none leaves another file there; and the probe's file is the active tab again, or it is an error saying what was run.
+    // ...or an error saying what was run and which tab is active. In the instance with the extension the tab before the reach is the one the
+    // chords' undo brought back — probe.txt in every run so far.
+    const leaving = (fileActive: boolean, back: boolean, tab = 'probe.py') => {
+      const done: string[] = [];
+      return {
+        done,
+        runCommand: async (title: string) => { done.push(title); },
+        inPage: async (expression: string) => {
+          if (expression.includes("?? 'none'")) {
+            done.push('read which tab is active');
+            return tab;
+          }
+          const probeFile = expression.includes('"probe.txt"');
+          done.push(`read ${probeFile ? 'probe.txt the active tab' : 'the file the active tab'}`);
+          return probeFile ? back : fileActive;
+        },
+      };
+    };
+    const left = leaving(true, true);
+    await problems.undo?.(left);
+    expect(left.done).toEqual(['read the file the active tab', 'View: Revert and Close Editor', 'read probe.txt the active tab']);
+    const elsewhere = leaving(false, true);
+    await problems.undo?.(elsewhere);
+    expect(elsewhere.done).toEqual(['read the file the active tab', 'read probe.txt the active tab']);
+    // The file closed and probe.txt not the active tab; and neither the file nor probe.txt the active tab, nothing closed: probe.txt is
+    // waited for all the same — an undo that skipped the wait when the file was not there would pass —, and the error names the tab.
+    const notLeft = 'probe.txt is not the active tab after "View: Revert and Close Editor" closed probe.js: the active tab is probe.py, and the place was not left as it was';
+    vi.useFakeTimers();
+    try {
+      const closed = leaving(true, false);
+      const outcome = problems.undo?.(closed).then(() => 'left', (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await outcome).toBe(notLeft);
+      expect(closed.done.slice(0, 2)).toEqual(['read the file the active tab', 'View: Revert and Close Editor']);
+      expect(closed.done[closed.done.length - 1]).toBe('read which tab is active');
+      const notThere = leaving(false, false);
+      const other = problems.undo?.(notThere).then(() => 'left', (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await other).toBe(notLeft);
+      expect(notThere.done[0]).toBe('read the file the active tab');
+      expect(notThere.done).not.toContain('View: Revert and Close Editor');
+      expect(notThere.done[notThere.done.length - 1]).toBe('read which tab is active');
+    } finally {
+      vi.useRealTimers();
+    }
+    // In a focused list with a row focused, Escape clears the list — both versions' clauses: that and the page say the key was pressed there,
+    // as in the Explorer.
+    expect(problems.leftThrough).toBe('listFocus');
+    const leftBy = (command: string | null, when: string | null) => ({ command, when, chord: false, invoked: command });
+    const atIs = '; the list of the Problems view has the focus, a row of it focused';
+    for (const when of ['listFocus && listHasSelectionOrFocus && !inputFocus', 'listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused']) {
+      expect(probe.seenIn(problems, { leftBy: leftBy('list.clear', when), at: true })).toEqual({ there: true, said: `; Escape then left through "list.clear, when: ${when}"${atIs}` });
+    }
+    // Escape ran another command, or was bound to nothing — no row focused, or the list not focused —; the page says the focus is not the list's.
+    expect(probe.seenIn(problems, { leftBy: leftBy('notifications.hideToasts', 'notificationToastsVisible'), at: true }).there).toBe(false);
+    expect(probe.seenIn(problems, { leftBy: leftBy(null, null), at: true }).there).toBe(false);
+    expect(probe.seenIn(problems, { leftBy: null, at: true }).there).toBe(false);
+    expect(probe.seenIn(problems, { leftBy: leftBy('list.clear', 'listFocus && listHasSelectionOrFocus && !inputFocus'), at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+    // With the extension: the log and the status bar saw the chord, and the page the list with a row focused.
+    const cleared = 'listFocus && listHasSelectionOrFocus && !inputFocus';
+    const started = { label: 'alt+cmd+j', chord: true, command: null, chordMessage: true, leftBy: leftBy('list.clear', cleared), chordEnd: null, at: true };
+    expect(probe.startedIn(problems, started)).toEqual({ ok: true, detail: `alt+cmd+j waits for the rest of the chord, and the status bar says so; Escape then left through "list.clear, when: ${cleared}"${atIs}` });
+    expect(probe.startedIn(problems, { ...started, at: false }).ok).toBe(false);
+    expect(probe.startedIn(problems, { ...started, chordMessage: false, at: true }).ok).toBe(false);
+    expect(probe.startedIn(problems, { ...started, leftBy: null, at: true }).ok).toBe(false);
   });
 
   it('pressedKeys: presses a chord to the end for a command the probe can see, and no further than its first key for any other', () => {
