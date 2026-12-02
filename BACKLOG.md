@@ -8421,7 +8421,7 @@ can reach the job's 30 minutes is two downloads that stay under their deadline a
 before. With the second build, an entry of the cache is the larger: INFRA-12, whose key would then have to name the floor's version
 too, weighs the more for it.
 
-### [ ] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
+### [x] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
 **Why:** [executed 2026-11-29] `npm run test:ext:floor 2>&1 | head -24`: `head` exited first, the launcher died of the broken pipe.
 The two floor runs after it failed with "Running extension tests from
 the command line is currently only supported if no other instance of Code is running" while `npm run test:ext` passed; the floor run
@@ -8432,8 +8432,30 @@ gets a fresh profile that the launcher removes on exit); a run piped through `he
 says how to find and end such an instance by hand (the launcher prints the profile).
 **Needs human (now):** look for, and end, the VS Code 1.74.0 instance that the piped run may have left behind — see P2-5. If `ps`/`kill` on the loop's own
 test instances should be allowlisted, that is a change to `.claude/settings.json` (rule 7).
+**Done:** this commit — the first way: `src/test/brokenOutput.ts`, installed at the top of the launcher's `main()`, listens for an
+error of its stdout and stderr and, on the first, interrupts the run as Ctrl+C would: runTests' own SIGINT handler (`ctrlc1`) sends
+SIGINT to its VS Code and the launcher exits 1 once it has closed; during the download INFRA-21's handler takes it; with no listener no
+VS Code runs and it exits 1. [executed 2026-12-02, macOS arm64, VS Code 1.148.0, an interactive session with `ps`] Control, the install
+line taken out: `node ./out/test/runTest.js 2>err | head -3` — the launcher died of `EPIPE` (status 1) and, 20 s on, 9 processes ran
+on its profile (ended by hand with `pkill -f`). With it: status 1 and none, 20 s on. Then `npm run test:ext` passed on that profile
+(the gate of this commit). Specs: `src/test/unit/brokenOutput.test.ts`, 5 mutants red. CLAUDE.md's Gotchas say how to find and end a
+leftover by its printed profile. The old 1.74.0 leftover of P2-5 was not looked for: a reboot since 2026-11-29 would have ended it,
+and the how-to covers it. The keybinding probe writes through `console`, whose errors Node drops, and was not changed.
+Review: approved; applied — a spec with a real pipe closed under a Node writing to it (the interrupt runs; its control dies of
+`EPIPE`), and the status during the download is 130 (INFRA-21's handler re-raises the emitted SIGINT, read). Follow-up INFRA-146.
 
-### [ ] INFRA-11 · Dependabot: the ignore rules are tied to nothing; two questions only its reference answers `S`
+### [ ] INFRA-146 · The interrupt of a broken output: what it does not cover `S`
+**Why:** Review of INFRA-10, each read from @vscode/test-electron 3.1.0's `innerRunTests` and not run. (1) A pipe closed during
+`runInFolder`: when its VS Code exits 0 after the SIGINT, `innerRunTests` calls `process.exit(1)` and `runInFolder`'s `finally` does not
+run, leaving its `leetcode-ws-*` folder and `vscode-ws-*` profile in the temporary folder. (2) One SIGINT is emitted, so only the
+library's graceful `ctrlc1` runs, never `ctrlc2`'s `killTree`: a VS Code that stalls on SIGINT keeps the launcher waiting until the
+suite ends. (3) On Windows `cmd.kill('SIGINT')` ends `Code.exe`'s main process alone; its children may outlive it. (4) The keybinding
+probe piped into `head` was not tried.
+**Done when:** each is seen or ruled out: (1) by a run whose pipe is closed while the second launch runs, the temporary folder listed
+after it, (2) by a second emit after a deadline if a stalled SIGINT is seen, (3) on the Windows job once it runs the suite (INFRA-64),
+(4) by `node scripts/test/keybinding.test.js | head -3` followed by `ps` for its profiles; what is found is fixed or recorded.
+
+### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
 fails when P2-3 moves the VS Code floor or lets another major of `mocha` in and leaves that dependency's rule in
 `.github/dependabot.yml` behind, and nothing reads what an entry for a folder names as its ecosystem and directory (the second
@@ -8448,6 +8470,42 @@ reference at hand (the loop is offline: rule 9) settles both — whether an opti
 dependencies as such (the review proposed `allow: - dependency-type: development`, unverified: `allow` is known here only with
 `dependency-name` and `source`), and what `ignore` does to the transitive runtime tree and to security updates — and the config
 follows, with its specs.
+**Done:** this commit — (1) `dependabot.test.ts` reads the gate's pins from the source of `manifest.test.ts` (`pinsIn`: each
+`expect(manifest.devDependencies…)` line, `toBe(`~${floor}`)` or `toMatch(/^\^N\./)`; any other form but `toBeDefined()` is refused)
+and needs a rule for each only while `package.json` keeps the pin (`rulesFor`: `~<floor>` for `@types/vscode`, `^N.` for a major), so a
+rule that outlives its pin, and a pin without a rule, are red; each entry's ecosystem and folder are checked (npm: a `package.json`
+there; actions: the root). Reading the pins found the hole the integrator reported: Dependabot opened a pull request for `@types/node`
+22 → 26, which nothing pinned. `manifest.test.ts` now pins it to the major of CI's oldest Node (22, read from `ci.yml`, every
+`node-version:` line read or refused), and the config ignores its majors. (2) is split out of this item on purpose, into INFRA-147
+(needs human): a human with the reference settles it, and no spec can. What was done of it is additive, as the item's text proposes
+(no reference at hand, rule 9): `allow: - dependency-type: development` on the npm entry; the `axios` ignore rule stays beside it until
+INFRA-147 says whether it suppresses security updates. Review: CHANGES_REQUIRED on closing (2) here — applied by the split; the
+`axios` rule kept; the reader refuses every other line naming `devDependencies`; the `ci.yml` reader refuses every line naming
+`node-version` it cannot read, a `node-version-file:` among them (second review: APPROVE). The split was the loop's, not a human's:
+**to ratify**. 13 mutants, each red: no `@types/node` rule; no `allow`; no `axios` rule; `allow: all`; the npm entry at `/src`; a third
+npm entry at `/docs`; `rulesFor` blind to the range; `pinsIn` refusing no other form; `pinsIn` taking an empty source; `package.json`'s
+`@types/node` on `^24`; CI's oldest Node 20; a quoted `'20'`; a `node-version-file:`. Follow-up INFRA-148.
+
+### [!] INFRA-147 · Dependabot: INFRA-11's second half, which only its reference answers; close the `@types/node` 26 pull request `S`
+**Why:** INFRA-11's Done when (2), split out: whether an option limits the npm entry to development dependencies as such, and what
+`ignore` does to the transitive runtime tree and to security updates. INFRA-11 added, offline (rule 9), what its text proposed:
+`allow: - dependency-type: development` on the npm entry, and kept the `axios` ignore rule beside it. Written from memory: that
+`dependency-type` is a key `allow` takes, with `development` among its values; that `allow` limits version updates and leaves security
+updates alone; that an `ignore` rule by name suppresses security updates too; that version updates touch no transitive dependency,
+`axios`'s (`follow-redirects`, `form-data`) among them. If GitHub refuses the key, its check of the config fails and no update comes.
+**Done when:** a human reads Dependabot's options reference and settles each; the config follows — the `axios` rule goes if it
+suppresses security updates and `allow` covers version updates —, with `src/test/unit/dependabot.test.ts`; GitHub's check of the config
+after the next push is read; the pull request that bumps `@types/node` 22 → 26 is closed (the config ignores that major since INFRA-11).
+**Blocked:** needs a human — the reference is online and a pull request is GitHub's.
+
+### [ ] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
+**Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
+itself runs in the floor's extension host, Node v16.14.2 (VS Code 1.74.0). The compiler accepts a Node 17–22 API in `src/` outside
+`src/test`, and esbuild's `--target=node16` lowers syntax, not APIs: such a call would fail on the floor alone, where only
+`npm run test:ext:floor` would show it, if a spec reaches it.
+**Done when:** decided and built: a compile of the extension's own sources against Node 16's types (a second tsconfig with
+`@types/node@16` under an alias, say) in `npm run check`, or a recorded decision that the floor run is enough; one API newer than
+Node 16 put in `src/` turns it red.
 
 ### [ ] INFRA-12 · CI's VS Code cache: a snapshot per run `M`
 **Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
@@ -8466,7 +8524,7 @@ on GitHub). Whether a job whose tests failed should still save the download is f
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
 
-### [ ] INFRA-13 · Name the audit findings that are left after P2-40 `S`
+### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
 (2 moderate, 3 high)` to `4 vulnerabilities (3 moderate, 1 high)`. The line counts and does not name, and how npm counts is
 not known here, so which of the four belong to the mocha chain — which did not change — and which, if any, are new is open.
@@ -8495,8 +8553,27 @@ So two real findings (minimatch in vsce's tree, serialize-javascript in mocha's)
 `"Bash(npm audit)"` there or pastes the output here. The output is pasted above.
 **Attempts:** 0 — nothing was built; the loop cannot run the command that names them.
 **Needs human (guardrail):** this item is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it.
+**Done:** this commit — built outside lane mode, by a session the integrator started with `npm audit` allowed to be read (so the
+Attempts and guardrail lines above are history). [executed 2026-12-02, npm 11.16.0, on `autonomy` @ `86d97db`] `npm audit` → `5 vulnerabilities (3 moderate,
+1 high, 1 critical)`: the two of 2026-11-29, each counted twice, and one new, `cross-spawn` 7.0.0 - 7.0.6, critical,
+GHSA-ghv9-86vm-4v8m (command injection on Windows when spawning batch files), at 7.0.6 under `eslint` (`^7.0.6`). Classified as P2-2
+did:
+- `cross-spawn` — dev-only (eslint's; not in the VSIX). Moved within its range: `npm update cross-spawn` → 7.1.2 (lockfile only, with
+  `resolved` and `integrity`); `manifest.test.ts` holds it above the advisory's range (mutant: 7.0.6 back, red). npm also wrote the
+  lockfile's own root `version` as `package.json`'s 1.0.5, which the release commit had left at 1.0.4 — a sync, not a bump.
+- `minimatch` 10.2.6 (+ `@vscode/vsce`, counted again) — dev-only; reachable only through the patterns vsce reads, ours
+  (`.vscodeignore`). Cannot move: 10.2.6 is the newest 10.x and vsce 4.1.1 asks `^10.2.6`; npm's fix is vsce 3.9.1, a downgrade.
+  Accepted until a vsce on minimatch 11.0.8 or later.
+- `serialize-javascript` 6.0.2 (+ `mocha`, counted again) — dev-only; mocha 10.8.2 loads it for `--parallel` alone, which the suite
+  does not use (P2-40). Cannot move: 6.0.2 is the newest 6.x and mocha 10 asks `^6.0.2`; npm's fix is mocha 12, which the floor cannot
+  load (Gotchas). Accepted while mocha stays on 10.
+After it: `npm audit` → `4 vulnerabilities (3 moderate, 1 high)`, the two accepted; `npm audit --omit=dev` → `found 0 vulnerabilities`.
+The spec reads every `cross-spawn` entry of the lockfile, a nested one too (mutant: a nested 7.0.6, red). Review: approved; applied —
+nested copies, this clause. Left as the review's follow-ups, not filed: look again once a vsce on minimatch 11.0.8 or later is out
+(`npm audit` names it then), and the `--parallel` claim is [read] — the acceptance of `serialize-javascript` holds while the suite
+runs mocha without it.
 
-### [ ] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
+### [x] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
 **Why:** Review of P2-40. `.gitignore` ignores `*.log`; `.vscodeignore` does not, and vsce — which walks the folder without
 asking git or `.gitignore` [read, its `out/package.js`] — keeps out only `npm-debug.log`, from its own defaults. A log file
 at the root (`npm test > test.log`) would ship. None is there today: `npx vsce ls --no-dependencies` lists the project's own
@@ -8507,6 +8584,19 @@ files as before.
 was not read; with 4.1.1 the gap is there. The warning `npm run package` prints — 366 files, 198 of them JavaScript, with
 2.32.0 and with 4.1.1 — is the same and goes away with a bundle (P2-1).
 **Needs human (guardrail):** not in the infra line of `scripts/lanes.conf` (filed after the lanes were assigned).
+**Done:** this commit — `.vscodeignore` names `*.log` and `**/*.log`: [executed 2026-12-02, vsce 4.1.1] with `*.log` alone vsce's
+`listFiles` listed `media/run.log` (a line without a slash is the root's files alone to vsce, where git reads it at any depth), and
+`**/*.log` alone keeps the root's out too. `manifest.test.ts` pins both lines and lists, with vsce, a folder of its own holding this
+`.vscodeignore`, `test.log` and `media/run.log` — mutant: both lines out of its copy lists both logs. `npx vsce ls` and
+`npx vsce ls --no-dependencies` list the six files as before (2026-12-02). Review: approved; the comment says why `*.log` stays;
+follow-up INFRA-145.
+
+### [ ] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
+**Why:** Review of INFRA-14. To vsce a line without a slash names the root's files alone [executed 2026-12-02, vsce 4.1.1: `*.log`
+did not keep out `media/run.log`]. `*.vsix`, `bun.lock` and `package-lock.json` are such lines: a `.vsix` written below the root
+(`npm run package -- --out sub/x.vsix`) would ship, as would a lockfile in a subfolder.
+**Done when:** each such line of `.vscodeignore` is checked against vsce's `listFiles` on a folder of the spec's own, as the INFRA-14
+spec does, and gets its `**/` twin where a nested file would ship; `npx vsce ls` lists the six files.
 
 ### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it
@@ -8537,7 +8627,7 @@ without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and te
 leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
 `scripts/lanes.conf`.
 
-### [ ] INFRA-21 · An interrupt during a download leaves what it staged `S`
+### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
 The probe's signal handler exits the process, so the library's own cleanup does not run, and the launcher has no handler at all
 while it downloads (`runTests` installs its Ctrl+C handlers for the test run alone), so `vscode-test-<ms>.zip`, up to 372 MB, stays
@@ -8546,6 +8636,21 @@ a download.
 **Done when:** the probe removes the archive it staged when a signal ends it, as it removes its instances' profiles; the launcher
 does the same on SIGINT, SIGTERM and SIGHUP and then ends as it would have; CLAUDE.md says so for both; a way to see it — a download
 interrupted by hand — is described here. Needs its line in `scripts/lanes.conf`.
+**Done:** this commit — `downloadVSCode` (`src/test/vscodeDownload.ts`) listens for SIGINT, SIGTERM and SIGHUP while the download
+runs: a signal takes its listeners off, removes the archive the call staged and sends the signal again (`end`), which then ends the
+process by default; once the call is over no listener stays. The probe's copy listens on the same list (`ENDING_SIGNALS`, which its
+own handler takes too) and only removes the archive: its handler ends the run. Specs: an emitter of the spec's own for each signal,
+in both suites, and the default `end` through a spied `process.kill`; 11 mutants, each red. How to see it, by hand: a throwaway
+script that calls the compiled helper (`out/test/vscodeDownload.js`) on `downloadAndUnzipVSCode({ version: '1.74.0', cachePath: <an
+empty folder> })` and sends itself SIGINT after 6 s. [executed 2026-12-02, macOS arm64] It exited 130 and left no
+`vscode-test-*.zip` in the temporary folder (10 MB were staged at the signal); with the helper given an emitter of its own instead of
+the process, 23 MB stayed. With `npm run test:ext`: point `.vscode-test` at an empty folder, press Ctrl+C while it says
+`Downloading`, then list `$TMPDIR` for `vscode-test-*.zip` — not run so (the folder is shared by the lanes). The probe the same way:
+`node scripts/test/keybinding.test.js` with `.vscode-test` empty, Ctrl+C at `Downloading` — not run either: its copy is held by the
+specs alone (its handler, registered first, exits only after closing its instances, so the download's listener runs in the same
+emit). Where the signal cannot be sent again — on Windows libuv sends SIGINT and SIGTERM alone [read], and a closed console is SIGHUP
+— `endAsSignalled` exits with 128 + its number (review). The sweep removes any `vscode-test-<n>.zip` that appeared since the call
+began, another lane's archive in progress among them: INFRA-20 has that, and a signal is a third way to it.
 
 ### [x] INFRA-22 · A way to see a download's deadline without editing the scripts `S`
 **Decision (human, 2026-11-30):** no environment variable; closed with this decision.

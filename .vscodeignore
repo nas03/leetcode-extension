@@ -23,6 +23,11 @@ node_modules/@vscode/**
 node_modules/typescript/**
 .git/**
 *.vsix
+# vsce reads no .gitignore, whose `*.log` these repeat; its own defaults name npm-debug.log alone (INFRA-14). To vsce
+# `*.log` is a file at the root alone, where git reads it at any depth: `**/*.log` covers every depth, the root's too.
+# `*.log` stays as .gitignore's twin; manifest.test.ts pins both lines.
+*.log
+**/*.log
 bun.lock
 package-lock.json
 

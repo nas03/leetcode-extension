@@ -193,6 +193,8 @@ const DOWNLOAD_DEADLINE = 600_000;
 // What @vscode/test-electron names the archive it stages in the temporary folder while it downloads a zip off Windows. A .tar.gz it
 // pipes into `tar` as it comes, and a zip on Windows it reads into memory: neither stages a file (its out/download.js; INFRA-38).
 const STAGED_ARCHIVE = /^vscode-test-\d+\.zip$/;
+// The signals that end a run from outside — Ctrl+C, a kill, a closed terminal —: the probe's handler and its download's take these.
+const ENDING_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 /** `promise` as it settled, or a rejection with `message` when it has not settled after `ms`. */
 function within(ms, message, promise) {
@@ -978,13 +980,18 @@ async function removeProfile(dir, delays = [0, 500, 2000]) {
  * `tar`, a zip read into memory on Windows — there is nothing to remove, and the message says so (INFRA-38). A removal
  * that fails is named, and the download's error is thrown all the same.
  *
+ * A signal of `ENDING_SIGNALS` while the call runs removes that archive too (INFRA-21): the probe's own handler, at the end
+ * of the script, ends the run then and removes its instances' profiles, and the library's cleanup does not run when the
+ * process exits so. The listeners are on `signals` — the process, or an emitter of a spec's own — and are gone once the
+ * call is over, finished or failed.
+ *
  * Past the deadline the call goes on in this process until it exits, which the probe does once it has reported. Left to it is
  * a folder it was extracting into under the cache folder. Another run may be extracting the same version into that folder at
  * the time — the lanes share `.vscode-test` — and what would be removed under that run it would go on marking complete,
  * with files missing. Without that mark, `is-complete`, the library never uses a folder, and it removes one before it
  * downloads into it again.
  */
-async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD_DEADLINE } = {}) {
+async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD_DEADLINE, signals = process } = {}) {
   const names = () => {
     try {
       return fs.readdirSync(tmp);
@@ -993,9 +1000,7 @@ async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD
     }
   };
   const before = names();
-  try {
-    return await within(deadline, `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none. A folder it was extracting into under .vscode-test stays until the next download removes it. Run npm run test:ext in a terminal, which shows how far the download comes, or raise DOWNLOAD_DEADLINE in this script`, download());
-  } catch (error) {
+  const removeStaged = () => {
     for (const name of names()) {
       if (!before.includes(name) && STAGED_ARCHIVE.test(name)) {
         try {
@@ -1005,7 +1010,20 @@ async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD
         }
       }
     }
+  };
+  const stopListening = () => ENDING_SIGNALS.forEach((signal) => signals.removeListener(signal, onSignal));
+  const onSignal = () => {
+    stopListening();
+    removeStaged();
+  };
+  ENDING_SIGNALS.forEach((signal) => signals.on(signal, onSignal));
+  try {
+    return await within(deadline, `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none. A folder it was extracting into under .vscode-test stays until the next download removes it. Run npm run test:ext in a terminal, which shows how far the download comes, or raise DOWNLOAD_DEADLINE in this script`, download());
+  } catch (error) {
+    removeStaged();
     throw error;
+  } finally {
+    stopListening();
   }
 }
 
@@ -1542,7 +1560,7 @@ async function run() {
 if (require.main === module) {
   // Ctrl+C, a kill, a closed terminal: the instances are ended and their profiles removed as after a failed check, and
   // nothing more is started. A second signal ends the script at once.
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  for (const signal of ENDING_SIGNALS) {
     process.once(signal, () => {
       interrupted = signal;
       // The script exits once the instances are closed and their profiles removed. main() need not end first: it can sit

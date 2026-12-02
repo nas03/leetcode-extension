@@ -49,6 +49,21 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
   test holds its two lists of chords to what the probe presses to the end and to what it does not. No change to the extension's
   behaviour.
+### Development
+
+- `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
+  root's files alone, so `**/*.log` is there too; `manifest.test.ts` pins both lines and lists a folder of its own with vsce (INFRA-14).
+- Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
+  temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
+  removes it beside its instances' profiles (INFRA-21).
+- The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
+  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+- The development tree's `cross-spawn` (eslint's) moved from 7.0.6 to 7.1.2, out of a critical advisory (GHSA-ghv9-86vm-4v8m); the two
+  findings `npm audit` still names — `minimatch` under vsce, `serialize-javascript` under mocha 10 — are dev-only and recorded as
+  accepted; the runtime tree has none (INFRA-13).
+- Dependabot no longer proposes a new major of `@types/node`, which follows CI's oldest Node (22) and is now pinned by
+  `manifest.test.ts`; its version updates are allowed for the development dependencies alone (beside the ignore rule for `axios`, until
+  a human reads Dependabot's reference); `dependabot.test.ts` reads each pinned rule from the gate's pins and `package.json` (INFRA-11).
 
 ## 1.0.5
 

@@ -1,5 +1,6 @@
 import { spawnSync } from 'child_process';
 import { createHash } from 'crypto';
+import { EventEmitter } from 'events';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { createRequire } from 'module';
@@ -134,8 +135,12 @@ interface Probe {
   /** Whether what VS Code did with a key is nothing — no command run, no chord started —: what the control requires of its key. */
   unboundSeen(key: { chord: boolean; command: string | null }): boolean;
   /** `download()` — @vscode/test-electron's download of VS Code — under a deadline. When the call did not finish, the archive
-   * it staged in `tmp` since it began is removed where the library stages one (INFRA-38). */
-  downloadVSCode(download: () => Promise<string>, folders?: { tmp?: string; deadline?: number }): Promise<string>;
+   * it staged in `tmp` since it began is removed where the library stages one (INFRA-38), and so it is when SIGINT, SIGTERM
+   * or SIGHUP comes on `signals` meanwhile (INFRA-21). */
+  downloadVSCode(
+    download: () => Promise<string>,
+    folders?: { tmp?: string; deadline?: number; signals?: EventEmitter },
+  ): Promise<string>;
   /** The states of an editor the first keys are pressed in without the extension: how each is reached, where the key is
    * pressed, and how the probe sees that it was there. */
   CONTEXTS: ProbeState[];
@@ -1395,6 +1400,51 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         expect(message).toContain('where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none.');
         expect(readdirSync(tmp)).toEqual([]); // the stand-in staged nothing, as the library stages nothing
       }));
+
+    // INFRA-21. The probe's handler ends the run on a signal; the library's cleanup does not run then. The signals are an
+    // emitter of the spec's own.
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+      it(`removes the archive it staged when ${signal} comes during the download, and nothing else`, async () =>
+        withTempDir(async (tmp) => {
+          writeFileSync(archive(tmp, 'vscode-test-0.zip'), 'an archive a run that was killed left');
+          const signals = new EventEmitter();
+          let staged!: () => void;
+          const arrived = new Promise<void>((resolve) => (staged = resolve));
+          void probe.downloadVSCode(async () => {
+            writeFileSync(archive(tmp), 'half the archive');
+            staged();
+            return new Promise<never>(() => {});
+          }, { tmp, signals });
+          await arrived;
+          expect(signals.listenerCount(signal), 'a listener while it downloads').toBe(1);
+          signals.emit(signal);
+          expect(readdirSync(tmp)).toEqual(['vscode-test-0.zip']);
+          for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+            expect(signals.listenerCount(each), each).toBe(0);
+          }
+        }));
+    }
+
+    it('leaves no listener behind once the download is over, finished or failed', async () =>
+      withTempDir(async (tmp) => {
+        const signals = new EventEmitter();
+        await probe.downloadVSCode(async () => 'the executable', { tmp, signals });
+        await expect(probe.downloadVSCode(async () => {
+          throw new Error('Failed to download');
+        }, { tmp, signals })).rejects.toThrow('Failed to download');
+        for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+          expect(signals.listenerCount(each), each).toBe(0);
+        }
+      }));
+
+    it('is ended on those signals by the probe\'s own handler, which takes the same list', () => {
+      // The download removes its archive and leaves the end to the handler at the end of the script: were the two lists
+      // apart, a signal the download hears would end nothing, or one the handler takes would leave the archive.
+      const source = readFileSync(join(root, 'scripts', 'test', 'keybinding.test.js'), 'utf8');
+      expect(source).toMatch(/^const ENDING_SIGNALS = \['SIGINT', 'SIGTERM', 'SIGHUP'\];$/m);
+      expect(source).toMatch(/^ {2}for \(const signal of ENDING_SIGNALS\) \{\n {4}process\.once\(signal, \(\) => \{$/m);
+      expect(source).toMatch(/^ {2}ENDING_SIGNALS\.forEach\(\(signal\) => signals\.on\(signal, onSignal\)\);$/m);
+    });
 
     // Permissions hold nobody back as root, and on Windows they do not stop a file from being removed.
     it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names an archive it cannot remove, and fails with the download all the same', async () =>
