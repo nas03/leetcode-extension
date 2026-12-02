@@ -10914,12 +10914,46 @@ was not read; with 4.1.1 the gap is there. The warning `npm run package` prints 
 `npx vsce ls --no-dependencies` list the six files as before (2026-12-02). Review: approved; the comment says why `*.log` stays;
 follow-up INFRA-145.
 
-### [ ] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
+### [x] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
 **Why:** Review of INFRA-14. To vsce a line without a slash names the root's files alone [executed 2026-12-02, vsce 4.1.1: `*.log`
 did not keep out `media/run.log`]. `*.vsix`, `bun.lock` and `package-lock.json` are such lines: a `.vsix` written below the root
 (`npm run package -- --out sub/x.vsix`) would ship, as would a lockfile in a subfolder.
 **Done when:** each such line of `.vscodeignore` is checked against vsce's `listFiles` on a folder of the spec's own, as the INFRA-14
 spec does, and gets its `**/` twin where a nested file would ship; `npx vsce ls` lists the six files.
+**Done:** this commit — every line of `.vscodeignore` without a slash has a `**/` twin under it but `*.vsix`: eleven got one,
+`.vscode-test`, `.gitignore`, `tsconfig*.json`, `bun.lock`, `package-lock.json`, `CLAUDE.md`, `BACKLOG.md`, `HANDOFF.md`,
+`handoff`, `vitest.config.mts`, `eslint.config.mjs` —; `*.log` had its twin from INFRA-14. `manifest.test.ts` reads those lines
+from the file — trimmed, no comment, no negation, no slash — and for each lists, with vsce's `listFiles`, a folder of its own
+holding this `.vscodeignore`, a manifest, a readme, a file of the line's name at the root (`*` read as `x`: `tsconfigx.json`)
+and ones one and two folders below it: `['README.md', 'package.json']` alone. One spec holds the rows to the file: the three
+names of the Why and a dot-name are among the lines read. CLAUDE.md's `.vscodeignore` row and the CHANGELOG say it (2026-12-03).
+**Decisions (a human's to ratify):** (1) "Each such line" is every line of the file without a slash, the two folder entries
+that are symlinks in a lane worktree among them, not the three of the Why alone. (2) `*.vsix` has no twin: the Why's "a `.vsix`
+below the root would ship" is not so on vsce 4.1.1, whose own `defaultIgnore` names `**/*.vsix` [read: its `out/package.js`];
+a twin no spec needs would be a line nothing holds, and the row is what turns red if a vsce drops the default. (3) INFRA-14's
+spec keeps the folder setup of its own: the helper new here was not folded into it, the item not needing that spec to change.
+**Evidence:** [executed 2026-12-03, macOS arm64, vsce 4.1.1] With the file as it was, eleven of the thirteen rows were red —
+each `sub/<name>` listed — and `*.log` and `*.vsix` green. Mutants, each red by its row and the file restored after each:
+`**/bun.lock` out (`sub/bun.lock`); `**/handoff` out (`sub/handoff`); `*/bun.lock` for `**/bun.lock` — the reviewer's — on the
+row as committed, red at `sub/deeper/bun.lock`; on the row with one depth, as first built, the same mutant was green, and that
+is the second depth; a throwaway `*.tmp` with no twin — a row for it red without being listed in the spec, green once `**/*.tmp`
+is under it —; the reading inverted, lines with a slash: fourteen red, the spec that holds the rows to the file among them. By
+hand in the installed vsce, `'**/*.vsix'` out of `defaultIgnore` and put back (read back at its line): the `*.vsix` row alone
+red, `sub/x.vsix`.
+**Not run:** a `.vsix` written below the root by `npm run package` (the Why's example).
+**Gate:** `npm run check` 3292 tests in 53 files — the baseline's 3278 and the fourteen —, before the review and again on the
+tree committed; `npm run test:ext` on VS Code 1.149.0 — `336 passing`, `4 pending`, exit 0, and `1 passing` in the run with a
+folder, the baseline's counts — on the tree before the review's two edits, which touched the rows' file list, a comment of
+`.vscodeignore` and the two documents, none of them loaded by the suite; `npx vsce ls`: the six files; `npm run package --
+--out "$TMPDIR/infra-145.vsix"`: `DONE Packaged … (8 files, 215.56 KB)`, the six and the two files vsce writes; the VSIX went
+to the temporary folder and none into the worktree. The floor not run.
+Review: loop-reviewer, foreground (3.6 min, 86.1k tokens, 27 tool uses): APPROVE — no must-fix; two should-fix, both taken (a
+second depth in each row — a twin written `*/` had passed the row with one —; the staging before the commit); of three
+follow-ups one taken (a dot-name among the names the spec that holds the rows asks for); INFRA-14's spec onto the helper, not
+taken, as decision (3) says; twins for the lines that name the root's folder alone (`coverage/`, `src/**`: to vsce
+`sub/coverage/x` ships), not filed: the spec that holds vsce's listing of the root to the six files is red the moment a file
+outside them would ship, that one among them; an item would add lines no spec of its own needs.
+**Size:** 107 raw lines over five files — the spec 43, BACKLOG 36, `.vscodeignore` 16, the two documents 12 —, for an `S`.
 
 ### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it

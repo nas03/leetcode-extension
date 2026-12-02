@@ -472,7 +472,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - `.vscodeignore` (P2-1): `out/**` then `!out/extension.js` — the bundle is the one script that ships, and `node_modules/**`
   is ignored (axios is inside the bundle). Root files ship by default — loop/dev files must be listed. A line without a slash names
   the root's files alone to vsce, unlike git [executed 2026-12-02, vsce 4.1.1: with `*.log` alone it listed `media/run.log`], so
-  `.vscodeignore` has `**/*.log` beside it (INFRA-14).
+  `.vscodeignore` has `**/*.log` beside it (INFRA-14) — and since INFRA-145 a `**/` twin under every line of its own without a
+  slash, `*.vsix` excepted, which vsce's own defaults hold at every depth (`**/*.vsix`, `defaultIgnore` in its `out/package.js`).
+  [executed 2026-12-03, vsce 4.1.1] With the line alone a file under a folder shipped for eleven of the thirteen such lines
+  (`sub/bun.lock`, `sub/package-lock.json`, `sub/tsconfigx.json`, `sub/CLAUDE.md`, `sub/handoff`, …) and for neither `*.log` nor
+  `*.vsix`. `manifest.test.ts` reads those lines from the file and lists a folder of its own with vsce for each, a file of the
+  line's name at the root and ones one and two folders below it: a line added without its twin is red by name, and so is a
+  twin removed, a twin written `*/` and a vsce that drops `**/*.vsix` [executed: the line out of the installed copy, put back].
 - The bundle holds its own copy of every module [executed 2026-11-30, P2-1]: state that `activate()` keeps in a module other
   than `src/extension.ts` is not seen through that module's `out/*.js` — the suite's `favouritesStore()` from
   `out/pickProblem.js` answered `undefined`. The suite reads such state through an export of `src/extension.ts` (it re-exports
