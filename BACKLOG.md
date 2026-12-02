@@ -6342,6 +6342,31 @@ with no editor (`clear` of `noEditorState`) — the same step before a list stat
 attempts at most, in a state it did not get to, so a toast hidden by the first attempt's Escape may be survived by the second: to measure after
 the sync. Not in `scripts/lanes.conf` until the integrator lists it.
 
+### [ ] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
+**Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human
+after a push. Neither has ever run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone —, although the extension writes files
+and folders (`src/problemFileDisk.ts`) and starts a debugger (`src/debugExamples.ts`) for users on Windows too. Three unit specs skip themselves
+on `win32`, and the specs that need a `python3` skip themselves where `python3 --version` fails. What is red on Windows alone is not known, and
+nothing in the tree can say: no Windows runner is reached from the machines the loop runs on.
+**Done when:** a human has pushed and read the first run of the job: green — and this closes with the run's number —, or red, and each spec that
+is red on Windows alone is filed by its lane or fixed, and the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
+**Notes:** a red job at the first push is the decision's accepted cost (the human's decision of 2026-12-01 on INFRA-64). Three things for the same
+read (the review of INFRA-64): a required check of a branch protection is keyed by the job's `name`, which that commit changed — if
+`main`'s requires `Keybinding probe on Windows`, the human renames it; a run that times out at 30 minutes is answered by raising the
+limit, not by taking the two steps out again; and a spec red on Windows alone is read for the runner's `core.autocrlf` before it is
+filed: `.gitattributes` has no `eol` rule, so an exact-text spec could see CRLF there. Not in `scripts/lanes.conf`: the integrator
+lists it, or the human reads the run and closes it.
+
+### [ ] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
+**Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
+`continue-on-error` alone. A step that cannot fail the job measures nothing, and the file asks that of the probe's, the floor's and —
+since INFRA-64 — the Windows job's gate and tests, by those two keys. `shell:`, `working-directory:`, `env:` and `timeout-minutes` are
+unread: of them, a custom `shell:` that gives up the exit code could let a red gate through (not verified that the runner accepts
+one); the others can only fail their step.
+**Done when:** a spec fails for a `shell:` or a `working-directory:` on any `run` step of a job of `ci.yml`, seen red on one added
+to a step and green with it gone; whether `env:` and `timeout-minutes` are refused with them is decided in the item.
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
@@ -7205,13 +7230,42 @@ The reviewer ran `npm run check` (exit 0, 44 files, 2258 tests) and the spec (44
 Size: 133 raw lines — BACKLOG.md 57, CHANGELOG.md 5, CLAUDE.md 11, README.md 25, `readme.test.ts` 35: `S` was the estimate.
 Follow-ups: INFRA-121; INFRA-61's record without the job's lines, and the ratifying of the Decision above (human).
 
-### [ ] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided `S`
+### [x] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the job `windows` of `ci.yml` also runs `npm run check` and `npm run test:ext` (no xvfb), before the probe; the specs that skip themselves on `win32` stay as they are. `ciWorkflow.test.ts` and CLAUDE.md's CI row say so. Its first result is read by the human after a push.
 **Why:** The job `windows` of INFRA-61 runs the keybinding probe alone on `windows-latest`: its decision names three commands, the probe's. `npm run check` and `npm run test:ext`
 have never run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone — although the extension writes files and folders (`src/problemFileDisk.ts`) and starts a
 debugger (`src/debugExamples.ts`) for users on Windows too, and three specs of what is named when a removal fails skip themselves on `win32`
 (`keybindingProbe.test.ts`, `vscodeDownload.test.ts`). Whether a Windows runner is to run them — in that job, or in a matrix of its own — is the human's: CI's time on Windows is the cost.
 **Done when:** a human has decided, and the workflow, its spec and the CI row say so; or this closes with the sentence that the gate and the suite stay off Windows.
+**Done:** this commit — the job `windows` of `ci.yml` runs `npm ci`, `npm run check`, `npm run test:ext` and the probe, in that order and alone, and
+under no `xvfb-run` (2026-12-02). The step that compiled alone is gone: the gate compiles (`check` is `npm run compile && npm run lint && npm test`).
+A spec of its own reads the four commands in order and alone, and that the steps of the gate and of the tests carry neither `continue-on-error`
+nor an `if`; the older spec of the job asks that the probe is run at all; the cache spec reads the build to be wanted first by the tests, where it
+read the probe before; the npm scripts and the file's header say the same. CLAUDE.md's CI row and README's CI paragraph say it, and a bullet
+of the CHANGELOG's `[Unreleased]` (its `### Development`) says it too.
+**Decision (the loop's, 2026-12-02; for a human to ratify):** (1) `npm run compile` went with the two steps' arrival, as above: the matrix job has
+no step of its own for it either. (2) The job's display name, `Keybinding probe on Windows`, is `Gate, extension tests and keybinding probe on
+Windows` now — a red check under the old name would be read as the probe's; its key is `windows` still, which is what the spec and the CI row
+read. A required check of a branch protection is keyed by that name and not by the job's key (the review's; the rules are not read from
+here): if `main`'s requires the old name, the human renames it there (INFRA-128's Notes). (3) The cache step is held to stand before the
+extension tests, no longer before the probe alone: the tests are what download the build now, and the probe runs on what they left.
+**Not run here:** no Windows runner is reached from this machine, and nothing of the gate and the suite has run on Windows: what they do on
+`windows-latest` is the first run's to say (INFRA-128). Three unit specs skip themselves on `win32`, as the decision leaves them
+(`keybindingProbe.test.ts` twice, `vscodeDownload.test.ts` once: what is named when a removal fails), and the specs that need a `python3` skip
+themselves where `python3 --version` fails — whether the runner has one was not looked up. The floor, the probe and CI were not run.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2, `npm test -- src/test/unit/ciWorkflow.test.ts`; every run below is this session's] Red first, on
+the workflow as it was and with the spec as it is now: 3 failed of 27 — the commands, the cache's place, the npm scripts. The workflow changed:
+27 passing.
+**The reading under mutants [one run of the file's 27 each, the spec as committed]:** the tests step removed — 3 red; the probe before the tests — 1;
+the probe step removed — 2; `npm run compile` for the gate — 2; `xvfb-run -a` before the tests — 2; `continue-on-error: true` on the tests step — 1;
+on the gate's step — 1; `if: always` on the gate's step — 1; the cache step behind the tests — 1. Each was undone by an inverse edit, with
+`git diff --stat` over the staged work empty after it; one inverse needed a wider anchor, the mutant having made a step identical to the
+matrix job's.
+Review: APPROVE, no must-fix; one should-fix, taken — the CHANGELOG's "as its jobs on Ubuntu do" named the floor job, which runs neither the
+gate nor the probe —; the probe comment's "is read by a human" made past, its run having been read (INFRA-114). Not taken as code: INFRA-128's
+Notes (a required check keyed by the job's name, the limit, CRLF on the runner) and INFRA-129, a step's `shell:` and `working-directory:` unread.
+Size: 128 raw lines — BACKLOG.md 56, `ci.yml` 30, `ciWorkflow.test.ts` 32, CHANGELOG.md 4, CLAUDE.md 2, README.md 4; 106 before the review.
+Follow-ups: INFRA-128 — the job's first run on Windows, a human's to read; INFRA-129; the ratifying of the three decisions above (human).
 
 ### [x] INFRA-65 · No spec asks for `actions/checkout` first in any job: a job without it stays green and fails on GitHub at `npm ci` `S`
 **Why:** The review of INFRA-61. `src/test/unit/ciWorkflow.test.ts` reads each job's commands, cache and limit; that a job starts with `actions/checkout`, it asks of none —

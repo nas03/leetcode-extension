@@ -53,6 +53,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   is, command mode: a cell focused, its editor not. Until now the page said only that the focus was in the notebook, which holds
   with a cell's editor focused too. Measured on macOS with VS Code 1.148.0 and 1.74.0. No change to the extension's behaviour
   (BACKLOG INFRA-68b).
+- CI's job on Windows runs `npm run check` and the extension tests before the keybinding probe, as its Node 22 and 24 jobs do. Until
+  now it ran the probe alone, and neither the gate nor the extension tests had run on Windows; what they do there is read from
+  the job's first result after a push. The three specs of the unit tests that skip themselves on Windows stay as they are. No
+  change to the extension's behaviour (BACKLOG INFRA-64).
 - The README's "Keyboard Shortcut" section said the Windows/Linux chords were not measured, and `Ctrl+D` and `Ctrl+Alt+J` with
   them. CI has measured them since: on Windows every check of the keybinding probe passed, and on Linux some. The section says
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
