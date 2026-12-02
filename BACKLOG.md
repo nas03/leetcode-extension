@@ -9154,7 +9154,7 @@ host's window during a run (start a second VS Code) and see whether the command'
 loop can then close this. Review (loop-reviewer) of a first draft that closed it: CHANGES_REQUIRED (the cause stated as found); taken by
 leaving the item open. Follow-up: P2-275.
 
-### [ ] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
+### [x] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
 **Why:** Found by the review of P2-196. Debug Examples starts the runner with no argument (`src/text/debugConfiguration.ts`),
 so its report goes to the error output, which P2-196 did not change. [executed 2026-12-02, python3 3.10.20, macOS, a throwaway run] A plain
 interpreter wrote the same lines there, the surrogate by its code, by Python's own handler for `sys.stderr`. Under debugpy the stream is the
@@ -9165,6 +9165,36 @@ report's file before P2-196. What the plain interpreter does is held by no spec:
 line in the Debug Console and the example after it run — or shows the run ending, and it no longer does —; and a spec in
 `src/test/unit/text/pythonReads.test.ts` runs the runner with no argument and reads from the error output the lines the specs of P2-196
 read from the file.
+**Done:** this commit — measured at the debugger's protocol, not in the Debug Console's window, and held by a spec for the plain interpreter. [read,
+debugpy 1.8.20 bundled with `ms-python.debugpy` 2026.6.0] For a `launch` with `console: internalConsole` the adapter takes `redirectOutput` off the
+debuggee (`adapter/clients.py`: "The launcher is doing output redirection"), pydevd's in-process redirection stays off
+(`enable_output_redirection(False, False)`), and the launcher sets `PYTHONIOENCODING=utf-8` itself (`launcher/handlers.py`): `sys.stderr` is Python's
+own stream, and the launcher reads its pipe as bytes (`launcher/output.py`, UTF-8 with `surrogateescape`). [executed 2026-12-02, macOS arm64, python3
+3.10.20 and /usr/bin/python3 3.9.6; a throwaway client under `/tmp`, not kept in the tree] A DAP client started that adapter itself — not through VS
+Code and the extension's resolver, which for `internalConsole` adds only `redirectOutput`, the adapter's default there (review, read in its
+`dist/extension.js`) — and launched with the fields of `debugConfiguration` (no argument, `internalConsole`, `PYTHONIOENCODING=utf-8`) a runner of
+three examples — the line separator, a lone surrogate, the delete character — on a solution that fails each: the `stderr` output events read, as
+`ascii()` printed them (`\\ud800` a backslash and `ud800`, `\u2028` the character), `FAIL example 1: got "\u2028", …`, `FAIL example 2: got "\\ud800",
+expected "\\ud800x"`, `FAIL example 3: …`, `0/3 examples passed`, then `exited` with code 1, on both versions; on a solution that raises, `FAIL
+example 2: raised ValueError: \\ud800` and example 3 after it. So the surrogate is written by its code and the run goes on. `pythonReads.test.ts` runs
+the runner with no argument and the configuration's `PYTHONIOENCODING` (read from `debugConfiguration`; Run Examples' specs keep their own `utf-8`)
+and reads from the error output the lines of P2-196's two specs. [mutants, each reverted] the error output opened strictly (`open(2, "w",
+encoding="utf-8", closefd=False)` in the place of `sys.stderr`) → the new spec red; `PYTHONIOENCODING=utf-8:strict` in the configuration → green:
+CPython opens `sys.stderr` with `backslashreplace` whatever the variable's handler, an equivalent mutant. [executed 2026-12-02, python3 3.10, VS Code
+1.148.0] `npm run check` exit 0 (2292); `npm run test:ext` exit 0, 292 passing and the folder run's 1. No CHANGELOG or README line: nothing the user
+sees changed. Not measured: the Debug Console's window, and the debugger type `python` of an older Python extension, which bundles a debugpy of its
+own: P2-361.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — Run Examples' specs keep their own encoding, the record says the
+client skipped VS Code's resolver and that the type `python` was not measured, the lines rewrapped. Its follow-up of an empty output on the debugged
+path was not taken: the solution prints there by design.
+
+### [ ] P2-361 · The Debug Console's window is not looked at for a FAIL line holding a lone surrogate, nor the debugger type `python` `S`
+**Why:** P2-300 measured what debugpy 1.8.20's adapter sends (DAP `output` events, the surrogate by its code) and holds the plain error output by a
+spec; no run looked at what VS Code's Debug Console shows of those events, as the downloaded VS Code of the suite has no Python extension, and
+`pythonDebugger`'s fallback — the type `python` of an older `ms-python.python`, with a debugpy of its own — was not run at all.
+**Done when:** a human runs `LeetCode: Debug Examples` once on a solution that fails an example whose output holds a lone surrogate and writes here
+what the Debug Console shows — the line with `\ud800` and the examples after it, or not —; the type `python` is run the same way, or this item says it
+is not supported.
 
 ### [x] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
 **Why:** Found while P2-193 was built. `list_node_values` and `tree_node_values` in the runner's script (`src/text/runnerScript.ts`) raise
