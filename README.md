@@ -650,7 +650,7 @@ leetcode-extension/
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
 │   ├── test/runTest.ts         # Downloads VS Code and runs the extension tests in it
-│   ├── test/ciVersions.ts      # CI's step before it restores the VS Code build: which versions the run will download
+│   ├── test/ciVersions.ts      # CI's step before it restores the VS Code build: which versions the run will download; asked for `floor`, that line alone and nothing asked of the update service
 │   ├── test/stableReleases.ts  # The request that step makes: which releases of VS Code are stable
 │   ├── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
 │   ├── test/vscodeDownload.ts  # The download of VS Code behind npm run test:ext, under a deadline
@@ -720,6 +720,11 @@ on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check`, the extension test
 the extension tests again on the oldest VS Code version the extension supports (`npm run test:ext:floor`); and a job of its own,
 on Node 22 and Windows, runs `npm run check`, the extension tests and the keybinding probe again, without a virtual display. The
 three runs on Ubuntu each have one.
+Each job finds out which VS Code it will download before its tests run (`node out/test/ciVersions.js`) and keeps the downloaded
+build in GitHub's cache under a key that names that version and operating system, so that a build is downloaded once per
+release, operating system and branch — a cache entry is reachable from its branch and from the default branch — and restored by
+every run after it. A build is saved whatever the tests said, and only once its download is complete: one that failed or was
+cut off is never cached.
 [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev
 dependencies; a maintainer reviews and merges them.

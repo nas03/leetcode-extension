@@ -7,15 +7,20 @@ import { afterAll, describe, expect, it } from 'vitest';
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
  * runs the gate, the extension tests and the keybinding probe, in a job of its own the suite on the oldest VS Code and in a
- * third the same three on Windows, and that no job hangs, calls an npm script that does not exist or runs a step before its checkout.
+ * third the same three on Windows, that no job hangs, calls an npm script that does not exist or runs a step before its checkout,
+ * and that each job's cache of the VS Code build is keyed on the build: restored before the tests, saved after them whatever they
+ * said, and only where the download marked it complete (INFRA-12c).
  * A job of `ci.yml` renamed or removed is red by name, and each spec that reads it is skipped with that as its reason, so the file still
  * loads and its other specs report their own verdicts (INFRA-66: `reads`, in the describe of `ci.yml`).
  */
 
 interface Step {
+	id?: string;
 	name?: string;
 	uses?: string;
 	run?: string;
+	shell?: string;
+	env?: Record<string, string>;
 	with?: Record<string, string>;
 	'continue-on-error'?: boolean | string;
 	if?: string;
@@ -89,9 +94,6 @@ const commandsOf = (job: AnyJob): string[] => (job.steps ?? []).flatMap((step) =
 
 /** Where the first step of a job that `predicate` accepts is: -1 when there is none. */
 const indexIn = (job: AnyJob, predicate: (step: Step) => boolean | undefined): number => (job.steps ?? []).findIndex(predicate);
-
-/** The `restore-keys` of a cache step as the one prefix it is: the step restores the newest entry whose key starts with it. */
-const restorePrefix = (cache: Step): string => (cache.with?.['restore-keys'] ?? '').trim();
 
 /** The npm scripts the `run` steps of a job call. */
 const npmScripts = (job: AnyJob): string[] =>
@@ -236,6 +238,46 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 			});
 		};
 
+	/**
+	 * The jobs of `ci.yml` that cache a VS Code build, and what differs between them (BACKLOG INFRA-12c): the command of the step that names
+	 * the build — `src/test/ciVersions.ts`, asked for `floor` in the job that runs on it alone (INFRA-124) —, the output of that step which
+	 * names it, and the first and the last command of the job to download the build or to need it.
+	 */
+	const builds: { job: JobName; naming: string; build: string; firstUse: string; lastUse: string }[] = [
+		{
+			job: 'ci',
+			naming: 'node out/test/ciVersions.js',
+			build: 'stable',
+			firstUse: 'xvfb-run -a npm run test:ext',
+			lastUse: 'xvfb-run -a node scripts/test/keybinding.test.js',
+		},
+		{
+			job: 'floor',
+			naming: 'node out/test/ciVersions.js floor',
+			build: 'floor',
+			firstUse: 'xvfb-run -a npm run test:ext:floor',
+			lastUse: 'xvfb-run -a npm run test:ext:floor',
+		},
+		{
+			job: 'windows',
+			naming: 'node out/test/ciVersions.js',
+			build: 'stable',
+			firstUse: 'npm run test:ext',
+			lastUse: 'node scripts/test/keybinding.test.js',
+		},
+	];
+
+	/**
+	 * A job's cache of the VS Code build, as the specs below read it: where each of its four steps is — the one that names the build by
+	 * `naming`, the restore, the check that the build is complete and the save —, `-1` where the job has no such step.
+	 */
+	const buildCacheOf = (job: AnyJob, naming: string) => ({
+		naming: indexIn(job, (step) => step.run === naming),
+		restore: indexIn(job, (step) => step.uses?.startsWith('actions/cache/restore')),
+		complete: indexIn(job, (step) => step.run?.includes('is-complete') === true),
+		save: indexIn(job, (step) => step.uses?.startsWith('actions/cache/save')),
+	});
+
 	// A skipped spec fails nothing. Each reader that starts is to reach its body, or to be skipped for a job that was missing: a skip
 	// of any other kind would leave the gate green on a spec that never ran.
 	afterAll(() => {
@@ -321,21 +363,36 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		expect(xvfb).toBeLessThan(floor.steps.indexOf(step));
 	});
 
-	reads('floor', 'ci')('caches the floor build under a key of its own, which neither job restores for the other', ({ floor, ci: job }) => {
-		const cache = floor.steps[indexIn(floor, (step) => step.uses?.startsWith('actions/cache'))];
-		const tests = indexIn(floor, (step) => step.run === 'xvfb-run -a npm run test:ext:floor');
-		expect(floor.steps.indexOf(cache)).toBeGreaterThan(-1);
-		expect(floor.steps.indexOf(cache)).toBeLessThan(tests);
-		expect(cache.with?.path).toBe('.vscode-test');
-		expect(cache.with?.key).toContain('-${{ github.run_id }}');
-		// `restore-keys` restores the newest entry whose key starts with it: a prefix the other job's key starts with would
-		// restore that job's build — the newest release in the floor's job, or the floor's alone in the matrix jobs.
-		const ciCache = job.steps[indexIn(job, (candidate) => candidate.uses?.startsWith('actions/cache'))];
-		expect(restorePrefix(cache)).not.toBe('');
-		expect(cache.with?.key?.startsWith(restorePrefix(cache))).toBe(true);
-		expect(cache.with?.key?.startsWith(restorePrefix(ciCache))).toBe(false);
-		expect(ciCache.with?.key?.startsWith(restorePrefix(cache))).toBe(false);
-	});
+	reads('ci', 'floor', 'windows')(
+		'names the VS Code build of the run after the compile, by a step that fails the job where it cannot, and restores the build under a key that names it',
+		({ ci, floor, windows }) => {
+			// INFRA-12c. `node out/test/ciVersions.js` reads `out/`, which `npm run check` or `npm run compile` built, and ends with 1 where it cannot
+			// name the build (INFRA-12b): the steps after it do not run, so no key names an empty version. Either on the step would restore under one.
+			// The key names the build, by the step's output, and the system the build is for, and nothing else — whole, as the save's condition is
+			// —: anything else that changes has the entry never restored. A key new for every run had the build downloaded again by every run; one
+			// with the lockfile's hash would have it downloaded again after every install, and one with the commit never twice on one commit.
+			const jobs = { ci, floor, windows };
+			for (const { job, naming, build } of builds) {
+				const steps = jobs[job].steps;
+				const { naming: named, restore } = buildCacheOf(jobs[job], naming);
+				const built = indexIn(jobs[job], (step) => step.run === 'npm run check' || step.run === 'npm run compile');
+				expect(built, `${job}: the command that built out/`).toBeGreaterThan(-1);
+				expect(named, `${job}: ${naming}`).toBeGreaterThan(built);
+				expect(restore, `${job}: actions/cache/restore`).toBeGreaterThan(named);
+				const id = steps[named].id;
+				expect(id, `${job}: the id of the step that names the build, for its outputs`).toMatch(/^[\w-]+$/);
+				// A step that cannot fail the job, or that never runs, names no version: a restore under the key that follows is the library's
+				// fallback to whatever build it finds.
+				expect(steps[named], `${job}: the step that names the build`).not.toHaveProperty('if');
+				expect(steps[named], `${job}: the step that names the build`).not.toHaveProperty('continue-on-error');
+				// A restore that never runs is no cache: every run would download the build, and nothing on GitHub would be red.
+				expect(steps[restore], `${job}: the restore`).not.toHaveProperty('if');
+				expect(steps[restore].with?.key, `${job}: the key of the restore`).toBe(
+					`vscode-test-\${{ runner.os }}-\${{ steps.${id}.outputs.${build} }}`,
+				);
+			}
+		},
+	);
 
 	reads('floor')('gives the floor job a limit of 30 minutes as well', ({ floor }) => {
 		// One download and one launch of VS Code; without the limit a hung download or launch costs six hours.
@@ -372,8 +429,16 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		// probe. Until then neither had run there, although the extension writes files and folders and starts a debugger for users on Windows
 		// too; what they do there is read from this job's first result, by a human after a push. The commands in order and alone: `npm run
 		// check` compiles `out/extension.js`, without which the probe refuses to run, so no step compiles on its own; and no command runs
-		// under `xvfb-run`, which is Linux's.
-		expect(commandsOf(windows)).toEqual(['npm ci', 'npm run check', 'npm run test:ext', 'node scripts/test/keybinding.test.js']);
+		// under `xvfb-run`, which is Linux's. The step that checks the build is left out by its place, and read by the specs of the cache.
+		const check = buildCacheOf(windows, 'node out/test/ciVersions.js').complete;
+		const others = windows.steps.flatMap((step, at) => (step.run === undefined || at === check ? [] : [step.run]));
+		expect(others).toEqual([
+			'npm ci',
+			'npm run check',
+			'node out/test/ciVersions.js',
+			'npm run test:ext',
+			'node scripts/test/keybinding.test.js',
+		]);
 		// Either would let a red gate or a red suite through: a step that cannot fail the job, or that never runs, measures nothing.
 		for (const command of ['npm run check', 'npm run test:ext']) {
 			const step = windows.steps[indexIn(windows, (candidate) => candidate.run === command)];
@@ -382,43 +447,74 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		}
 	});
 
-	reads('windows', 'ci', 'floor')('caches the Windows build under a key of its own, which neither other job restores for it or from it', ({ windows, ci: job, floor }) => {
-		const cache = windows.steps[indexIn(windows, (step) => step.uses?.startsWith('actions/cache'))];
-		// The extension tests download the build, and the probe after them runs on what they left.
-		const tests = indexIn(windows, (step) => step.run === 'npm run test:ext');
-		expect(windows.steps.indexOf(cache)).toBeGreaterThan(-1);
-		expect(windows.steps.indexOf(cache)).toBeLessThan(tests);
-		expect(cache.with?.path).toBe('.vscode-test');
-		// A per-run key never exists yet, so no existing entry skips the save, and the prefix restores the previous run's snapshot.
-		expect(cache.with?.key).toContain('-${{ github.run_id }}');
-		expect(restorePrefix(cache)).not.toBe('');
-		expect(cache.with?.key?.startsWith(restorePrefix(cache))).toBe(true);
-		// A Windows build restored in an entry of the other jobs', or theirs in its: a key that starts with another job's restore prefix is restored there.
-		const ciCache = job.steps[indexIn(job, (step) => step.uses?.startsWith('actions/cache'))];
-		const floorCache = floor.steps[indexIn(floor, (step) => step.uses?.startsWith('actions/cache'))];
-		for (const other of [ciCache, floorCache]) {
-			expect(other.with?.key?.startsWith(restorePrefix(cache))).toBe(false);
-			expect(cache.with?.key?.startsWith(restorePrefix(other))).toBe(false);
-		}
-	});
+	reads('ci', 'floor', 'windows')(
+		'restores the VS Code build before the tests and saves it after the last step that needs it, under the key it restored by',
+		({ ci, floor, windows }) => {
+			// Restored before anything downloads it: a run that has the entry downloads nothing. Saved after the last step to need the build — the
+			// keybinding probe in the jobs that run it, which downloads a release published since the tests —, so that the entry holds what the job
+			// leaves. By the key alone: a `restore-keys` prefix restores the newest entry whose key starts with it, another release's build, in the
+			// place of the one the run names. One restore, one check and one save, and no step of the combined `actions/cache`, whose post step
+			// saves a job that succeeded alone.
+			const jobs = { ci, floor, windows };
+			for (const { job, naming, firstUse, lastUse } of builds) {
+				const steps = jobs[job].steps;
+				const { restore, complete, save } = buildCacheOf(jobs[job], naming);
+				const runs = steps.map((step) => step.run);
+				const first = runs.indexOf(firstUse);
+				const last = runs.lastIndexOf(lastUse);
+				expect(restore, `${job}: actions/cache/restore`).toBeGreaterThan(-1);
+				expect(first, `${job}: ${firstUse}`).toBeGreaterThan(restore);
+				expect(last, `${job}: ${lastUse}, the last of it`).toBeGreaterThan(first - 1);
+				// The check after the last download too: the file is written once a build is extracted, so one before it finds nothing,
+				// and a cache miss would save nothing, with nothing red anywhere.
+				expect(complete, `${job}: the step that checks the build`).toBeGreaterThan(last);
+				expect(save, `${job}: actions/cache/save`).toBeGreaterThan(complete);
+				expect(steps[restore].uses).toMatch(/^actions\/cache\/restore@v\d+$/);
+				expect(steps[save].uses).toMatch(/^actions\/cache\/save@v\d+$/);
+				expect(steps[restore].with?.path).toBe('.vscode-test');
+				expect(steps[save].with?.path).toBe('.vscode-test');
+				expect(steps[save].with?.key).toBe(steps[restore].with?.key);
+				expect(steps[restore].with).not.toHaveProperty('restore-keys');
+				expect(steps.filter((step) => step.uses?.startsWith('actions/cache'))).toHaveLength(2);
+				expect(steps.filter((step) => step.run?.includes('is-complete'))).toHaveLength(1);
+			}
+		},
+	);
 
 	reads('windows')('gives the Windows job a limit of 30 minutes as well', ({ windows }) => {
 		// What the matrix job does on one Node version — one download of VS Code, the suite's two launches and the probe's two —, under that job's limit.
 		expect(windows['timeout-minutes']).toBe(30);
 	});
 
-	reads('ci')('restores the VS Code build before the tests and saves a fresh snapshot after them', ({ ci: job }) => {
-		const cache = indexIn(job, (step) => step.uses?.startsWith('actions/cache'));
-		const tests = indexIn(job, (step) => step.run?.startsWith('xvfb-run -a npm run test:ext'));
-		expect(cache).toBeGreaterThan(-1);
-		expect(cache).toBeLessThan(tests);
-
-		expect(job.steps[cache].with?.path).toBe('.vscode-test');
-		// A per-run key never exists yet, so no existing entry skips the save: a job that succeeded
-		// caches its newer VS Code build; the prefix restores the previous run's snapshot first.
-		expect(job.steps[cache].with?.key).toContain('-${{ github.run_id }}');
-		expect(job.steps[cache].with?.['restore-keys']).toContain('vscode-test-${{ runner.os }}-');
-	});
+	reads('ci', 'floor', 'windows')(
+		'saves the build whatever the tests said, but not from a cancelled job, not a build restored from the cache, and not one that is not complete',
+		({ ci, floor, windows }) => {
+			// `always()`: a step without a condition does not run after a failed one. `!cancelled()`: `always()` is true in a job being cancelled as
+			// well, and a newer push cancels runs as a matter of course. The entry of a build the job restored exists already. And the build is saved
+			// only where the step before found the file @vscode/test-electron writes into a build once it is whole.
+			const jobs = { ci, floor, windows };
+			for (const { job, naming, build } of builds) {
+				const steps = jobs[job].steps;
+				const { naming: named, restore, complete, save } = buildCacheOf(jobs[job], naming);
+				expect(complete, `${job}: the step that checks the build`).toBeGreaterThan(-1);
+				expect(save, `${job}: actions/cache/save`).toBeGreaterThan(complete);
+				expect(steps[save].if).toBe(
+					`always() && !cancelled() && steps.${steps[restore].id}.outputs.cache-hit != 'true' && steps.${steps[complete].id}.outputs.complete == 'true'`,
+				);
+				// The check runs after a failure too, to give the save its answer. It is bash in every job, for the Windows runner's shell of its
+				// own is PowerShell; and it looks for the build the key names.
+				expect(steps[complete].if).toBe('always() && !cancelled()');
+				expect(steps[complete].shell).toBe('bash');
+				// The expression as the workflow holds it: `${{ steps.<id>.outputs.<name> }}`.
+				expect(steps[complete].env?.BUILD).toBe(`\${{ steps.${steps[named].id}.outputs.${build} }}`);
+				// `vscode-<platform>-<version>`, the folder the library names.
+				expect(steps[complete].run).toContain('.vscode-test/vscode-*-"$BUILD"/is-complete');
+				// And both of its branches answer through the file a step's outputs come from: a branch that answered elsewhere names no
+				// output, and nothing is saved.
+				expect(steps[complete].run?.match(/>> "\$GITHUB_OUTPUT"/g)).toHaveLength(2);
+			}
+		},
+	);
 
 	reads('ci', 'floor', 'windows')('only calls npm scripts that exist in package.json', ({ ci: job, floor, windows }) => {
 		const called = npmScripts(job);

@@ -10640,7 +10640,7 @@ the job's minutes is what this records; until then the gain is an inference from
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** not a human's to read. The integrator reads the jobs' durations with `gh run view` once INFRA-12c has reached CI through a human's push; the item waits for that push alone.
 **Attempts:** 0 — nothing is the loop's to build.
 
-### [ ] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
+### [x] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
 **Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
 answer cannot be read. The floor job needs none of that: its build is `engines.vscode`'s floor, and @vscode/test-electron asks the service
 nothing for a named version whose folder is in its cache [read: its out/download.js, `download` — `isValidVersion` only where
@@ -10655,8 +10655,36 @@ INFRA-12c's to build. The recommendation of INFRA-12b's session: (1) for INFRA-1
 **Blocked:** a decision is a human's — unblocked when one of the three is chosen here.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** option (2): a step for the floor alone that asks the update service nothing (`node out/test/ciVersions.js floor` prints and appends `floor=<version>` and never ends with 1 for the service's sake), with its specs, before INFRA-12c wires the floor job. Ready.
 **Attempts:** 0 — nothing is built; the step's contract is INFRA-12b's as committed.
+**Done:** this commit — option (2), as decided. `stepAsk` (`src/test/vscodeVersion.ts`, pure) reads the step's arguments — all of
+`process.argv` past the script's name: nothing asks for both builds; `floor` (`floorArgument`) for the floor's line alone (`floorLine`,
+which `ciVersionLines` writes its floor line through as well); anything else is refused, naming what was given. The step reads that before
+anything else (`src/test/ciVersions.ts`): asked for `floor`, it prints and appends `floor=<version>` and never reaches the request; a file
+it cannot write to ends it with 1 as before, the line printed; a manifest that names no floor ends it with 1, no line.
+**Decision (a human's to ratify):** an argument the step does not know ends it with 1 before anything is asked — a typo in INFRA-12c's
+wiring must not fall back on the form that asks the service, which is the failure this item removes.
+**Specs:** three of `stepAsk` and two of `floorLine` in `vscodeVersion.test.ts`; at the end of `stableReleases.test.ts`, where every spec
+of the step now gives it a command line (`process.argv`, put back after each), two of the floor's form, one of an unknown word, and one
+that runs the step compiled in a plain Node — the step and its two modules, compiled by the spec with tsconfig.json's own options into a
+folder of its own, over a manifest whose floor is `~1.80.2`; a module loaded before the step ends the process where `https.get` is called
+or a socket opened: `[ci] floor=1.80.2` on stdout, the line appended, status 0; without the argument the step asks, and that run is cut
+at its socket (the guard seen to trip, the socket's alone too); a manifest naming no floor: status 1, the file as it was.
+**Evidence:** ten mutants, each red by its rows and reverted — any one argument read as the floor (three rows and the step's unknown
+word); `floor` anywhere among the arguments (two rows); an unknown word read as both (five rows and the step's); the floor's form asking
+the service (three specs, the spec of plain Node among them; run again after the review's changes, red by the same three); the floor's
+form appending nothing (three specs); a write failure swallowed there (one); a floor written into `floorLine` (five, two of them
+INFRA-12b's own); the argument read after the request (four); `slice(1)` in place of the script's name (eighteen) and `slice(3)` (ten).
+**Not built:** the floor's form with `GITHUB_OUTPUT` unset — the branch is the both form's, which its own spec holds.
+**Not run:** the floor job itself — no workflow calls the step (INFRA-12c).
+**Gate:** `npm run check` 3174 tests in 51 files (the baseline: 3161); `npm run test:ext` on VS Code 1.149.0 — `329 passing`, `4
+pending`, exit 0, and `1 passing` in the run with a folder, the baseline's counts; `npx vsce ls`: the six files.
+Review: loop-reviewer, foreground: APPROVE, no must-fix; three should-fix, all taken (the spec of plain Node gets a timeout of its own,
+60 s — three children at 10 s each do not fit under vitest's 5 —; a control shows the guard trips, and two of its follow-ups were taken
+with it: tsconfig.json's own options for the compile, and a socket's guard beside `https.get`; `process.argv` is saved before anything in
+the hook can fail). Two follow-ups left as they are: the floor's form by hand (above), and INFRA-12c's wiring, its own item.
+Size: 295 raw lines over eight files — the sources 57, the specs 184, this record and the note under INFRA-12c 34, the rest docs; an `S` by
+its build (2026-12-03).
 
-### [ ] INFRA-12c · CI's VS Code cache: a key that names the build, and a save in a step of its own `M`
+### [x] INFRA-12c · CI's VS Code cache: a key that names the build, and a save in a step of its own `M`
 **Why:** The third slice of INFRA-12, after INFRA-12b's step, whose answer its keys name.
 The cache step of `.github/workflows/ci.yml` has a key that ends in
 `${{ github.run_id }}`, so its primary key never hits and every job that reaches its end uploads the whole build again (the second matrix
@@ -10683,6 +10711,100 @@ so a restore keyed on `steps.<id>.outputs.stable` is never reached with an empty
 build to run on, as today's cache does. Whether a job is to go on after a failed step is this slice's to decide with a human
 (INFRA-12b's record, its Decision); the floor job's case is INFRA-124. For a human, before the step runs anywhere: `npm run compile && node
 out/test/ciVersions.js`, with `GITHUB_OUTPUT` naming a file and without it — the compiled step has not run in plain Node.
+**Notes (INFRA-124, 2026-12-03):** the floor job's case is built: its step is `node out/test/ciVersions.js floor` — `floor` alone is
+output, and the update service is asked nothing, so that job's key names `steps.<id>.outputs.floor` and an outage of the service leaves
+the job as it was before the step; the other jobs' step is the one without the argument. A unit spec runs the floor's form compiled, in a
+plain Node; the step without the argument has run there as far as its request, which the same spec reads it makes, and is cut at its socket.
+**Done:** this commit — `.github/workflows/ci.yml`, in each of its three jobs: after the compile that builds `out/` (`npm run check`; `npm run
+compile` in the floor job) the step `node out/test/ciVersions.js` — with `floor` in the floor job —, `id: versions`; then
+`actions/cache/restore` (`id: restore`) of `.vscode-test` under `vscode-test-<system>-<version>` — `${{ runner.os }}` and the step's
+`stable`, or its `floor` — by that key alone; and after the job's last step to need the build — the keybinding probe where it runs —
+a step in bash, `id: complete`, which answers `complete=true` where `.vscode-test/vscode-*-<version>/is-complete` is, and
+`actions/cache/save` under the same key, `if: always() && !cancelled() && steps.restore.outputs.cache-hit != 'true' &&
+steps.complete.outputs.complete == 'true'`. Gone from every job: the lockfile's hash and `github.run_id` in a key, `restore-keys`, and
+the combined `actions/cache`, whose post step saved a job that succeeded alone. CLAUDE.md's CI row, README's CI paragraph and the
+CHANGELOG: a bullet, and the bullets of INFRA-124 and of INFRA-12a/b, which said that no workflow calls the step.
+**Decisions (a human's to ratify):** (1) Saved whatever the tests said — `always()` —, but not from a cancelled job — `!cancelled()`,
+which the Done when asks for and `always()` alone does not give: it is true in a job being cancelled too, and a newer push cancels runs
+as a matter of course. (2) A build the job restored is not saved again — `cache-hit != 'true'`: its entry exists. (3) A key names the
+version and the system alone, neither the lockfile's hash — a build was downloaded again after every install — nor a restore by prefix,
+which hands the tests another release's build in place of the one the run names. (4) The gate and the step run before the restore: a red
+gate costs the cache nothing, and the step needs `out/`. Both matrix jobs restore the same entry; on a release's first run each downloads
+the build and the first to finish saves it, the other's save finding the key taken. (5) INFRA-12b's decision, as wired: an outage of the
+update service turns the matrix jobs and the Windows one red before their tests; before this change they went green on the build the run
+before had restored, which nobody had asked for.
+**Specs (`src/test/unit/ciWorkflow.test.ts`; the three of the old cache are replaced):** each job's step that names the build — after the
+compile, before the restore, with an `id`, without `if` or `continue-on-error` —; the restore without `if`, and its key whole, naming
+`runner.os` and the step's output and nothing else; the restore before the first command to use the build, and the check and the save
+after the last, one of each and no step of the combined action, by the key alone, both of `.vscode-test`, under one key; the save's
+condition whole; the check's condition, its shell, the version it is given, the folder it looks in, and that both of its branches answer
+through `GITHUB_OUTPUT`. The Windows job's commands in order and alone are five now, the check left out by its place. The check's script
+run by bash, and its marker and folder held to the library's module, are INFRA-12e's.
+**Evidence:** 21 mutants of `ci.yml`, each red by its rows and the file restored after every round (`git restore`, no diff left):
+`continue-on-error` on the step that names the build; that step before the gate; the floor's key naming `stable`; `if: false` on a
+restore; `github.run_id` in a key, and the commit's sha in it (the key whole: one entry never hit twice); `restore-keys`; the floor
+restoring by the combined action; the floor's save before its tests; the save's path with a slash; the save's condition without
+`!cancelled()` and without the `cache-hit` clause; the check without its shell, without its condition, given the floor's output, its glob
+without `-*-`, one branch of it answering through `GITHUB_ENV`, and the check before the last download — on a miss nothing would be saved,
+with nothing red —; a second step naming the marker in the Windows job (three specs); and on Windows `xvfb-run` and a second compile.
+**Not run:** nothing of this ran on GitHub — only a human can push and read a run (INFRA-172). What the actions do is read from their
+documentation as remembered, offline: `always()` and `cancelled()` as above; `cache-hit` true on an exact match of the key alone; a save
+under a key that exists, or that another job is reserving, logged, its step green; an entry reachable from its branch and from the
+default one, and removed after a week without a restore. The check's script ran by bash on macOS alone, through the spec INFRA-12e is to
+commit: not by Git for Windows, nor the ubuntu runner's. Not measured: the durations (INFRA-12d); and a run on which a release is
+published between its tests and its probe — read: on a miss both builds are then in `.vscode-test`, and the entry saved under the older key
+holds two, harmless and never restored once the step names the newer. A release published between the step and the tests saves nothing
+under the older key: on a miss the check finds no marker.
+**Gate:** `npm run check` 3174 tests in 51 files (the baseline's count: three of the old cache replaced by three); `npm run test:ext` on
+VS Code 1.149.0 — `329 passing`, `4
+pending`, exit 0, and `1 passing` in the run with a folder, the baseline's counts; `npx vsce ls`: the six files. The floor not run: no
+file its suite loads changed. The same after the review's fixes.
+Review: loop-reviewer, foreground (10.9 min, 138.9k tokens, 40 tool uses): CHANGES_REQUIRED — one must-fix, taken: no spec put the check
+after the last download, and one set before it stayed green, to have every miss save nothing. Five should-fix, all taken: the key pinned
+whole, a commit's sha in it having stayed green; the Windows job's commands read by the check's place and not by its text, a second step
+naming the marker having passed both readings — and one check in a job asked since —; the CHANGELOG naming INFRA-172 for the first run's
+reading; README's "once per release" naming the branch too; and this record's case of two builds in one entry, mis-reasoned. Of its
+follow-ups: taken in words — decision (5); INFRA-12e and INFRA-172 name their order; INFRA-172 names the lines to look for —; one not
+built, a segment of the key to change by hand: the key's prefix in the workflow is that already; one disagreed with, by the glob's rule:
+`vscode-*-<version>` does not match a version that ends in the named one, for `vscode-linux-x64-11.74.0` does not end in `-1.74.0`.
+Size: 468 raw lines over six files — `ci.yml` 152, the spec 200, BACKLOG 92, the three documents 24 —, above the ~400 of a limit and the
+~300 of an `M`, said here: the workflow's are three jobs of four steps more each, and a third of BACKLOG's is the two items this files.
+INFRA-12e was cut out to bring it no lower (2026-12-03).
+
+### [ ] INFRA-12e · INFRA-12c's check of the build: its script run by bash, and its marker and folder held to the library `S`
+**Why:** The fourth slice of INFRA-12, cut from INFRA-12c once it was built: with these specs and its record INFRA-12c came to about 500
+raw lines, and a slice is about 400 at most. The workflow of INFRA-12c holds a bash script in each of its three jobs, which says whether
+the VS Code build is complete by the file @vscode/test-electron writes into it; its specs read the script's text and no more.
+**Done when:** a spec runs the script as `ci.yml` holds it, by bash in a folder of the spec's own with `GITHUB_OUTPUT` naming a file: a
+complete build gives `complete=true`; a build whose download was cut off, a build of another version alone and no folder of builds at
+all give `complete=false`; a build of another platform, named as the library names it on Windows, gives `true`. The three jobs are held
+to one script, which lets the one run stand for the three. Where there is no bash the spec is pending, never passed. And a spec holds
+the marker's name and the folder's to the library's `out/download.js`, which the step does not import.
+**Notes:** built and green with INFRA-12c whole, on `wip/INFRA-12e` (`cfb8b31`): take the spec file from there — the two last specs of
+the describe of `ci.yml`, `checks.size` in the spec of the save's condition, and the test context that `reads` hands its body, for the
+pending —; its other files are INFRA-12c's as committed. [executed, that tree] `npm run check` 3176 tests in 51 files (3174 on
+`autonomy-tooling` without them), and the extension tests as INFRA-12c's record says. Mutants, each red by its rows: the script's answer
+inverted; its folder looked for in place of the marker (three specs); the marker renamed in the library's module, put back by hand and
+read back. Not run: bash of Git for Windows and of the ubuntu runner; macOS's ran the five rows in 18 ms. The record is the next
+session's to write, and the gate to run again. INFRA-12c's review changed its spec file after that branch was made — the key whole, the
+check after the last download, one check in a job, both branches through `GITHUB_OUTPUT`, the Windows list by the check's place —: take
+the two last specs and `checks.size` into the committed file, not the file whole. Before the push INFRA-172 waits for: INFRA-12c reads
+the check's script as text alone, and only its run shows that it answers as the save reads.
+
+### [!] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
+**Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
+`.github/workflows/ci.yml` was read from the actions' documentation, and no run has shown it; a condition that is never met turns no
+test red. It would only have every run download the build again, or a save that fails its job turn the first run of every release red.
+**Done when:** a human pushes, and records here from the Actions tab, for the first run after it and the run after that: each job's
+`node out/test/ciVersions.js` printed its version; its restore missed in the first run and hit in the second — the restore's line says
+the key was not found, then that it was restored (`Cache not found for input keys`, `Cache restored from key`; the wordings as
+remembered) —; the save ran in the first — its line says the key was saved, the slower matrix job's that another job may be creating the
+cache (`Unable to reserve cache with key …`), its step green; `Failed to save:` is a line that says otherwise — and was skipped in the
+second; three entries exist, named `vscode-test-<system>-<version>`; and no job was red for a cache step. A line that says otherwise
+becomes a new item. INFRA-12d's durations are read from the same runs.
+**Blocked:** only a human can push and read a run — unblocked when INFRA-12c has reached CI through a human's push, INFRA-12e with it:
+INFRA-12c reads the check's script as text alone, and only its run shows that it answers as the save reads.
+**Attempts:** 0 — nothing is the loop's to build.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities

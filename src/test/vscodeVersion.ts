@@ -124,11 +124,48 @@ export function newestStable(listed: unknown, range: unknown): string {
 }
 
 /**
+ * The argument by which CI's step is asked for the floor's build alone — `node out/test/ciVersions.js floor` —: the step of the job that
+ * runs on the floor (`.github/workflows/ci.yml`, `npm run test:ext:floor`). Asked so, the step asks the update service nothing, whose
+ * answer it ends the process for where it cannot read it: that job runs on a version `package.json` names, and @vscode/test-electron asks
+ * the service nothing for a version it is named. A human's decision (BACKLOG INFRA-124).
+ */
+export const floorArgument = 'floor';
+
+/**
+ * The line CI's step outputs when it is asked for the floor alone (`stepAsk`): `floor=<version>`, the oldest version `range` admits — as
+ * `ciVersionLines` writes it —, read without the update service's list.
+ *
+ * @throws when `range` names no version (`floorOf`).
+ */
+export function floorLine(range: unknown): string {
+    return `floor=${floorOf(range)}`;
+}
+
+/**
+ * What CI's step (`src/test/ciVersions.ts`) was asked for by its arguments: `argv` is all of `process.argv`, as a process is given it — the
+ * executable and the script's name first, then what was typed after it. Nothing typed: both builds, the update service asked for the
+ * stable release. `floor` (`floorArgument`): the floor's line alone, nothing asked.
+ *
+ * @throws when anything else is typed: a word the step does not know is read as neither — the lines name the build of a job's cache —, and
+ * the step ends before it asks for anything.
+ */
+export function stepAsk(argv: readonly string[]): 'both' | 'floor' {
+    const typed = argv.slice(2);
+    if (typed.length === 0) {
+        return 'both';
+    }
+    if (typed.length === 1 && typed[0] === floorArgument) {
+        return 'floor';
+    }
+    throw new Error(`node out/test/ciVersions.js was given ${JSON.stringify(typed)}: nothing, for both builds, or floor, for the floor's alone`);
+}
+
+/**
  * What CI's step outputs before it restores the VS Code build (`src/test/ciVersions.ts`; BACKLOG INFRA-12a): `stable=<version>`
  * and `floor=<version>`, in that order — the two builds a run downloads —, both found before the step prints or writes either.
  *
  * @throws as `newestStable` and `floorOf`.
  */
 export function ciVersionLines(listed: unknown, range: unknown): string[] {
-    return [`stable=${newestStable(listed, range)}`, `floor=${floorOf(range)}`];
+    return [`stable=${newestStable(listed, range)}`, floorLine(range)];
 }

@@ -1,17 +1,20 @@
+import { spawnSync } from 'child_process';
 import { EventEmitter } from 'events';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { IncomingMessage } from 'http';
 import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { Readable } from 'stream';
+import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getJson, requestTimeoutMs, stableReleasesUrl } from '../stableReleases';
-import { floorOf } from '../vscodeVersion';
+import { floorArgument, floorOf } from '../vscodeVersion';
 
 /**
  * The request by which CI finds out which VS Code it will download, before the download resolves it (src/test/stableReleases.ts), and the
  * step that makes it (src/test/ciVersions.ts; BACKLOG INFRA-12a, INFRA-12b). The update service is not asked: `https.get` stands in for it,
  * and each spec hands `getJson` an answer or a failure of its own. What an answer is read as is `newestStable`'s (vscodeVersion.test.ts).
+ * Asked for the floor alone, the step asks the service nothing (INFRA-124); what it is asked for is `stepAsk`'s (that file).
  */
 
 const https = vi.hoisted(() => ({ get: vi.fn() }));
@@ -148,15 +151,22 @@ describe('getJson: the answer of the update service, read as JSON', () => {
 });
 
 describe('src/test/ciVersions.ts: the step CI runs before it restores the VS Code build', () => {
-  // It asks the update service as soon as it is loaded, so each spec loads it afresh — with the answer and the output file of its own,
-  // and with what it would end the process with caught —, and reads what it printed, wrote and ended with.
+  // It asks the update service as soon as it is loaded, so each spec loads it afresh — with its arguments, the answer and the output
+  // file of its own, and with what it would end the process with caught —, and reads what it printed, wrote and ended with.
   let output: string;
   let previous: string | undefined;
+  // The worker's own command line, put back after each spec: a spec's is the step's, as plain Node gives a script.
+  let ownArgv: string[];
   let exits: unknown[][];
   let printed: unknown[][];
   let reported: unknown[][];
+  // The compiled step, as CI runs it: `node out/test/ciVersions.js`.
+  const script = join(root, 'out', 'test', 'ciVersions.js');
 
   beforeEach(() => {
+    // First, so that the worker's command line is put back whatever fails below.
+    ownArgv = process.argv;
+    process.argv = [ownArgv[0], script];
     output = join(mkdtempSync(join(tmpdir(), 'ci-versions-')), 'github-output');
     // The file a step on GitHub Actions writes its outputs to, as the step reads the variable; here it is this spec's file.
     previous = process.env.GITHUB_OUTPUT;
@@ -168,6 +178,7 @@ describe('src/test/ciVersions.ts: the step CI runs before it restores the VS Cod
 
   afterEach(() => {
     vi.restoreAllMocks();
+    process.argv = ownArgv;
     if (previous === undefined) {
       delete process.env.GITHUB_OUTPUT;
     } else {
@@ -176,10 +187,25 @@ describe('src/test/ciVersions.ts: the step CI runs before it restores the VS Cod
     rmSync(dirname(output), { recursive: true, force: true });
   });
 
-  /** Loads the step, which asks the service as it loads; the request it made is then the last of `requests`. */
-  const load = async (): Promise<void> => {
+  /**
+   * Loads the step with what was typed after its name — `node out/test/ciVersions.js <given>` —; it asks the service as it loads, and the
+   * request it made is then the last of `requests`.
+   */
+  const load = async (...given: string[]): Promise<void> => {
+    process.argv = [ownArgv[0], script, ...given];
     vi.resetModules();
     await import('../ciVersions');
+  };
+
+  /**
+   * The service as a step that must not ask finds it: asked, it fails at once — no answer is on its way, and no clock is left to end a later
+   * spec. Returns nothing on purpose: what a `beforeEach` hook returns, the runner calls again as the spec's cleanup (vitest's
+   * `getBeforeHookCleanupCallback`), and the mock `mockImplementation` hands back would be asked then.
+   */
+  const askedOfNothing = (): void => {
+    https.get.mockImplementation(() => {
+      throw new Error('the update service was asked');
+    });
   };
 
   /** A macrotask: past the microtasks of the answer, the reading, the printing and the writing. */
@@ -273,4 +299,93 @@ describe('src/test/ciVersions.ts: the step CI runs before it restores the VS Cod
     expect(reported[0][0]).toBe(`[ci] the VS Code versions were found, but not written to ${JSON.stringify(dirname(output))}:`);
     expect(String(reported[0][1])).toMatch(/EISDIR|EPERM|EACCES/);
   });
+
+  // INFRA-124, a human's decision. The job that runs on the floor (`npm run test:ext:floor`) runs on a version package.json names, and
+  // @vscode/test-electron asks the update service nothing for a version it is named: asked for the floor alone, the step asks nothing,
+  // so that an outage of the service — which fails the other jobs — does not fail that job, as it did not before the step existed.
+  describe('asked for the floor alone: `node out/test/ciVersions.js floor`, the step of the job that runs on the floor', () => {
+    beforeEach(askedOfNothing);
+
+    it('prints and appends the floor alone — no stable line —, asks the update service nothing, and does not end the process', async () => {
+      await load(floorArgument);
+      await settled();
+      expect(https.get).not.toHaveBeenCalled();
+      expect(printed).toEqual([[`[ci] floor=${floor}`]]);
+      expect(readFileSync(output, 'utf8')).toBe(`floor=${floor}\n`);
+      expect(exits).toEqual([]);
+    });
+
+    it('ends the process with 1, reporting a file it cannot write to, with the floor printed', async () => {
+      // A directory where the file should be: nothing is appended to one.
+      process.env.GITHUB_OUTPUT = dirname(output);
+      await load(floorArgument);
+      await settled();
+      expect(printed).toEqual([[`[ci] floor=${floor}`]]);
+      expect(exits).toEqual([[1]]);
+      expect(reported).toHaveLength(1);
+      expect(reported[0][0]).toBe(`[ci] the VS Code versions were found, but not written to ${JSON.stringify(dirname(output))}:`);
+      expect(https.get).not.toHaveBeenCalled();
+    });
+  });
+
+  it('ends the process with 1, naming an argument it does not know, before it asks for anything, and writes no line', async () => {
+    askedOfNothing();
+    await load('flooor');
+    await settled();
+    expect(https.get).not.toHaveBeenCalled();
+    expect(exits).toEqual([[1]]);
+    expect(reported).toHaveLength(1);
+    expect(reported[0][0]).toBe('[ci] the VS Code versions of this run were not found:');
+    expect(String(reported[0][1])).toContain('node out/test/ciVersions.js was given ["flooor"]:');
+    expect(printed).toEqual([]);
+    expect(existsSync(output)).toBe(false);
+  });
+
+  it('run by plain Node, as the floor job runs it — `node out/test/ciVersions.js floor` —, prints and appends the floor, ends with 0, and opens no connection', () => {
+    // A repository of this spec's own: the step and the two modules it reads, compiled with tsconfig.json's own options — as `npm run
+    // compile` emits them —, over a manifest whose floor is not the repository's: a floor written into the step would show.
+    const repo = mkdtempSync(join(tmpdir(), 'ci-floor-'));
+    try {
+      const { options } = ts.parseJsonConfigFileContent(ts.readConfigFile(resolve(root, 'tsconfig.json'), ts.sys.readFile).config, ts.sys, root);
+      // No map is written beside the files, so the comment that names one is left out with the option.
+      const compilerOptions = { ...options, sourceMap: false };
+      writeFileSync(join(repo, 'package.json'), '{"engines":{"vscode":"~1.80.2"}}');
+      for (const source of ['test/ciVersions.ts', 'test/stableReleases.ts', 'test/vscodeVersion.ts']) {
+        const { outputText } = ts.transpileModule(readFileSync(resolve(root, 'src', source), 'utf8'), { compilerOptions });
+        mkdirSync(dirname(resolve(repo, 'out', source)), { recursive: true });
+        writeFileSync(resolve(repo, 'out', source.replace(/\.ts$/, '.js')), outputText);
+      }
+      // Loaded into the same Node before the step: a socket it would open — the update service's, by whichever module — ends the
+      // process at once, before a byte leaves it, so a step that asked would not pass.
+      writeFileSync(join(repo, 'no-network.cjs'), [
+        "const end = () => { require('node:fs').writeSync(2, 'the step opened a connection\\n'); process.exit(2); };",
+        "require('node:https').get = end;",
+        "require('node:net').Socket.prototype.connect = end;",
+      ].join('\n'));
+      const outputFile = join(repo, 'github-output');
+      const step = (...given: string[]) =>
+        spawnSync(process.execPath, ['--require', join(repo, 'no-network.cjs'), join(repo, 'out', 'test', 'ciVersions.js'), ...given], {
+          encoding: 'utf8',
+          env: { ...process.env, GITHUB_OUTPUT: outputFile },
+          timeout: 10_000,
+        });
+
+      const asked = step(floorArgument);
+      expect([asked.error, asked.status, asked.stdout, asked.stderr]).toEqual([undefined, 0, '[ci] floor=1.80.2\n', '']);
+      expect(readFileSync(outputFile, 'utf8')).toBe('floor=1.80.2\n');
+
+      // The guard is seen to trip: without the argument the step asks the update service, and that run is cut at its socket.
+      const both = step();
+      expect([both.status, both.stderr]).toEqual([2, 'the step opened a connection\n']);
+
+      // A manifest that names no floor: the step ends with 1, names the range, and leaves the file as it was.
+      writeFileSync(join(repo, 'package.json'), '{"engines":{"vscode":">=1.74.0"}}');
+      const refused = step(floorArgument);
+      expect([refused.status, refused.stdout]).toEqual([1, '']);
+      expect(refused.stderr).toContain('engines.vscode of package.json is ">=1.74.0"; only ^x.y.z and ~x.y.z name a floor');
+      expect(readFileSync(outputFile, 'utf8')).toBe('floor=1.80.2\n');
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
