@@ -8594,6 +8594,7 @@ updates alone; that an `ignore` rule by name suppresses security updates too; th
 suppresses security updates and `allow` covers version updates —, with `src/test/unit/dependabot.test.ts`; GitHub's check of the config
 after the next push is read; the pull request that bumps `@types/node` 22 → 26 is closed (the config ignores that major since INFRA-11).
 **Blocked:** needs a human — the reference is online and a pull request is GitHub's.
+**Read 2026-12-02:** Dependabot reads `.github/dependabot.yml` from the default branch, `main`, which still holds the old file: its last runs (2026-12-01, `npm_and_yarn` and `github_actions`) succeeded on it. The new file's check comes with the first push of `autonomy` into `main` — the release of 1.0.6 does not carry it (`release-1.0.6` predates INFRA-11).
 
 ### [ ] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
 **Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
@@ -8996,6 +8997,7 @@ control naming "built-in" — a plain file would never prove it. Both "all check
 wait longer than one press has been seen. Eleven mutants, each red. Not measured on Linux and Windows: the next CI push should print
 "without the extension: ctrl+k in probe.md started the chord of a binding of built-in extension …" in the matrix jobs and in the Windows job.
 **Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the proof is a built-in extension's chord started by cmd+k / ctrl+k in `probe.md`, not a command run to the end: ending `cmd+k v` would open a markdown preview. Merged on `autonomy`; both probes green on macOS after the merge.
+**CI, read 2026-12-02 (run 46825992373, `autonomy` @ 2bd58b9, all five jobs green):** on Linux (Node 22) and Windows the probe printed "ctrl+k in probe.md started the chord of a binding of built-in extension vscode.markdown-language-features at press 1" and "all checks passed"; the chord-mode control names its source "built-in extension vscode.git".
 
 ### [x] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
 **Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
