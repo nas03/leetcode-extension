@@ -6925,7 +6925,7 @@ Size: 238 raw lines — BACKLOG.md 91 (88 added, 3 removed), CHANGELOG.md 24, CL
 9, `src/test/unit/keybindingProbe.test.ts` 36, `src/test/unit/vscodeDownload.test.ts` 60, `src/test/vscodeDownload.ts` 9 — an `M` by rule
 8's count, filed as an `S`.
 
-### [ ] INFRA-38b · The probe's row of CLAUDE.md still says the archive it staged is removed: its line was another's on `autonomy` when INFRA-38a was built `S`
+### [x] INFRA-38b · The probe's row of CLAUDE.md still says the archive it staged is removed: its line was another's on `autonomy` when INFRA-38a was built `S`
 **Why:** The rest of INFRA-38 is 38a. Its Done when names the probe's row of CLAUDE.md too, and that row (`node scripts/test/keybinding.test.js`,
 in Commands) still ends its clause of the deadline with "the archive it staged is removed". On 2026-12-02 the line was `12e704b`'s on `autonomy`
 (INFRA-23, 26, 28, 29 and 30, merged while 38a was built), and a lane that changes a line `autonomy` changed conflicts at the integration, where
@@ -6934,6 +6934,49 @@ in Commands) still ends its clause of the deadline with "the archive it staged i
 changes. When to take it: on 2026-12-02 `git log --oneline HEAD..autonomy` lists `12e704b` for this lane — take the item once it no longer does.
 Until then do not claim it — the checkbox stays `[ ]`, for a `[~]` left behind is taken first by every iteration after —: pass to the item
 after this one and say so in the commit body, since a change made now is the same conflict.
+**Done (this commit, 2026-12-02):** taken on the lane's sync, as its test asks: on `d549102` (the lane's merge of `autonomy` at `712a901`)
+`git log --oneline HEAD..autonomy` prints nothing, and `12e704b` is in `autonomy-tooling`'s history (`git branch --contains 12e704b`: every
+branch). The probe's row of CLAUDE.md (`node scripts/test/keybinding.test.js`, in Commands) says of the deadline's clause what the row of
+`npm run test:ext` has said since 38a — where an archive is staged and removed, and where none is staged —: "where `@vscode/test-electron`
+stages an archive — a zip, on macOS — it is removed, and where it stages none, on Linux and on Windows, the message says so: INFRA-38".
+Nothing else in the row changed [executed: `git diff --word-diff=porcelain HEAD -- CLAUDE.md`, one line, the row's, and the clause's words
+alone]. Line 27 was nobody's pending change, at the edit and at the commit: every lane was at `712a901` when it was edited, and the two that
+committed in the session — infra (`4d037dc`), features (`d6dae42`) — change no line of CLAUDE.md, nor does `autonomy`, which moved on to
+`0cbbef3` (six commits; `scripts/lanes.conf`: INFRA-130 added to the infra lane's line, P2-194 and P2-298 to the parked lists). In BACKLOG.md
+the hunks of the three lie away from this change's — in each branch's own line numbers: infra at 5768 to 5776, 6133 and 6146 to 6171; features
+at 8108 to 8118, 8731 and 8736 to 8741; `autonomy` at 3813, 4647, 4660, 7956 to 7975, 7983 and 8317. The lane is behind `autonomy`; the sync
+is the integrator's.
+**Decisions (the loop's; for a human to ratify):** (1) The clause names the platforms and not how each stages none — into `tar`, into
+memory —, which the row of `npm run test:ext` says, five rows above: both download through the same library, and 38a's message and its specs
+say it. (2) It names the library, and takes the message's own words, "a zip, on macOS", not that row's "a zip off Windows, on macOS", which
+the review read as "a zip from Windows": that phrase stands in ten lines more (CLAUDE.md's row of `npm run test:ext`, the two modules and
+their two specs; counted with `git grep -c -F`) and is not this change's — a human's ear may want it changed; say so under this record.
+**That the row is true:** read against the two specs that pin the probe's message (`src/test/unit/keybindingProbe.test.ts`): "Where the library
+stages the archive in the temporary folder — a zip, on macOS — it is removed;" and "where it streams a .tar.gz into tar, on Linux, or reads a
+zip into memory, on Windows, it staged none." The library's ways are 38a's reading of its `out/download.js`, held by
+`src/test/unit/vscodeDownload.test.ts`; not read again here. Nothing holds this row, or that of `npm run test:ext`, to the message — one
+rewritten leaves both stale —, as INFRA-15 says of the Layout: filed as INFRA-120, under this record.
+**Held by no spec, as INFRA-62's was:** nothing under `src/test` reads CLAUDE.md's rows; the evidence is the diff. No CHANGELOG entry:
+CLAUDE.md is not shipped (`npx vsce ls`: the six files) and nothing a user sees changed. The gate on the final tree: `npm run check` 2261
+tests in 44 files (the baseline: 2261); `npm run test:ext` on VS Code 1.148.0 — `292 passing, 2 pending`, exit 0, and `1 passing` in the run
+with a folder; before the record's last edits `291 passing, 3 pending`; before the review's fix and on the clean tree `294 passing` each,
+exit 0 (the pending are a window without the desktop's focus: P2-79's record). Not run: the probe (no line of its script changed), the floor
+(no file of the suite, no source), Linux, Windows.
+**How the item was chosen:** `LOOP_ITEMS` could not be read — `printenv` is refused in `dontAsk` mode —, so the lane was taken from the
+worktree (`tooling`) and the item from its line in `scripts/lanes.conf`: the release-focus line holds P2-79 alone, `[x]`, and the parked
+full list begins with INFRA-38, of which 38b is the slice not done; it is the first `[ ]` among the lane's items in file order too.
+**Needs human (guardrail, rule 7):** `scripts/lanes.conf` parks the full lists until the release is cut — on `autonomy` at `0cbbef3` it still
+does —; 1.0.5's version and changelog are committed (`27cf6ed`) and the tooling lane's release-focus list is done, so `scripts/lanes.sh run`
+no longer starts the lane (`remaining` is 0). Restore the lists, or name what the lanes take next. Next for the lane by file order and by its
+list alike: INFRA-10.
+**Review (loop-reviewer): CHANGES_REQUIRED on the tree before the bookkeeping, its must-fix the heading left at `[~]` — `[x]` is this
+commit's; one should-fix, taken:** "the library" had no antecedent in the row, which never names `@vscode/test-electron`; the clause names it
+now (Decision (2)). Its follow-ups: one filed as INFRA-120, under this record — the version the first paragraph names is the infra lane's
+INFRA-119, taken while this record was written —; "a zip off Windows" not filed (Decision (2)). The reviewer ran
+`npm run check` and `npx vsce ls` itself, read the library's `out/download.js` and every document and spec the clause is held to agree with,
+and searched for a place that still says the probe stages an archive unconditionally: none — the Layout entry of `scripts/test/` defers to
+Commands. Not run by it: `npm run test:ext`.
+Size: 59 raw lines — BACKLOG.md 57 (56 added, 1 removed), CLAUDE.md 2 (1 added, 1 removed).
 
 ### [!] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored — needs human `S`
 **Why:** The review of INFRA-38a. `src/test/unit/vscodeDownload.test.ts` reads the library's transpiled `out/download.js`, to hold the two
@@ -7039,6 +7082,18 @@ specs need no list: vitest is given `src/test/unit/**/*.test.ts` (CLAUDE.md, Tes
 own name, and every file `index.ts` names is in the folder — each seen red on a name taken out of the other list, in a reading of
 the two that cannot pass on a folder or a file it could not read. Whether each listed file is held to a count of its own too — at
 least one spec ran from it — is a human's call: write the decision here.
+
+### [ ] INFRA-120 · Nothing holds the two download rows of CLAUDE.md's Commands to the messages they restate — the rows of `npm run test:ext` and of the keybinding probe `S`
+**Why:** The review of INFRA-38b. The two rows say, since INFRA-38a and INFRA-38b, what the deadline messages of `src/test/vscodeDownload.ts`
+and of `scripts/test/keybinding.test.js` say of a staged archive — where one is staged and removed, where none is —, and nothing under `src/test`
+reads either row: INFRA-15's gap for the Layout, here for two sentences. A message reworded leaves the rows stale with nothing red. The same
+gap for the version the first paragraph names is INFRA-119, filed from the infra lane while INFRA-38b was being written (`4d037dc`).
+**Done when:** a unit spec reads CLAUDE.md and fails when either row no longer says what its message says of a staged archive and of none —
+each seen red on its message alone changed in the module, and on its row alone changed in the document; `npm run check` exits 0. Whether it
+is one spec with INFRA-15's and INFRA-119's, or its own, is for that change to decide.
+**Notes:** Filed beside INFRA-118 by the tooling lane, which has no inbox: the integrator lists it, or folds it into INFRA-15 (the review's
+suggestion). Filed as 119 first; the infra lane took that id for the version's half while this record was written (`4d037dc`), so this is 120.
+`readme.test.ts` is the pattern: README's floor and scripts are held to the manifest and the code.
 
 ### [x] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off `S`
 **Decision (human, 2026-11-30):** let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence.
