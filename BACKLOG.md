@@ -7953,6 +7953,22 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
+### [ ] INFRA-130 · On Linux a key pressed in a terminal is logged by no line the probe reads, and the run ends in an error, not a report `S`
+**Why:** CI run 46779746558 (`autonomy` @ ac993a3, 2026-12-02, `ubuntu-latest`, VS Code 1.148.0, the human's push), both matrix jobs: `npm run check` and the
+extension tests passed, and the keybinding probe passed every check without the extension up to the Output panel — its first run on Linux past
+the controls (INFRA-51, INFRA-9b) —, then ended with `Error: VS Code 1.148.0 logged no line that names the key "ctrl+alt+j", although a key was
+logged when the instance started` (`scripts/test/keybinding.test.js`, the message at `resolve`'s refusal). The next state is the terminal
+(`TERMINAL`, its first `reach` in the pass without the extension): on Linux, under xvfb, the key pressed there reaches no line of VS Code's
+keybinding log, where on macOS and on Windows (run 46778249713, 104 PASS) it is logged as bound to nothing. The terminal's check is a report, not a
+hold ("its outcome is reported, not held to nothing"), but a key VS Code logs nothing for is `resolve`'s error, which ends the run: CI is red on
+Linux, and nothing after the terminal — the whole pass with the extension — has run there. Not looked at: the log lines the error prints after
+its message (`since`), which `gh run view --log-failed` holds whole.
+**Done when:** in a terminal, a first key VS Code logs no line for is reported — named as not dispatched by VS Code's keybinding service, the
+terminal's own — and the run goes on, with a unit spec on a fake log of no line; everywhere else such a key stays `resolve`'s error. The next
+CI run on Linux gets past the terminal; its lines for the terminal and for the pass with the extension are read and written here.
+**Notes:** release item: CI is red on `autonomy` and on `main` until this is done. The infra lane's. The error's `since` lines are to be read first
+(`gh run view 46779746558 --log-failed`).
+
 ### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured — needs human `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
 (`['alt', 'cmd', 'j']`, the DevTools meta bit), read from VS Code's defaults (`KeyMod.WinCtrl | KeyMod.Alt | KeyJ`). Only macOS ran it. CI's
