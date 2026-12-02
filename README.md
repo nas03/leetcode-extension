@@ -114,7 +114,7 @@ add the line for your platform (only the Mac line was measured):
 6. **Done!** The problem is inserted at the top of the file that was active when you ran the command — or, with
    `leetcode.insertPosition` set to `cursor`, where the cursor is (see [Settings](#settings)). If you switched to another
    file while LeetCode answered, the file you ran the command in takes the problem all the same. Shown in another group
-   meanwhile, it takes it there, and the focus stays where it is. Shown as the modified side of a diff editor meanwhile —
+   meanwhile, it takes it there, and the focus stays where it is. Shown as either side of a diff editor meanwhile —
    in another group or over the file's own —, it takes it there too: the problem goes into that file, and the diff's other
    side is left alone. Shown nowhere, it is shown again in front of its own group,
    over the file you switched to when that is the one in front there — and it takes the focus when that file had it, so what
@@ -127,10 +127,10 @@ add the line for your platform (only the Mac line was measured):
 **Run it again for the same problem** and the description is replaced, not put in twice: the code under it stays as it is,
 and the starter code is not written again. The description is known by the header it starts with (`leetcode.showHeader`), which
 names the problem by its number. In a language whose description is line comments (`//`, `--`, `#`), the description ends at its
-last line where the file holds it as the extension writes it now: a comment of yours right under it — the blank line between
-them deleted or kept — is left alone. A description that differs from the one fetched — written with other settings, edited
-since, or changed on LeetCode — is read to its last line that is a comment, so a comment of yours right under it goes with it;
-where it is the fetched one with more lines at its end, those lines stay. With the header off, or for another problem, nothing is replaced:
+last line where the file holds it as the extension writes it — now, or with `leetcode.keepExamples` the other way, spaces at the
+ends of its lines trimmed on save or not: a comment of yours right under it — the blank line between them deleted or kept — is
+left alone. A description that differs otherwise from the one fetched — edited since, or changed on LeetCode — is read to its last
+line that is a comment, so a comment of yours right under it goes with it. With the header off, or for another problem, nothing is replaced:
 the problem goes in as described above, beside what the file has. With `leetcode.insertPosition` set to `cursor`, the description is replaced
 when the cursor is in it or above it; below it, the problem goes in where the cursor is, as a second copy.
 
@@ -163,9 +163,11 @@ search. Every row of a search that starts with `e:`, `m:` or `h:` is an exceptio
 line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
 
 The list searches again once you stop typing. Until the new rows are in, the old ones stay and the list shows that it is busy. So
-after `m: two` was found, typing on to `m: two zzz` — or typing the prefix away — still shows the problems found for `m: two`, and
-Enter fetches the one that has the focus. Only when you delete all you typed does the list change at once: it shows your favourites
-again.
+after `m: two` was found, typing on to `m: two zzz` still shows the problems found for `m: two`, and Enter fetches the one that
+has the focus. Type the prefix away — `two` — and those rows stay too, but no longer whatever you type: VS Code's filter narrows
+them at once to the ones whose line matches, as for any search without the prefix — when none does, the list is empty until the
+new rows are in, and Enter there closes it. Only when you delete all you typed does the list change at once: it shows your
+favourites again.
 
 ### Favourites
 
@@ -201,10 +203,11 @@ written in (`1-two-sum.py`; `1-two-sum.java` when the language is Java) and hold
 picked problem; VS Code then opens it. The language is the one `leetcode.language` names (see [Settings](#settings)); at the
 default, `auto`, it is Python3, because the command reads no file: it needs none to be open, and nothing is inserted into an
 editor. A file that exists already is opened and left as it is, so a solution in it is never overwritten; an empty one is filled
-with the problem, and a folder in the file's place is reported, not opened. Languages that share an extension get a file
+with the problem — unless it is open with unsaved edits, when it is opened as it is —, and a folder in the file's place is reported, not opened. Languages that share an extension get a file
 each: one made in Pandas or in a SQL dialect other than MySQL says which language it is written in before the extension
 (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and a Python3 or MySQL file keeps the extension alone
-(`1-two-sum.py`, `175-combine-two-tables.sql`). The file goes into the folder of `leetcode.workspaceFolder` (see
+(`1-two-sum.py`, `175-combine-two-tables.sql`). The name is by the language the command asks for, so a problem LeetCode offers in
+Pandas alone, fetched at `auto`, lies in a file named as Python3's. The file goes into the folder of `leetcode.workspaceFolder` (see
 [Settings](#settings)). With no folder (none open in VS Code and the setting not an absolute path) the command says so and
 does nothing; so does a setting that names no language, before the list opens. Its shortcut is `Option+Cmd+J Cmd+N` /
 `Ctrl+Alt+J Ctrl+N`.
@@ -215,7 +218,11 @@ Every search runs over LeetCode's problem list, which the extension keeps for 24
 since the list was downloaded is not found until the list is a day old; run `LeetCode: Refresh Problem List` from the
 Command Palette to download the list again then and there (about 42 requests) and to be told how many problems it
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
-extension had is left as it was. No file needs to be open. Its shortcut is `Option+Cmd+J Cmd+R` / `Ctrl+Alt+J Ctrl+R`.
+extension had is left as it was. Every window is meant to take the refreshed list: when another VS Code window searches
+next, it takes the list this command stored, which is newer than the one it kept in memory. Whether one window sees what
+another stored has not been measured, the extension's tests opening one window, so that is a check to run by hand; until it
+is made, run the command in that window as well. No file needs to be open. Its shortcut is `Option+Cmd+J Cmd+R` /
+`Ctrl+Alt+J Ctrl+R`.
 **Cancel** on its progress notification stops the download: no message, and the list the extension had stays. The download of
 the list — by this command, or by a search once a day — is given 2 minutes in all, its pages and their retries together; past
 them it ends with `The problem list could not be downloaded in time` and keeps nothing. The 2 minutes count from the start of the download:
@@ -274,8 +281,9 @@ of the traceback, and the next example runs. A file with unsaved changes is save
 - **In place.** A method that returns nothing and changes an argument in place (`void`, as `Rotate Array` and `Merge
   Sorted Array` do) is run too: the method is called, and the argument LeetCode names for the problem is compared with the
   `Output:` of the example after the call — what the method returned is not looked at. A linked list or a tree changed in
-  place is turned back into LeetCode's list, as one that is returned is; that case has not been checked against LeetCode's
-  own answer for such a problem yet, so report a `FAIL` that LeetCode does not give.
+  place is turned back into LeetCode's list, as one that is returned is — read back from the nodes it was built from, not from
+  what the method returned. That is as LeetCode's answer is captured for `Reorder List` and `Flatten Binary Tree to Linked
+  List`.
 - **Not run:** the examples of a problem whose types the extension cannot build, and of a problem whose description does not
   state one output per example — of a design problem, one output per call: a message says which. Among the types is a
   method that returns nothing where LeetCode names no argument it changes: its message names the type LeetCode gives the
@@ -358,7 +366,12 @@ Pandas. The description then goes into the file as comments of that language, ab
 `auto` the language is the file's: a `.java` file gets Java and a `.go` file Go; a file in a language the extension does not
 write in, plain text for one, gets Python3. `LeetCode: New Problem File` makes a file of its own and reads none, so at `auto` its
 file is Python3's. Pandas and three of the four SQL dialects have no file language of their own in
-VS Code (`sql` is MySQL's), so only the setting asks for them. A value the setting does not offer is reported when the
+VS Code (`sql` is MySQL's), so only the setting asks for them. When LeetCode has no code for a problem in Python3 or MySQL and in
+exactly one language that shares their file, the problem comes in that one: a problem LeetCode offers in Pandas alone goes into a `.py`
+file in Pandas, and one it offers in a single SQL dialect into a `.sql` file in that dialect. Any other language is never swapped for
+another: asked for Pandas, a problem LeetCode offers in Python3 alone is reported (see "Troubleshooting").
+`LeetCode: New Problem File` names its file by the language it asks for, before LeetCode answers, so a problem that comes in Pandas
+lies in a file named as Python3's. A value the setting does not offer is reported when the
 command runs, and nothing is fetched (see "Troubleshooting"): before the list opens, for the two commands that show one.
 `LeetCode: New Problem File` reads the setting again when you pick, so a value set while its list is open is what the pick meets.
 
@@ -604,7 +617,7 @@ npm ci
 # Compile TypeScript into out/, then bundle the extension (axios included) into out/extension.js with esbuild
 npm run compile
 
-# Watch mode (auto-compile on save; tsc writes an unbundled out/extension.js, which runs from node_modules)
+# Watch mode (auto-compile on save, and bundle out/extension.js again after every compilation)
 npm run watch
 
 # Package as VSIX: the bundle, the manifest, README, CHANGELOG, LICENSE and the icon, no node_modules
@@ -636,10 +649,11 @@ message the Troubleshooting table names occurs in the code, and every error of L
 the project structure above against the files under `src/`, the demo against the text the extension builds, its search
 examples against what the search finds, the diagram of "How It Works" against sentences of its text that the spec repeats — of a
 search, of the problem picked and of the starter code —, and the numbers it states for the search — the pause after a keystroke, how many
-problems are listed, how long a problem and the list are kept, how long the download of the list is given — against what the code
-does, each way: a number changed in this README alone, or in the code alone, fails it; and so does a number stated anywhere in this
-README with one of their units (`ms`, `s`, `problems`, `hours`, `minutes`) that nothing reads — the spec's message says which line,
-and what to do.
+problems are listed, how long a problem and the list are kept, how long the download of the list is given — and the seconds it states for a
+request's deadline, for what LeetCode's rate limiting adds to a request, for "Run Examples" and for that download — against what the code
+does, each way: a number changed in this README alone, or in the code alone, fails it; and so does a number stated anywhere in this README
+with one of their units (`ms`, `s`, `problems`, `hours`, `minutes`; `seconds` too, and each in any form: singular, abbreviated, hyphenated,
+behind an entity) that nothing reads — the spec's message says which line, and what to do.
 
 Every push and pull request also runs
 [`.github/workflows/ci.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/workflows/ci.yml):
@@ -671,7 +685,7 @@ failed search left the list empty, as if nothing matched:
 |-------------------------|-------|------------|
 | `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title. From `LeetCode: Show Hints`, see its own row below |
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
-| `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file (database and Pandas problems have no Python3 code). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
+| `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file. A problem LeetCode offers in Pandas alone goes into a `.py` file in Pandas, and one it offers in a single other SQL dialect into a `.sql` file in that dialect, so neither is reported (see `leetcode.language`). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
 | `is not a language this extension supports` | A language the extension does not know was asked for. No command asks for one: it is refused before LeetCode is asked | Nothing was fetched. Report the message |
 | `"leetcode.language" is set to` | The setting names no language the extension supports: a typo, another case than LeetCode's (`Python3`), or a language the extension leaves out (`php`, `python`, which is LeetCode's Python 2). `LeetCode: Fetch Problem` reports it before its list opens, so nothing is searched or fetched, and so does `LeetCode: New Problem File`; `LeetCode: Fetch Daily Problem` reports it before LeetCode is asked for today's challenge | Set it to `auto` or to a value the setting offers, spelled as it lists it |
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |
@@ -685,7 +699,7 @@ failed search left the list empty, as if nothing matched:
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
-| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment and once more as the problem was put in again — something typed into the file as the problem goes in is no obstacle by itself: the problem is put in once more, by the file as it is by then. A file that is still open takes the problem all the same, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
+| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment and once more as the problem was put in again — something typed into the file as the problem goes in is no obstacle by itself: the problem is put in once more, by the file as it is by then — save where it would have replaced its description and would no longer by the file as it is then (a line typed above the description, say): nothing is written then, rather than a second description and starter. A file that is still open takes the problem all the same, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
 | `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the docstring of a problem with its `URL:` line — `leetcode.showHeader` is off, or the docstring stands under imports —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such a docstring |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
@@ -716,7 +730,7 @@ failed search left the list empty, as if nothing matched:
 | `This problem has no slug, so there is no name for its file` | LeetCode's problem list gave the problem without a slug | Pick another problem, and report the problem's number |
 | `Error: ` and then one of LeetCode's messages above | The problem could not be fetched, or — from `LeetCode: Refresh Problem List` — the problem list could not be fetched again: the list the extension had is left as it was. Nothing was written | See that message's row above |
 | `Error: ` and then another message | The file could not be written or opened. The message is VS Code's or the operating system's; `EEXIST: file already exists, mkdir` names the folder, not the problem file: a file is where the folder should go | No problem file was written (its folder may have been made), unless the file could not be opened: the new file is there, so open it yourself |
-| `already exists: it was opened, not changed.` | The problem's file is there already and holds something. The command opens it and asks LeetCode for nothing; an empty file is filled with the problem instead | Nothing to do: your file is as you left it |
+| `already exists: it was opened, not changed.` | The problem's file is there already and holds something — or is empty and open with unsaved edits. The command opens it and asks LeetCode for nothing; an empty file with no unsaved edits is filled with the problem instead | Nothing to do: your file is as you left it |
 | `A folder is where the problem's file should go` | A folder has the name the problem's file would have. It is not opened, and nothing was asked of LeetCode | Rename or move the folder the message names, then run the command again |
 
 </details>

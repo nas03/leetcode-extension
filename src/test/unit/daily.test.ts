@@ -86,6 +86,8 @@ describe('fetchDailyProblem', () => {
       showHeader: true,
       // As a picked problem's: Python3, the language asked for when none is (BACKLOG P1-1c)
       language: 'python3',
+      // Both ways of `leetcode.keepExamples`, as a picked problem's (BACKLOG P2-293)
+      descriptions: [expect.stringContaining('Example 1'), problem.description],
     });
   });
 

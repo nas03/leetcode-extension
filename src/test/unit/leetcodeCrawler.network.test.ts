@@ -2,6 +2,7 @@ import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
 import { cacheTtlMinutesOf, LeetCodeCrawler, ListCancellation, PROBLEM_LIST_DEADLINE_MS, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
+import { htmlToText } from '../../text/html';
 import { LANGUAGES } from '../../text/languages';
 import { graphqlResponse, noWait, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
 
@@ -19,6 +20,10 @@ import lruCacheCapture from './responses/live-lru-cache.json';
 import meetingRoomsCapture from './responses/live-meeting-rooms.json';
 import secondHighestSalaryCapture from './responses/live-second-highest-salary.json';
 import wordFrequencyCapture from './responses/live-word-frequency.json';
+// Captured by a human the same day (`.claude/loop/live-capture/capture.mjs`, the crawler's own query for the list, `limit: 100, skip: 100`,
+// unauthenticated, HTTP 200), byte for byte: a full page of LeetCode's problem list, the problems 101 to 200. The spec 'title query "sum"'
+// reads the difficulties of three problems of the hand-written list below from it (BACKLOG P2-85)
+import listPage from './responses/live-list-page-skip100.json';
 
 // axios is a CommonJS package consumed via a default import. Vitest replaces
 // the module for every importer (including src/leetcodeApi.ts) and the
@@ -89,12 +94,14 @@ function leetCodeListing(count: number): Transport {
 /**
  * Problems whose titles share a word, "sum", for a search by title (BACKLOG P0-10e): LeetCode's numbers and titles, written for
  * these specs and not captured. `paidOnly` is the spec's choice, so that both values occur. In an order that is neither
- * alphabetical nor by number, so that the order of a search is seen to be the search's.
+ * alphabetical nor by number, so that the order of a search is seen to be the search's. The difficulties are LeetCode's as far as
+ * the captured page `live-list-page-skip100.json` goes — the spec 'title query "sum"' holds those of 112, 167 and 170 to it (BACKLOG
+ * P2-85) — and as known otherwise.
  */
 const sumProblems: RawQuestion[] = [
   { frontendQuestionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
   { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
-  { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+  { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
   { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false },
   { frontendQuestionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
@@ -149,8 +156,32 @@ describe('fetchProblem', () => {
       showHeader: true,
       // Python3, the language asked for when none is (BACKLOG P1-1c; the specs of the language are at the end of this file)
       language: 'python3',
+      // The description both ways of `leetcode.keepExamples`, from this one answer (BACKLOG P2-293): the spec after the next
+      descriptions: [expect.stringContaining('Example 1'), problem.description],
     });
     expect(problem.description).not.toContain('Example 1');
+  });
+
+  // BACKLOG P2-293. What tells the comments of an earlier fetch from a comment of the user's under them (`problemComments`): the description
+  // both ways of the setting, from the one answer, whichever way this fetch went. Problem 175, whose examples end its description, and three of
+  // whose lines end in a space with them kept (src/test/unit/text/comments.test.ts reads a document of it)
+  it.each([true, false])('hands on the description both ways of leetcode.keepExamples from one answer, the setting %s', async (keepExamples) => {
+    // The capture predates `topicTags`, which the query has asked for since BACKLOG P1-10a: none, as `sqlQuestion` below gives it
+    const transport = vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question: { ...sqlProblemResponse.data.question, topicTags: null } }).data);
+    const crawler = new LeetCodeCrawler({ transport, keepExamples: () => keepExamples });
+
+    const problem = await crawler.fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'mysql');
+
+    const content = sqlProblemResponse.data.question.content;
+    const kept = htmlToText(content, { keepExamples: true });
+    const removed = htmlToText(content, { keepExamples: false });
+    // The premise: the two differ, and one is the other with more lines at its end
+    expect(kept).not.toBe(removed);
+    expect(kept.startsWith(removed)).toBe(true);
+    expect(problem.descriptions).toEqual([kept, removed]);
+    expect(problem.description).toBe(keepExamples ? kept : removed);
+    // One request for both
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 
   // BACKLOG P1-10a. The topics and the URL are handed on with the problem; the header shows them since BACKLOG P1-10b
@@ -302,12 +333,28 @@ describe('fetchProblem', () => {
     });
   });
 
-  it('lists the languages LeetCode does offer for a problem without python3 (captured SQL problem 175)', async () => {
-    post.mockResolvedValue({ data: sqlProblemResponse });
+  // BACKLOG P2-60. Up to it this read the message of `no-snippet` on the capture: LeetCode offers problem 175 in no Python3 and in Pandas —
+  // which shares Python3's file (`.py`) and is the one language of it that LeetCode offers. A Python file asks for Python3 (`auto`) and
+  // holds Pandas' starter, so Pandas is what the problem is written in
+  it('fetches the captured SQL problem 175 in Pandas when it is asked for in Python3: the one language sharing Python3\'s file that LeetCode offers', async () => {
+    // The capture predates `topicTags`, which the query asks for since BACKLOG P1-10a: an answer without it cannot be inserted
+    post.mockResolvedValue(graphqlResponse({ question: { ...sqlProblemResponse.data.question, topicTags: null } }));
+    const pandas = sqlProblemResponse.data.question.codeSnippets.find(snippet => snippet.langSlug === 'pythondata');
 
-    await expect(new LeetCodeCrawler().fetchProblem(175, 'Combine Two Tables', 'combine-two-tables')).rejects.toMatchObject({
+    const problem = await new LeetCodeCrawler().fetchProblem(175, 'Combine Two Tables', 'combine-two-tables');
+
+    // The fixture's claim: the capture holds Pandas' starter, the one that imports pandas
+    expect(pandas?.code).toContain('import pandas as pd');
+    expect(problem).toMatchObject({ language: 'pythondata', codeSnippet: pandas?.code });
+  });
+
+  // Python3's message with languages to ask for: a problem LeetCode offers in a language that shares no file with Python3
+  it('lists the languages LeetCode does offer for a problem without python3, none of them sharing Python3\'s file', async () => {
+    post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, codeSnippets: [{ lang: 'MySQL', langSlug: 'mysql', code: '# Write your MySQL query statement below\n' }] } }));
+
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
       kind: 'no-snippet',
-      message: '"Combine Two Tables" (175) has no Python3 starter code on LeetCode (it offers: MySQL, MS SQL Server, PostgreSQL, Oracle, Pandas). Set "leetcode.language" to one of those this extension supports: mysql, mssql, postgresql, oraclesql, pythondata.',
+      message: '"Two Sum" (1) has no Python3 starter code on LeetCode (it offers: MySQL). Set "leetcode.language" to one of those this extension supports: mysql.',
     });
   });
 
@@ -556,6 +603,18 @@ describe('searchProblems', () => {
   // BACKLOG P0-10e. A title search used to send LeetCode `searchKeywords` with the query and to list what LeetCode answered for the
   // words of the title. It takes the problem list now, as a number alone does (above), and matches the text against the titles itself
   it('title query "sum": takes the problem list, and lists the problems whose title contains the text, lowest number first', async () => {
+    // BACKLOG P2-85. The list is written by hand, so its difficulties are held to LeetCode's for every problem of it that a captured page of
+    // the list holds — 112, 167 and 170, on the page of the problems 101 to 200 —, as `src/test/unit/search/local.test.ts` reads 167 and 170
+    // back from that page for its own list. 170 is Easy there; the list said Medium until this item. Which three they are is stated first,
+    // so that the reading is of three and not of none (sorted: the list is in no order of its own)
+    const page = listPage.data.problemsetQuestionList.questions;
+    const onThePage = sumProblems.filter(problem => page.some(entry => entry.frontendQuestionId === problem.frontendQuestionId));
+    expect(onThePage.map(problem => problem.frontendQuestionId).sort()).toEqual(['112', '167', '170']);
+    for (const problem of onThePage) {
+      const captured = page.find(entry => entry.frontendQuestionId === problem.frontendQuestionId);
+      expect(problem.difficulty, problem.frontendQuestionId).toBe(captured?.difficulty);
+    }
+
     post.mockResolvedValue(questionListResponse(sumProblems));
 
     const results = await new LeetCodeCrawler().searchProblems('sum', 10);
@@ -572,7 +631,7 @@ describe('searchProblems', () => {
       { questionId: '39', title: 'Combination Sum', titleSlug: 'combination-sum', difficulty: 'Medium', paidOnly: false },
       { questionId: '112', title: 'Path Sum', titleSlug: 'path-sum', difficulty: 'Easy', paidOnly: false },
       { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
-      { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Medium', paidOnly: true },
+      { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
       { questionId: '653', title: 'Two Sum IV - Input is a BST', titleSlug: 'two-sum-iv-input-is-a-bst', difficulty: 'Easy', paidOnly: false },
     ]);
   });
@@ -1363,19 +1422,22 @@ describe('fetchProblemList', () => {
       });
 
       it('is read from the store by a later activation, kept in memory from then on, and not stored again', async () => {
-        const { store, update } = fakeStore();
+        const { store, values, update } = fakeStore();
         const problems = await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
         const read = vi.spyOn(store, 'get');
         const later = vi.fn<Transport>(leetCodeListing(150));
         const crawler = new LeetCodeCrawler({ transport: later, listStore: store });
 
         const kept = crawler.keptProblemList();
+        // Kept in memory from then on: the store holding nothing any more, the next call is answered still
+        values.clear();
         const again = crawler.keptProblemList();
 
         expect(later).not.toHaveBeenCalled();
         expect(kept).toEqual(problems);
         expect(again).toEqual(problems);
-        expect(read).toHaveBeenCalledTimes(1);
+        // The store was asked at each call, for a list fetched later (BACKLOG P2-57); nothing was stored again
+        expect(read).toHaveBeenCalledTimes(2);
         expect(update).toHaveBeenCalledTimes(1);
       });
 
@@ -1579,6 +1641,117 @@ describe('fetchProblemList', () => {
 
         expect((await crawler.fetchProblemList())[0].title).toBe('Problem 1');
         expect((values.get(KEY) as { problems: unknown[] }).problems).toHaveLength(150);
+      });
+    });
+
+    // BACKLOG P2-57. Each VS Code window has a crawler of its own, and so a memory of its own; the store is one. A refresh renews the
+    // memory of the window that ran it, and the store, and every other window takes the list from the store when it was fetched later
+    // than the one in its memory. Two crawlers over one store stand for two windows here; whether one window sees what another
+    // stored is for a human to run, the loop's suite opening one window alone
+    describe('a list refreshed in another window', () => {
+      /**
+       * Two crawlers over one store — two windows —, each with the list LeetCode listed at first in its memory: `other` takes
+       * it from the store, as a window opened after the first one fetched does. Then LeetCode's list grows by one, a minute on,
+       * and `refreshing` refreshes: its memory and the store hold the newer list, `other`'s memory the one from before.
+       */
+      async function refreshInTheOtherWindow() {
+        const { store, values, update } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const refreshing = new LeetCodeCrawler({ transport, listStore: store });
+        const other = new LeetCodeCrawler({ transport, listStore: store });
+        await refreshing.fetchProblemList();
+        await other.fetchProblemList();
+        vi.setSystemTime(NOW + 60_000);
+        transport.mockImplementation(leetCodeListing(151));
+        const newer = await refreshing.refreshProblemList();
+        return { values, update, transport, refreshing, other, newer };
+      }
+
+      it('is taken from the store by the window whose memory is older, which asks LeetCode for nothing and keeps it in memory from then on', async () => {
+        const { other, newer, transport, update, values } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        const list = await other.fetchProblemList();
+
+        expect(list).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+        // Not stored again — the first window's fetch and its refresh are the two writes —; and kept in memory: with the store
+        // cleared, the list is served still
+        expect(update).toHaveBeenCalledTimes(2);
+        values.clear();
+        expect(await other.fetchProblemList()).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('so a search in that window finds the problem published since, without asking LeetCode', async () => {
+        const { other, transport } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        const found = await other.searchProblems('151');
+
+        expect(found.map(problem => problem.questionId)).toEqual(['151']);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('and is what that window\'s list shows its favourites by: keptProblemList() answers it, asking LeetCode for nothing too', async () => {
+        const { other, newer, transport } = await refreshInTheOtherWindow();
+        const asked = transport.mock.calls.length;
+
+        expect(other.keptProblemList()).toEqual(newer);
+        expect(transport.mock.calls.length).toBe(asked);
+      });
+
+      it('ages from when LeetCode answered it: a day after that, the window that took it fetches the list again', async () => {
+        const { other, newer, transport } = await refreshInTheOtherWindow();
+        // The list in the window's own memory is a day old now; the one it took was fetched a minute later
+        vi.setSystemTime(NOW + DAY);
+        expect(await other.fetchProblemList()).toEqual(newer);
+        // The first window's fetch and the refresh, two pages each: the second window's own first list came from the store
+        expect(transport).toHaveBeenCalledTimes(4);
+
+        vi.setSystemTime(NOW + DAY + 60_000);
+        expect(await other.fetchProblemList()).toHaveLength(151);
+        // Two pages more: the list was fetched again
+        expect(transport).toHaveBeenCalledTimes(6);
+      });
+
+      /** A crawler with a store, holding in its memory a list fetched a minute ago; the clock is at NOW, and the store holds that list. */
+      async function crawlerWithOlderMemory() {
+        const { store, values, update } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store });
+        vi.setSystemTime(NOW - 60_000);
+        const mine = await crawler.fetchProblemList();
+        vi.setSystemTime(NOW);
+        return { values, update, transport, crawler, mine };
+      }
+
+      // Stated first, so that the rows below are green for their own reason: in their setup a list fetched later is taken
+      it('a list in the store fetched after the one in memory is taken, with LeetCode asked for nothing', async () => {
+        const { values, transport, crawler } = await crawlerWithOlderMemory();
+        values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+
+        expect(await crawler.fetchProblemList()).toEqual([entry]);
+        expect(crawler.keptProblemList()).toEqual([entry]);
+        expect(transport).toHaveBeenCalledTimes(2);
+      });
+
+      // The store's list for being the later one, never for being the store's
+      it.each([
+        ['fetched before the list in memory', { fetchedAt: NOW - 2 * 60_000, problems: [entry] }],
+        ['fetched at the same time', { fetchedAt: NOW - 60_000, problems: [entry] }],
+        ['dated in the future', { fetchedAt: NOW + 60_000, problems: [entry] }],
+        ['of another shape, though fetched after it', { fetchedAt: NOW, problems: { 0: entry } }],
+      ])('a list in the store %s leaves the list in memory as it is, and the store as it was', async (_, stored) => {
+        const { values, update, transport, crawler, mine } = await crawlerWithOlderMemory();
+        // Another list than the crawler's, which a caller could tell from it: one problem alone
+        values.set(KEY, stored);
+
+        expect(await crawler.fetchProblemList()).toEqual(mine);
+        expect(crawler.keptProblemList()).toEqual(mine);
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(values.get(KEY)).toEqual(stored);
+        expect(update).toHaveBeenCalledTimes(1);
       });
     });
   });
@@ -1919,9 +2092,35 @@ describe('the language of the starter (BACKLOG P1-1c)', () => {
       'Two Sum, asked for in Pandas', twoSumQuestion, 1, 'Two Sum', 'two-sum', 'pythondata',
       '"Two Sum" (1) has no Pandas starter code on LeetCode (it offers: C++, Python3, Java). Set "leetcode.language" to one of those this extension supports: cpp, python3, java.',
     ],
+    // BACKLOG P2-60: three dialects share MySQL's file, and which of them is written is nobody's choice; and a language only the setting
+    // names — PostgreSQL, offered neither is it — is not swapped for the MySQL LeetCode offers
+    [
+      'the captured problem 175 without its MySQL starter, asked for in MySQL',
+      { ...sqlQuestion, codeSnippets: sqlProblemResponse.data.question.codeSnippets.filter(snippet => snippet.langSlug !== 'mysql') }, 175, 'Combine Two Tables', 'combine-two-tables', 'mysql',
+      '"Combine Two Tables" (175) has no MySQL starter code on LeetCode (it offers: MS SQL Server, PostgreSQL, Oracle, Pandas). Set "leetcode.language" to one of those this extension supports: mssql, postgresql, oraclesql, pythondata.',
+    ],
+    [
+      'the captured problem 175 offered in MySQL alone, asked for in PostgreSQL',
+      { ...sqlQuestion, codeSnippets: sqlProblemResponse.data.question.codeSnippets.filter(snippet => snippet.langSlug === 'mysql') }, 175, 'Combine Two Tables', 'combine-two-tables', 'postgresql',
+      '"Combine Two Tables" (175) has no PostgreSQL starter code on LeetCode (it offers: MySQL). Set "leetcode.language" to one of those this extension supports: mysql.',
+    ],
   ])('reports a problem without the language asked for — %s: it names the language, those LeetCode offers, and how to ask for one of them', async (_, question, number, title, slug, language, message) => {
     await expect(new LeetCodeCrawler({ transport: answering(question) }).fetchProblem(number, title, slug, language)).rejects.toMatchObject({ kind: 'no-snippet', message });
   });
+
+  // BACKLOG P2-60. The other side: asked for in the language a `sql` file asks for (`auto`: MySQL), a problem LeetCode offers in one
+  // dialect that shares the file is fetched in that one, with the starter LeetCode sent. Python3's case is problem 175 fetched in Pandas
+  // (the `fetchProblem` specs above); the last two rows of the table above are of no choice and of a language the setting names
+  it.each(['mssql', 'postgresql', 'oraclesql'])(
+    'fetches a problem LeetCode offers in %s alone in that language when it is asked for in MySQL: the one language sharing MySQL\'s file that LeetCode offers',
+    async (language) => {
+      const offered = sqlProblemResponse.data.question.codeSnippets.filter(snippet => snippet.langSlug === language);
+
+      const problem = await new LeetCodeCrawler({ transport: answering({ ...sqlQuestion, codeSnippets: offered }) }).fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'mysql');
+
+      expect(problem).toMatchObject({ language, codeSnippet: offered[0].code });
+    },
+  );
 
   it.each([
     ['languages, none of them one this extension supports', [{ lang: 'PHP', langSlug: 'php', code: '<?php\n' }], ' (it offers: PHP)'],
@@ -2055,6 +2254,11 @@ describe('the setting leetcode.cacheTtlMinutes', () => {
     ['with a reader of 10, a problem is asked for again after 10 minutes', () => 10, 10 * MINUTE, 2],
     ['with a reader of 0.5, a problem is asked for again after 30 seconds', () => 0.5, MINUTE / 2, 2],
     ['with a reader of 0, a problem is never served from the cache, not even at once', () => 0, 0, 2],
+    // BACKLOG P2-92: an entry dated in the future — the clock was put back after it was cached — is not served, as the problem
+    // list's is not (`isFresh`); one asked for at the very millisecond it was cached is
+    ['with no reader, a problem is served from the cache at once', undefined, 0, 1],
+    ['with no reader, a problem cached a millisecond in the future is asked for again', undefined, -1, 2],
+    ['with a reader of 10, a problem cached a minute in the future is asked for again', () => 10, -MINUTE, 2],
   ])('%s', async (_title, reader, age, requests) => {
     expect(await requestsFor(age, reader)).toBe(requests);
   });
@@ -2178,7 +2382,7 @@ describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
     await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
     await new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 3 }).fetchProblem(1, 'Two Sum', 'two-sum');
 
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000 }, { timeoutMs: 3000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 15000, signal: expect.any(AbortSignal) }, { timeoutMs: 3000, signal: expect.any(AbortSignal) }]);
   });
 
   // A retry (BACKLOG P1-7) is a request of its own: it takes the setting as it is when it is sent
@@ -2192,9 +2396,12 @@ describe('the setting leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
 
     await vi.advanceTimersByTimeAsync(2 * SECOND);
     await vi.advanceTimersByTimeAsync(7 * SECOND - 1);
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([2000, 7000].map((timeoutMs) => ({ timeoutMs, signal: expect.any(AbortSignal) })));
+    // BACKLOG P2-97: the request given up at its deadline is aborted, the one sent after it is not
+    expect(transport.mock.calls.map((call) => call[2]?.signal?.aborted)).toEqual([true, false]);
     await vi.advanceTimersByTimeAsync(1);
-    expect(transport.mock.calls.map((call) => call[2])).toEqual([{ timeoutMs: 2000 }, { timeoutMs: 7000 }, { timeoutMs: 7000 }]);
+    expect(transport.mock.calls.map((call) => call[2])).toEqual([2000, 7000, 7000].map((timeoutMs) => ({ timeoutMs, signal: expect.any(AbortSignal) })));
+    expect(transport.mock.calls.map((call) => call[2]?.signal?.aborted)).toEqual([true, true, false]);
     expect(requestTimeoutSeconds).toHaveBeenCalledTimes(3);
   });
 
@@ -2742,8 +2949,8 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
 });
 
 // BACKLOG P2-46. The captures imported at the top are the transport's answers here: the topics are LeetCode's, in LeetCode's order. The
-// Premium-only problem and the ones without a Python3 starter carry their topics too — a list, not `null` — and keep the kind of their
-// own error.
+// Premium-only problem and the ones without a starter in the language asked for carry their topics too — a list, not `null` — and keep
+// the kind of their own error.
 describe('the problem query as LeetCode answered it, with topicTags (captured 2026-11-30)', () => {
   /** A crawler whose transport answers every request with `capture`. */
   const crawlerAnswering = (capture: unknown): LeetCodeCrawler =>
@@ -2752,8 +2959,10 @@ describe('the problem query as LeetCode answered it, with topicTags (captured 20
   it.each([
     ['Two Sum', twoSumCapture, 1, 'two-sum', 'python3', ['Array', 'Hash Table']],
     ['LRU Cache', lruCacheCapture, 146, 'lru-cache', 'python3', ['Hash Table', 'Linked List', 'Design', 'Doubly-Linked List']],
-    // No Python3 starter: asked in a language LeetCode offers, the topics come with it
+    // No Python3 starter: asked in a language LeetCode offers, the topics come with it — and asked for in Python3, the problem comes in
+    // Pandas since BACKLOG P2-60, the one language sharing Python3's file that the capture offers, the topics with it
     ['Second Highest Salary', secondHighestSalaryCapture, 176, 'second-highest-salary', 'mysql', ['Database']],
+    ['Second Highest Salary', secondHighestSalaryCapture, 176, 'second-highest-salary', 'python3', ['Database']],
     ['Word Frequency', wordFrequencyCapture, 192, 'word-frequency', 'bash', ['Shell']],
   ] as const)('%s: the topics are the names of topicTags', async (title, capture, number, slug, language, topics) => {
     // The fixture's claim: the capture holds the field, a list of entries with a string name
@@ -2773,10 +2982,12 @@ describe('the problem query as LeetCode answered it, with topicTags (captured 20
     await expect(crawlerAnswering(meetingRoomsCapture).fetchProblem(252, 'Meeting Rooms', 'meeting-rooms')).rejects.toMatchObject({ kind: 'paid-only' });
   });
 
-  it('a problem without a Python3 starter, asked for in Python3, rejects as no-snippet: its topics are a list all the same', async () => {
+  // Since BACKLOG P2-60 the problem comes in Pandas when Python3 is asked for, the capture offering Pandas (the row above). Java shares
+  // a file with no language the capture offers, so asked for in Java the problem is refused
+  it('a problem without a Java starter, asked for in Java, rejects as no-snippet: its topics are a list all the same', async () => {
     expect(secondHighestSalaryCapture.data.question.topicTags).toEqual([{ name: 'Database' }]);
 
-    await expect(crawlerAnswering(secondHighestSalaryCapture).fetchProblem(176, 'Second Highest Salary', 'second-highest-salary'))
+    await expect(crawlerAnswering(secondHighestSalaryCapture).fetchProblem(176, 'Second Highest Salary', 'second-highest-salary', 'java'))
       .rejects.toMatchObject({ kind: 'no-snippet' });
   });
 });

@@ -2,7 +2,8 @@
 // is picked in the list of "LeetCode: Fetch Problem" (`pickProblem`, src/pickProblem.ts), one list for both commands.
 // The work is the seam's (`createProblemFile`, src/problemFile.ts); this module hands the seam VS Code's and Node's
 // functions: the folder of the setting `leetcode.workspaceFolder`, the disk, the editor, the progress and the messages —
-// and what ends the file's name: the extension of the language the problem is written in, or LeetCode's slug of the language
+// and what ends the file's name: the extension of the language asked for — the problem's own, unless LeetCode writes it in the one
+// language sharing the file that it offers (BACKLOG P2-60) —, or LeetCode's slug of the language
 // before it where another language shares the extension (`fileEnding`, src/text/languages.ts; BACKLOG P2-80). The language is the one the setting
 // `leetcode.language` names when the command runs, Python3 at `auto`: no editor is read, as nothing is inserted into one
 // (`problemLanguage`, src/text/languages.ts; BACKLOG P1-1f).
@@ -37,6 +38,12 @@ function chosenLanguage(reader: NewFileCommandDeps['languageSetting']): Language
     return problemLanguage((reader ?? languageSetting)(), undefined);
 }
 
+/** True when the file at `path` is open in VS Code with unsaved edits. */
+function hasUnsavedEdits(path: string): boolean {
+    const uri = vscode.Uri.file(path).toString();
+    return vscode.workspace.textDocuments.some(document => document.isDirty && document.uri.toString() === uri);
+}
+
 /**
  * Put `problem` — the one the user picked — into its own file and show it, as `createProblemFile` does it: in the
  * folder that `leetcode.workspaceFolder` names (by default one named `leetcode` in the workspace's first folder),
@@ -64,7 +71,12 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
         folder: deps.folder ?? (() => solutionFolderOfSetting(
             vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'),
             (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath))),
-        whatIsAt,
+        // An empty file open with unsaved edits counts as one with content: filled on disk, it would change under the edits, and a save
+        // would meet VS Code's "file is newer" conflict. So it is shown as it is and reported as existing (BACKLOG P2-271, a human's decision)
+        whatIsAt: async path => {
+            const found = await whatIsAt(path);
+            return found === 'empty' && hasUnsavedEdits(path) ? 'file' : found;
+        },
         // Not the extension alone where another language shares it: such a language's file says so in its name (BACKLOG P2-80)
         fileEnding: fileEnding(language),
         writeFile: writeNewFile,

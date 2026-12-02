@@ -195,7 +195,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  *
  * Typed with a difficulty prefix ("e:", "m:", "h:"), a search runs over the problems of that difficulty alone — read by the
  * search (`searchProblemList`), as the rest of the query is —, and its rows stay listed whatever is typed (`toRow`) until the next
- * search answers.
+ * search answers, or until the prefix is typed away: they are then left to VS Code's filter at once (BACKLOG P2-295).
  */
 export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {}): Promise<ProblemSelection | undefined> {
   const { createQuickPick = quickPickOfVSCode, searchDelay = 300, favourites: store } = deps;
@@ -239,7 +239,11 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
 
     // The rows stay until the search below answers — a prefixed search's too, as their mark keeps them listed whatever is typed —, and
     // Enter before that takes the row the list shows: clearing them here would blank the list after every keystroke of such a search
-    // (BACKLOG P2-86)
+    // (BACKLOG P2-86). With the prefix typed away the text left is an ordinary query: the rows are unmarked at once, so that VS Code's
+    // own filter narrows them to those whose line matches it, as it does the rows of a search without the prefix (P2-295)
+    if (shown.alwaysShow && parseSearchQuery(value).difficulty === null) {
+      showProblems(shown.problems, false);
+    }
     quickPick.busy = true;
 
     searchTimeout = setTimeout(async () => {

@@ -103,6 +103,64 @@ async function bytecodeByDefault(body: () => Promise<void>): Promise<void> {
   }
 }
 
+/**
+ * The first lines of the body of a solution whose run tells what environment its Python saw (BACKLOG P2-303, from the parked `a639b21`): as the file is imported it
+ * prints the two variables `bytecodeByDefault` takes out — `None` for one it does not see —, flushed at once, so that the line is not lost when the run is stopped.
+ */
+const printsWhatItSaw = 'import os\nprint("bytecode", os.environ.get("PYTHONDONTWRITEBYTECODE"), os.environ.get("PYTHONPYCACHEPREFIX"), flush=True)\n\n\n';
+/** What that line says when the run's Python saw neither variable. */
+const sawNeither = 'bytecode None None';
+
+/**
+ * `body` run with both variables set in the extension host's environment — as a session that has Python write no bytecode has them, `PYTHONPYCACHEPREFIX` naming
+ * `prefix` —, and put back after it as they were (BACKLOG P2-303). Around `bytecodeByDefault`, it has the wrapper take something out whatever the host was started
+ * with: what the run's Python printed (`printsWhatItSaw`) then shows that the wrapper did, and a wrapper that took nothing out is red, not green.
+ */
+async function withBytecodeVariablesSet(prefix: string, body: () => Promise<void>): Promise<void> {
+  const held = [['PYTHONDONTWRITEBYTECODE', process.env.PYTHONDONTWRITEBYTECODE], ['PYTHONPYCACHEPREFIX', process.env.PYTHONPYCACHEPREFIX]] as const;
+  process.env.PYTHONDONTWRITEBYTECODE = '1';
+  process.env.PYTHONPYCACHEPREFIX = prefix;
+  try {
+    await body();
+    // `bytecodeByDefault` put them back as it found them
+    assert.deepStrictEqual([process.env.PYTHONDONTWRITEBYTECODE, process.env.PYTHONPYCACHEPREFIX], ['1', prefix], 'the two variables are back after the run');
+  } finally {
+    held.forEach(([name, value]) => {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    });
+  }
+}
+
+/**
+ * The control of the two specs that hold the folder of a solution (BACKLOG INFRA-73): whether a plain import of a file in `folder` — beside the solution — writes a
+ * `__pycache__` folder there when neither variable is set, as `pythonReads.test.ts`'s control asks (INFRA-72). Where it writes none — an interpreter of its own, a
+ * `pyvenv.cfg`, a `sitecustomize` —, the runner's line could be dropped and the two would stay green, so they skip themselves. The two variables are taken out of
+ * the control's own environment, not by `bytecodeByDefault`: a wrapper that took nothing out is then red by what the run's Python printed (P2-303), not skipped.
+ * What the control wrote is removed: the folder holds what it held before.
+ */
+function writesBytecodeWithNothingSet(folder: string): boolean {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.PYTHONDONTWRITEBYTECODE;
+  delete env.PYTHONPYCACHEPREFIX;
+  const probe = path.join(folder, 'bytecode_probe.py');
+  const cache = path.join(folder, '__pycache__');
+  assert.ok(!fs.existsSync(cache), 'the control is given a folder with no __pycache__, which it would read as its own and remove');
+  fs.writeFileSync(probe, 'probed = True\n');
+  try {
+    // The folder is put on sys.path by the control itself: with PYTHONSAFEPATH set, -c adds none
+    const control = spawnSync('python3', ['-c', 'import sys; sys.path.insert(0, ""); import bytecode_probe'], { cwd: folder, encoding: 'utf8', timeout: 10_000, env });
+    assert.deepStrictEqual([control.status, control.stderr], [0, ''], 'the control imports its file');
+    return fs.existsSync(cache);
+  } finally {
+    fs.rmSync(probe, { force: true });
+    fs.rmSync(cache, { recursive: true, force: true });
+  }
+}
+
 suite('runExamples (P1-11e)', () => {
   let parent: string;
   let messages: string[];
@@ -294,10 +352,15 @@ suite('runExamples (P1-11e)', () => {
     if (!hasPython3) {
       this.skip();
     }
-    this.timeout(20_000);
-    // The folder of the solution is read after the run (INFRA-72)
-    await bytecodeByDefault(async () => {
-      fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n`
+    // The control's start of Python is in the budget too (INFRA-73)
+    this.timeout(30_000);
+    // Where Python writes no bytecode even with nothing set, the folder read below would prove nothing (INFRA-73)
+    if (!writesBytecodeWithNothingSet(parent)) {
+      this.skip();
+    }
+    // The folder of the solution is read after the run (INFRA-72), the two variables set around the wrapper (P2-303)
+    await withBytecodeVariablesSet(path.join(parent, 'bytecode'), () => bytecodeByDefault(async () => {
+      fs.writeFileSync(solution(), `${twoSumHeader}${printsWhatItSaw}class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n`
         + '        print("called", target)\n        if target == 6 and nums == [3, 3]:\n            return [1, 0]\n'
         + '        seen = {}\n        for i, n in enumerate(nums):\n            if target - n in seen:\n                return [seen[target - n], i]\n            seen[n] = i\n');
       const real: RunExamplesDeps = {
@@ -312,13 +375,14 @@ suite('runExamples (P1-11e)', () => {
       assert.deepStrictEqual(output.lines, [
         `Examples of "two-sum" on ${solution()}, with python3:`,
         'PASS example 1', 'PASS example 2', 'FAIL example 3: got [1,0], expected [0,1]', '2/3 examples passed',
-        '--- printed by the solution ---', 'called 9', 'called 6', 'called 6',
+        // The run's Python saw neither variable, as it printed when the file was imported: the folder below is the runner's doing (P2-303)
+        '--- printed by the solution ---', sawNeither, 'called 9', 'called 6', 'called 6',
       ]);
       assert.deepStrictEqual(fs.readdirSync(parent), ['two_sum.py']);
       const missing = await runExamples(fakeCrawler(twoSumExamples, asked), { ...real, interpreter: () => path.join(parent, 'no-python') });
       assert.strictEqual(missing, 'not-run');
       assert.match(output.lines[1], /^Python could not be started \(.*no-python\): spawn .*ENOENT\./);
-    });
+    }));
   });
 
   test('a real python3: a solution that uses LeetCode\'s prelude without importing it runs (P2-99)', async function (this: Mocha.Context) {
@@ -455,6 +519,54 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed']);
   });
 
+  // BACKLOG P2-193: the same where the argument changed in place is a linked list — Reorder List as LeetCode answered it: the list is read back from the nodes given, after the call
+  test('a real python3 on a problem whose method returns nothing and changes a linked list, Reorder List as LeetCode answered it: the list is read back after the call; a new list returned in its place fails', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'reorder_list.py');
+    const header = 'r"""\n143. Reorder List\nURL: https://leetcode.com/problems/reorder-list/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('reorder-list'), real(file)); };
+    // The second half reversed and the two halves woven: the nodes given are linked anew, none made
+    assert.strictEqual(await run('class Solution:\n    def reorderList(self, head: ListNode) -> None:\n        slow = fast = head\n        while fast.next and fast.next.next:\n'
+      + '            slow, fast = slow.next, fast.next.next\n        tail, slow.next = slow.next, None\n        previous = None\n        while tail:\n'
+      + '            tail.next, previous, tail = previous, tail, tail.next\n        first, second = head, previous\n        while second:\n'
+      + '            first.next, second.next, first, second = second, first.next, first.next, second.next\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', '2/2 examples passed']);
+    // A chain of new nodes returned, the nodes given left as they were: what is read back is the list given, as LeetCode names the parameter it does
+    // — what the method returned is not looked at
+    assert.strictEqual(await run('class Solution:\n    def reorderList(self, head):\n        return ListNode(1, ListNode(4, ListNode(2, ListNode(3))))\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [1,2,3,4], expected [1,4,2,3]', 'FAIL example 2: got [1,2,3,4,5], expected [1,5,2,4,3]', '0/2 examples passed',
+    ]);
+    assert.deepStrictEqual(messages, []);
+  });
+
+  // BACKLOG P2-193: … and a tree — Flatten Binary Tree to Linked List as LeetCode answered it: the tree is read back after the call, a child that is missing as null
+  test('a real python3 on a problem whose method returns nothing and changes a tree, Flatten Binary Tree to Linked List as LeetCode answered it: the tree is read back after the call; one left as it was fails', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'flatten.py');
+    const header = 'r"""\n114. Flatten Binary Tree to Linked List\nURL: https://leetcode.com/problems/flatten-binary-tree-to-linked-list/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('flatten-binary-tree-to-linked-list'), real(file)); };
+    // Each subtree flattened by its own call, its left chain moved under its root on the right and the right subtree hung on at its end
+    assert.strictEqual(await run('class Solution:\n    def flatten(self, root: TreeNode) -> None:\n        if root is None:\n            return\n'
+      + '        self.flatten(root.left)\n        self.flatten(root.right)\n        right = root.right\n        root.right = root.left\n'
+      + '        root.left = None\n        node = root\n        while node.right:\n            node = node.right\n        node.right = right\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed']);
+    // A chain of new nodes returned, right for the first example, the tree given left as it was: what is read back is the tree given. The empty tree and the
+    // one node are flattened by doing nothing — the first example alone tells
+    assert.strictEqual(await run('class Solution:\n    def flatten(self, root):\n        chain = None\n        for value in reversed([1, 2, 3, 4, 5, 6]):\n'
+      + '            chain = TreeNode(value, None, chain)\n        return chain\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [1,2,5,3,4,null,6], expected [1,null,2,null,3,null,4,null,5,null,6]', 'PASS example 2', 'PASS example 3', '2/3 examples passed',
+    ]);
+    assert.deepStrictEqual(messages, []);
+  });
+
   // BACKLOG P2-87: the runner written from a captured answer for a problem of linked lists — the lists are built by their helper, and the return is read back by its own
   test('a real python3 on a problem of linked lists, Add Two Numbers as LeetCode answered it: the lists are built and the return read back; a solution that passes, and one that fails', async function (this: Mocha.Context) {
     if (!hasPython3) {
@@ -526,17 +638,24 @@ suite('runExamples (P1-11e)', () => {
     if (!hasPython3) {
       this.skip();
     }
-    this.timeout(20_000);
-    // The folder of the solution is read after the run (INFRA-72)
-    await bytecodeByDefault(async () => {
-      fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums, target):\n        while True:\n            pass\n`);
+    // The control's start of Python is in the budget too (INFRA-73)
+    this.timeout(30_000);
+    // Where Python writes no bytecode even with nothing set, the folder read below would prove nothing (INFRA-73)
+    if (!writesBytecodeWithNothingSet(parent)) {
+      this.skip();
+    }
+    // The folder of the solution is read after the run (INFRA-72), the two variables set around the wrapper (P2-303)
+    await withBytecodeVariablesSet(path.join(parent, 'bytecode'), () => bytecodeByDefault(async () => {
+      fs.writeFileSync(solution(), `${twoSumHeader}${printsWhatItSaw}class Solution:\n    def twoSum(self, nums, target):\n        while True:\n            pass\n`);
       const outcome = await runExamples(fakeCrawler(twoSumExamples, asked), {
         activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()), withProgress: (_title, task) => task(),
-        showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output, timeLimitMs: 1500,
+        showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output, timeLimitMs: 3000,
       });
       assert.strictEqual(outcome, 'not-run');
-      assert.deepStrictEqual(output.lines.slice(1), ['Python was stopped after 1.5 seconds: the examples did not finish in time.']);
+      // What the run's Python printed before it was stopped: it saw neither variable (P2-303). The line needs Python started and the solution imported
+      // within the limit, so the limit is 3 s, not 1.5 s as before P2-303
+      assert.deepStrictEqual(output.lines.slice(1), ['Python was stopped after 3 seconds: the examples did not finish in time.', '--- printed by the solution ---', sawNeither]);
       assert.deepStrictEqual(fs.readdirSync(parent), ['two_sum.py']);
-    });
+    }));
   });
 });

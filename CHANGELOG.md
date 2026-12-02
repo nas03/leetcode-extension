@@ -2,7 +2,27 @@
 
 All notable changes to the "LeetCode Problem Fetcher" extension will be documented in this file.
 
-## [Unreleased]
+## 1.0.5
+
+### Highlights
+
+- **Every language LeetCode offers, not Python alone**: the problem goes into your file as comments of its language, above
+  LeetCode's starter code for it — the language of the file by default, or the one the setting `leetcode.language` names.
+- **New commands**: `LeetCode: Fetch Daily Problem`, `LeetCode: New Problem File`, `LeetCode: Refresh Problem List`,
+  `LeetCode: Open Problem in Browser`, `LeetCode: Copy Problem Link`, `LeetCode: Show Hints`, `LeetCode: Run Examples` and
+  `LeetCode: Debug Examples` (Python).
+- **A faster, fuller search**: every search runs over LeetCode's whole problem list, kept for a day, by number, title or
+  both, with `e:`, `m:` or `h:` in front for a difficulty; problems can be starred as favourites.
+- **Fetching again updates in place**: a problem fetched again into a file that holds its description replaces the
+  description and keeps your code.
+- **Honest errors and retries**: a failure says what went wrong, a passing failure is retried, and every request has a
+  deadline (`leetcode.requestTimeoutSeconds`).
+- **New default shortcut, `Option+Cmd+J Cmd+L` / `Ctrl+Alt+J Ctrl+L`**: the old one took `Cmd+D` (Add Selection To Next
+  Find Match) away from every editor. Every command has a chord of its own that starts the same way.
+- **A status-bar item, `LeetCode`**, and settings to keep the examples, drop the header, insert at the cursor, make Python
+  starter code runnable and pick a folder for problem files.
+
+The full list follows.
 
 ### Added
 - **Cancel on `LeetCode: Refresh Problem List`**: its progress notification has a Cancel button, which stops the download of the
@@ -28,7 +48,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   are run too: each example makes a new instance by its first call and calls the rest of its methods in order; a failure
   names the call. So are the examples of a problem whose method returns nothing and changes an argument in place (`void`, as
   `Rotate Array` and `Merge Sorted Array` do): the method is called, and the argument LeetCode names is compared with the
-  example's output after the call. README's "Run Examples" and Troubleshooting say more.
+  example's output after the call — a linked list or a tree too (`Reorder List`, `Flatten Binary Tree to Linked List`):
+  LeetCode's captured answers for the two name the argument as the output, and it is read back from the nodes it was built
+  from. README's "Run Examples" and Troubleshooting say more.
 - **Command `LeetCode: Debug Examples`** (`Option+Cmd+J Cmd+G` / `Ctrl+Alt+J Ctrl+G` in the editor): runs the same examples
   under the Python extension's debugger, so a breakpoint in the solution stops them; the report goes to the Debug Console. The
   configuration is the command's own (nothing is written to `.vscode/launch.json`), and the interpreter is the one the Python
@@ -69,8 +91,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   refusal (GraphQL `errors`, another HTTP error, an answer of an unexpected shape) is reported at once, as before. The pages of
   the list of all problems share two retries, so a failing LeetCode gets at most two requests more than the pages.
 - **Setting `leetcode.requestTimeoutSeconds`** (default `15`): every request to LeetCode now has a deadline. A request LeetCode
-  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time` — before, a connection
-  that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
+  has not answered after that many seconds is given up and reported as `LeetCode did not answer in time`, and cancelled, so that it
+  does not go on in the background — before, a connection that hung left the progress notification spinning until the system gave up. From `1` to `600`; a value the setting does not
   take (`0`, a negative number, more than `600`, a string) counts as `15`. It is read at each request, and each page of the problem list has
   its own deadline.
 - **Setting `leetcode.cacheTtlMinutes`** (default `5`): for how many minutes a problem fetched once is served again from memory
@@ -110,14 +132,17 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   does nothing. No file needs to be open, and nothing is inserted into an editor.
 - **Command `LeetCode: Refresh Problem List`**: downloads LeetCode's problem list again, whatever the list kept for 24 hours
   says, and reports how many problems it holds. Run it when a problem published since the list was downloaded is not
-  found. When LeetCode does not deliver it, the command reports the cause and the list the extension had is left as it
-  was. No file needs to be open.
+  found. Every window is to search over the refreshed list from its next search on: another window takes it from VS Code's
+  storage, which keeps it, because its own copy is the older — not measured with two windows (see README). When LeetCode
+  does not deliver it, the command reports the cause and the list the extension had is left as it was. No file needs to be
+  open.
 - **A difficulty filter in the search**: start what you type in the list of `LeetCode: Fetch Problem` and
   `LeetCode: New Problem File` with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone —
   alone (`m:`), or before a number (`h: 4`), a title (`e: sum`) or "number. title" (`m: 1. sum`); the letter may be typed in
   either case. Every row shows its problem's difficulty, as before. The rows of such a search stay listed whatever you
   type, as VS Code's own filter would hide them: no line of a problem contains the prefix. They stay until the next search
-  answers, and Enter before that fetches the one that has the focus.
+  answers, and Enter before that fetches the one that has the focus. Typed away, the prefix no longer keeps them: what is left
+  is an ordinary search, and VS Code's filter narrows them at once to those whose line matches it.
 - **Commands `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`**: the first opens a problem's page on
   LeetCode in the browser, the second puts the page's address on the clipboard and says which one it copied. Neither asks
   LeetCode: the address is the `URL:` line of the docstring at the top of the active file, or else that of the problem
@@ -146,6 +171,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   each package against the hash in the file. No installed version changed.
 
 ### Development
+- `npm run watch` (VS Code's default build task, which F5 runs first) bundles `out/extension.js` again after every compilation, before
+  it reports the compilation done: until now tsc's watch left its unbundled file in place of the bundle at every save, so F5 did not
+  run what ships and the suite's bundle spec failed. It is `scripts/watch.js`, TypeScript's watch with the `bundle` script (BACKLOG
+  P2-153). No change to the extension's behaviour.
+- A unit spec, `src/test/unit/suiteImports.test.ts`, fails on an extension spec that imports a function reading the state `activate`
+  keeps in a module other than `src/extension.ts`: VS Code runs the bundle, whose copy of that state the module's own file does not
+  see (BACKLOG P2-152). No change to the extension's behaviour.
 - Added the test and lint toolchain (`npm test`, `npm run lint`, `npm run check`, `npm run test:ext`).
   No change to the extension's behaviour.
 - `npm run lint` now passes (the 7 errors are fixed). The two errors `fetchProblem` rethrows now carry the
@@ -225,7 +257,7 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `src/text/runnable.ts` gained `exampleInputs(text)` and `sampleCalls(code, inputs)`: the calls of a file made runnable. The first reads
   the input of each example from the description, as LeetCode states it (`nums = [2,7,11,15], target = 9`); the second makes each a call of
   the starter's method — `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none, where the input reads no other way (a design
-  problem's, or an integer with leading zeros). No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.
+  problem's, or an integer with leading zeros). The setting `leetcode.makeRunnable` asks for them (see "Added").
 - Added `src/search/local.ts`: `searchProblemList`, the search over a list of problems that is in memory already — what a
   number, a title and "number. title" find in that list, and in which order (lowest number first; an id that is not a
   number last). Every search uses it (see "Changed").
@@ -249,6 +281,17 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   could state the same number otherwise with the gate green. Two numbers no reader read have one now: the limit in the
   Favourites section, and the 2 minutes the download of the problem list is given, held to the code as the others are. No
   change to the extension's behaviour.
+- `src/test/unit/readme.test.ts` counts a number of the README as read only from what a reader's spec read in the run. A
+  reader is one thing now — its phrasing and the spec that holds the code to it, in one table, `READERS`, from which the
+  specs are run. Until now the list of every number took a reader's phrasing for its spec, so a spec deleted, or
+  emptied, left its number held to nothing with the gate green (BACKLOG INFRA-71). No change to the extension's
+  behaviour.
+- `src/test/unit/readme.test.ts` reads the seconds the README states. Its list of every number the README states with a unit had no
+  `seconds`, and read a unit in its plural alone, after whitespace: the deadline of a request (15 seconds by default), the limit of "Run
+  Examples" (10), the longest `Retry-After` (30), the wait of an HTTP 429 without one (five to ten) and what follows from those (20, 46 to
+  48, about a minute) were the code's and nobody's. Each has a reader that holds the code to it, as the search's numbers have, and so
+  has the download's deadline in seconds (`120`). The list reads `seconds`, and a unit in any form: singular, abbreviated, hyphenated,
+  behind an entity ("1 hour", "5 min", "24-hour", `300&nbsp;ms`). No change to the extension's behaviour.
 - The diagram in the README's "How It Works" is drawn again. It had three boxes — "User Input", "LeetCode API" and "Format & Insert" —
   with the search under the first and "Fetch Problem Description + Python3 Code" under the second: no stage for the search of its own,
   and the starter always Python3's. The search now has a box of its own, "Problem List (kept for 24 hours)", before LeetCode's: every
@@ -438,6 +481,25 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `PYTHONPYCACHEPREFIX` out of its environment, whatever VS Code or the test runner was started with: before, with one of them
   set, they passed while the runner still wrote the folder. A second unit spec pins the runner's line. No change to the extension's
   behaviour.
+- The keybinding probe prints the checks of each first key as soon as that key was read, in each state: a later key whose read
+  fails no longer takes the checks of the keys before it with it (INFRA-76). No change to the extension's behaviour.
+- A suite spec holds the list of `LeetCode: New Problem File` to the favourites' rows of P2-122: a favourite is listed with the title
+  and the difficulty the kept problem list holds for it, before anything is typed, as on the list of `LeetCode: Fetch Problem` (P2-291).
+  No change to the extension's behaviour.
+- A unit spec no longer pins the whole line that makes the extension's one crawler: it holds that there is one and that it is
+  given the store of the problem list, and an older spec holds each reader of a setting to it. A new setting no longer changes
+  the spec. No change to the extension's behaviour.
+- A unit spec holds every default message function of a command to a case of the extension suite that runs it: a new
+  default without a case is red. No change to the extension's behaviour.
+- The acceptance pass of the extension suite drives the problem list through the suite's one list of its own, not a third
+  copy. No change to the extension's behaviour.
+- A spec of the extension suite that starts a command again when the window lost the desktop's focus now prints a
+  `[LIST-RETRY]` line for each retry and counts them in its failure. No change to the extension's behaviour.
+- The two specs of the extension suite that hold the folder of a solution after `LeetCode: Run Examples` now read what the
+  solution's Python saw of `PYTHONDONTWRITEBYTECODE` and `PYTHONPYCACHEPREFIX`, set by the specs themselves: a run that still had
+  one is red. No change to the extension's behaviour.
+- The same two specs skip themselves where Python writes no bytecode even with nothing set — where the folder they read
+  would prove nothing —, as the unit spec of the runner does. No change to the extension's behaviour.
 
 ### Changed
 - **The marketplace description and the README's opening name every language**: they said the extension writes Python3 code; they
@@ -456,6 +518,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`); Python3's and MySQL's files keep the extension alone
   (`1-two-sum.py`, `175-combine-two-tables.sql`), as every language's file did. So a file made in MySQL is no longer the file
   the command opens for the problem in PostgreSQL, and the other dialect's starter is to be had.
+- **A problem LeetCode offers in Pandas alone goes into a `.py` file in Pandas**: asked for Python3 or MySQL — what `auto` asks for in a
+  `.py` and in a `.sql` file — and offered in neither, the crawler writes the problem in the one language LeetCode offers that shares the
+  file, so a `.sql` file gets a problem LeetCode offers in one SQL dialect in that dialect. Up to now both were reported as having no
+  starter, and the setting `leetcode.language` had to name the language. No other language is swapped for another: asked for Pandas, a
+  problem LeetCode offers in Python3 alone is reported as before, and so is one LeetCode offers in two dialects and not in MySQL. The
+  file `LeetCode: New Problem File` makes is still named by the language it asks for (BACKLOG P2-60).
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
   difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
 - **README's Troubleshooting names `LeetCode: Show Hints` in the row of `Error: ` and VS Code's message**, which the two link
@@ -471,8 +539,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   taken: what you type there keeps going there. (A focus moved on from that file to the terminal or a QuickPick meanwhile is not
   told apart: the file shown again takes it there too.) And when the file is shown in another group meanwhile, the problem
   goes in there, and no group changes what it shows.
-- The modified side of a diff editor counts as the file being shown: shown there meanwhile — in another group, or over the file's
-  own group —, the file takes the problem there, and the diff's other side is left alone.
+- A side of a diff editor — the modified side or the original side — counts as the file being shown: shown there meanwhile — in
+  another group, or over the file's own group —, the file takes the problem there, and the diff's other side is left alone.
 - Two error messages no longer claim that their failure is usually temporary, which nothing showed: `LeetCode refused the
   request … and returned no data` (an HTTP error with a JSON body but no GraphQL errors) and `LeetCode did not return data, but
   an error page or an empty body` now end with `Try again later.`
@@ -503,10 +571,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the topics LeetCode files the problem under, and `URL: …`, where LeetCode shows it. A problem LeetCode files under
   no topic has no `Topics:` line. The whole header can be switched off: see the setting `leetcode.showHeader` under
   "Added". The same goes for the file `LeetCode: New Problem File` creates.
-- Searches and fetched problems are cached for 5 minutes for as long as the extension is active, not only while
-  the list is open — for fetched problems to this day, and for searches until the search ran over the kept problem list (see the
-  next bullet). Before, the extension made a new cache for each run of `LeetCode: Fetch Problem`, so closing and reopening the
-  list asked LeetCode again for the same search, and `LeetCode: Fetch Daily Problem` had a cache of its own.
+- Fetched problems are cached for 5 minutes (by default: see the setting `leetcode.cacheTtlMinutes` under "Added") for as long
+  as the extension is active, not only while the list is open. Before, the extension made a new cache for each run of
+  `LeetCode: Fetch Problem`, so a problem fetched again after the list was closed and reopened was asked of LeetCode again.
 - **Every search runs over LeetCode's whole problem list**, which the extension keeps for 24 hours: no search asks LeetCode for
   itself. By number, every problem whose number starts with what you typed is found, up to the newest ones. Before, the extension
   asked LeetCode for a few windows of its list on every search, so a prefix such as `41` never listed the problems above number
@@ -525,19 +592,34 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   used, and the example gives way to it, so that the line stays short.
 
 ### Fixed
+- The extension's icon is 256 by 256 pixels. It was 2048 by 2048, and the Marketplace refuses an icon larger than 1024 by 1024.
+- A `FAIL` line of `LeetCode: Run Examples` that holds a character the report's file cannot encode — a lone surrogate in what came
+  back, in what was expected or in the last line of a traceback — is written with that character as its code, as Python's
+  `backslashreplace` writes it; before, the run ended at that line with a traceback and the examples after it did not run.
+- A problem fetched before the computer's clock was put back is asked of LeetCode again, as the problem list is: until now it was
+  served from memory for as long as the clock stood behind the time it was fetched at, on top of the minutes of
+  `leetcode.cacheTtlMinutes`.
+- `LeetCode: New Problem File` no longer fills an empty problem file that is open with unsaved edits: it opens the file as it is
+  and says it exists, as for a file with content. Before, the problem was written to disk under the edits, and saving them met VS
+  Code's "file is newer" conflict.
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` leave no `__pycache__` folder beside your solution where Python writes
   bytecode by default: the runner has the interpreter write none before it imports the file, so nothing is written into your project,
   as README says.
 - When something is typed into the file as `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` puts the problem in, the
   insert is no longer reported as `Could not insert the problem`: it is tried once more, on the file as it is by then — above what
   was typed, or by the cursor as it is by then; the description is replaced and the starter not written again, as for any other
-  fetch —, and the message is shown only when that is refused too.
+  fetch —, and the message is shown only when that is refused too. Where the problem would have replaced its description and
+  would not by the file as it is by then — a line typed above the description, or, with `leetcode.insertPosition` set to `cursor`,
+  Enter at the end of its last line —, nothing is written and the message is shown: the file is not given a second description and a
+  second starter above your solution.
 - In a language whose description is line comments (`//`, `--`, `#`), a comment written right under the description — the blank line
   between them deleted or kept — is no longer replaced when the problem is fetched again into the same file: where the file holds
   the description as the extension writes it, it ends at its last line. That comment is below the description now, so with
   `leetcode.insertPosition` set to `cursor` and the cursor on it, the problem goes in above it as a second copy, as below any
-  description. A description that differs from the one fetched is still read to its last line that is a comment; where it is the
-  fetched one with more lines at its end, those lines now stay.
+  description. That holds too for a description written with `leetcode.keepExamples` the other way — its examples kept, or
+  removed — and for one whose spaces at the ends of lines the editor trimmed on save: it ends at its own last line, and of one that
+  had the examples at its end those lines go too. A description that differs otherwise from the one fetched (edited since, or changed
+  on LeetCode) is still read to its last line that is a comment.
 - A problem whose title LeetCode sends empty gets a header without a title line, instead of one that starts with a blank line
   (which hid the header's `URL:` line from `LeetCode: Open Problem in Browser` and `LeetCode: Copy Problem Link`).
 - A number typed the way the list shows it, with leading zeros (`0841`), finds its problem: the search drops the zeros before it

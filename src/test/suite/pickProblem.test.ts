@@ -309,7 +309,9 @@ suite('LeetCode: Fetch Problem', () => {
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 
-    test('the prefix typed away, the rows of such a search stay as long; the search typed without it then replaces them', async () => {
+    // BACKLOG P2-295. The prefix typed away, the text left is an ordinary query: the rows stay, unmarked in the turn of the keystroke, so
+    // that VS Code's filter narrows them as it does a search's without the prefix (on VS Code's own list: the last spec of the suite)
+    test('the prefix typed away, the rows of such a search stay unmarked until the search typed without it replaces them', async () => {
         const list = new FakeList();
         const asked: Asked[] = [];
         const shown: string[] = [];
@@ -322,10 +324,10 @@ suite('LeetCode: Fetch Problem', () => {
 
         list.type('two');
         assert.strictEqual(list.busy, true, 'the list waits for the newer search');
-        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)], 'the rows stay meanwhile');
+        assert.deepStrictEqual(list.items, [twoSumIIRow], 'the rows stay, unmarked in the turn of the keystroke');
         await until(() => asked.length === 2, 'the second search is asked');
         assert.strictEqual(list.busy, true, 'the list waits for the newer search');
-        assert.deepStrictEqual(list.items, [alwaysShown(twoSumIIRow)], 'the rows stay meanwhile');
+        assert.deepStrictEqual(list.items, [twoSumIIRow], 'the rows stay unmarked meanwhile');
 
         asked[1].resolve([twoSum, twoSumII, twoSumIII]);
         await until(() => !list.busy, 'the list stops waiting');
@@ -1101,6 +1103,56 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
         await run;
 
+        assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
+
+    // BACKLOG P2-295. The prefix typed away, the text left is an ordinary query, and the rows of the prefixed search are unmarked in the
+    // turn of the keystroke: VS Code's own filter narrows them before the newer search answers — a row whose line holds the text stays
+    // listed, and Enter takes it; one whose line does not is hidden, as in the first spec of this pair. No search here is answered after
+    // the first, so what is read is VS Code's filter over the rows the command left
+    test('the prefix typed away, the rows of such a search are left to VS Code filter before the newer search answers: one that matches stays, and Enter fetches it', async () => {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const fetched: Fetched[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(pick, shown));
+        pick.value = 'm: two';
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII, keysAndRooms]);
+        await until(() => pick.activeItems.length === 1 && !pick.busy, 'the rows are listed and the list stops waiting');
+        assert.deepStrictEqual(pick.items, [alwaysShown(twoSumIIRow), alwaysShown(keysAndRoomsRow)]);
+        // Whether a row is listed is read from the focus: "select next" moves it to the next listed row, and from the last back to the
+        // first, so with one row listed it stays where it is. A move takes within a few milliseconds (BACKLOG INFRA-60). The control:
+        // with both rows listed it reaches the second
+        const next = async (): Promise<string | undefined> => {
+            await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
+            await pause(150);
+            return focusedLabel(pick);
+        };
+        await pause(150);
+        assert.strictEqual(await next(), keysAndRoomsRow.label, 'both rows are listed');
+
+        // "two" is in the line of Two Sum II alone: the other row goes, unmarked, before the newer search answers
+        pick.value = 'two';
+        await until(() => asked.length === 2, 'the second search is asked');
+        assert.deepStrictEqual(pick.items, [twoSumIIRow, keysAndRoomsRow], 'the command unmarked the rows');
+        assert.strictEqual(asked[1].query, 'two');
+        // VS Code filters on its own time, and the rows are read after it could
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), twoSumIIRow.label, 'the row that matches is listed');
+        assert.strictEqual(await next(), twoSumIIRow.label, 'VS Code lists the row that matches alone');
+        assert.strictEqual(pick.busy, true, 'the list waits for the newer search');
+
+        // Typed back to "tw": still in that line alone
+        pick.value = 'tw';
+        await until(() => asked.length === 3, 'the third search is asked');
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), twoSumIIRow.label, 'the row that matches is listed');
+        assert.strictEqual(await next(), twoSumIIRow.label, 'VS Code lists the row that matches alone');
+
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await run;
         assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });

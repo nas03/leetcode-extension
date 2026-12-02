@@ -204,24 +204,40 @@ const NUMBER_LINE = /^LeetCode (\d+) - Difficulty: /;
 
 /**
  * The last line of the comments the extension wrote for a problem whose description is a line comment of `prefix`, where they open at `start`
- * of `lines` — `written` being the comments the extension writes for that problem now (`commentLines`; BACKLOG P2-91).
+ * of `lines` — `written` being the comments the extension may have written for that problem: those it writes now, and those of each other
+ * description the fetch handed on (`commentLines`; BACKLOG P2-91, P2-293).
  *
  * A line comment has no line that closes it, so its comments end at the last line that starts with the prefix — unless the document holds
- * `written` from `start`, line for line. Then they end at the last of those lines, and the comment lines under them, if there are any, are not
+ * one of `written` from `start`, line for line. Then they end at the last of those lines — of the longest, where several are held: a
+ * description that is another with more lines at its end holds that other too —, and the comment lines under them, if there are any, are not
  * the description's: a comment of the user's right under the description stays through a fetch of the problem again, the blank line the
- * extension writes between gone or kept. What stands under those lines is not looked at.
+ * extension writes between gone or kept. A line is held with the whitespace at its end left out on both sides, which an editor may have
+ * trimmed on save (P2-293). What stands under those lines is not looked at.
  *
- * Where the document does not hold `written` there — the comments were written from another description: fetched with other settings, or
- * before LeetCode changed it, or edited since —, nothing tells a comment of the user's under them from the description's last lines, and the
- * comments end where the prefix ends, as they did before P2-91 (BACKLOG P2-293). That costs the other way round: of a description that is the
- * fetched one with more lines at its end, those lines stay as well.
+ * Where the document holds none of them there — the comments were written before LeetCode changed the description, or edited since —,
+ * nothing tells a comment of the user's under them from the description's last lines, and the comments end where the prefix ends, as they
+ * did before P2-91. So too where it holds a shorter one and goes on as a longer one does for a line at least, to part from it further down:
+ * the longer one, changed since — ended at the shorter one's last line, its tail would stay under the new comments.
  */
-function lineCommentsEnd(lines: readonly string[], start: number, prefix: string, written: readonly string[]): number {
+function lineCommentsEnd(lines: readonly string[], start: number, prefix: string, written: readonly (readonly string[])[]): number {
+  // A line of the document from `start` on, and a line of comments, compared with the whitespace at their ends left out
+  const same = (at: number, line: string | undefined): boolean => line !== undefined && lines[start + at]?.trimEnd() === line.trimEnd();
+  const held = written.filter(comments => comments.every((line, index) => same(index, line))).map(comments => comments.length);
+  if (held.length > 0) {
+    const longest = Math.max(...held);
+    // Unless the document goes on as a longer one of them does — its line after the held ones is the document's too — and parts from it
+    // further down: that is the longer description, changed since (an example edited, or changed on LeetCode), not a comment of the
+    // user's under the shorter, and it is read to its last comment line as below (BACKLOG P2-293)
+    const longerChanged = written.some(comments => comments.length > longest && comments.slice(0, longest).every((line, index) => same(index, line)) && same(longest, comments[longest]));
+    if (!longerChanged) {
+      return start + longest - 1;
+    }
+  }
   let end = start;
   while (lines[end + 1]?.startsWith(prefix)) {
     end += 1;
   }
-  return written.every((line, index) => lines[start + index] === line) ? start + written.length - 1 : end;
+  return end;
 }
 
 /**
@@ -244,7 +260,8 @@ function docstringOpener(lines: readonly string[]): number {
  * the title the line that names the problem, with the number of `problem`. The comments end where their syntax does: a docstring at
  * its closing quotes, a block comment at the line its closer ends, a line comment at its last line that starts with the prefix — or, where
  * the document holds the comments the extension writes for the problem, line for line, with comment lines under them, at the extension's last
- * line, and those under them are the user's (`lineCommentsEnd`; BACKLOG P2-91).
+ * line, and those under them are the user's (`lineCommentsEnd`; BACKLOG P2-91) — so too for the comments of each description in
+ * `problem.descriptions`, and with the whitespace at a line's end left out (P2-293).
  *
  * So none is found under code, nor with the setting `leetcode.showHeader` off — then there is no header —, nor for another problem,
  * and comments of the user's are not mistaken for them unless they carry the header, line for line where the extension writes it.
@@ -272,7 +289,9 @@ export function problemComments(problem: LeetCodeProblem, lines: readonly string
   }
   let end: number;
   if (kind === 'line') {
-    end = lineCommentsEnd(lines, start, comments.prefix, commentLines(problem, language));
+    // The comments written now, and those of each other description the fetch handed on (BACKLOG P2-293)
+    const written = [problem.description, ...(problem.descriptions ?? [])].map(description => commentLines({ ...problem, description }, language));
+    end = lineCommentsEnd(lines, start, comments.prefix, written);
   } else {
     const closes = kind === 'docstring' ? (line: string) => line.startsWith('"""') : (line: string) => line.trimEnd().endsWith(comments.close);
     end = lines.findIndex((line, index) => index > start && closes(line));

@@ -87,8 +87,8 @@ function hasTab(document: vscode.TextDocument): boolean {
 /**
  * The editor to insert into once LeetCode has answered (BACKLOG P2-41, P2-180): `editor` while it is visible; when another file was shown in
  * its group meanwhile — VS Code then calls the editor closed and refuses an edit to it, though its document is still open — the
- * editor that shows that document elsewhere — in another group, or as a side of a diff editor in front of its own: its modified side by a
- * human's decision (P2-186), its original side as well, which no decision names (P2-198) —; else the editor that shows it again, in front,
+ * editor that shows that document elsewhere — in another group, or as a side of a diff editor in front of its own: either side, by a
+ * human's decision (P2-186 the modified side, P2-198 the original side as well) —; else the editor that shows it again, in front,
  * in the group it was
  * in — with the focus when VS Code's active editor is a file of that group, else without taking the focus (P2-185, P2-180) —;
  * undefined when the document was closed, or when VS Code does not show it again. Still open is both:
@@ -100,8 +100,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   if (vscode.window.visibleTextEditors.includes(editor)) {
     return editor;
   }
-  // Shown in another group meanwhile, or as the modified side of a diff editor (P2-186, a human's decision) — or as its original side,
-  // which no decision names (P2-198) —: that editor takes the problem, and nothing is brought to the front of the group it was in (P2-180)
+  // Shown in another group meanwhile, or as either side of a diff editor (P2-186 and P2-198, a human's decisions: the edit lands in the
+  // file's own document): that editor takes the problem, and nothing is brought to the front of the group it was in (P2-180)
   const visibleElsewhere = vscode.window.visibleTextEditors.find((visible) => visible.document === editor.document);
   if (visibleElsewhere !== undefined) {
     return visibleElsewhere;
@@ -129,14 +129,16 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * (`insertion`, src/insertPosition.ts): above the first line, or by the cursor. Where the document holds the comments the
  * extension wrote for this problem already (`problemComments`, src/text/python.ts), the description takes their place
  * instead: the code under it stays, the starter is not written again, and the message says so (BACKLOG P1-4b). Which
- * language that is, is the fetch's: the command chose it before and asks the crawler for it. A missing editor is reported
+ * language that is, is the fetch's: the command chose one before and asks the crawler for it — and the problem comes in it, or,
+ * LeetCode having no starter in it, in the one language sharing the file that LeetCode offers (BACKLOG P2-60). A missing editor is reported
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
- * editor that shows its document: the one in another group when the document is shown there — as the modified side of a diff editor too, in
- * that group or in the file's own (P2-186) —, else the one that shows it again in its
+ * editor that shows its document: the one in another group when the document is shown there — as either side of a diff editor too, in
+ * that group or in the file's own (P2-186, P2-198) —, else the one that shows it again in its
  * own group, in front: with the focus when VS Code's active editor is a file of that group, otherwise without taking it (`editorShowing`;
  * BACKLOG P2-41, P2-180, P2-185). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
- * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188). A failed fetch is reported as an error message,
- * and so is a document closed meanwhile and an edit refused twice; nothing is inserted then.
+ * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188) — unless the first would have replaced the comments
+ * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,
+ * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -171,8 +173,11 @@ export async function fetchAndInsert<TProblem>(
       // Two attempts (BACKLOG P2-188, a human's decision). VS Code refuses an edit built on a document changed since it was read —
       // something typed between the seam's read and its edit —: it resolves `false` and inserts nothing. The seam then tries once more,
       // on the document as it is then: the file is looked for again, the place is read anew, and the comments are replaced and the starter
-      // not written again by the same rules. A second refusal is reported, as a file that is gone is.
+      // not written again by the same rules — save where the first attempt would have replaced the comments and the second would not:
+      // nothing is written then (P2-203). A second refusal is reported, as a file that is gone is.
       let outcome: 'inserted' | 'replaced' | 'refused' = 'refused';
+      // Whether the first attempt would have replaced the comments: the second then writes only where it replaces them too (P2-203)
+      let firstReplaces = false;
       for (let attempt = 0; attempt < 2 && outcome === 'refused'; attempt++) {
         // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41): with the focus
         // when VS Code's active editor is a file of its own group — from the terminal and a QuickPick too, then (P2-190) —, else without
@@ -187,6 +192,8 @@ export async function fetchAndInsert<TProblem>(
         // is by then. The editor itself was read before (P0-9c)
         const { document, selection } = target;
         const lines = documentLines(document.getText());
+        // The comments the extension wrote for this problem at the start of the document, when it holds them: where the text would
+        // go there, they are replaced and the starter is not written again (P1-4b)
         const place = insertion(
             insertPosition((deps.insertPositionSetting ?? insertPositionSetting)()),
             lines,
@@ -199,6 +206,15 @@ export async function fetchAndInsert<TProblem>(
             range: new vscode.Range(place.line, place.character, place.replacesThrough, lines[place.replacesThrough].length),
             text: formatProblemComments(fetched),
         };
+        // The first attempt would have replaced the comments and the second would not — they are no longer at the document's start, a line
+        // typed above them; or, at `cursor`, a line break typed at the end of their last line has the cursor under them —: by the same rules
+        // the second attempt would put the whole problem in a second time, starter included, above the user's solution. It writes nothing
+        // then, and the refusal is reported, as before P2-188 (BACKLOG P2-203, a human's decision)
+        if (attempt === 0) {
+            firstReplaces = replacement !== undefined;
+        } else if (firstReplaces && replacement === undefined) {
+            break;
+        }
 
         // The suite's step between the read and the edit (P2-181), before each attempt. Nothing awaits from here to the edit, which
         // follows in the same turn

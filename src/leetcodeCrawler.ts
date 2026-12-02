@@ -1,7 +1,7 @@
 import { axiosTransport, CodeSnippet, DailyChallengeData, ExamplesData, HintsData, LeetCodeError, QuestionData, QuestionListData, QuestionListEntry, MAX_RETRIES, responseData, retryDelayMs, sendWithTimeout, transportError, Transport } from './leetcodeApi';
 import { ListedProblem, searchProblemList } from './search/local';
 import { htmlToText } from './text/html';
-import { isPython, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './text/languages';
+import { isPython, LANGUAGES, languageBySlug, languageToWrite, ProblemLanguage, PYTHON } from './text/languages';
 import { uncommentClassDefinitions } from './text/python';
 import { exampleInputs, runnableCode, sampleCalls } from './text/runnable';
 
@@ -32,9 +32,18 @@ export interface LeetCodeProblem {
   /**
    * The language the problem is written in — that of its starter code and of the comments `formatProblemContent` writes its
    * header and description in: LeetCode's `langSlug`, the key of a row of `LANGUAGES` (`src/text/languages.ts`). The language
-   * `fetchProblem` was asked for (BACKLOG P1-1c), Python3 when none was.
+   * `fetchProblem` was asked for (BACKLOG P1-1c), Python3 when none was; or, LeetCode offering no starter in it and exactly one
+   * in a language that shares its file, that one — Pandas for Python3, a SQL dialect for MySQL, and never from a language only
+   * the setting names (BACKLOG P2-60, `languageToWrite`).
    */
   language: string;
+  /**
+   * Every description the extension may have written for the problem from this answer of LeetCode's: the text `htmlToText` makes of its
+   * content with the examples kept and with them removed — both ways of the setting `leetcode.keepExamples`, whichever this fetch used
+   * (BACKLOG P2-293). What tells the comments of an earlier fetch in a document from a comment of the user's right under them, for a
+   * language of line comments (`problemComments`). Absent on a problem `fetchProblem` did not build: only `description` is then known.
+   */
+  descriptions?: readonly string[];
 }
 
 export interface LeetCodeProblemInfo {
@@ -92,7 +101,9 @@ function unexpectedShapeError(problemName: string, problemNumber: number): LeetC
  * language and, when LeetCode offers others, those. It says how to ask for one LeetCode offers: the slugs — what the setting
  * `leetcode.language` takes — of those this extension supports; and when there is none, that there is none. It is the same for every
  * language, Python3 included: since BACKLOG P1-1d a command asks for Python3 when the setting is `auto` and the file is in no other
- * language, and setting it is then what gets the user a language LeetCode offers.
+ * language, and setting it is then what gets the user a language LeetCode offers. Since BACKLOG P2-60 it is not raised when exactly one
+ * language that shares the file of `language` has a starter and `language` is one a file's language names (`languageToWrite`): that
+ * one is written in instead.
  */
 function noSnippetError(title: string, questionId: string, language: ProblemLanguage, snippets: CodeSnippet[]): LeetCodeError {
   const offered = snippets.map(snippet => snippet.lang).join(', ');
@@ -472,11 +483,13 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * Check if cache entry is still valid: younger than the minutes `leetcode.cacheTtlMinutes` sets at this call
+   * Check if cache entry is still valid: younger than the minutes `leetcode.cacheTtlMinutes` sets at this call. One dated in
+   * the future is not: the clock was put back after it was cached, as `isFresh` has it of the problem list (BACKLOG P2-92).
    */
   private isCacheValid<T>(entry: CacheEntry<T> | undefined): boolean {
     if (!entry) return false;
-    return Date.now() - entry.timestamp < this.cacheTtlMinutes() * 60 * 1000;
+    const age = Date.now() - entry.timestamp;
+    return age >= 0 && age < this.cacheTtlMinutes() * 60 * 1000;
   }
 
   /**
@@ -533,7 +546,10 @@ export class LeetCodeCrawler {
    * @param titleSlug Optional: The exact titleSlug from LeetCode (more reliable than converting name)
    * @param language Optional: the language to fetch the problem in, the slug of a row of `LANGUAGES`
    *   (`src/text/languages.ts`; BACKLOG P1-1c) — LeetCode's `langSlug`, the name of the starter picked. Python3 when
-   *   none is given. It is the problem's `language`: that of its starter and of the comments of its description.
+   *   none is given. It is the problem's `language`: that of its starter and of the comments of its description —
+   *   unless LeetCode has no starter in it and exactly one in a language that shares its file, which is written instead
+   *   (BACKLOG P2-60, `languageToWrite`: Pandas for Python3, a SQL dialect for MySQL; never from a language only the
+   *   setting names). The cache holds the problem under the language asked for.
    *   A Python starter alone (Python3's, Pandas') has its class definitions uncommented and is made runnable; another
    *   language's stands as LeetCode sent it.
    * @throws LeetCodeError For every failure: not-found, paid-only, no-snippet, unsupported-language, or a failed
@@ -606,7 +622,15 @@ export class LeetCodeCrawler {
 
     // Find the starter code of the language asked for: the snippet LeetCode names by its slug (BACKLOG P1-1c)
     const snippets = codeSnippets ?? [];
-    const starter = snippets.find(snippet => snippet.langSlug === language);
+    let starter = snippets.find(snippet => snippet.langSlug === language);
+
+    // None in the language asked for: when exactly one language that shares its file has one — Pandas for Python3, a SQL dialect for
+    // MySQL —, the problem is written in that one instead, and the file holds it (BACKLOG P2-60, `languageToWrite`); the starter of no
+    // other language is. `row` when LeetCode has none to give: then the language asked for is reported, as before
+    const written = starter === undefined ? languageToWrite(row, snippets.map(snippet => snippet.langSlug)) ?? row : row;
+    if (starter === undefined && written.slug !== language) {
+      starter = snippets.find(snippet => snippet.langSlug === written.slug);
+    }
 
     if (!starter) {
       throw noSnippetError(question.title, question.questionId, row, snippets);
@@ -619,7 +643,7 @@ export class LeetCodeCrawler {
     const description = htmlToText(content, { keepExamples });
 
     // Uncomment class definitions (TreeNode, ListNode, etc.): LeetCode ships them as comments in a Python starter alone
-    const python = isPython(row);
+    const python = isPython(written);
     const processedCode = python ? uncommentClassDefinitions(starter.code) : starter.code;
 
     const result: LeetCodeProblem = {
@@ -632,8 +656,11 @@ export class LeetCodeCrawler {
       topics: topics,
       url: problemUrl(problemSlug),
       showHeader: showHeader,
-      // The language asked for, whose row's comments the description follows (formatProblemContent)
-      language
+      // The language the problem is written in, whose row's comments the description follows (formatProblemContent): the one asked
+      // for, or the one of its file that LeetCode offers (BACKLOG P2-60)
+      language: written.slug,
+      // Both ways of `leetcode.keepExamples` from this one answer: what an earlier fetch with the other may have written (BACKLOG P2-293)
+      descriptions: keepExamples ? [description, htmlToText(content, { keepExamples: false })] : [htmlToText(content, { keepExamples: true }), description],
     };
 
     // Store in cache
@@ -729,7 +756,8 @@ export class LeetCodeCrawler {
    * Every problem LeetCode lists, in LeetCode's order, each problem with its `paidOnly` (BACKLOG P0-10b).
    *
    * A list fetched less than 24 hours ago is served without a request, from memory or from the store, which keeps
-   * it from one activation to the next (P0-10c). None, an older one or one of another shape is fetched again and
+   * it from one activation to the next (P0-10c) — the store's when it was fetched later than the one in memory, as
+   * another window's refresh is (BACKLOG P2-57). None, an older one or one of another shape is fetched again and
    * stored, and calls made while that fetch is on its way share it, its failure included. Nothing of a failed fetch
    * is kept. Each call resolves with a list of its own: changing it changes nothing the crawler keeps. `clearCache()`
    * forgets the list in memory alone.
@@ -767,17 +795,16 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * The problem list the crawler keeps when LeetCode answered it less than a day ago — from memory, or from the store —, and
-   * `undefined` when it keeps none: none was fetched, or the last is older than a day. LeetCode is asked for nothing, and no
-   * download starts or is waited for: the list of "LeetCode: Fetch Problem" shows its favourites with the titles and the
-   * difficulties this list holds for them before anything is typed (BACKLOG P2-122), where a download would not be waited for.
-   * A download on its way changes none of that: the list kept so far is answered while one is on its way — through a refresh too —,
-   * and `undefined` while one is, when nothing is kept. Each call answers with a list of its own: changing it changes nothing the
-   * crawler keeps.
+   * The problem list the crawler keeps when LeetCode answered it less than a day ago — from memory, or from the store when
+   * its list was fetched later (`keptListToServe`, BACKLOG P2-57) —, and `undefined` when it keeps none: none was fetched, or
+   * the last is older than a day. LeetCode is asked for nothing, and no download starts or is waited for: the list of
+   * "LeetCode: Fetch Problem" shows its favourites with the titles and the difficulties this list holds for them before
+   * anything is typed (BACKLOG P2-122), where a download would not be waited for. A download on its way changes none of that:
+   * the list kept so far is answered while one is on its way — through a refresh too —, and `undefined` while one is, when
+   * nothing is kept. Each call answers with a list of its own: changing it changes nothing the crawler keeps.
    */
   keptProblemList(): ListedProblem[] | undefined {
-    const kept = this.freshList(this.keptList) ?? this.storedList();
-    return kept?.problems.map(problem => ({ ...problem }));
+    return this.keptListToServe()?.problems.map(problem => ({ ...problem }));
   }
 
   /**
@@ -785,7 +812,7 @@ export class LeetCodeCrawler {
    * memory, or from the store —, else the one every call fetches until it has arrived.
    */
   private async currentProblemList(): Promise<ListedProblem[]> {
-    const kept = this.freshList(this.keptList) ?? this.storedList();
+    const kept = this.keptListToServe();
     if (kept !== undefined) {
       return kept.problems;
     }
@@ -865,16 +892,34 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * The store's list when it was fetched less than a day ago — kept in memory from now on —, else `undefined`: no
-   * store, nothing stored, a value of another shape, or one older than a day.
+   * The list served without a request, for `fetchProblemList` and `keptProblemList`: the one in memory when it was fetched
+   * less than a day ago — unless the store holds one that LeetCode answered later, and that is as young (BACKLOG P2-57) —,
+   * and `undefined` when neither does.
+   *
+   * The store is asked at every call, whether or not memory holds a list. Each VS Code window has a crawler of its own,
+   * and `refreshProblemList()` renews the memory of the window that ran it and the store: a crawler that went on over its
+   * own list without asking again searched over the list from before the refresh until that was a day old. A store's list
+   * is taken for being the later one, never for being the store's: one fetched before the list in memory leaves that list
+   * as it is — a store that could not be written after a refresh still holds the list from before it —, and so does one
+   * dated in the future or of another shape. The list taken is kept in memory in place of the crawler's own.
    */
-  private storedList(): StoredProblemList | undefined {
-    const stored: unknown = this.listStore?.get(PROBLEM_LIST_STORE_KEY);
-    if (!isStoredList(stored) || !isFresh(stored.fetchedAt)) {
-      return undefined;
+  private keptListToServe(): StoredProblemList | undefined {
+    const kept = this.freshList(this.keptList);
+    const stored = this.storedList();
+    if (stored === undefined || (kept !== undefined && stored.fetchedAt <= kept.fetchedAt)) {
+      return kept;
     }
     this.keptList = stored;
     return stored;
+  }
+
+  /**
+   * The store's list when it was fetched less than a day ago, else `undefined`: no store, nothing stored, a value of
+   * another shape, or one older than a day. It is kept in memory by `keptListToServe` alone, when it is the list served.
+   */
+  private storedList(): StoredProblemList | undefined {
+    const stored: unknown = this.listStore?.get(PROBLEM_LIST_STORE_KEY);
+    return isStoredList(stored) && isFresh(stored.fetchedAt) ? stored : undefined;
   }
 
   /**

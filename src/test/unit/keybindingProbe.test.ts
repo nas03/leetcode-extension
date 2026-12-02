@@ -13,6 +13,7 @@ import { noEditorMessage } from '../../fetchAndInsert';
 import { transportError } from '../../leetcodeApi';
 import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
 import { showHintsCommand } from '../../showHints';
+import { floorOf, vscodeVersion } from '../vscodeVersion';
 
 // `fetchAndInsert`, the two link commands and Show Hints take `vscode` for what they show. Nothing is shown here: only the text of
 // each message is read.
@@ -41,6 +42,8 @@ interface ProbeState {
   leftThrough?: string;
   at?: string;
   atIs?: string;
+  /** For a state whose reach proves itself: what is proved, in words; reach then gives what proved it, or null. */
+  proves?: string;
 }
 
 interface Probe {
@@ -75,21 +78,41 @@ interface Probe {
   refusingProxy(port: number): Record<string, string>;
   /** Presses a chord's keys in turn through `press`, and stops after a key before the last that started no chord: what each pressed key
    * did, the label of the key that started nothing (null when none did) and the labels of the keys not pressed after it. */
-  pressChord<R extends { label: string; chord?: boolean }>(
+  pressChord<R extends { label: string; chord?: boolean; stray?: string[] }>(
     keys: string[][],
     press: (key: string[], last: boolean) => Promise<R>,
-  ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[] }>;
+  ): Promise<{ results: R[]; unstarted: string | null; unpressed: string[]; stray: string[] }>;
   /** The detail of the check "runs" for a chord `pressChord` stopped. */
-  unstartedDetail(unstarted: string, unpressed: string[]): string;
+  unstartedDetail(unstarted: string, unpressed: string[], stray?: string[]): string;
   /** With the extension, whether a chord's first key pressed in a context started the chord there — log, status bar and state —, and the detail. */
   startedIn(
-    context: { leftThrough?: string; atIs?: string },
-    first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null },
+    context: { leftThrough?: string; atIs?: string; proves?: string },
+    first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null; reached?: unknown; chordEnd?: { chord: boolean; command: string | null } | null },
   ): { ok: boolean; detail: string };
+  /** Whether a ctrl+space, as `resolve` reports it, says the suggest widget lists a focused suggestion. */
+  focusedSuggestion(key: { command: string | null; when: string | null } | undefined): boolean;
+  /** Brings the suggest widget up with the probe's snippet focused: what proved it, or null. */
+  reachFocusedSuggestion(app: unknown, attempts?: number): Promise<{ proof: string | null; tried: string[] }>;
+  /** Presses a chord's first key until it starts a chord — the extension's keybindings registered —: how many presses; rejects after `deadline` ms. */
+  registered(press: () => Promise<{ chord: boolean }>, options: { label: string; version: string; deadline?: number; interval?: number }): Promise<number>;
+  /** The key VS Code binds to notebook.cell.joinBelow under notebookEditorFocused on `platform`. */
+  notebookKey(platform: string): string[];
+  /** Whether a key, as `resolve` reports it, ran VS Code's binding of a focused notebook editor. */
+  joinedBelow(key: { command: string | null; when: string | null } | undefined): boolean;
+  /** The keys in the log's lines that the probe did not press, as the log names them. */
+  strayKeys(lines: string[], pressed: string[][]): string[];
+  /** A check's status: PASS, FAIL, or DISTURBED when it failed with a key from the desktop among the keys it read; and those keys. */
+  verdict(ok: boolean, results?: ({ stray?: string[] } | undefined)[]): { status: 'PASS' | 'FAIL' | 'DISTURBED'; stray: string[] };
+  /** The run's last line. */
+  summary(failures: number, disturbed: number, skipped: number): string;
   /** What the status bar showed of a key, beside what the log said, in words for a check's detail. */
   statusBarSaid(key: { chord: boolean; chordMessage: boolean }): string;
   /** The error of a key VS Code `version`'s log gave no resolution of that the probe reads: by whether `since` — the log from the key on — names it. */
   unresolvedKeyError(version: string, pressed: string[], since: string[]): string;
+  /** The VS Code version the probe is asked for by `argv`: `vscodeVersion` of `repo`'s compiled src/test/vscodeVersion.ts on its package.json. */
+  askedVersion(argv: string[], repo?: string): string | undefined;
+  /** The version of the VS Code at `executable`; throws when it is not the version `asked` for. */
+  versionOf(executable: string, asked: string | undefined): string;
   /** An expression of the workbench page, true while an editor is open in the editor area. */
   EDITOR_OPEN: string;
   /** An expression of the workbench page, true once the instance shows the file `name` it was started with. */
@@ -115,17 +138,19 @@ interface Probe {
   /** The chords' first keys, each distinct key once, as the probe presses them. */
   firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
   /** Presses the chords' distinct first `keys` in the state `context` — each through `press` —, each in the state reached for it alone
-   * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. */
+   * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. `judge` is called with each
+   * key's label and report as soon as its key was read, before the next key is pressed (INFRA-76). */
   reachAndPress<R extends { label: string }>(
     app: unknown,
     context: ProbeState,
     keys: string[][],
     press: (key: string[]) => Promise<R>,
+    judge?: (label: string, first: R) => void,
   ): Promise<Map<string, R>>;
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
-    context: { leftThrough?: string; atIs?: string },
-    first: { leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null },
+    context: { leftThrough?: string; atIs?: string; proves?: string },
+    first: { leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null; reached?: unknown },
   ): { there: boolean; said: string };
 }
 
@@ -381,7 +406,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
   });
 
   it('CONTEXTS: the first keys are pressed with the suggest widget and the find widget open, in snippet mode and in a Python file — and a state the probe did not get to is no pass', () => {
-    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open', 'the find widget open', 'snippet mode', 'a Python file open']);
+    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open', 'a notebook open with its list of cells focused']);
     for (const context of probe.CONTEXTS) {
       expect(typeof context.reach).toBe('function');
       // The key is pressed where that state has the focus: an expression of the page.
@@ -393,7 +418,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     }
     // Each key is the state's own: a clause with only `editorFocus` in it proves no widget, and a context key of another
     // state would pass this one whenever both were open — or the other one alone.
-    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined]);
+    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined, undefined]);
     const [suggest, find, snippet, python] = probe.CONTEXTS;
     if (!find.at || !python.at) {
       throw new Error('the find widget and the Python file are seen by the page too: without that, the key is pressed anywhere');
@@ -413,7 +438,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     });
     // 1.74.0 words two of the clauses otherwise; the context key is the same.
     expect(probe.seenIn(find, left('closeFindWidget', 'editorFocus && findWidgetVisible && !isComposing')).there).toBe(true);
-    expect(probe.seenIn(suggest, left('hideSuggestWidget', 'suggestWidgetVisible && textInputFocus')).there).toBe(true);
+    expect(probe.seenIn(suggest, { ...left('hideSuggestWidget', 'suggestWidgetVisible && textInputFocus'), reached: { proof: 'ctrl+space ran toggleSuggestionDetails', tried: [] } }).there).toBe(true);
     expect(probe.seenIn(snippet, left('leaveSnippet', 'inSnippetMode && textInputFocus')).there).toBe(true);
     expect(probe.seenIn(snippet, left('leaveSnippet', 'editorTextFocus && inSnippetMode')).there).toBe(true);
     // The widget did not open: Escape matched nothing — the key was pressed in an editor that was not in that state, and
@@ -434,6 +459,166 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A file is no widget, which Escape leaves: the page says which tab is active and that its editor has the focus.
     expect(probe.seenIn(python, { leftBy: null, at: true })).toEqual({ there: true, said: '; probe.py is the active tab and its editor has the focus' });
     expect(probe.seenIn(python, { leftBy: null, at: false })).toEqual({ there: false, said: ' — the probe did not get there' });
+  });
+
+  it('the suggest widget: reached with a suggestion listed and focused, proven by what ctrl+space runs — and not reached is no pass (INFRA-28)', async () => {
+    // [executed 2026-12-01, macOS, 1.148.0 and 1.74.0] ctrl+space with the widget open: toggleSuggestionDetails with a suggestion focused,
+    // focusSuggestion with none; with no widget, Trigger Suggest.
+    const toggle = { command: 'toggleSuggestionDetails', when: 'suggestWidgetHasFocusedSuggestion && suggestWidgetVisible && textInputFocus' };
+    const focus = { command: 'focusSuggestion', when: 'suggestWidgetVisible && textInputFocus && !suggestWidgetHasFocusedSuggestion' };
+    const trigger = { command: 'editor.action.triggerSuggest', when: 'editorHasCompletionItemProvider && textInputFocus && !editorReadonly' };
+    expect(probe.focusedSuggestion(toggle)).toBe(true);
+    for (const key of [focus, trigger, { command: 'toggleSuggestionDetails', when: '!suggestWidgetHasFocusedSuggestion' }, { command: null, when: null }, undefined]) {
+      expect(probe.focusedSuggestion(key)).toBe(false);
+    }
+    // A stand-in for the probe's app: the outcomes of each ctrl+space in turn; what is typed and pressed is recorded.
+    const app = (outcomes: object[]) => {
+      const done: string[] = [];
+      return {
+        done,
+        focus: async () => { done.push('focus'); },
+        text: async (text: string) => { done.push(`text ${JSON.stringify(text)}`); },
+        resolve: async (parts: string[], { stay }: { stay?: boolean }) => {
+          done.push(`${parts.join('+')}${stay ? ' (stay)' : ''}`);
+          return { label: parts.join('+'), chord: false, ...(outcomes.shift() ?? trigger) };
+        },
+      };
+    };
+    // The widget comes late, its first row is focused, then the details are shown: that toggle is the proof, and no key follows it.
+    const late = app([trigger, focus, toggle, toggle]);
+    expect(await probe.reachFocusedSuggestion(late)).toEqual({ proof: `ctrl+space ran toggleSuggestionDetails, when: ${toggle.when}`, tried: [trigger.command, focus.command, toggle.command] });
+    // Typed after a space, so the prefix is a word of its own; every key stays: Escape would close the widget.
+    expect(late.done).toEqual(['focus', 'text " probesnip"', 'ctrl+space (stay)', 'ctrl+space (stay)', 'ctrl+space (stay)']);
+    // Never focused within the attempts: null, after that many keys and no more.
+    const never = app([]);
+    expect(await probe.reachFocusedSuggestion(never, 3)).toEqual({ proof: null, tried: [trigger.command, trigger.command, trigger.command] });
+    expect(never.done.filter((step) => step.startsWith('ctrl+space'))).toHaveLength(3);
+    // A ctrl+space the log has no resolution of — resolve throws — is a try that is named, not the end of the run.
+    const unlogged = { ...app([]), resolve: async () => { throw new Error('VS Code 1.74.0 logged no line that names the key "ctrl+space"'); } };
+    expect(await probe.reachFocusedSuggestion(unlogged, 2)).toEqual({ proof: null, tried: ['no resolution in the log', 'no resolution in the log'] });
+    // A first press that proves it ends the reach at once.
+    expect(await probe.reachFocusedSuggestion(app([toggle, focus]))).toEqual({ proof: `ctrl+space ran toggleSuggestionDetails, when: ${toggle.when}`, tried: [toggle.command] });
+    // The state is seen only with that proof.
+    const [suggest] = probe.CONTEXTS;
+    expect(suggest.proves).toBe('a suggestion of the list has the focus');
+    const hidden = { command: 'hideSuggestWidget', when: 'suggestWidgetVisible && textInputFocus' };
+    expect(probe.seenIn(suggest, { leftBy: hidden, reached: { proof: null, tried: ['editor.action.triggerSuggest', 'focusSuggestion'] } })).toEqual({
+      there: false,
+      said: " — the probe did not get there: VS Code's log never said that a suggestion of the list has the focus (it ran editor.action.triggerSuggest, focusSuggestion)",
+    });
+    expect(probe.seenIn(suggest, { leftBy: hidden, reached: { proof: 'ctrl+space ran toggleSuggestionDetails, when: w', tried: [] } })).toEqual({
+      there: true,
+      said: '; a suggestion of the list has the focus (ctrl+space ran toggleSuggestionDetails, when: w); Escape then left through "hideSuggestWidget, when: suggestWidgetVisible && textInputFocus"',
+    });
+    // With the extension, a state not seen after the chord names what the Escape that was to end the chord did.
+    const key = { label: 'alt+cmd+j', chord: true, command: null, chordMessage: true, at: null, reached: { proof: 'r', tried: [] } };
+    expect(probe.startedIn(suggest, { ...key, leftBy: { command: null, when: null }, chordEnd: { chord: false, command: 'hideSuggestWidget' } }).detail).toBe(
+      'alt+cmd+j waits for the rest of the chord, and the status bar says so — the probe did not get there: Escape is bound to nothing; the Escape before, which was to end the chord, runs hideSuggestWidget',
+    );
+    expect(probe.startedIn(suggest, { ...key, leftBy: hidden, chordEnd: { chord: false, command: null } }).detail).not.toContain('the Escape before');
+  });
+
+  it('registered: with the extension the first check waits, within a deadline, until a chord\'s first key starts a chord — a late registration passes, one that never comes is a start not ready (INFRA-29)', async () => {
+    // The extension's keybindings come in at the third press: three presses, two pauses between them.
+    const outcomes = [false, false, true, true];
+    let presses = 0;
+    const started = Date.now();
+    expect(await probe.registered(async () => ({ chord: outcomes[presses++] }), { label: 'alt+cmd+j', version: '1.74.0', deadline: 5000, interval: 50 })).toBe(3);
+    expect(presses).toBe(3);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(100);
+    // At once: one press, no pause.
+    expect(await probe.registered(async () => ({ chord: true }), { label: 'alt+cmd+j', version: '1.148.0' })).toBe(1);
+    // Never: after the deadline, an error that says the start was not ready — and no sooner.
+    let tried = 0;
+    const before = Date.now();
+    await expect(probe.registered(async () => { tried += 1; return { chord: false }; }, { label: 'alt+cmd+j', version: '1.148.0', deadline: 200, interval: 50 })).rejects.toThrow(
+      /^VS Code 1\.148\.0 did not start a chord on alt\+cmd\+j within 200 ms \(\d+ presses\): the extension's keybindings were not registered\. No check was read: run the probe again$/,
+    );
+    expect(Date.now() - before).toBeGreaterThanOrEqual(200);
+    expect(tried).toBeGreaterThan(2);
+  });
+
+  it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells, and left as it was (INFRA-26)', async () => {
+    const notebook = probe.CONTEXTS[4];
+    expect(notebook.is).toBe('a notebook open with its list of cells focused');
+    expect(notebook.proves).toBe('a notebook editor has the focus');
+    expect(notebook.focus).toBe("document.querySelector('.notebookOverlay .monaco-list')?.focus()");
+    expect(notebook.at).toContain('.notebookOverlay');
+    // [executed 2026-12-01, macOS, 1.148.0 and 1.74.0] ctrl+alt+j with the list of cells focused; Win+Alt+J elsewhere, read from the defaults.
+    expect(probe.notebookKey('darwin')).toEqual(['ctrl', 'alt', 'j']);
+    expect(probe.notebookKey('linux')).toEqual(['alt', 'cmd', 'j']);
+    expect(probe.notebookKey('win32')).toEqual(['alt', 'cmd', 'j']);
+    const joined = { command: 'notebook.cell.joinBelow', when: 'notebookEditorFocused' };
+    expect(probe.joinedBelow(joined)).toBe(true);
+    for (const key of [{ command: 'notebook.cell.joinBelow', when: '!notebookEditorFocused' }, { command: 'editor.action.joinLines', when: 'editorTextFocus' }, { command: null, when: null }, undefined]) {
+      expect(probe.joinedBelow(key)).toBe(false);
+    }
+    // A stand-in for the probe's app: what the page answers, what the key resolves to; what is pressed and typed is recorded.
+    const app = (page: { open?: boolean; listed?: boolean; focused?: boolean }, key: object = joined) => {
+      const done: string[] = [];
+      return {
+        done,
+        press: async (parts: string[]) => { done.push(parts.join('+')); },
+        text: async (text: string) => { done.push(`text ${text}`); },
+        inPage: async (expression: string) => (expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
+          : expression.includes('.notebookOverlay') ? page.focused ?? true
+            : page.open ?? true),
+        resolve: async (parts: string[], options: { focus?: string; stay?: boolean }) => {
+          done.push(`resolve ${parts.join('+')} ${options.stay ? 'stay' : ''} ${options.focus === notebook.focus ? 'in the list' : 'elsewhere'}`);
+          return { label: parts.join('+'), chord: false, ...key };
+        },
+      };
+    };
+    const quickOpen = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
+    const keyOf = probe.notebookKey(process.platform).join('+');
+    const ok = app({});
+    expect(await notebook.reach(ok)).toEqual({ proof: `${keyOf} ran notebook.cell.joinBelow, when: notebookEditorFocused`, tried: ['notebook.cell.joinBelow'] });
+    expect(ok.done).toEqual([quickOpen, 'text probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`]);
+    // Each step that does not come is said, and no key is pressed after it.
+    const unlisted = app({ listed: false });
+    expect(await notebook.reach(unlisted, 50)).toEqual({ proof: null, tried: ['Quick Open did not list probe.ipynb first'] });
+    expect(unlisted.done).toEqual([quickOpen, 'text probe.ipynb', 'escape']);
+    expect(await notebook.reach(app({ open: false }), 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
+    // A text editor of the notebook's JSON: the key is VS Code's join of lines, or nothing — no proof.
+    expect(await notebook.reach(app({}, { command: null, when: null }))).toEqual({ proof: null, tried: ['nothing'] });
+    // The state is there only with the proof and the focus in the notebook.
+    const proven = { leftBy: { command: 'list.clear', when: 'listFocus' }, at: true, reached: { proof: 'p', tried: [] } };
+    expect(probe.seenIn(notebook, proven)).toEqual({ there: true, said: '; a notebook editor has the focus (p); the focus is in the notebook' });
+    expect(probe.seenIn(notebook, { ...proven, at: false }).there).toBe(false);
+    expect(probe.seenIn(notebook, { ...proven, reached: { proof: null, tried: ['nothing'] } }).there).toBe(false);
+    // Left as it was — the key joined its cells —: reverted and closed in one command, which the palette lists first for its title.
+    const titles: string[] = [];
+    const window = (active: string) => ({ runCommand: async (title: string) => { titles.push(title); }, inPage: async (expression: string) => expression.includes(JSON.stringify(active)) });
+    await notebook.undo?.(window('probe.ipynb'));
+    // A reach that did not open it left another file active: nothing is reverted.
+    await notebook.undo?.(window('probe.txt'));
+    expect(titles).toEqual(['View: Revert and Close Editor']);
+  });
+
+  it('a key from the desktop: found among the lines a check reads, and a check that failed with one is DISTURBED, not FAIL — the run asks to be repeated (INFRA-30)', () => {
+    const line = (text: string) => `%c INFO color: #33f [KeybindingService]: ${text}`;
+    const altCmdJ = line('/ Received  keydown event - modifiers: [alt,meta], code: KeyJ, keyCode: 74, key: j');
+    const escape = line('/ Received  keydown event - modifiers: [], code: Escape, keyCode: 27, key: Escape');
+    const right = line('/ Received  keydown event - modifiers: [], code: ArrowRight, keyCode: 39, key: ArrowRight');
+    const typedJ = line('/ Received  keydown event - modifiers: [], code: KeyJ, keyCode: 74, key: j');
+    const soft = line('/ Soft dispatching keyboard event');
+    const pressed = [['alt', 'cmd', 'j'], ['escape']];
+    // The probe's own keys, and a first pass, are not stray.
+    expect(probe.strayKeys([altCmdJ, soft, escape, escape], pressed)).toEqual([]);
+    // [executed 2026-11-30, macOS, 1.148.0, INFRA-4's throwaway] an ArrowRight between the keys of a chord ended it; a j typed without
+    // its modifiers is not the probe's alt+cmd+j either.
+    expect(probe.strayKeys([altCmdJ, soft, right, escape], pressed)).toEqual(['modifiers: [], code: ArrowRight']);
+    expect(probe.strayKeys([altCmdJ, typedJ], pressed)).toEqual(['modifiers: [], code: KeyJ']);
+
+    expect(probe.verdict(true, [{ stray: ['modifiers: [], code: ArrowRight'] }])).toEqual({ status: 'PASS', stray: [] });
+    expect(probe.verdict(false, [{ stray: [] }, undefined])).toEqual({ status: 'FAIL', stray: [] });
+    expect(probe.verdict(false)).toEqual({ status: 'FAIL', stray: [] });
+    expect(probe.verdict(false, [{ stray: [] }, { stray: ['modifiers: [], code: ArrowRight'] }])).toEqual({ status: 'DISTURBED', stray: ['modifiers: [], code: ArrowRight'] });
+
+    expect(probe.summary(0, 0, 2)).toBe('all checks passed; 2 chord(s) not pressed to the end');
+    expect(probe.summary(1, 0, 0)).toBe('1 check(s) failed');
+    expect(probe.summary(0, 2, 2)).toBe('2 check(s) disturbed by a key from the desktop: run the probe again; 2 chord(s) not pressed to the end');
+    expect(probe.summary(1, 2, 0)).toBe('1 check(s) failed; 2 check(s) disturbed by a key from the desktop: run the probe again');
   });
 
   it('startedIn: with the extension a first key pressed in a state of CONTEXTS passes only when the log and the status bar saw the chord and the probe got to the state (INFRA-27)', () => {
@@ -488,12 +673,21 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const editor = {
       focus: vi.fn(async () => { calls.push('focus'); }),
       text: vi.fn(async (text: string) => { calls.push(`text ${text}`); }),
-      press: vi.fn(async (key: string[]) => { calls.push(`press ${key.join('+')}`); }),
+      // The state proves itself since INFRA-28: ctrl+space is resolved until the log names a focused suggestion — here at once.
+      resolve: vi.fn(async (key: string[]) => {
+        calls.push(`resolve ${key.join('+')}`);
+        return { command: 'toggleSuggestionDetails', when: 'suggestWidgetVisible && suggestWidgetHasFocusedSuggestion' };
+      }),
     };
-    await probe.reachAndPress(editor, suggest, keys, press);
+    const suggested = await probe.reachAndPress(editor, suggest, keys, press);
     expect(calls).toEqual([
-      'focus', 'text probesnip', 'press ctrl+space', 'key alt+cmd+j',
-      'focus', 'text probesnip', 'press ctrl+space', 'key alt+cmd+u',
+      'focus', 'text  probesnip', 'resolve ctrl+space', 'key alt+cmd+j',
+      'focus', 'text  probesnip', 'resolve ctrl+space', 'key alt+cmd+u',
+    ]);
+    // What each reach proved goes with its key's report, for `seenIn` (INFRA-28 met INFRA-110 at the merge).
+    expect([...suggested.values()].map((first) => (first as { reached?: { proof: string | null } }).reached?.proof)).toEqual([
+      'ctrl+space ran toggleSuggestionDetails, when: suggestWidgetVisible && suggestWidgetHasFocusedSuggestion',
+      'ctrl+space ran toggleSuggestionDetails, when: suggestWidgetVisible && suggestWidgetHasFocusedSuggestion',
     ]);
     // With no key to press, the state is neither reached nor undone.
     calls.length = 0;
@@ -503,9 +697,35 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // nowhere else a state reached for a key or undone. A loop written in other words than these gets past, and the probe with the
     // manifest's one first key cannot tell: only a run with two shows it.
     const text = readFileSync(script, 'utf8');
-    expect(text.match(/= await reachAndPress\(app, context, firstKeys\(chords\),/g)).toHaveLength(2);
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\(chords\),/g)).toHaveLength(2);
     expect(text.match(/context\.reach\(app\)/g)).toHaveLength(1);
     expect(text.match(/\.undo\(app\)/g)).toHaveLength(1);
+  });
+
+  it('reachAndPress: each key is judged as soon as it was read — a press that throws on the second key has had the first judged already, and both passes judge through it (INFRA-76)', async () => {
+    const python = probe.CONTEXTS[3];
+    const keys = [['alt', 'cmd', 'j'], ['alt', 'cmd', 'u']];
+    const calls: string[] = [];
+    const app = { runCommand: vi.fn(async (title: string) => { calls.push(title); }) };
+    const press = async (key: string[]) => {
+      const label = key.join('+');
+      if (label === 'alt+cmd+u') {
+        // As `resolve` does when the log names no line of the key (unresolvedKeyError).
+        throw new Error(`${label} was not resolved`);
+      }
+      calls.push(`key ${label}`);
+      return { label };
+    };
+    const judge = (label: string, first: { label: string }) => { calls.push(`judged ${label} as ${first.label}`); };
+    await expect(probe.reachAndPress(app, python, keys, press, judge)).rejects.toThrow('alt+cmd+u was not resolved');
+    expect(calls).toEqual([
+      'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor', 'judged alt+cmd+j as alt+cmd+j',
+      'View: Open Next Editor',
+    ]);
+    // Both passes hand the helper what judges a key, and nothing reads its map afterwards to check: read from the probe's text.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\(chords\), \(key\) => app\.resolve\(key, \{ focus: context\.focus, at: context\.at \}\), \(label, first\) => \{/g)).toHaveLength(2);
+    expect(text).not.toMatch(/const firsts = await reachAndPress/);
   });
 
   it('statusBarSaid: a chord the status bar did not show is said as such, with what may have done it and neither as the cause — never "and the status bar says so" (INFRA-31)', () => {
@@ -684,6 +904,19 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // The FAIL line says which key started nothing and which were left unpressed.
     expect(probe.unstartedDetail('alt+cmd+j', ['cmd+o'])).toBe(
       "not pressed to the end: VS Code's log saw alt+cmd+j start no chord, so cmd+o was not pressed — outside a chord it runs whatever VS Code binds it to there",
+    );
+    // A key from the desktop after a key that started the chord ends it too (INFRA-30): [executed 2026-12-01, macOS, 1.148.0 and 1.74.0, a
+    // throwaway ArrowRight after alt+cmd+j] cmd+r pressed after it alone ran workbench.action.reloadWindow. So the next key is not pressed.
+    const desktop: string[] = [];
+    const strayed = await probe.pressChord(chord('alt+cmd+j', 'cmd+r'), async (key: string[], last: boolean) => {
+      desktop.push(key.join('+'));
+      return { label: key.join('+'), chord: !last, stray: ['modifiers: [], code: ArrowRight'] };
+    });
+    expect(desktop).toEqual(['alt+cmd+j']);
+    expect([strayed.unstarted, strayed.unpressed, strayed.stray]).toEqual(['alt+cmd+j', ['cmd+r'], ['modifiers: [], code: ArrowRight']]);
+    expect(whole.stray).toEqual([]);
+    expect(probe.unstartedDetail('alt+cmd+j', ['cmd+r'], ['modifiers: [], code: ArrowRight'])).toBe(
+      'not pressed to the end: after alt+cmd+j a key the probe did not press came in, which ends a chord, so cmd+r was not pressed — outside a chord it runs whatever VS Code binds it to there',
     );
   });
 
@@ -923,6 +1156,32 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.LAUNCHED('probe.txt')).not.toContain('view-line');
   });
 
+  it('--floor: the probe asks for the version the launcher of the extension tests asks for — its own vscodeVersion, compiled — and fails a run on another VS Code (INFRA-23)', () =>
+    withTempDir((repo) => {
+      // A repository whose out/ holds a stand-in for the compiled src/test/vscodeVersion.ts: it records what it is given.
+      const manifest = { engines: { vscode: '^1.74.0' }, contributes: {} };
+      writeFileSync(join(repo, 'package.json'), JSON.stringify(manifest));
+      // Without out/: refused, before any VS Code is asked for — a run on the floor would run on the newest release.
+      expect(() => probe.askedVersion(['--floor'], repo)).toThrow(`${join('out', 'test', 'vscodeVersion.js')} is missing: every run of the probe reads through it which VS Code to run on — with --floor, the oldest engines.vscode admits. Compile first (npm run compile)`);
+      mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+      writeFileSync(join(repo, 'out', 'test', 'vscodeVersion.js'), 'exports.vscodeVersion = (argv, manifest) => JSON.stringify([argv, manifest.engines.vscode]);');
+      expect(probe.askedVersion(['--floor'], repo)).toBe('[["--floor"],"^1.74.0"]');
+      expect(probe.askedVersion([], repo)).toBe('[[],"^1.74.0"]');
+      // And that function, on this repository's manifest, is the floor with --floor and the newest release without (src/test/vscodeVersion.ts).
+      const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { engines: { vscode: string } };
+      expect(vscodeVersion(['--floor'], pkg)).toBe(floorOf(pkg.engines.vscode));
+      expect(vscodeVersion([], pkg)).toBeUndefined();
+
+      // The version is read from the folder @vscode/test-electron unpacks into; asked for one, another fails the run.
+      const floor = '/repo/.vscode-test/vscode-darwin-arm64-1.74.0/Visual Studio Code.app/Contents/MacOS/Electron';
+      const newest = '/repo/.vscode-test/vscode-darwin-arm64-1.148.0/Visual Studio Code.app/Contents/MacOS/Electron';
+      expect(probe.versionOf(floor, '1.74.0')).toBe('1.74.0');
+      expect(probe.versionOf(newest, undefined)).toBe('1.148.0');
+      expect(probe.versionOf('/somewhere/code', undefined)).toBe('unknown version');
+      expect(() => probe.versionOf(newest, '1.74.0')).toThrow(`the probe was asked for VS Code 1.74.0 and got 1.148.0 (${newest}): no check was read`);
+      expect(() => probe.versionOf('/somewhere/code', '1.74.0')).toThrow('the probe was asked for VS Code 1.74.0 and got a VS Code of no version it reads');
+    }));
+
   it('removeProfile: removes the profile of an ended instance', () =>
     withTempDir(async (dir) => {
       mkdirSync(join(dir, 'user'));
@@ -1076,6 +1335,26 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         expect(run.status).toBe(1);
         expect(run.stderr).toContain('out/extension.js is missing');
         // It said so before it asked for a VS Code: the download would have gone into the repository.
+        expect(run.stdout).toBe('');
+        expect(existsSync(join(repo, '.vscode-test'))).toBe(false);
+      }));
+
+    it('with --floor, hands its own arguments to the compiled vscodeVersion before it asks for a VS Code (INFRA-23)', () =>
+      withTempDir((repo) => {
+        mkdirSync(join(repo, 'scripts', 'test'), { recursive: true });
+        copyFileSync(script, join(repo, 'scripts', 'test', 'keybinding.test.js'));
+        symlinkSync(join(root, 'node_modules'), join(repo, 'node_modules'), 'junction');
+        const keybindings = [{ command: 'probe.nothing', key: 'ctrl+k ctrl+l', mac: 'cmd+k cmd+l' }];
+        writeFileSync(join(repo, 'package.json'), JSON.stringify({ main: './out/extension.js', engines: { vscode: '^1.74.0' }, contributes: { keybindings } }));
+        mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+        writeFileSync(join(repo, 'out', 'extension.js'), '');
+        // A stand-in that stops the run with what it was given: no VS Code is asked for.
+        writeFileSync(join(repo, 'out', 'test', 'vscodeVersion.js'), "exports.vscodeVersion = (argv, manifest) => { throw new Error('asked with ' + JSON.stringify([argv, manifest.engines.vscode])); };");
+
+        const run = spawnSync(process.execPath, [join(repo, 'scripts', 'test', 'keybinding.test.js'), '--floor'], { encoding: 'utf8', timeout: 20_000 });
+        expect(run.error).toBeUndefined();
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain('asked with [["--floor"],"^1.74.0"]');
         expect(run.stdout).toBe('');
         expect(existsSync(join(repo, '.vscode-test'))).toBe(false);
       }));
