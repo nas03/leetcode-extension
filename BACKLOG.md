@@ -5016,7 +5016,7 @@ folded two into one and named a fifth that was the loop's and the pinned spec's;
 follow-ups, both taken as wording. None returned APPROVE: the third's fixes were not read again, and were held to this record by hand.
 Follow-ups: P2-376 (a human's decision on the focus), P2-377.
 
-### [ ] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
+### [!] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
 **Why:** P2-340's reading. With the focus on the second of two rows, `m: ` typed away leaves the focus on the first, and Enter fetches that one.
 It is VS Code's doing at every value change — also where the command redraws nothing —, and done before `onDidChangeValue` reaches the command:
 what `activeItems` holds there is the first row already. So the star's way (the focused row read before the rows are set and given back after)
@@ -5029,8 +5029,11 @@ keystroke is known.
 among them that a focus asked for by name in a listener of the change lands on 1.74.0 and on 1.149.0, and that one set at every change of the
 active row loops on 1.74.0 — so the question is what the list should do, not whether it can. Whether the scroll goes with the focus was not
 measured (a list of two rows does not scroll).
+**Blocked:** a human's decision — the loop recommends as now; unblocked when a human decides, as P2-296's was (2026-12-02: taken as this lane's
+first item by file order once `scripts/lanes.conf`'s search line held it, and left to the human: nothing here is the loop's to build).
+**Attempts:** 0
 
-### [ ] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
+### [x] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
 **Why:** P2-289 asks that a later run read whole be filed with its title. [executed 2026-12-02, macOS arm64, lane search; each while P2-340's
 throwaway probes stood in `pickProblem.test.ts`, and the floor run also under a mutant of the unmarking in `src/pickProblem.ts`, since restored —
 nothing in either that these two specs read] On 1.148.0, `npm run test:ext`, one run in seventeen: `fetchAndInsert` — `shown again while the focus
@@ -5041,7 +5044,52 @@ test:ext:floor`, one run in three: `Show Hints (BACKLOG P1-10g)` — `the focus 
 lane's suite ran at the same moment was not looked at.
 **Done when:** each of the two ends pending, not red, where what it needs does not come — a second key that does not arrive, a list that does not
 hide —, with no assertion weakened; or a human decides they stay as they are and the flake is accepted.
-**Notes:** the files are the core lane's (`fetchAndInsert.test.ts`) and the features lane's (`showHints.test.ts`): to route.
+**Notes:** the files are the core lane's (`fetchAndInsert.test.ts`) and the features lane's (`showHints.test.ts`): routed to lane search by the
+integrator (`85a9b68`; `scripts/lanes.conf`'s search line holds the id since) and taken from that lane: the edits stay inside three specs' bodies.
+**Done:** this commit — each ends pending where the window has not the desktop's focus when what it needs has not come; no assertion is
+dropped or weakened, and one moved after those that need no key: where the focus is the window's, each is red as before.
+`src/test/suite/fetchAndInsert.test.ts`, `shown again while the focus is in another group`: what needs no key is read first — the problem in,
+the file in front of its own group and the other not, VS Code's active editor still the other group's file, the other file unchanged, no
+error shown —, then the three files holding what they held before the key, so the second key is in none, means pending where
+`vscode.window.state.focused` reads `false` 100 ms after the key; a key in `document` is red at the first assertion, as before; in no file
+with the state read `true`, or anywhere but after the first key in `beside`, red at the assertion on `beside`, which follows. The spec after
+it (P2-185's) types a second key the same way and is read the same way: not named in the Done when, and the same failure by construction —
+what needs no key read first too (the file in front of its own group and the other not, no error, the message shown), pending where the two
+files hold what they held before the key and the state reads `false`; its comment says so. `src/test/suite/showHints.test.ts`, `the focus
+leaving the list closes it`: the 2 s of `until` in a loop of its own, as `revealing` has one; a run not settled after them is pending — the
+list hidden first, by `pick.hide()` — where the state reads `false`, and `ended` fails the spec as before where it reads `true`. The 100 ms
+follow `waitingForItsList` (`extension.test.ts`), which reads a loss that long after its run returned: VS Code tells of the window's state on
+its own time.
+The cause, measured: the window lost the desktop's focus between its two readings. [executed 2026-12-02, macOS arm64, VS Code 1.149.0; throwaway
+probes since removed, each in the spec itself, waiting up to 150 s for the focus to leave the window — it did in both] (1) In `fetchAndInsert`'s
+spec, the first key arrived; the focus left 20.8 s later; the key typed after the problem, the seam's work done, was in no file;
+`state.focused` read `false` at once and 100 ms after; the spec ended pending. (2) In `showHints`' spec the focus passed its first reading and
+left 111 s later, before the list was shown; the list was shown without it and its first row had the focus;
+`workbench.action.focusActiveEditorGroup` hid nothing in 2 s; the state read `false`; the list hidden, the spec ended pending. (3) A run that
+began without the focus: `type('#')` reached no file and the state read `false` — the first key's skip, read again on 1.149.0. What took the
+focus was not looked at; in the same half hour three runs of the tree with the change, before any probe, printed `318 passing`, `315 passing,
+3 pending` and `317 passing, 1 pending`. The probes and the first controls ran on the tree before the review's two tightenings — the
+conditions made exact, and four assertions of P2-185's spec moved before its skip. Controls then, one run, each of the three waiting for the
+focus first and logging it there (throwaways since removed): `315 passing, 3 failing` — the second key not typed and the condition forced
+off: `Expected values to be strictly equal`, at `beside`'s text; in P2-185's spec the other file shown again before the key, so the key went
+into it: `the key typed after the problem went into the file shown again`; the command not run and the condition forced off: `the run ends:
+not within 2 s`. On the final tree, nothing forced, the second key not typed and the command not run: with the focus at the read, as each
+logged — in one run the two of `fetchAndInsert` red (`315 passing, 2 failing`: `Expected values to be strictly equal`, `'#beside\n'` for
+`'#*beside\n'`, and `the key typed after the problem went into the file shown again`; that run printed no line of the third and counted 317
+tests where the suite holds 318, not explained; in the run before it, the third with its condition forced off and the window focused, red:
+`the run ends: not within 2 s`); in another run, the window without the focus from the start (`314 passing, 4 pending`): the list stayed,
+the state read `false` at the read, and that spec ended pending — the two of `fetchAndInsert` at their first key, as before. Not measured:
+a focus lost and regained inside one spec (the state read at its end says `true`, and the spec is red; P2-392); P2-185's spec between a real
+loss and its second key; the keybinding probe; CI.
+**Review:** loop-reviewer, foreground, one read, on the tree before its two fixes: APPROVE, no must-fix; two should-fix, both taken — the
+record's "no assertion moved" against an assertion moved, and the conditions made exact (what each file held before the key, not the key's
+absence) with what needs no key read before the skip in P2-185's spec too, where a document otherwise changed in a window without the focus
+went pending; three follow-ups: one filed (P2-392), the floor's pending titles to keep noted there, a clause on P2-185's own entry declined.
+The fixes were not read again.
+Gate on the final tree, the probes and the controls removed: `npm run check` 2785 tests in 50 files; `npm run test:ext` on VS Code 1.149.0
+`314 passing`, `4 pending`, then `1 passing` — the window without the desktop's focus from about 23:20 on, the four specs pending at their
+first checks, in a second run too —; `npm run test:ext:floor` on 1.74.0 `315 passing`, `3 pending`, then `1 passing`; exit 0 for both
+launches of each. The last plain run with the focus, `318 passing`, none pending, is of the tree before the review's fixes (2026-12-02).
 
 ### [x] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
 **Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows
@@ -5142,6 +5190,19 @@ a starred entry's, by design). Each is as the pages say today, and none is held 
 `list` of `src/test/unit/search/local.test.ts`, all Easy by design, as its doc says — no query of it carries a difficulty prefix.
 **Done when:** a line of each of the three holds its difficulties to `capturedDifficulties` as P2-298's lines do, the entries that are by design
 left out and named.
+
+### [ ] P2-392 · Three specs read the desktop's focus at a moment, not its loss: lost and regained inside one, the spec is red `S`
+**Why:** P2-377's review. The three specs it made pending read `vscode.window.state.focused` once — 100 ms after the key, 2 s after the
+command. A window that lost the desktop's focus and got it back inside the spec reads `true` there, and the spec is red: the one red P2-377's
+record leaves unmeasured. `waitingForItsList` (`src/test/suite/extension.test.ts`) reads the loss instead: a listener of
+`vscode.window.onDidChangeWindowState` from before, `lostFocus ||= !state.focused`.
+**Done when:** each of the three keeps such a listener from before its first reading to its end and is pending where the window lost the
+focus at any time between, the state read as now where it never did, and red where the window kept the focus throughout; and the next
+unattended `npm run test:ext:floor` keeps its pending titles (mocha prints them `[36m  - `), so 1.74.0's host is seen to take the skip after
+`pick.hide()`, which P2-377's floor run did not show.
+**Notes:** lane search's, its own follow-up (filed beside P2-379, as that lane has no inbox): the files are `src/test/suite/fetchAndInsert.test.ts`
+and `src/test/suite/showHints.test.ts`. Whether the loop can bring a loss and a return of the focus about inside one spec is not known: the
+probes of P2-377's record waited for losses that other windows brought.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
