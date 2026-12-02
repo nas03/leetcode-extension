@@ -8413,10 +8413,27 @@ from Sorted Array II (80) is remembered in the shape read. No capture holds eith
 **Done when:** a human captures `fetchExamples`' answer for 443 and 80 under `src/test/unit/responses/`; this item says what their `metaData` and `Output:` lines hold, and a human decides whether
 the other shape is read; a spec on each capture.
 
-### [ ] P2-351 · A sized method that returns no whole number has every element compared `S`
+### [x] P2-351 · A sized method that returns no whole number has every element compared `S`
 **Why:** Found by the review of P2-194. The runner's `SIZED` loop compares all the argument's elements when the method returns no whole number (`2.0`, `None`): where the list is exactly as
 long as the number expected, a float equal to it passes, where LeetCode's typed judge would refuse the answer. Not pinned either way.
 **Done when:** a return that is no `int` (a `bool` among them) fails its example with a line that says so, a suite spec with a real `python3` holds it, and README says it.
+**Done:** this commit — the runner's `SIZED` loop (`src/text/runnerScript.ts`) reads `whole` (an `int` and no `bool`) after the call; where the return is not whole the
+example fails with `FAIL example N: returned <it, as the other lines show values>, expected the whole number <the number stated>` and nothing is compared, whatever it equals — the
+loop helper takes that test and line (`loop(got, refused)`), the other loops' text unchanged —, and nothing is sorted for such a return, so its line is not hidden by a `TypeError` of
+the sort. A negative or too large `int` is whole: the usual `got … expected …` FAIL, as before. README ("First elements.") and CHANGELOG Fixed. Specs: the unit pin of the loop
+(`runnerScript.test.ts`); the suite's Remove Duplicates spec (`runExamples.test.ts`) — the argument cut to the distinct values and `float(len(nums))`, a bool, nothing returned:
+`returned 2.0`, `returned true`, `returned null`, `expected the whole number 2` / `5`, 0/2 each —, and Remove Element's (its judge sorts) — `[None, 1]` left, nothing returned:
+`returned null`. [mutants, each reverted] the `bool` let through → the unit spec and the suite red (`got [true,[1]]`); the refusal's test `False` → the suite red, the float's run
+`passed`; the sort taken for a return not whole → the suite red (`raised TypeError: '<' not supported …`). [executed 2026-12-02, python3 3.10, macOS arm64, VS Code 1.148.0]
+`npm run check` exit 0; `npm run test:ext` exit 0 — the counts in the commit. `json.dumps` writes `2.0`, `true`, `null` alike on 3.10 and 3.12 (review). Follow-up: P2-362.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — the record, the sort skipped for a return not whole (with Remove Element's row), README's values as
+the line shows them. Its follow-up of a spec of Debug Examples' line was not filed: the command runs the same script, and the Done when asks none.
+
+### [ ] P2-362 · A sized method that returns a `numpy` integer fails with `returned 2, expected the whole number 2` `S`
+**Why:** Found by the review of P2-351. Since P2-351 a sized method's return must be an `int`; `numpy.int64` is not one, and `as_text` falls back to `repr`, which writes `2` under
+numpy 1.x, so the line reads as if the number were right. Whether LeetCode's judge takes such a return is not known: no capture or run holds it.
+**Done when:** a human says whether a return of a `numpy` integer is taken (LeetCode run once, or the decision taken without); the runner takes it, or its line says the type
+(`returned 2 (int64)`), with a spec either way.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
@@ -9190,7 +9207,7 @@ host's window during a run (start a second VS Code) and see whether the command'
 loop can then close this. Review (loop-reviewer) of a first draft that closed it: CHANGES_REQUIRED (the cause stated as found); taken by
 leaving the item open. Follow-up: P2-275.
 
-### [ ] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
+### [x] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
 **Why:** Found by the review of P2-196. Debug Examples starts the runner with no argument (`src/text/debugConfiguration.ts`),
 so its report goes to the error output, which P2-196 did not change. [executed 2026-12-02, python3 3.10.20, macOS, a throwaway run] A plain
 interpreter wrote the same lines there, the surrogate by its code, by Python's own handler for `sys.stderr`. Under debugpy the stream is the
@@ -9201,8 +9218,38 @@ report's file before P2-196. What the plain interpreter does is held by no spec:
 line in the Debug Console and the example after it run — or shows the run ending, and it no longer does —; and a spec in
 `src/test/unit/text/pythonReads.test.ts` runs the runner with no argument and reads from the error output the lines the specs of P2-196
 read from the file.
+**Done:** this commit — measured at the debugger's protocol, not in the Debug Console's window, and held by a spec for the plain interpreter. [read,
+debugpy 1.8.20 bundled with `ms-python.debugpy` 2026.6.0] For a `launch` with `console: internalConsole` the adapter takes `redirectOutput` off the
+debuggee (`adapter/clients.py`: "The launcher is doing output redirection"), pydevd's in-process redirection stays off
+(`enable_output_redirection(False, False)`), and the launcher sets `PYTHONIOENCODING=utf-8` itself (`launcher/handlers.py`): `sys.stderr` is Python's
+own stream, and the launcher reads its pipe as bytes (`launcher/output.py`, UTF-8 with `surrogateescape`). [executed 2026-12-02, macOS arm64, python3
+3.10.20 and /usr/bin/python3 3.9.6; a throwaway client under `/tmp`, not kept in the tree] A DAP client started that adapter itself — not through VS
+Code and the extension's resolver, which for `internalConsole` adds only `redirectOutput`, the adapter's default there (review, read in its
+`dist/extension.js`) — and launched with the fields of `debugConfiguration` (no argument, `internalConsole`, `PYTHONIOENCODING=utf-8`) a runner of
+three examples — the line separator, a lone surrogate, the delete character — on a solution that fails each: the `stderr` output events read, as
+`ascii()` printed them (`\\ud800` a backslash and `ud800`, `\u2028` the character), `FAIL example 1: got "\u2028", …`, `FAIL example 2: got "\\ud800",
+expected "\\ud800x"`, `FAIL example 3: …`, `0/3 examples passed`, then `exited` with code 1, on both versions; on a solution that raises, `FAIL
+example 2: raised ValueError: \\ud800` and example 3 after it. So the surrogate is written by its code and the run goes on. `pythonReads.test.ts` runs
+the runner with no argument and the configuration's `PYTHONIOENCODING` (read from `debugConfiguration`; Run Examples' specs keep their own `utf-8`)
+and reads from the error output the lines of P2-196's two specs. [mutants, each reverted] the error output opened strictly (`open(2, "w",
+encoding="utf-8", closefd=False)` in the place of `sys.stderr`) → the new spec red; `PYTHONIOENCODING=utf-8:strict` in the configuration → green:
+CPython opens `sys.stderr` with `backslashreplace` whatever the variable's handler, an equivalent mutant. [executed 2026-12-02, python3 3.10, VS Code
+1.148.0] `npm run check` exit 0 (2292); `npm run test:ext` exit 0, 292 passing and the folder run's 1. No CHANGELOG or README line: nothing the user
+sees changed. Not measured: the Debug Console's window, and the debugger type `python` of an older Python extension, which bundles a debugpy of its
+own: P2-361.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — Run Examples' specs keep their own encoding, the record says the
+client skipped VS Code's resolver and that the type `python` was not measured, the lines rewrapped. Its follow-up of an empty output on the debugged
+path was not taken: the solution prints there by design.
 
-### [ ] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
+### [ ] P2-361 · The Debug Console's window is not looked at for a FAIL line holding a lone surrogate, nor the debugger type `python` `S`
+**Why:** P2-300 measured what debugpy 1.8.20's adapter sends (DAP `output` events, the surrogate by its code) and holds the plain error output by a
+spec; no run looked at what VS Code's Debug Console shows of those events, as the downloaded VS Code of the suite has no Python extension, and
+`pythonDebugger`'s fallback — the type `python` of an older `ms-python.python`, with a debugpy of its own — was not run at all.
+**Done when:** a human runs `LeetCode: Debug Examples` once on a solution that fails an example whose output holds a lone surrogate and writes here
+what the Debug Console shows — the line with `\ud800` and the examples after it, or not —; the type `python` is run the same way, or this item says it
+is not supported.
+
+### [x] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
 **Why:** Found while P2-193 was built. `list_node_values` and `tree_node_values` in the runner's script (`src/text/runnerScript.ts`) raise
 `ValueError("the linked list returned has a cycle")` and `… the tree returned has a cycle …` for a node reached twice, written for a return; since
 P2-182 the same helpers read the argument a method that returns nothing changes. [executed 2026-12-02, python3 3.10.20, macOS, VS Code 1.148.0; a
@@ -9214,6 +9261,19 @@ return the method does not make. Not run: a list of the kind, by `list_node_valu
 **Done when:** a helper's message says what is read back without `returned` — `the linked list has a cycle`, `the tree has a cycle` —; both lines
 pinned by `src/test/unit/text/runnerScript.test.ts` with them; a spec with a real `python3` reads the FAIL line of a tree left so, on the capture of
 P2-193; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `list_node_values` and `tree_node_values` (`src/text/runnerScript.ts`) raise `the linked list has a cycle` / `the tree has a cycle`, for a return
+and an argument read back alike; both lines pinned in `runnerScript.test.ts`; the suite's Flatten spec (`runExamples.test.ts`) runs a third solution on the capture of P2-193 — the
+chain linked in pre-order on `right`, the `left` pointers kept — and reads `FAIL example 1: raised ValueError: the tree has a cycle`, `PASS example 2`, `PASS example 3`, `2/3 examples
+passed`. CHANGELOG Fixed. [mutants, each reverted] each message put back to `… returned has a cycle` → the unit spec red; the tree's → the suite red, 291 passing, 1 failing (that spec).
+[executed 2026-12-02, python3 3.10, macOS arm64, VS Code 1.148.0] `npm run check` exit 0 (2291); `npm run test:ext` exit 0, 292 passing and the folder run's 1. The line is
+`traceback.format_exception_only` of a one-line `ValueError`, the same on 3.8 to 3.13 (review). Follow-up: P2-360.
+**Review (loop-reviewer): APPROVE, no must-fix;** its should-fix (this record) taken; its follow-up filed as P2-360.
+
+### [ ] P2-360 · No spec with a real `python3` reads `the linked list has a cycle` `S`
+**Why:** Found by the review of P2-302. The tree's line is read by the suite's Flatten spec; the linked list's is pinned in the script alone, and no solution of the suite leaves a
+list with a node reached twice — returned, or changed in place as Reorder List's method changes it.
+**Done when:** the suite's Reorder List spec (`src/test/suite/runExamples.test.ts`) runs a solution that leaves the list with a cycle and reads its line
+`FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext` exit 0.
 
 ---
 

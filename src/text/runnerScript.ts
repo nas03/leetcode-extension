@@ -97,7 +97,7 @@ def list_node_values(head):
     seen = set()
     while head is not None:
         if id(head) in seen:
-            raise ValueError("the linked list returned has a cycle")
+            raise ValueError("the linked list has a cycle")
         seen.add(id(head))
         values.append(head.val)
         head = head.next
@@ -113,7 +113,7 @@ def tree_node_values(root):
             values.append(None)
             continue
         if id(node) in seen:
-            raise ValueError("the tree returned has a cycle")
+            raise ValueError("the tree has a cycle")
         seen.add(id(node))
         values.append(node.val)
         queue.append(node.left)
@@ -248,15 +248,18 @@ interface Part {
 
 /**
  * The loop of `run` for a problem whose examples call one method, with `got` as its step that obtains what is compared with the output: per example that step in a `try`, then a line for a
- * pass, for a fail and for a method that raises; the count at the end.
+ * pass, for a fail and for a method that raises; the count at the end. With `refused`, a test and its line: where the test holds after the step, the example fails with that line and
+ * nothing is compared.
  */
-const loop = (got: string): string => `    passed = 0
+const loop = (got: string, refused?: { readonly test: string; readonly line: string }): string => `    passed = 0
     for number, (arguments, expected) in enumerate(EXAMPLES, start=1):
         # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit
         # would end the thread without a word
         try:
 ${got}
-            if same(got, expected):
+${refused ? `            if ${refused.test}:
+                line = ${refused.line}
+            elif` : '            if'} same(got, expected):
                 line = f"PASS example {number}"
                 passed += 1
             else:
@@ -294,8 +297,9 @@ const IN_PLACE: Part = {
 
 /**
  * Of a problem whose method returns how many of an argument's first elements count (BACKLOG P2-194): a new `Solution` for each too; the method is called, and what is compared is the list of
- * what it returned and as many first elements of the argument `metaData` names (`CHANGED`) after the call — all of them when it returned no whole number —, those elements sorted when
- * LeetCode's judge sorts them (`SORTED`), and the expected ones with them. As LeetCode's judge, a number not the one expected fails whatever the elements.
+ * what it returned and as many first elements of the argument `metaData` names (`CHANGED`) after the call, those elements sorted when LeetCode's judge sorts them (`SORTED`), and the
+ * expected ones with them. As LeetCode's judge, a number not the one expected fails whatever the elements, and a return that is no `int` — a `bool` among them — fails with a line of
+ * its own, whatever it equals (BACKLOG P2-351).
  */
 const SIZED: Part = {
   comments: [
@@ -306,10 +310,13 @@ const SIZED: Part = {
   run: loop(`            # What is compared is the number the method returns, and as many first elements of the argument after the call: past them, LeetCode compares nothing
             args = arguments()
             returned = getattr(solution(), METHOD)(**args)
+            # A number LeetCode's typed judge would refuse — a float, a bool, nothing — is this example's FAIL, whatever it equals (BACKLOG P2-351)
+            whole = isinstance(returned, int) and not isinstance(returned, bool)
             changed = list(globals()[RETURNS](args[CHANGED]))
-            kept = changed[:returned] if isinstance(returned, int) and not isinstance(returned, bool) and returned >= 0 else changed
-            got = [returned, sorted(kept) if SORTED else kept]
-            expected = [expected[0], sorted(expected[1]) if SORTED else expected[1]]`),
+            kept = changed[:returned] if whole and returned >= 0 else changed
+            got = [returned, sorted(kept) if SORTED and whole else kept]
+            expected = [expected[0], sorted(expected[1]) if SORTED else expected[1]]`,
+  { test: 'not whole', line: 'f"FAIL example {number}: returned {as_text(returned)}, expected the whole number {as_text(expected[0])}"' }),
 };
 
 /**
