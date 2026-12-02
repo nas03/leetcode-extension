@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LeetCodeProblem } from '../../../leetcodeCrawler';
+import { documentLines } from '../../../insertPosition';
 import { htmlToText } from '../../../text/html';
 import { CommentStyle, LANGUAGES } from '../../../text/languages';
 import { docstringUrl, formatProblemComments, formatProblemContent, problemComments, problemUrl } from '../../../text/python';
@@ -128,7 +129,8 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
     expect(lines(written('golang', { description: 'first\n \nlast' })).slice(5, 8)).toEqual(['// first', '//  ', '// last']);
   });
 
-  it.each(LINE)('%s: writes the description as LeetCode wrote it: nothing in a line can end a line comment', (slug, prefix) => {
+  // What does end a line comment early — a line separator, a carriage return — is made harmless before (`textLines`; BACKLOG P2-68, the describe below)
+  it.each(LINE)('%s: writes the description as LeetCode wrote it: a closer, quotes, a \\u and a backslash end no line comment', (slug, prefix) => {
     expect(lines(written(slug, { description: 'Open */, """quoted""", \\u0041 and a backslash \\' }))).toEqual([
       `${prefix} Two Sum`,
       `${prefix} LeetCode 1 - Difficulty: Easy`,
@@ -289,6 +291,171 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
     expect(text.slice(-4)).toEqual(['# The result format is in the following example.', '', '# Write your MySQL query statement below', '']);
     // Between them the rest of the description, each line under the prefix
     expect(text.slice(8, -4)).toEqual(description.split('\n').slice(4, -1).map(line => (line === '' ? '#' : `# ${line}`)));
+  });
+
+  // BACKLOG P2-68. What can end a line comment early. A line comment runs to the end of its line, and `textLines` splits the description on
+  // LF alone; the title, a topic and the URL it did not split. A line separator — U+2028, U+2029 — or a carriage return left in one of those
+  // lines would end the comment in a language that counts it a line break, and the rest of that line would be code. A description holds
+  // none once `htmlToText` is done with it — P2-16 makes each of them a line feed and drops every other control character but tab — and the
+  // comments are built as though it might: in a line comment every text takes the path of a description's. There the description's lines end,
+  // and a field of the header keeps its line, the layout the extension reads the header back by: its lines are joined by a space.
+  // What each language counts a line break was read in none of their references (the loop is offline: rule 9), so the path is one for every
+  // row of the line-comment kind and holds whatever that is: a line of comment holds none of these characters then. A docstring and a
+  // block comment are as they were: nothing inside a line ends those
+  describe('what can end a line comment early (BACKLOG P2-68)', () => {
+    // Characters not typed into a source file (CLAUDE.md, Gotchas)
+    const char = (code: number): string => String.fromCharCode(code);
+
+    /** The line separator U+2028. */
+    const separator = char(0x2028);
+
+    /** `text` as a line comment of `prefix` writes it: the prefix, a space and the text, the prefix alone for a blank line. */
+    const comment = (prefix: string, text: string): string => (text === '' ? prefix : `${prefix} ${text}`);
+
+    /** The header of `problem` in a line comment of `prefix`. */
+    const headerIn = (prefix: string): string[] => HEADER.map(text => comment(prefix, text));
+
+    /** The description of `problem` in a line comment of `prefix`, under the blank line that follows the header. */
+    const descriptionIn = (prefix: string): string[] => [prefix, ...DESCRIPTION.map(text => comment(prefix, text))];
+
+    /** The languages whose comments are not line comments: a docstring or a block comment. */
+    const NOT_LINE = LANGUAGES.filter(language => language.comments.kind !== 'line');
+
+    /** A line break that a line of `textLines` can hold besides the LF it was split on. */
+    const BREAKS = [
+      ['the line separator U+2028', separator],
+      ['the paragraph separator U+2029', char(0x2029)],
+      ['a carriage return', '\r'],
+      ['a carriage return and a line feed', '\r\n'],
+    ] as const;
+
+    it.each(LINE.flatMap(([slug, prefix]) => BREAKS.map(([what, lineBreak]) => ({ slug, prefix, what, lineBreak }))))(
+      '$slug: a description line holding $what is written on two lines of comment', ({ slug, prefix, lineBreak }) => {
+        expect(lines(written(slug, { description: `first${lineBreak}second` }))).toEqual([...headerIn(prefix), prefix, `${prefix} first`, `${prefix} second`, ...UNDER_COMMENTS]);
+      },
+    );
+
+    /** A field of the header with the separator in it, and the lines the header is then written on in a line comment of `prefix`: its ordinary ones but the field's, which keeps its line. */
+    const FIELDS = (prefix: string) => [
+      { field: 'the title', changes: { title: `Two${separator}Sum` }, header: [`${prefix} Two Sum`, ...headerIn(prefix).slice(1)], address: problem.url },
+      { field: 'the difficulty', changes: { difficulty: `Me${separator}dium` }, header: [...headerIn(prefix).slice(0, 1), `${prefix} LeetCode 1 - Difficulty: Me dium`, ...headerIn(prefix).slice(2)], address: problem.url },
+      { field: 'a topic', changes: { topics: ['Array', `Hash${separator}Table`] }, header: [...headerIn(prefix).slice(0, 2), `${prefix} Topics: Array, Hash Table`, ...headerIn(prefix).slice(3)], address: problem.url },
+      // The address has a space in it now: it is no address, and none is handed on
+      { field: 'the URL', changes: { url: `https://leetcode.com/${separator}problems/two-sum/` }, header: [...headerIn(prefix).slice(0, 3), `${prefix} URL: https://leetcode.com/ problems/two-sum/`], address: undefined },
+    ];
+
+    // A header's field keeps its line: the header's layout is what the extension reads it back by — the number line right under the title,
+    // which finds the comments on a fetch again —, and the break is made harmless there, a space
+    it.each(LINE.flatMap(([slug, prefix]) => FIELDS(prefix).map(({ field, changes, header, address }) => ({ slug, prefix, field, changes, header, address }))))(
+      '$slug: $field with a line separator in it keeps its line, the separator a space: the comments are found again', ({ slug, prefix, changes, header, address }) => {
+        const fetched = written(slug, changes);
+        const text = formatProblemContent(fetched);
+        const comments = [...header, ...descriptionIn(prefix)];
+
+        expect(text.split('\n')).toEqual([...comments, ...UNDER_COMMENTS]);
+        expect(problemComments(fetched, text.split('\n'))).toEqual({ start: 0, end: comments.length - 1 });
+        expect(problemUrl(text)).toBe(address);
+      },
+    );
+
+    /** A field of the header with a separator at an edge of its value, two in a row, or beside a space, in a line comment of `prefix`: the lines the header is written on. */
+    const EDGES = (prefix: string) => [
+      { field: 'the title with a separator at each end', changes: { title: `${separator}Two Sum${separator}` }, header: headerIn(prefix) },
+      { field: 'the difficulty with two separators in a row', changes: { difficulty: `Me${separator}${separator}dium` }, header: [...headerIn(prefix).slice(0, 1), `${prefix} LeetCode 1 - Difficulty: Me dium`, ...headerIn(prefix).slice(2)] },
+      { field: 'a topic with a separator at its end', changes: { topics: ['Array', `Hash Table${separator}`] }, header: headerIn(prefix) },
+      { field: 'the URL with a separator at its end', changes: { url: `${problem.url}${separator}` }, header: headerIn(prefix) },
+      { field: 'the title with a space on each side of its separator', changes: { title: `Two ${separator} Sum` }, header: headerIn(prefix) },
+      { field: 'the difficulty with a separator at its start', changes: { difficulty: `${separator}Easy` }, header: headerIn(prefix) },
+      { field: 'the URL with a separator at its start', changes: { url: `${separator}${problem.url}` }, header: headerIn(prefix) },
+      // A value that is a separator alone leaves its label the line, as an empty difficulty does
+      { field: 'the difficulty that is a separator alone', changes: { difficulty: separator }, header: [...headerIn(prefix).slice(0, 1), `${prefix} LeetCode 1 - Difficulty: `, ...headerIn(prefix).slice(2)] },
+      // A title blank once its control characters are dropped gets no title line, as for a blank title (BACKLOG P2-51), and the number line
+      // opens the header. One that is a separator alone gets none either, with the path or without it — `String.prototype.trim` removes the
+      // separator by itself (it is green under "no text takes the path"): a control, like the last row
+      { field: 'the title that is control characters alone', changes: { title: ` ${char(0x01)} ` }, header: headerIn(prefix).slice(1) },
+      { field: 'the title that is a separator alone', changes: { title: separator }, header: headerIn(prefix).slice(1) },
+      // No separator: the field is written as LeetCode wrote it, spaces and all
+      { field: 'the title with a space at each end and no separator', changes: { title: ' Two Sum ' }, header: [`${prefix}  Two Sum `, ...headerIn(prefix).slice(1)] },
+    ];
+
+    // The header keeps the layout the extension reads it back by, whatever a field of it held: its lines are an ordinary header's, or name
+    // the same things in the same places, so the comments are found again and the URL line is read
+    it.each(LINE.flatMap(([slug, prefix]) => EDGES(prefix).map(({ field, changes, header }) => ({ slug, prefix, field, changes, header }))))(
+      '$slug: $field leaves the header an ordinary one\'s, or naming the same things where they are: the comments are found again, and the URL is read', ({ slug, prefix, changes, header }) => {
+        const fetched = written(slug, changes);
+        const text = formatProblemContent(fetched);
+        const comments = [...header, ...descriptionIn(prefix)];
+
+        expect(text.split('\n')).toEqual([...comments, ...UNDER_COMMENTS]);
+        expect(problemComments(fetched, text.split('\n'))).toEqual({ start: 0, end: comments.length - 1 });
+        expect(problemUrl(text)).toBe(problem.url);
+      },
+    );
+
+    // The control characters a description loses in `htmlToText` (html.test.ts) are dropped here too, in the header as in the description;
+    // a tab stays, as it does there
+    it.each(LINE)('%s: a control character in the title, in the URL and in a description line is dropped, as a description loses it in htmlToText; a tab stays', (slug, prefix) => {
+      expect(lines(written(slug, {
+        title: `Two${char(0x85)}Sum`,
+        url: `https://leetcode.com/problems/two-sum/${char(0x0b)}`,
+        description: `first${char(0x85)}second\nthird\tfourth`,
+      }))).toEqual([
+        `${prefix} TwoSum`,
+        ...headerIn(prefix).slice(1, 3),
+        `${prefix} URL: https://leetcode.com/problems/two-sum/`,
+        prefix,
+        `${prefix} firstsecond`,
+        `${prefix} third\tfourth`,
+        ...UNDER_COMMENTS,
+      ]);
+    });
+
+    // LeetCode's own way of writing one: an entity in the HTML. `htmlToText` makes it a line feed (P2-16), and the description's line is two
+    it.each(LINE)('%s: a line separator LeetCode writes as an entity ends a line of the description, as htmlToText makes it', (slug, prefix) => {
+      expect(lines(written(slug, { description: htmlToText('<p>first&#8232;second</p>') }))).toEqual([...headerIn(prefix), prefix, `${prefix} first`, `${prefix} second`, ...UNDER_COMMENTS]);
+    });
+
+    // The other kinds of comment are as they were: nothing inside a line ends a docstring or a block comment, so a separator stays where
+    // it is — no line to VS Code, the title still on the line the comments open with, which `problemComments` finds
+    it.each(NOT_LINE)('$name: keeps a line separator where it is, in the title and in a description line', (language) => {
+      const opener = language.comments.kind === 'docstring' ? 'r"""' : '/*';
+      const closer = language.comments.kind === 'docstring' ? '"""' : '*/';
+      const fetched = written(language.slug, { title: `Two${separator}Sum`, description: `first${separator}second` });
+      const text = formatProblemContent(fetched);
+      const expected = [opener, `Two${separator}Sum`, ...HEADER.slice(1), '', `first${separator}second`, closer, ...UNDER_COMMENTS];
+
+      expect(text.split('\n')).toEqual(expected);
+      // One line of the document to VS Code, where a line feed or a carriage return would be two: found, as an ordinary header is
+      expect(problemComments(fetched, text.split(/\r?\n/))).toEqual({ start: 0, end: expected.length - UNDER_COMMENTS.length - 1 });
+    });
+
+    // Not so with a line feed or a carriage return in the title: those make two lines of the document, as LeetCode wrote them, and the
+    // number line is no longer right under the title's first. KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-386): `problemComments` does
+    // not find those comments, and a fetch again puts them in a second time — as before this change, which leaves these kinds alone. In a
+    // line comment the title keeps its line (`EDGES`)
+    it.each(NOT_LINE.flatMap(language => [['a line feed', '\n'], ['a carriage return', '\r']].map(([what, lineBreak]) => ({ name: language.name, language, what, lineBreak }))))(
+      '$name: KNOWN QUIRK: a title holding $what is written on the lines LeetCode gave, and its comments are not found again', ({ language, lineBreak }) => {
+      const opener = language.comments.kind === 'docstring' ? 'r"""' : '/*';
+      const closer = language.comments.kind === 'docstring' ? '"""' : '*/';
+      const fetched = written(language.slug, { title: `Two${lineBreak}Sum` });
+      const text = formatProblemContent(fetched);
+      const document = documentLines(text);
+
+      // Written as LeetCode wrote it, the line break kept: the title is two lines of the document, and the line under its first is its second
+      expect(text).toContain(`Two${lineBreak}Sum`);
+      expect(document).toEqual([opener, 'Two', 'Sum', ...HEADER.slice(1), '', ...DESCRIPTION, closer, ...UNDER_COMMENTS]);
+      expect(problemComments(fetched, document)).toBeUndefined();
+    },
+    );
+
+    // Read back (BACKLOG P2-91): the lines of a description with a separator in a line are the extension's, so a fetch of the problem again
+    // finds them line for line, and a comment of the user's right under them stays. The document is the test's own: written by a path that
+    // left the separator in its line, the two lines would not be the description's, and the user's comment would go with them
+    it.each(LINE)('%s: the comments of a description with a line separator in a line are found again, and a comment of the user\'s under them stays', (slug, prefix) => {
+      const document = [...headerIn(prefix), prefix, `${prefix} first`, `${prefix} second`, `${prefix} mine`, 'x = my solution', ''];
+
+      expect(problemComments(written(slug, { description: `first${separator}second` }), document)).toEqual({ start: 0, end: headerIn(prefix).length + 2 });
+    });
   });
 });
 

@@ -17,7 +17,7 @@ const root = resolve(__dirname, '../../..');
 const src = resolve(root, 'src');
 
 /**
- * The functions — a class among them — that reach such state and are not to be counted as accessors of activation state, each by
+ * The functions — a class may be among them — that reach such state and are not to be counted as accessors of activation state, each by
  * the name it is declared as in its module, with why: the suite works with that state through its own copy alone. What reaches a
  * `let` by naming a function of this table is an accessor unless it is named here too — a getter of `keptFolder` added later is
  * counted at once. A name here that its module no longer declares, that would not be counted but for this table, or that no file
@@ -37,11 +37,6 @@ const NOT_ACTIVATION_STATE: Record<string, Record<string, string>> = {
     runExamples: 'reaches `outputOfVSCode` through `outputChannel()` alone, and asks for it only once a run of Python is over: every '
       + 'call of the suite that gets there hands it an Output channel of its own (`deps.output`), so the copy never makes one',
     runExamplesCommand: 'calls `runExamples`, which the suite gives an Output channel wherever it could make one',
-  },
-  'src/leetcodeCrawler.ts': {
-    LeetCodeCrawler: 'reaches `STARTING_TAG` and `LIST_TAGS` of `src/text/examples.ts` through `htmlToText`: regular expressions that '
-      + 'keep their place in a `lastIndex` each use sets first, so no call reads what another left — no activation\'s state. A `let` '
-      + 'the class reaches later is hidden by this row as well: it goes once those cursors are local (P2-383)',
   },
 };
 
@@ -563,12 +558,21 @@ describe('the suite reads activation state through extension alone (BACKLOG P2-1
     }
   });
 
-  // What the tree has of a top-level `const` written through (P2-321b): two cursors of `src/text/examples.ts`, reached by the one
-  // export of them the suite takes — so that row of the table is not here for nothing, and it goes red when they are local
-  it('counts on the tree what is written through a top-level const, which the table names for the export the suite takes', () => {
-    expect([...(unexempted.get('src/leetcodeCrawler.ts') ?? [])].map(([name, state]) => [name, [...state].sort()]))
-      .toEqual([['LeetCodeCrawler', ['LIST_TAGS', 'STARTING_TAG']]]);
-    expect(accessors.has('src/leetcodeCrawler.ts')).toBe(false);
+  // What the reading counts of a top-level `const` written through (P2-321b), on text of the spec's own. Until P2-383 the tree held one —
+  // two cursors of `src/text/examples.ts`, which the suite reached through `LeetCodeCrawler`, named for it in the table — and this spec
+  // read the tree; no module keeps one now, the patterns that keep a cursor being made where they are read. A cursor set before a loop is
+  // a property written through: counted in the module that writes it and in one that reaches it through a call, and exempted where the
+  // table names the class
+  it('counts a cursor set before a loop as a top-level const written through, in its module and from another through a call, and exempts it by the table', () => {
+    const sources = sourcesOf("import { toText } from './text'; export class Crawler { text(html) { return toText(html); } }", {
+      text: 'const TAGS = /<p>/g; export function toText(html) { TAGS.lastIndex = 1; return TAGS.exec(html)?.[0]; }',
+    });
+    expect(accessorsOf(sources).get('src/probe.ts')).toEqual(new Map([['Crawler', ['TAGS']]]));
+    expect(accessorsOf(sources).get('src/text.ts')).toEqual(new Map([['toText', ['TAGS']]]));
+    const exempt = { 'src/probe.ts': { Crawler: 'the suite reaches that state through its own copy alone' } };
+    expect(accessorsOf(sources, exempt).has('src/probe.ts')).toBe(false);
+    // The table exempts what it names: the function that writes the cursor is an accessor still
+    expect(accessorsOf(sources, exempt).get('src/text.ts')).toEqual(new Map([['toText', ['TAGS']]]));
   });
 
   it('names in NOT_ACTIVATION_STATE only functions the suite imports', () => {

@@ -1,7 +1,14 @@
+import { spawnSync } from 'child_process';
 import { describe, expect, it } from 'vitest';
 import type { LeetCodeProblem } from '../../../leetcodeCrawler';
-import { docstringUrl, formatProblemContent, problemComments, uncommentClassDefinitions } from '../../../text/python';
+import { htmlToText } from '../../../text/html';
+import { docstringUrl, formatProblemComments, formatProblemContent, problemComments, uncommentClassDefinitions } from '../../../text/python';
+import { runnableCode } from '../../../text/runnable';
 import { listSnippet, treeSnippet, twoSumQuestion } from '../fixtures';
+
+// Whether `python3` can be started on this machine, as `pythonReads.test.ts` asks. Where it cannot, the specs that have Python read
+// the docstring skip themselves (BACKLOG P2-13)
+const hasPython3 = spawnSync('python3', ['--version'], { timeout: 5000 }).status === 0;
 
 describe('uncommentClassDefinitions', () => {
   it('uncomments the TreeNode block but keeps the "Definition for" comment line', () => {
@@ -106,7 +113,8 @@ describe('formatProblemContent', () => {
   // The description sits in a raw docstring, so Python takes every backslash as LeetCode wrote it. Between
   // plain quotes `\n` became a line break and `\x41` an "A", `\u12`, `\U12` and a lone `\N` were errors,
   // and a backslash before a line break removed the break (P0-6).
-  it.each([
+  /** A description with backslashes in it, and what it holds: the table of the spec below and of Python's, at the end of this describe. */
+  const BACKSLASHES: [string, string][] = [
     ['an escaped double quote', 'Return \\"YES\\" or \\"NO\\".'],
     ['an escaped single quote', "It\\'s a string"],
     ['an escaped backslash', 'A path like C:\\\\Users\\\\name'],
@@ -129,21 +137,29 @@ describe('formatProblemContent', () => {
     ['an escape Python does not know', 'The regex \\d+\\s*'],
     ['a line continuation', 'First \\\nsecond'],
     ['a backslash before the closing quotes', 'Ends in a backslash \\'],
-  ])('keeps %s of the description as LeetCode wrote it', (_, description) => {
+  ];
+
+  it.each(BACKSLASHES)('keeps %s of the description as LeetCode wrote it', (_, description) => {
     expect(linesWith(description)).toEqual(around(description));
   });
 
   // Three quotes in a row end the docstring; before P0-6 the rest of the description became code. A run of
   // three or more quotes keeps its first two and gets a backslash before each of the others, which Python
   // leaves in the text. One or two quotes in a row are left as they are.
-  it.each([
+  /**
+   * A description with a run of quotes in it, as LeetCode wrote it, and the text the docstring is written in: the table of the spec
+   * below and of Python's.
+   */
+  const RUNS: [string, string, string][] = [
     ['a run of three quotes', 'Print """quoted""" text.', 'Print ""\\"quoted""\\" text.'],
     ['a run of four quotes', '""""', '""\\"\\"'],
     ['a run of six quotes', '""""""', '""\\"\\"\\"\\"'],
     ['a run at the start of a line', '"""\nInput: 1', '""\\"\nInput: 1'],
     ['a run that ends the description', 'Output: """"', 'Output: ""\\"\\"'],
     ['two quotes', 'An empty string "" or x', 'An empty string "" or x'],
-  ])('keeps %s inside the docstring', (_, description, written) => {
+  ];
+
+  it.each(RUNS)('keeps %s inside the docstring', (_, description, written) => {
     expect(linesWith(description)).toEqual(around(written));
   });
 
@@ -257,18 +273,153 @@ describe('formatProblemContent', () => {
     return -1;
   }
 
-  // A run of three to eight quotes, on its own and next to quotes and backslashes of LeetCode's own, on the
-  // first line and on the last one, right before the closing quotes.
-  it('ends its docstring at the closing quotes for every run of quotes in a description', () => {
+  /**
+   * The descriptions of the spec below and of Python's: a run of three to eight quotes, each next to quotes and backslashes of
+   * LeetCode's own, on the first line and on the last one, right before the closing quotes.
+   */
+  function generatedRuns(): string[] {
+    const descriptions: string[] = [];
     for (let length = 3; length <= 8; length++) {
       for (const [before, after] of [['', ''], ['', 'x'], ['', '\\'], ['\\"', ''], ['""\\"', '"'], ['\\\\"', '""']]) {
         const run = `"`.repeat(length);
-        const description = `${before}${run}${after}\n${before}${run}${after}`;
-        const text = linesWith(description).join('\n');
-
-        expect(docstringEnd(text), JSON.stringify(description)).toBe(text.indexOf('\n"""') + 4);
+        descriptions.push(`${before}${run}${after}\n${before}${run}${after}`);
       }
     }
+    return descriptions;
+  }
+
+  // A run of three to eight quotes, on its own and next to quotes and backslashes of LeetCode's own, on the
+  // first line and on the last one, right before the closing quotes.
+  it('ends its docstring at the closing quotes for every run of quotes in a description', () => {
+    for (const description of generatedRuns()) {
+      const text = linesWith(description).join('\n');
+
+      expect(docstringEnd(text), JSON.stringify(description)).toBe(text.indexOf('\n"""') + 4);
+    }
+  });
+
+  // BACKLOG P2-13. The specs above assert the text of the docstring, and `docstringEnd` re-implements one rule of a Python string literal.
+  // Here Python itself reads it: `ast.parse` each text `formatProblemContent` returns — for every row of the two tables, for every
+  // generated run and for the header's fields with runs of quotes in them —, and the docstring Python reads is the lines the extension
+  // wrote between `r"""` and `"""`. So the string ends where the extension closes it: ended before its last line, what Python read
+  // would be shorter. The starter is the fixture's as `leetcode.makeRunnable` writes it (`runnableCode`, with no calls): LeetCode's own
+  // has an empty body, which Python refuses whatever stands above it — the control, that a refusal is read and not assumed.
+  describe.skipIf(!hasPython3)('a real python3 reads the docstring (P2-13)', () => {
+    /**
+     * What Python makes of a text: the module's docstring, once it accepted the text — `null` where the module opens with nothing of
+     * the kind —; or the error it refused it with, its type and its message.
+     */
+    type Reading = { accepted: true; docstring: string | null } | { accepted: false; error: string };
+
+    /**
+     * `python3 -c`, reading a JSON list of texts off its input and writing a JSON list of readings: `ast.parse` for each. A NUL makes
+     * it refuse with a `ValueError`, not a `SyntaxError`.
+     */
+    const PARSER = `import ast, json, sys
+
+
+readings = []
+for text in json.loads(sys.stdin.buffer.read().decode("utf-8")):
+    try:
+        module = ast.parse(text)
+    except SyntaxError as error:
+        readings.append({"accepted": False, "error": type(error).__name__ + ": " + error.msg})
+    except ValueError as error:
+        readings.append({"accepted": False, "error": type(error).__name__ + ": " + str(error)})
+    else:
+        first = module.body[0] if module.body else None
+        docstring = first.value.value if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) else None
+        readings.append({"accepted": True, "docstring": docstring if isinstance(docstring, str) else None})
+sys.stdout.buffer.write(json.dumps(readings).encode("ascii"))
+`;
+
+    /** What Python makes of each text of `texts`, in their order. */
+    function read(texts: readonly string[]): Reading[] {
+      const run = spawnSync('python3', ['-c', PARSER], { input: JSON.stringify(texts), encoding: 'utf8', timeout: 20_000 });
+      expect([run.status, run.stderr], texts.join('\n')).toEqual([0, '']);
+      const readings: unknown = JSON.parse(run.stdout);
+      // One reading a text: an answer of another shape is Python's to explain, not a diff's
+      expect(readings, run.stdout).toHaveLength(texts.length);
+      return readings as Reading[];
+    }
+
+    /** The fixture's starter as `leetcode.makeRunnable` writes it where the examples give no call: with `pass` in the empty body. */
+    const STARTER = runnableCode(problem.codeSnippet, []);
+
+    /** `problem` with another description, above the starter Python accepts. */
+    const withDescription = (description: string): LeetCodeProblem => ({ ...problem, description, codeSnippet: STARTER });
+
+    /**
+     * The reading of a text whose docstring is what the extension wrote for `of`: the comments with `r"""` and `"""` taken off, a line
+     * break being left at each end, as the quotes stand on lines of their own.
+     */
+    const written = (of: LeetCodeProblem): Reading => ({ accepted: true, docstring: formatProblemComments(of).slice(4, -3) });
+
+    /** The header's fields with runs of quotes in them, as the specs above give them. */
+    const TITLE_WITH_RUNS: LeetCodeProblem = { ...problem, title: 'Say """hi"""', codeSnippet: STARTER };
+    const TOPIC_AND_URL_WITH_RUNS: LeetCodeProblem = {
+      ...problem, topics: ['Say """hi"""'], url: 'https://leetcode.com/problems/""""/', codeSnippet: STARTER,
+    };
+
+    /** Every text the first spec reads: what it holds, and the problem. */
+    const CASES: readonly (readonly [string, LeetCodeProblem])[] = [
+      ...BACKSLASHES.map(([holds, description]): [string, LeetCodeProblem] => [holds, withDescription(description)]),
+      ...RUNS.map(([holds, description]): [string, LeetCodeProblem] => [holds, withDescription(description)]),
+      ...generatedRuns().map((description, at): [string, LeetCodeProblem] => [`generated run ${at + 1}`, withDescription(description)]),
+      ['a title with a run of quotes in it', TITLE_WITH_RUNS],
+      ['a topic and a URL with runs of quotes in them', TOPIC_AND_URL_WITH_RUNS],
+    ];
+
+    it('accepts the text of every row of the two tables and of every generated run, and reads each docstring as written between its quotes', () => {
+      // Six lengths of a run, each next to the six pairs of a text and one that may stand around it
+      expect(generatedRuns()).toHaveLength(36);
+
+      // Readings by what each text holds, so that a red run names the row
+      const readings = read(CASES.map(([, of]) => formatProblemContent(of)));
+      const named = (reading: (at: number) => unknown): Record<string, unknown> =>
+        Object.fromEntries(CASES.map(([holds], at) => [`${at + 1} ${holds}`, reading(at)]));
+
+      expect(named((at) => readings[at])).toEqual(named((at) => written(CASES[at][1])));
+    });
+
+    // The control. `src/text/runnable.ts` says it of the starter by reading; here Python says it. The message's first words alone are
+    // held: its end names the line, in the words of the Python run
+    it("refuses the fixture's starter as the crawler hands it over, by itself and under its docstring: its empty body", () => {
+      const refused = expect.objectContaining({ accepted: false, error: expect.stringMatching(/^IndentationError: expected an indented block/) });
+
+      expect(read([problem.codeSnippet, formatProblemContent(problem)])).toEqual([refused, refused]);
+    });
+
+    // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-390). Python source cannot hold a NUL. A description's never reaches the docstring:
+    // `htmlToText` drops every NUL of the HTML first. A field of the header is written as LeetCode sent it, and Python refuses the file.
+    // No evidence that LeetCode sends one
+    it('refuses a text with a NUL: none reaches it from a description, one does from a field of the header (KNOWN QUIRK, pinned, not endorsed)', () => {
+      // The character is made, not typed (CLAUDE.md, Gotchas)
+      const nul = String.fromCharCode(0);
+      const described = withDescription(htmlToText(`<p>Given a${nul}b.</p>`));
+      const titled: LeetCodeProblem = { ...problem, title: `Two${nul}Sum`, codeSnippet: STARTER };
+      const refused = expect.objectContaining({
+        accepted: false, error: expect.stringMatching(/^ValueError: source code string cannot contain null bytes/),
+      });
+
+      expect(read([formatProblemContent(described), formatProblemContent(titled)])).toEqual([written(described), refused]);
+    });
+
+    // A carriage return inside a line: Python reads a line break for it. From a description through `htmlToText` it is a line feed already
+    // (P0-7a, P2-16). Handed on as it is — as a field of the header is —, the docstring is read with a line feed where it stood: a title
+    // of a carriage return is read as a title of two lines (BACKLOG P2-386)
+    it('reads a carriage return inside a line as a line break: from a description it is a line feed before the docstring is written', () => {
+      const throughHtml = withDescription(htmlToText('<p>Given a\rb.</p>'));
+      const asHanded = withDescription('Given a\rb.');
+      const titled = (title: string): LeetCodeProblem => ({ ...problem, title, codeSnippet: STARTER });
+
+      expect(throughHtml.description).toBe('Given a\nb.');
+      expect(read([formatProblemContent(throughHtml), formatProblemContent(asHanded), formatProblemContent(titled('Two\rSum'))])).toEqual([
+        written(throughHtml),
+        written(throughHtml),
+        written(titled('Two\nSum')),
+      ]);
+    });
   });
 });
 

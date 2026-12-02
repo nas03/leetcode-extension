@@ -4031,7 +4031,7 @@ carries `__CANCEL__` too, taken; a standing reading of the literal in the produc
 before that clause, a comment alone. Size: 79 raw lines (`src/leetcodeApi.ts` 12 + 1, `src/leetcodeCrawler.ts` 4 + 6, the spec 19 + 1,
 `CHANGELOG.md` 2 + 0, `BACKLOG.md` 33 + 1, P2-391's record 12 of them): `S`.
 
-### [ ] P2-383 · `src/text/examples.ts` keeps two cursors in module-level regular expressions: `LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` `S`
+### [x] P2-383 · `src/text/examples.ts` keeps two cursors in module-level regular expressions: `LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` `S`
 **Why:** Found while P2-321b was built. [executed 2026-12-02] With what is written through a top-level `const` counted, the reading of the
 suite's copies makes `LeetCodeCrawler` an accessor of the two patterns, through `htmlToText` (`src/text/html.ts`), and twelve files of the suite
 import the class. [read] `listAt`, `exampleStart` and `exampleEnd` set each cursor before its loop, so no copy's state is stale; the table
@@ -4044,14 +4044,40 @@ is written through a top-level const" of `src/test/unit/suiteImports.test.ts` tu
 (`readBlock`) sets through its parameter — `CODE_TAGS`, `IMAGE_TAG`, `PARAGRAPH_TAGS`, `BOLD_TAGS`, `TABLE_TAGS` —; whether they are made local
 too is the lane's, and the comment above them ("Sticky and indifferent to the case of a tag") tells of cursors kept at the module's level: it is
 re-read with a change. A pattern made per call is a new `RegExp` each time.
+**Decision (the lane's, 2026-12-02, as the Notes leave it — to ratify):** the five go with the two: every pattern of the module that keeps a cursor
+is made where it is read, so the module keeps one rule and none is left that the reading does not see. A second reason — a write through a parameter
+is the fourth case P2-382 names, and counted one day the class would be an accessor again — gave way under the session: on `autonomy` (`7ed16f4`,
+not on this branch when this was written) P2-382 was decided for the user, the gaps standing. What it costs is a new `RegExp` for each try of a
+block and each walk of one removal; `htmlToText` runs once per problem fetched.
+**Done:** this commit — `src/text/examples.ts`: `LIST_TAGS` is made in `listAt`; the five sticky patterns are made at the `at(…)` call of `readBlock`
+that tries each, the two sentences told of them moved into its doc; `startingTags(from)` makes `STARTING_TAG`'s pattern for each walk of
+`exampleStart` and `exampleEnd`, its cursor at `from`; no pattern at the module's level keeps a cursor. `src/test/unit/suiteImports.test.ts`: the row
+`LeetCodeCrawler` of `NOT_ACTIVATION_STATE` is gone and the table names functions alone (its doc: a class may be among them); the pin that read the
+tree for a top-level `const` written through ("counts on the tree what is written through a top-level const…") held a fact that is no longer true,
+and is replaced by a reading on text of the spec's own: a cursor a function sets before its loop is counted in its module and in one that reaches it
+through a call, and exempted where the table names the class, the function that writes it an accessor still. CLAUDE.md (the bundle's Gotcha, the
+table's clause), the CHANGELOG's first Development bullet of `[Unreleased]`; P2-382's Why names `matched()` of `src/text/literal.ts` for the example
+this change removed (P2-395). [executed 2026-12-02, macOS arm64, VS Code 1.149.0] Before, the row gone and the code as it was: two red — that pin
+and the guard "no file of the suite imports one from its module", twelve suite files naming `LeetCodeCrawler (STARTING_TAG, LIST_TAGS)`. After: the
+gate 3055 in 50 on three runs, one of them red on INFRA-153's spec alone (`hears a real pipe closed under a Node writing to it`, its line 87,
+`control.status`, two other lanes running vitest beside it; the message not read, the run's tail alone kept); ext 319 passing, none pending, then 1
+passing, exit 0, before the review's fixes and after them; `npx vsce ls` the six. Four mutants, each restored (the numstat and a grep of the diff
+read after each): a module-level `STARTING_TAG` written by name through `startingTags` — the guard red, the twelve files `(STARTING_TAG)`; the row
+back — "names in NOT_ACTIVATION_STATE only functions that would be counted but for it" red; the reading counting no write — the new spec and three
+table rows red; `at()` leaving the cursor of the pattern it is given — three small rows red in 3 ms, and under it the whole file does not end: with
+no cursor set, a sticky pattern answers with the block at the start of the HTML at every index, and `exampleEnd`'s walk never reaches the end (a
+loop of the thread's own, which no timeout interrupts: three runs stopped by TaskStop — both files, the one, the row "takes what stands between…";
+`pgrep -fl vitest` then listing other lanes' runners alone). The floor, the probe and CI not run; 140 raw lines, 83 of them the module and its
+spec — the heading's `S` is `M` by the record's lines.
 
 ### [ ] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter `S`
 **Why:** Found while P2-321b was built. The reading counts what is written *through* a top-level `const` — an assignment to its property or
 element, `++`/`--` of one, a `delete` of one (`writtenThrough`, `src/test/unit/suiteImports.test.ts`) — and tells no call from a read: a function
 that changes what such an object holds by a method, or by `Object.assign(kept, value)`, is no accessor, and a suite import of it is flagged by
 nothing. Its row is a KNOWN QUIRK, pinned and not endorsed. Nor does it see a destructuring assignment's target (`[kept.a] = xs`), a `for`
-head's (`for (kept.a of xs)`), or a write through a name the `const` is handed to — a parameter's: `at()` (`readBlock`,
-`src/text/examples.ts`) sets `lastIndex` of five sticky patterns of its module, and the reading counts none of them. [read, not run] Counting
+head's (`for (kept.a of xs)`), or a write through a name the `const` is handed to — a parameter's: `matched()` (`src/text/literal.ts`) sets
+the cursor of three sticky patterns of its module through its `pattern` parameter, and the reading counts none of them [read 2026-12-02,
+lane text; P2-395]. Until P2-383 `at()` (`readBlock`, `src/text/examples.ts`) set that of five the same way. [read, not run] Counting
 every method called on a top-level `const` would make `LANGUAGES` of `src/text/languages.ts` state (`LANGUAGES.find(…)`,
 `LANGUAGES.filter(…)`, `LANGUAGES.map(…)`) and every function naming it an accessor.
 **Done when:** a human decides, and the decision is written here: the forms are counted — a list of names that change what an object holds, the
@@ -5885,13 +5911,100 @@ docstring their file does not have.
 `src/test/unit/readme.test.ts` stays green: its readers hold every number a row states. An orphan beside P2-67, as the text lane has no inbox: the
 integrator routes it.
 
-### [ ] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field `S`
+### [x] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field — the references: P2-387 `M`
 **Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is
 stripped by `htmlToText`). A U+2028 or U+2029 in a description — which an entity of LeetCode's could decode to; no capture shows one — would end
 the comment in a language that counts it a line break, and the rest of that line would be code: the review named Swift and Dart, from memory.
 The title, a topic and the URL are not split at all: a line break in one would be an uncommented line under a line comment. LeetCode sends none.
 **Done when:** a decision per language — the line-comment path splits on every character the language counts a line break, or makes such a
 character harmless — read from each language's reference and not from memory; the header's fields take the path of the description's; a spec a case.
+**Decision (the loop's, to ratify; 2026-12-02):** one path for every row of the line-comment kind — Go, Kotlin, Swift, Rust and Dart (`//`),
+Ruby, Bash and MySQL (`#`), MS SQL Server, PostgreSQL and Oracle (`--`) —: before a text is split into lines, each takes the path of a
+description's (`lineBreaksOfPlainText`, `src/text/html.ts`: the third group of P2-16's decision — a carriage return, alone or before a line
+feed, and U+2028 and U+2029 end a line, and every control character but tab is dropped, a NUL kept). There the description's lines end
+(`plainIn`, `src/text/python.ts`); the header's fields take the Done when's other branch: each keeps its line, the lines it is split into
+joined by a space (`fieldIn`), because the header's layout is what the extension reads it back by — the number line right under the title, the
+`URL:` line, the first blank line. So the comments hold whatever each language counts a line break: a line of comment holds none of these
+characters. The Done when asks for that to be read in each language's reference and not from memory: not read — the loop is offline (rule 9)
+—, and what this record says of the languages is from memory. The reading went to P2-387, which needs a human: a language found to count a
+line break at a character the path neither ends a line at nor drops gets that character added. A docstring and a block comment are as they
+were: nothing inside a line ends those.
+**Done:** this commit — `decodeEntities` ends with `lineBreaksOfPlainText`; in a line comment the description and every field of the header take
+it first (`textLines`). So a line separator, or a carriage return, in a description line is written on two lines of comment, each under the
+prefix; in the title, in the difficulty, in a topic or in the URL the field keeps its line, the lines it is split into trimmed and joined by a
+space, a blank one left out. Every control character but tab is dropped, as a description loses it in `htmlToText` — a NUL excepted, which a
+field keeps where no description keeps one (P2-387 names it) —, and a title left blank by that gets no title line, in the writer and in
+`problemComments` alike (P2-51's rule after the path). A description from `htmlToText` has held none of the separators since P2-16, done the
+day after this was filed, and none of the header's fields did: the comments are built as though a fetch might hand on a description that did
+not go through `htmlToText`, and the header's fields take the path now. Read back, the lines of such a description are the extension's, so a
+fetch again finds the comments and a comment of the user's right under them stays (P2-91's rule), and a header with such a field in it is found
+again as an ordinary one is, its URL line read.
+Specs: 266 unit specs, the describe "what can end a line comment early (BACKLOG P2-68)" in `src/test/unit/text/comments.test.ts` — for each of
+the eleven languages: a description line holding each of U+2028, U+2029, a carriage return and a CRLF (44); the title, the difficulty, a topic
+and the URL holding U+2028, each keeping its line — the comments found again and the URL read, none from the URL's, whose address has a space in
+it (44); nine rows of the edges — a separator at each end of the title, two in a row in the difficulty, at the end of a topic or of the URL,
+at the start of the difficulty or of the URL, a space on each side of the title's, a difficulty that is a separator alone, a title that is
+control characters alone —, the header as an ordinary one's, or naming the same things where they are: the comments found again and the URL
+read (99); a control character dropped in the title, in the URL and in a description line, and a tab kept (11); one LeetCode writes as an
+entity, through `htmlToText` (11: green before this change as after — P2-16's doing, and the path a user meets); the comments of such a
+description found again in a document of the test's own, the user's comment under them staying (11); a title with a line feed or a carriage
+return, in a docstring and a block comment, written on the lines LeetCode gave and its comments not found again — KNOWN QUIRK, pinned for
+P2-386 (16). Three controls, green with the path or without it: a docstring and a block comment keeping a separator in the title's line and in
+a description line (8); a title with a space at each end and no separator, as LeetCode wrote it (11); a title that is a separator alone, which
+`trim` by itself leaves blank (11) — the last two are rows of the edges' table. One suite spec (`src/test/suite/fetchAndInsert.test.ts`): a
+fetch into a Go file of a problem with a separator in a topic and in a description line, its lines written out. Red first: 118 of the first
+129 before the change — among them the control's eight, for a closer its expected text lacked.
+Twelve mutants, each restored and red as counted, the spec files of comments and of `htmlToText` run together: no text takes
+the path (209: the description's 44, the fields' 44, the edges' 99, the control characters' 11 and the read-back's 11); every kind of comment
+takes it (16: the docstring's and the block comment's control, 8, and the KNOWN QUIRK's rows of a carriage return, 8); a control character kept
+(22: the control characters' 11 and the title of control characters alone); a separator kept (178: 22 rows of the description, 44 of the
+fields, the edges' 88, the entity's 11, the read-back's 11, and `htmlToText`'s two rows); a carriage return kept (24: 22 and `htmlToText`'s
+two); the header's fields alone without the path (154: the fields' 44, the control characters' 11, the edges' 99); the description alone
+without the path (66: its 44, the control characters' 11 and the read-back's 11); a field's lines left unjoined, a line feed in the line — the
+first shape of the rule: a difficulty or a URL that began with a separator lost its label, and the comments were not found again — (132: the
+fields' 44 and the edges' 88); its lines joined with no space (66: the fields' 44 and two rows of the edges, 22); its lines not trimmed (11); a
+blank line of it kept (77: seven rows of the edges); the title judged before its path (11) — of the edges' eleven rows these redden nine at
+most, its two controls staying green under them all. One run under a mutant, under the first shape of the fields' rule, counted one failure
+more than its rows, in another file and not named: none of the forty runs since had it, nor these twelve.
+Review: loop-reviewer, three reads; the second, in the session that was cut off, moved the fields onto one line. The third, on the final tree:
+APPROVE, no must-fix; three should-fix, all taken — the row of a title that is a separator alone, green under "no text takes the path",
+labelled the control it is; the edges' title saying what its comment did; the CHANGELOG's bullet naming every field of the header —; one
+follow-up taken (`formatProblemContent`'s doc). The mutants above ran before those edits, which touched comments and a spec's title alone.
+Gate on macOS arm64, on the final tree: `npm run check` exit 0 (2949 in 47 files); `npm run test:ext` on VS Code 1.149.0 310 passing, exit 0,
+then 1 passing, exit 0 — no spec pending in either run. Raw lines: 418 over 7 files, over the loop's ~400: 315 are the sources and the specs,
+104 the three documents, 88 of them this record; the heading's size is `M` since.
+**Not built:** a title with a line feed in it, in a docstring or a block comment: the comments are not found on a fetch again (P2-386, its rows
+pinned); a NUL in a field of the header (P2-387). README is unchanged: nothing a user can meet changes — LeetCode sends none of these characters
+in a title, a topic or the URL, and a description loses them in `htmlToText`.
+
+### [ ] P2-386 · A title with a line feed in it, in a docstring or a block comment: the comments are not found on a fetch again `S`
+**Why:** P2-68 makes the line breaks of a header's field harmless in a line comment alone. In a docstring and a block comment the title is
+written as LeetCode wrote it: a line feed in it is a line of the document more than the text has, the number line is no longer right under
+the title's, and `problemComments` does not find the comments — a fetch of the problem again puts them in a second time. In a line comment
+the title keeps its line since P2-68, and in every kind of comment a line feed in the difficulty, in a topic or in the URL leaves the number
+line where it is looked for. LeetCode sends no line break in a title.
+**Done when:** decided and built, or decided and recorded here: a title with a line feed in it is written on one line in every kind of
+comment — the feed made harmless, as a line comment makes a separator —, or `problemComments` reads the number line under a title of several
+lines; a spec a case, for a docstring and a block comment.
+**Notes:** pinned as KNOWN QUIRK rows in the describe of P2-68 (`src/test/unit/text/comments.test.ts`, 16: a line feed and a carriage return,
+for each language of a docstring and of a block comment): flip them when this is built. An orphan beside P2-68, as the text lane has no
+inbox: the integrator routes it.
+
+### [!] P2-387 · What ends a line comment in each language of the table: the references P2-68's decision was to be read in `S`
+**Why:** P2-68's Done when asks for a decision per language, read from each language's reference and not from memory. The loop is offline
+(rule 9), so P2-68 built one path for every language of the line-comment kind, which holds whatever each counts a line break as long as each
+counts no character but a carriage return, a line feed, U+2028 and U+2029 — which the path ends a line at — and the control characters it
+drops. Written from memory, none of it read: that Go ends a `//` comment at a line feed alone, the others at a carriage return too, Swift and
+Dart at the two separators (the review of P1-1b named those two from memory as well). The path keeps a NUL, which `decodeEntities` needs for
+its code blocks, and a header's field so carries one into a line comment as it is, where a description lost it in `htmlToText`: what each
+language makes of a NUL in a comment is read with the rest. LeetCode sends none of these characters in a title, a topic or the URL, and a
+description loses them in `htmlToText` (P2-16), so nothing a user can meet rests on it today.
+**Done when:** a human reads what ends a line comment in each of the eleven languages — Go, Kotlin, Swift, Rust and Dart (`//`), Ruby, Bash and
+MySQL (`#`), MS SQL Server, PostgreSQL and Oracle (`--`) — in its reference, and what it makes of a NUL in one, and writes it here, the
+reference named; a language that counts a line break at a character `lineBreaksOfPlainText` (`src/text/html.ts`) neither ends a line at nor
+drops gets that character added, with a spec, and one that refuses a NUL in a comment gets it dropped from a header's fields; then this closes.
+**Blocked:** the references, which the loop cannot read (rule 9) — unblocked when a human has recorded the eleven here.
+**Attempts:** 0 — nothing for the loop to try; split out of P2-68 on 2026-12-02, as INFRA-147 was out of INFRA-11.
 
 ### [x] P2-57 · A refreshed list reaches the window that ran the refresh alone `S`
 **Decision (human, 2026-11-30):** every window takes the refreshed list: `currentProblemList` uses the store's list when it was fetched later than the one in memory. Build it; the two-window run stays a human check, noted in README.
@@ -6406,7 +6519,7 @@ passes one to every `withProgress` task. Harmless while the progress is `cancell
 **Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the progress "Fetching LeetCode problem..." gets a Cancel button. Cancel aborts the request through the signal P2-320 gave `sendWithTimeout`, inserts nothing, and shows no error message. The token reaches the fetch through the seam, with a spec of a Cancel before LeetCode answers and one after.
 
-### [ ] P2-13 · Parse the inserted docstring with Python itself `S`
+### [x] P2-13 · Parse the inserted docstring with Python itself `M`
 **Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
 literal ("three quotes in a row that no backslash precedes end the string") as `docstringEnd` in `src/test/unit/text/python.test.ts`,
 but Python itself was not run: nothing allowlisted in `dontAsk` mode executes it. So "the output parses as Python" rests on the
@@ -6418,6 +6531,65 @@ there, neither handled by P0-6: a NUL character in a description (Python source 
 that LeetCode sends one) and a carriage return inside a line (Python reads a line break for it; P0-7a since turns CR into LF). Also a human's taste (review of P0-6): a backslash before every third quote of a run (`""\"""\"…`) is valid by the same
 rule and leaves fewer backslashes in the text Python reads than P0-6's "every quote after the second"; either way that text differs
 from LeetCode's at the quotes.
+**Decision (the loop's, 2026-12-02 — to ratify):** the second road, a spec. The Done when left it to a human to say who runs it, when no
+loop could start Python; the same question was a human's on P2-87 the day before — "no more hands-on runs. What is left is the loop's: …
+a unit or suite spec has `python3` read the texts …", where the machine has one —. To undo: the describe `a real python3 reads the docstring
+(P2-13)` leaves `src/test/unit/text/python.test.ts`, the two tables becoming the specs' alone again; the run's output stays here.
+**Done:** this commit — [executed 2026-12-02, macOS arm64 (27.2.1), Python 3.10.20] that describe, at the end of `formatProblemContent` in
+`src/test/unit/text/python.test.ts`: one `python3 -c` runs `ast.parse` on the texts of a JSON list. The two tables are named — `BACKSLASHES`
+(22 rows), `RUNS` (6) — and the generated runs a function, `generatedRuns()` (36: six lengths of a run, each next to six pairs of what may
+stand around it), so that the specs above and Python read the same rows; the rows' own lines are as they were.
+(1) 66 texts accepted — the 22, the 6, the 36, a title with a run of quotes in it, a topic and a URL with runs —, each docstring read as the
+lines between `r"""` and `"""`: the string ends where the extension closes it, and where `docstringEnd` says. They are read above the
+fixture's starter as `leetcode.makeRunnable` writes it (`runnableCode(code, [])`), for the starter as the crawler hands it over — LeetCode's
+tree snippet, its class definitions uncommented — is refused whatever stands above it: `IndentationError: expected an indented block after
+function definition on line 8` by itself, `… on line 20` under its docstring. `src/text/runnable.ts` says so of the starter by reading;
+measured here, and the spec's control holds it by the type and the first words of the message. So these files are Python's no earlier than
+their bodies; most captured Python3 starters end in that empty body (`formatProblemContent`'s doc). (2) [readings of a throwaway spec of the
+session, since removed] Two Sum's starter (`… line 2`) and the linked list's (`… line 7`) as LeetCode wrote them: refused the same way. The
+header off, a title empty or blank, no topic, the starter with a call, U+2028 and a form feed inside a line: accepted and read as written.
+(3) A NUL. From a description none reaches the comments —
+`htmlToText` drops every NUL of the HTML first, and `&#0;` is the replacement character —: accepted. Handed on as it is: `ValueError:
+source code string cannot contain null bytes`; from a field of the header, which is written as LeetCode sent it: the same. One KNOWN QUIRK row
+(pinned, not endorsed) holds it, and P2-390 asks whether a NUL is to be dropped there. (4) A carriage return inside a line: from a
+description it is a line feed before the docstring is written (P0-7a, P2-16) — accepted, read as written —; handed on as it is: accepted, and
+read with a line feed where it stood; in a title, which keeps one, it is read as a title of two lines (P2-386's ground) — both pinned. A
+description whose last line ends in one [a throwaway reading]: accepted. (5) The backslash before every third quote: a human's taste still,
+not touched, and no item is filed: either way the text Python reads is LeetCode's at every quote but these. Mutants, one run each, on the
+final spec: `docstringText` returning its text — 9 red titles of the file,
+Python's among them (`SyntaxError: invalid syntax` for three quotes; `unterminated triple-quoted string literal (detected at line 21)` for a
+run at the start of a line); plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the title — that KNOWN QUIRK row
+alone, over the whole unit suite (3055 tests). Gate, on the final tree: `npm run check` 3055 tests in 50 files; `npm run test:ext` on 1.149.0
+317 passing, 2 pending, then 1 passing — 319 passing and none pending before the edits; the pending are, by the skip sites of the sources,
+the specs that need the desktop's focus. The extension suite loads nothing this
+commit changes. The floor, the probe and CI were not run: CI's first run of the spec is its first on another Python (`ubuntu-latest`'s, as
+far as known — read, not run); the IndentationError's message is held by its first words alone, for its end names the line in 3.10's words.
+
+### [!] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
+**Why:** P2-13's check, measured there with Python 3.10.20: `ast.parse` refuses a source that holds a NUL — `ValueError: source code string
+cannot contain null bytes`. A description's never reaches the comments, for `htmlToText` drops every NUL of the HTML first; the title, the
+difficulty, a topic and the URL do not go through it, and in a docstring each is written as LeetCode sent it — `fieldIn` drops nothing there
+(`src/text/python.ts`). So a Python3 file is written that Python will not read — by anything that compiles it,
+Run Examples' import among them [read; the import was not run]. No evidence that LeetCode sends a NUL in any of them. Pinned as one KNOWN
+QUIRK row in the describe of P2-13 (`src/test/unit/text/python.test.ts`): over the unit suite that row alone holds it. An orphan beside
+P2-13, the text lane having no inbox: the integrator routes it.
+**Done when:** a human decides — a NUL is dropped from the header's fields before they are written, in a docstring alone or in every kind
+of comment, with a spec, the KNOWN QUIRK row flipping on purpose; or it stays, and this closes with that sentence.
+**Blocked:** a human's decision — unblocked when a human decides. The loop recommends dropping it in a docstring: none of the four fields
+can hold a NUL that a reader wants, and what the other kinds of comment make of one is P2-387's question.
+**Attempts:** 0
+
+### [ ] P2-395 · `src/text/literal.ts` keeps three cursors in module-level sticky patterns, which `matched()` sets through its parameter `S`
+**Why:** The review of P2-383, by reading. `WHITESPACE`, `NUMBER` and `STRING` (`src/text/literal.ts`) are sticky patterns at the module's level
+whose cursor `matched(pattern, text, at)` sets through its `pattern` parameter, as `at()` of `src/text/examples.ts` did before P2-383 made every
+pattern that keeps a cursor where it is read. Nothing is wrong today: every call sets the cursor first, so no copy's is stale, and the reading of
+`src/test/unit/suiteImports.test.ts` counts no write through a parameter — and keeps so by P2-382's decision (`autonomy` at `7ed16f4`, when this was
+written). What is left is the rule P2-383 gave the one module, which the other does not keep. [read 2026-12-02, lane text; not run]
+**Done when:** every pattern of the module that keeps a cursor is made where it is read, as `src/text/examples.ts`'s are since P2-383, with the
+specs of `src/test/unit/text/literal.test.ts` green and `npm run check` green; or this closes with a sentence saying why the three stay.
+**Notes:** an orphan beside P2-13 and P2-390, the text lane having no inbox: the integrator routes it. Not this item's [read]: two module-level
+patterns with a cursor that nothing writes — `TOKEN` of `src/text/runnable.ts` (`gy`), read through `matchAll`, which reads a pattern it makes
+from it, and `ANY_ITEM` of `src/text/exampleCases.ts` (`g`), read through `replace`, which sets the cursor back to 0.
 
 ### [ ] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
 **Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was

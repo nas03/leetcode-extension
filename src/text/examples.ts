@@ -72,17 +72,10 @@ function lineKind(line: string): Kind | 'blank' | 'other' {
   return SECTION_LABEL.test(trimmed) ? 'section' : 'other';
 }
 
-// Sticky and indifferent to the case of a tag: each is tried at the index its `lastIndex` names and nowhere else.
-// A block that is not closed is no block: a cut must not run on to the end of a description over a missing closing tag.
-const CODE_TAGS = /<pre\b[^>]*>[\s\S]*?<\/pre>/iy;
-const IMAGE_TAG = /<img\b[^>]*>/iy;
-// A paragraph without its closing tag ends where the next one begins
-const PARAGRAPH_TAGS = /<p\b[^>]*>(?:[^<]|<(?!\/?p\b)[^>])*(?:<\/p>|(?=<p\b))/iy;
-const BOLD_TAGS = /<(?:strong|b)\b[^>]*>[\s\S]*?<\/(?:strong|b)>/iy;
-const TABLE_TAGS = /<table\b[^>]*>[\s\S]*?<\/table>/iy;
-const LIST_TAGS = /<\/?(?:ul|ol)\b[^>]*>/gi;
-/** A tag that begins a block an example is made of, or a heading in bold: everywhere a section of examples can begin. */
-const STARTING_TAG = /<(?:pre|img|p|strong|b)\b[^>]*>/gi;
+// A pattern with `g` or `y` keeps a cursor, its `lastIndex`, so each is made where it is read: in `listAt` and `readBlock`, and for
+// each walk of `exampleStart` and `exampleEnd` by `startingTags`. Kept at the module's level, each was written through at every use —
+// which the suite's reading of a module's top-level state counts where the write names the pattern (BACKLOG P2-383). No pattern at
+// the module's level keeps a cursor.
 /** The start of the HTML, or the opening tag of the block that a heading in bold stands in. */
 const BLOCK_START = /(?:^|<(?:p|div|td|th|li|blockquote|h[1-6])\b[^>]*>)\s*$/i;
 
@@ -105,11 +98,12 @@ interface Block {
 
 /** A list with the lists nested in it: from its first tag to the tag that closes it, or `undefined` when it is not closed. */
 function listAt(html: string, index: number): string | undefined {
-  LIST_TAGS.lastIndex = index;
-  for (let depth = 0, tag = LIST_TAGS.exec(html); tag; tag = LIST_TAGS.exec(html)) {
+  const listTags = /<\/?(?:ul|ol)\b[^>]*>/gi;
+  listTags.lastIndex = index;
+  for (let depth = 0, tag = listTags.exec(html); tag; tag = listTags.exec(html)) {
     depth += tag[0][1] === '/' ? -1 : 1;
     if (depth === 0) {
-      return html.slice(index, LIST_TAGS.lastIndex);
+      return html.slice(index, listTags.lastIndex);
     }
   }
   return undefined;
@@ -121,6 +115,10 @@ function listAt(html: string, index: number): string | undefined {
  * examples); `undefined` for anything else. A heading in bold counts only `inside` a section of examples, or
  * where a block begins (`BLOCK_START`): bold words in the middle of a sentence are no heading. A paragraph
  * without text is `empty`: it can stand between the parts of an example and is not one.
+ *
+ * Each pattern it tries is made for the one try, sticky and indifferent to the case of a tag: it is tried at the index its `lastIndex`
+ * names and nowhere else. A block that is not closed is no block: a cut must not run on to the end of a description over a missing
+ * closing tag.
  */
 function readBlock(html: string, index: number, inside: boolean): Block | undefined {
   while (index < html.length && /\s/.test(html[index])) {
@@ -132,11 +130,11 @@ function readBlock(html: string, index: number, inside: boolean): Block | undefi
   };
   const block = (kind: Block['kind'], text: string): Block => ({ kind, index, end: index + text.length });
 
-  const code = at(CODE_TAGS);
+  const code = at(/<pre\b[^>]*>[\s\S]*?<\/pre>/iy);
   if (code) {
     return block(INPUT.test(visibleText(code)) ? 'input' : 'code', code);
   }
-  const image = at(IMAGE_TAG);
+  const image = at(/<img\b[^>]*>/iy);
   if (image) {
     return block('image', image);
   }
@@ -145,11 +143,12 @@ function readBlock(html: string, index: number, inside: boolean): Block | undefi
   if (list) {
     return block('list', list);
   }
-  const table = at(TABLE_TAGS);
+  const table = at(/<table\b[^>]*>[\s\S]*?<\/table>/iy);
   if (table) {
     return block('table', table);
   }
-  const paragraph = at(PARAGRAPH_TAGS);
+  // A paragraph without its closing tag ends where the next one begins
+  const paragraph = at(/<p\b[^>]*>(?:[^<]|<(?!\/?p\b)[^>])*(?:<\/p>|(?=<p\b))/iy);
   if (paragraph) {
     const text = visibleText(paragraph);
     // LeetCode wraps a picture in a paragraph of its own; a paragraph without a picture or text separates blocks
@@ -169,17 +168,27 @@ function readBlock(html: string, index: number, inside: boolean): Block | undefi
       ? block('section', paragraph)
       : undefined;
   }
-  const bold = at(BOLD_TAGS);
+  const bold = at(/<(?:strong|b)\b[^>]*>[\s\S]*?<\/(?:strong|b)>/iy);
   if (bold && HEADING.test(visibleText(bold)) && (inside || BLOCK_START.test(html.slice(0, index)))) {
     return block('heading', bold);
   }
   return undefined;
 }
 
+/**
+ * A tag that begins a block an example is made of, or a heading in bold: everywhere a section of examples can begin. The pattern is made
+ * for the walk that reads it, its cursor at `from`.
+ */
+function startingTags(from: number): RegExp {
+  const tags = /<(?:pre|img|p|strong|b)\b[^>]*>/gi;
+  tags.lastIndex = from;
+  return tags;
+}
+
 /** The first block at or after `from` that a section of examples begins with: a heading, or an example without one. */
 function exampleStart(html: string, from: number): Block | undefined {
-  STARTING_TAG.lastIndex = from;
-  for (let tag = STARTING_TAG.exec(html); tag; tag = STARTING_TAG.exec(html)) {
+  const startingTag = startingTags(from);
+  for (let tag = startingTag.exec(html); tag; tag = startingTag.exec(html)) {
     const block = readBlock(html, tag.index, false);
     if (block?.kind === 'heading' || block?.kind === 'input') {
       return block;
@@ -207,8 +216,8 @@ function exampleEnd(html: string, first: Block): number {
   }
   let end = last;
   if (headed) {
-    STARTING_TAG.lastIndex = last;
-    for (let tag = STARTING_TAG.exec(html); tag; tag = STARTING_TAG.exec(html)) {
+    const startingTag = startingTags(last);
+    for (let tag = startingTag.exec(html); tag; tag = startingTag.exec(html)) {
       if (/^<p\b/i.test(tag[0]) && readBlock(html, tag.index, true)?.kind === 'section') {
         end = tag.index;
         break;

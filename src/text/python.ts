@@ -6,6 +6,7 @@
 // Pure: no I/O, no `vscode` import. `LeetCodeProblem` is a type-only import: erased when compiled, so this
 // module never loads the crawler.
 import type { LeetCodeProblem } from '../leetcodeCrawler';
+import { lineBreaksOfPlainText } from './html';
 import { CommentStyle, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './languages';
 
 /**
@@ -85,29 +86,72 @@ function docstringText(text: string): string {
   return text.replace(/"+/g, quotes => `${quotes.slice(0, 2)}${quotes.slice(2).replace(/"/g, '\\"')}`);
 }
 
-/** Whether the header of `problem` opens with its title: not when LeetCode's title is empty or blank (BACKLOG P2-51). */
-function hasTitleLine(problem: LeetCodeProblem): boolean {
-  return problem.title.trim() !== '';
+/**
+ * The path a problem's text takes before it is written in the comments of `language` (BACKLOG P2-68): a description's
+ * (`lineBreaksOfPlainText`, `./html.ts`) in a line comment; none in a docstring or a block comment, which nothing inside a line ends.
+ */
+function plainIn(language: ProblemLanguage): (text: string) => string {
+  return language.comments.kind === 'line' ? lineBreaksOfPlainText : (text: string) => text;
+}
+
+/**
+ * The text of a field of the header for the one line the field is written on. A docstring and a block comment take it as LeetCode
+ * wrote it. In a line comment it takes its path first (`plainIn`), and where that splits it into lines, those are joined by a space,
+ * each trimmed and a blank one left out. A line comment runs to the end of its line, and a line separator — U+2028, U+2029 — or a
+ * carriage return in the title, in a topic or in the URL, which nothing else splits, would end the comment in a language that counts
+ * it a line break, with the rest of that line as code: in a field of the header the line break is made harmless. The field keeps its
+ * line because the header's layout is what the extension reads it back by — the number line right under the title (`problemComments`),
+ * the `URL:` line and the first blank line ending the header (`commentHeader`) —, where in a description a line break ends a line.
+ * Every control character but tab is dropped on the way — a NUL a field keeps, where a description has lost it to `htmlToText` before.
+ */
+function fieldIn(language: ProblemLanguage): (text: string) => string {
+  const plain = plainIn(language);
+  if (language.comments.kind !== 'line') {
+    return plain;
+  }
+  return (text: string): string => {
+    const after = plain(text);
+    return after.includes('\n') ? after.split('\n').map(piece => piece.trim()).filter(piece => piece !== '').join(' ') : after;
+  };
+}
+
+/**
+ * Whether the header of `problem` opens with its title: not when LeetCode's title is empty or blank (BACKLOG P2-51), nor in a line
+ * comment when nothing is left of it once it has taken its path — a title of control characters alone (`fieldIn`). `textLines` writes
+ * the title's line by it and `problemComments` looks for the number line by it.
+ */
+function hasTitleLine(problem: LeetCodeProblem, language: ProblemLanguage): boolean {
+  return fieldIn(language)(problem.title).trim() !== '';
 }
 
 /**
  * The lines of the header and of the description, as LeetCode wrote them: what every comment syntax writes between its
  * comments (`commentLines`).
+ *
+ * In a line comment every text takes the path of a description's first (`plainIn`; BACKLOG P2-68). The description's lines end where
+ * it says — at LF, and at a carriage return, U+2028 or U+2029, each made a LF —, and every control character but tab is dropped there,
+ * a NUL kept. A description from `htmlToText` holds none of the first and has lost the second (P2-16): the comments are built as though a
+ * fetch might hand one on that did not go through it. The header's fields do not go through `htmlToText`: each keeps its line, the lines
+ * it is split into joined by a space (`fieldIn`). One path for every language of the line-comment kind, so that it holds whatever each
+ * counts a line break — none of their references was read, and a line of comment holds none of these characters. A docstring and a
+ * block comment take their lines as LeetCode wrote them: nothing inside a line ends those.
  */
-function textLines(problem: LeetCodeProblem): string[] {
+function textLines(problem: LeetCodeProblem, language: ProblemLanguage): string[] {
+  const plain = plainIn(language);
+  const field = fieldIn(language);
   const lines: string[] = [];
   if (problem.showHeader) {
     // A title LeetCode sends empty (or blank) gets no line: a blank one would end the header there (BACKLOG P2-51)
-    if (hasTitleLine(problem)) {
-      lines.push(problem.title);
+    if (hasTitleLine(problem, language)) {
+      lines.push(field(problem.title));
     }
-    lines.push(`LeetCode ${problem.problemNumber} - Difficulty: ${problem.difficulty}`);
+    lines.push(`LeetCode ${problem.problemNumber} - Difficulty: ${field(problem.difficulty)}`);
     if (problem.topics.length > 0) {
-      lines.push(`Topics: ${problem.topics.join(', ')}`);
+      lines.push(`Topics: ${field(problem.topics.join(', '))}`);
     }
-    lines.push(`${URL_LINE}${problem.url}`, '');
+    lines.push(`${URL_LINE}${field(problem.url)}`, '');
   }
-  lines.push(...problem.description.split('\n'));
+  lines.push(...plain(problem.description).split('\n'));
   return lines;
 }
 
@@ -126,7 +170,7 @@ function harmlessUnicodeEscapes(text: string): string {
  * it, but for what would end them early. A raw docstring takes `docstringText`. In a block comment every closer in the line — a
  * star and then a slash — gets a backslash before its slash, which these languages leave in the comment; an opener stays, as
  * none of them nests block comments. Where `unicodeEscapes` is set, the `\u` escapes are made harmless too. A line comment
- * takes the line as it is: nothing in a line can end a comment that runs to the end of its line.
+ * takes the line as it is: what can end a comment that runs to the end of its line is made harmless before, in `textLines`.
  */
 function commentText(comments: CommentStyle, text: string): string {
   switch (comments.kind) {
@@ -142,13 +186,13 @@ function commentText(comments: CommentStyle, text: string): string {
 }
 
 /**
- * The header and the description of `problem` in the comments of `language`, one line of comment for a line of text: a raw
- * docstring; a block comment, each line between an opener and a closer of their own; a line comment — the prefix, a space and
- * the text, and the prefix alone for a blank line.
+ * The header and the description of `problem` in the comments of `language`, one line of comment for a line of text (`textLines`):
+ * a raw docstring; a block comment, each line between an opener and a closer of their own; a line comment — the prefix, a space
+ * and the text, and the prefix alone for a blank line.
  */
 function commentLines(problem: LeetCodeProblem, language: ProblemLanguage): string[] {
   const { comments } = language;
-  const texts = textLines(problem).map(text => commentText(comments, text));
+  const texts = textLines(problem, language).map(text => commentText(comments, text));
   switch (comments.kind) {
     case 'docstring':
       return ['r"""', ...texts, '"""'];
@@ -163,7 +207,8 @@ function commentLines(problem: LeetCodeProblem, language: ProblemLanguage): stri
  * Format a problem as the extension inserts it: its header and description in the comment syntax of the problem's language
  * (`commentLines`; BACKLOG P1-1b) — for Python3 a raw docstring (`r"""…"""`), as every problem was written until P1-1 —,
  * a blank line, and the starter code as LeetCode sent it, but for the line breaks at its end. The header is the title — no line for
- * an empty or blank one —; the number and difficulty; the topics, as LeetCode files them, on one line, left out for a problem LeetCode
+ * an empty or blank one, nor in a line comment for one its path leaves blank (BACKLOG P2-68) —; the number and difficulty; the topics, as
+ * LeetCode files them, on one line, left out for a problem LeetCode
  * files under none; and the URL on LeetCode — unless the problem was fetched with the setting `leetcode.showHeader` off (`showHeader`):
  * then the comments hold the description alone.
  *
@@ -300,7 +345,7 @@ export function problemComments(problem: LeetCodeProblem, lines: readonly string
   // The number line: under the title, which is the line the comments open with for a line comment and the one after for the others
   const lead = kind === 'line' ? `${comments.prefix} ` : '';
   // A problem whose title is empty has no title line (`hasTitleLine`): its number line opens the header
-  const numberLine = lines[start + (kind === 'line' ? 1 : 2) - (hasTitleLine(problem) ? 0 : 1)];
+  const numberLine = lines[start + (kind === 'line' ? 1 : 2) - (hasTitleLine(problem, language) ? 0 : 1)];
   const number = opens && numberLine?.startsWith(lead) ? NUMBER_LINE.exec(numberLine.slice(lead.length)) : null;
   if (number === null || Number(number[1]) !== problem.problemNumber) {
     return undefined;

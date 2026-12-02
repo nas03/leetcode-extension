@@ -14,6 +14,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem fetched last, and the list was titled with that problem's name. The line is now reported by a message that gives the
   address, and LeetCode is asked for nothing, as `LeetCode: Run Examples` and `LeetCode: Debug Examples` refuse such a file. The
   problem fetched last is still used where the active file has no `URL:` line at all (BACKLOG P2-381).
+- **In a language of line comments (`//`, `--`, `#`), a line separator in the description ends the comment line there, and in a field of
+  the header it is a space**: U+2028 and U+2029, and a carriage return, would have left what follows them as code in a language that counts it a
+  line break. A description's line now ends at each of them, each line under the prefix, and a field of the header keeps its line. A control
+  character is dropped as a description's is, a NUL excepted. LeetCode sends none in a title or a topic (BACKLOG P2-68).
 - **A file ends with one line break, whatever LeetCode's starter ends with**: LeetCode ends some of its starters — SQL and Bash among
   them — with a line break of their own, and a file of such a problem — `LeetCode: Fetch Problem` in MySQL, or `New Problem File` — ended
   with a blank line. The line breaks at a starter's end are left out; a file whose starter ends without one is as it was (BACKLOG P2-66).
@@ -80,6 +84,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   start a chord there: it is not pressed in them, and the run says so in a line of its own. The first key of the default chords
   has six that work everywhere but in a terminal, so it is pressed in every state as before, and starts a chord in each.
   Measured on macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-122).
+- The unit spec `src/test/unit/suiteImports.test.ts` no longer exempts `LeetCodeCrawler` by name. The class reached two regular
+  expressions of `src/text/examples.ts` that kept their cursor at the module's level, written before each use — no copy's cursor was
+  ever stale —, and an exemption by name hides any module state the class would reach later. Every pattern of that module that keeps a
+  cursor is now made where it is read. The spec's reading of a top-level `const` written through, which those two stood for on the
+  tree, is held now on text of the spec's own (BACKLOG P2-383). No change to the extension's behaviour.
 - CI finds out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
   `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
   the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step

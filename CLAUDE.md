@@ -145,7 +145,9 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         and `null` a Premium-only problem's, reported `paid-only` (P2-73);
                         `fetchExamples(slug)` asks for a problem's `content`, `exampleTestcases` and `metaData`, in a request of their own that keeps
                         nothing (P1-11b: nothing calls it until P1-11e)
-src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)
+src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text; lineBreaksOfPlainText(text): the line breaks and the
+                        control characters of a text as P2-16 decided them, with which `decodeEntities` ends and which the texts of a line comment
+                        take first (P2-68) (pure)
 src/text/examples.ts    removeExamplesFromHtml / removeExamples: the Examples section, before and
                         after htmlToText (pure)
 src/text/languages.ts    LANGUAGES: the languages a problem can be written in — LeetCode's slug, the languages VS Code gives its
@@ -159,7 +161,11 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
                         when LeetCode offers none or two of them (P2-60))
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
-                        Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying), docstringUrl (the URL of the header a
+                        Python3's docstring, a block or a line comment (P1-1b) — in a line comment every text first takes the path of a description's (`plainIn`;
+                        `lineBreaksOfPlainText`, `src/text/html.ts`): a line separator, a carriage return, ends a line and a control character but tab is dropped, a NUL
+                        kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space (`fieldIn`), for the extension reads
+                        the header back by its layout. One path for every language of the line-comment kind, which holds as long as each counts no line break the
+                        path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
                         docstring, asked first; the link commands' reader since P2-67 and Show Hints' since P2-290; both through `commentHeader`, which looks where `problemComments` does), formatProblemComments (the comments alone, no line break after the
@@ -397,6 +403,19 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `src/test/unit/text/pythonReads.test.ts`, which skips itself where a plain `import` writes no bytecode either. [executed
   2026-12-01, macOS arm64, VS Code 1.148.0] With `PYTHONDONTWRITEBYTECODE=1` before `npm run test:ext` the two of the suite were green on a
   tree whose runner wrote the folder, and red once the wrapper was in.
+- `src/test/unit/text/python.test.ts` has a real `python3` read the docstring `formatProblemContent` writes, where the machine has one
+  (`describe.skipIf(!hasPython3)`, as `pythonReads.test.ts` asks; BACKLOG P2-13): `ast.parse` accepts the text of every row of its two tables
+  (`BACKSLASHES`, `RUNS`), of its 36 generated runs (`generatedRuns()`) and of the header's fields with runs of quotes in them, and the docstring
+  Python reads is the lines between `r"""` and `"""` — so the string ends where the extension closes it. The rows are read above the fixture's
+  starter as `leetcode.makeRunnable` writes it (`runnableCode(code, [])`), for the starter as the crawler hands it over is refused whatever
+  stands above it: its method's body is a line of spaces, `IndentationError: expected an indented block after function definition on line N`
+  [executed 2026-12-02, macOS arm64, Python 3.10.20] — so a file over such a starter is Python's no earlier than its body; most captured
+  Python3 starters end in that empty body —; the spec's control holds that refusal by the type and the first words of the message. A carriage
+  return inside a line Python reads as a line break, in a field of the header as in a description handed on as it is. A NUL in a field of the
+  header is kept and Python then refuses the file (`ValueError: source code string cannot contain null bytes`; one KNOWN QUIRK row, BACKLOG
+  P2-390), a description's being dropped by `htmlToText` first. [executed, the same day: `docstringText` returning its text — 9 red titles of
+  the file, Python's among them; plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the title — that one row alone,
+  over the whole unit suite. The extension suite: 317 passing, 2 pending, on VS Code 1.149.0]
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose
   when fixing the defect.
 - The compiler writes a JSON file into `out/` when a file of the program imports it — on one line, with spaces —, and not otherwise
@@ -428,10 +447,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   re-export, `require` or `import()`; calls are followed since P2-321a, in a module and across `src/` modules — through a
   function of its module, or an import, that reaches it —, and `export * from` and `export * as ns from` since P2-321b; a function that is no
   activation's state — the suite reaches that state through its own copy alone — is named as it is declared, with why, in its
-  `NOT_ACTIVATION_STATE`, which names declared functions and a class, never a `let` or a `var`: a name there must be declared, must reach the state
+  `NOT_ACTIVATION_STATE`, which names declared functions — a class it may name —, never a `let` or a `var`: a name there must be declared, must reach the state
   but for the table, must still be taken by the suite under a name it is exported as, and covers no other function
-  (`registerFetchProblem` and `registerNewProblemFile` are accessors since P2-321a; `LeetCodeCrawler` is in the table since P2-321b for two
-  cursors of `src/text/examples.ts`, which P2-383 would make local).
+  (`registerFetchProblem` and `registerNewProblemFile` are accessors since P2-321a; `LeetCodeCrawler` was in the table from P2-321b to
+  P2-383 for two cursors of `src/text/examples.ts`: since P2-383 every pattern of that module that keeps a cursor — `g` or `y` — is made
+  where it is read, so the class reaches no top-level state, the table names functions alone, and the reading of a top-level `const`
+  written through is held on text of the spec's own).
 - `@vscode/vsce` is on 4.x (4.1.1 since P2-40; it needs Node 22 or later). It finds the files by walking the folder and
   filtering with `.vscodeignore` and its own defaults — nothing reads `.gitignore` [read, its `out/package.js`] — and counts
   a folder that is a symlink as one file. `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane
