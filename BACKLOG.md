@@ -8377,10 +8377,27 @@ from Sorted Array II (80) is remembered in the shape read. No capture holds eith
 **Done when:** a human captures `fetchExamples`' answer for 443 and 80 under `src/test/unit/responses/`; this item says what their `metaData` and `Output:` lines hold, and a human decides whether
 the other shape is read; a spec on each capture.
 
-### [ ] P2-351 · A sized method that returns no whole number has every element compared `S`
+### [x] P2-351 · A sized method that returns no whole number has every element compared `S`
 **Why:** Found by the review of P2-194. The runner's `SIZED` loop compares all the argument's elements when the method returns no whole number (`2.0`, `None`): where the list is exactly as
 long as the number expected, a float equal to it passes, where LeetCode's typed judge would refuse the answer. Not pinned either way.
 **Done when:** a return that is no `int` (a `bool` among them) fails its example with a line that says so, a suite spec with a real `python3` holds it, and README says it.
+**Done:** this commit — the runner's `SIZED` loop (`src/text/runnerScript.ts`) reads `whole` (an `int` and no `bool`) after the call; where the return is not whole the
+example fails with `FAIL example N: returned <it, as the other lines show values>, expected the whole number <the number stated>` and nothing is compared, whatever it equals — the
+loop helper takes that test and line (`loop(got, refused)`), the other loops' text unchanged —, and nothing is sorted for such a return, so its line is not hidden by a `TypeError` of
+the sort. A negative or too large `int` is whole: the usual `got … expected …` FAIL, as before. README ("First elements.") and CHANGELOG Fixed. Specs: the unit pin of the loop
+(`runnerScript.test.ts`); the suite's Remove Duplicates spec (`runExamples.test.ts`) — the argument cut to the distinct values and `float(len(nums))`, a bool, nothing returned:
+`returned 2.0`, `returned true`, `returned null`, `expected the whole number 2` / `5`, 0/2 each —, and Remove Element's (its judge sorts) — `[None, 1]` left, nothing returned:
+`returned null`. [mutants, each reverted] the `bool` let through → the unit spec and the suite red (`got [true,[1]]`); the refusal's test `False` → the suite red, the float's run
+`passed`; the sort taken for a return not whole → the suite red (`raised TypeError: '<' not supported …`). [executed 2026-12-02, python3 3.10, macOS arm64, VS Code 1.148.0]
+`npm run check` exit 0; `npm run test:ext` exit 0 — the counts in the commit. `json.dumps` writes `2.0`, `true`, `null` alike on 3.10 and 3.12 (review). Follow-up: P2-362.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — the record, the sort skipped for a return not whole (with Remove Element's row), README's values as
+the line shows them. Its follow-up of a spec of Debug Examples' line was not filed: the command runs the same script, and the Done when asks none.
+
+### [ ] P2-362 · A sized method that returns a `numpy` integer fails with `returned 2, expected the whole number 2` `S`
+**Why:** Found by the review of P2-351. Since P2-351 a sized method's return must be an `int`; `numpy.int64` is not one, and `as_text` falls back to `repr`, which writes `2` under
+numpy 1.x, so the line reads as if the number were right. Whether LeetCode's judge takes such a return is not known: no capture or run holds it.
+**Done when:** a human says whether a return of a `numpy` integer is taken (LeetCode run once, or the decision taken without); the runner takes it, or its line says the type
+(`returned 2 (int64)`), with a spec either way.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).

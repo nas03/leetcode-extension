@@ -16,6 +16,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a linked list or a tree that a method changed in place and left with a node
   reached twice fails its example with `the linked list has a cycle` / `the tree has a cycle`, where the line named a return the method
   does not make (`the tree returned has a cycle`) (BACKLOG P2-302).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count fails its example when it
+  returns no `int` — a float, a bool, nothing —, with `FAIL example 1: returned 2.0, expected the whole number 2`, as LeetCode's typed
+  judge refuses it; a float equal to the number passed where the argument was exactly that long (BACKLOG P2-351).
 
 ## 1.0.5
 

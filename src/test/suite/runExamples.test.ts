@@ -543,6 +543,21 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(output.lines.slice(1), [
       'FAIL example 1: got [2,[1,1]], expected [2,[1,2]]', 'FAIL example 2: got [5,[0,0,1,1,1]], expected [5,[0,1,2,3,4]]', '0/2 examples passed',
     ]);
+    // BACKLOG P2-351: the argument cut to the distinct values, and a number that is no int returned — a float equal to the one expected, a bool, nothing. LeetCode's typed judge
+    // refuses each; the float passed while every element was compared
+    const cut = 'class Solution:\n    def removeDuplicates(self, nums: List[int]) -> int:\n        nums[:] = sorted(set(nums))\n';
+    assert.strictEqual(await run(cut + '        return float(len(nums))\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: returned 2.0, expected the whole number 2', 'FAIL example 2: returned 5.0, expected the whole number 5', '0/2 examples passed',
+    ]);
+    assert.strictEqual(await run(cut + '        return len(nums) > 0\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: returned true, expected the whole number 2', 'FAIL example 2: returned true, expected the whole number 5', '0/2 examples passed',
+    ]);
+    assert.strictEqual(await run(cut), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: returned null, expected the whole number 2', 'FAIL example 2: returned null, expected the whole number 5', '0/2 examples passed',
+    ]);
     assert.deepStrictEqual(messages, []);
   });
 
@@ -568,6 +583,11 @@ suite('runExamples (P1-11e)', () => {
     assert.strictEqual(await run('class Solution:\n    def removeElement(self, nums: List[int], val: int) -> int:\n        nums[:] = [n for n in nums if n != val] + [val]\n        return len(nums)\n'), 'failed');
     assert.deepStrictEqual(output.lines.slice(1), [
       'FAIL example 1: got [3,[2,2,3]], expected [2,[2,2]]', 'FAIL example 2: got [6,[0,0,1,2,3,4]], expected [5,[0,0,1,3,4]]', '0/2 examples passed',
+    ]);
+    // BACKLOG P2-351: nothing returned, and an argument whose items cannot be sorted against each other: the line says what was returned — nothing is sorted for it
+    assert.strictEqual(await run('class Solution:\n    def removeElement(self, nums: List[int], val: int) -> int:\n        nums[:] = [None, 1]\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: returned null, expected the whole number 2', 'FAIL example 2: returned null, expected the whole number 5', '0/2 examples passed',
     ]);
     assert.deepStrictEqual(messages, []);
   });
