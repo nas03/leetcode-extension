@@ -722,6 +722,13 @@ describe('searchProblems', () => {
   it('reads a list entry as LeetCode sends it, and resolves with it as the list holds it (excerpt of a captured answer)', async () => {
     post.mockResolvedValue(graphqlResponse({ problemsetQuestionList: { total: 1, questions: [capturedListEntry] } }));
 
+    // BACKLOG P2-380. The entry is typed by hand from a capture too large to copy, so it spells a difficulty and a flag of LeetCode's: each is
+    // the captured page of the problems 1 to 100's, the page asked first whether it holds the problem. `premium`, in the spec below on an
+    // entry's `paidOnly`, is 1 Premium-only by design — both values in one excerpt
+    expect(capturedDifficulties.has(capturedListEntry.frontendQuestionId)).toBe(true);
+    expect(capturedListEntry.difficulty).toBe(capturedDifficulties.get(capturedListEntry.frontendQuestionId));
+    expect(capturedListEntry.paidOnly).toBe(capturedPaidOnly.get(capturedListEntry.frontendQuestionId));
+
     const results = await new LeetCodeCrawler().searchProblems('two', 10);
 
     expect(results).toEqual([{ questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false }]);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { capturedDifficulties } from './capturedList';
 import type { LeetCodeProblemInfo } from '../../leetcodeCrawler';
 import { pickedProblem } from '../../pickedProblem';
 
@@ -28,5 +29,13 @@ describe('pickedProblem', () => {
 
     expect(pickedProblem(pascalsTriangle)).not.toBe(first);
     expect(first).toEqual(pickedProblem(pascalsTriangle));
+  });
+
+  // BACKLOG P2-380. The entry is written by hand, so its difficulty is LeetCode's own: the captured page of the problems 101 to 200 gives
+  // 118 the same. The page is asked first whether it holds the problem, so that the reading is of one entry and not of none. A favourite's
+  // entry has four fields: no flag of Premium-only is spelled here
+  it("spells LeetCode's own difficulty: the captured page of the list gives its problem the same", () => {
+    expect(capturedDifficulties.has(pascalsTriangle.questionId)).toBe(true);
+    expect(pascalsTriangle.difficulty).toBe(capturedDifficulties.get(pascalsTriangle.questionId));
   });
 });

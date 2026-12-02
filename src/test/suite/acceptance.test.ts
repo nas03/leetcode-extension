@@ -25,6 +25,7 @@ import { refreshProblemList } from '../../refreshList';
 import { runExamples, RunOutput } from '../../runExamples';
 import { HintList, showHints } from '../../showHints';
 import { captured } from './captured';
+import { capturedDifficulties, capturedPaidOnly } from '../unit/capturedList';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 
@@ -173,6 +174,19 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
   test('covers every command package.json contributes', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { contributes: { commands: { command: string }[] } };
     assert.deepStrictEqual(manifest.contributes.commands.map((command) => command.command).sort(), [...covered].sort());
+  });
+
+  // BACKLOG P2-380. The problem list `leetCode` answers with is written by hand, "in the shape of the captures", which hold other problems:
+  // its one difficulty and its one flag are LeetCode's own, held to the captured page of the problems 1 to 100 as
+  // `src/test/suite/pickProblem.test.ts` holds its pages. The transport is asked for that page as a search asks it: the page is its literal alone
+  test("the problem list of the pass spells LeetCode's own difficulty and flag for Two Sum", async () => {
+    const answer = await leetCode([])('query problemsetQuestionList', {}) as { data: { problemsetQuestionList: { questions: { frontendQuestionId: string; difficulty: string; paidOnly: boolean }[] } } };
+    const onTheCapturedPages = answer.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
+    assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['1']);
+    for (const question of onTheCapturedPages) {
+      assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+      assert.strictEqual(question.paidOnly, capturedPaidOnly.get(question.frontendQuestionId), question.frontendQuestionId);
+    }
   });
 
   test('Fetch Problem: a search over the downloaded list, then the problem as a docstring with its header and the Python3 starter code', async () => {
