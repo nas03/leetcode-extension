@@ -688,22 +688,50 @@ const firstKeys = (chords) => [...new Set(chords.map(({ keys }) => keys[0].join(
  * key is pressed (INFRA-76): its check lines print then, so a later key whose read throws — `unresolvedKeyError` — no longer takes
  * those of the keys before it with it. The probe's passes judge through it; the map returned is read by the unit spec alone.
  */
-async function reachAndPress(app, context, keys, press, judge) {
+async function reachAndPress(app, context, keys, press, judge, notThere = () => '') {
   const firsts = new Map(); // each key's label → what `press` reported of it
   for (const key of keys) {
-    const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
     const label = key.join('+');
-    const first = { ...(await press(key)), reached };
-    firsts.set(label, first);
-    if (context.undo) {
-      await context.undo(app);
+    let first;
+    const missed = []; // why each attempt before the last did not get there: said in the check's detail (attemptsSaid)
+    for (let attempts = 1; attempts <= REACH_ATTEMPTS; attempts++) {
+      const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
+      first = { ...(await press(key)), reached, attempts, missed: [...missed] };
+      if (context.undo) {
+        await context.undo(app);
+      }
+      const why = notThere(first);
+      if (!why) {
+        break;
+      }
+      missed.push(why);
     }
+    firsts.set(label, first);
     if (judge) {
       judge(label, first);
     }
   }
   return firsts;
 }
+
+/**
+ * How often reachAndPress presses a key in its state reached anew when, by `notThere`, the probe did not get there (INFRA-111). [read
+ * 2026-12-02, workbench.desktop.main.js of 1.74.0] A change of the completion providers cancels the active suggest session or triggers it
+ * again (`completionProvider.onDidChange` in the suggest model): an extension that registers one late — its activation — re-runs the list
+ * under the probe, and the state proved before the key is gone after it. [executed 2026-12-02, macOS, 1.74.0 with --floor] Seen in 3 of 11
+ * floor runs, never in 18 before: with the extension the Escape that was to end the chord and the one after it bound to nothing, twice;
+ * without it, once, Escape bound to nothing after the key. Which provider came then the log does not say. `notThere` gives why a key
+ * was pressed outside its state, '' when it was not; the reasons of the attempts before the last are kept for the detail, so a miss
+ * passed at a later attempt still says what it was. The last attempt is judged: a key VS Code binds fails all the same, at each attempt
+ * where its command also left the state. In ten floor runs after this, one key was pressed again — in the notebook state, at
+ * attempt 2 —, and none in the suggest list [executed 2026-12-02, macOS].
+ */
+const REACH_ATTEMPTS = 3;
+
+/** What a check's detail adds of a key reachAndPress pressed at more than one attempt: none for the first. */
+const attemptsSaid = ({ attempts, missed = [] }) => (attempts > 1
+  ? `; got there at attempt ${attempts} of ${REACH_ATTEMPTS}, after ${missed.map((why, index) => `attempt ${index + 1}${why}`).join('; ')} (INFRA-111)`
+  : '');
 
 /** Whether a `when` clause has the context key `key` as itself: not negated with `!`, nor as part of a longer name. */
 const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when ?? '');
@@ -1533,9 +1561,9 @@ async function main() {
         for (const { command } of chords.filter(({ keys }) => keys[0].join('+') === label)) {
           const { there, said } = seenIn(context, first);
           const free = first.command === null && !first.chord;
-          check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
+          check(free && there, `${label}, the first key of ${command}, is bound to nothing in VS Code with ${context.is}`, `${label} ${outcome(first)}${said}${attemptsSaid(first)}${free ? '' : ': with the extension installed, that no longer works'}`, [first]);
         }
-      });
+      }, (first) => (seenIn(context, first).there ? '' : seenIn(context, first).said));
     }
     // A terminal is where the chords do not start, so VS Code keeps whatever it binds the key to there: the first key is pressed
     // once per distinct key and what it did is reported. The state must be reached — a key read elsewhere is no report —; its
@@ -1570,8 +1598,8 @@ async function main() {
       // Each key judged as soon as it was read (INFRA-76).
       await reachAndPress(app, context, firstKeys(chords), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {
         const { ok, detail } = startedIn(context, first);
-        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, detail, [first]);
-      });
+        check(ok, `with the extension: ${first.label}, the first key of the chords, starts a chord with ${context.is}`, `${detail}${attemptsSaid(first)}`, [first]);
+      }, (first) => (seenIn(context, first).there ? '' : seenIn(context, first).said));
     }
     // The prefix typed and the snippet inserted left the probe's file changed: "View: Close All Editors", which the chords with a
     // state run, would ask whether to save it and close nothing.
@@ -1701,5 +1729,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook };
 }

@@ -165,8 +165,13 @@ interface Probe {
     context: ProbeState,
     keys: string[][],
     press: (key: string[]) => Promise<R>,
-    judge?: (label: string, first: R) => void,
-  ): Promise<Map<string, R>>;
+    judge?: (label: string, first: R & { attempts: number; missed: string[] }) => void,
+    notThere?: (first: R) => string,
+  ): Promise<Map<string, R & { attempts: number; missed: string[] }>>;
+  /** How often a key is pressed in a state reached anew when the probe did not get there (INFRA-111). */
+  REACH_ATTEMPTS: number;
+  /** What a check's detail adds of a key pressed at more than one attempt. */
+  attemptsSaid(first: { attempts?: number; missed?: string[] }): string;
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
     context: { leftThrough?: string; atIs?: string; proves?: string },
@@ -783,7 +788,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor',
       'View: Open Next Editor', 'key alt+cmd+u', 'View: Open Previous Editor',
     ]);
-    expect([...firsts]).toEqual([['alt+cmd+j', { label: 'alt+cmd+j' }], ['alt+cmd+u', { label: 'alt+cmd+u' }]]);
+    expect([...firsts]).toEqual([['alt+cmd+j', { label: 'alt+cmd+j', attempts: 1, missed: [] }], ['alt+cmd+u', { label: 'alt+cmd+u', attempts: 1, missed: [] }]]);
     // A state the key's own Escape leaves is reached again for the next key, and nothing is undone: reached once for both, the second was
     // pressed in an editor whose widget the first key's Escape had closed.
     calls.length = 0;
@@ -817,6 +822,43 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(text.match(/await reachAndPress\(app, context, firstKeys\(chords\),/g)).toHaveLength(2);
     expect(text.match(/context\.reach\(app\)/g)).toHaveLength(1);
     expect(text.match(/\.undo\(app\)/g)).toHaveLength(1);
+  });
+
+  it('reachAndPress: a key pressed where the probe did not get to the state is pressed again in the state reached anew, three attempts at most, and the check says at which it got there and why each attempt before did not — the last attempt is judged (INFRA-111)', async () => {
+    const python = probe.CONTEXTS[3];
+    const calls: string[] = [];
+    const app = { runCommand: vi.fn(async (title: string) => { calls.push(title); }) };
+    // The suggest list re-run under the probe [read 2026-12-02, 1.74.0's bundle: a change of the completion providers cancels or triggers
+    // the active session again]: the first press finds the state gone, the second has it.
+    const there = [false, true];
+    const press = async (key: string[]) => { calls.push(`key ${key.join('+')}`); return { label: key.join('+'), there: there.shift() ?? true }; };
+    const gone = ' — the probe did not get there: Escape is bound to nothing';
+    const judged: string[] = [];
+    const firsts = await probe.reachAndPress(app, python, [['alt', 'cmd', 'j']], press, (label, first) => { judged.push(`${label} at ${first.attempts}`); }, (first) => (first.there ? '' : gone));
+    expect(calls).toEqual(['View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor', 'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor']);
+    expect(judged).toEqual(['alt+cmd+j at 2']);
+    expect(firsts.get('alt+cmd+j')?.attempts).toBe(2);
+    expect(firsts.get('alt+cmd+j')?.missed).toEqual([gone]);
+    // Never there: three attempts, then judged on the last, which fails its check as a state not reached.
+    calls.length = 0;
+    expect(probe.REACH_ATTEMPTS).toBe(3);
+    const never = await probe.reachAndPress(app, python, [['alt', 'cmd', 'j']], async (key: string[]) => { calls.push(`key ${key.join('+')}`); return { label: key.join('+'), there: false }; }, undefined, (first) => (first.there ? '' : gone));
+    expect(calls.filter((call) => call.startsWith('key'))).toHaveLength(3);
+    expect(never.get('alt+cmd+j')?.attempts).toBe(3);
+    expect(never.get('alt+cmd+j')?.missed).toEqual([gone, gone]);
+    // Without `notThere`, one attempt, as before.
+    calls.length = 0;
+    await probe.reachAndPress(app, python, [['alt', 'cmd', 'j']], async (key: string[]) => { calls.push(`key ${key.join('+')}`); return { label: key.join('+') }; });
+    expect(calls).toEqual(['View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor']);
+    // The detail names an attempt after the first, and nothing for the first.
+    expect(probe.attemptsSaid({ attempts: 1 })).toBe('');
+    expect(probe.attemptsSaid({})).toBe('');
+    expect(probe.attemptsSaid({ attempts: 2, missed: [gone] })).toBe('; got there at attempt 2 of 3, after attempt 1 — the probe did not get there: Escape is bound to nothing (INFRA-111)');
+    expect(probe.attemptsSaid({ attempts: 3, missed: ['; a', '; b'] })).toBe('; got there at attempt 3 of 3, after attempt 1; a; attempt 2; b (INFRA-111)');
+    // Both passes hand the helper `notThere`, by the state the check reads — seenIn —, and the detail says the attempts: read from the text.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/\}, \(first\) => \(seenIn\(context, first\)\.there \? '' : seenIn\(context, first\)\.said\)\);/g)).toHaveLength(2);
+    expect(text.match(/attemptsSaid\(first\)/g)).toHaveLength(2);
   });
 
   it('reachAndPress: each key is judged as soon as it was read — a press that throws on the second key has had the first judged already, and both passes judge through it (INFRA-76)', async () => {

@@ -8900,7 +8900,7 @@ control naming "built-in" — a plain file would never prove it. Both "all check
 wait longer than one press has been seen. Eleven mutants, each red. Not measured on Linux and Windows: the next CI push should print
 "without the extension: ctrl+k in probe.md started the chord of a binding of built-in extension …" in the matrix jobs and in the Windows job.
 
-### [ ] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
+### [x] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
 **Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
 was never proved focused in ten `ctrl+space` presses — once in the instance without the extension (all nine checks there failed "VS Code's log
 never said that a suggestion of the list has the focus"), once in the one with it; what each press ran was not yet in the FAIL line. Three times,
@@ -8916,6 +8916,36 @@ neither symptom in any: the list was proved focused in 180 of 180 of its checks,
 runs of the 8 were other failures (INFRA-140, INFRA-141); the 10 after INFRA-140 passed in a row, so this item's last clause is met. Its
 cause clause is not: no line of either symptom came to read it from. Left open for the next floor run that shows one — its FAIL line names
 `tried` or `chordEnd` —; more runs here are the loop's own to make, no human's.
+**Reproduced 2026-12-02:** [executed, macOS arm64, 1.74.0 with `--floor`, on the tree rebased onto `autonomy` @ 3ad45af] 3 of 11 floor runs.
+Twice with the extension, the list proved focused just before: "starts a chord with the suggest widget open with a suggestion focused —
+alt+cmd+j waits for the rest of the chord, and the status bar says so — the probe did not get there: Escape is bound to nothing; the Escape
+before, which was to end the chord, is bound to nothing". Once without it, all nine checks of the state: "alt+cmd+j is bound to nothing — the
+probe did not get there: Escape is bound to nothing", after the proof. Why VS Code closes the list [read, 1.74.0's workbench.desktop.main.js]:
+the suggest model subscribes `completionProvider.onDidChange(() => { this.v(); this.w() })`, and `w()` cancels the active session or triggers
+it again (`this.trigger({auto: this.d===2, shy: false}, true)`) — a completion provider registered late, by an extension that activates, re-runs
+the list under the probe. Which extension did is not read [inferred]: the log does not say, and no line of the probe's names it.
+**Done:** this commit (2026-12-02) — the probe waits it out: `reachAndPress` takes `notThere`, which gives why a key was pressed outside its
+state (`seenIn`'s words); while it gives one, the state is reached anew after its undo and the key pressed again, REACH_ATTEMPTS = 3, the last
+attempt judged — a key VS Code binds fails all the same —, and the detail says at which attempt the probe got there and why each before did
+not (`attemptsSaid`). Ten floor runs in a row passed after it [executed]; the retry fired once, in run 9's notebook state (all nine keys at
+attempt 2) — before the reasons were kept, so that miss is unexplained —, and never in the suggest list. Of the Done when's cause clause: the
+lines show the list went away; why is read from the bundle, not from the lines. The first symptom (never proved focused in ten `ctrl+space`)
+was not seen again: its cause is unread, and it is waited out by the same retry. Both, and the notebook miss, are INFRA-142. One spec on a
+fake press, nine mutants each red; probe 1.148.0 and `--floor` "all checks passed", 104 PASS; `npm run check` exit 0.
+
+### [ ] INFRA-142 · What the reach retry's kept reasons say: the late completion provider, the notebook's miss, a list never focused `S`
+**Why:** INFRA-111. The retry passes a state got to at a later attempt, and since its review the detail keeps why each attempt before did not
+("got there at attempt 2 of 3, after attempt 1 — the probe did not get there: …"). The provider that re-runs the suggest list is [inferred];
+run 9's notebook miss (2026-12-02, 1.74.0, all nine keys at attempt 2) had no reason kept; a list never proved focused in ten `ctrl+space`
+was not seen since 2026-12-01.
+**Done when:** a run's "got there at attempt" lines are read — locally or in CI — for each of the three, and each is named in this record,
+or the probe is made to name the provider (VS Code's log of extension activation, or the activation events of the built-in extensions
+compared); until such a line comes, nothing to read.
+
+### [ ] INFRA-143 · reachNotebook leaves a Quick Open that opened late, and a retry's `cmd+p` closes it `S`
+**Why:** Review of INFRA-111's retry. When Quick Open does not open within the wait, reachNotebook returns "Quick Open did not open" without
+an Escape; a Quick Open that opens after that is left up, and the retry's `cmd+p` / `ctrl+p` toggles it closed instead of opening it.
+**Done when:** that branch leaves no Quick Open up — an Escape once it is seen, or a wait that reads it closed — with a spec on a fake app.
 
 ### [x] INFRA-140 · On 1.74.0 the copy-link chord does not see its state while the open-link chord's toast is up `S`
 **Why:** Found in INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 4 of 8]: "alt+cmd+j cmd+c runs leetcode.copyProblemLink —

@@ -72,6 +72,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - The keybinding probe's instance without the extension waits until VS Code's built-in extensions have registered their keybindings —
   a key of markdown's, pressed in a markdown file, starts its chord — instead of sleeping 3 s (BACKLOG INFRA-112).
 - The keybinding probe reads each key of a chord from where the key before it stopped reading VS Code's log (BACKLOG INFRA-113a).
+- The keybinding probe presses a key again, three attempts at most, in a state it did not get to — on VS Code 1.74.0 a completion
+  provider registered late re-runs the suggest list under it — and says at which attempt it got there and why the ones before did
+  not (BACKLOG INFRA-111).
 
 ## 1.0.5
 
