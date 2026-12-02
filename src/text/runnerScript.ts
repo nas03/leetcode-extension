@@ -1,6 +1,7 @@
 // The script of the runner of "LeetCode: Run Examples" (BACKLOG P1-11d): the Python that imports the user's file, calls the method of `Solution` on each
 // example `exampleCases` read (BACKLOG P1-11c) — and, for a design problem, makes the class of each example by its first call and calls the rest of its
-// methods on it (BACKLOG P2-88), and a method that returns nothing is judged by the argument it changes, after the call (BACKLOG P2-182) — and says, for
+// methods on it (BACKLOG P2-88), and a method that returns nothing is judged by the argument it changes, after the call (BACKLOG P2-182), and one that returns
+// how many of an argument's first elements count by that number and those elements (BACKLOG P2-194) — and says, for
 // each, whether what came back is what was expected. The function behind the command writes it to a file and starts Python on it (BACKLOG P1-11e). Pure:
 // no I/O, no `vscode` import. The Python is pinned by its text alone: nothing here runs it.
 import { DesignCall, ExampleCases, Returned } from './exampleCases';
@@ -20,7 +21,7 @@ const AS_LEETCODE: Readonly<Record<Returned, string>> = {
 };
 
 /**
- * The part of the script that is the same for every problem, around the class its calls name and the loop of `run` of its kind (`PLAIN`, `IN_PLACE`, `DESIGN`): LeetCode's two node classes,
+ * The part of the script that is the same for every problem, around the class its calls name and the loop of `run` of its kind (`PLAIN`, `IN_PLACE`, `SIZED`, `DESIGN`): LeetCode's two node classes,
  * the builders `exampleCases` writes an argument with (`list_node`, `tree_node`), the two that turn a node back into LeetCode's list, the comparison, and the run. A float is
  * compared with a tolerance of 1e-5, as an output of a `double` is stated rounded (`2.00000`); a boolean is equal to a boolean alone. Each example gets an instance of its own
  * and its arguments built anew, so that one example's changes do not reach the next. A call that raises — `SystemExit` of an `exit()` among it — or a comparison that raises is
@@ -292,6 +293,26 @@ const IN_PLACE: Part = {
 };
 
 /**
+ * Of a problem whose method returns how many of an argument's first elements count (BACKLOG P2-194): a new `Solution` for each too; the method is called, and what is compared is the list of
+ * what it returned and as many first elements of the argument `metaData` names (`CHANGED`) after the call — all of them when it returned no whole number —, those elements sorted when
+ * LeetCode's judge sorts them (`SORTED`), and the expected ones with them. As LeetCode's judge, a number not the one expected fails whatever the elements.
+ */
+const SIZED: Part = {
+  comments: [
+    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+    '# Solution on each example of the problem, which returns how many first elements of an argument count, and reports PASS or FAIL for each to',
+    '# the file its first argument names, else to the error output: what is compared is that number and those elements after the call.',
+  ],
+  run: loop(`            # What is compared is the number the method returns, and as many first elements of the argument after the call: past them, LeetCode compares nothing
+            args = arguments()
+            returned = getattr(solution(), METHOD)(**args)
+            changed = list(globals()[RETURNS](args[CHANGED]))
+            kept = changed[:returned] if isinstance(returned, int) and not isinstance(returned, bool) and returned >= 0 else changed
+            got = [returned, sorted(kept) if SORTED else kept]
+            expected = [expected[0], sorted(expected[1]) if SORTED else expected[1]]`),
+};
+
+/**
  * Of a design problem (BACKLOG P2-88): each example a list of calls — the method, the helper that turns its return back or `None`, a function that builds its arguments by
  * name, and the expected output —, made in order on an instance that the first call, the class's, makes.
  */
@@ -346,6 +367,7 @@ function own(cases: RunnableCases): string[] {
       `METHOD = ${pythonString(cases.method)}`,
       `RETURNS = ${pythonString(AS_LEETCODE[cases.returns])}`,
       ...(cases.changed === undefined ? [] : [`CHANGED = ${pythonString(cases.changed)}`]),
+      ...(cases.sized === undefined ? [] : [`SORTED = ${cases.sized.sorted ? 'True' : 'False'}`]),
       'EXAMPLES = [',
       ...cases.examples.map(example => `    (lambda: dict(${named(example)}), ${example.expected}),`),
       ']',
@@ -363,7 +385,7 @@ function own(cases: RunnableCases): string[] {
  * the module name besides — above the part every problem shares (`helpers`), which names the class its calls do: `Solution`, or a design problem's.
  */
 export function runnerScript(cases: RunnableCases, solutionPath: string): string {
-  const part = cases.kind === 'design' ? DESIGN : cases.changed === undefined ? PLAIN : IN_PLACE;
+  const part = cases.kind === 'design' ? DESIGN : cases.sized !== undefined ? SIZED : cases.changed === undefined ? PLAIN : IN_PLACE;
   return [
     ...part.comments,
     `SOLUTION_PATH = ${pythonString(solutionPath)}`,

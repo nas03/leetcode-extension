@@ -2,6 +2,15 @@
 
 All notable changes to the "LeetCode Problem Fetcher" extension will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument
+  count, as `Remove Duplicates from Sorted Array` and `Remove Element` do (`Output: 2, nums = [1,2,_]`), where they refused it: the number
+  returned and as many first elements of the argument are compared after the call, as LeetCode's judge does — what stands past them, `_`,
+  is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
+
 ## 1.0.5
 
 ### Highlights

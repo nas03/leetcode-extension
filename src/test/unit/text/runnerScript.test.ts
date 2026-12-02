@@ -5,6 +5,8 @@ import { RunnableCases, runnerScript, SOLUTION_MODULE } from '../../../text/runn
 import addTwoNumbers from '../responses/live-examples-add-two-numbers.json';
 import maxPathSum from '../responses/live-examples-binary-tree-maximum-path-sum.json';
 import lruCache from '../responses/live-examples-lru-cache.json';
+import removeDuplicates from '../responses/live-examples-remove-duplicates-from-sorted-array.json';
+import removeElement from '../responses/live-examples-remove-element.json';
 import rotateArray from '../responses/live-examples-rotate-array.json';
 import twoSum from '../responses/live-examples-two-sum.json';
 
@@ -361,6 +363,58 @@ describe('runnerScript', () => {
     // A method that returns something names no argument
     expect(lines.filter(line => /^(METHOD|RETURNS|CHANGED) =/.test(line))).toEqual(['METHOD = "rotate"', 'RETURNS = "as_returned"', 'CHANGED = "nums"']);
     expect(twoSumScript).not.toContain('CHANGED');
+  });
+
+  // BACKLOG P2-194: a method that returns how many first elements of an argument count — the runner compares that number and those elements, sorted where LeetCode's judge sorts them
+  it('of a problem whose method returns how many first elements of an argument count, as LeetCode answered Remove Element: names the argument, whether its judge sorts, and its loop compares the number and those elements', () => {
+    const script = runnerScript(captured(removeElement), '/s.py');
+    const lines = script.split('\n');
+    expect(lines.slice(0, 13)).toEqual([
+      '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+      '# Solution on each example of the problem, which returns how many first elements of an argument count, and reports PASS or FAIL for each to',
+      '# the file its first argument names, else to the error output: what is compared is that number and those elements after the call.',
+      'SOLUTION_PATH = "/s.py"',
+      'SOLUTION_MODULE = "leetcode_solution"',
+      'METHOD = "removeElement"',
+      'RETURNS = "as_returned"',
+      'CHANGED = "nums"',
+      'SORTED = True',
+      'EXAMPLES = [',
+      '    (lambda: dict(nums=[3, 2, 2, 3], val=3), [2, [2, 2]]),',
+      '    (lambda: dict(nums=[0, 1, 2, 2, 3, 0, 4, 2], val=2), [5, [0, 1, 4, 0, 3]]),',
+      ']',
+    ]);
+    expect(block(script, '    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):', '    return passed == len(EXAMPLES)')).toEqual([
+      '    for number, (arguments, expected) in enumerate(EXAMPLES, start=1):',
+      "        # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit",
+      '        # would end the thread without a word',
+      '        try:',
+      '            # What is compared is the number the method returns, and as many first elements of the argument after the call: past them, LeetCode compares nothing',
+      '            args = arguments()',
+      '            returned = getattr(solution(), METHOD)(**args)',
+      '            changed = list(globals()[RETURNS](args[CHANGED]))',
+      '            kept = changed[:returned] if isinstance(returned, int) and not isinstance(returned, bool) and returned >= 0 else changed',
+      '            got = [returned, sorted(kept) if SORTED else kept]',
+      '            expected = [expected[0], sorted(expected[1]) if SORTED else expected[1]]',
+      '            if same(got, expected):',
+      '                line = f"PASS example {number}"',
+      '                passed += 1',
+      '            else:',
+      '                line = f"FAIL example {number}: got {as_text(got)}, expected {as_text(expected)}"',
+      '        except (Exception, SystemExit) as error:',
+      '            line = f"FAIL example {number}: raised {last_line(error)}"',
+      '        report(line)',
+      '    report(f"{passed}/{len(EXAMPLES)} examples passed")',
+      '    return passed == len(EXAMPLES)',
+    ].join('\n'));
+    // Around its loop, what a method that returns something has
+    const head = (text: string): string => text.slice(text.indexOf('def run(report):'), text.indexOf('    passed = 0'));
+    const tail = (text: string): string => text.slice(text.indexOf('    return passed == len(EXAMPLES)'));
+    expect([head(script), tail(script)]).toEqual([head(twoSumScript), tail(twoSumScript)]);
+    // Remove Duplicates' judge sorts nothing; no other problem names SORTED
+    const duplicates = runnerScript(captured(removeDuplicates), '/s.py').split('\n');
+    expect(duplicates.slice(5, 10)).toEqual(['METHOD = "removeDuplicates"', 'RETURNS = "as_returned"', 'CHANGED = "nums"', 'SORTED = False', 'EXAMPLES = [']);
+    expect([twoSumScript, runnerScript(captured(rotateArray), '/s.py')].map(text => /^SORTED = /m.test(text))).toEqual([false, false]);
   });
 
   it('of a problem whose method returns nothing and changes a linked list: the helper of the argument\'s type turns it back after the call', () => {
