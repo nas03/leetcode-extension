@@ -8,13 +8,13 @@
  * crashing test). The VS Code build is downloaded into ./.vscode-test on first use, under a deadline of its own
  * (src/test/vscodeDownload.ts).
  */
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'fs';
+import { mkdtempSync, readFileSync, realpathSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { downloadAndUnzipVSCode, runTests, TestOptions } from '@vscode/test-electron';
 import { expectedVersionEnv, profileDir, vscodeVersion, workspaceFolderEnv } from './vscodeVersion';
 import { downloadVSCode } from './vscodeDownload';
-import { endRunWhenOutputFails, interruptRun } from './brokenOutput';
+import { endRunWhenOutputFails, interruptRun, removedOnExit } from './brokenOutput';
 
 async function main(): Promise<void> {
     // A run piped into `head` loses its output: that is an interrupt, which ends the VS Code it started (INFRA-10).
@@ -77,6 +77,9 @@ async function runInFolder(options: TestOptions & { vscodeExecutablePath: string
     const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'leetcode-ws-')));
     // Short, under the system temp dir, as `profileDir` is: VS Code puts its sockets in it
     const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'vscode-ws-'));
+    // The library ends the launcher itself once it has handled a SIGINT and VS Code has closed with status 0 — a failed output is
+    // such an interrupt (src/test/brokenOutput.ts) —, and the `finally` below does not run then. Both are removed on its exit too.
+    const removeBoth = removedOnExit([folder, userDataDir]);
     console.log(`[test:ext] the same VS Code with the folder ${folder} open, profile ${userDataDir}`);
     try {
         await runTests({
@@ -85,8 +88,7 @@ async function runInFolder(options: TestOptions & { vscodeExecutablePath: string
             launchArgs: [folder, `--user-data-dir=${userDataDir}`],
         });
     } finally {
-        rmSync(folder, { recursive: true, force: true });
-        rmSync(userDataDir, { recursive: true, force: true });
+        removeBoth();
     }
 }
 

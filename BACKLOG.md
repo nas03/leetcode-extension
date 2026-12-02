@@ -8713,7 +8713,7 @@ and the how-to covers it. The keybinding probe writes through `console`, whose e
 Review: approved; applied — a spec with a real pipe closed under a Node writing to it (the interrupt runs; its control dies of
 `EPIPE`), and the status during the download is 130 (INFRA-21's handler re-raises the emitted SIGINT, read). Follow-up INFRA-146.
 
-### [ ] INFRA-146 · The interrupt of a broken output: what it does not cover `S`
+### [x] INFRA-146 · The interrupt of a broken output: what it does not cover `S`
 **Why:** Review of INFRA-10, each read from @vscode/test-electron 3.1.0's `innerRunTests` and not run. (1) A pipe closed during
 `runInFolder`: when its VS Code exits 0 after the SIGINT, `innerRunTests` calls `process.exit(1)` and `runInFolder`'s `finally` does not
 run, leaving its `leetcode-ws-*` folder and `vscode-ws-*` profile in the temporary folder. (2) One SIGINT is emitted, so only the
@@ -8723,6 +8723,90 @@ probe piped into `head` was not tried.
 **Done when:** each is seen or ruled out: (1) by a run whose pipe is closed while the second launch runs, the temporary folder listed
 after it, (2) by a second emit after a deadline if a stalled SIGINT is seen, (3) on the Windows job once it runs the suite (INFRA-64),
 (4) by `node scripts/test/keybinding.test.js | head -3` followed by `ps` for its profiles; what is found is fixed or recorded.
+**Done:** this commit — (1) seen and fixed. [executed 2026-12-02, macOS arm64, VS Code 1.149.0, Node v24.22.3; a throwaway under vitest
+spawning `out/test/runTest.js` and destroying its stderr pipe once the second launch's suite had passed — `2>&1 | head` closes both]
+`Closing VS Code gracefully. Press Ctrl+C to force close.`, `Exit code:   0`, status 1 after 1.1 s, and the launch's folder
+(`leetcode-ws-*`) and its profile (`vscode-ws-*`) stayed in the temporary folder, in two runs; the helper processes of that VS Code
+were gone 4 s later and none of its main ones stayed. At two other moments the same driver leaves nothing: the pipe closed at the
+launch's first line, the signal ends VS Code before it handles it (`Exit code: SIGINT`, 64 ms); closed once its suite runs, `Exit
+code: 1` after 1.3 s — both reject in `innerRunTests`, and the `finally` runs. So the leak needs VS Code to take the signal and to
+close with 0: there the library calls `process.exit(1)` past the launch's `finally`. Fix: `removedOnExit(paths)` in
+`src/test/brokenOutput.ts` binds a listener of `exit`, which Node runs in `process.exit()`: at exit each path is tried on its own
+and one that cannot go is named, for a throw there would come out of the library's `process.exit` (the review's). It answers what
+removes at once and unbinds after, so a removal that fails keeps the listener for the exit that follows; `runInFolder` binds it
+for its folder and its profile, before its line is written, and its `finally` calls what it answered. The same driver with the
+fix: two runs, then two more on the final tree: nothing left in any. Specs in `src/test/unit/brokenOutput.test.ts`: the compiled
+module in a Node of its own, its control a `finally` that `process.exit` skips; a path that cannot go at exit; and the launcher's
+call, read as TypeScript. Seven mutants red: no listener bound; the answer not unbinding; the answer not removing; the `finally`
+removing by itself; the profile left out; the listener without its guard on each path; the answer unbinding before it removes.
+(2) Not seen, so no second emit. [executed, the same driver] With the pipe closed at the 80th test of the first launch, VS Code
+closed 1.3 s after the signal (with stderr alone closed the interrupt waits for VS Code's next line there: 5.9 s); in the three
+states of the second launch above, at once, 1.3 s and 1.1 s. A run built to provoke a stall — `files.hotExit` set to `off` in the
+second launch's own profile and an untitled document edited — did not reach its state: the document read `isDirty === false` after
+its edit, so a window that asks before it closes is not measured. [read] `SIGINT` is in none of the main scripts of 1.149.0
+(`out/main.js`, `bootstrap-fork.js`, `cli.js`). Not measured: a main process that hangs, the floor, other platforms; a window
+that asks before it closes is INFRA-151's to reach. (3) Handed to INFRA-149, which waits for INFRA-64: the split was the loop's,
+**to ratify**. (4) Seen, and recorded as INFRA-150 for the lane that owns the probe: [executed, the same day] `node
+scripts/test/keybinding.test.js 2>&1 | head -3` — `head` left at 5.5 s and the probe ended at 7.6 s with 0.16 s of processor
+time; `ps` found no process of its profile, and the profile `vsc-kb-*` stayed (this session's is removed; the one the infra lane
+left at 13:12, `vsc-kb-vh41Mx`, is a human's to remove). So INFRA-10's "the keybinding probe writes through `console`, whose
+errors Node drops" was read and is wrong [executed, a Node of its own: a write through `console` on a closed pipe fails with
+`EPIPE`, which ends the process as an unhandled `'error'`]. The probe's own end was not read — its stderr was the closed pipe —;
+that it is this is an inference from the 2 s it lived after `head`.
+Review: APPROVE, in the foreground (10 min); no must-fix; five should-fix, all taken — the guard on each path, with the removal
+before the unbinding and their spec; `writeSync` before an exit; an assertion that the call is bound to a `const`; the probe's
+cause marked as read on a Node of its own; "the second launch's folder" in INFRA-149. Its follow-ups are INFRA-151 and INFRA-152.
+
+### [!] INFRA-149 · On Windows the launcher's SIGINT ends the main process alone and `Code.exe`'s children may outlive it `S`
+**Why:** INFRA-146's third part, handed on: in @vscode/test-electron 3.1.0's `innerRunTests` the handler sends `cmd.kill('SIGINT')` —
+to what a failed output makes the launcher emit too (`interruptRun`, `src/test/brokenOutput.ts`) —, and on Windows that ends
+`Code.exe`'s main process alone; its children may outlive it, holding the profile. Read, not run: the suite has never run on
+Windows (INFRA-64), and there `innerRunTests` spawns under a shell when the executable ends in `.cmd`.
+**Done when:** on the Windows job, once it runs the suite (INFRA-64): a run of `npm run test:ext` whose output fails, and one ended
+by Ctrl+C, leave no process of the test's profiles and not the second launch's folder; what is found is fixed or recorded.
+**Blocked:** no Windows run of the suite to see it in — unblocked when INFRA-64 lands a job that runs the suite.
+**Attempts:** 0
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it under INFRA-64, or in the infra
+lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers still hold is where a removal fails: `removedOnExit`
+names it at the exit instead of throwing (INFRA-146) — read what the run prints.
+
+### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+**Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
+2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
+sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
+write through `console` on a closed pipe fails with `EPIPE`, and Node does not drop it — the process ends of the unhandled `'error'`.
+INFRA-10's record says the probe "writes through `console`, whose errors Node drops": read, not run, and wrong; the profile the
+infra lane found left that day at 13:12 (`vsc-kb-vh41Mx`) came of a run behind `| head -1`, by its record.
+**Done when:** a failed write of the probe's stdout or of its stderr is an interrupt, as `SIGINT` is: nothing more is started, the
+instances are closed and their profiles removed, and the script ends with 130; `src/test/unit/keybindingProbe.test.ts` holds it;
+CLAUDE.md's row of the probe and INFRA-10's sentence in its Gotchas say so; `node scripts/test/keybinding.test.js | head -3`,
+followed by `ps`, finds no process and no profile.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the probe is the infra lane's file. Its block at the end
+of the script (`require.main === module`) can take `endRunWhenOutputFails` from `out/test/brokenOutput.js` — it already reads
+`out/test/vscodeVersion.js` for `--floor` —, as the launcher does (`src/test/runTest.ts`).
+
+### [ ] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
+**Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
+an untitled document edited through the API read `isDirty === false` in the second launch. A VS Code that stays up on its save
+prompt — `files.hotExit` `off` and a dirty file — would hold the launcher until someone answers, and the library's `ctrlc2`
+(`killTree`) runs on a second SIGINT alone, which a failed output never emits [read: `innerRunTests`, `interruptRun`].
+**Done when:** in the second launch, with `files.hotExit` set to `off` in its own profile and an untitled document made dirty
+through `executeCommand('type', …)`, the launcher's output is closed once that state is read (`dirty === true`); what happens is
+recorded — how long the launcher waited and what it left —; if the launcher is held, a second emit after a deadline is built,
+with its spec, and the same run shows it end.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it in that lane's line of
+`scripts/lanes.conf`, or closes it as not worth a run.
+
+### [ ] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
+**Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
+(`src/test/brokenOutput.ts`) emits it. SIGTERM — `kill <pid of the launcher>` — or SIGHUP — a terminal closed — ends the launcher
+by Node's default, with no event of `exit`: the listener of INFRA-146 removes nothing, and the VS Code it started stays, holding
+its profile (the class of INFRA-10). Read, not run.
+**Done when:** decided and built, or recorded as left: SIGTERM and SIGHUP during a launch end its VS Code and remove the second
+launch's folder and profile, as SIGINT does; a spec of `src/test/unit/brokenOutput.test.ts` holds it. The keybinding probe's
+`ENDING_SIGNALS` (SIGINT, SIGTERM, SIGHUP) is what it can be modelled on.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox. Before building: is a signal other than Ctrl+C one the
+launcher meets? A job that times out sends one.
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
