@@ -637,6 +637,7 @@ leetcode-extension/
 ├── out/                    # Compiled JavaScript
 ├── package.json            # Extension manifest
 ├── tsconfig.json           # TypeScript configuration
+├── tsconfig.node16.json    # The extension's own sources compiled against the types of Node 16 (npm run compile:node16)
 ├── CHANGELOG.md            # Version history
 ├── BACKLOG.md              # What to do next
 ├── LICENSE                 # MIT License
@@ -671,7 +672,8 @@ npm run package
 npm test                 # Unit tests (Vitest), no network
 npm run test:ext         # Extension tests inside a downloaded VS Code (~370 MB on first run)
 npm run test:ext:floor   # The same tests on the oldest VS Code version the extension supports (a second download)
-npm run check            # Compile + lint + unit tests
+npm run compile:node16   # The extension's own sources compiled against the types of Node 16, the Node of the oldest VS Code it supports
+npm run check            # Compile, compile:node16, lint + unit tests
 ```
 
 A download of VS Code that has not finished after ten minutes fails the run — `npm run test:ext`, the floor run and the

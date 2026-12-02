@@ -8808,6 +8808,19 @@ launch's folder and profile, as SIGINT does; a spec of `src/test/unit/brokenOutp
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox. Before building: is a signal other than Ctrl+C one the
 launcher meets? A job that times out sends one.
 
+### [ ] INFRA-154 · Three untyped routes pass the compile against Node 16's types: `require()`, `@ts-ignore`, a module augmented in a `.d.ts` `S`
+**Why:** Review of INFRA-148. That compile refuses a typed call of what Node 16 lacks, and only that: `require('util').parseArgs(…)` is `any` to the
+compiler under either set of Node types, `// @ts-ignore` and `// @ts-expect-error` silence the diagnostic in both compiles, and a `.d.ts` under
+`src/` outside `src/test` that augments a module of Node (`declare module 'util' {…}`) gives the compile the member the floor's host lacks. ESLint
+asks for none of the three (`no-require-imports` and `ban-ts-comment` are no rules of `eslint.config.mjs`), and nothing counts the `.d.ts` files
+of `src/`. None of the three is in the tree [read 2026-12-02: no `require(`, no `/// <reference`, no `@ts-ignore` and no import from outside
+`src/` in `src/` outside `src/test`].
+**Done when:** decided and built: either a rule of ESLint for each of the first two — on `src/` outside `src/test` alone, where the specs of
+`src/test` keep what they need — and a unit spec that holds every `.d.ts` of `src/` outside `src/test` to augment nothing, or a recorded decision
+that a deliberate circumvention needs no guard; whichever is built, one mutant per route turns it red.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox; the infra lane owns `eslint.config.mjs`, so the integrator routes it.
+For the `.d.ts` route, `src/test/unit/node16.test.ts` already walks the files that compile holds.
+
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
 fails when P2-3 moves the VS Code floor or lets another major of `mocha` in and leaves that dependency's rule in
@@ -8852,8 +8865,12 @@ suppresses security updates and `allow` covers version updates —, with `src/te
 after the next push is read; the pull request that bumps `@types/node` 22 → 26 is closed (the config ignores that major since INFRA-11).
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the config stays as INFRA-11 wrote it: `allow: dependency-type: development` on the npm entry, and the `axios` ignore rule beside it, since `axios` is the one runtime dependency and its bumps are a human's (rule 5). Left for a human: GitHub's check of the config after `autonomy` first reaches `main`, and closing the `@types/node` 26 pull request (#4), which is GitHub's.
 **Read 2026-12-02:** Dependabot reads `.github/dependabot.yml` from the default branch, `main`, which still holds the old file: its last runs (2026-12-01, `npm_and_yarn` and `github_actions`) succeeded on it. The new file's check comes with the first push of `autonomy` into `main` — the release of 1.0.6 does not carry it (`release-1.0.6` predates INFRA-11).
+**Since INFRA-148 (2026-12-02), a third question for the reference:** what Dependabot makes of a dependency installed under an alias — here
+`node16-types`, `npm:@types/node@^16.18.126` in package.json: whether it proposes updates inside the alias's target, and whether the rule
+`dependency-name: node16-types` — which ignores that alias's majors, as the gate pins them — matches it. Written without the reference: if the
+rule matches nothing, it skips nothing, and a pull request for a newer major of the alias is red on `manifest.test.ts` until a human closes it.
 
-### [ ] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
+### [x] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
 **Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
 itself runs in the floor's extension host, Node v16.14.2 (VS Code 1.74.0). The compiler accepts a Node 17–22 API in `src/` outside
 `src/test`, and esbuild's `--target=node16` lowers syntax, not APIs: such a call would fail on the floor alone, where only
@@ -8861,6 +8878,35 @@ itself runs in the floor's extension host, Node v16.14.2 (VS Code 1.74.0). The c
 **Done when:** decided and built: a compile of the extension's own sources against Node 16's types (a second tsconfig with
 `@types/node@16` under an alias, say) in `npm run check`, or a recorded decision that the floor run is enough; one API newer than
 Node 16 put in `src/` turns it red.
+**Done:** this commit — decided: the compile, since the floor run shows such a call only where a spec reaches it. The Done when's last clause
+holds of a typed call; three untyped routes pass both compiles and are INFRA-154's. `tsconfig.node16.json` (new; `.vscodeignore`'s `tsconfig*.json`
+keeps it out of the package) extends `tsconfig.json` and changes three things: `files` names one file,
+`node_modules/node16-types/index.d.ts`; `include: ["src"]` without `src/test`; `noEmit` with `types: []`. `npm run compile:node16` runs it, in
+`npm run check` after `npm run compile`. The types are `@types/node@16.18.126` under the alias `node16-types` (`npm:@types/node@^16.18.126`, a
+devDependency; nine lines in the lockfile, `resolved` and `integrity` written; no install script). **The alias is not `@types/node16`, as the
+Done when offered** [executed 2026-12-02, in a program of the spec]: `tsconfig.json` loads every package of `node_modules/@types` whole, imported
+or not (eight today), and with `skipLibCheck` it reports nothing of a second copy of the Node types — 375 diagnostics with library checks on,
+none without. There the compile is hollow with the gate green: a mutant that dropped `types: []` left `tsc -p ./tsconfig.node16.json` at exit 0
+with a Node 18 export accepted. So the alias lives outside that folder, and the spec holds what the program reads.
+**Evidence** [executed 2026-12-02, macOS arm64, TypeScript 5.9.3]: (1) the sources as they stood compiled clean against Node 16's types.
+(2) The mutant of the Done when: `import { parseArgs } from 'util'` put in `src/problemFileDisk.ts` — in Node from 16.17 and 18.3, so in neither
+the floor's v16.14.2 nor the types of 16.18.126 — left `npm run compile` green and ended `npm run check` at `tsc -p ./tsconfig.node16.json`:
+`src/problemFileDisk.ts(8,10): error TS2305: Module '"util"' has no exported member 'parseArgs'`. (3) `src/test/unit/node16.test.ts`, eight specs
+in about a second: the file's fields; the compile run in-process — clean, and of `node_modules/@types` only the types of VS Code in it; a source
+of the spec's own that calls `availableParallelism` (2305), `structuredClone` (2304) and `process.getBuiltinModule` (2339) — Node 18.14's, 17.0's
+and 20.16's, in no Node 16 — refused, one diagnostic on each name and none on the line of Node 16 calls beside them; the same source accepted
+under `tsconfig.json`'s options. (4) `manifest.test.ts` pins the alias to `@types/node@^16`; `dependabot.test.ts` reads a third form of a pin,
+`npm:<package>@^<major>.`, and `.github/dependabot.yml` ignores the alias's majors.
+**Mutants, each red, each restored:** `compile:node16` out of `check` (one spec); `exclude: ["src/test/unit"]` (one); `types` dropped (three,
+the compile green); `files` naming `@types/node`'s entry (four); the alias at `^22` (the pin, two of Dependabot's); no Dependabot rule for the
+alias (two); `/// <reference types="mocha" />` in `src/statusBar.ts` (one, the compile green). After the review a `.json` file left the walk of
+the files (the compiler takes one from `include` only where the pattern ends in `.json`), and the spec's exemplar of a module's export became
+one no Node 16 has. **Not looked at:** what Dependabot makes of an alias (went to INFRA-147); an API added to Node 16 after v16.14.2 passes — the
+types are 16.18's, the floor's host 16.14.2; the editor shows no such error, as its language service reads `tsconfig.json`; the floor run, the
+probe and CI were not run for the item (nothing of the extension changed), and the spec ran on macOS alone.
+Review: loop-reviewer, foreground: APPROVE, no must-fix, three should-fix (all taken: the `.json` of the walk, the qualifier of the Done when, the
+label of `parseArgs`), five follow-ups (INFRA-154 filed; the count of one mutant's red specs corrected; Windows left to the first run there).
+Gate on the final tree: `npm run check` 2693 in 49; `npm run test:ext` on VS Code 1.149.0 304 passing, 4 pending, 1 passing; `npx vsce ls` the six.
 
 ### [x] INFRA-12a · CI's VS Code cache: which VS Code a run will download, asked and read as the library does `M`
 **Why:** INFRA-12 — the optional part of P2-7 — was `M` and is about 600 changed lines with its specs and records, so it is cut in place into

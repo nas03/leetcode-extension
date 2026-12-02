@@ -1,0 +1,23 @@
+{
+  // The extension's own sources — everything under `src/` but `src/test`, what `npm run bundle` puts into out/extension.js —
+  // compiled against the types of Node 16, the Node of the floor's extension host: VS Code 1.74.0 runs Node v16.14.2 (BACKLOG
+  // INFRA-148). `tsconfig.json` compiles against `@types/node` 22, the Node of the tooling, and so accepts in `src/` a call that
+  // exists from Node 17 on; esbuild's `--target=node16` lowers syntax, not APIs. `npm run compile:node16` runs this in `npm run
+  // check`; src/test/unit/node16.test.ts holds this file to what it reads.
+  // - `types: []`: no package of node_modules/@types is loaded whole, Node 22's types among them. `files` names the entry of
+  //   Node 16's instead: `node16-types`, package.json's alias of `@types/node` at 16. It is installed outside node_modules/@types
+  //   because `tsconfig.json` loads every package in that folder, imported or not, and — `skipLibCheck` — reports nothing of a
+  //   second copy of the Node types.
+  // - `include` and `exclude` replace those of `tsconfig.json` (naming one of `files`, `include` and `exclude` replaces all three):
+  //   `src`, without `src/test`.
+  // - No other option differs from `tsconfig.json`'s: strict, ES2020, CommonJS, the same libraries.
+  // Move the types with the floor (`engines.vscode`).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": []
+  },
+  "files": ["./node_modules/node16-types/index.d.ts"],
+  "include": ["src"],
+  "exclude": ["src/test"]
+}
