@@ -84,10 +84,12 @@ src/problemFile.ts      solutionFileName(number, slug, fileEnding) / solutionFol
                         language's extension since P1-1f, by `fileEnding` since P2-80) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
                         writes it — every effect injected, none defaulted, what ends the file's name among them, told no more of the language than that (P1-9; run by New Problem File, P1-9f); its message
-                        says when the problem came in another language than the one asked for (`otherLanguageNote`; P2-301) (pure)
+                        says when the problem came in another language than the one asked for (`otherLanguageNote`; P2-301); `hasCode(error, code)`: whether an error carries a Node error `code`, read by
+                        the seam for `EEXIST` and by `src/problemFileDisk.ts` since P2-34, one helper for both modules (pure)
 src/problemFileDisk.ts  whatIsAt / writeNewFile / fillEmptyFile: the disk behind three of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there, an empty one is filled by an append that
-                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33)
+                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33); beside the type `PathKind` it takes `hasCode` from the
+                        seam's module, which reads the code of Node's errors (P2-34)
 src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem File" command — the language of the setting `leetcode.language`
                         reported when it names none, before the list opens; then pickProblem, then newProblemFile —;
                         newProblemFile(crawler, problem, deps): what runs on a pick — the language from `problemLanguage(setting, undefined)`:

@@ -13056,11 +13056,32 @@ size check, fill with `O_CREAT`, `whatIsAt` never `empty`, `whatIsAt` without `i
 should-fix taken: `isFile` (a device or a pipe of zero bytes is no empty file), the seam's docstring on a failed fill, the fake's
 comment. Follow-up: P2-271 (2026-12-01)
 
-### [ ] P2-34 · Two private copies of "does this error carry this code" `S`
+### [x] P2-34 · Two private copies of "does this error carry this code" `S`
 **Why:** Review of P1-9c. `failsWith` (`src/problemFileDisk.ts`) repeats `hasCode` (`src/problemFile.ts`), the seam's own, line for
 line; P1-9c left the seam's module alone, as an item does with a module it does not need to change.
 **Done when:** one exported helper serves both modules, and neither module's behaviour changes: the specs of both pass as they are;
 `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `hasCode` is exported by `src/problemFile.ts` and `src/problemFileDisk.ts` takes it from there: `failsWith`, its
+private copy, is gone; beside the type `PathKind`, the helper is the one value the disk imports of that module. No behaviour changes: the
+specs of both pass as they were, the disk's byte for byte. `src/test/unit/problemFile.test.ts` adds nine rows of `hasCode` on its own —
+exported now, so its answer is pinned: a null error is no throw, which neither module's specs held, for neither passes one. A reader of
+the sources as TypeScript (`codeReaders`) names every function whose own body compares a `.code`, by `===` or by `!==`, with one of its
+parameters or with a string written out, and is held over the `.ts` sources under `src/` outside `src/test` to exactly
+`src/problemFile.ts hasCode`; the disk is held to import it from `./problemFile` and call it, the seam to call it and import it from
+nowhere; 17 fixture rows of the reader. Red first, 12: the nine, the two, and one fixture row — a method's name, not read yet. Mutants,
+the first three run again on the final spec, each once over both modules' specs: the helper inverted — five of the seam's specs red (the
+file that appeared is reported, an error taken for `EEXIST`) and one of the disk's (`ENAMETOOLONG` answered `'nothing'`; its two rows of a
+missing path stayed green, one of the two codes met, inverted), with five of the nine rows —; the guard of null dropped — the row of null
+alone; the copy put back into the disk's module — the two new specs alone, every spec written before green; a copy for one code alone
+(`isEnoent`), beside an import of `hasCode` still used — "declared once" alone red. That last copy is the reviewer's finding: the reader
+read a parameter alone, and the copy passed both specs — the control, run with that reader and the copy in the tree — until the review
+widened it. `npm run check` exit 0 (3443); `npm run test:ext` exit 0 (336 passing, 4 pending, then 1 passing); the floor not run. About
+226 raw lines: 19 of the two sources, 174 the spec, the rest the docs and this record — over the `S` it was filed as. Left as it is: the
+disk loads the seam's module, and through it the text modules, at run time — no cycle (read by the reviewer), no `vscode` (the disk's spec
+loads it with none mocked); a leaf module is for a third module that needs the helper. Review (loop-reviewer): REQUEST CHANGES on one
+number of the record, answered; eight should-fix, seven taken — the reader widened to a code written out, to `!==` and to parentheses, the
+scope of the scan said, `PathKind` named beside the helper in three places, a fixture's title, a dead check, the seam's row in CLAUDE.md,
+CHANGELOG's claim —, one not: three rows of the `typeof` guard, kept, a line each. No second pass (2026-12-03)
 
 ### [x] P2-36 · The workspace half of the problem file's default folder has no spec `S`
 **Why:** Review of P1-9d. `newProblemFile` (`src/newFile.ts`) reads the workspace folders for its default folder — with the setting

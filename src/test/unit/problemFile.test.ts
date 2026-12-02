@@ -1,7 +1,10 @@
+import { readdirSync, readFileSync } from 'fs';
+import { join, resolve } from 'path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { LeetCodeError } from '../../leetcodeApi';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
-import { createProblemFile, ProblemFileDeps, solutionFileName, solutionFolder, solutionFolderOfSetting } from '../../problemFile';
+import { createProblemFile, hasCode, ProblemFileDeps, solutionFileName, solutionFolder, solutionFolderOfSetting } from '../../problemFile';
 import { fileEnding, LANGUAGES, languageBySlug } from '../../text/languages';
 
 // BACKLOG P1-9, "LeetCode: New Problem File". P1-9a: how such a file is named and where it goes (`solutionFileName`,
@@ -559,5 +562,174 @@ describe('createProblemFile', () => {
 
     expect(calls).toEqual([]);
     expect(shown.errors).toEqual(['Error: setting.trim is not a function']);
+  });
+});
+
+describe('hasCode', () => {
+  // Exported for the disk too (src/problemFileDisk.ts, BACKLOG P2-34), so its answer is pinned on its own.
+  // [the error, the code asked for, the answer]
+  const eexist = Object.assign(new Error('EEXIST: file already exists'), { code: 'EEXIST' });
+  it.each([
+    ['an error that carries the code asked for', eexist, 'EEXIST', true],
+    ['the same error, asked for another code', eexist, 'ENOENT', false],
+    ['an error without a code', new Error('no code of its own'), 'EEXIST', false],
+    ['a code that is not a string', Object.assign(new Error('not one of Node'), { code: 42 }), '42', false],
+    ['null', null, 'EEXIST', false],
+    ['undefined', undefined, 'undefined', false],
+    ['a string', 'EEXIST', 'EEXIST', false],
+    ['a number', 42, '42', false],
+    ['an object without the property, asked for "undefined"', {}, 'undefined', false],
+  ] as const)('%s', (_, error, code, expected) => {
+    expect(hasCode(error, code)).toBe(expected);
+  });
+});
+
+/**
+ * BACKLOG P2-34. The seam reads the `code` of an error a dep rejects with — `EEXIST` is "something is at the path now", and no
+ * failure —, and the disk behind three of those deps reads the `code` of Node's own errors — `ENOENT` and `ENOTDIR` are "nothing is
+ * there" (src/problemFileDisk.ts). One helper serves both: `hasCode`, exported by this module and taken by the disk from it; P1-9c
+ * left a private copy of it in the disk's module. The sources are read as TypeScript, so that a second reader of an error's code —
+ * under whatever name, for a code of its own or for one code written out — is red.
+ */
+
+// __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
+const root = resolve(__dirname, '..', '..', '..');
+
+/** `node` with the parentheses around it skipped, upwards. */
+function withoutParentheses(node: ts.Node): ts.Node {
+  let current = node;
+  while (ts.isParenthesizedExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
+/** True when `node` is `<something>.code`, parentheses and an optional chain apart. */
+function readsCode(node: ts.Node): boolean {
+  const read = withoutParentheses(node);
+  return ts.isPropertyAccessExpression(read) && ts.isIdentifier(read.name) && read.name.text === 'code';
+}
+
+/** True when `node` declares a function — a function, a method, an accessor, a constructor, an arrow —; a function type is none. */
+function declaresFunction(node: ts.Node): node is ts.FunctionLikeDeclaration {
+  return ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)
+    || ts.isGetAccessor(node) || ts.isSetAccessor(node) || ts.isConstructorDeclaration(node);
+}
+
+/**
+ * The functions of `text` whose own body compares a `.code`, by `===` or by `!==`, with one of their own parameters or with a
+ * string written out — "does this error carry this code", for any code or for one —, each as its name (`?` for a function that has
+ * none), in the order of the source. A function declared inside a function is a reader of its own: the one around it is not named
+ * for it. Not read: a loose `==`; an element access, `error['code']`; a code destructured into a local first, or reached through a
+ * name of the module's; a number written out — an exit status compared with `0` is no code of Node's.
+ */
+function codeReaders(fileName: string, text: string): string[] {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const found: string[] = [];
+  const isReader = (fn: ts.FunctionLikeDeclaration): boolean => {
+    if (fn.body === undefined) {
+      return false;
+    }
+    const parameters = new Set(fn.parameters.flatMap((parameter) => (ts.isIdentifier(parameter.name) ? [parameter.name.text] : [])));
+    // The code asked for: a parameter of the function's own, or one written out
+    const askedFor = (node: ts.Node): boolean => {
+      const asked = withoutParentheses(node);
+      return ts.isStringLiteral(asked) || (ts.isIdentifier(asked) && parameters.has(asked.text));
+    };
+    const compares = (left: ts.Node, right: ts.Node): boolean => (readsCode(left) && askedFor(right)) || (readsCode(right) && askedFor(left));
+    const visit = (node: ts.Node): boolean => {
+      // A function declared inside is read on its own
+      if (ts.isFunctionLike(node)) {
+        return false;
+      }
+      if (
+        ts.isBinaryExpression(node)
+        && (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)
+        && compares(node.left, node.right)
+      ) {
+        return true;
+      }
+      return ts.forEachChild(node, visit) ?? false;
+    };
+    return visit(fn.body);
+  };
+  const visit = (node: ts.Node): void => {
+    if (declaresFunction(node) && isReader(node)) {
+      const declared = ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) ? node.name : ts.isVariableDeclaration(node.parent) ? node.parent.name : undefined;
+      found.push(declared !== undefined && ts.isIdentifier(declared) ? declared.text : '?');
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/** The modules `text` imports `name` from by that name, and how many times it calls `name`: through that name alone. */
+function importedAndCalled(fileName: string, text: string, name: string): { from: string[]; calls: number } {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const from: string[] = [];
+  let calls = 0;
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const bindings = node.importClause?.namedBindings;
+      if (bindings !== undefined && ts.isNamedImports(bindings) && bindings.elements.some((element) => element.name.text === name)) {
+        from.push(node.moduleSpecifier.text);
+      }
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name) {
+      calls += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { from, calls };
+}
+
+describe('codeReaders', () => {
+  // Each form a copy could take, and each a reader that looked at less would let through. [the source, what it reads]
+  it.each([
+    ['the helper', "export function hasCode(error: unknown, code: string): boolean {\n  return typeof error === 'object' && (error as { code?: unknown }).code === code;\n}", ['hasCode']],
+    ['the operands swapped', 'function carries(code: string, error: unknown) {\n  return code === error.code;\n}', ['carries']],
+    ['an optional chain', 'const has = (error: unknown, code: string) => error?.code === code;', ['has']],
+    ['parentheses around either side', 'function has(error: unknown, code: string) {\n  return (error.code) === (code);\n}', ['has']],
+    ['the negated compare', 'function lacks(error: unknown, code: string) {\n  return error.code !== code;\n}', ['lacks']],
+    ['a copy for one code alone: the code written out', "function isEexist(error: unknown) {\n  return (error as { code?: unknown }).code === 'EEXIST';\n}", ['isEexist']],
+    ['the code written out in a method: the file system read by hand', "class Disk {\n  whatIsAt(error: unknown) {\n    return error.code === 'ENOENT' ? 'nothing' : 'file';\n  }\n}", ['whatIsAt']],
+    ['a method', 'class Disk {\n  fails(error: unknown, code: string) {\n    return this.error.code === code;\n  }\n}', ['fails']],
+    ['a function inside a function: the inner one alone', 'function outer(error: unknown) {\n  const inner = (failure: unknown, code: string) => failure.code === code;\n  return inner;\n}', ['inner']],
+    ['two readers, in the order of the source', 'const a = (error: unknown, code: string) => error.code === code;\nconst b = (error: unknown, code: string) => code === error.code;', ['a', 'b']],
+    ['a number written out: an exit status', 'function ran(run: { code: number }) {\n  return run.code === 0;\n}', []],
+    ['a code compared with a name that is no parameter of the function', 'function f(error: unknown) {\n  return error.code === expected;\n}', []],
+    ['a loose compare, which is not read', 'function f(error: unknown, code: string) {\n  return error.code == code;\n}', []],
+    ['an element access, which is not read', "function f(error: unknown, code: string) {\n  return error['code'] === code;\n}", []],
+    ['a code destructured into a local first, which is not read', 'function f(error: { code?: unknown }, code: string) {\n  const { code: carried } = error;\n  return carried === code;\n}', []],
+    ['a function type, which has no body', 'type Reader = (error: unknown, code: string) => boolean;', []],
+    ['another property of the error, compared with the parameter', 'function f(error: unknown, code: string) {\n  return error.errno === code;\n}', []],
+  ] as const)('%s', (_, text, expected) => {
+    expect(codeReaders('fixture.ts', text)).toEqual(expected);
+  });
+});
+
+describe("one reader of an error's code for the seam and the disk (BACKLOG P2-34)", () => {
+  it('is declared once among the TypeScript sources under src/, the specs left out: hasCode, in this module', () => {
+    // `encoding` is named because only that overload of `readdirSync` is typed as strings
+    const sources = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.startsWith(join('test', '')));
+    // The premise: both modules are among them
+    expect(sources).toEqual(expect.arrayContaining(['problemFile.ts', 'problemFileDisk.ts']));
+
+    const readers = sources.flatMap((file) => codeReaders(file, readFileSync(resolve(root, 'src', file), 'utf8')).map((reader) => `src/${file} ${reader}`));
+    // A private copy of the helper — `failsWith`, which P1-9c left in the disk's module — is a second reader here
+    expect(readers).toEqual(['src/problemFile.ts hasCode']);
+  });
+
+  it('is taken by the disk from this module, and called in both', () => {
+    const disk = importedAndCalled('problemFileDisk.ts', readFileSync(resolve(root, 'src', 'problemFileDisk.ts'), 'utf8'), 'hasCode');
+    expect(disk.from).toEqual(['./problemFile']);
+    expect(disk.calls).toBeGreaterThan(0);
+    // This module declares it and takes it from nowhere
+    const seam = importedAndCalled('problemFile.ts', readFileSync(resolve(root, 'src', 'problemFile.ts'), 'utf8'), 'hasCode');
+    expect(seam.from).toEqual([]);
+    expect(seam.calls).toBeGreaterThan(0);
   });
 });

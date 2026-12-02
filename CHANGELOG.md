@@ -97,6 +97,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   of a successful lookup): its shape is what the guard takes, and the problem is asked for by the slug of the lookup. The specs written
   before answered with a shape written after the query. Whether LeetCode describes a Premium problem on its day as the challenge is still
   not captured (BACKLOG P2-31a, P2-31b). No change to the extension's behaviour.
+- One helper reads the `code` of an error for `New Problem File`'s seam and for the disk behind it: `hasCode`, which the seam kept
+  private, is exported and taken by `src/problemFileDisk.ts`, where a copy of its own had been left. A unit spec reads the sources and
+  fails on a second function that compares an error's `code` as the helper does — for any code or for one (BACKLOG P2-34). No change
+  to the extension's behaviour.
 - A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
   second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
   "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is
