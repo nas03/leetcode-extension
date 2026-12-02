@@ -56,6 +56,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- What axios rejects with at a cancel — `ERR_CANCELED` "canceled" — is built in one function of the HTTP seam, `cancelledError`, where
+  `sendWithTimeout` and the crawler's wait before a retry each built its own copy. No change to the extension's behaviour (BACKLOG P2-384).
 - The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of
   `leetcodeCrawler.network.test.ts`, for the specs of the retries and for those of the problem list's download, where each had a copy
   of the same lines. No change to the extension's behaviour (BACKLOG P2-385).
