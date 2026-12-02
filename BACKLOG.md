@@ -3934,18 +3934,50 @@ aborted at it, `vi.getTimerCount()` 0. [executed] Six mutants, each red: `reques
 APPROVE; its optional `clearTimeout` inside `giveUp` (the timer is cleared a few microtasks after the stop, in `finally`) not taken. Follow-up:
 P2-365, the wait before a retry.
 
-### [ ] P2-365 · A list download stopped during the wait before a retry leaves that wait's timer set `S`
+### [x] P2-365 · A list download stopped during the wait before a retry leaves that wait's timer set `M`
 **Why:** The reviewer's follow-up to P2-320. A stop that falls in `this.wait(delay)` (`waitFor`, `src/leetcodeCrawler.ts`) stops the wait for it
 (`until`), but its `setTimeout` runs out on its own — up to the 30 s of a 429's `Retry-After` (`MAX_RETRY_AFTER_MS`), else a backoff of 1 to 2 s.
 Nothing is sent when it fires. Harmless but for the timer.
 **Done when:** the wait takes the stop's `signal` and clears its timer at the stop; a spec stops a download during a 429's wait and reads
 `vi.getTimerCount()` 0 at once.
+**Done:** this commit — `waitFor` (`src/leetcodeCrawler.ts`) takes the stop's `signal`: aborted, it clears its timer at once and the wait
+rejects with what axios rejects with at a cancel (`ERR_CANCELED` "canceled"); `request` races the stop's `stopped`, which rejects first, so the
+crawler still rejects with the stop's reason. A signal aborted already ends the wait before it begins, and the listener goes when the timer fires.
+`request` hands `stop?.signal` to `this.wait`; a `wait` a test injects may ignore it. Specs: one new in the P2-98 describe of
+`src/test/unit/leetcodeCrawler.network.test.ts` — Cancel during the wait a 429's `Retry-After` of 30 s asks for: two timers before the stop (the
+download's deadline and the wait's, and still the two 100 ms short of the 30 s), none at once after — and two of that describe strengthened with
+the same reads, for a backoff wait and for the cap; three on the wait itself in `src/test/unit/leetcodeCrawler.pure.test.ts`, reached through the
+instance's `wait`. [executed] Seven mutants, each red on the final tree: `request` passing no signal (3 red), no `clearTimeout` (4), no listener
+(5), the abort resolving the wait (1), no branch for a signal aborted already (1), no `removeEventListener` when the timer fires (1), no `once` (1).
+`npm run check` exit 0 (2675 tests), `npm run test:ext` exit 0 (304 passing, 4 pending, VS Code 1.149.0), `npm run test:ext:floor` exit 0 (305
+passing, 3 pending, then 1 passing) (2026-12-02).
+Review (loop-reviewer), two reads. First: APPROVE, no must-fix; two should-fix, both taken — this record, and an anchor on which two timers stand,
+for the count alone tells a wait's timer from no request's own deadline —; of its three follow-ups two were taken into this commit (the listeners of
+the signal counted through `getEventListeners`, which holds `once` as well; the describe's one `tooManyRequests` in place of a copy of it) and one
+filed, P2-384. Second, of those changes: APPROVE, no must-fix; one should-fix, taken — the count of the mutant with no listener, measured again on
+the final tree: 5, not 4 —; filed: P2-385; not taken: its optional logical anchors for the backoff wait and for the cap, whose mocks settle in
+microtasks.
+Size: about 209 raw lines (`src/leetcodeCrawler.ts` 38 + 8, the two specs 46 + 2 and 77 + 1, `CHANGELOG.md` 3 + 0, `BACKLOG.md` 33 + 1): `M`, where
+the heading said `S`.
 
 ---
 
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
+**Why:** Found in the second read of P2-365, which gave the P2-98 describe a helper of that name for a 429 with a `Retry-After` header, beside the
+one the retry spec has had since P1-7: the same four lines twice, and a change to how the spec builds a 429 is made in one and not the other.
+**Done when:** one helper at the file's level, beside `httpError`, called by both describes; their specs stay green, and so does `npm run check`.
+
+### [ ] P2-384 · What axios rejects with at a cancel is built in two modules: `giveUp` of `sendWithTimeout` and the crawler's `cancelledError` `S`
+**Why:** Found in the review of P2-365. `Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })` is written twice: in `giveUp`
+(`sendWithTimeout`, `src/leetcodeApi.ts`) and in `cancelledError` (`src/leetcodeCrawler.ts`, the wait before a retry). Each comment says what it
+is — what axios rejects with at a cancel, which the caller replaces by its own reason — and nothing holds the two to each other.
+**Done when:** one function of the HTTP seam (`src/leetcodeApi.ts`) builds it, exported and called by both, with a spec of its own; the specs of
+`sendWithTimeout` (`src/test/unit/leetcodeApi.test.ts`) and of the wait (`src/test/unit/leetcodeCrawler.pure.test.ts`) stay green, and so does
+`npm run check`.
 
 ### [ ] P2-383 · `src/text/examples.ts` keeps two cursors in module-level regular expressions: `LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` `S`
 **Why:** Found while P2-321b was built. [executed 2026-12-02] With what is written through a top-level `const` counted, the reading of the

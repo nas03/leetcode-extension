@@ -2904,6 +2904,11 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
     return { store, update };
   }
 
+  /** What axios rejects with for an HTTP 429 with the `Retry-After` header `retryAfter`: as the retry spec builds it. */
+  function tooManyRequests(retryAfter: string): Error {
+    return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: { 'retry-after': retryAfter } } });
+  }
+
   it('is the decided 2 minutes', () => {
     expect(PROBLEM_LIST_DEADLINE_MS).toBe(2 * 60 * 1000);
   });
@@ -2999,12 +3004,17 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
     result.catch(() => undefined);
     await vi.advanceTimersByTimeAsync(100);
     expect(transport).toHaveBeenCalledTimes(1);
+    // The download's deadline, and the timer of the wait before the retry — 500 ms, the backoff's least (BACKLOG P2-365)
+    expect(vi.getTimerCount()).toBe(2);
 
     source.cancel();
 
     await expect(result).rejects.toMatchObject({ kind: 'cancelled' });
+    // The wait's timer is cleared with the download, not left to run out on its own (BACKLOG P2-365)
+    expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60 * 1000);
     expect(transport).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   // BACKLOG P2-320: the request on its way is aborted at the stop, not left to its own deadline — up to 600 s later —, and that
@@ -3048,10 +3058,9 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
   });
 
   it('a cap that falls during the wait a 429 asks for ends the download then, not when the wait is over', async () => {
-    const tooMany = Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: { 'retry-after': '30' } } });
     // The first page comes after 100 s, the second is refused with a Retry-After of 30 s: its retry would be at 130 s
     const listing = slowListing(250, 100_000);
-    const transport = vi.fn<Transport>(listing).mockImplementationOnce(listing).mockRejectedValueOnce(tooMany);
+    const transport = vi.fn<Transport>(listing).mockImplementationOnce(listing).mockRejectedValueOnce(tooManyRequests('30'));
     const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 }).fetchProblemList();
     result.catch(() => undefined);
 
@@ -3059,8 +3068,43 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
 
     // At 2 minutes, 10 s before the wait is over; and no retry after it
     await expect(result).rejects.toMatchObject({ kind: 'timeout', message: TIMED_OUT });
+    // The wait's timer is cleared with the download, not left to run out on its own (BACKLOG P2-365)
+    expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60 * 1000);
     expect(transport).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // BACKLOG P2-365: the wait before a retry is given up with the download too. Its timer used to be left to run out on its own — up
+  // to the 30 s a 429's `Retry-After` asks for —, although nothing is sent when it fired
+  it('Cancel during the wait a 429 asks for clears the timer of that wait at once: none is left, and no retry is sent', async () => {
+    // The first page comes at once; the second is refused with a Retry-After of 30 s, and its retry would be asked for at 30 s
+    const listing = leetCodeListing(250);
+    const transport = vi.fn<Transport>(listing).mockImplementationOnce(listing).mockRejectedValueOnce(tooManyRequests('30'));
+    const { store, update } = recordingStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+    const source = cancellationSource();
+    const result = crawler.refreshProblemList(source.token);
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(transport).toHaveBeenCalledTimes(2);
+    // The download's deadline, and the timer of the 30 s wait — and nothing else
+    expect(vi.getTimerCount()).toBe(2);
+    // 100 ms short of the 30 s, the same two and no retry asked for: the download sits in the wait the 429 asked for — a request on
+    // its way would have met the 15 s of its own deadline, and a shorter wait have ended
+    await vi.advanceTimersByTimeAsync(29_800);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(2);
+
+    source.cancel();
+
+    await expect(result).rejects.toMatchObject({ kind: 'cancelled', message: CANCELLED });
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(update).not.toHaveBeenCalled();
+    expect(source.listeners()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a cancelled download does not poison the next call: it starts a download of its own, from the first page, and keeps it', async () => {
