@@ -7953,7 +7953,7 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
-### [ ] INFRA-130 · On Linux a key pressed in a terminal is logged by no line the probe reads, and the run ends in an error, not a report `S`
+### [x] INFRA-130 · On Linux a key pressed in a terminal is logged by no line the probe reads, and the run ends in an error, not a report `S`
 **Why:** CI run 46779746558 (`autonomy` @ ac993a3, 2026-12-02, `ubuntu-latest`, VS Code 1.148.0, the human's push), both matrix jobs: `npm run check` and the
 extension tests passed, and the keybinding probe passed every check without the extension up to the Output panel — its first run on Linux past
 the controls (INFRA-51, INFRA-9b) —, then ended with `Error: VS Code 1.148.0 logged no line that names the key "ctrl+alt+j", although a key was
@@ -7972,6 +7972,36 @@ then Escape the same way (`| Resolving [Escape]`, `From 84 keybinding entries, n
 misses the scan-code form `[KeyJ]` (and, may be, the soft dispatch): reading `ctrl+alt+[KeyJ]` as `ctrl+alt+j` is likely the whole fix — the
 key is then bound to nothing there, as on the other two platforms. Which of the two the probe misses is to be settled on a fake log of
 these lines first.
+**Done:** this commit — both, settled on a fake log of the CI lines: the probe read a key from its "Received keydown" line alone, and on
+Linux the key had none — only the soft dispatch, which names it by its scan code. In a terminal alone (`inTerminal(focus)`, the focus
+`TERMINAL.focus`) `resolution(…, { soft })` now reads a key with no such line from its soft dispatch — the line `dispatchedKey` names,
+`ctrl+alt+[KeyJ]`: VS Code's modifiers in its order, each with "+", the code the probe presses the key with in brackets (`[Escape]`,
+`[Space]`, and `[Digit1]` were digits in the key table, which holds none), in a pass begun by "Soft dispatching keyboard event"
+(`softDispatchOf`) — and reports it `soft`, the detail saying so; the CI lines read "is bound to nothing, as the soft dispatch the terminal
+asks of VS Code's keybinding service resolved it". A key no line names there is reported as not dispatched by that service, the
+terminal's own, and the run goes on (`unresolvedKey`); anywhere else it is `resolve`'s error, which for a key resolved in a soft dispatch
+alone now says that. The read after the pause replaces the first (`reread`), so a dispatch logged after the soft one drops its `soft`
+(the review's should-fix). One spec on the lines, rows in `unresolvedKeyError`'s; nineteen mutants, each red but one: `resolve`'s own
+call of `reread`, and the `inTerminal(focus)` beside it, run inside `launch`, where no unit spec reaches — the predicate itself is held.
+[executed 2026-12-02, macOS arm64] `node scripts/test/keybinding.test.js` (1.148.0) and `--floor` (1.74.0): 104 PASS each, "all checks
+passed; 2 chord(s) not pressed to the end" — the terminal's lines read from the dispatch, as before. Linux was not run here: the next CI
+push reads it (INFRA-131). With the extension a key no line names passes "starts no chord in a terminal" on the status bar and the page
+alone — the keybinding service never saw it —, which its detail says (review, should-fix, kept). (2026-12-02)
+
+### [ ] INFRA-131 · Read the first Linux CI run after INFRA-130: the terminal's lines and the pass with the extension — needs human `S`
+**Why:** INFRA-130's Done when: "The next CI run on Linux gets past the terminal; its lines for the terminal and for the pass with the
+extension are read and written here." Linux cannot be run where the loop runs, and only a human pushes and reads CI.
+**Done when:** the matrix jobs' probe step of the first run after INFRA-130 is read: the terminal's line without the extension (expected
+"ctrl+alt+j is bound to nothing, as the soft dispatch …"), every line of the pass with the extension — never run on Linux so far —, and
+the last line; they are written here, and whatever fails is a new item.
+
+### [ ] INFRA-132 · In a terminal on Linux a key from the desktop, and Escape, are logged by a soft dispatch alone, which `strayKeys` and `leftBy` do not read `S`
+**Why:** Review of INFRA-130. `strayKeys` finds a key the probe did not press by its "Received keydown" line; on Linux a key in a terminal
+has none, so a keystroke from the desktop there is not seen and a check cannot be `DISTURBED`. Escape in a terminal is soft-only too, so
+`leftBy` and `chordEnd` read nothing there — harmless while `TERMINAL` has no `leftThrough`. `dispatchedKey` matches a first key alone:
+a line of chord mode that printed the earlier keys before it would not match.
+**Done when:** `strayKeys` reads the soft dispatch's keys in a terminal, with a spec on a fake log, or this record shows from CI's lines
+why no key from the desktop reaches a terminal of the probe's.
 
 ### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured — needs human `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J

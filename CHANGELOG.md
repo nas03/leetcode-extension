@@ -180,6 +180,11 @@ The full list follows.
   each package against the hash in the file. No installed version changed.
 
 ### Development
+- The keybinding probe (`scripts/test/keybinding.test.js`) no longer ends in an error on Linux when it presses a key in a terminal: there
+  VS Code logs such a key only in the soft dispatch the terminal asks of its keybinding service, named by its scan code
+  (`ctrl+alt+[KeyJ]`), which the probe now reads in a terminal; a key no line names there is reported as not dispatched by that
+  service, and the run goes on. Anywhere else such a key is the probe's error, as before (BACKLOG INFRA-130). No change to the
+  extension's behaviour.
 - `npm run watch` (VS Code's default build task, which F5 runs first) bundles `out/extension.js` again after every compilation, before
   it reports the compilation done: until now tsc's watch left its unbundled file in place of the bundle at every save, so F5 did not
   run what ships and the suite's bundle spec failed. It is `scripts/watch.js`, TypeScript's watch with the `bundle` script (BACKLOG
