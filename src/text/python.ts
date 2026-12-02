@@ -162,18 +162,23 @@ function commentLines(problem: LeetCodeProblem, language: ProblemLanguage): stri
 /**
  * Format a problem as the extension inserts it: its header and description in the comment syntax of the problem's language
  * (`commentLines`; BACKLOG P1-1b) — for Python3 a raw docstring (`r"""…"""`), as every problem was written until P1-1 —,
- * a blank line, and the starter code as LeetCode sent it. The header is the title — no line for an empty or blank one —; the number and difficulty; the topics, as
- * LeetCode files them, on one line, left out for a problem LeetCode files under none; and the URL on LeetCode — unless the
- * problem was fetched with the setting `leetcode.showHeader` off (`showHeader`): then the comments hold the description alone.
+ * a blank line, and the starter code as LeetCode sent it, but for the line breaks at its end. The header is the title — no line for
+ * an empty or blank one —; the number and difficulty; the topics, as LeetCode files them, on one line, left out for a problem LeetCode
+ * files under none; and the URL on LeetCode — unless the problem was fetched with the setting `leetcode.showHeader` off (`showHeader`):
+ * then the comments hold the description alone.
  *
  * `problem.language` is LeetCode's slug of a row of `LANGUAGES` (`./languages.ts`); a slug the table does not hold — none the
  * crawler builds — is written as Python3 is. A starter that is blank — empty, or blank lines alone — is left out. One that
  * opens with a shebang keeps it on the first line of the file, where alone a kernel reads it: above the description, the rest
- * of the starter under it. The text ends with a newline.
+ * of the starter under it. The text ends with one line break and nothing after it: the line breaks at a starter's end are left
+ * out (BACKLOG P2-66), a line break being `\n` or `\r\n` — LeetCode ends a starter with one at times, the captured SQL and Bash
+ * starters all do —; a line of spaces at its end stays, the empty body of a Python3 method that most captured Python3 starters end
+ * with. The line breaks inside a starter stay as LeetCode wrote them.
  */
 export function formatProblemContent(problem: LeetCodeProblem): string {
   // Blank, or blank lines alone: nothing goes under the comments
-  const starter = problem.codeSnippet.trim() === '' ? [] : problem.codeSnippet.split('\n');
+  const code = problem.codeSnippet.replace(/(\r?\n)+$/, '');
+  const starter = code.trim() === '' ? [] : code.split('\n');
   // A kernel reads a shebang on the first line of a file alone, so one a starter opens with is written above the description
   const shebang = starter[0]?.startsWith('#!') ? starter.shift() : undefined;
   return [
@@ -219,6 +224,12 @@ const NUMBER_LINE = /^LeetCode (\d+) - Difficulty: /;
  * nothing tells a comment of the user's under them from the description's last lines, and the comments end where the prefix ends, as they
  * did before P2-91. So too where it holds a shorter one and goes on as a longer one does for a line at least, to part from it further down:
  * the longer one, changed since — ended at the shorter one's last line, its tail would stay under the new comments.
+ *
+ * Two limits of that, pinned as they are (BACKLOG P2-341). Where the longer one was changed in the first line past the shorter one, the
+ * document passes for the shorter one with a comment of the user's under it: the comments end at the shorter one's last line, and the
+ * longer one's tail stays. And where the longer one's line there is blank, a blank comment of the user's right under the shorter one is
+ * that line too — the prefix alone to the letter, the prefix and a space with the whitespace at its end left out —: the comments are read
+ * to their last comment line, the user's with them.
  */
 function lineCommentsEnd(lines: readonly string[], start: number, prefix: string, written: readonly (readonly string[])[]): number {
   // A line of the document from `start` on, and a line of comments, compared with the whitespace at their ends left out

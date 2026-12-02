@@ -155,7 +155,7 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
                         when LeetCode offers none or two of them (P2-60))
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
-                        Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line), docstringUrl (the URL of the header a
+                        Python3's docstring, a block or a line comment (P1-1b) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
                         docstring, asked first; the link commands' reader since P2-67 and Show Hints' since P2-290; both through `commentHeader`, which looks where `problemComments` does), formatProblemComments (the comments alone, no line break after the
@@ -164,7 +164,10 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         line where the document holds the comments the extension writes for the problem fetched now, line for line, and comment
                         lines under them — a comment of the user's right under the description; P2-91 —, or those of a description of the
                         fetch's `descriptions` — both ways of `leetcode.keepExamples` —, the longest held, a line's trailing whitespace
-                        left out; P2-293) and uncommentClassDefinitions (pure)
+                        left out; P2-293 — two limits pinned as KNOWN QUIRK rows, a rule to decide for a human, P2-341: a longer description
+                        changed in the first line past a shorter one held is ended at the shorter one's last line, its tail staying under the
+                        new comments; and a blank comment of the user's right under the shorter one is read as the longer one's blank line
+                        there, the user's comments going with the old ones) and uncommentClassDefinitions (pure)
 src/text/runnable.ts    runnableCode(code, calls): the text below the docstring of a file made runnable — `from typing import *`,
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it

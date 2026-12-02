@@ -537,6 +537,42 @@ suite('newProblemFile', () => {
         assert.deepStrictEqual(shown.information, [`Created ${postgresqlName} with Pascal's Triangle (Easy).`]);
         assert.deepStrictEqual(shown.errors, []);
     });
+
+    // BACKLOG P2-66. LeetCode ends a starter with a line break at times — each of the four SQL starters of the captured problem 175 ends
+    // with one (src/test/unit/responses/combine-two-tables.json) —, and a file of such a starter ended with a blank line. The line
+    // breaks at a starter's end are left out, the blank lines inside the starter kept: the file ends with one line break and nothing
+    // after it, as a Python3 file does
+    test('a file of a starter that LeetCode ends with line breaks ends with one line break', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, '118-pascals-triangle.sql');
+        const shown = nothingShown();
+        const mysql = {
+            question: {
+                ...postgresqlProblem.question,
+                codeSnippets: [{ lang: 'MySQL', langSlug: 'mysql', code: '# Write your MySQL query statement below\n\nselect 1;\n\n' }],
+            },
+        };
+        const content = [
+            "# Pascal's Triangle",
+            '# LeetCode 118 - Difficulty: Easy',
+            '# Topics: Array, Dynamic Programming',
+            '# URL: https://leetcode.com/problems/pascals-triangle/',
+            '#',
+            "# Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+            '',
+            '# Write your MySQL query statement below',
+            '',
+            'select 1;',
+            '',
+        ].join('\n');
+
+        await newProblemFile(crawlerOn([], undefined, mysql), pick, { ...inFolder(folder, shown), languageSetting: () => 'mysql' });
+
+        assert.strictEqual(await readFile(file, 'utf8'), content);
+        assert.deepStrictEqual(showing(file), [content]);
+        assert.deepStrictEqual(shown.information, ["Created 118-pascals-triangle.sql with Pascal's Triangle (Easy)."]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
 });
 
 // BACKLOG P1-9e. The setting `leetcode.workspaceFolder`, from VS Code's own configuration to the file on disk: the folder

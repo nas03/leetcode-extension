@@ -211,16 +211,47 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
   });
 
   // The starters of the captured problem 175 (src/test/unit/responses/combine-two-tables.json) are comments alone, and stay under the
-  // description as LeetCode sent them. KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-66): each ends with a newline, which leaves a blank
-  // line at the end of the file — its last, empty line
+  // description as LeetCode sent them, but for the line break each ends with (the spec below; BACKLOG P2-66): with it, the file ended
+  // with a blank line (KNOWN QUIRK, flipped on purpose)
   it.each([
-    { index: 0, slug: 'mysql', end: ['', '# Write your MySQL query statement below', '', ''] },
-    { index: 1, slug: 'mssql', end: ['', '/* Write your T-SQL query statement below */', '', ''] },
-    { index: 2, slug: 'postgresql', end: ['', '-- Write your PostgreSQL query statement below', '', ''] },
-    { index: 3, slug: 'oraclesql', end: ['', '/* Write your PL/SQL query statement below */', '', ''] },
-  ])('keeps a starter that is a comment alone: $slug, with LeetCode\'s starter for the captured problem 175', ({ index, slug, end }) => {
+    { index: 0, slug: 'mysql', line: '# Write your MySQL query statement below' },
+    { index: 1, slug: 'mssql', line: '/* Write your T-SQL query statement below */' },
+    { index: 2, slug: 'postgresql', line: '-- Write your PostgreSQL query statement below' },
+    { index: 3, slug: 'oraclesql', line: '/* Write your PL/SQL query statement below */' },
+  ])('keeps a starter that is a comment alone: $slug, with LeetCode\'s starter for the captured problem 175', ({ index, slug, line }) => {
     const starter = sqlProblem.data.question.codeSnippets[index].code;
-    expect(lines(written(slug, { codeSnippet: starter })).slice(-end.length)).toEqual(end);
+    // The premise of what follows: LeetCode's starter is that one line, ending with a line break
+    expect(starter).toBe(`${line}\n`);
+    // A blank line, the starter's one line, and the line break the text ends with
+    expect(lines(written(slug, { codeSnippet: starter })).slice(-3)).toEqual(['', line, '']);
+  });
+
+  // BACKLOG P2-66. The line breaks at a starter's end are left out, so that every file ends with one: a starter LeetCode sends ending
+  // with one gave a file that ended with a blank line — the four SQL starters of the captured problem 175 do, Python3's end without one.
+  // A line break is `\n` or `\r\n`: no capture shows a starter with CRLF line endings (src/test/unit/leetcodeCrawler.network.test.ts),
+  // and the last three rows are of that kind, the last mixing the two
+  it.each(LANGUAGES)('$name: leaves the line breaks at a starter\'s end out: the file ends with one line break, whatever LeetCode sent', (language) => {
+    const without = formatProblemContent(written(language.slug));
+    // The premise of what follows: the text ends with one line break and nothing after it
+    expect(without.endsWith('\n')).toBe(true);
+    expect(without.endsWith('\n\n')).toBe(false);
+    for (const lineBreaks of ['\n', '\n\n', '\n\n\n', '\r\n', '\r\n\r\n', '\n\r\n']) {
+      expect(formatProblemContent(written(language.slug, { codeSnippet: `${problem.codeSnippet}${lineBreaks}` }))).toBe(without);
+    }
+  });
+
+  // The line breaks alone. A line of spaces at a starter's end stays: most captured Python3 starters end with one, the empty body of
+  // their method, and Python3's files are as they were (python.test.ts)
+  it.each(LANGUAGES)('$name: keeps a line of spaces at a starter\'s end: the line breaks alone are left out', (language) => {
+    const without = lines(written(language.slug));
+    expect(lines(written(language.slug, { codeSnippet: `${problem.codeSnippet}\n  ` }))).toEqual([...without.slice(0, -1), '  ', '']);
+  });
+
+  // The line breaks inside a starter are LeetCode's still. A starter is split on `\n` alone, so one with CRLF line endings keeps the
+  // `\r` at the end of each of its lines, among the description's lines that end in LF: what such a file does in an editor is not
+  // measured, and whether it stays so is P2-374's to decide
+  it('keeps the line endings inside a starter with CRLF ones: the CR at the end of each of its lines, the line breaks at its end left out', () => {
+    expect(lines(written('mysql', { codeSnippet: 'a\r\nb\r\n\r\n' })).slice(-3)).toEqual(['a\r', 'b', '']);
   });
 
   it.each(['fortran', 'Python3', ' golang', ''])('writes a problem whose language the table does not hold (%j) in Python3\'s docstring, as every problem was', (language) => {
@@ -229,7 +260,7 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
 
   // The captured problem 175 has no Python3 starter: `LeetCode: Fetch Problem` writes it in another language since BACKLOG P1-1d.
   // Written in MySQL, the language of its first starter: the header, the description and a starter that is a comment come out as
-  // comments alone, and a blank line at the end (P2-66)
+  // comments alone, and one line break at the end, the one LeetCode's starter ends with left out (P2-66)
   it('writes the captured problem 175 in MySQL as comments alone', () => {
     const question = sqlProblem.data.question;
     const description = htmlToText(question.content, { keepExamples: false });
@@ -255,9 +286,9 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
       '#     +-------------+---------+',
       '#     | Column Name | Type    |',
     ]);
-    expect(text.slice(-5)).toEqual(['# The result format is in the following example.', '', '# Write your MySQL query statement below', '', '']);
+    expect(text.slice(-4)).toEqual(['# The result format is in the following example.', '', '# Write your MySQL query statement below', '']);
     // Between them the rest of the description, each line under the prefix
-    expect(text.slice(8, -5)).toEqual(description.split('\n').slice(4, -1).map(line => (line === '' ? '#' : `# ${line}`)));
+    expect(text.slice(8, -4)).toEqual(description.split('\n').slice(4, -1).map(line => (line === '' ? '#' : `# ${line}`)));
   });
 });
 
@@ -559,6 +590,74 @@ describe('the comments of a problem, found in a document and written again in th
     // The control: written without the examples, a comment of the user's right under them — the document parts from the longer one at
     // once —, and fetched with them: the shorter one, and the comment stays
     expect(old[shorter.length]).not.toBe('# mine');
+    expect(problemComments(fetched, [...shorter, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: shorter.length - 1 });
+  });
+
+  // BACKLOG P2-341. Two limits of that rule, each KNOWN QUIRK (pinned, not endorsed): the first waits for a rule a human decides, and the
+  // second is what comparing lines cannot see. Both are shown on problem 175, which the spec above fetches: `old` the comments written
+  // with its examples kept, `shorter` those of the description without them, one line above the blank comment that opens the examples
+  /** Problem 175 (the capture) in MySQL, fetched with its examples kept and handed both descriptions, as the spec above fetches it. */
+  const problem175 = (): { fetched: LeetCodeProblem; old: string[]; shorter: string[] } => {
+    const question = sqlProblem.data.question;
+    const kept = htmlToText(question.content, { keepExamples: true });
+    const removed = htmlToText(question.content, { keepExamples: false });
+    const fetched = written('mysql', {
+      title: question.title,
+      description: kept,
+      descriptions: [kept, removed],
+      codeSnippet: question.codeSnippets[0].code,
+      difficulty: question.difficulty,
+      problemNumber: 175,
+      topics: [],
+      url: 'https://leetcode.com/problems/combine-two-tables/',
+    });
+    const old = formatProblemComments(fetched).split('\n');
+    const shorter = formatProblemComments({ ...fetched, description: removed }).split('\n');
+    // The premise of both specs: the shorter one is the kept one cut where its examples begin — one line above their blank comment, two
+    // above the example's heading — and the heading is in the kept one once
+    expect(old.slice(0, shorter.length)).toEqual(shorter);
+    expect(old[shorter.length]).toBe('#');
+    expect(old[shorter.length + 1]).toBe('# Example 1:');
+    expect(old.filter(line => line === '# Example 1:')).toHaveLength(1);
+    return { fetched, old, shorter };
+  };
+
+  // First: the longer one is told from a comment of the user's under the shorter one by one line — the first past the shorter one's end, which
+  // the document must hold as the longer one writes it. Where the longer one was changed in that line itself, the blank line gone or
+  // something written on it, the document passes for the shorter one with a comment of the user's under it: the comments end at the
+  // shorter one's last line, and the examples written under them stay — a second copy under the new comments
+  it.each([
+    ['gone', (lines: string[], at: number) => lines.filter((_, index) => index !== at)],
+    ['changed', (lines: string[], at: number) => lines.map((line, index) => (index === at ? '# changed since' : line))],
+  ] as const)('mysql: KNOWN QUIRK: comments of problem 175 written with the examples kept, the blank comment past the shorter one %s, are ended at the shorter one\'s last line: the examples stay', (_, change) => {
+    const { fetched, old, shorter } = problem175();
+    const document = [...change(old, shorter.length), '', 'SELECT 1;', ''];
+    // The premise of what follows: under the shorter one the document holds the kept one's lines from its first example on, in order
+    expect(document.slice(shorter.length).filter(line => line !== '# changed since')).toEqual([...old.slice(shorter.length + 1), '', 'SELECT 1;', '']);
+
+    const found = problemComments(fetched, document);
+    expect(found).toEqual({ start: 0, end: shorter.length - 1 });
+    // The document after the fetch: the new comments — the kept one's — where the old ones were, and under them what the document had
+    // past the shorter one. The example's heading is in it twice
+    expect(found).toBeDefined();
+    const { start, end } = found ?? { start: -1, end: -1 };
+    const after = [...document.slice(0, start), ...formatProblemComments(fetched).split('\n'), ...document.slice(end + 1)];
+    expect(after.filter(line => line === '# Example 1:')).toHaveLength(2);
+  });
+
+  // Second: a line is held with the whitespace at its end left out (P2-293), and the longer one's line there — the first past the shorter
+  // one's end — is blank. A blank comment of the user's right under the shorter one is that line too, `# ` as much as `#` to the letter: the
+  // document is read as the longer one and to its last comment line, the blank comment and a comment of the user's under it going with the
+  // old comments. With a word in it the comment stays, as the control of the spec above holds. Of the two rows, `# ` is the whitespace's
+  // doing, and `#` is the extension's own blank line, which no comparison of lines tells from it
+  it.each([
+    ['"# "', '# '],
+    ['"#"', '#'],
+  ])('mysql: KNOWN QUIRK: a blank comment of the user\'s right under the shorter one, %s, is read as the description\'s: it and a comment under it go with the old comments', (_, blank) => {
+    const { fetched, shorter } = problem175();
+
+    expect(problemComments(fetched, [...shorter, blank, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: shorter.length + 1 });
+    // The control: the same comment with no blank one above it stays
     expect(problemComments(fetched, [...shorter, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: shorter.length - 1 });
   });
 
