@@ -170,8 +170,11 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
                         `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
 src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
-                        tagged with its number; problemSlug(url): the slug in the address of a problem's page (pure; P1-10f;
-                        used by `src/showHints.ts`, P1-10g)
+                        tagged with its number; problemSlug(url): the slug in the address of a problem's page — the text after the last `problems/` of the
+                        address's path, before a `?` or a `#`, so that an address written by hand with a path before it, a contest page's
+                        `https://leetcode.com/contest/<contest>/problems/<slug>/`, names its problem since P2-83: Show Hints asks for that problem's
+                        hints where it fell back on the problem fetched last, and Run Examples and Debug Examples run it where they refused the file (pure;
+                        P1-10f; used by `src/showHints.ts`, P1-10g, `src/runExamples.ts` and `src/debugExamples.ts`)
 src/text/literal.ts      Literal: a value as LeetCode writes it in an example — nothing, a boolean, a number by its text, a string, a list of values —;
                         parseLiteral(text): the whole of `text` read as one, else `undefined`; pythonLiteral(literal): the same value as Python
                         writes it (pure; P1-11a; nothing uses it yet — the script of "LeetCode: Run Examples" is written from it, P1-11c, P1-11d)

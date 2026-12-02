@@ -9355,6 +9355,19 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [!] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `S`
+**Why:** Found by P2-83. `problemSlug` reads the slug after the last `problems/` of an address's path since it, so a contest page's address names
+its problem. An address with no `problems/` — an explore card's, `https://leetcode.com/explore/interview/card/…/546/`, pasted into a `URL:` line
+by hand —, or one whose `problems/` is followed by nothing, gives no slug, and `showHints` (`hintsSlug`, `src/showHints.ts`) asks for the problem
+the crawler remembers, under a list titled with that problem's slug, while the two examples commands refuse the file. P2-110 asked the same for
+Run Examples, and a human decided: the file's line alone, never the fallback. For Show Hints and the link commands it stays where a file names no
+problem at all (README: "When the active file names none"); that fallback is not this item's.
+**Done when:** a human says which of the two: the fallback stays for a line whose address names no problem — this item closes on that wording, and
+README says so —, or such a line is reported — a message that its `URL:` line names no LeetCode problem, the remembered one not asked for —, with a
+suite spec in `src/test/suite/showHints.test.ts`, and the behaviour follows the decision.
+**Blocked:** a human's decision, as P2-110's was — unblocked when a human decides. **Attempts:** 0.
+**Notes:** the two link commands are as they should be: they use the address as it is. Not measured: how often an address of another shape is pasted.
+
 ### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
 **Why:** Found by the review of P2-195. The three files that read a capture ask `src/test/suite/captured.ts` since, and no other file of the suite
 names the folder of the captures in code — read from the tree that day, by `git grep`. A spec file added since, or one of the three, can read a
@@ -10034,7 +10047,7 @@ past tense of a sentence, reworded. Two not taken, with the reason: a `try/final
 spec beside it has the same shape —; and a note on the spec of the number — a pin of VS Code's behaviour that stays green with the two lines dropped: the Done when's letter, said in its
 comment, the lines held by the read-back. Follow-ups: none filed. Not read: why the function's list calls a listener twice for one hiding ((5) above); nothing a user sees depends on it.
 
-### [ ] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
+### [x] P2-83 · A docstring whose `URL:` line is a contest page names no problem: the hints asked for are another problem's `S`
 **Why:** Review of P1-10g. `problemSlug` reads the slug after `problems/` only when it follows the host, `https://leetcode.com/problems/<slug>/`. An address written by
 hand with a path before it — `https://leetcode.com/contest/<contest>/problems/<slug>/` — gives none, and `showHints` falls back on the problem the crawler remembers,
 which may be another problem. The title of the list names the slug asked for, so the user can see which it is; the two link commands open such an address as it is.
@@ -10042,6 +10055,30 @@ which may be another problem. The title of the list names the slug asked for, so
 such a line is reported as naming no LeetCode problem, with a spec in `src/test/suite/showHints.test.ts`. The README says what the commands make of it.
 **Notes:** No file the extension wrote holds such an address: `problemUrl` writes `https://leetcode.com/problems/<slug>/`. Not measured: what LeetCode's query for
 hints makes of the slug of a problem that belongs to a contest.
+**Decision (loop, 2026-12-02):** read: `problemSlug` takes the slug after the last `problems/` of the address's path — before a `?` or a `#`.
+A contest page's address names its problem, as the extension's own does. Reporting such a line as naming none was not taken: Show Hints would
+refuse a file whose address the two link commands open as it is. `problemSlug` has two callers more than when this item was written — Run Examples
+and Debug Examples read it since P1-11e and P1-12a —, so they change with it: both run a file whose `URL:` line is a contest page's address, where
+they refused it. The two link commands are as before.
+**Done:** this commit — `src/text/hints.ts`: the regular expression takes any path before `problems/`, as long as it can be, so that of a path
+holding it more than once the last with text after it is read; the text after a `?` or a `#` is no path. Unit rows in
+`src/test/unit/text/hints.test.ts`: a contest address (`weekly-contest-121`, `string-without-aaa-or-bbb`), an empty part before `problems/`,
+`problems/` three times, the last of them with nothing after it, a `problems/` in a query and in a fragment, a contest address whose
+`problems/` is followed by nothing, and a contest address with no `problems/`. Three suite specs through the seams, [before the change]
+each red for its own reason, on VS Code 1.149.0: Show Hints asked for `two-sum`, the problem the crawler remembers, where the file named
+Pascal's Triangle through a made-up contest address; Run Examples answered `no-problem` where it resolves `passed`; Debug Examples
+`no-problem` where `started`. [mutants, each undone, all on the final rows] the path before searched into the query and the fragment
+too: 3 unit rows red; the address without a path read first: 1 red; a prefix as short as possible: 1 red — both the row of `problems/` three
+times, `a` and `b`; an empty part before refused: 1 red. README ("Show Hints"; the two examples' bullet of the problem), CLAUDE.md's row of
+`src/text/hints.ts`, the CHANGELOG's Fixed. Not measured: what LeetCode answers for the slug of a problem that belongs to a contest — the
+request is the one made for any slug; a capture needs a human. Filed: P2-381, a `URL:` line whose address names no problem at all (an explore
+card's): there Show Hints still falls back on the problem fetched last — a human's decision, as P2-110's was.
+[executed 2026-12-02, macOS arm64, VS Code 1.149.0] `npm run check` exit 0 (2650 tests in 48 files); `npm run test:ext` exit 0 —
+307 passing, 4 pending, the folder run 1 passing. Not run: the floor, the probe, CI.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its four should-fix all taken — P2-381's `**Done when:**`; a row of `problems/` three
+times, which a prefix as short as possible fails too, where a row of twice passed under it; a row for an empty part before `problems/`; the
+JSDoc's "the last `problems/`" made "the last one with text after it", with a row. Its follow-up taken too: the two examples' bullet links
+to "Show Hints" by an anchor, as the README links to its Settings.
 
 ### [ ] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
 **Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f

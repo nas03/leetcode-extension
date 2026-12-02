@@ -225,6 +225,16 @@ suite('debugExamples (P1-12a)', () => {
     assert.deepStrictEqual([messages, asked], [['Debug Examples needs the Python extension (ms-python.python), whose debugger it starts: install it, then run the command again.'], []]);
   });
 
+  // BACKLOG P2-83. A `URL:` line written by hand as a contest page's address — a path before `problems/`; the contest is made up — names
+  // its problem as the extension's own address does. Up to P2-83 it named none, and the file was refused
+  test('a file whose URL line names its problem through a contest page\'s address is debugged (P2-83)', async () => {
+    const header = twoSumHeader.replace('https://leetcode.com/problems/two-sum/', 'https://leetcode.com/contest/weekly-contest-121/problems/two-sum/');
+    assert.notStrictEqual(header, twoSumHeader, 'the premise: the header holds a contest page\'s address');
+    assert.strictEqual(await debugExamples(fakeCrawler(twoSumExamples, asked), deps(editorOf(header + 'class Solution: ...\n', solution()))), 'started');
+    assert.deepStrictEqual([messages, asked], [[], ['two-sum']]);
+    assert.strictEqual(started[0].configuration.name, 'LeetCode: Debug Examples (two-sum)');
+  });
+
   test('a file whose docstring names no problem is refused: no problem fetched before is debugged instead (P2-110)', async () => {
     assert.strictEqual(await debugExamples(fakeCrawler(twoSumExamples, asked), deps(editorOf('class Solution: ...\n', solution()))), 'no-problem');
     assert.deepStrictEqual(messages, ['No LeetCode problem found in the active file: it does not start with a problem\'s docstring whose URL line names a LeetCode problem. Fetch the problem into the file first.']);

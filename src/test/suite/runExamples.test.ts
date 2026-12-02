@@ -236,6 +236,15 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(asked, ['two-sum']);
   });
 
+  // BACKLOG P2-83. The same for a `URL:` line written by hand as a contest page's address — a path before `problems/`; the contest is made
+  // up. Up to P2-83 it named no problem, and the file was refused
+  test('the problem: a URL line that names it through a contest page\'s address, as the extension\'s own address (P2-83)', async () => {
+    const header = twoSumHeader.replace('https://leetcode.com/problems/two-sum/', 'https://leetcode.com/contest/weekly-contest-121/problems/two-sum/');
+    assert.notStrictEqual(header, twoSumHeader, 'the premise: the header holds a contest page\'s address');
+    assert.strictEqual(await runExamples(fakeCrawler(twoSumExamples, asked, 'https://leetcode.com/problems/pascals-triangle/'), deps(editorOf(header, solution()), ended(0), 'x\n')), 'passed');
+    assert.deepStrictEqual([asked, messages], [['two-sum'], []]);
+  });
+
   test('a failed request: `Error: …` with its cause, and Python is not started', async () => {
     const error = new LeetCodeError('network', 'Could not reach LeetCode.');
     assert.strictEqual(await runExamples(fakeCrawler(error, asked), deps(editorOf(twoSumHeader, solution()), ended(0))), 'fetch-failed');
