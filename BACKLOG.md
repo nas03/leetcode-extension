@@ -8176,7 +8176,7 @@ strips the two itself, and the item's "skipped, not green" is met by the simulat
 (loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
 recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
-### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
+### [!] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
 for Run Examples alone, whose suite starts a real `python3` — `debugExamples.test.ts` fakes `startDebugging`. Read, not run: debugpy runs the
 same script, and `debugConfiguration` gives the interpreter no flag and no variable but `PYTHONIOENCODING`.
@@ -8184,6 +8184,28 @@ same script, and `debugConfiguration` gives the interpreter no flag and no varia
 solution after it; or the record says why none can run here — the Python extension is not in the profile of the suite —, and the two places say
 "the same script" where they say both commands. The second way is a human's word.
 **Notes:** the files are the features lane's.
+**Read before the block [executed 2026-12-03, `autonomy-infra` at `5f9ae1f`, macOS arm64; `python3` on the PATH — Python 3.10.20, the
+interpreter the command starts (`interpreterOf`, `src/runExamples.ts`); a throwaway `it` of `src/test/unit/text/pythonReads.test.ts`,
+since removed]:** `import debugpy` ends `ModuleNotFoundError: No module named 'debugpy'`. So no real debugpy session starts here,
+by either way: not through VS Code's debugger, whose type `debugpy` the Python extension contributes and the suite's profile lacks — two
+specs pin that none is in it: `debugExamples.test.ts` ("the default finds no Python extension in the test profile, which has none") and
+`runExamples.test.ts` —; and not through debugpy's adapter alone, a session a spec would start itself, for there is no debugpy to start.
+Each is had from a network the loop does not use (Autonomy rule 9): the extension from the marketplace, debugpy from PyPI. Not read:
+whether CI's `python3` has debugpy on `ubuntu-latest` or on `windows-latest`. The bullet of the Why stands under `## 1.0.5` since the
+release of 2026-12-02 — a published section, which the loop does not edit (rule 3) —, so of "the two places" the loop can reach
+CLAUDE.md's clause alone. What runs today runs under a plain `python3`: `pythonReads.test.ts` starts the runner with what Debug Examples
+gives the interpreter — `PYTHONIOENCODING` of `debugConfiguration`, no argument (P2-300) — and holds the folder after a plain run
+(INFRA-72); under debugpy nothing has.
+**Blocked:** the first road needs what the loop cannot fetch — the Python extension in the suite's profile, or debugpy in its `python3` — and the
+second is a human's word by the Done when's last sentence; unblocked when the human writes the road here and sets the item back to `[ ]`:
+(a) debugpy is installed for the suite's `python3`, here and in CI, and a word says whether a session the spec starts itself — debugpy's adapter
+over its stdio, a `launch` request built from the fields of `debugConfiguration` — is the real session the Done when asks for, the Python
+extension staying out of the suite's profile; the loop then writes the suite spec, which skips itself where `import debugpy` fails, and makes
+CLAUDE.md's clause say what ran. (b) The record says why none can run here, CLAUDE.md's clause says "the same script", and a bullet under
+`## [Unreleased]` says that the claim of 1.0.5 was measured for Run Examples alone. Or a human runs Debug Examples by hand once, on a solution
+beside which a plain import writes bytecode, and writes here what the folder held after: the record and the clause say that run. The loop's
+road, to decide: (b), and the by-hand run with it where the human has the Python extension — a word of what the folder held makes the clause
+a measurement, not a reading. **Attempts:** 0 — nothing was built: the blocker is a human's decision and a network outside the loop's.
 
 ### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
