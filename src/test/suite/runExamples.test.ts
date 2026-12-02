@@ -519,6 +519,59 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', 'PASS example 3', '3/3 examples passed']);
   });
 
+  // BACKLOG P2-194: a method that returns how many first elements of an argument count — Remove Duplicates from Sorted Array as LeetCode answered it: the number and those elements, in order
+  test('a real python3 on a problem whose method returns how many first elements of an argument count, Remove Duplicates from Sorted Array as LeetCode answered it: the number and those elements are compared, in order', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'remove_duplicates.py');
+    const header = 'r"""\n26. Remove Duplicates from Sorted Array\nURL: https://leetcode.com/problems/remove-duplicates-from-sorted-array/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('remove-duplicates-from-sorted-array'), real(file)); };
+    // The distinct values written over the first elements: what stands past them is not compared
+    assert.strictEqual(await run('class Solution:\n    def removeDuplicates(self, nums: List[int]) -> int:\n        k = 0\n        for value in nums:\n'
+      + '            if k == 0 or nums[k - 1] != value:\n                nums[k] = value\n                k += 1\n        return k\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', '2/2 examples passed']);
+    // The right number, the right values in another order: this judge sorts nothing, so it fails
+    assert.strictEqual(await run('class Solution:\n    def removeDuplicates(self, nums: List[int]) -> int:\n        distinct = sorted(set(nums), reverse=True)\n'
+      + '        nums[:len(distinct)] = distinct\n        return len(distinct)\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [2,[2,1]], expected [2,[1,2]]', 'FAIL example 2: got [5,[4,3,2,1,0]], expected [5,[0,1,2,3,4]]', '0/2 examples passed',
+    ]);
+    // The right number, the argument left as it was: its first elements are compared, and fail
+    assert.strictEqual(await run('class Solution:\n    def removeDuplicates(self, nums: List[int]) -> int:\n        return len(set(nums))\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [2,[1,1]], expected [2,[1,2]]', 'FAIL example 2: got [5,[0,0,1,1,1]], expected [5,[0,1,2,3,4]]', '0/2 examples passed',
+    ]);
+    assert.deepStrictEqual(messages, []);
+  });
+
+  // BACKLOG P2-194: … and Remove Element, whose judge sorts the elements it compares: an order other than the one its Output: line states passes
+  test('a real python3 on Remove Element as LeetCode answered it: the number and those elements are compared sorted, as its judge sorts them; a solution that leaves the argument as it was fails', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const file = path.join(parent, 'remove_element.py');
+    const header = 'r"""\n27. Remove Element\nURL: https://leetcode.com/problems/remove-element/\n"""\n';
+    const run = (body: string): Promise<RunOutcome> => { fs.writeFileSync(file, header + body); return runExamples(capturedCrawler('remove-element'), real(file)); };
+    // The values kept in their order: [0,1,3,0,4] where example 2 states [0,1,4,0,3]
+    assert.strictEqual(await run('class Solution:\n    def removeElement(self, nums: List[int], val: int) -> int:\n        k = 0\n        for value in nums:\n'
+      + '            if value != val:\n                nums[k] = value\n                k += 1\n        print(nums[:k])\n        return k\n'), 'passed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), ['PASS example 1', 'PASS example 2', '2/2 examples passed', '--- printed by the solution ---', '[2, 2]', '[0, 1, 3, 0, 4]']);
+    // The right number, the argument left as it was
+    assert.strictEqual(await run('class Solution:\n    def removeElement(self, nums: List[int], val: int) -> int:\n        return len(nums) - nums.count(val)\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [2,[2,3]], expected [2,[2,2]]', 'FAIL example 2: got [5,[0,1,2,2,3]], expected [5,[0,0,1,3,4]]', '0/2 examples passed',
+    ]);
+    // A number other than the one expected fails, whatever the elements
+    assert.strictEqual(await run('class Solution:\n    def removeElement(self, nums: List[int], val: int) -> int:\n        nums[:] = [n for n in nums if n != val] + [val]\n        return len(nums)\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: got [3,[2,2,3]], expected [2,[2,2]]', 'FAIL example 2: got [6,[0,0,1,2,3,4]], expected [5,[0,0,1,3,4]]', '0/2 examples passed',
+    ]);
+    assert.deepStrictEqual(messages, []);
+  });
+
   // BACKLOG P2-193: the same where the argument changed in place is a linked list — Reorder List as LeetCode answered it: the list is read back from the nodes given, after the call
   test('a real python3 on a problem whose method returns nothing and changes a linked list, Reorder List as LeetCode answered it: the list is read back after the call; a new list returned in its place fails', async function (this: Mocha.Context) {
     if (!hasPython3) {

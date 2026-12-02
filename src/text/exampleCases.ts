@@ -3,6 +3,7 @@
 // resolves with (BACKLOG P1-11b): the test cases give the arguments, `metaData` their types, the `Output:` lines of the description what comes back. The script
 // of the runner is written from it (BACKLOG P1-11d). A design problem, whose examples make a class and call its methods, is read call by call (`designCases`, BACKLOG P2-88a) and run (P2-88b).
 // A method that returns nothing changes an argument in place, the one `metaData` names: that argument after the call is what an example's output states (BACKLOG P2-182).
+// A method that returns how many of an argument's first elements count (`"output": {"paramindex": 0, "size": "ret"}`) is judged by that number and those elements (BACKLOG P2-194).
 // Pure: no I/O, no `vscode` import.
 import { Literal, parseLiteral, pythonLiteral } from './literal';
 
@@ -62,11 +63,21 @@ export type DesignCases =
   | Refused;
 
 /**
+ * Of a method that returns a number and changes a list in place, of which that number of first elements is what LeetCode compares (`"output": {"paramindex": 0, "size": "ret"}`, BACKLOG P2-194):
+ * whether its judge sorts those elements before it compares them — the description's own judge calls `sort` on the argument (`sort(nums, 0, k);`, Remove Element) —, as LeetCode does.
+ */
+export interface Sized {
+  readonly sorted: boolean;
+}
+
+/**
  * The examples of a problem as the runner takes them: a method's (`cases`), a design problem's (`design`, P2-88b), or why they cannot be run. Of a method that returns nothing and changes an
- * argument in place, `changed` is that argument's name: the runner calls the method and compares the argument with the output after the call (P2-182).
+ * argument in place, `changed` is that argument's name: the runner calls the method and compares the argument with the output after the call (P2-182). Of a method that returns how many of
+ * an argument's first elements count, `changed` is that argument's and `sized` is set: each `expected` is the list of the number and those elements (`[2, [1, 2]]`), and the runner compares
+ * what the method returned and as many first elements of the argument after the call (P2-194).
  */
 export type ExampleCases =
-  | { readonly kind: 'cases'; readonly method: string; readonly returns: Returned; readonly examples: readonly ExampleCase[]; readonly changed?: string }
+  | { readonly kind: 'cases'; readonly method: string; readonly returns: Returned; readonly examples: readonly ExampleCase[]; readonly changed?: string; readonly sized?: Sized }
   | DesignCases;
 
 /** The type of a parameter as the runner writes its value: a value as it is, a node by the helper that builds it, or a list of either. */
@@ -248,9 +259,11 @@ function readMethod(object: unknown): Method | undefined {
 
 /**
  * What `metaData` says of the method, `'design'` for a design problem's (P2-88), or `undefined` when it is no JSON object with a name, its parameters — at least one — and a return type. Of a
- * method that returns nothing (`void`), `outputParameter` is the parameter its output is read from, when `output` names one (`outputParameter`); else `undefined`.
+ * method that returns nothing (`void`), `outputParameter` is the parameter its output is read from, when `output` names one (`outputParameter`); else `undefined`. Of a method that returns
+ * something, `sizedParameter` is the parameter whose first elements, as many as the method returns, are compared beside the return, when `output` names one with a `size` of `ret`, as captured
+ * (`live-examples-remove-element.json`; BACKLOG P2-194); else `undefined`, and the return alone is compared.
  */
-function readMetaData(text: string): (Method & { readonly outputParameter: number | undefined }) | 'design' | undefined {
+function readMetaData(text: string): (Method & { readonly outputParameter: number | undefined; readonly sizedParameter: number | undefined }) | 'design' | undefined {
   const fields = metaDataObject(text);
   if (fields === undefined) {
     return undefined;
@@ -259,7 +272,15 @@ function readMetaData(text: string): (Method & { readonly outputParameter: numbe
     return 'design';
   }
   const method = readMethod(fields);
-  return method === undefined || method.params.length === 0 ? undefined : { ...method, outputParameter: method.returns === 'void' ? outputParameter(fields.output, method.params.length) : undefined };
+  if (method === undefined || method.params.length === 0) {
+    return undefined;
+  }
+  const sized = typeof fields.output === 'object' && fields.output !== null && (fields.output as Record<string, unknown>).size === 'ret';
+  return {
+    ...method,
+    outputParameter: method.returns === 'void' ? outputParameter(fields.output, method.params.length) : undefined,
+    sizedParameter: method.returns !== 'void' && sized ? outputParameter(fields.output, method.params.length) : undefined,
+  };
 }
 
 /**
@@ -333,6 +354,14 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
     return { kind: 'refused', reason: 'type', detail: typed.unknown };
   }
   const { types, returned: returnType } = typed;
+  // Of a method that returns how many of an argument's first elements count (P2-194): a number, and a list of values; any other is a type not known here
+  const sizedType = meta.sizedParameter === undefined ? undefined : types[meta.sizedParameter];
+  if (sizedType !== undefined && (returnType.kind !== 'value' || returnType.of !== 'number')) {
+    return { kind: 'refused', reason: 'type', detail: meta.returns };
+  }
+  if (sizedType !== undefined && (sizedType.kind !== 'value' || sizedType.of !== 'list')) {
+    return { kind: 'refused', reason: 'type', detail: meta.params[meta.sizedParameter as number].type };
+  }
   const lines = source.testcases.flatMap(testcase => testcase.split('\n')).filter(line => line.trim() !== '');
   if (lines.length === 0) {
     return { kind: 'refused', reason: 'none' };
@@ -362,6 +391,14 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
   }
   const expected: string[] = [];
   for (const output of outputs) {
+    if (meta.sizedParameter !== undefined) {
+      const stated = sizedOutput(output, meta.params[meta.sizedParameter].name, itemType(meta.params[meta.sizedParameter].type));
+      if (typeof stated !== 'string') {
+        return stated;
+      }
+      expected.push(stated);
+      continue;
+    }
     const literal = parseLiteral(unquoted(output));
     if (literal === undefined) {
       return { kind: 'refused', reason: 'literal', detail: output };
@@ -379,7 +416,57 @@ export function exampleCases(source: ExamplesSource): ExampleCases {
     returns,
     examples: examples.map((args, index) => ({ arguments: args, expected: expected[index] })),
     ...(meta.outputParameter === undefined ? {} : { changed: meta.params[meta.outputParameter].name }),
+    ...(meta.sizedParameter === undefined ? {} : {
+      changed: meta.params[meta.sizedParameter].name,
+      sized: { sorted: sortsBeforeComparing(source.description, meta.params[meta.sizedParameter].name) },
+    }),
   };
+}
+
+/**
+ * An item of a list that LeetCode states as `_`, "whatever stands here" (`nums = [1,2,_]`): it stands for none of the elements compared, and is read as nothing. A string is matched first, as
+ * a whole, so that a `_` inside one (`"a,_,b"`) is left as it is.
+ */
+const ANY_ITEM = /"(?:[^"\\]|\\.)*"|(?<=[[,]\s*)_(?=\s*[,\]])/g;
+
+/**
+ * The output of a method that returns how many of an argument's first elements count (P2-194), as LeetCode states it: the number, then the argument by its name and its value after the call
+ * (`2, nums = [1,2,_]`), the elements past that number written `_`. Resolved with the list of the number and of as many first elements, as Python writes it (`[2, [1, 2]]`) — what stands past them
+ * is not read, as LeetCode compares nothing there —, or refused: by `literal` when the number or the list is no literal; by `mismatch` when the line is not of that shape or names another
+ * argument, when the number is not a whole number of at most the list's length, or when a `_` or a value not of the argument's items' type stands among the elements compared.
+ */
+function sizedOutput(output: string, name: string, item: ParameterType | undefined): string | Refused {
+  const shape = /^(.*?),\s*([A-Za-z_]\w*)\s*=\s*(.*)$/s.exec(unquoted(output));
+  if (shape === null || shape[2] !== name) {
+    return { kind: 'refused', reason: 'mismatch', detail: `Output: ${output}` };
+  }
+  const count = parseLiteral(shape[1]);
+  const list = parseLiteral(shape[3].replace(ANY_ITEM, item => (item === '_' ? 'null' : item)));
+  if (count === undefined || list === undefined) {
+    return { kind: 'refused', reason: 'literal', detail: output };
+  }
+  const size = count.kind === 'number' && /^\d+$/.test(count.text) ? Number(count.text) : undefined;
+  if (size === undefined || list.kind !== 'list' || size > list.items.length || list.items.slice(0, size).some(value => value.kind === 'null' || (item !== undefined && expression(item, value) === undefined))) {
+    return { kind: 'refused', reason: 'mismatch', detail: `Output: ${output}` };
+  }
+  return pythonLiteral({ kind: 'list', items: [count, { kind: 'list', items: list.items.slice(0, size) }] });
+}
+
+/** The type of an item of a list as `metaData` writes it (`integer[]`, `list<string>`), or `undefined` when it is no list of a type known. */
+function itemType(written: string): ParameterType | undefined {
+  const name = written.trim().toLowerCase();
+  const inner = name.endsWith('[]') ? name.slice(0, -2) : /^list\s*<(.*)>$/.exec(name)?.[1];
+  return inner === undefined ? undefined : parameterType(inner);
+}
+
+/**
+ * Whether LeetCode sorts the elements it compares of the argument `name` before it compares them (P2-194): its judge, which the description states as code, calls `sort` on that argument —
+ * a line `sort(nums, 0, k); // Sort the first k elements of nums` in Remove Element's (`live-examples-remove-element.json`), none in Remove Duplicates from Sorted Array's.
+ */
+function sortsBeforeComparing(description: string, name: string): boolean {
+  // `name` is a name Python takes (`isName`): no character of it means anything to a pattern
+  const call = new RegExp(`^sort\\(\\s*${name}\\s*,`);
+  return description.split('\n').some(line => call.test(line.trim()));
 }
 
 /**

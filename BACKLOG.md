@@ -8308,13 +8308,46 @@ one is due; the word is not — the method returns nothing. Filed as P2-302.
 **Next for the lane by file order among its items:** P2-195 (maybe the integrator's to assign, as P2-44's), then P2-83; by the lane's list: P2-83.
 Size: raw 148 over 7 files.
 
-### [ ] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be `S`
+### [x] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be `S`
 **Why:** Found by the review of P2-182. Since P2-182 `output.paramindex` is read beside a return written `void` alone; beside any other return the return alone is compared, as before — and no capture holds the two
 together. A problem that states two outputs in one `Output:` line (Remove Duplicates from Sorted Array, 26: `Output: 2, nums = [1,2,_]`, as remembered) is refused today as `literal`.
 **Done when:** a human captures `fetchExamples`' answer for such a problem under `src/test/unit/responses/`, and this item says what its `metaData` and its examples hold; from the capture, `exampleCases` refuses such a
 `metaData` on purpose or compares what LeetCode compares, with a spec on the capture and README put right.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the integrator writes a capture script for a human to run (`.claude/loop/live-capture/capture5.mjs`: Remove Duplicates from Sorted Array and Remove Element). Until the capture is in `src/test/unit/responses/`, the lane passes this item over.
 **Capture (human, 2026-12-02):** `capture5.mjs` wrote Remove Duplicates from Sorted Array (26) and Remove Element (27), copied byte for byte as `src/test/unit/responses/live-examples-remove-duplicates-from-sorted-array.json` and `live-examples-remove-element.json`. Both `metaData` hold a return of type `integer` beside `"output": { "paramindex": 0, "size": "ret" }`: what LeetCode compares is the first `ret` elements of the argument at index 0, after the call. `exampleTestcases` are `[1,1,2]` / `[0,0,1,1,1,2,2,3,3,4]` and `[3,2,2,3]`, `3` / `[0,1,2,2,3,0,4,2]`, `2`. **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** compare what LeetCode compares: the return, and the first `ret` elements of that argument (its `Output:` line states both), with a spec on each capture. The item is Ready.
+**Done:** this commit — the human's decision: what LeetCode compares. `readMetaData` (`src/text/exampleCases.ts`) reads `output` beside a return other than `void` when its `size` is `ret`
+(`sizedParameter`, the index read as P2-182's); the return must be a number and the argument a list of values, else `type` with the one that is not. Each `Output:` is read as the number, then the
+argument by its name (`sizedOutput`: `2, nums = [1,2,_]`), and `expected` is the list of the number and as many first elements (`[2, [1, 2]]`); `exampleCases` resolves with `changed` and
+`sized: { sorted }`. The runner (`src/text/runnerScript.ts`) has a fourth loop, `SIZED`, and a line `SORTED`: the method is called, and `[returned, nums[:returned]]` is compared with the
+expected list — all the elements when it returned no whole number, so a wrong return fails whatever the elements, as LeetCode's `assert k == expectedNums.length`. README ("First elements.",
+the Troubleshooting row), the CHANGELOG (a new `[Unreleased]` above the released 1.0.5) and CLAUDE.md's Layout say so. Decisions: (1) a `_` is "whatever stands here": read as nothing, and
+nothing past the first `ret` elements is read, `_` or a value, as LeetCode compares nothing there; a `_` or a value not of the items' type among the first `ret` is `mismatch`, as are a number
+that is not whole or larger than the list, another argument named, and a line of another shape; a number or a list that is no literal is `literal`. A `_` inside a string is left as it is.
+(2) The captures differ where `metaData` does not: Remove Element's judge sorts the first `k` before it compares (its description's `sort(nums, 0, k);`, and its example 2 states
+`[0,1,4,0,3]`, which the common order-keeping solution does not give), Remove Duplicates' does not. So `sorted` is read from the description: a line that starts `sort(<argument>,`; with it
+both sides are sorted in the runner. (3) The FAIL line shows both sides as compared: `FAIL example 1: got [2,[2,3]], expected [2,[2,2]]`. Specs: `exampleCases.test.ts` both captures whole and
+their claim (`metaData`, and which description sorts), five rows of what is read, five of the sort's line, eleven refusals of the output, four of `type`, two of `output` not read;
+`runnerScript.test.ts` Remove Element's script, head and loop, and Remove Duplicates' `SORTED = False`; `runExamples.test.ts` a real `python3` on each capture — Remove Duplicates in order (2/2;
+the right values reversed and the argument left alone, 0/2), Remove Element sorted (2/2 with `[0,1,3,0,4]`; the argument left alone and a wrong number, 0/2). [mutants, each reverted] 14 on
+`exampleCases.ts` — the size never read, any size read, the sort never read or read mid-line, `_` not read, the name, the length, the `_` among the compared, the whole number, the two types,
+the items' type, all items kept, strings not skipped — each red in the unit specs (1 to 25); the sort dropped from the runner → the suite 291 passing, 1 failing (Remove Element). [executed
+2026-12-02, python3 3.10.20, macOS arm64] `npm run check` exit 0; `npm run test:ext` on VS Code 1.148.0: 292 passing before the review's two fixes; after them 289 passing and 3 pending — the
+three specs of the focus, which skip themselves in a window without the desktop's focus — and the folder run's 1, exit 0. Not run: `npm run test:ext:floor`
+(the two suite specs do what Rotate Array's beside them do). Follow-ups: P2-350, P2-351.
+**Review (loop-reviewer): APPROVE, no must-fix; of its two should-fix (the bookkeeping aside) both taken:** the elements compared are checked against the argument's items' type, and a `_` inside
+a string is no longer read as nothing — a row each.
+
+### [ ] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
+**Why:** Found by the review of P2-194. Since P2-194 an `Output:` beside `"size": "ret"` is read as `2, nums = [1,2,_]`, as both captures state it; String Compression (443) states
+`Output: Return 6, and the first 6 characters of the input array should be: ["a","2","b","2","c","3"]`, as remembered, and is refused by `mismatch` where it was by `literal`. Remove Duplicates
+from Sorted Array II (80) is remembered in the shape read. No capture holds either.
+**Done when:** a human captures `fetchExamples`' answer for 443 and 80 under `src/test/unit/responses/`; this item says what their `metaData` and `Output:` lines hold, and a human decides whether
+the other shape is read; a spec on each capture.
+
+### [ ] P2-351 · A sized method that returns no whole number has every element compared `S`
+**Why:** Found by the review of P2-194. The runner's `SIZED` loop compares all the argument's elements when the method returns no whole number (`2.0`, `None`): where the list is exactly as
+long as the number expected, a float equal to it passes, where LeetCode's typed judge would refuse the answer. Not pinned either way.
+**Done when:** a return that is no `int` (a `bool` among them) fails its example with a line that says so, a suite spec with a real `python3` holds it, and README says it.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
