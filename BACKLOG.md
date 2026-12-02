@@ -6147,12 +6147,31 @@ makes LF a Python starter's alone), the doc of `codeSnippet`, each row's premise
 `\r?` left dead in the strip of the end —. Of the follow-ups none is an item: two are kept above (a CR inside a string; not
 retroactive), one went into the specs (the blank line breaks with a CR), and one was a verification with nothing left to do.
 
-### [ ] P2-375 · The doc comment of `runnableCode` says "without the blank lines at its end", and the code leaves out every whitespace there `S`
+### [x] P2-375 · The doc comment of `runnableCode` says "without the blank lines at its end", and the code leaves out every whitespace there `S`
 **Why:** Found in P2-66's review. `src/text/runnable.ts` documents `runnableCode` as leaving the blank lines at a starter's end out, and does
 `withPassBodies(code).replace(/\s+$/, '')`: a line of spaces at the end goes with them. P2-66 cites it beside its own rule, which leaves the
 line breaks alone out; the two rules are not the same.
 **Done when:** the comment says what the code does — every whitespace at the starter's end —; the code unchanged.
 **Attempts:** 0
+**Done (this commit, 2026-12-03):** the doc comment of `runnableCode` (`src/text/runnable.ts`) says what the code does: every whitespace at the
+starter's end (`\s+`) — the line breaks, spaces and tabs, a last line of spaces unless it is an empty body, which is `pass` by then, the spaces at
+the end of a line of code, and every other character `\s` names —, and that this is wider than the rule `formatProblemContent` writes a starter by
+(BACKLOG P2-66). The code is unchanged. What the comment claims is held by one spec added to `src/test/unit/text/runnable.test.ts`: a starter whose
+last line is code, with eight endings — a line of spaces, a line of tabs, spaces at the end of the line of code, a line of spaces then two
+blank lines, blank lines of a space and of a tab, two blank lines then a line of spaces, a vertical tab, a no-break space —, each giving the typing
+import, a blank line and the code, without a call and with one; and a control: Two Sum's starter, whose last line of spaces is an empty body under
+its `def`, ends as that `pass`. [executed 2026-12-03, macOS arm64, vitest 5.1.2] A throwaway spec, since removed, printed what stays after the body
+for twelve endings — LF, CRLF, a CR alone, spaces, tabs, `\v`, `\f`, U+00A0, U+3000, U+FEFF: nothing, every time.
+Mutants of `src/text/runnable.ts`, each restored after: P2-66's rule (`(\r?\n)+$`) — the new spec alone red; spaces and tabs alone (`[ \t]+$`), and
+no strip at all — it and the old "blank lines" spec, the rest of the file green; line break, space and tab
+together (`[ \t\n]+$`, the review's row) — the new spec alone, naming its row of the vertical tab; the fill rule of `withPassBodies` narrowed to
+empty lines — seven specs of the file, the new one by its control. Gate: `npm run check` 3277 tests in 53 files; `npm run test:ext` on VS Code
+1.149.0 336 passing, 4 pending, then 1 passing, exit 0 — both legs again after the review's fixes. No CHANGELOG, README or CLAUDE.md line: nothing a
+user sees changed. Read and left: the title of the spec above, "leaves out the blank lines at the end of the starter", is true of what it feeds;
+P2-66's record says "the whitespace". The floor, the probe and CI not run.
+Review (loop-reviewer, foreground, 4.8 min / 88.9k tokens / 25 tool uses): APPROVE, no must-fix; three should-fix, all taken (a row for `\s` beyond
+line break, space and tab; the comment's list closed by "every other character `\s` names"; the spec's comment saying
+"as LeetCode sent it but for its line endings, made LF"); no follow-up is an item.
 
 ### [x] P2-67 · The link commands read no URL from a file written in another language's comments `S`
 **Why:** Found while building P1-1b. `docstringUrl` (`src/text/python.ts`) reads the `URL:` line of a Python docstring alone. In a file written in
