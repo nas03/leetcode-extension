@@ -663,7 +663,9 @@ npm run check            # Compile + lint + unit tests
 ```
 
 A download of VS Code that has not finished after ten minutes fails the run — `npm run test:ext`, the floor run and the
-keybinding probe alike — instead of waiting for ever, and the archive it staged is removed.
+keybinding probe alike — instead of waiting for ever, and the archive the download staged in the temporary folder is removed where it
+stages one: a zip on macOS. On Linux a `.tar.gz` is streamed into `tar` as it comes, and on Windows a zip is read into memory, so
+neither stages a file.
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
 reads this README: it checks it against `package.json`, its error messages against the code (each way: every piece of a
 message the Troubleshooting table names occurs in the code, and every error of LeetCode's the code can raise has its row),

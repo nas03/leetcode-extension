@@ -51,15 +51,26 @@ export function run(): Promise<void> {
     mocha.addFile(path.resolve(__dirname, 'debugExamples.test.js'));
     mocha.addFile(path.resolve(__dirname, 'defaultMessages.test.js'));
     mocha.addFile(path.resolve(__dirname, 'acceptance.test.js'));
+    mocha.addFile(path.resolve(__dirname, 'suiteRun.test.js'));
 
     return runMocha(mocha);
 }
 
-/** Runs the files added to `mocha`; rejects when a test failed. */
-function runMocha(mocha: Mocha): Promise<void> {
+/** The message of a run in which the runner counted no test: red, for such a run proves nothing (BACKLOG P2-79). */
+const noTestsMessage = 'No extension test ran: the runner counted no test.';
+
+/**
+ * Runs the files added to `mocha`; rejects when the runner counted no test, and when a test failed. The count is read from the runner
+ * where a spec of the suite can hand it one that counts none (`src/test/suite/suiteRun.test.ts`): it is `runner.stats.tests`, which
+ * mocha raises as each test ends (a pass, a failure or a pending one), and a runner that reports no stats reads as counting none.
+ * Exported for that spec alone; VS Code calls `run()` (BACKLOG P2-79).
+ */
+export function runMocha(mocha: Mocha): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-        mocha.run((failures) => {
-            if (failures > 0) {
+        const runner = mocha.run((failures) => {
+            if ((runner.stats?.tests ?? 0) === 0) {
+                reject(new Error(noTestsMessage));
+            } else if (failures > 0) {
                 reject(new Error(`${failures} extension test(s) failed.`));
             } else {
                 resolve();
