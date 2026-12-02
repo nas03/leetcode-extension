@@ -1,7 +1,8 @@
 import { listFiles, PackageManager } from '@vscode/vsce';
 import { execFileSync } from 'child_process';
-import { existsSync, readFileSync } from 'fs';
-import { resolve } from 'path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { floorOf } from '../vscodeVersion';
 
@@ -98,6 +99,27 @@ describe('package.json', () => {
         expect(below, linter.peerDependencies.typescript).toBeDefined();
         const installedCompiler = (JSON.parse(read('node_modules/typescript/package.json')) as { version: string }).version;
         expect(atLeast(installedCompiler, below ?? '0.0.0'), `typescript ${installedCompiler}, typescript-eslint wants <${below}`).toBe(false);
+    });
+
+    it('compiles the tooling against the Node types of the oldest Node CI runs (INFRA-11)', () => {
+        // As `@types/vscode` follows the floor: a newer major of the types lets the compiler accept what Node 22 lacks, and the
+        // launcher, the probe and vsce 4 run on Node 22 in CI. vite 8 asks `^20.19.0 || >=22.12.0` of them (CLAUDE.md, "Install
+        // order"). Dependabot opened a pull request for 26 while nothing pinned the major; .github/dependabot.yml ignores its
+        // majors as long as this line stands. Move it with CI's oldest Node.
+        expect(manifest.devDependencies['@types/node']).toMatch(/^\^22\./);
+        // Every line of ci.yml that names `node-version` but the matrix's reference is read, or refused: `'20'`, `20.x`, `lts/*`
+        // or a `node-version-file:` passed over would leave an older Node unseen.
+        const versions: number[] = [];
+        for (const line of read('.github/workflows/ci.yml').split('\n').filter((text) => text.includes('node-version'))) {
+            if (/^\s*(?:node-version|name): (?:Node )?\$\{\{ matrix\.node-version \}\}\s*$/.test(line)) {
+                continue;
+            }
+            const match = /node-version: (?:\[([\d, ]+)\]|(\d+))\s*$/.exec(line);
+            expect(match, `a node-version line this spec does not read: ${line.trim()}`).not.toBeNull();
+            versions.push(...(match?.[1] ?? match?.[2] ?? '').split(',').map(Number));
+        }
+        expect(versions.length, 'node-version lines read from ci.yml').toBeGreaterThan(0);
+        expect(Math.min(...versions)).toBe(22);
     });
 
     it('declares onStartupFinished as its one activation event, and no onCommand: entry', () => {
@@ -214,6 +236,21 @@ describe('package-lock.json', () => {
         expect(bare, 'entries without resolved and integrity').toEqual([]);
     });
 
+    it('holds cross-spawn above the range of its advisory, as INFRA-13 moved it (eslint\'s, dev-only)', () => {
+        // [executed 2026-12-02] `npm audit`: cross-spawn 7.0.0 - 7.0.6, critical, GHSA-ghv9-86vm-4v8m (command injection on Windows
+        // when spawning batch files); `npm update cross-spawn` moved it to 7.1.2 inside eslint's `^7.0.6`. A lockfile written
+        // again from an older state would bring 7.0.6 back without a word: npm's summary counts and does not name.
+        // Every copy, a nested one too. A major other than 7 is red on purpose: eslint asks `^7.0.6`, and another major is a
+        // change to read, and this line to move with it.
+        const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, { version?: string }> };
+        const copies = Object.entries(packages).filter(([path]) => path === 'node_modules/cross-spawn' || path.endsWith('/node_modules/cross-spawn'));
+        expect(copies.length, 'cross-spawn entries in the lockfile').toBeGreaterThan(0);
+        for (const [path, { version = '0.0.0' }] of copies) {
+            const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
+            expect(major === 7 && (minor > 0 || patch > 6), `${path} ${version}`).toBe(true);
+        }
+    });
+
     it('carries `hasInstallScript` for three packages alone: npm\'s mark, on the three its warning names (INFRA-32, P2-1)', () => {
         // The mark is npm's, not a script: [read] fsevents declares none (the spec above says so), and only this entry says it has
         // one. The three that npm's allow-scripts warning names at `npm ci` on macOS (the spec above quotes it; on Linux `fsevents`,
@@ -265,6 +302,30 @@ describe('.vscodeignore', () => {
             expect(ignores('.vscodeignore', `${folder}/**`), `what is in it: ${folder}`).toBe(true);
         }
     });
+
+    it('keeps a log file out, as .gitignore does: vsce reads no .gitignore (INFRA-14)', async () => {
+        // vsce walks the folder and filters it with .vscodeignore and its own defaults, which name `npm-debug.log` alone
+        // [read: vsce 4.1.1, out/package.js]; `npm test > test.log` at the root would ship without this line.
+        expect(ignores('.gitignore', '*.log')).toBe(true);
+        expect(ignores('.vscodeignore', '*.log')).toBe(true);
+        // [executed 2026-12-02, vsce 4.1.1] With `*.log` alone vsce listed `media/run.log`: to it the line names the root's
+        // files, where git reads it at any depth.
+        expect(ignores('.vscodeignore', '**/*.log')).toBe(true);
+        // vsce's own listing of a folder of the spec's own, holding this .vscodeignore and a log at the root and below it.
+        const folder = mkdtempSync(join(tmpdir(), 'vscodeignore-'));
+        try {
+            writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'x', publisher: 'x', version: '0.0.0', engines: { vscode: '^1.74.0' } }));
+            writeFileSync(join(folder, '.vscodeignore'), read('.vscodeignore'));
+            writeFileSync(join(folder, 'README.md'), 'x');
+            writeFileSync(join(folder, 'test.log'), 'x');
+            mkdirSync(join(folder, 'media'));
+            writeFileSync(join(folder, 'media', 'run.log'), 'x');
+            const files = await listFiles({ cwd: folder, packageManager: PackageManager.None });
+            expect([...files].sort()).toEqual(['README.md', 'package.json']);
+        } finally {
+            rmSync(folder, { recursive: true, force: true });
+        }
+    }, 30_000);
 });
 
 describe('ignore files', () => {

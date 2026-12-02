@@ -3,7 +3,7 @@
  * that a unit test can call it: `src/test/runTest.ts` starts VS Code as soon as it is loaded.
  */
 import { readdirSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
+import { constants, tmpdir } from 'os';
 import { join } from 'path';
 
 /**
@@ -38,12 +38,39 @@ function names(dir: string): string[] {
     }
 }
 
+/** The signals that end a run from outside: Ctrl+C, a kill, a closed terminal. */
+export const endingSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/** What `downloadVSCode` listens on for those signals: the process, or an emitter of a spec's own. */
+export interface SignalSource {
+    on(signal: NodeJS.Signals, listener: () => void): unknown;
+    removeListener(signal: NodeJS.Signals, listener: () => void): unknown;
+}
+
+/**
+ * Ends the process as `signal` would have: the signal sent again, which no listener holds once `downloadVSCode`'s are off.
+ * Where it cannot be sent — on Windows libuv sends SIGINT and SIGTERM alone [read, not run], and SIGHUP comes when a console
+ * is closed — the process exits with 128 + the signal's number, the status a shell reports for it.
+ */
+export function endAsSignalled(signal: NodeJS.Signals): void {
+    try {
+        process.kill(process.pid, signal);
+    } catch {
+        process.exit(128 + constants.signals[signal]);
+    }
+}
+
 /**
  * `download()` — @vscode/test-electron's `downloadAndUnzipVSCode` — under a deadline, which the library gives the call none
  * of as a whole. When the call did not finish — past the deadline, or by its own failure — the archive it staged in
  * `tmp` since it began is removed where the library stages one: a zip off Windows. Where it stages none — a .tar.gz streamed
  * into `tar`, a zip read into memory on Windows — there is nothing to remove, and the message says so (INFRA-38). A removal
  * that fails is named, and the download's error is thrown all the same.
+ *
+ * A signal of `endingSignals` while the call runs (INFRA-21) removes that archive too, and then `end`s the process as the
+ * signal would have: by default its listeners are taken off and the signal is sent again, which no listener then holds.
+ * The library's own cleanup does not run when the process ends so, and `runTests` installs its handlers for the test run
+ * alone. Once the call is over the listeners are gone, finished or failed.
  *
  * Past the deadline the call goes on in this process until it exits, which the launcher does once it has reported. Left to
  * it is a folder it was extracting into under `.vscode-test`. Another run may be extracting the same version into that
@@ -53,16 +80,15 @@ function names(dir: string): string[] {
  */
 export async function downloadVSCode(
     download: () => Promise<string>,
-    { tmp = tmpdir(), deadline = downloadDeadlineMs }: { tmp?: string; deadline?: number } = {},
+    {
+        tmp = tmpdir(),
+        deadline = downloadDeadlineMs,
+        signals = process,
+        end = endAsSignalled,
+    }: { tmp?: string; deadline?: number; signals?: SignalSource; end?: (signal: NodeJS.Signals) => void } = {},
 ): Promise<string> {
     const before = names(tmp);
-    try {
-        return await within(
-            deadline,
-            `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none. A folder it was extracting into under .vscode-test stays until the next download removes it. Run again on a faster line, or raise downloadDeadlineMs in src/test/vscodeDownload.ts`,
-            download(),
-        );
-    } catch (error) {
+    const removeStaged = (): void => {
         for (const name of names(tmp)) {
             if (!before.includes(name) && stagedArchive.test(name)) {
                 try {
@@ -72,6 +98,31 @@ export async function downloadVSCode(
                 }
             }
         }
+    };
+    const listeners = endingSignals.map((signal) => {
+        const listener = (): void => {
+            stopListening();
+            removeStaged();
+            end(signal);
+        };
+        signals.on(signal, listener);
+        return { signal, listener };
+    });
+    function stopListening(): void {
+        for (const { signal, listener } of listeners) {
+            signals.removeListener(signal, listener);
+        }
+    }
+    try {
+        return await within(
+            deadline,
+            `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none. A folder it was extracting into under .vscode-test stays until the next download removes it. Run again on a faster line, or raise downloadDeadlineMs in src/test/vscodeDownload.ts`,
+            download(),
+        );
+    } catch (error) {
+        removeStaged();
         throw error;
+    } finally {
+        stopListening();
     }
 }

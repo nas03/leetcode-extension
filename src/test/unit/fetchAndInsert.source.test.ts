@@ -13,8 +13,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * A wait the reading found between the two calls: the line of the source it is on, one-based, and what waits as typed — an `await` and its
- * operand, without the statement's semicolon; a `for await` statement, its body included; an `await using` declaration, without the
- * statement's semicolon — with runs of whitespace made one space.
+ * operand, without the statement's semicolon; a `for await` statement, or a loop whose head declares an `await using` resource, its body
+ * included; an `await using` declaration, without the statement's semicolon — with runs of whitespace made one space.
  */
 interface AwaitFound {
   line: number;
@@ -51,30 +51,53 @@ function flowOf(node: ts.Node, source: ts.SourceFile): ts.Node {
 }
 
 /**
- * What makes a function wait where it is evaluated (BACKLOG P2-205): an `await` expression, or a `for await` statement, whose `await` is a
- * modifier of the statement and not an expression of its own — it waits for each of its iterator's answers, for the first before its body
- * runs. Both have an `expression`, evaluated before the wait: what an `await` waits for the answer of, and the iterable of a `for await`.
+ * What makes a function wait where it is evaluated (BACKLOG P2-205, P2-311): an `await` expression; a `for await` statement, whose `await`
+ * is a modifier of the statement and not an expression of its own — it waits for each of its iterator's answers, for the first before its
+ * body runs —; and a loop whose head declares an `await using` resource (`declaresAwaitUsingInHead`). An `await` and a `for…of` have an
+ * `expression`, evaluated before the wait: what an `await` waits for the answer of, and the iterable of a `for…of`.
  */
-type Wait = ts.AwaitExpression | ts.ForOfStatement;
+type Wait = ts.AwaitExpression | ts.ForOfStatement | ts.ForStatement;
+
+/**
+ * An `await using` declaration list (BACKLOG P2-297) — of a declaration statement, or of a loop's head —: it carries `NodeFlags.AwaitUsing`;
+ * a plain `using` shares one of its bits, and waits for nothing, so the flags are compared under `NodeFlags.BlockScoped`, as the compiler does.
+ */
+function isAwaitUsingList(list: ts.VariableDeclarationList): boolean {
+  return (list.flags & ts.NodeFlags.BlockScoped) === ts.NodeFlags.AwaitUsing;
+}
 
 /**
  * An `await using` declaration (BACKLOG P2-297): it waits where the block that holds it ends, as it gives up what it holds — on the
  * disposal's promise, or for a turn when the resource has a sync `Symbol.dispose` alone [executed 2026-12-02, Node v24.18.0, TypeScript
- * 5.9.3's emit to ES2022] —, with no `await` expression in the source. Its declaration list carries `NodeFlags.AwaitUsing`; a plain `using`
- * shares one of its bits, and waits for nothing, so the flags are compared under `NodeFlags.BlockScoped`, as the compiler does.
+ * 5.9.3's emit to ES2022] —, with no `await` expression in the source.
  */
 function isAwaitUsing(node: ts.Node): node is ts.VariableStatement {
-  return ts.isVariableStatement(node) && (node.declarationList.flags & ts.NodeFlags.BlockScoped) === ts.NodeFlags.AwaitUsing;
+  return ts.isVariableStatement(node) && isAwaitUsingList(node.declarationList);
+}
+
+/**
+ * A loop whose head declares an `await using` resource (BACKLOG P2-311): `for (await using held of helds)` and `for (await using held =
+ * open(); ;)`, where the declaration list is the loop's initializer and not a statement's. `for…of` gives the resource up — awaited — as each
+ * iteration ends, and the plain `for` once, where the loop ends, as a block around it would; a plain `using` in a head waits for nothing, and
+ * `null` is given up for a turn [executed 2026-12-02, Node v24.18.0, TypeScript 5.9.3's emit to ES2022, run: a step that queues a
+ * microtask, then the edit after the loop — step, disposal start, the step's microtask, disposal end, edit]. The `for…of` reads its iterable as
+ * a plain `for…of` does — `Symbol.iterator` asked of an iterable with both iterators, no answer awaited before the body: with the step in the
+ * iterable and the edit in the body, step, edit, disposal [executed, the same run] —; `for await (await using … of …)`, which the checker
+ * accepts too [executed, the same run], is a `for await` by its modifier.
+ */
+function declaresAwaitUsingInHead(loop: ts.ForOfStatement | ts.ForStatement): boolean {
+  return loop.initializer !== undefined && ts.isVariableDeclarationList(loop.initializer) && isAwaitUsingList(loop.initializer);
 }
 
 /**
  * The waits evaluated where `flow` is — in `flow` itself, and not in a function of its own inside it, which is another flow —, in the order of
- * the text; and the `await using` declarations there, which wait where their block ends.
+ * the text; and the `await using` declarations there, which wait where their block ends, and the loops whose head declares one.
  */
 function awaitsEvaluatedIn(flow: ts.Node): (Wait | ts.VariableStatement)[] {
   const waits: (Wait | ts.VariableStatement)[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isAwaitExpression(node) || (ts.isForOfStatement(node) && node.awaitModifier !== undefined) || isAwaitUsing(node)) {
+    if (ts.isAwaitExpression(node) || (ts.isForOfStatement(node) && (node.awaitModifier !== undefined || declaresAwaitUsingInHead(node)))
+      || (ts.isForStatement(node) && declaresAwaitUsingInHead(node)) || isAwaitUsing(node)) {
       waits.push(node);
     }
     if (!ts.isFunctionLike(node)) {
@@ -98,9 +121,13 @@ function awaitsEvaluatedIn(flow: ts.Node): (Wait | ts.VariableStatement)[] {
  * at the step and await nothing more: what may wait is counted, as an `await` under an `if` is. An `await using` declaration (BACKLOG P2-297)
  * is a wait where the block that holds it ends — the whole `switch` for one in a `case` clause —: it counts when that end lies after the step
  * and before the edit — whether the declaration is before the step or after it —, and not when the block is around the edit, nor when it is
- * the body of the seam's loop, which ends after the edit. Not read: `for (await using … of …)`, whose declaration is the loop's (BACKLOG P2-311). A source is not read that does not hold one call of
- * each, in one function and the step first: its reading says so, for a reading of
- * nothing would be green and say nothing.
+ * the body of the seam's loop, which ends after the edit. A `for…of` whose head declares an `await using` resource (BACKLOG P2-311) — `for
+ * (await using held of helds)`, which gives its resource up, awaited, as each iteration ends — is counted as a `for await` is: what may wait
+ * is counted, and where a `for await` waits before its first body it awaits nothing — with the step in its iterable and the edit in its body
+ * it waits between the two only when the edit is reached in an iteration after the first, and with no iteration not at all. A plain `for`
+ * with such a head — `for (await using held = open(); ;)` — waits once, where the loop ends, and is counted when the loop ends after the step
+ * and before the edit. Neither is counted when it is the loop around the two. A source is not read that does not hold one call of each, in
+ * one function and the step first: its reading says so, for a reading of nothing would be green and say nothing.
  */
 function readSeam(text: string, file: string): Reading {
   // Parent pointers are asked for: the function a call is in is read by walking up from the call, and the parser sets none unless asked
@@ -123,9 +150,9 @@ function readSeam(text: string, file: string): Reading {
   }
   const startOf = (node: ts.Node): number => node.getStart(source);
   // Whether what `awaited` waits for is, or holds, the call: both are evaluated before the wait
-  const awaitsCall = (awaited: Wait, call: ts.CallExpression): boolean =>
+  const awaitsCall = (awaited: ts.AwaitExpression | ts.ForOfStatement, call: ts.CallExpression): boolean =>
     startOf(awaited.expression) <= startOf(call) && call.getEnd() <= awaited.expression.getEnd();
-  // A `for await` that holds the step, the edit after the loop: the answer it waits for next comes between the two
+  // A loop that holds the step, the edit after the loop: what it waits for next comes between the two
   const loopAroundStep = (loop: ts.ForOfStatement): boolean =>
     startOf(loop) <= startOf(step) && step.getEnd() <= loop.getEnd() && edit.getStart(source) >= loop.getEnd();
   // The end of the block an `await using` declaration is in, where it waits: after the step was called and before the edit was
@@ -134,13 +161,26 @@ function readSeam(text: string, file: string): Reading {
     const scope = ts.isCaseOrDefaultClause(declaration.parent) ? declaration.parent.parent.parent : declaration.parent;
     return step.getEnd() <= scope.getEnd() && scope.getEnd() <= edit.getStart(source);
   };
-  const awaited = awaitsEvaluatedIn(flowOf(step, source)).filter((each) => isAwaitUsing(each) ? disposedBetween(each) :
+  // The end of a plain `for` whose head declares `await using`, where it waits once: after the step was called — before the loop or in it
+  // — and before the edit was
+  const loopEndsBetween = (loop: ts.ForStatement): boolean => step.getEnd() <= loop.getEnd() && loop.getEnd() <= edit.getStart(source);
+  const awaited = awaitsEvaluatedIn(flowOf(step, source)).filter((each) => {
+    if (isAwaitUsing(each)) {
+      return disposedBetween(each);
+    }
+    if (ts.isForStatement(each)) {
+      return loopEndsBetween(each);
+    }
     // After the step was called and before the edit's call ends — an await among the edit's arguments is evaluated before the edit is
-    // called —; the step among what is waited for, awaited or called as the iterable of a `for await` is made; or a `for await` around
-    // the step, the edit after it
-    ((startOf(each) >= step.getEnd() && startOf(each) < edit.getEnd()) || awaitsCall(each, step)
-      || (ts.isForOfStatement(each) && loopAroundStep(each)))
-    && !awaitsCall(each, edit))
+    // called
+    const putBetween = startOf(each) >= step.getEnd() && startOf(each) < edit.getEnd();
+    // A `for…of` around the step, the edit after the loop
+    const aroundStep = ts.isForOfStatement(each) && loopAroundStep(each);
+    // Any of the three is a wait between the two calls, save when the edit is among what is waited for: that wait is the edit's own. The
+    // step among what is waited for — awaited, or called as the iterable of a `for…of` is made — may wait for nothing between when the
+    // first iteration's body calls the edit: what may wait is counted
+    return (putBetween || awaitsCall(each, step) || aroundStep) && !awaitsCall(each, edit);
+  })
     .map((each) => ({
       line: source.getLineAndCharacterOfPosition(each.getStart(source)).line + 1,
       text: (isAwaitUsing(each) ? each.declarationList : each).getText(source).replace(/\s+/g, ' '),
@@ -175,7 +215,15 @@ function inLittle(between: string[], step = STEP, edit = EDIT, loop = '  for (le
  * each of its answers, then what `after` holds.
  */
 function awaitingInLittle(iterable: string, body: string[], after: string[] = [EDIT]): string {
-  return ['async function insert(deps, editor) {', `  for await (const each of ${iterable}) {`, ...body.map((line) => `    ${line}`), '  }', ...after, '}']
+  return loopingInLittle(`for await (const each of ${iterable})`, body, after);
+}
+
+/**
+ * A seam in little whose one loop is written `loop`, a head without its brace (BACKLOG P2-311): in a function, the loop runs the lines of
+ * `body`, then what `after` holds.
+ */
+function loopingInLittle(loop: string, body: string[], after: string[] = [EDIT]): string {
+  return ['async function insert(deps, editor) {', `  ${loop} {`, ...body.map((line) => `    ${line}`), '  }', ...after, '}']
     .join('\n');
 }
 
@@ -264,6 +312,61 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
   {
     name: 'counts nothing of a plain `using` in a block that ends between: it gives up what it holds and waits for nothing',
     source: inLittle(['    {', '      using held = resource();', '    }']),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for (await using … of …)` around the step, the edit after the loop: its resource is given up — awaited — as the iteration ends, between the two',
+    source: loopingInLittle('for (await using held of helds)', [STEP]),
+    reading: { awaited: [{ line: 2, text: 'for (await using held of helds) { deps.beforeEdit?.(); }' }] },
+  },
+  {
+    name: 'counts a `for (await using … of …)` put between, a statement of its own: its iteration ends — awaited — before the edit',
+    source: inLittle(['    for (await using held of helds) {', '      collect(held);', '    }']),
+    reading: { awaited: [{ line: 6, text: 'for (await using held of helds) { collect(held); }' }] },
+  },
+  {
+    name: 'counts a `for (await using … of …)` whose iterable calls the step, the edit after the loop: the step is called as the iterable is made, and an iteration may end — awaited — before the edit',
+    source: loopingInLittle('for (await using each of (deps.beforeEdit?.(), helds))', ['collect(each);']),
+    reading: { awaited: [{ line: 2, text: 'for (await using each of (deps.beforeEdit?.(), helds)) { collect(each); }' }] },
+  },
+  {
+    name: 'counts nothing of a `for (await using … of …)` around the two, as a loop of attempts would be: in an iteration the edit is called in the step\'s turn, and the disposal is awaited after it',
+    source: inLittle([], STEP, EDIT, '  for (await using attempt of attempts(editor)) {'),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for (await using … of …)` whose iterable calls the step and whose body holds the edit, as a `for await`: the edit of an iteration after the first waits for the first\'s disposal — what may wait is counted',
+    source: loopingInLittle('for (await using each of (deps.beforeEdit?.(), helds))', ['target.edit(builder);'], []),
+    reading: { awaited: [{ line: 2, text: 'for (await using each of (deps.beforeEdit?.(), helds)) { target.edit(builder); }' }] },
+  },
+  {
+    name: 'counts nothing of a `for (await using … of …)` whose iterable calls the edit, the step before the loop: the edit is called as the iterable is made, before any disposal',
+    source: inLittle(['    for (await using held of (target.edit(builder), helds)) {', '      collect(held);', '    }'], STEP, ''),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for await (await using … of …)` around the step, the edit after the loop, once: one statement, read as the `for await` it also is',
+    source: loopingInLittle('for await (await using each of helds)', [STEP]),
+    reading: { awaited: [{ line: 2, text: 'for await (await using each of helds) { deps.beforeEdit?.(); }' }] },
+  },
+  {
+    name: 'counts nothing of a plain `for (using … of …)` around the step, the edit after the loop: a sync `using` gives up its resource and waits for nothing',
+    source: loopingInLittle('for (using held of helds)', [STEP]),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for (await using …;;)` around the step, the edit after the loop: it waits once, where the loop ends, as a block around the loop would',
+    source: loopingInLittle('for (await using attempt = open(); attempts(editor);)', [STEP]),
+    reading: { awaited: [{ line: 2, text: 'for (await using attempt = open(); attempts(editor);) { deps.beforeEdit?.(); }' }] },
+  },
+  {
+    name: 'counts nothing of a `for (await using …;;)` around the two: it waits where the loop ends, after the edit',
+    source: inLittle([], STEP, EDIT, '  for (await using attempt = open(); attempts(editor);) {'),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing of a `for (await using …;;)` before the step',
+    source: inLittle([], 'for (await using held = open(); ;) {\n      break;\n    }\n    deps.beforeEdit?.();'),
     reading: { awaited: [] },
   },
   {
