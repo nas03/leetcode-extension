@@ -1,7 +1,8 @@
 import { listFiles, PackageManager } from '@vscode/vsce';
 import { execFileSync } from 'child_process';
-import { existsSync, readFileSync } from 'fs';
-import { resolve } from 'path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { floorOf } from '../vscodeVersion';
 
@@ -265,6 +266,30 @@ describe('.vscodeignore', () => {
             expect(ignores('.vscodeignore', `${folder}/**`), `what is in it: ${folder}`).toBe(true);
         }
     });
+
+    it('keeps a log file out, as .gitignore does: vsce reads no .gitignore (INFRA-14)', async () => {
+        // vsce walks the folder and filters it with .vscodeignore and its own defaults, which name `npm-debug.log` alone
+        // [read: vsce 4.1.1, out/package.js]; `npm test > test.log` at the root would ship without this line.
+        expect(ignores('.gitignore', '*.log')).toBe(true);
+        expect(ignores('.vscodeignore', '*.log')).toBe(true);
+        // [executed 2026-12-02, vsce 4.1.1] With `*.log` alone vsce listed `media/run.log`: to it the line names the root's
+        // files, where git reads it at any depth.
+        expect(ignores('.vscodeignore', '**/*.log')).toBe(true);
+        // vsce's own listing of a folder of the spec's own, holding this .vscodeignore and a log at the root and below it.
+        const folder = mkdtempSync(join(tmpdir(), 'vscodeignore-'));
+        try {
+            writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'x', publisher: 'x', version: '0.0.0', engines: { vscode: '^1.74.0' } }));
+            writeFileSync(join(folder, '.vscodeignore'), read('.vscodeignore'));
+            writeFileSync(join(folder, 'README.md'), 'x');
+            writeFileSync(join(folder, 'test.log'), 'x');
+            mkdirSync(join(folder, 'media'));
+            writeFileSync(join(folder, 'media', 'run.log'), 'x');
+            const files = await listFiles({ cwd: folder, packageManager: PackageManager.None });
+            expect([...files].sort()).toEqual(['README.md', 'package.json']);
+        } finally {
+            rmSync(folder, { recursive: true, force: true });
+        }
+    }, 30_000);
 });
 
 describe('ignore files', () => {

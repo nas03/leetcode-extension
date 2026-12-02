@@ -8496,7 +8496,7 @@ So two real findings (minimatch in vsce's tree, serialize-javascript in mocha's)
 **Attempts:** 0 — nothing was built; the loop cannot run the command that names them.
 **Needs human (guardrail):** this item is not in the infra line of `scripts/lanes.conf`, so lane mode never selects it.
 
-### [ ] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
+### [x] INFRA-14 · `.vscodeignore` does not name `*.log`, and vsce reads no `.gitignore` `S`
 **Why:** Review of P2-40. `.gitignore` ignores `*.log`; `.vscodeignore` does not, and vsce — which walks the folder without
 asking git or `.gitignore` [read, its `out/package.js`] — keeps out only `npm-debug.log`, from its own defaults. A log file
 at the root (`npm test > test.log`) would ship. None is there today: `npx vsce ls --no-dependencies` lists the project's own
@@ -8507,6 +8507,19 @@ files as before.
 was not read; with 4.1.1 the gap is there. The warning `npm run package` prints — 366 files, 198 of them JavaScript, with
 2.32.0 and with 4.1.1 — is the same and goes away with a bundle (P2-1).
 **Needs human (guardrail):** not in the infra line of `scripts/lanes.conf` (filed after the lanes were assigned).
+**Done:** this commit — `.vscodeignore` names `*.log` and `**/*.log`: [executed 2026-12-02, vsce 4.1.1] with `*.log` alone vsce's
+`listFiles` listed `media/run.log` (a line without a slash is the root's files alone to vsce, where git reads it at any depth), and
+`**/*.log` alone keeps the root's out too. `manifest.test.ts` pins both lines and lists, with vsce, a folder of its own holding this
+`.vscodeignore`, `test.log` and `media/run.log` — mutant: both lines out of its copy lists both logs. `npx vsce ls` and
+`npx vsce ls --no-dependencies` list the six files as before (2026-12-02). Review: approved; the comment says why `*.log` stays;
+follow-up INFRA-145.
+
+### [ ] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
+**Why:** Review of INFRA-14. To vsce a line without a slash names the root's files alone [executed 2026-12-02, vsce 4.1.1: `*.log`
+did not keep out `media/run.log`]. `*.vsix`, `bun.lock` and `package-lock.json` are such lines: a `.vsix` written below the root
+(`npm run package -- --out sub/x.vsix`) would ship, as would a lockfile in a subfolder.
+**Done when:** each such line of `.vscodeignore` is checked against vsce's `listFiles` on a folder of the spec's own, as the INFRA-14
+spec does, and gets its `**/` twin where a nested file would ship; `npx vsce ls` lists the six files.
 
 ### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it

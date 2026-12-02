@@ -49,6 +49,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
   test holds its two lists of chords to what the probe presses to the end and to what it does not. No change to the extension's
   behaviour.
+### Development
+
+- `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
+  root's files alone, so `**/*.log` is there too; `manifest.test.ts` pins both lines and lists a folder of its own with vsce (INFRA-14).
 
 ## 1.0.5
 

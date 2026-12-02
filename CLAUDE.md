@@ -366,7 +366,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - `tsconfig.json` needs `"include": ["src"]`, otherwise root `*.mts` configs break `compile` (TS6059).
 - Install order: `@types/node@^22` before vitest (vite 8 peer range), else npm ERESOLVE.
 - `.vscodeignore` (P2-1): `out/**` then `!out/extension.js` — the bundle is the one script that ships, and `node_modules/**`
-  is ignored (axios is inside the bundle). Root files ship by default — loop/dev files must be listed.
+  is ignored (axios is inside the bundle). Root files ship by default — loop/dev files must be listed. A line without a slash names
+  the root's files alone to vsce, unlike git [executed 2026-12-02, vsce 4.1.1: with `*.log` alone it listed `media/run.log`], so
+  `.vscodeignore` has `**/*.log` beside it (INFRA-14).
 - The bundle holds its own copy of every module [executed 2026-11-30, P2-1]: state that `activate()` keeps in a module other
   than `src/extension.ts` is not seen through that module's `out/*.js` — the suite's `favouritesStore()` from
   `out/pickProblem.js` answered `undefined`. The suite reads such state through an export of `src/extension.ts` (it re-exports
