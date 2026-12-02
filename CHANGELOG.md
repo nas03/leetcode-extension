@@ -40,6 +40,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list says which problems are Premium-only**: the row of a problem whose description LeetCode gives to subscribers only reads
   `Difficulty: Medium (Premium)`, in the rows of a search and among the favourites the kept problem list holds. It read like a free
   problem's, and the message came only after the pick (BACKLOG P2-55).
+- **Inline tags in uppercase are taken as their lowercase forms, and a self-closing block tag after a list item no longer ends its line**:
+  `<CODE>`, `<SUP>`, `<SUB>`, `<STRONG>`, `<B>`, `<EM>` and `<I>` in a description were removed like any other tag, so `<CODE>x</CODE>` lost the
+  single quotes that mark code and `<SUP>2</SUP>` its `^`, and a `<` that opened no tag inside the bold or the italic passage went with the closing
+  tag. `<li><div/>one</li>` left the marker alone on its line, where `<li><p>one</p></li>` did not. LeetCode has not been seen to send any of these
+  (BACKLOG P2-254).
 
 ### Changed
 

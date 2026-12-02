@@ -7349,13 +7349,54 @@ reference without its semicolon …" in `src/test/unit/text/html.test.ts`, a row
 reference without digits stays as written without its semicolon too. 11 rows red on the old code; 5 mutants red. Review: APPROVE,
 no must-fix; its should-fix (the no-digit row) taken (2026-12-01).
 
-### [ ] P2-254 · The inline tag steps of `htmlToText` know the lowercase tags alone, and a self-closing block tag after `<li>` `S`
+### [x] P2-254 · The inline tag steps of `htmlToText` know the lowercase tags alone, and a self-closing block tag after `<li>` `S`
 **Why:** The review of P2-251 [read]. (1) The steps for `<code>`, `<sup>`, `<sub>`, `<strong>`, `<b>`, `<em>` and `<i>` in
 `src/text/html.ts` have no `i` flag: `<CODE>x</CODE>` loses its quotes and `<SUP>2</SUP>` its `^`, while the paragraph, line-break,
 list, table, image and block-level steps take any case (`<PRE>` is P2-250). (2) `BLOCK_TAG` takes `<div/>`, the list-item step of
 P2-251 does not, so `<li><div/>one</li>` keeps its marker on a line of its own. No captured answer has either.
 **Done when:** the inline steps take any case and the list-item step a self-closing tag, and a row in
 `src/test/unit/text/html.test.ts` states each.
+**Done:** this commit — the seven inline steps of `htmlToText` (`src/text/html.ts`) take their tags in any case: `<CODE>x</CODE>`
+gives `'x'`, `<SUP>2</SUP>` `^2` and `<SUB>i</SUB>` `_i`, and the bold and italic steps keep the text between the tags as the lowercase
+ones do. The list-item step of P2-251 takes a self-closing tag written tight — `<li><div/>one</li>` gives `• one` —; written with a
+space or with attributes before its slash it was taken already, by the attributes. 21 rows in `src/test/unit/text/html.test.ts`: in the
+describe "inline tags in any case" 12 and a control row, and after P2-251's table in "block-level tags" seven, with the `<hr/>` row the
+KNOWN QUIRK of a rule after a list item takes as a second. 13 red on the old code, on the final spec. 8 mutants red: each alone on the
+spec before the review's control row — the flag off each of the seven steps, and the step without its slash: 2, 1, 1, 1, 1, 1, 1 and 5
+—, and on the final spec in three runs of disjoint red sets, 4, 4 and 5. A ninth, the attributes stopped at the slash, is the same
+pattern on every row: green. Beyond the Why's letter: the flags of the bold and italic steps are seen in one input alone — [executed]
+`<B>a < b</B>` gave `a`, the step that removes the tags left taking `< b</B>` for a tag, and gives `a < b` now, as `<b>a < b</b>`
+always did —; four rows hold it. Eight rows state the outcome alone, green on the old code and under the mutants beside them: the
+plain rows of those four steps, two of a self-closing tag with a space or with attributes before its slash, the `<hr/>` row, and the
+control row, which holds that a tag inside the passage is removed after the step as before (`<B>a <span>b</B>` gives `a b`; the
+review's). [executed] `<ul><li><p/>one</li></ul>` gives `• one` before and after: the tag was removed at the end. A CHANGELOG entry;
+README and CLAUDE.md name none of it.
+**Notes:** Seen, not touched: the comment of the image step gives as its reason an italic pattern that takes `<img …>`, which P2-20
+ended (P2-412's Notes). A tag written self-closing and tight elsewhere — the list tags, a paragraph — is P2-412. 153 raw lines over
+four files, 61 of them the spec's, for an `S`.
+**Review:** loop-reviewer, foreground (6.6 min / 99.0k tokens / 19 tool uses): APPROVE, no must-fix; six should-fix, all taken: two
+comments that said more than the rows show, the comment on the rows that state the outcome alone moved above its table, a CHANGELOG
+word ("block tag" for "division"), the `<hr/>` row named among those that state the outcome alone, and P2-412's second pattern, the
+review's prediction run. Its follow-ups: `<p/>` written tight folded into P2-412, the image step's comment into P2-412's Notes. No
+second pass.
+
+### [ ] P2-412 · A tag written self-closing and tight is taken by none of the steps that take it spaced: `<li/>`, `<p/>` `S`
+**Why:** Found while doing P2-254, which made the list-item step take a self-closing tag after `<li>`. Three patterns in
+`src/text/html.ts` take no slash: the list step's, `<(\/)?(ul|ol|li)((?:\s[^>]*)?)>`, the `<li…>` the list-item step opens with,
+`(<li(?:\s[^>]*)?>)`, and the paragraph step's `<p(?:\s[^>]*)?>`. [executed 2026-12-03] `<ul><li/>one<li/>two</ul>` gives
+`onetwo`; `<ol/><li>a</li><li>b</li></ol>` gives `• a` and `• b`, bullets for an ordered list;
+`<ul><li>one<ul/><li>two</li></li></ul>` gives both items at one level; `<ul><li/><p>one</p></li></ul>` gives `one`, no marker.
+[executed, the review's prediction] with the list step's pattern alone taking a slash, that last one gives `• ` and `one` on two
+lines, and `• one` with the list-item step's too: an item needs both. Written with a space or with attributes before its slash a
+tag is taken, as the attributes': `<ul><li />one</li></ul>` gives `• one`, `<ol start="3"/><li>a</li></ol>` `3. a`, and
+`<p />a<p />b` gives `a` and `b` on two lines; `<p/>a<p/>b` gives `ab`, as P2-20's record says. A browser opens an element at
+such a start tag [read, the HTML standard's rules as remembered; not run here]. No captured answer under
+`src/test/unit/responses/` has one.
+**Done when:** `<li/>`, `<ul/>` and `<ol/>` are the tags their forms without the slash are — `<ul><li/>one<li/>two</ul>` gives two
+items, `<ul><li/><p>one</p></li></ul>` `• one` —, and a row in `src/test/unit/text/html.test.ts` states each; whether `<p/>` is a
+paragraph again is a human's to decide, P2-20's record having left it out, and a row says so either way.
+**Notes:** Also from P2-254's session, older than it: the comment of the image step in `src/text/html.ts` gives as its reason an
+italic pattern that takes `<img …>`, which P2-20 ended.
 
 ### [x] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** close it. No captured answer and no file of `handoff/` uses a name `htmlToText` does not decode (the scan of 168 files in the Attempts line), and WHATWG's whole table is a data file of about 2,230 names for no case seen. Should an HTML5 name turn up in a capture, it is a new item for that name.
