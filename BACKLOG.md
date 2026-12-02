@@ -7960,6 +7960,7 @@ Linux jobs (xvfb) and the `windows` job will press it; if Quick Open, the notebo
 **Done when:** the first CI runs on Linux and Windows are read for the notebook lines — Quick Open's row, `notebook.cell.joinBelow, when:
 notebookEditorFocused`, and the chords' first key bound to nothing there — and the probe or this record is corrected to what they show. Needs
 a human to push and read CI.
+**CI, read 2026-12-02 (run 46778249713, `autonomy` @ 712a901, the human's push):** Windows measured. The job "Keybinding probe on Windows" (VS Code 1.148.0 on win32) passed: 104 PASS, "all checks passed; 2 chord(s) not pressed to the end". Of them, `ctrl+alt+j` is bound to nothing with a notebook open and its list of cells focused, for each of the nine chords, and with the extension it starts a chord there; the controls `ctrl+d`, `ctrl+k` and `alt+y` read as INFRA-61 expected. Linux is still unmeasured: the matrix jobs failed `npm run check` before their probe step, on the Python 3.12 hint fixed in `5bc1c11`. The next push reads it.
 
 ### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
 **Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next
