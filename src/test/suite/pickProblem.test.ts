@@ -17,6 +17,7 @@ import { FakeList } from './fakeList';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
+import { openUntitled } from './untitled';
 
 // BACKLOG P1-1d. The first suite gives no reader of `leetcode.language` in its specs, so the command's own reads VS Code, where the
 // setting is at `auto` unless a test wrote it. The last suite writes one and puts it back in its teardown: a run stopped in between
@@ -210,7 +211,7 @@ suite('LeetCode: Fetch Problem', () => {
     // specs of the list run as they do for a user with a file open, one is shown before each. Untitled: needs no
     // workspace and writes nothing to disk. A spec of the command without an editor closes them first.
     setup(async () => {
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+        await vscode.window.showTextDocument(await openUntitled('python', 'x = 1\n'));
     });
 
     // No dirty untitled editor is left open for later tests.
@@ -624,7 +625,7 @@ suite('LeetCode: Fetch Problem', () => {
 
     test("picking a row fetches that problem by number, title and LeetCode's slug, and inserts it", async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const document = await openUntitled('python', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const fetched: Fetched[] = [];
         const list = new FakeList();
@@ -651,7 +652,7 @@ suite('LeetCode: Fetch Problem', () => {
     // its other deps. The rule is the seam's suite's (src/test/suite/fetchAndInsert.test.ts), which also reads the setting from VS Code.
     test('set to cursor, the picked problem goes where the cursor is, not above the first line', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads and inserts into.
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'first\nsecond\n' });
+        const document = await openUntitled('python', 'first\nsecond\n');
         const editor = await vscode.window.showTextDocument(document);
         // Further in the first line: the problem starts below it
         editor.selection = new vscode.Selection(0, 3, 0, 3);
@@ -672,7 +673,7 @@ suite('LeetCode: Fetch Problem', () => {
     // twice. The command hands the seam nothing new for it. What is replaced and where is the seam's suite's (src/test/suite/fetchAndInsert.test.ts)
     test('picked again into the file that holds it, the problem replaces its description: the starter is not written in twice', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const document = await openUntitled('python', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const shown: string[] = [];
 
@@ -704,7 +705,7 @@ suite('LeetCode: Fetch Problem', () => {
     ] as const) {
         test(`fetches the problem in ${caseName}`, async () => {
             // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads
-            const document = await vscode.workspace.openTextDocument({ language: languageId, content: 'x = 1\n' });
+            const document = await openUntitled(languageId, 'x = 1\n');
             await vscode.window.showTextDocument(document);
             assert.strictEqual(document.languageId, languageId, 'VS Code gives the document the language it was opened with');
             const fetched: Fetched[] = [];
@@ -725,7 +726,7 @@ suite('LeetCode: Fetch Problem', () => {
     // The file is in a language the extension writes in: the setting decides alone, and is reported alone
     test('a setting that names no language the extension supports is reported before the list opens: nothing is searched, fetched or inserted', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads
-        const document = await vscode.workspace.openTextDocument({ language: 'java', content: 'x = 1\n' });
+        const document = await openUntitled('java', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const fetched: Fetched[] = [];
         const list = new FakeList();
@@ -770,7 +771,7 @@ suite('LeetCode: Fetch Problem', () => {
 
     test('closing the list without a pick fetches nothing and inserts nothing', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into.
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const document = await openUntitled('python', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const fetched: Fetched[] = [];
         const list = new FakeList();
@@ -830,7 +831,7 @@ suite('LeetCode: Fetch Problem', () => {
      */
     async function pickedAndFetching(): Promise<{ first: vscode.TextDocument; shown: string[]; answer(problem: LeetCodeProblem): void; run: Promise<void> }> {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor when the command runs
-        const first = await vscode.workspace.openTextDocument({ language: 'python', content: 'first\n' });
+        const first = await openUntitled('python', 'first\n');
         await vscode.window.showTextDocument(first);
         const asked: Asked[] = [];
         const shown: string[] = [];
@@ -856,7 +857,7 @@ suite('LeetCode: Fetch Problem', () => {
 
     // Untitled: needs no workspace and writes nothing to disk
     async function openSecond(options?: vscode.TextDocumentShowOptions) {
-        const second = await vscode.workspace.openTextDocument({ language: 'python', content: 'second\n' });
+        const second = await openUntitled('python', 'second\n');
         await vscode.window.showTextDocument(second, options);
         return second;
     }
@@ -947,7 +948,7 @@ suite('LeetCode: Fetch Problem', () => {
 suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
     // A file is open, as there must be one for the command to open its list (see the suite above)
     setup(async () => {
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+        await vscode.window.showTextDocument(await openUntitled('python', 'x = 1\n'));
     });
 
     // A failed test can leave the QuickPick open: the workbench's own close ends the command then. No untitled
@@ -1036,7 +1037,7 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
 
     test('Enter on a row of such a search fetches that problem', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' });
+        const document = await openUntitled('python', 'x = 1\n');
         await vscode.window.showTextDocument(document);
         const fetched: Fetched[] = [];
         const { pick, run } = await typedOnQuickPick([twoSum, threeSum, twoSumIII, twoSumII, keysAndRooms], 'm:', fetched);
@@ -1175,7 +1176,7 @@ suite('the setting leetcode.language, as LeetCode: Fetch Problem reads it', () =
     // no reader and opens a Python file
     test('read from VS Code: set to a language, the command fetches in it', async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'java', content: 'x = 1\n' }));
+        await vscode.window.showTextDocument(await openUntitled('java', 'x = 1\n'));
         await vscode.workspace.getConfiguration('leetcode').update('language', 'golang', vscode.ConfigurationTarget.Global);
         // That VS Code stored the value is the premise of what follows, so it is read back, from an object obtained now (CLAUDE.md, Gotchas)
         assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'golang');
@@ -1254,7 +1255,7 @@ function kept(problem: ListedProblem): { questionId: string; title: string; titl
 
 suite('LeetCode: Fetch Problem, its favourites', () => {
     setup(async () => {
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1\n' }));
+        await vscode.window.showTextDocument(await openUntitled('python', 'x = 1\n'));
     });
 
     teardown(async () => {

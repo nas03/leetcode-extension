@@ -4130,7 +4130,7 @@ min / 97k tokens / 26 tool uses, foreground; `npm run check` and the unit spec b
 **To ratify:** the Done when as **Rewritten** has it, and the split in three; a document given up is left open; 2 ms and twice, read from the
 timelines of the cut-off iteration's probes.
 
-### [ ] P2-201b · Where a spec opens an untitled document with no helper — the seam's file, the list's, the links' and the hints' — nothing reads it back: through the helper of P2-201a `M`
+### [x] P2-201b · Where a spec opens an untitled document with no helper — the seam's file, the list's, the links' and the hints' — nothing reads it back: through the helper of P2-201a `M`
 **Why:** The hazard of P2-201a where no helper stands: `vscode.workspace.openTextDocument({ language, content })` inline, each opening under the
 first name VS Code finds free — on 1.74.0 the name of a document the spec before closed, whose closing may take the new one. Thirteen in
 `fetchAndInsert.test.ts`, thirteen in `pickProblem.test.ts`, two in `problemLink.test.ts`, one each in `showHints.test.ts`,
@@ -4140,13 +4140,64 @@ first name VS Code finds free — on 1.74.0 the name of a document the spec befo
 **Notes:** free once P2-201a is done. A document a spec opens and never shows — a diff's original side — is opened and not shown. The reading of
 P2-201a's unit spec (`src/test/unit/untitled.test.ts`) matches the two helpers' call and not its arguments — `openUntitled(content, language)`
 passes it (the review of P2-201a): the TypeScript reading this item asks for holds `openUntitled(language, content)`'s order.
+**Done:** this commit — the 34 openings inline of the six files go through `openUntitled(language, content)`, each on the line it replaced, and
+nothing else in those specs changed: 16 in `fetchAndInsert.test.ts` (the Why counted 13 at `b6c1b3f`; P2-198's diff spec brought the other three,
+`9a760ee`), 13 in `pickProblem.test.ts`, two in `problemLink.test.ts`, one each in `showHints.test.ts`, `defaultMessages.test.ts` and
+`daily.test.ts`. The one opening of a file on disk among them, `openTextDocument(vscode.Uri.file(file))` (`fetchAndInsert.test.ts`), is left as
+it is. `src/test/unit/suiteUntitled.test.ts` (new, 37 specs) reads every TypeScript file of `src/test/suite` as TypeScript: a spec of each of the
+six files is red on a call of `openTextDocument` handed an object literal — or nothing, which opens an empty one —, naming its line, and asks
+that the file still calls the helper, so that a file changed to files on disk is not "nothing found". A call is seen as
+`vscode.workspace.openTextDocument(…)`, as a bare name and as `name?.(…)`, and an object literal is one through parentheses, `as`, a type
+assertion, `!` and `satisfies`, a spread included. Not seen, as the spec's head says: an object built elsewhere and handed over by
+name; a first argument that is no object literal on its face — an `await`, a conditional —, which reads as a file on disk; the function
+under another name, renamed or reached as `workspace['openTextDocument']`. Nothing in the suite does any of these. The order of the arguments,
+which the review of P2-201a found unread: the same
+spec holds every call of `openUntitled` in the suite — 36 at the commit — to a first argument naming a language, a string literal `LANGUAGES`
+holds (LeetCode's slug or one VS Code gives a file) or a name starting with `language`, and a second that names none; a call with one or three
+arguments is refused too. So no call the reading accepts is accepted with its two swapped, and a spec swaps every call and asks that each
+be refused. The loop's decision, to ratify: a language `LANGUAGES` does not hold is named by a variable (`plaintext`, as `pickProblem.test.ts`
+already does by `languageId`) or the reading grows; and the second argument is refused when it names a language — a literal `LANGUAGES` holds
+(`'c'`), or a name starting with `language` —, which no content in the suite does. The reading of P2-201a (`src/test/unit/untitled.test.ts`, as
+text) stays, its comment saying which spec holds the arguments. CLAUDE.md's Gotcha; a note under P2-201c. No source, no CHANGELOG entry: nothing
+a user sees changed.
+**Mutants** [executed 2026-12-02, each undone to an empty unstaged diff, the work staged first] on the suite's sources, through
+`suiteUntitled.test.ts` with `untitled.test.ts`: one opening given back inline in `daily.test.ts` (1 red, naming line 347) and in
+`fetchAndInsert.test.ts` (1, line 360); two literals swapped in `problemLink.test.ts` (2, line 118: the order and the swapped); a literal and a
+name swapped in `pickProblem.test.ts` (2, line 708); the helper's own `openUntitled(content, language)` in `fetchAndInsert.test.ts` (2, line 83)
+— under it the 16 of `untitled.test.ts` stayed green, the gap of P2-201a. On the reading: `opensUntitled` never true (8 red: the control on the
+real sources — the helper's own opening and each of the three files left — and seven rows; the six per-file specs green, blind); a name
+not read as a language (3: the order naming `daily.test.ts:141`, `fetchAndInsert.test.ts:83` and `pickProblem.test.ts:708`, and two rows); the
+order not judged (7: the swapped, listing every call, and six rows); a bare call not seen (23: every call of `openUntitled` is one); a wrapped
+argument not unwrapped (1, the row with `(… as …)`). Before the change the spec was red by its six files — naming the 34 lines, or that
+the helper was not asked — and by the swapped spec's premise (2 calls in the suite, 6 asked): 7 failed, 30 passed. After the review's fixes:
+a call of one argument put in `daily.test.ts` (1 red: the order naming line 347, "asked for 1 argument"; the swapped spec green — it asks two
+of a call before it swaps).
+**Not measured:** how many of the 34 openings the helper opened again for in these runs — it keeps no count; no loop was run over these places,
+as P2-201a's was over its two helpers'. The pending of the last runs — 3 on 1.148.0 and 2 on 1.74.0; none and 3 in the runs before, on the
+same tree — are the specs that skip themselves where keys do not reach the window (CLAUDE.md, Gotchas); their titles were not read.
+**Gate** on the tree as committed, every leg again after the review's fixes: `npm run check` 2293 unit tests in 45 files, exit 0; `npm run
+test:ext` on 1.148.0 `287 passing, 3 pending`, exit 0 (the folder run 1 passing); `npm run test:ext:floor` on 1.74.0 `288 passing, 2 pending`,
+exit 0 (the folder run 1 passing). The clean tree's, before the change: 2256 unit tests in 44 files; `290 passing` on 1.148.0; the floor was
+not run on it today.
+**Review:** APPROVE, no must-fix, three should-fix (all taken: the swapped spec asks two arguments of a call before it swaps — under a call of
+one it threw, red by a `TypeError` in place of its message —; the spec's head and this record name what is not seen, an awaited or
+conditional argument among them; a content that names a language is refused too, said here), no follow-up filed (P2-201c's note and P2-304
+say them). 1.5 min / 68k tokens / 34 tool uses, foreground (its own count: about 6 min, 21 calls); `npm run check` and the two specs by
+running, the rest by reading.
+359 raw lines over 10 files by `git diff --numstat HEAD` — the new spec 216, BACKLOG.md 53 and 2, CLAUDE.md 8 and 3, the six spec files 38
+and 34, `src/test/unit/untitled.test.ts` 3 and 2 —: over the ~300 of an `M`, the new spec and this record most of it.
+**To ratify:** the language rule — a string literal `LANGUAGES` holds or a name starting with `language`, on the first argument, and neither
+on the second; that each covered file asks the helper at least once; what is not seen; no CHANGELOG entry.
 
 ### [ ] P2-201c · Where a spec opens an untitled document with no helper — `extension.test.ts`, `newFile.test.ts`, `acceptance.test.ts` — nothing reads it back: through the helper of P2-201a `S`
 **Why:** The hazard of P2-201a in the last three files: six such opens in `extension.test.ts`, one in `newFile.test.ts` and one in
 `acceptance.test.ts`, whose other `openTextDocument` opens a file on disk [counted 2026-12-02].
 **Done when:** each opens through the helper of P2-201a, and the unit spec of P2-201b is red on an `openTextDocument({` in those files outside
 the helper; the suite is green on both versions.
-**Notes:** free once P2-201b is done.
+**Notes:** free once P2-201b is done. From P2-201b: `newFile.test.ts:297` asks for no language (`{ content: 'other' }`) and the helper takes one
+— which to ask for there is this item's to find out —; the reading of `src/test/unit/suiteUntitled.test.ts` takes a literal language from
+`LANGUAGES` alone or a name starting with `language`, and `plaintext` is in neither: by such a name, or the reading grows. The three files join
+`THROUGH_THE_HELPER` and leave `NOT_YET` in that spec, and its control on the three — that each still opens inline — goes with them.
 
 ### [x] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the sentence is added to the skill's step 5 as proposed (`.claude/skills/iterate/SKILL.md`, by the integrator in an interactive session); this item is closed.

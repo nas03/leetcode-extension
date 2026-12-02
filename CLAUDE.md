@@ -409,9 +409,14 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   untitled document through `openUntitled(language, content)` (`src/test/suite/untitled.ts`, a module and no spec file): 2 ms after
   `openTextDocument` answered it reads the document back, and while that is not as asked — empty, closed, gone —, it opens again, twice at
   most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); a document it gave up stays
-  open (BACKLOG P2-304). The opens inline — `openTextDocument({` in the other spec files and in those two — have no such reading yet
-  (BACKLOG P2-201b, P2-201c): a spec that fails on a document that is empty or as it was, right after editors were closed, may have met
-  this and not a cursor.
+  open (BACKLOG P2-304). Since P2-201b six more spec files open their untitled documents through the helper as well —
+  `fetchAndInsert.test.ts`, `pickProblem.test.ts`, `problemLink.test.ts`, `showHints.test.ts`, `defaultMessages.test.ts` and
+  `daily.test.ts` —; a file on disk is still opened by `openTextDocument(vscode.Uri.file(…))`.
+  `src/test/unit/suiteUntitled.test.ts` reads the suite as TypeScript and is red on a call of `openTextDocument` handed an object
+  literal or nothing; and on a call of `openUntitled` whose first argument names no language — a literal of `LANGUAGES`, or
+  a name starting with `language` — or whose second does: so no call passes with its arguments swapped. Three spec files still
+  open inline (BACKLOG P2-201c): `extension.test.ts`, `newFile.test.ts`, `acceptance.test.ts`. A spec that fails on a document
+  that is empty or as it was, right after editors were closed, may have met this and not a cursor.
 - Text inserted through `TextEditor.edit` takes the document's line ending [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]: a document opened
   from content with CRLF (`openTextDocument({ content: 'a\r\nb\r\nc\r\n' })`) has `eol` CRLF and `getText()` gives its text with `\r\n`;
   the seam's text, which ends its lines with `\n`, came back with `\r\n` (`src/test/suite/fetchAndInsert.test.ts`, its CRLF rows). So the

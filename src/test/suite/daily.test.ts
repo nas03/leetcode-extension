@@ -344,7 +344,7 @@ suite("where LeetCode: Fetch Daily Problem puts today's challenge", () => {
 
     test("set to cursor, today's challenge goes where the cursor is, not above the first line", async () => {
         // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads and inserts into
-        const document = await vscode.workspace.openTextDocument({ language: 'python', content: 'x = 1' });
+        const document = await openUntitled('python', 'x = 1');
         const editor = await vscode.window.showTextDocument(document);
         // At the end of the file's only line, which no line break follows: the challenge starts on a new line below it
         editor.selection = new vscode.Selection(0, 5, 0, 5);
