@@ -7390,6 +7390,40 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-173 · The job `ci` may say `continue-on-error` or `if` of its own: its gate, tests and probe go red with the run green `S`
+**Why:** Found while INFRA-129 was built, by reading `src/test/unit/ciWorkflow.test.ts`. The specs of the floor job and of the Windows job refuse
+each one's `needs`, `if` and `continue-on-error`, and the Windows job's spec refuses the `needs` of the matrix job alone; a `continue-on-error` or an
+`if` on the job `ci` is read by no spec. [executed 2026-12-03, macOS] Both put on the job `ci` of `ci.yml` left the file's specs green, 47 then.
+GitHub's documentation describes the two keys [remembered: the loop is offline], a job with `continue-on-error: true` fails without failing the run,
+and one whose `if` is false never runs: the gate, the extension tests and the keybinding probe on both Node versions would be red with the run's
+conclusion green, or would not run at all.
+**Done when:** a spec fails for a `continue-on-error` or an `if` on the job `ci` of `ci.yml`, seen red on each added to the job and green with them
+gone; the steps of the job are left to the specs that read them (INFRA-64's two keys, INFRA-129's shell and folder).
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-174 · INFRA-129 refuses no `env:`: `BASH_ENV`, the file bash runs at its start, was tried on bash 3.2, not on the runners' `S`
+**Why:** The review of INFRA-129. Its decision (3) refuses no `env:` on the ground that none changes how the exit code is read. Bash runs the file the
+variable `BASH_ENV` names when it starts a script [its manual, remembered: the loop is offline], and the runner's `--norc` does not turn that off:
+a step's `env: BASH_ENV: ./x.sh` and a file in the tree holding `set +e` were a way to give up the exit code. [executed 2026-12-03, macOS, GNU bash
+3.2.57] On it the way was not there: started with `-e` — as `-eo pipefail`, as `-e -o pipefail` and as `-e` alone —, with `--noprofile --norc` and
+without, bash ran the file and still ended the script where a command failed. Why it so holds was not read: the manual, as remembered, does not
+say that `-e` holds against a `set +e` in a startup file, so a run on a bash 5 decides and is no formality. No bash 5 is on the machine; the
+runners' was not run. `ENV` is read by `sh` alone and `SHELLOPTS` can only add an option [remembered].
+**Done when:** decided and written: `anotherShellOrFolder` names a step whose `env` holds `BASH_ENV` or `ENV` — a row each, seen red on `ci.yml`
+with one added —, or the record of INFRA-129 says it is not needed, on a run on a bash 5 or on a runner's; a human says which, with the word on (3).
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it. A second file in the tree is needed for the way to work, which no spec reads; a
+`shell:` needs none.
+
+### [ ] INFRA-175 · A composite action of the repository would run commands that no spec reads: `.github/workflows` alone is parsed `S`
+**Why:** The review of INFRA-129. `workflowsIn` parses every file of `.github/workflows` and nothing else under `.github`: an action of the repository
+(`.github/actions/<name>/action.yml`, `runs.steps` in it, called by `uses: ./…`) would run a command by any shell and from any folder with no spec
+red. None is in the tree [read, 2026-12-03: `git ls-files .github` holds `dependabot.yml` and `workflows/ci.yml`], and whether the steps of such an
+action take the `run` defaults of the job that calls it was not read.
+**Done when:** decided and written: a spec fails while a workflow step calls an action of the repository by a path — `uses: ./…` naming no workflow
+of `.github/workflows`, which INFRA-65's rule expects to check out for itself —, or while `.github/actions` holds a folder; seen red on a throwaway;
+or the header of `ci.yml` says none may be added without a spec that reads it.
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-168 · A throw inside the toast step of a list state ends the whole run, where a toast there was one red check and two more attempts `S`
 **Why:** The review of INFRA-127. `reachAndPress` runs "Notifications: Clear All Notifications" through the palette after the reach of each list
 state, and `runFromPalette` throws when the palette lists another row first or does not open: the throw goes through `main`'s `finally` and
@@ -7728,7 +7762,7 @@ the reading says whether those runs listed five jobs. The human sets the item ba
 makes the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
 **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [ ] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
+### [x] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
 **Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
 `continue-on-error` alone. A step that cannot fail the job measures nothing, and the file asks that of the probe's, the floor's and —
 since INFRA-64 — the Windows job's gate and tests, by those two keys. `shell:`, `working-directory:`, `env:` and `timeout-minutes` are
@@ -7736,7 +7770,59 @@ unread: of them, a custom `shell:` that gives up the exit code could let a red g
 one); the others can only fail their step.
 **Done when:** a spec fails for a `shell:` or a `working-directory:` on any `run` step of a job of `ci.yml`, seen red on one added
 to a step and green with it gone; whether `env:` and `timeout-minutes` are refused with them is decided in the item.
-**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+**Notes:** in the infra line of `scripts/lanes.conf`. Three decisions, the loop's, for a human to ratify. (1) Every workflow file's jobs are read, as
+the rule of the checkout is (INFRA-65), where the Done when asks for the jobs of `ci.yml`: a job of a second file measures as little on a step that
+cannot fail. (2) The keyword `bash` is allowed on any step with a command, not on the three checks of the build alone: it is the one shell the file
+names, and it fails the step when the script fails, as the shell the runner takes on Linux does [remembered], so a second step that needs it — on
+Windows, whose runner takes PowerShell — is not red here. (3) `env:` and `timeout-minutes:`, which the Done when leaves to the item, are not refused:
+neither changes how the exit code is read — the first is the environment of the command, as a variable of the runner's is; the second can end a step
+early, which fails the job —, and the three checks read `BUILD` from an `env:` (INFRA-12c). A row holds each as not named (`if` and
+`continue-on-error` in one), so refusing one later is a row flipped on purpose. The review named one way an `env:` could reach the exit code: bash
+runs the file `BASH_ENV` names at its start [its manual, remembered]. [executed 2026-12-03, macOS, GNU bash 3.2.57] It does not give up `-e`
+there — started with `-e`, as `-eo pipefail`, as `-e -o pipefail` and as `-e` alone, with `--noprofile --norc` and without, bash sourced the file
+and still ended the script where a command failed; why, was not read —, and the runners' bash 5 was not run: INFRA-174 holds it, with the word on
+this decision.
+**Done:** this commit — `anotherShellOrFolder` (`src/test/unit/ciWorkflow.test.ts`) names each step with a command that would run by a `shell` other
+than the keyword `bash` or from a `working-directory`, as `ci.yml: ci: step 3: shell "sh"`; a spec of the first describe asks `[]` of every
+workflow file, and the helper has two tables in a describe of its own: thirteen rows of what a step says, and seven of the `run` defaults of a job and
+of a workflow (`defaults.run`) — the item's text names the step alone, and a default puts a shell or a folder on every step under it: what the step
+says counts first, then the job's defaults, then the workflow's, each key asked for its own nearest. A second reading, a follow-up of the review
+taken here: `mergeKeysIn` names each YAML merge key (`<<: *anchor`) of a workflow file by the path of the mapping that holds it — the parser here
+leaves it a key named `<<`, where an alias alone is resolved, so a shell brought in by one was seen by nothing —, with two rows and a spec of its own
+that parses text and holds the parser to that. [executed 2026-12-03, macOS arm64] Mutants of `ci.yml`, each restored — its diff against the index
+empty after —, each red on one new spec alone: `shell: sh` on the matrix job's gate, `ci.yml: ci: step 3: shell "sh"`;
+`shell: 'bash {0}'` on the Windows job's tests; `working-directory: .`, the folder of the checkout itself, on the floor job's tests; two at once,
+`shell: Bash` and `working-directory: src` on the matrix job's gate and its step that names the build, both named in one array; `defaults.run.shell:
+'bash {0}'` on the floor job, its five steps with a command named with `, from the job's defaults` and its check of the build not, which says `bash`
+itself; `defaults.run.working-directory: .` on the workflow, nineteen names, every step with a command of the three jobs; `<<: *shared`, bringing
+`shell: bash {0}`, on the Windows job's tests, red on the merge key's spec alone, `ci.yml: jobs.windows.steps.6`, the first reading green — the
+hole it closes. The control, `shell: bash` on the Windows job's gate: green. Twenty-three mutants of the helpers, each restored — the spec's diff
+against its staged self empty after —; sixteen were run again on the final tree, with the review's rows, and the other seven before them: the
+keyword `bash` named, 4 red, the file's spec and three rows; a shell that starts with `bash` taken for it, 2; the keyword read in any case, 1; a
+step with no command read, 4; no folder named, 5; an `env` named, 3; a `timeout-minutes` named, 1; an `if` named, 2; a `continue-on-error` named, 1;
+a step named by its name alone, 1; its place counted from one, 12; the file and the job fixed, 2; the first of two things named alone, 2; the
+farthest that says something taken, 3; the defaults of a job not read, 3; those of a workflow not read, 2; those of a workflow taken as the nearer,
+1; what the step itself says not read, 9; where it is said not named, 4; a merge key not known, 2; its place not named, 2; the top level alone
+read, 2; one nearest for both keys, asked of whatever a place says — the review's row —, 1. The seven run before the review's rows — a step with no
+command read, an `env`, a `timeout-minutes`, an `if` and a `continue-on-error` named, the label by its name alone, the file and the job fixed —
+were not run again: their red sets did not change, by reading. Measured in a throwaway, removed [executed 2026-12-03, macOS, GNU bash 3.2.57]: a
+script of `false` and `echo done` ends 0 under `bash <script>`, and 1 under `-e` and under `-eo pipefail`; one of `false | cat` and `echo done`
+ends 0 without `pipefail`, under `-e` too, and 1 under `-eo pipefail`; `false` alone ends 1 under the three. Not run: the runner. What it makes of
+a `shell` — the keyword `bash` run with `-e` and `-o pipefail`, a step's own over the defaults of its job over those of its workflow, a command of a
+step's own ending the step as it ends — is GitHub's documentation as remembered, what it makes of a merge key was not read, and whether the runner
+accepts a shell that gives up the exit code (the Why) is not verified here either. What the tree reads of the environment by name [executed: `git
+grep process.env -- src scripts`; its other hits hand the environment on to a child, `{ ...process.env }`, or are a spec's stand-ins]:
+`GITHUB_OUTPUT`, the two names the launcher hands the suite (`src/test/suite/index.ts`), `CI` in one assertion, and the two of Python's bytecode
+that two specs strip (INFRA-72); what Node, npm, vitest, TypeScript, ESLint, mocha and the test library read of it was not read. Found on the way:
+`continue-on-error` and `if` on the job `ci` are read by no spec, filed as INFRA-173; INFRA-174 and INFRA-175 are the review's follow-ups. 233
+lines in the spec, 342 raw lines in all, for an `S` — `M` by its lines: the defaults and the merge key were not in the item's text. Gate on the
+committed tree: `npm run check` 3302 tests in 53 files, exit 0, twice; `npm run test:ext` on VS Code 1.149.0 336 passing, 4 pending, then 1
+passing, exit 0; `npm run test:ext:floor` on 1.74.0 337 passing, 3 pending, then 1 passing, exit 0; `npx vsce ls` the six. Review (loop-reviewer,
+foreground, two passes: 5.6 min / 107.5k tokens / 33 tool uses, then 4.2 min / 136.0k tokens / 16 tool uses): APPROVE WITH FIXES each, no
+must-fix; the first pass's four should-fix, all taken — the workflow's header hedged, the CHANGELOG's "would measure nothing" made "could pass",
+the `BASH_ENV` caveat in the Notes with a run, two rows of the defaults —, and its merge-key follow-up built here; the second pass's three, all
+in words — INFRA-174's scope and the result not understood, INFRA-175's reusable workflow, two labels of this record. Its one reading not
+taken: `job?.steps` for a job that is `null`, which throws here as the two older readings do (2026-12-03)
 
 ### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
