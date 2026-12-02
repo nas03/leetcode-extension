@@ -4306,7 +4306,7 @@ re-run against the committed spec), two should-fix taken (the report's language 
 in another language), one filed (P2-407); APPROVE at the second — one should-fix taken (gone, held by its row). A third pass was asked
 on the Measured paragraph and the comments; it had not answered at the commit.
 
-### [ ] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
+### [x] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
 **Why:** The review of P2-201c, by reading; not run. `callsOf` (`src/test/unit/suiteUntitled.test.ts`) knows a callee that is a property access
 or an identifier. `(vscode.workspace.openTextDocument)({ … })`, `vscode.workspace.openTextDocument!({ … })` and
 `(vscode.workspace.openTextDocument as …)({ … })` are neither, so such an opening is seen by nothing — the spec's head names the shapes
@@ -4314,6 +4314,30 @@ since P2-201c. `unwrapped` takes such wrappers off an argument, and is not asked
 **Done when:** `callsOf` unwraps the callee with `unwrapped`; the reading's table has a row for each of the three shapes; an opening so written
 in a spec file is red (a mutant, undone); `npm run check` is green.
 **Notes:** free to take. One token: `const callee = unwrapped(node.expression);`.
+**Done:** this commit — `callsOf` (`src/test/unit/suiteUntitled.test.ts`) reads the callee through `unwrapped`, as it read an argument
+before: the Notes' one token, `const callee = unwrapped(node.expression);`. A call behind parentheses, `!` or `as` on its callee is a
+call of the function still. The reading's table has a row for each of the three shapes — each opens an untitled document —, and a
+control: such a callee handed `vscode.Uri.file(file)` opens none, `[false]` and not `[]`. `callsOf` reads `openUntitled` too, so the
+table of its order has two rows: the helper behind `as`, asked (language, content), and asked the other way round. The module's comment
+counts the three shapes as seen; its "not seen" list keeps an object built elsewhere, an argument that is no object literal on its
+face, a function renamed and `workspace['openTextDocument']`. No source of the suite changed.
+**Executed** [2026-12-03, the unit spec alone after each step; each mutant undone, to an empty diff for its file]: the Why was by
+reading and is by a run now. The four rows of `openTextDocument` red on the reading as it stood, `[]` for each; with a mutant in
+`openDocument` (`src/test/suite/daily.test.ts`: an opening in each of the three shapes) the two specs that read the suite green, 41
+passed — the reading was blind to its three lines. The token in, the mutant still there: the four rows green, the two specs red and
+naming them — `src/test/suite/daily.test.ts:142`, `:143`, `:144` by the file's row, the file three times by the folder's. The helper's
+mutant, `(openUntitled as typeof openUntitled)('x = 1\n', 'python')` in the same function: two red — the order spec's, one fault in its
+array, and the next spec's, `daily.test.ts:142` named as accepted once its arguments are swapped, which a call in the right order
+never is.
+**Gate** on the tree as committed: `npm run check` 3290 unit tests in 53 files, exit 0; `npm run test:ext` on VS Code 1.149.0 336
+passing, 4 pending (the desktop's focus), then 1 passing, exit 0 — that run before the helper's two rows went in, which no source of
+the suite reads. The floor was not run: no source of the suite changed. No CHANGELOG entry: nothing a user sees changed.
+**Review** (loop-reviewer, foreground, 5.5 min / 81.7k tokens / 14 tool uses): APPROVE; no must-fix; three should-fix taken — the
+Gate's clause said of `npm run test:ext` alone, a check without the helper's rows printing 3288; the size, recounted; the comments
+named three of the five wrappers `unwrapped` knows, and point at its list now. Follow-ups: `workspace['openTextDocument']` and the
+other shapes not seen stay so by the review's reading too — an honest limit, one more branch if ever wanted; the helper's two rows
+belong, `callsOf` serving both readings. The reviewer ran `npm run check` (3290 in 53) and the spec (47); the mutants it read.
+About 50 raw lines over two files — BACKLOG.md 26, the unit spec 24 —: an `S` by its lines.
 
 ### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
