@@ -352,6 +352,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - `fetchProblem`, `fetchDailyProblem`, `fetchHints`, `fetchExamples`, `searchProblems`, `fetchProblemList` and `refreshProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2, P0-10f, P1-10e, P1-11b),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
+  A body a transport resolves with is **JSON by contract** (P2-74, decided as P2-9's rejection was): what `JSON.parse` makes of LeetCode's
+  text — no accessor, no hole in a list —, or that text when it is none, which `responseData` refuses as `blocked`; so the reads past
+  `request` are unguarded, and only an injected transport can give a body that makes one throw a plain `Error` or come back with a hole.
+  The default transport keeps to it by the defaults of axios — asked for no `responseType`, it parses a string body and keeps the string when
+  that fails —, which `src/test/unit/transportBody.test.ts` holds it to, with an adapter of its own put in axios's defaults, one that
+  answers in the process and whose single call each spec checks.
 - User-facing **contributions** — command titles, keybindings, settings — go through `package.json` `contributes`; settings
   are documented in README. **Runtime messages** are string literals in the TypeScript module that raises them, not
   localized: `contributes` has no place for them, and the modules that raise LeetCode's errors stay free of `vscode`.

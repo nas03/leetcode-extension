@@ -15,6 +15,12 @@ export interface TransportOptions {
 /**
  * Sends one GraphQL request and resolves with the parsed response body; rejects when the
  * request fails. `transportError` and `responseData` turn both into typed errors.
+ *
+ * The body is JSON by contract (BACKLOG P2-74): what `JSON.parse` makes of LeetCode's text, or that text when it is none. So it has no
+ * accessor and no hole in a list, and the crawler reads its fields past `request` with no guard — a body otherwise is an injected transport's
+ * alone to give, and can make a read reject with a plain `Error`, or a list come back with a hole. `responseData` refuses a body that is no
+ * response with data. The default transport keeps to the contract by the defaults of axios, which `src/test/unit/transportBody.test.ts`
+ * holds it to.
  */
 export type Transport = (query: string, variables: Record<string, unknown>, options?: TransportOptions) => Promise<unknown>;
 

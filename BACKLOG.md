@@ -6468,6 +6468,11 @@ same text went into a toast before P0-9b, which may read it the same way.
 and `$(x` shows; if an icon is read or text is dropped, the row shows the text with `$(` made harmless, and a spec states it
 for the messages that interpolate foreign text.
 **Notes:** From the review of P0-9b. Text without `$(` must come out as it is.
+When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): their messages, the
+title of the list of hints, a hint's row, the message of a problem with no hints and the message that reports a line naming no problem carry
+a `URL:` line's address or slug as it came, and `src/test/suite/problemLink.test.ts` (for each link command) and `showHints.test.ts` pin
+it as KNOWN QUIRK — six places, each by a mutant —, to be flipped (BACKLOG P2-70a). Not pinned: the `Error: …` of a failed request for
+hints, whose messages in `src/leetcodeCrawler.ts` name the slug as it came (the review of P2-70a).
 
 ### [ ] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
@@ -10681,6 +10686,10 @@ the Settings UI open `activeTextEditor` is `undefined`. For lane core: the defec
 **Done when:** the commands that insert into the active editor refuse one whose document is not a file of the user's — `accessible-view:` is the
 one seen — before LeetCode is asked, with a message of its own in README's Troubleshooting; a suite spec shows it on 1.148.0 and says what it finds
 on the floor. Until then a chord without `when` for the daily command (P1-13) asks LeetCode from the terminal's accessible buffer.
+**Notes:** When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): measured
+2026-12-03 on VS Code 1.149.0, with the terminal's accessible buffer holding a problem's file, each acts on the buffer's link and Show
+Hints asks for the buffer's problem. P2-70 as filed had the buffer give no link and the problem remembered be acted on and asked for;
+whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b is to pin what is there.
 
 ---
 
@@ -11527,12 +11536,53 @@ evidence: the suite's "no tag and no entity in a row" was read as catching tags 
 Its follow-ups, in the lane's inbox: P2-393 (the captures of more problems — needs human), P2-394 (Two Sum's texts written out in two
 spec files).
 
-### [ ] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
+### [x] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
 **Why:** Review of P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) reads `data.question` and its `hints` outside any `try`: a transport that resolves with a throwing getter makes it reject
 with a plain `Error`, not a `LeetCodeError`, and a list with a hole passes `every`, which skips holes, and resolves with the hole. Unreachable through axios, whose body is what
 `JSON.parse` made; `fetchProblem` and `fetchDailyProblem` read theirs the same way. Read from the code, not executed.
 **Done when:** decided once for the three reads: either each rejects with a `LeetCodeError` for a body that cannot be read, with a spec apiece, or this item records that a body is JSON by
 contract and CLAUDE.md's convention says so.
+**Decision (the loop's, 2026-12-03 — a human's to ratify, as the user had the integrator take P2-9's):** the second way: a body is JSON by
+contract, and no code path changes.
+**Done:** this commit — the contract is written where a transport is defined (`Transport`, `src/leetcodeApi.ts`) and in CLAUDE.md's
+convention, and `src/test/unit/transportBody.test.ts` (new, 12 specs) holds the default transport to it. Not the first way: through the
+default transport no such body can come [read in axios 1.21.1: its http adapter hands the transform the body as a string
+(`lib/adapters/http.js`), and `transformResponse` parses a string body when no `responseType` is asked for and keeps the string when
+that fails (`silentJSONParsing`, `lib/defaults/index.js`); the `response.data` of a rejection takes the same way, or is undefined when the
+body's stream aborted before its end — a `response` with no `data` yet, which `classifyRejection` reads without throwing —, so P2-9's
+rejection is unreachable like it]. The first way would guard three of five reads — `fetchExamples` and the pages of the problem list read past
+`request` as the three do —, or wrap `fetchProblem` and `fetchDailyProblem`, the core lane's, in a `try`; and the human left P2-9's
+case as it was. The Why, executed (2026-12-03, macOS arm64; a throwaway spec since removed; an injected transport): a `question`
+getter that throws makes `fetchProblem`, `fetchHints` and `fetchExamples` reject with a plain `TypeError`, and `fetchDailyProblem` one
+on `activeDailyCodingChallengeQuestion` the same; `fetchHints` resolves with a list with a hole as it is (`Object.keys` gives `0` and
+`2`); a page of the problem list with a hole rejects with a plain `TypeError` (its destructure). The reads of `responseData` are
+inside `request`'s `try`: a getter that throws on `errors` or on `data` comes out a `LeetCodeError` of kind `network`, "Could not
+reach LeetCode (getter). Check your internet connection, then try again.", after three asks. The spec takes axios as it is, with an
+adapter of its own in axios's defaults, one that answers in the process and whose single call `afterEach` holds every spec to: LeetCode's
+JSON comes back what `JSON.parse` made, with no accessor (every property of it, of its `data`, of its question and of its list a data
+property) and no hole (the keys of its list its indices), and `fetchHints` reads it through the default transport to the hints as text;
+a page, an empty body and another text come back as they are and `responseData` refuses them `blocked`; JSON that is no response with
+data (null, a number, a list, a string) comes back parsed and is refused the same; `fetchHints` rejects `blocked` on a page through the
+default transport. Mutants of `src/leetcodeApi.ts`, each restored: `responseType: 'text'` — 8 red; a getter left on `hints` — 1 red
+("has no accessor"); a hole in the hints — 3 red (what `JSON.parse` makes, by `toStrictEqual`'s eye for a sparse list; "has no hole", by
+the keys; the read by `fetchHints`); the text with a space appended, axios's transform replaced — 11 red; strict JSON
+(`responseType: 'json'`, `silentJSONParsing: false`) — 2 red (the page and the other text; the empty body axios does not parse at
+all, and the fetch still reports a page `blocked`, by `classifyRejection`'s branch for a 2xx answer, which `leetcodeApi.test.ts`
+pins); `responseData` never refusing — 8 red (the seven rows and the fetch); an `adapter` option of the transport's own, answering the
+right JSON — 12 red, the four of the JSON by the hook alone ("expected +0 to be 1"). Not held by the spec: a response interceptor
+registered at activation would change bodies after the transport, and none is registered. No CHANGELOG entry: nothing a user sees
+changes, as P2-9's. [executed 2026-12-03] `npm run check` exit 0 (3092 tests in 51 files); `npm run test:ext` exit 0 — 325
+passing, 3 pending, on VS Code 1.149.0, then 1 passing in the folder run (two runs before it: 324 passing, 4 pending); one run
+red at a spec this commit does not touch, in `pickProblem.test.ts` — "the prefix typed away, the focus on the second of two rows
+that match the text left is on the first": "the rows are listed and the list stops waiting: not within 2 s" —, a run of a minute
+against 28 to 33 s, most likely other lanes' suites on the machine; green in the run right after, on the same tree. Not run: the
+floor, the probe, CI. 185 raw lines over 4 files (the heading's `S` is `M`).
+**Review (loop-reviewer): APPROVE, no must-fix;** of its seven should-fix all taken — CLAUDE.md's "which", which could take the whole
+disjunction for what `responseData` refuses; "makes a read reject" said of a hole, which comes back; a "no accessor" spec that a text
+passed, its predicate answering true of anything that is no object — the predicate is gone for a look at the body's own descriptors;
+"no request leaves the machine", which nothing checked — the hook and its mutant; the rejection whose `response` has no `data` yet; a
+title's "as through an injected one", which no spec of `fetchHints` shows. Its follow-ups: the decision is named for the human's
+follow-ups, with P2-9's precedent; an interceptor's is the "not held" sentence.
 
 ### [x] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** closed on what the human saw on the newest VS Code. The runs with no file open and with neither source are the suite's (`problemLink.test.ts`, recorders behind the same code path); 1.74.0 and an `openExternal` that resolves `false` are not looked at, and README's row of `Could not open the link in a browser` stays as it is.
@@ -11545,7 +11595,7 @@ an `https:` address — an external opener that declined, for one — or what it
 records here what the browser, the clipboard and the messages showed; for what `openExternal` resolves `false` is recorded here too, and the README's row of `Could not
 open the link in a browser` says it.
 
-### [ ] P2-70 · The two link commands and `LeetCode: Show Hints` join the commands P2-23 and P2-58 name `S`
+### [x] P2-70a · The two link commands and `LeetCode: Show Hints` join the commands P2-23 and P2-58 name: what they do with `$(…)` is pinned `S`
 **Why:** Review of P1-10d. `openProblemInBrowser` and `copyProblemLink` (`src/problemLink.ts`) read `vscode.window.activeTextEditor` as the daily command does (P2-58:
 the terminal's accessible buffer is taken for an editor), and two of their messages show an address as it came — `Problem link copied to the clipboard: <address>`
 and `Could not open the link in a browser: <address>` —, where the address is the `URL:` line of a document of the user's own (P2-23: VS Code may read `$(name)` in a
@@ -11553,9 +11603,47 @@ message as an icon). Neither was measured. `LeetCode: Show Hints` (`showHints`, 
 what came from a document of the user's into what it shows as it came: the slug of its `URL:` line — any characters but `/`, `?` and `#` pass `problemSlug`, `$(` among
 them — into the title of its list (`Hints for <slug>`) and into `No hints to show: …`, and the text of LeetCode's hints into the rows of the list. Whether VS Code
 reads `$(name)` in the title or the rows of a list was not measured either.
-**Done when:** P2-23 and P2-58 name the two link commands and `LeetCode: Show Hints` when they are taken, and a spec of the suite of P1-10d covers what is found for each
-link command: a buffer of the terminal's gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be. For
-`LeetCode: Show Hints`, a spec in `src/test/suite/showHints.test.ts` says the same two things.
+**Done when:** P2-23 and P2-58 name the two link commands and `LeetCode: Show Hints` in their Notes, for when they are taken; a spec of the
+suite of P1-10d, run for each link command, and two in `src/test/suite/showHints.test.ts` state what the three commands hand VS Code for a
+`URL:` line with `$(…)` in its address — KNOWN QUIRK, for P2-23 to flip —; and what was measured of the terminal's accessible buffer is
+recorded, under P2-70b.
+**Notes:** P2-70 as filed asked for two fixes, in one Done when. The fixes are P2-23's and P2-58's to make; this item pins what is there
+today for them to flip — a re-scoping for a human to ratify. The terminal's buffer is P2-70b's now: it took the focus back after its spec
+in runs of the suite.
+**Done:** this commit — P2-23 and P2-58 each carry a Notes paragraph naming the three commands; P2-23's names the six places and the
+specs to flip. In `src/test/suite/problemLink.test.ts`, for each link command, and twice in `src/test/suite/showHints.test.ts`, KNOWN
+QUIRK specs state what is handed to VS Code for a `URL:` line whose address holds `$(error)`: the address as it came, in Copy Problem
+Link's message and in Open Problem in Browser's when VS Code did not open the link; the slug as it came to LeetCode, into the title of the
+list, into the message of a problem with no hints and into the message that reports a line naming no problem, and a hint's `$(…)` as it
+came into its row. To the browser Open Problem in Browser hands a `Uri` of the address, which writes `$(` as `%24%28` [executed
+2026-12-03: the recorder read `…pascals-triangle%24%28error%29/`], and the spec holds that form. What VS Code makes of `$(` in a message, a
+title and a row is P2-23's to measure: nothing here says it looks wrong. Six mutants of `src/problemLink.ts` and `src/showHints.ts`, each
+stripping `$(` in one place: six red, each by its own — four in one run, the row's and the reported line's in a run each. No source
+changed. 129 raw lines over four files, 55 of them this file's. Gate on the final tree: check 3092 in 51; ext on VS Code 1.149.0 328
+passing, 4 pending, then 1 passing, exit 0 for both launches; the floor and the probe not run. Review: CHANGES_REQUIRED on one must-fix —
+the sixth place, the message that reports a line naming no problem — taken; three should-fix taken (the `Uri`'s form measured and held,
+P2-58's Notes no longer pre-deciding its road, this record's wording). (2026-12-03)
+
+### [ ] P2-70b · The terminal's accessible buffer: what the link commands and Show Hints read from it, pinned to run last `M`
+**Why:** Measured for P2-70a [executed 2026-12-03, VS Code 1.149.0, throwaway specs; INFRA-19 saw the buffer first, on 1.148.0]. A
+terminal the suite makes — a pseudoterminal of its own, printing a problem's file — has its accessible buffer focused by
+`workbench.action.terminal.focusAccessibleBuffer`: `activeTextEditor` is then a document of the scheme `accessible-view`, in the language
+`terminal`, holding what was printed with a blank line of the file left out. Both link commands act on the buffer's link — Pascal's
+Triangle printed, Two Sum remembered — and Show Hints asks for the buffer's problem: the defect P2-58 names, in three commands more. On
+1.74.0 the command does not exist and no editor is active with the terminal shown: there the problem remembered is acted on and asked for
+[executed, the same day]. The buffer stays the active editor after its terminal is disposed, after `closeAllEditors` and with the
+secondary side bar closed; showing a document takes the editor away, and the specs of the WIP branch pass — but in four runs of seven the
+buffer was the active editor again in the specs after, from `defaultMessages` on (25 failing in one run), and in three it was not. Not by
+whether the specs passed or failed: runs with them red under the helper were of both kinds, and the one run with them green was clean.
+Waiting for `exitStatus` (13 ms after the disposal) before the rest, in two runs: both had the buffer back. What gives the buffer the
+focus back was not read; nor whether the window's desktop focus matters.
+**Done when:** `src/test/suite/terminalBuffer.ts` — on `wip/P2-70b`, with `src/test/unit/terminalBuffer.test.ts` — makes the terminal and
+focuses its buffer, and the three specs are KNOWN QUIRK pins in a spec file of their own that `src/test/suite/index.ts` lists last, for
+nothing is to run after a spec that focused the buffer: a link the terminal printed is acted on, and its problem asked for, where VS Code
+can focus the buffer; the problem remembered where it cannot. Each red under a mutant that refuses the buffer (measured: three such among
+six red in one run). Three runs of the suite green on 1.149.0, and one on 1.74.0.
+**Attempts:** 1 (the WIP branch `wip/P2-70b`, `3efa539`: the helper, its unit spec, and the three specs in `problemLink.test.ts` and
+`showHints.test.ts`).
 
 ### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.

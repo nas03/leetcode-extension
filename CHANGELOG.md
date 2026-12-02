@@ -79,6 +79,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   (BACKLOG P2-382) counts a top-level `const` something is written through, and by a decision not what a call, a
   destructuring assignment, a `for` head or a parameter writes: each form has its pinned test, and where the reading is
   says so. No change to the extension's behaviour.
+- Extension tests pin what the two commands of a link and `LeetCode: Show Hints` hand VS Code for a `URL:` line whose address
+  holds `$(name)` — the syntax of an icon, to VS Code: the address and the slug as they came, into messages, the title of the list
+  of hints, a hint's row and the message of a problem with no hints. Pinned as a known quirk, for BACKLOG P2-23 to measure and
+  to flip. No change to the extension's behaviour (BACKLOG P2-70a).
 - What axios rejects with at a cancel — `ERR_CANCELED` "canceled" — is built in one function of the HTTP seam, `cancelledError`, where
   `sendWithTimeout` and the crawler's wait before a retry each built its own copy. No change to the extension's behaviour (BACKLOG P2-384).
 - The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of

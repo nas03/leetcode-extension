@@ -665,6 +665,49 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     });
   }
 
+  /** BACKLOG P2-23, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — the address, the slug it names and Pascal's Triangle's file holding it —, and an address that names no problem at all. */
+  const withIconSyntax = 'https://leetcode.com/problems/pascals-triangle$(error)/';
+  const withIconSlug = 'pascals-triangle$(error)';
+  const fileWithIconSyntax = pascalsTriangleFile.replace(pascalsTriangle.url, withIconSyntax);
+
+  // BACKLOG P2-23, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — what VS Code reads in a label as an icon —
+  // names a slug with it in. KNOWN QUIRK (pinned, not endorsed): the slug goes as it came to LeetCode, into the title of the list, and a hint
+  // holding `$(…)` as it came into its row. What VS Code makes of `$(` in a title and in a row was not measured: P2-23 measures it, and flips
+  // this spec to the harmless form it decides
+  test("with `$(…)` in the address of the active file's URL line, the slug is shown as it came, in the title of the list, and a hint's `$(…)` as it came in its row: KNOWN QUIRK, not made harmless", async () => {
+    await showDocument(fileWithIconSyntax);
+    const revealed = await revealing(['Keep $(error) in mind.']);
+
+    assert.deepStrictEqual(revealed.asked.map((request) => request.slug), [withIconSlug]);
+    assert.strictEqual(revealed.pick.title, `Hints for ${withIconSlug}`);
+    assert.deepStrictEqual(labelsOf(revealed.pick.items), ['Keep $(error) in mind.']);
+    await escape();
+    await ended(revealed.state, 1);
+  });
+
+  // The same slug in the message of a problem LeetCode lists no hints for, and an address that names no problem at all in the message that
+  // reports its line (BACKLOG P2-381): KNOWN QUIRK (pinned, not endorsed) as the title's is, and P2-23's to flip. In both LeetCode is asked for
+  // nothing, and no list opens
+  test("with `$(…)` in the address of the active file's URL line, the slug is shown as it came in the message of a problem LeetCode lists no hints for, and an address naming no problem as it came in the message that reports its line: KNOWN QUIRK, not made harmless", async () => {
+    for (const [file, kind, slugs, message] of [
+      [fileWithIconSyntax, 'information', [withIconSlug], `No hints to show: LeetCode lists none for the problem "${withIconSlug}".`],
+      // The problem the crawler remembers is not asked for in its place
+      [pascalsTriangleFile.replace(pascalsTriangle.url, 'https://leetcode.com/explore/card/$(error)/'), 'errors', [],
+        'No LeetCode problem is named by the URL line of the active file: https://leetcode.com/explore/card/$(error)/. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.'],
+    ] as const) {
+      await showDocument(file);
+      const asked: Asked[] = [];
+      const shown: Shown = { information: [], errors: [] };
+      const { deps, lists } = onVSCode(shown, { on: false });
+
+      assert.strictEqual(await showHints(await crawlerRememberingTwoSum([], asked, { on: false }), deps), 0);
+
+      assert.deepStrictEqual(asked.map((request) => request.slug), slugs);
+      assert.deepStrictEqual(shown, { information: kind === 'information' ? [message] : [], errors: kind === 'errors' ? [message] : [] });
+      assert.deepStrictEqual(lists, []);
+    }
+  });
+
   // BACKLOG P2-67, P2-290. Up to P2-290 a Python docstring alone was read, and a file in another language's comments fell back on the
   // problem the crawler remembers — the hints of another problem, when another was fetched since. Since P2-290 the command reads
   // `problemUrl`, as the link commands do since P2-67. Pascal's Triangle in the file, Two Sum remembered
