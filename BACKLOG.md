@@ -8878,6 +8878,35 @@ last three floor runs. The FAIL lines now name what each `ctrl+space` ran (`trie
 the probe waits it out or the record says why VS Code closes the list; ten floor runs in a row pass.
 Also seen once in those runs, on 1.148.0 in a diagnostic run: "with the extension: alt+cmd+j cmd+l runs leetcode.fetchProblem — … the probe does
 not see its QuickPick" (`/tmp` output, not kept); not seen again.
+**Seen 2026-12-02 (not reproduced):** [executed, macOS arm64, 1.74.0 with `--floor`] 18 floor runs — 8 before INFRA-140, 10 after —, and
+neither symptom in any: the list was proved focused in 180 of 180 of its checks, and no chord's Escape found the widget gone. The 2 red
+runs of the 8 were other failures (INFRA-140, INFRA-141); the 10 after INFRA-140 passed in a row, so this item's last clause is met. Its
+cause clause is not: no line of either symptom came to read it from. Left open for the next floor run that shows one — its FAIL line names
+`tried` or `chordEnd` —; more runs here are the loop's own to make, no human's.
+
+### [x] INFRA-140 · On 1.74.0 the copy-link chord does not see its state while the open-link chord's toast is up `S`
+**Why:** Found in INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 4 of 8]: "alt+cmd+j cmd+c runs leetcode.copyProblemLink —
+not pressed to the end: after "View: Close All Editors" the probe does not see a window with no editor …, and no message of an earlier chord".
+Open Problem in Browser, the chord before it, shows the same text; CLEAR_ALERTS empties the announcement, not a toast; and 1.74.0 purges an
+info toast 15 s after it came, only while the window has the desktop's focus [read: `{[Info]:15e3,[Warning]:18e3,[Error]:2e4}` in its
+NotificationsToasts]. A new notification equal to one up closes it and is shown in its place [read: `addNotification`], so the old toast
+holds `ready` false until the key that would raise the new one. And a FAIL line of a state not seen did not say which part was missing.
+**Done when:** the state's reach clears every toast first, a state not seen names what was missing, and a command whose QuickPick is not seen
+says whether the window had the desktop's focus; ten floor runs in a row pass.
+**Done:** this commit (2026-12-02) — `noEditorState` gains `clear` ("Notifications: Clear All Notifications", run after CLEAR_ALERTS and
+before `reach`) and `whyNot`, read before the Escape of a key not pressed (`notReadyDetail`); `resolve` reads `document.hasFocus()` and
+`notSeenDetail` names a window without the desktop's focus. One spec on the fake page and the probe's text; nine mutants, each red. Probe:
+10 floor runs in a row "all checks passed" (8 before: 6), and on the tree rebased onto `autonomy` 1.148.0 and 1.74.0 each "all checks
+passed; 2 chord(s) not pressed to the end", 104 PASS. Linux and Windows: the clear is one palette command more per chord with a state; the
+next CI push should show the same PASS lines and no "Command Palette lists" error for "Notifications: Clear All Notifications".
+
+### [ ] INFRA-141 · On 1.74.0 "LeetCode: New Problem File" ran from its chord and its QuickPick was not seen `S`
+**Why:** INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 5 of 8]: "alt+cmd+j cmd+n runs leetcode.newProblemFile — runs
+leetcode.newProblemFile, but the probe does not see its QuickPick"; not seen in the 10 runs after. Like the fetchProblem line INFRA-111
+saw once on 1.148.0. VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus (Gotchas, INFRA-43):
+since INFRA-140 the FAIL line says when the window did not have it.
+**Done when:** a FAIL line of this kind is read for its focus clause, and the probe waits out the cause it names or the record says why it
+cannot; until such a line comes, nothing to read.
 
 ### [x] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
 **Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —

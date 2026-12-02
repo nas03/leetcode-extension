@@ -382,14 +382,33 @@ const HINTS_MESSAGE = MESSAGE_SHOWN("No problem found to show hints for. No open
  * touched: no editor open and no code editor focused (NO_EDITOR) — nothing gives the daily command an editor, the link commands a
  * link or Show Hints a problem, as no problem was fetched in the instance. `reach` and `undo` are titles of commands of the
  * Command Palette; `ready` is true once the state is there and false while a message holding `message` is up already — a message
- * left by an earlier chord passes no later one —, and `readyIs` says that in words.
+ * left by an earlier chord passes no later one —, and `readyIs` says that in words; `whyNot`, read from the page when the state is not
+ * seen, says which part of it was missing. `clear` is run before `reach`: it closes every toast. [read 2026-12-02, 1.74.0's
+ * workbench.desktop.main.js] An info toast is purged 15 s after it came, and only while the window has the desktop's focus; in one floor
+ * run of eight [executed 2026-12-02, macOS] "Copy Problem Link" never saw its state — the toast of "Open Problem in Browser", which shows
+ * the same text, the likely cause: CLEAR_ALERTS empties the announcement, not a toast. A new notification equal to one up closes that
+ * one and is shown in its place [read, the same file], so the old toast keeps `ready` false until the key that would raise the new one
+ * (INFRA-140).
  */
 const noEditorState = (message) => ({
+  clear: 'Notifications: Clear All Notifications',
   reach: 'View: Close All Editors',
   ready: `(${NO_EDITOR}) && !(${message})`,
   readyIs: 'a window with no editor and no code editor focused, and no message of an earlier chord',
+  whyNot: `[(${NO_EDITOR}) ? '' : 'an editor is open or a code editor has the focus', (${message}) ? 'a message of the command is up already, in a toast or announced' : ''].filter(Boolean).join('; ')`,
   undo: 'View: Reopen Closed Editor',
 });
+
+/** The detail of a chord whose last key was not pressed: the state `state` was not seen, `whyNot` (null when not read) saying what was missing. */
+const notReadyDetail = (state, whyNot) => `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}${whyNot ? ` (${whyNot})` : ''}. The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode`;
+
+/**
+ * The detail of a chord that ran its command without the probe seeing `what` it shows; `focused`, whether the window had the desktop's
+ * focus as the probe looked (null when not read): VS Code hides a QuickPick when the window loses it (INFRA-43). Seen once on 1.74.0
+ * [executed 2026-12-02, macOS, one floor run of eight]: "LeetCode: New Problem File" ran and its QuickPick was not seen — cause not
+ * known (INFRA-140, INFRA-141).
+ */
+const notSeenDetail = (what, focused) => `, but the probe does not see ${what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it${focused === false ? "; the window did not have the desktop's focus as the probe looked, and VS Code hides a QuickPick when the window loses it (INFRA-43)" : ''}`;
 
 /**
  * What the probe can see of a command, to tell that its chord ran it: `seen`, an expression of the workbench page that is
@@ -1296,7 +1315,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
      * set, an expression of the page, `at` says whether it is true right after the key. `leftBy` is what Escape then
      * resolved to — null when `stay` is set: a binding whose `when` clause names the state the key was pressed in (CONTEXTS).
      */
-    async resolve(parts, { stay = false, until, onlyIf, focus = FOCUS_EDITOR, at } = {}) {
+    async resolve(parts, { stay = false, until, onlyIf, whyNot, focus = FOCUS_EDITOR, at } = {}) {
       const label = parts.join('+');
       // From here on — before the focus is given and the state awaited — the log is this key's: a key the probe did not press that comes
       // in meanwhile, between the keys of a chord too, is in `stray` (INFRA-30).
@@ -1304,9 +1323,11 @@ async function launch(executable, version, extension, { contexts = false, env = 
       await evaluate(focus);
       if (onlyIf && !(await waitFor(() => evaluate(onlyIf)))) {
         // Not pressed. Escape then leaves the chord the key before started.
+        // What was missing, read before the Escape (`whyNot` of the state).
+        const missing = whyNot ? await evaluate(whyNot) : null;
         await app.press(['escape']);
         await sleep(400);
-        return { label, notReady: true };
+        return { label, notReady: true, whyNot: missing };
       }
       await app.press(parts);
       // A key pressed in a terminal (TERMINAL) may be resolved by the terminal's soft dispatch alone, and may reach no line of the log
@@ -1323,7 +1344,7 @@ async function launch(executable, version, extension, { contexts = false, env = 
       }
       // `shown`: whether `until` is true now; null when nothing was waited for. `at`: whether that expression is true now,
       // with the state the key was pressed in still there — the Escape below leaves it.
-      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'} })`);
+      const seen = await evaluate(`({ chordMessage: ${CHORD_MESSAGE}, shown: ${until ? `!!(${until})` : 'null'}, at: ${at ? `!!(${at})` : 'null'}, focused: document.hasFocus() })`);
       let chordEnd = null; // what the Escape that ended a chord the key started resolved to
       let leftBy = null; // what Escape resolved to: a binding whose `when` clause names the state the key was pressed in
       if (!stay) {
@@ -1503,6 +1524,7 @@ async function main() {
       // of an earlier chord is emptied first (CLEAR_ALERTS): `ready` is false while a message of the command's is up already.
       if (state) {
         await app.inPage(CLEAR_ALERTS);
+        await app.runCommand(state.clear);
         await app.runCommand(state.reach);
       }
       // lastKey: for a chord pressed to the end, the key that runs the command. A key before it that starts no chord ends the
@@ -1513,6 +1535,7 @@ async function main() {
         // The last key only once the state is there: outside it, that key may run a command that asks LeetCode. A chord
         // with a state is pressed with no editor focused: FOCUS_EDITOR would give its keys to a panel's code editor.
         onlyIf: lastKey ? state?.ready : undefined,
+        whyNot: lastKey ? state?.whyNot : undefined,
         focus: state ? NO_EDITOR_FOCUS : FOCUS_EDITOR,
       }));
       if (unstarted) {
@@ -1533,13 +1556,11 @@ async function main() {
       const last = results[results.length - 1];
       // VS Code writes "Invoking command" before it runs the command, as it does for an extension that fails to activate:
       // only what the command shows tells that this build's did.
-      const notSeen = `, but the probe does not see ${shown.what}: the build in out/ is stale, the extension did not activate, or the command no longer shows it`;
-      const onlyThere = 'The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode';
       const detail = unstarted
         ? unstartedDetail(unstarted, unpressed, strayAfter)
         : last.notReady
-          ? `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}. ${onlyThere}`
-          : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeen}`;
+          ? notReadyDetail(state, last.whyNot)
+          : `${outcome(last)}${last.shown ? `, and the probe sees ${shown.what}` : notSeenDetail(shown.what, last.focused)}`;
       check(!unstarted && !last.notReady && last.invoked === command && last.shown, `with the extension: ${label} runs ${command}`, detail, results);
       if (state) {
         await app.runCommand(state.undo);
@@ -1606,5 +1627,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary, notebookKey, joinedBelow, reachNotebook };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook };
 }

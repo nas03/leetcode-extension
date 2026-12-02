@@ -80,7 +80,7 @@ interface Probe {
     seen: string | ((port: number) => string);
     what: string;
     /** For a command that shows what it does in a state the instance does not start in. */
-    state?: { reach: string; ready: string; readyIs: string; undo: string };
+    state?: { reach: string; ready: string; readyIs: string; undo: string; clear: string; whyNot: string };
   }>;
   /** An expression of the workbench page that empties what VS Code announced to assistive technology: the probe runs it before it
    * reaches a state, as a message of an earlier chord would keep `ready` false. */
@@ -112,6 +112,8 @@ interface Probe {
   joinedBelow(key: { command: string | null; when: string | null } | undefined): boolean;
   /** The keys in the log's lines that the probe did not press, as the log names them. */
   strayKeys(lines: string[], pressed: string[][], options?: { soft?: boolean }): string[];
+  notReadyDetail(state: { reach: string; readyIs: string }, whyNot: string | null): string;
+  notSeenDetail(what: string, focused: boolean | null): string;
   /** A check's status: PASS, FAIL, or DISTURBED when it failed with a key from the desktop among the keys it read; and those keys. */
   verdict(ok: boolean, results?: ({ stray?: string[] } | undefined)[]): { status: 'PASS' | 'FAIL' | 'DISTURBED'; stray: string[] };
   /** The run's last line. */
@@ -1190,6 +1192,44 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       expect(read(seen, page)).toBe(false);
       expect(read(state.ready, page)).toBe(true);
     }
+  });
+
+  it('a state with no editor: reached after the notifications are cleared — a toast of the earlier link chord stays up to 15 s on 1.74.0 —, and a state not seen says which part of it was missing (INFRA-140)', () => {
+    const states = Object.values(probe.SHOWN).flatMap(({ state }) => (state ? [state] : []));
+    expect(states).toHaveLength(4);
+    for (const state of states) {
+      // [read 2026-12-02, 1.74.0's workbench.desktop.main.js] An info toast is purged 15 s after it came, and only while the window has
+      // the desktop's focus: the toast of "Open Problem in Browser" was still up when "Copy Problem Link", which shows the same text,
+      // looked for its state (a floor run, 2026-12-02). The command the palette runs for that clears every toast.
+      expect(state.clear).toBe('Notifications: Clear All Notifications');
+      // What was missing, read from the page when the state is not seen: nothing when it is there.
+      expect(read(state.whyNot, workbench({ editor: false, focus: 'body' }))).toBe('');
+      expect(read(state.whyNot, workbench({ editor: true, focus: 'body' }))).toBe('an editor is open or a code editor has the focus');
+      expect(read(state.whyNot, workbench({ editor: false, focus: 'code editor' }))).toBe('an editor is open or a code editor has the focus');
+    }
+    const daily = probe.SHOWN['leetcode.fetchDailyProblem'].state;
+    expect(read(daily?.whyNot ?? '', workbench({ editor: false, focus: 'body', toasts: [`Error: ${noEditorMessage}`] }))).toBe('a message of the command is up already, in a toast or announced');
+    expect(read(daily?.whyNot ?? '', workbench({ editor: true, focus: 'body', alerts: [`Error: ${noEditorMessage}`] }))).toBe(
+      'an editor is open or a code editor has the focus; a message of the command is up already, in a toast or announced',
+    );
+    // Cleared after the alerts are emptied and before the state is reached: read from the probe's text.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/await app\.inPage\(CLEAR_ALERTS\);\s+await app\.runCommand\(state\.clear\);\s+await app\.runCommand\(state\.reach\);/g)).toHaveLength(1);
+    // The key that waits for the state hands `resolve` what reads the missing part, and `resolve` reads it when the state is not seen.
+    expect(text.match(/onlyIf: lastKey \? state\?\.ready : undefined,\s+whyNot: lastKey \? state\?\.whyNot : undefined,/g)).toHaveLength(1);
+    expect(text.match(/const missing = whyNot \? await evaluate\(whyNot\) : null;/g)).toHaveLength(1);
+    // A command not seen: `resolve` reads whether the window had the desktop's focus, and the check hands that to the detail.
+    expect(text.match(/, focused: document\.hasFocus\(\) \}\)/g)).toHaveLength(1);
+    expect(text.match(/notSeenDetail\(shown\.what, last\.focused\)/g)).toHaveLength(1);
+    // The detail of a chord not pressed to the end names it, and that of a command not seen says whether the window had the focus.
+    expect(probe.notReadyDetail(daily!, 'a message of the command is up already, in a toast or announced')).toBe(
+      'not pressed to the end: after "View: Close All Editors" the probe does not see a window with no editor and no code editor focused, and no message of an earlier chord (a message of the command is up already, in a toast or announced). The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode',
+    );
+    expect(probe.notReadyDetail(daily!, null)).not.toContain('(');
+    const notSeen = ', but the probe does not see its QuickPick: the build in out/ is stale, the extension did not activate, or the command no longer shows it';
+    expect(probe.notSeenDetail('its QuickPick', true)).toBe(notSeen);
+    expect(probe.notSeenDetail('its QuickPick', null)).toBe(notSeen);
+    expect(probe.notSeenDetail('its QuickPick', false)).toBe(`${notSeen}; the window did not have the desktop's focus as the probe looked, and VS Code hides a QuickPick when the window loses it (INFRA-43)`);
   });
 
   it('the refresh command: its chord is judged on the message that LeetCode cannot be reached, read for the port of the proxy that refuses every request of the instance', () => {

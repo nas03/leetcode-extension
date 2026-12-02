@@ -66,6 +66,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   a human reads Dependabot's reference); `dependabot.test.ts` reads each pinned rule from the gate's pins and `package.json` (INFRA-11).
 - The keybinding probe sees a key from the desktop in a terminal where VS Code logs it by a soft dispatch alone, as on Linux, and
   reports a failed check there as `DISTURBED`; a line VS Code logs in chord mode names the key it resolves (BACKLOG INFRA-132).
+- The keybinding probe closes every toast before it brings about the state with no editor, so on VS Code 1.74.0 the copy-link chord
+  no longer waits on the open-link chord's toast; a state not seen says which part was missing, and a command not seen says when the
+  window lacked the desktop's focus (BACKLOG INFRA-140; INFRA-111 not reproduced in 18 floor runs).
 
 ## 1.0.5
 
