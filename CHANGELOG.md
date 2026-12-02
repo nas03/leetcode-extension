@@ -69,6 +69,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit spec `src/test/unit/text/comments.test.ts` of a re-fetch in MySQL — problem 175 written with its examples kept, one of their
+  lines changed since — takes its problem from `problem175()`, the helper above it, which the two KNOWN QUIRK specs under it took it from
+  already, and asserts nothing the helper asserts. Its answers are as they were. No change to the extension's behaviour (BACKLOG P2-370).
 - What axios rejects with at a cancel — `ERR_CANCELED` "canceled" — is built in one function of the HTTP seam, `cancelledError`, where
   `sendWithTimeout` and the crawler's wait before a retry each built its own copy. No change to the extension's behaviour (BACKLOG P2-384).
 - The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of
