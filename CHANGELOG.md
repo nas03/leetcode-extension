@@ -508,6 +508,12 @@ The full list follows.
   (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`); Python3's and MySQL's files keep the extension alone
   (`1-two-sum.py`, `175-combine-two-tables.sql`), as every language's file did. So a file made in MySQL is no longer the file
   the command opens for the problem in PostgreSQL, and the other dialect's starter is to be had.
+- **A problem LeetCode offers in Pandas alone goes into a `.py` file in Pandas**: asked for Python3 or MySQL — what `auto` asks for in a
+  `.py` and in a `.sql` file — and offered in neither, the crawler writes the problem in the one language LeetCode offers that shares the
+  file, so a `.sql` file gets a problem LeetCode offers in one SQL dialect in that dialect. Up to now both were reported as having no
+  starter, and the setting `leetcode.language` had to name the language. No other language is swapped for another: asked for Pandas, a
+  problem LeetCode offers in Python3 alone is reported as before, and so is one LeetCode offers in two dialects and not in MySQL. The
+  file `LeetCode: New Problem File` makes is still named by the language it asks for (BACKLOG P2-60).
 - The download of the problem list asks LeetCode for what the extension reads of each problem — its number, title, slug,
   difficulty and whether it is Premium-only — instead of twelve fields, so each of its pages is smaller.
 - **README's Troubleshooting names `LeetCode: Show Hints` in the row of `Error: ` and VS Code's message**, which the two link

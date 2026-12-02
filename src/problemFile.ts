@@ -1,7 +1,8 @@
 // The file a LeetCode problem gets when it is put into one of its own ("LeetCode: New Problem File", BACKLOG P1-9):
-// how that file is named and where it goes, and the seam that creates or opens it. The name ends in what the language the problem
-// is written in gives (BACKLOG P1-1f, P2-80): its extension, or for a language that shares that with another, its slug before it
-// (`fileEnding`, src/text/languages.ts). The command chooses the language and gives the seam that ending, as it gives it the folder.
+// how that file is named and where it goes, and the seam that creates or opens it. The name ends in what the language the command
+// asks for gives (BACKLOG P1-1f, P2-80): its extension, or for a language that shares that with another, its slug before it
+// (`fileEnding`, src/text/languages.ts). The command chooses the language and gives the seam that ending, as it gives it the folder —
+// before LeetCode answers: the problem's own language, unless LeetCode has it in one language sharing the file alone (BACKLOG P2-60).
 // Pure: no `vscode` import and no I/O of its own — everything the seam fetches,
 // writes, opens or shows is injected, so a test drives it with fakes.
 // `LeetCodeProblem` and `ProgressTask` are type-only imports: erased when compiled, so this module never loads the
@@ -20,7 +21,7 @@ const NO_FOLDER_MESSAGE = 'No folder to put the problem file in. Open a folder i
 
 /**
  * The name of a problem's file: LeetCode's number of the problem, a hyphen, LeetCode's own slug and `fileEnding` — what
- * ends the name in the language the problem is written in: its extension, `1-two-sum.py`, `1-two-sum.java`, `1-two-sum.go`,
+ * ends the name in the language asked for: its extension, `1-two-sum.py`, `1-two-sum.java`, `1-two-sum.go`,
  * or, for a language that shares its extension with another, LeetCode's slug of the language before it,
  * `1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql` (src/text/languages.ts; BACKLOG P1-1f, P2-80). The slug
  * is the one LeetCode sends, not one made from the title ("Pascal's Triangle" is `pascals-triangle`), and everything in it
@@ -92,7 +93,7 @@ export interface ProblemFileDeps<TProblem> {
   folder(): string | undefined;
   /**
    * What ends the file's name after the problem's slug and its dot (`fileEnding`, src/text/languages.ts): the extension of the
-   * problem's language as its row gives it, without the dot — `py`, `java` —, or LeetCode's slug of the language and the extension
+   * language asked for as its row gives it, without the dot — `py`, `java` —, or LeetCode's slug of the language and the extension
    * for one that shares it with another and is not the first of them — `pythondata.py`, `postgresql.sql` (BACKLOG P2-80). The
    * seam is told no more of the language than that: a file that exists already is opened whatever language it was written in.
    * Never checked: the slug is made safe for a path, the ending is not.

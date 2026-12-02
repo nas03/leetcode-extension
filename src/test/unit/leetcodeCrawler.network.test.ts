@@ -333,12 +333,28 @@ describe('fetchProblem', () => {
     });
   });
 
-  it('lists the languages LeetCode does offer for a problem without python3 (captured SQL problem 175)', async () => {
-    post.mockResolvedValue({ data: sqlProblemResponse });
+  // BACKLOG P2-60. Up to it this read the message of `no-snippet` on the capture: LeetCode offers problem 175 in no Python3 and in Pandas —
+  // which shares Python3's file (`.py`) and is the one language of it that LeetCode offers. A Python file asks for Python3 (`auto`) and
+  // holds Pandas' starter, so Pandas is what the problem is written in
+  it('fetches the captured SQL problem 175 in Pandas when it is asked for in Python3: the one language sharing Python3\'s file that LeetCode offers', async () => {
+    // The capture predates `topicTags`, which the query asks for since BACKLOG P1-10a: an answer without it cannot be inserted
+    post.mockResolvedValue(graphqlResponse({ question: { ...sqlProblemResponse.data.question, topicTags: null } }));
+    const pandas = sqlProblemResponse.data.question.codeSnippets.find(snippet => snippet.langSlug === 'pythondata');
 
-    await expect(new LeetCodeCrawler().fetchProblem(175, 'Combine Two Tables', 'combine-two-tables')).rejects.toMatchObject({
+    const problem = await new LeetCodeCrawler().fetchProblem(175, 'Combine Two Tables', 'combine-two-tables');
+
+    // The fixture's claim: the capture holds Pandas' starter, the one that imports pandas
+    expect(pandas?.code).toContain('import pandas as pd');
+    expect(problem).toMatchObject({ language: 'pythondata', codeSnippet: pandas?.code });
+  });
+
+  // Python3's message with languages to ask for: a problem LeetCode offers in a language that shares no file with Python3
+  it('lists the languages LeetCode does offer for a problem without python3, none of them sharing Python3\'s file', async () => {
+    post.mockResolvedValue(graphqlResponse({ question: { ...twoSumQuestion, codeSnippets: [{ lang: 'MySQL', langSlug: 'mysql', code: '# Write your MySQL query statement below\n' }] } }));
+
+    await expect(new LeetCodeCrawler().fetchProblem(1, 'Two Sum', 'two-sum')).rejects.toMatchObject({
       kind: 'no-snippet',
-      message: '"Combine Two Tables" (175) has no Python3 starter code on LeetCode (it offers: MySQL, MS SQL Server, PostgreSQL, Oracle, Pandas). Set "leetcode.language" to one of those this extension supports: mysql, mssql, postgresql, oraclesql, pythondata.',
+      message: '"Two Sum" (1) has no Python3 starter code on LeetCode (it offers: MySQL). Set "leetcode.language" to one of those this extension supports: mysql.',
     });
   });
 
@@ -2076,9 +2092,35 @@ describe('the language of the starter (BACKLOG P1-1c)', () => {
       'Two Sum, asked for in Pandas', twoSumQuestion, 1, 'Two Sum', 'two-sum', 'pythondata',
       '"Two Sum" (1) has no Pandas starter code on LeetCode (it offers: C++, Python3, Java). Set "leetcode.language" to one of those this extension supports: cpp, python3, java.',
     ],
+    // BACKLOG P2-60: three dialects share MySQL's file, and which of them is written is nobody's choice; and a language only the setting
+    // names — PostgreSQL, offered neither is it — is not swapped for the MySQL LeetCode offers
+    [
+      'the captured problem 175 without its MySQL starter, asked for in MySQL',
+      { ...sqlQuestion, codeSnippets: sqlProblemResponse.data.question.codeSnippets.filter(snippet => snippet.langSlug !== 'mysql') }, 175, 'Combine Two Tables', 'combine-two-tables', 'mysql',
+      '"Combine Two Tables" (175) has no MySQL starter code on LeetCode (it offers: MS SQL Server, PostgreSQL, Oracle, Pandas). Set "leetcode.language" to one of those this extension supports: mssql, postgresql, oraclesql, pythondata.',
+    ],
+    [
+      'the captured problem 175 offered in MySQL alone, asked for in PostgreSQL',
+      { ...sqlQuestion, codeSnippets: sqlProblemResponse.data.question.codeSnippets.filter(snippet => snippet.langSlug === 'mysql') }, 175, 'Combine Two Tables', 'combine-two-tables', 'postgresql',
+      '"Combine Two Tables" (175) has no PostgreSQL starter code on LeetCode (it offers: MySQL). Set "leetcode.language" to one of those this extension supports: mysql.',
+    ],
   ])('reports a problem without the language asked for — %s: it names the language, those LeetCode offers, and how to ask for one of them', async (_, question, number, title, slug, language, message) => {
     await expect(new LeetCodeCrawler({ transport: answering(question) }).fetchProblem(number, title, slug, language)).rejects.toMatchObject({ kind: 'no-snippet', message });
   });
+
+  // BACKLOG P2-60. The other side: asked for in the language a `sql` file asks for (`auto`: MySQL), a problem LeetCode offers in one
+  // dialect that shares the file is fetched in that one, with the starter LeetCode sent. Python3's case is problem 175 fetched in Pandas
+  // (the `fetchProblem` specs above); the last two rows of the table above are of no choice and of a language the setting names
+  it.each(['mssql', 'postgresql', 'oraclesql'])(
+    'fetches a problem LeetCode offers in %s alone in that language when it is asked for in MySQL: the one language sharing MySQL\'s file that LeetCode offers',
+    async (language) => {
+      const offered = sqlProblemResponse.data.question.codeSnippets.filter(snippet => snippet.langSlug === language);
+
+      const problem = await new LeetCodeCrawler({ transport: answering({ ...sqlQuestion, codeSnippets: offered }) }).fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'mysql');
+
+      expect(problem).toMatchObject({ language, codeSnippet: offered[0].code });
+    },
+  );
 
   it.each([
     ['languages, none of them one this extension supports', [{ lang: 'PHP', langSlug: 'php', code: '<?php\n' }], ' (it offers: PHP)'],
@@ -2907,8 +2949,8 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
 });
 
 // BACKLOG P2-46. The captures imported at the top are the transport's answers here: the topics are LeetCode's, in LeetCode's order. The
-// Premium-only problem and the ones without a Python3 starter carry their topics too — a list, not `null` — and keep the kind of their
-// own error.
+// Premium-only problem and the ones without a starter in the language asked for carry their topics too — a list, not `null` — and keep
+// the kind of their own error.
 describe('the problem query as LeetCode answered it, with topicTags (captured 2026-11-30)', () => {
   /** A crawler whose transport answers every request with `capture`. */
   const crawlerAnswering = (capture: unknown): LeetCodeCrawler =>
@@ -2917,8 +2959,10 @@ describe('the problem query as LeetCode answered it, with topicTags (captured 20
   it.each([
     ['Two Sum', twoSumCapture, 1, 'two-sum', 'python3', ['Array', 'Hash Table']],
     ['LRU Cache', lruCacheCapture, 146, 'lru-cache', 'python3', ['Hash Table', 'Linked List', 'Design', 'Doubly-Linked List']],
-    // No Python3 starter: asked in a language LeetCode offers, the topics come with it
+    // No Python3 starter: asked in a language LeetCode offers, the topics come with it — and asked for in Python3, the problem comes in
+    // Pandas since BACKLOG P2-60, the one language sharing Python3's file that the capture offers, the topics with it
     ['Second Highest Salary', secondHighestSalaryCapture, 176, 'second-highest-salary', 'mysql', ['Database']],
+    ['Second Highest Salary', secondHighestSalaryCapture, 176, 'second-highest-salary', 'python3', ['Database']],
     ['Word Frequency', wordFrequencyCapture, 192, 'word-frequency', 'bash', ['Shell']],
   ] as const)('%s: the topics are the names of topicTags', async (title, capture, number, slug, language, topics) => {
     // The fixture's claim: the capture holds the field, a list of entries with a string name
@@ -2938,10 +2982,12 @@ describe('the problem query as LeetCode answered it, with topicTags (captured 20
     await expect(crawlerAnswering(meetingRoomsCapture).fetchProblem(252, 'Meeting Rooms', 'meeting-rooms')).rejects.toMatchObject({ kind: 'paid-only' });
   });
 
-  it('a problem without a Python3 starter, asked for in Python3, rejects as no-snippet: its topics are a list all the same', async () => {
+  // Since BACKLOG P2-60 the problem comes in Pandas when Python3 is asked for, the capture offering Pandas (the row above). Java shares
+  // a file with no language the capture offers, so asked for in Java the problem is refused
+  it('a problem without a Java starter, asked for in Java, rejects as no-snippet: its topics are a list all the same', async () => {
     expect(secondHighestSalaryCapture.data.question.topicTags).toEqual([{ name: 'Database' }]);
 
-    await expect(crawlerAnswering(secondHighestSalaryCapture).fetchProblem(176, 'Second Highest Salary', 'second-highest-salary'))
+    await expect(crawlerAnswering(secondHighestSalaryCapture).fetchProblem(176, 'Second Highest Salary', 'second-highest-salary', 'java'))
       .rejects.toMatchObject({ kind: 'no-snippet' });
   });
 });

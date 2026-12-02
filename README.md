@@ -206,7 +206,8 @@ editor. A file that exists already is opened and left as it is, so a solution in
 with the problem — unless it is open with unsaved edits, when it is opened as it is —, and a folder in the file's place is reported, not opened. Languages that share an extension get a file
 each: one made in Pandas or in a SQL dialect other than MySQL says which language it is written in before the extension
 (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and a Python3 or MySQL file keeps the extension alone
-(`1-two-sum.py`, `175-combine-two-tables.sql`). The file goes into the folder of `leetcode.workspaceFolder` (see
+(`1-two-sum.py`, `175-combine-two-tables.sql`). The name is by the language the command asks for, so a problem LeetCode offers in
+Pandas alone, fetched at `auto`, lies in a file named as Python3's. The file goes into the folder of `leetcode.workspaceFolder` (see
 [Settings](#settings)). With no folder (none open in VS Code and the setting not an absolute path) the command says so and
 does nothing; so does a setting that names no language, before the list opens. Its shortcut is `Option+Cmd+J Cmd+N` /
 `Ctrl+Alt+J Ctrl+N`.
@@ -365,7 +366,12 @@ Pandas. The description then goes into the file as comments of that language, ab
 `auto` the language is the file's: a `.java` file gets Java and a `.go` file Go; a file in a language the extension does not
 write in, plain text for one, gets Python3. `LeetCode: New Problem File` makes a file of its own and reads none, so at `auto` its
 file is Python3's. Pandas and three of the four SQL dialects have no file language of their own in
-VS Code (`sql` is MySQL's), so only the setting asks for them. A value the setting does not offer is reported when the
+VS Code (`sql` is MySQL's), so only the setting asks for them. When LeetCode has no code for a problem in Python3 or MySQL and in
+exactly one language that shares their file, the problem comes in that one: a problem LeetCode offers in Pandas alone goes into a `.py`
+file in Pandas, and one it offers in a single SQL dialect into a `.sql` file in that dialect. Any other language is never swapped for
+another: asked for Pandas, a problem LeetCode offers in Python3 alone is reported (see "Troubleshooting").
+`LeetCode: New Problem File` names its file by the language it asks for, before LeetCode answers, so a problem that comes in Pandas
+lies in a file named as Python3's. A value the setting does not offer is reported when the
 command runs, and nothing is fetched (see "Troubleshooting"): before the list opens, for the two commands that show one.
 `LeetCode: New Problem File` reads the setting again when you pick, so a value set while its list is open is what the pick meets.
 
@@ -677,7 +683,7 @@ failed search left the list empty, as if nothing matched:
 |-------------------------|-------|------------|
 | `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title. From `LeetCode: Show Hints`, see its own row below |
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
-| `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file (database and Pandas problems have no Python3 code). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
+| `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file. A problem LeetCode offers in Pandas alone goes into a `.py` file in Pandas, and one it offers in a single other SQL dialect into a `.sql` file in that dialect, so neither is reported (see `leetcode.language`). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |
 | `is not a language this extension supports` | A language the extension does not know was asked for. No command asks for one: it is refused before LeetCode is asked | Nothing was fetched. Report the message |
 | `"leetcode.language" is set to` | The setting names no language the extension supports: a typo, another case than LeetCode's (`Python3`), or a language the extension leaves out (`php`, `python`, which is LeetCode's Python 2). `LeetCode: Fetch Problem` reports it before its list opens, so nothing is searched or fetched, and so does `LeetCode: New Problem File`; `LeetCode: Fetch Daily Problem` reports it before LeetCode is asked for today's challenge | Set it to `auto` or to a value the setting offers, spelled as it lists it |
 | `Could not reach LeetCode` | The request failed before LeetCode answered: no connection, a name lookup failure, a dropped connection | Check your internet connection, then try again |

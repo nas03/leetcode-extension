@@ -4978,7 +4978,7 @@ the same counts again after the review — INFRA-72's two in each, red before an
 clean tree); with `PYTHONDONTWRITEBYTECODE=1` before the run on 1.148.0, 263 passing, 4 pending, exit 0 — a reading, not the gate. INFRA-72's
 fix is `df07faa` on `autonomy-infra`, not in this lane's tree when this was committed.
 
-### [ ] P2-59 · No capture shows the slug of any language but the five of problem 175 `S`
+### [x] P2-59 · No capture shows the slug of any language but the five of problem 175 `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-two-sum.json` offers 19 languages (`lang`/`langSlug`): C++ cpp, Java java, Python3 python3, Python python, JavaScript javascript, TypeScript typescript, C# csharp, C c, Go golang, Kotlin kotlin, Swift swift, Rust rust, Ruby ruby, PHP php, Dart dart, Scala scala, Elixir elixir, Erlang erlang, Racket racket — Scala is back. The shell `live-word-frequency.json` offers `bash` (Bash) alone; the database `live-second-highest-salary.json` five. Left: `languages.test.ts` holds the table to them, and a decision for any language the table leaves out.
 **Why:** Found while building P1-1a. Its table names nineteen languages by the slug LeetCode's `codeSnippets` carries (`src/text/languages.ts`).
 Five — MySQL, MS SQL Server, PostgreSQL, Oracle and Pandas — are as `src/test/unit/responses/combine-two-tables.json` sends them, and a spec
@@ -4992,8 +4992,49 @@ any language LeetCode offers that the table leaves out — Scala may be back —
 **Note (from P2-80, 2026-12-01):** the order of the table decides file names since that item — the first language of an extension keeps the name by
 the extension alone (`fileEnding`) —, so a language added there in Pandas' or in a SQL dialect's family goes after Python3 or MySQL; one put before
 either renames files, and `src/test/unit/text/languages.test.ts` and `src/test/unit/problemFile.test.ts` turn red on it.
+**Decision (loop, 2026-12-02):** the six the captures offer and the table leaves out stay out; the table is still the nineteen of P1-1a. The
+captures name them, with their starters: `python` (Python), PHP, Scala — back, as the Done when foresaw —, Elixir, Erlang and Racket.
+(a) `python`: a second Python. VS Code gives a document of either the language `python`, which is Python3's row here (P1-1a's decision 2), so
+under `auto` the editor could not tell the two apart; only a setting naming `python` would ask for it (and a file of its own would be
+`1-two-sum.python.py`, `fileEnding`, P2-80). (b) PHP: the reason the table's comment gave up to now — its starter opens with `<?php`, above
+which a comment is output, not a comment (P1-1a's record says it too, from memory) — is not what the capture shows: the captured starter opens
+with `class Solution {` and the file holds no `<?php` [read 2026-12-02 in `live-two-sum.json`: `git grep -c -F "<?php"` names no line]. It is
+left out as the other four are. (c) All six: nothing asks for them, and a row is a user-visible change — the setting's list in `package.json`,
+README's and the message's, with a spec on the text `formatProblemContent` writes in it —, which no item asks for; the captures hold the name and
+the starter a row would be built from, and not the rest of a row — the languages VS Code gives its files, the extension and the comment syntax,
+which are the extension's to choose. To overturn: name the languages. No item is filed: one that asks for a language opens it.
+**Done (this commit, 2026-12-02):** `src/test/unit/text/languages.test.ts`: a table of the three captures — `live-two-sum.json` (19 languages,
+13 of the fourteen rows), `live-word-frequency.json` (Bash alone) and `live-second-highest-salary.json` (the five again) —, each counted first,
+then every language the table holds named as LeetCode did (`lang` by `langSlug`); and one spec holding the captures to offering every row of the
+table and no language it leaves out but the six, so each of the nineteen rows is held to a capture. The comment of `LANGUAGES`
+(`src/text/languages.ts`) says which capture holds which row, names the six and gives the decision; its claim about PHP's starter is gone. The
+comment of the shebang spec in `src/test/unit/text/comments.test.ts` cites the capture: no capture under `src/test/unit/responses/` shows a
+starter that opens with a shebang [executed 2026-12-02: `git grep -l -F 'code":"#!'` over it names no file]; Word Frequency's Bash starter
+opens with a comment. No row changes and nothing a user sees changes: no README, CHANGELOG or CLAUDE.md entry. 99 raw lines over 4 files.
+[executed 2026-12-02, macOS arm64]
+Green on the table as it was: the fourteen are as LeetCode sends them. Mutants in `src/text/languages.ts`, each reverted to an empty diff: Go
+named `Golang` (the table's spec red: `golang: expected 'Golang' to be 'Go'`); Ruby's slug `ruby2` (the spec of the six red: `ruby` among the
+left out; the table's spec stayed green, as it names rows alone); a row for Fortran, which no capture offers (red: `expected [ 'fortran' ] to
+deeply equal []`); a row for Scala (red: `scala` gone from the six). `npm run check` 2107 tests. `npm run test:ext` exit 0 on 1.148.0 with the
+change: 273 passing, 4 pending, the folder run 1 passing — the counts of the clean tree before any change, as the unit specs are not in the
+suite and of `src/text/languages.ts` a comment alone changed. The floor was not run. Review: 5.6 min / 86k tokens / 37 tool uses,
+foreground: APPROVE, no must-fix, three should-fix, all taken — the count of raw lines, the comment of the shebang spec, and a "Nothing uses
+the module yet" of the spec's header, stale since P1-1c —; two follow-ups: a clause of the decision on what else a row needs (taken), and
+P2-299, CLAUDE.md's "Network" convention (filed below).
 
-### [ ] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
+### [ ] P2-299 · CLAUDE.md's "Network" convention names `handoff/repro/` alone as the source of a captured response `S`
+**Why:** Found in the review of P2-59. The convention reads "A captured response a spec uses is copied byte for byte into
+`src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`)", and `handoff/` is to go once BACKLOG has
+consumed it. The `live-*.json` captures came otherwise: those of 2026-11-30 were made by a human with
+`.claude/loop/live-capture/capture.mjs`, unauthenticated, as the headers of `leetcodeCrawler.network.test.ts` and `languages.test.ts` say;
+those of 2026-12-01 (`live-examples-rotate-array.json`, `live-examples-merge-sorted-array.json`) are "captured from LeetCode" to the header
+of `examples.test.ts`, which names no source. A session proving a copy of one of them is told to look under `handoff/`, which the headers of
+the specs that read them do not name as their source; whether a copy is there was not looked at (the loop's shell cannot read the folder).
+**Done when:** the convention says that a capture made after 2026-11-28 is a human's — the loop is offline (rule 9) —, names the script
+where a spec's header names it, and asks each capture's header to name its source; the header of `examples.test.ts` does once a human says
+how its two of 2026-12-01 were made. An orphan beside P2-59, as the text lane has no inbox: the integrator routes it.
+
+### [x] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
 **Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file
 takes Python3 and a `sql` file MySQL (P1-1a's decision 2). A database problem that LeetCode offers in Pandas and in no other Python, or in
 PostgreSQL alone, is then refused with `no-snippet`, although the file could hold it; the setting `leetcode.language` has to name the language.
@@ -5003,6 +5044,59 @@ Extensions give SQL files language ids of their own (`pgsql`, by one account): w
 **Note (from P2-80, 2026-12-01; read, not run):** a problem file made in Pandas or in a SQL dialect other than MySQL is named with the language
 since that item (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and `LeetCode: Fetch Problem` at `auto` in it still writes
 Python3 or MySQL, as VS Code gives such a file `python` or `sql` whatever its name says: one source more for the decision, if the name is to count.
+**Decision (loop, 2026-12-02):** the first way. `languageToWrite(language, offered)` (`src/text/languages.ts`, pure) says which language a problem is
+written in, from the row asked for and the slugs LeetCode offers: the row asked for when it is among them; otherwise, from a row that VS Code names a
+file by (`editorLanguages`: Python3 for `python`, MySQL for `sql`, what `auto` asks for there), the one other row sharing its file extension when
+LeetCode offers exactly one — Pandas for Python3, MS SQL Server, PostgreSQL or Oracle for MySQL —; otherwise none, and the crawler raises
+`no-snippet` for the language asked for, as before. `fetchProblem` writes the problem in that row: `language`, the comment syntax and the Python
+handling are its, and the cache keeps the problem under the language asked for. Beyond the Done when's letter, four clauses to ratify. (a) Never
+from a row only the setting can name (Pandas and three dialects, which VS Code gives no file): it was named — Two Sum asked for in Pandas is
+reported although LeetCode offers Python3, as P1-1c's spec already pinned; the crawler cannot tell a setting naming `python3` or `mysql` from
+`auto`, and both are served alike. (b) Exactly one: with two or three dialects offered and no MySQL, which of them is nobody's choice — the
+message names the slugs, as before. (c) The second way is what the message did from P1-1c on, and it is the defect: the setting is one for every
+fetch, so under `auto` in a `.py` or `.sql` file it had to be changed per problem. (d) A language id of an extension's own (`pgsql`) names no row,
+as P1-1a pinned it (`languageByEditor`): by one account and in no capture. Such a file falls back to Python3 at `auto`, and from there to Pandas; a
+problem LeetCode offers in PostgreSQL alone is reported in it. An id to add is an item's. The note from P2-80: a file's name does not count — in
+`….pythondata.py` at `auto` the command still asks for Python3, which now brings a Pandas problem in Pandas and every other in Python3. Costs: no
+message names the language taken — the success message names the problem alone, as before, and the starter says which it is —; `LeetCode: New
+Problem File` names its file before LeetCode answers, so a Pandas problem at `auto` lies in a file named as Python3's; and under
+`leetcode.makeRunnable` a Pandas problem meets P2-72's defect on this road too, as it does with the setting naming Pandas.
+**Done (this commit, 2026-12-02):** `src/test/unit/text/languages.test.ts`: `languageToWrite` in four specs — two tables of eight rows, a copy of a
+row, and the rows another is taken from (Python3 and MySQL alone) —; the title of P2-80's spec of the plain name no longer says such a file is never
+written in another of them. `src/test/unit/leetcodeCrawler.network.test.ts`: the captured problem 175 asked for in Python3 comes in Pandas (the
+spec that read its message of `no-snippet`); Python3's message with slugs to ask for, on a problem LeetCode offers in MySQL alone; the SQL family,
+asked for in MySQL and offered in one dialect alone, for each of three; two rows of the table of the message — three dialects offered and no MySQL,
+and MySQL alone offered, asked for in PostgreSQL —; the capture of 176 asked for in Python3 as a row of the table of the topics, and its spec of
+`no-snippet` asked for in Java. README (`leetcode.language`, `LeetCode: New Problem File`, the row of the message), CHANGELOG (Changed, after
+P2-80's bullet), three clauses of CLAUDE.md; and comments that said a file is named by the language the problem is written in (`src/problemFile.ts`,
+`src/newFile.ts`) or named P2-60 nowhere (`src/text/languages.ts`, `src/fetchAndInsert.ts`, the crawler's `language`). No suite spec changed: none of
+the suite meets the change. 296 raw lines over 11 files.
+[executed 2026-12-02, macOS arm64]
+Observed with a throwaway spec of the crawler's file, since removed: asked for in Python3, the capture of 175 gives `language: 'pythondata'`, the
+same problem field for field as `pythondata` asked for on another crawler, and a second ask returns the cached object; `formatProblemContent` of
+it opens a raw docstring (`r"""`), the header and the description, then `import pandas as pd`.
+Mutants, each reverted to an empty unstaged diff: the asked-and-offered return dropped (4 specs red); the guard of a language only the setting
+names dropped (5, P1-1c's "Two Sum, asked for in Pandas" among them); "exactly one" read as "one or more" (3); the shared-file filter dropped
+(5); the crawler reporting the language asked for (4); the crawler not asking `languageToWrite` (5). Not told apart by any mutant:
+`isPython(written)` from `isPython(row)`, the rows of a file being Python together or not.
+`npm run check` 2132 tests. `npm run test:ext` exit 0 on 1.148.0 with the change: 273 passing, 4 pending, the folder run 1 passing — the counts of
+the clean tree. The floor was not run: no suite file changed.
+Review: 4.2 min / 103k tokens / 46 tool uses, foreground: APPROVE, no must-fix, three should-fix, all taken — the paragraph of `LeetCode: New
+Problem File` in README says the name is by the language asked for; the comments of `src/problemFile.ts` and `src/newFile.ts` named the language
+written in and not the one asked for; the header of `src/text/languages.ts`, the JSDoc of the fetch's language in `src/fetchAndInsert.ts` and the
+crawler's `language` named P2-60 not at all or by Pandas alone —; five follow-ups: one filed as P2-301, one a note under P2-72, three in the decision
+above (clause (a) to ratify, the name `New Problem File` gives its file, `pgsql`). The reviewer re-derived the six mutants' counts: no vacuous row.
+
+### [ ] P2-301 · No message says that a problem came in another language of its file `S`
+**Why:** Found in the review of P2-60. Since it a problem LeetCode offers in Pandas alone goes into a `.py` file in Pandas, and one it offers in a
+single SQL dialect into a `.sql` file in that dialect, and the success message reads `Successfully fetched problem: … (…)` for every language: a
+user who asked for nothing — `auto` in such a file — or who set `leetcode.language` to `python3` or `mysql` is not told that the starter is in
+another language; the starter alone says which (`import pandas as pd`, `-- Write your PostgreSQL query statement below`). `LeetCodeProblem`
+says the language written in (`language`) and not the one asked for, so no command can tell the two apart.
+**Done when:** the crawler's problem says which language was asked for as well as which it was written in — a field, or what the fetch resolves with
+beside the problem —, and the message of each of the three commands says so where they differ (`… LeetCode has no Python3 starter for it, so it
+came in Pandas`), with a spec per command; or a decision that the starter is tell enough, in which case README says so. An orphan beside P2-60, as
+the text lane has no inbox: the integrator routes it.
 
 ### [x] P2-61 · CHANGELOG: the bullet of P1-5a ends with a sentence twice `S`
 **Why:** Found while placing P1-1a's bullet in `## [Unreleased]`. Under "Development", "Added `src/text/runnable.ts`" ends with "No setting
@@ -5617,6 +5711,8 @@ call of a method alone, and a Pandas starter's `def` stands in no class (`src/te
 `leetcodeCrawler.network.test.ts`. No command writes Pandas before P1-1d.
 **Done when:** a decision — Pandas is left out of the setting, and the spec flips on purpose; or its examples become calls of its function, which
 needs what a table's input becomes in Python, a `DataFrame` LeetCode does not write; README's row of the setting says which.
+**Note (from P2-60, 2026-12-02):** reachable at `auto` since P2-60 — a `.py` file gets a problem LeetCode offers in Pandas alone in Pandas —, and no
+longer by the setting alone. Whether `LeetCode: Run Examples` and `LeetCode: Debug Examples` take such a file was not looked at.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
