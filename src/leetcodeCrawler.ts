@@ -14,7 +14,8 @@ export interface LeetCodeProblem {
    * (Python3, Pandas): there its class definitions are uncommented, and, for a problem fetched with the setting
    * `leetcode.makeRunnable` on, it is made runnable (`src/text/runnable.ts`): the typing import above it, `pass` in
    * every empty body under a one-line `def` or `class`, and a main block with a call for each example. It is what stands
-   * below the description's comments.
+   * below the description's comments — as `formatProblemContent` (`src/text/python.ts`) writes it: with LF line endings and without
+   * the line breaks at its end (BACKLOG P2-66, P2-374); as LeetCode sent it, line endings included, is what the crawler hands on.
    */
   codeSnippet: string;
   problemNumber: number;
@@ -37,6 +38,13 @@ export interface LeetCodeProblem {
    * the setting names (BACKLOG P2-60, `languageToWrite`).
    */
   language: string;
+  /**
+   * The language `fetchProblem` was asked for — LeetCode's `langSlug` of a row of `LANGUAGES` —, beside `language`, the one the problem
+   * is written in. The two differ when LeetCode has no starter in the language asked for and exactly one in a language that shares its
+   * file (BACKLOG P2-60): a command's message then says so (`otherLanguageNote`, src/text/languages.ts; BACKLOG P2-301). Absent on a
+   * problem the crawler did not build — one a test hands a command —, and then no message speaks of another language.
+   */
+  askedLanguage?: string;
   /**
    * Every description the extension may have written for the problem from this answer of LeetCode's: the text `htmlToText` makes of its
    * content with the examples kept and with them removed — both ways of the setting `leetcode.keepExamples`, whichever this fetch used
@@ -693,8 +701,9 @@ export class LeetCodeCrawler {
       url: problemUrl(problemSlug),
       showHeader: showHeader,
       // The language the problem is written in, whose row's comments the description follows (formatProblemContent): the one asked
-      // for, or the one of its file that LeetCode offers (BACKLOG P2-60)
+      // for, or the one of its file that LeetCode offers (BACKLOG P2-60); and the one asked for, said beside it (BACKLOG P2-301)
       language: written.slug,
+      askedLanguage: language,
       // Both ways of `leetcode.keepExamples` from this one answer: what an earlier fetch with the other may have written (BACKLOG P2-293)
       descriptions: keepExamples ? [description, htmlToText(content, { keepExamples: false })] : [htmlToText(content, { keepExamples: true }), description],
     };

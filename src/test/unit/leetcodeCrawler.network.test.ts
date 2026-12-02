@@ -164,6 +164,8 @@ describe('fetchProblem', () => {
       showHeader: true,
       // Python3, the language asked for when none is (BACKLOG P1-1c; the specs of the language are at the end of this file)
       language: 'python3',
+      // And the language asked for is said beside it, the same one here (BACKLOG P2-301)
+      askedLanguage: 'python3',
       // The description both ways of `leetcode.keepExamples`, from this one answer (BACKLOG P2-293): the spec after the next
       descriptions: [expect.stringContaining('Example 1'), problem.description],
     });
@@ -354,6 +356,19 @@ describe('fetchProblem', () => {
     // The fixture's claim: the capture holds Pandas' starter, the one that imports pandas
     expect(pandas?.code).toContain('import pandas as pd');
     expect(problem).toMatchObject({ language: 'pythondata', codeSnippet: pandas?.code });
+    // BACKLOG P2-301. The problem says which language was asked for beside the one it is written in: what a command's message reads to say
+    // that the problem came in another
+    expect(problem).toMatchObject({ askedLanguage: 'python3' });
+  });
+
+  // BACKLOG P2-301. Asked for in Pandas, the same problem is written in Pandas — the same capture, field for field — and the two languages
+  // are one: nothing is to be said of another
+  it('says the language asked for beside the one written in: both Pandas, for the captured problem 175 asked for in Pandas', async () => {
+    post.mockResolvedValue(graphqlResponse({ question: { ...sqlProblemResponse.data.question, topicTags: null } }));
+
+    const problem = await new LeetCodeCrawler().fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'pythondata');
+
+    expect(problem).toMatchObject({ language: 'pythondata', askedLanguage: 'pythondata' });
   });
 
   // Python3's message with languages to ask for: a problem LeetCode offers in a language that shares no file with Python3
@@ -2192,16 +2207,17 @@ describe('the language of the starter (BACKLOG P1-1c)', () => {
   /** A transport that answers every request with `question`. */
   const answering = (question: unknown) => vi.fn<Transport>().mockResolvedValue(graphqlResponse({ question }).data);
 
-  // Two Sum's answer holds three starters — C++, Python3 and Java, in that order —, so that one that is not the second is seen to be picked
+  // Two Sum's answer holds three starters — C++, Python3 and Java, in that order —, so that one that is not the second is seen to be picked.
+  // Its two languages: the one written in and the one asked for (BACKLOG P2-301), the same here
   it.each(twoSumQuestion.codeSnippets.map((snippet, at) => [snippet.langSlug, at] as const))(
-    'takes the starter LeetCode names by the slug asked for, %s: the problem differs from Python3\'s in its starter and its language alone',
+    'takes the starter LeetCode names by the slug asked for, %s: the problem differs from Python3\'s in its starter and its two languages alone',
     async (language, at) => {
       const transport = answering(twoSumQuestion);
       const python = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum');
 
       const problem = await new LeetCodeCrawler({ transport }).fetchProblem(1, 'Two Sum', 'two-sum', language);
 
-      expect(problem).toEqual({ ...python, codeSnippet: twoSumQuestion.codeSnippets[at].code, language });
+      expect(problem).toEqual({ ...python, codeSnippet: twoSumQuestion.codeSnippets[at].code, language, askedLanguage: language });
     },
   );
 
@@ -2267,7 +2283,7 @@ describe('the language of the starter (BACKLOG P1-1c)', () => {
 
       const problem = await new LeetCodeCrawler({ transport: answering({ ...sqlQuestion, codeSnippets: offered }) }).fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'mysql');
 
-      expect(problem).toMatchObject({ language, codeSnippet: offered[0].code });
+      expect(problem).toMatchObject({ language, codeSnippet: offered[0].code, askedLanguage: 'mysql' });
     },
   );
 

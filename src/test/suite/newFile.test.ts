@@ -139,6 +139,36 @@ const postgresqlContent = [
 ].join('\n');
 
 /**
+ * `data` of an answer to the problem query with Pandas' starter alone (BACKLOG P2-301): the same problem, as LeetCode offers a
+ * database problem it has no Python3 starter for. Asked for Python3 — the setting at `auto` —, the problem comes in Pandas (BACKLOG
+ * P2-60). Not captured either.
+ */
+const pandasProblem = {
+    question: {
+        ...problem.question,
+        codeSnippets: [{ lang: 'Pandas', langSlug: 'pythondata', code: 'import pandas as pd\n\ndef generate(numRows: int) -> pd.DataFrame:\n    ' }],
+    },
+};
+
+/** What the file holds in Pandas: the description in a docstring, as Python3's is, a blank line, Pandas' starter code with its line of spaces. */
+const pandasContent = [
+    'r"""',
+    "Pascal's Triangle",
+    'LeetCode 118 - Difficulty: Easy',
+    'Topics: Array, Dynamic Programming',
+    'URL: https://leetcode.com/problems/pascals-triangle/',
+    '',
+    "Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+    '"""',
+    '',
+    'import pandas as pd',
+    '',
+    'def generate(numRows: int) -> pd.DataFrame:',
+    '    ',
+    '',
+].join('\n');
+
+/**
  * "Pascal's Triangle" as a problem the crawler resolved with — what the answer `problem` above builds —, for a crawler of the
  * test's. Python3 whatever language the command asked for: the answer is the test's, and what the command asked for is read off
  * the file's name.
@@ -250,6 +280,20 @@ suite('newProblemFile', () => {
         // Shown in an editor, as it is on disk
         assert.deepStrictEqual(showing(file), [content]);
         assert.deepStrictEqual(shown.information, [`Created ${name} with Pascal's Triangle (Easy).`]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // BACKLOG P2-301. LeetCode's answer offers Pandas' starter alone and the setting is at `auto`, Python3: the problem comes in Pandas (BACKLOG
+    // P2-60), in a file named as Python3's, and the message says so — before it the starter alone did
+    test('says when the problem came in another language than the one asked for', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, name);
+        const shown = nothingShown();
+
+        await newProblemFile(crawlerOn([], undefined, pandasProblem), pick, inFolder(folder, shown));
+
+        assert.strictEqual(await readFile(file, 'utf8'), pandasContent);
+        assert.deepStrictEqual(shown.information, [`Created ${name} with Pascal's Triangle (Easy). LeetCode has no Python3 starter for it, so it came in Pandas.`]);
         assert.deepStrictEqual(shown.errors, []);
     });
 
@@ -553,6 +597,42 @@ suite('newProblemFile', () => {
                 codeSnippets: [{ lang: 'MySQL', langSlug: 'mysql', code: '# Write your MySQL query statement below\n\nselect 1;\n\n' }],
             },
         };
+        const content = [
+            "# Pascal's Triangle",
+            '# LeetCode 118 - Difficulty: Easy',
+            '# Topics: Array, Dynamic Programming',
+            '# URL: https://leetcode.com/problems/pascals-triangle/',
+            '#',
+            "# Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+            '',
+            '# Write your MySQL query statement below',
+            '',
+            'select 1;',
+            '',
+        ].join('\n');
+
+        await newProblemFile(crawlerOn([], undefined, mysql), pick, { ...inFolder(folder, shown), languageSetting: () => 'mysql' });
+
+        assert.strictEqual(await readFile(file, 'utf8'), content);
+        assert.deepStrictEqual(showing(file), [content]);
+        assert.deepStrictEqual(shown.information, ["Created 118-pascals-triangle.sql with Pascal's Triangle (Easy)."]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // BACKLOG P2-374. The starter is written with LF line endings, as the description is, whatever LeetCode sent: the crawler hands a starter on
+    // as LeetCode wrote it, line endings included, and one with CRLF line endings gave a file of two line endings — the description's LF and
+    // the starter's CRLF. No capture shows such a starter (src/test/unit/leetcodeCrawler.network.test.ts): LeetCode's answer here is the test's
+    test('a file of a starter that LeetCode sends with CRLF line endings holds LF ones alone', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, '118-pascals-triangle.sql');
+        const shown = nothingShown();
+        const mysql = {
+            question: {
+                ...postgresqlProblem.question,
+                codeSnippets: [{ lang: 'MySQL', langSlug: 'mysql', code: '# Write your MySQL query statement below\r\n\r\nselect 1;\r\n\r\n' }],
+            },
+        };
+        // The file of the starter with LF line endings, line for line (the spec above)
         const content = [
             "# Pascal's Triangle",
             '# LeetCode 118 - Difficulty: Easy',

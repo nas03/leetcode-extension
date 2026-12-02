@@ -995,6 +995,24 @@ suite('LeetCode: Fetch Problem', () => {
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
 
+    // BACKLOG P2-301. Since BACKLOG P2-60 a problem LeetCode offers in Pandas alone comes in Pandas when Python3 is asked for, and no
+    // message said so: the starter alone did. The problem's two languages differ, and the message says so
+    test('says when the problem came in another language than the one asked for', async () => {
+        const { first, shown, answer, run } = await pickedAndFetching();
+        // As the crawler resolves with it: written in Pandas, LeetCode's starter for it, and the language asked for said beside it
+        const inPandas: LeetCodeProblem = {
+            ...pascalsTriangleProblem,
+            language: 'pythondata',
+            askedLanguage: 'python3',
+            codeSnippet: 'import pandas as pd\n\ndef generate(numRows: int) -> pd.DataFrame:\n    ',
+        };
+        answer(inPandas);
+        await run;
+
+        assert.strictEqual(first.getText(), formatProblemContent(inPandas) + 'first\n');
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy). LeetCode has no Python3 starter for it, so it came in Pandas."]);
+    });
+
     // BACKLOG P2-41: a file closed meanwhile is not opened again — the insert is reported as not done
     test('a file closed meanwhile takes nothing, and the insert is reported as not done', async () => {
         const { first, shown, answer, run } = await pickedAndFetching();

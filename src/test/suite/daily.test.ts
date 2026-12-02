@@ -235,6 +235,32 @@ suite('LeetCode: Fetch Daily Problem', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
+    // BACKLOG P2-301. LeetCode's answer offers Pandas' starter alone, and the file is Python's: asked for Python3, the challenge comes in
+    // Pandas (BACKLOG P2-60), and the message says so — before it the starter alone did. Run again, the description is replaced, and that
+    // message says so as well: its comments are the other language's as much as the starter is
+    test("says when today's challenge came in another language than the one asked for, inserting it and replacing its description alike", async () => {
+        const document = await openDocument();
+        const shown = nothingShown();
+        // Pandas' starter alone: as LeetCode answers for a database problem it offers in no other Python. Not captured either
+        const pandasProblem = {
+            question: {
+                ...problem.question,
+                codeSnippets: [{ lang: 'Pandas', langSlug: 'pythondata', code: 'import pandas as pd\n\ndef generate(numRows: int) -> pd.DataFrame:\n    ' }],
+            },
+        };
+
+        await fetchDailyProblem(crawlerOn([], undefined, pandasProblem), recording(shown));
+        await fetchDailyProblem(crawlerOn([], undefined, pandasProblem), recording(shown));
+
+        assert.deepStrictEqual(shown.information, [
+            "Successfully fetched problem: Pascal's Triangle (Easy). LeetCode has no Python3 starter for it, so it came in Pandas.",
+            "Replaced the description of Pascal's Triangle (Easy). The code below it is unchanged, and the starter code was not written again. LeetCode has no Python3 starter for it, so it came in Pandas.",
+        ]);
+        // The starter that came in is in the file, once: the second run wrote no second copy
+        assert.strictEqual(document.getText().split('import pandas as pd').length, 2);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
     test('when LeetCode cannot say which problem it is, it reports the cause and inserts nothing', async () => {
         const document = await openDocument();
         const shown = nothingShown();

@@ -21,6 +21,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **A file ends with one line break, whatever LeetCode's starter ends with**: LeetCode ends some of its starters — SQL and Bash among
   them — with a line break of their own, and a file of such a problem — `LeetCode: Fetch Problem` in MySQL, or `New Problem File` — ended
   with a blank line. The line breaks at a starter's end are left out; a file whose starter ends without one is as it was (BACKLOG P2-66).
+- **A file has one line ending, whatever line endings LeetCode's starter has**: a starter LeetCode sent with CRLF line endings, or
+  with a carriage return alone, was written under a description whose lines end in LF, and `New Problem File` wrote a file of two line
+  endings. The starter's line endings are now made LF, as the description's are — as the crawler makes a Python starter's with
+  `leetcode.makeRunnable` on —; in an editor VS Code gives the text the document's line ending, as it did before. A starter LeetCode
+  sends with LF is as it was (BACKLOG P2-374).
 - **A title typed with its words apart from each other is found**: `tree sum` lists 124 Binary Tree Maximum Path Sum and `two input` the
   "Two Sum" problems with "Input" in their titles — every word you type somewhere in the title, whatever the case and however much space
   you leave between the words, as LeetCode's own search matched them, here in the order you type them. Since the search runs over the
@@ -73,6 +78,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem's hints, where it asked for the problem fetched last — another problem's, when another was fetched since —, and `LeetCode: Run
   Examples` and `LeetCode: Debug Examples` run its examples, where they refused the file. The two link commands are as before: they use the
   address as it is (BACKLOG P2-83).
+- **A command's message says when a problem came in another language than the one asked for**: `LeetCode: Fetch Problem`,
+  `Fetch Daily Problem` and `New Problem File` write a problem LeetCode offers in Pandas alone, or in one SQL dialect, in that
+  language when asked for Python3 or MySQL, and said nothing of it — the starter alone showed it. Their message now ends
+  `LeetCode has no Python3 starter for it, so it came in Pandas` (BACKLOG P2-301).
 
 ### Development
 

@@ -64,7 +64,8 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         replaces the reader; it and the cursor are read once LeetCode has answered; P1-4a).
                         Where the rule says so, the lines of the description the extension wrote for that problem are replaced by the
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
-                        message says so (P1-4b).
+                        message says so (P1-4b). Of a problem that came in another language than the one asked for (`askedLanguage` beside `language`, P2-301)
+                        the message says so too, of an insert and of a replaced description alike — `otherLanguageNote`, `src/text/languages.ts`.
                         The fetch is injected; progress and messages are too (they default to VS Code's). `deps.beforeEdit` is a step between the
                         read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188) —
                         read from the source by a unit spec, which fails on an `await` between the two calls — a `for await` statement too, by its `await` modifier (P2-205) —
@@ -82,7 +83,8 @@ src/statusBar.ts        createFetchStatusBarItem(): the status-bar item `$(code)
 src/problemFile.ts      solutionFileName(number, slug, fileEnding) / solutionFolder / solutionFolderOfSetting: the name (by the
                         language's extension since P1-1f, by `fileEnding` since P2-80) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
-                        writes it — every effect injected, none defaulted, what ends the file's name among them, told no more of the language than that (P1-9; run by New Problem File, P1-9f) (pure)
+                        writes it — every effect injected, none defaulted, what ends the file's name among them, told no more of the language than that (P1-9; run by New Problem File, P1-9f); its message
+                        says when the problem came in another language than the one asked for (`otherLanguageNote`; P2-301) (pure)
 src/problemFileDisk.ts  whatIsAt / writeNewFile / fillEmptyFile: the disk behind three of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there, an empty one is filled by an append that
                         creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33)
@@ -124,7 +126,8 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         `unsupported-language`, before LeetCode is asked; `fetchDailyProblem(language)` hands it on; with no starter in the language
                         asked for and one in a single language sharing its file, that one is written in instead — Pandas for Python3, a SQL dialect for
                         MySQL, never from a language only the setting names —, by `languageToWrite` since P2-60: the problem's `language` says which, and
-                        the cache holds it under the one asked for) — with the last
+                        the cache holds it under the one asked for; the problem's `askedLanguage` says which was asked for, beside `language`, which it was
+                        written in, and a command's message reads the two — `otherLanguageNote`, `src/text/languages.ts`; P2-301) — with the last
                         on, a problem whose starter is Python's (Python3, Pandas: `isPython`, as `uncommentClassDefinitions` is) has its
                         `codeSnippet` made runnable by `runnableStarter`, a function of this module over `runnableCode`,
                         `sampleCalls` and `exampleInputs` of `src/text/runnable.ts` (P1-5c); fetchProblemList
@@ -158,14 +161,16 @@ src/text/languages.ts    LANGUAGES: the languages a problem can be written in �
                         the first of them in the table, LeetCode's slug of the language before it, so that no two languages name one file (P2-80);
                         `languageToWrite(language, offeredSlugs)`: the language a problem is written in — the one asked for when LeetCode offers it; else, from
                         Python3 or MySQL, the rows VS Code names a `.py` and a `.sql` file by, the one language sharing the file that LeetCode offers, and none
-                        when LeetCode offers none or two of them (P2-60))
+                        when LeetCode offers none or two of them (P2-60);
+                        `otherLanguageNote(problem)`: what a message says of a problem whose `askedLanguage` is another than its `language` — `LeetCode has no Python3 starter for
+                        it, so it came in Pandas` — and an empty string where the two are one or none is said (P2-301))
 src/text/python.ts      formatProblemContent (header — title, number, difficulty, topics, URL; none when the problem's
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) — in a line comment every text first takes the path of a description's (`plainIn`;
                         `lineBreaksOfPlainText`, `src/text/html.ts`): a line separator, a carriage return, ends a line and a control character but tab is dropped, a NUL
                         kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space (`fieldIn`), for the extension reads
                         the header back by its layout. One path for every language of the line-comment kind, which holds as long as each counts no line break the
-                        path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying), docstringUrl (the URL of the header a
+                        path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying; its line endings made LF since P2-374 — `\r\n`, and a `\r` alone, as `runnableStarter` makes a Python starter's —, the crawler handing the starter on as LeetCode wrote it), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
                         docstring, asked first; the link commands' reader since P2-67 and Show Hints' since P2-290; both through `commentHeader`, which looks where `problemComments` does), formatProblemComments (the comments alone, no line break after the
@@ -279,7 +284,7 @@ scripts/test/           hook.test.js and keybinding.test.js (see Commands)
 
 QuickPick input → debounce → `searchProblems(query)` (every form — number, title, "number. title", each behind a difficulty prefix `e:`/`m:`/`h:` too since P1-3 — over the problem
 list that `fetchProblemList` keeps for 24 h, by `searchProblemList`, which reads the query with `parseSearchQuery`; no request per search) → user picks → `fetchAndInsert` →
-`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `LeetCode: Fetch Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` passes the language it chose the same way (P1-1e); `New Problem File` passes the language the setting names since P1-1f — Python3 at `auto`, as it reads no editor —; LeetCode offering no starter in that language and one in a single language sharing its file, the problem comes in that one instead — Pandas for Python3, a SQL dialect for MySQL (P2-60, `languageToWrite`) — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
+`fetchProblem(id, title, slug, language)` — since P1-1d the fourth argument is the language `LeetCode: Fetch Problem` chose when it ran: the one the setting `leetcode.language` names, or under `auto` that of the active document (`problemLanguage`; a value naming none is reported before the list opens); `Fetch Daily Problem` passes the language it chose the same way (P1-1e); `New Problem File` passes the language the setting names since P1-1f — Python3 at `auto`, as it reads no editor —; LeetCode offering no starter in that language and one in a single language sharing its file, the problem comes in that one instead — Pandas for Python3, a SQL dialect for MySQL (P2-60, `languageToWrite`; the problem says both languages, `askedLanguage` beside `language`, and the message of a command that writes it says so, P2-301) — → `question(titleSlug)` → `htmlToText` (removes the Examples on the
 way — unless `leetcode.keepExamples` is on: `removeExamplesFromHtml`, `removeExamples`) +
 `uncommentClassDefinitions(python3 snippet)` — under `leetcode.makeRunnable` (P1-5c) the starter is then made runnable:
 `runnableCode` of it, with LF line endings, and of `sampleCalls` over `exampleInputs` of the description converted with its
