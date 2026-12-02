@@ -347,8 +347,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   commands (`pickProblem.test.ts`, `showHints.test.ts`); never block a test on user input.
 - Network: unit tests never hit the live API — `vi.mock('axios', () => ({ default: { post: vi.fn() } }))`
   or the injected transport (P0-4a). A captured response a spec uses is copied byte for byte into
-  `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`);
-  a body too large to copy is an inlined excerpt that names its source file.
+  `src/test/unit/responses/`. Those of 2026-11-28 came from that day's investigation (`handoff/repro/`; prove a copy with `git diff --no-index`);
+  one made after that day is a human's — the loop is offline (rule 9) —, made with a script of `.claude/loop/live-capture/` (`capture.mjs` on 2026-11-30,
+  as the headers of `leetcodeCrawler.network.test.ts` and `languages.test.ts` name it; every batch after the first a script numbered higher — `capture2.mjs` ran
+  that day too), and the record under the item that asked for it, in BACKLOG — a `Captured (human, …)` line; two read `Capture (human, …)` — names the day,
+  the script and what the capture holds. Each capture's header names its source (P2-299): the path under `handoff/repro/`, or, for a human's, the day and the
+  script — or the BACKLOG item whose record names it. A body too large to copy is an inlined excerpt that names its source file.
 - `fetchProblem`, `fetchDailyProblem`, `fetchHints`, `fetchExamples`, `searchProblems`, `fetchProblemList` and `refreshProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2, P0-10f, P1-10e, P1-11b),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.

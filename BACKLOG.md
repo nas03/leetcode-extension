@@ -5628,13 +5628,29 @@ should-fix taken — the fixture claims that the example's heading stands two li
 document were the comments not found; a premise that could not fail, gone —; one follow-up filed beside this item: P2-370.
 `npm run check` (2573 tests) and `npm run test:ext` green.
 
-### [ ] P2-370 · The MySQL spec of P2-293 repeats the setup of `problem175()` beside it: fold it onto the helper `S`
+### [x] P2-370 · The MySQL spec of P2-293 repeats the setup of `problem175()` beside it: fold it onto the helper `S`
 **Why:** From the review of P2-341. `src/test/unit/text/comments.test.ts` builds problem 175 in MySQL — fetched with its examples kept and
 handed both descriptions — twice: in the spec of a change further down (P2-293) and in `problem175()`, the fixture of the two KNOWN QUIRK
 specs under it. The helper asserts what that spec asserts for itself, so a change to the capture or to `descriptions` is made in two places.
 [read, not run]
 **Done when:** the P2-293 spec takes `problem175()` and asserts nothing the helper already does; its answers are as they were, and the helper's
 premises are not weakened to take it.
+**Done:** this commit — `src/test/unit/text/comments.test.ts`: `problem175()` stands above the spec of P2-293 with its setup and its four premises
+as they were, and that spec takes `{ fetched, old, shorter }` from it; what it asserts is its own — that the line under the example's heading,
+two lines past the shorter one's end, is changed — and its two answers, as they were. Gone from it, as the helper asserts them: the shorter one
+equal to the kept one's first lines (the helper's first premise) and the kept one's line under the shorter one's end not `# mine` (its second
+holds it `#`). Three comments reworded, and one stale since P2-341 righted — "the control of the spec above" named the P2-293 spec from two
+specs below it; the CHANGELOG's first Development bullet of `[Unreleased]`. No product source changed; the spec above the helper,
+of the trimmed save, builds the problem a third time: P2-396. [executed 2026-12-03, macOS arm64, VS Code 1.149.0] The spec file: 888 tests before
+and after; the gate 3080 in 50 four times — the baseline, the fold, the review's fixes, the final tree —; ext 326 passing and 2 pending at the
+baseline, 328 passing and none after the fold, 324 passing and 4 pending on the final tree — 328 in all each time, the pending ones' cause not
+read in this run —, then 1 passing, exit 0 each time. Five mutants, each red and restored (the numstat read after each): a helper premise broken,
+`'# Example 2:'` for `'# Example 1:'` — before the fold 4 red under `-t mysql`, the spec of P2-293 green among the 36; after it 5 red, that spec
+the first of them —; the helper's `'#`' premise — 5 red, that spec among them —; each of the spec's two answers (`end: 61` for `33`; `end: 33`
+for `34`); its `changed` left unchanged — its one premise red. Review: loop-reviewer, foreground, one read: APPROVE, no must-fix; two should-fix
+taken (a premise comment that read as denying the helper's premises; "under those" with no plural antecedent); three follow-ups — P2-396 filed,
+the stale comment taken here, and one occurrence for INFRA-153's record, in the core inbox: the reviewer's first `npm run check` was red at
+`brokenOutput.test.ts:86`, `ENOTCONN` where the spec holds `EPIPE`, green unpiped right after and in the session's four runs.
 
 ### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.
@@ -5833,7 +5849,7 @@ foreground: APPROVE, no must-fix, three should-fix, all taken — the count of r
 the module yet" of the spec's header, stale since P1-1c —; two follow-ups: a clause of the decision on what else a row needs (taken), and
 P2-299, CLAUDE.md's "Network" convention (filed below).
 
-### [ ] P2-299 · CLAUDE.md's "Network" convention names `handoff/repro/` alone as the source of a captured response `S`
+### [x] P2-299 · CLAUDE.md's "Network" convention names `handoff/repro/` alone as the source of a captured response `S`
 **Why:** Found in the review of P2-59. The convention reads "A captured response a spec uses is copied byte for byte into
 `src/test/unit/responses/` (source: `handoff/repro/`; prove a copy with `git diff --no-index`)", and `handoff/` is to go once BACKLOG has
 consumed it. The `live-*.json` captures came otherwise: those of 2026-11-30 were made by a human with
@@ -5844,6 +5860,44 @@ the specs that read them do not name as their source; whether a copy is there wa
 **Done when:** the convention says that a capture made after 2026-11-28 is a human's — the loop is offline (rule 9) —, names the script
 where a spec's header names it, and asks each capture's header to name its source; the header of `examples.test.ts` does once a human says
 how its two of 2026-12-01 were made. An orphan beside P2-59, as the text lane has no inbox: the integrator routes it.
+**Decision (loop, 2026-12-03; for a human to ratify):** a human has said how the two of 2026-12-01 were made, a day before this item was filed
+(`8230323`): the first line of P2-182's record (`cb32be1`) reads `Captured (human, 2026-12-01, .claude/loop/live-capture/capture3.mjs,
+fetchExamples' own query, unauthenticated)`. The Why did not look it up, so the last clause waited on nobody: the header names that record.
+**Done:** this commit — CLAUDE.md's "Network" convention: the captures of 2026-11-28 are `handoff/repro/`'s, a copy proved with
+`git diff --no-index`; one made after that day is a human's (rule 9), made with a script of `.claude/loop/live-capture/` — `capture.mjs` on
+2026-11-30, as the headers of `leetcodeCrawler.network.test.ts` and `languages.test.ts` name it, and every batch after the first a script numbered
+higher —; the record under the item that asked for it names the day, the script and what the capture holds; each capture's header names its source:
+the path, or the day and the script, or the BACKLOG item whose record names it. `src/test/unit/examples.test.ts`: its header names the source of
+each of its ten captures — five by `capture2.mjs` on 2026-11-30 (P2-87's record), two by `capture3.mjs` and two by `capture4.mjs` on 2026-12-01
+(P2-182's, P2-193's), `r10-daily.json` by its path under `handoff/repro/` —. The CHANGELOG's first Development bullet. [read, not run:
+`.claude/loop/live-capture/capture.mjs` is in no lane's worktree (Read: no such file), and the loop's shell cannot read `handoff/` (this item's
+Why), so this session proved no copy; that six scripts exist and made these captures is the records' — eleven of the thirteen lines say
+"unauthenticated", and P2-298's and P2-194's, `capture6.mjs` and `capture5.mjs`, name no query either.] Eight files import a capture and four
+suite specs read one by name, all naming no path and no script (`git grep -L -E "handoff/repro|live-capture" -- <the files that read one>`),
+`languages.test.ts` names none for problem 175's, and no spec holds a header to naming a source: P2-398, an orphan beside this item. For whoever
+deletes `handoff/` (CLAUDE.md's Layout): the convention's "prove a copy with `git diff --no-index`" goes with the folder. Gate: `npm run check`
+3080 in 50 — the baseline, the change, the review's fixes, the final tree —; `npm run test:ext` on VS Code 1.149.0 324 passing, 4 pending, then
+1 passing, exit 0, three times — the baseline, the change, after the review's fixes; no file under `src/` changed after it —; `npx vsce ls`
+names the six files. Not run: the floor, the probe, CI.
+No mutant: no spec reads the convention or the header. Review: loop-reviewer, foreground, one read: APPROVE, no must-fix; two should-fix taken
+(P2-398's count, four suite specs more; CLAUDE.md's `capture2.mjs`, of 2026-11-30 too); its follow-ups: the line on `handoff/`'s deleting here,
+and the Decision above, a human's to ratify. 3.8 min / 90k tokens / 50 tool uses.
+
+### [ ] P2-398 · Twelve files read a capture and name no path and no script, and no spec holds a header to naming a source `S`
+**Why:** Found on building P2-299, whose convention in CLAUDE.md asks each capture's header to name its source. Since it the header of
+`src/test/unit/examples.test.ts` does. Of the files that import a capture, `git grep -L -E "handoff/repro|live-capture" -- <them>` lists eight that
+name neither: the suite's one reader `src/test/suite/captured.ts` (the folder alone), `src/test/unit/captured.test.ts` (two captures; a pointer to
+`examples.test.ts`), `src/test/unit/capturedList.ts` (five pages; their days, and P2-298 alone of their items), `src/test/unit/search/local.test.ts`
+(`live-list-page-skip100.json`), `src/test/unit/text/comments.test.ts` and `src/test/unit/text/html.test.ts` (`combine-two-tables.json`, of
+2026-11-28), `src/test/unit/text/exampleCases.test.ts` (fifteen; days and three items) and `src/test/unit/text/runnerScript.test.ts` (seven; days
+and P2-182); `src/test/unit/text/languages.test.ts` names `capture.mjs` for three captures and no path for problem 175's. Four suite specs read a
+capture by name through `captured()` and `capturedCrawler()` and name neither too: `acceptance.test.ts`, `debugExamples.test.ts`,
+`runExamples.test.ts` and `showHints.test.ts`. BACKLOG has the source of each — a `Captured (human, …)` line per script, `capture.mjs` to
+`capture6.mjs` —, and no spec reads a header: one that names no source fails nothing.
+**Done when:** each of those headers names the source of the captures it reads as the convention asks — the path under `handoff/repro/`, or the day,
+a human's, and the script or the item whose record names it —, from BACKLOG's record of each; and a unit spec reads, as text, every file under
+`src/test` that imports a capture or reads one by name, and fails on one whose header names none. The files are more than one lane's: the integrator
+routes it. An orphan beside P2-299, as the text lane has no inbox.
 
 ### [x] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
 **Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file
@@ -6766,6 +6820,16 @@ specs of `src/test/unit/text/literal.test.ts` green and `npm run check` green; o
 **Notes:** an orphan beside P2-13 and P2-390, the text lane having no inbox: the integrator routes it. Not this item's [read]: two module-level
 patterns with a cursor that nothing writes — `TOKEN` of `src/text/runnable.ts` (`gy`), read through `matchAll`, which reads a pattern it makes
 from it, and `ANY_ITEM` of `src/text/exampleCases.ts` (`g`), read through `replace`, which sets the cursor back to 0.
+
+### [ ] P2-396 · The spec of the trimmed save builds problem 175 as `problem175()` does: a third copy, left by P2-370 `S`
+**Why:** From the review of P2-370. In `src/test/unit/text/comments.test.ts` the spec of problem 175 written with its examples kept and trimmed
+on save (`asFetched(keepExamples)`) builds the problem the helper `problem175()` builds: its `asFetched(true)` is the helper's `fetched` field
+for field and its `old` the helper's `old`; its fetch, `asFetched(false)`, is `{ ...fetched, description: removed }` — the problem the helper
+builds for `shorter` and hands out neither. P2-370's Why counted the problem built twice and its Done when named the spec of P2-293 alone,
+so this one stayed. [read, not run]
+**Done when:** `problem175()` hands out what that spec needs — the description without the examples, or the problem fetched without them —, with
+its premises as they are or stronger; the spec takes from the helper, asserts nothing the helper already does, and its answers are as they were.
+**Notes:** an orphan beside P2-13, P2-390 and P2-395, the text lane having no inbox: the integrator routes it — the text lane's by its file.
 
 ### [ ] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
 **Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was

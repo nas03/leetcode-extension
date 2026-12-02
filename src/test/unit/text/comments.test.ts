@@ -727,43 +727,8 @@ describe('the comments of a problem, found in a document and written again in th
     expect(problemComments(asFetched(false), [...saved, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: old.length - 1 });
   });
 
-  // Problem 175's description without its examples is the one with them, cut short (src/test/unit/leetcodeCrawler.network.test.ts). Written
-  // with the examples kept, one of their lines changed since — edited, or changed on LeetCode —, and fetched with them again: the document
-  // holds the shorter one line for line, and goes on as the longer one does before it parts from it. That is the longer one, and it is read
-  // to its last comment line: ended at the shorter one's last line, its examples would stay under the new comments as a second copy
-  it('mysql: comments of problem 175 written with the examples kept and changed in them since are read to their last comment line', () => {
-    const question = sqlProblem.data.question;
-    const kept = htmlToText(question.content, { keepExamples: true });
-    const removed = htmlToText(question.content, { keepExamples: false });
-    const fetched = written('mysql', {
-      title: question.title,
-      description: kept,
-      descriptions: [kept, removed],
-      codeSnippet: question.codeSnippets[0].code,
-      difficulty: question.difficulty,
-      problemNumber: 175,
-      topics: [],
-      url: 'https://leetcode.com/problems/combine-two-tables/',
-    });
-    const old = formatProblemComments(fetched).split('\n');
-    const shorter = formatProblemComments({ ...fetched, description: removed }).split('\n');
-    // An example's line, two lines past the shorter one's end, changed
-    const changed = old.map((line, index) => (index === shorter.length + 2 ? `${line} (changed)` : line));
-    // The premise: the shorter one ends where the examples begin, and the line changed is one of theirs
-    expect(old.slice(0, shorter.length)).toEqual(shorter);
-    expect(changed[shorter.length + 2]).not.toBe(old[shorter.length + 2]);
-
-    expect(problemComments(fetched, [...changed, '', 'SELECT 1;', ''])).toEqual({ start: 0, end: old.length - 1 });
-    // The control: written without the examples, a comment of the user's right under them — the document parts from the longer one at
-    // once —, and fetched with them: the shorter one, and the comment stays
-    expect(old[shorter.length]).not.toBe('# mine');
-    expect(problemComments(fetched, [...shorter, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: shorter.length - 1 });
-  });
-
-  // BACKLOG P2-341. Two limits of that rule, each KNOWN QUIRK (pinned, not endorsed): the first waits for a rule a human decides, and the
-  // second is what comparing lines cannot see. Both are shown on problem 175, which the spec above fetches: `old` the comments written
-  // with its examples kept, `shorter` those of the description without them, one line above the blank comment that opens the examples
-  /** Problem 175 (the capture) in MySQL, fetched with its examples kept and handed both descriptions, as the spec above fetches it. */
+  /** Problem 175 (the capture) in MySQL, fetched with its examples kept and handed both descriptions. What the spec under it (BACKLOG
+   * P2-293) takes, and the two KNOWN QUIRK specs under that one too (BACKLOG P2-341); none asserts what this asserts (BACKLOG P2-370). */
   const problem175 = (): { fetched: LeetCodeProblem; old: string[]; shorter: string[] } => {
     const question = sqlProblem.data.question;
     const kept = htmlToText(question.content, { keepExamples: true });
@@ -780,8 +745,8 @@ describe('the comments of a problem, found in a document and written again in th
     });
     const old = formatProblemComments(fetched).split('\n');
     const shorter = formatProblemComments({ ...fetched, description: removed }).split('\n');
-    // The premise of both specs: the shorter one is the kept one cut where its examples begin — one line above their blank comment, two
-    // above the example's heading — and the heading is in the kept one once
+    // The premise of every spec that takes it: the shorter one is the kept one cut where its examples begin — one line above their
+    // blank comment, two above the example's heading — and the heading is in the kept one once
     expect(old.slice(0, shorter.length)).toEqual(shorter);
     expect(old[shorter.length]).toBe('#');
     expect(old[shorter.length + 1]).toBe('# Example 1:');
@@ -789,6 +754,27 @@ describe('the comments of a problem, found in a document and written again in th
     return { fetched, old, shorter };
   };
 
+  // Problem 175's description without its examples is the one with them, cut short (src/test/unit/leetcodeCrawler.network.test.ts). Written
+  // with the examples kept, one of their lines changed since — edited, or changed on LeetCode —, and fetched with them again: the document
+  // holds the shorter one line for line, and goes on as the longer one does before it parts from it. That is the longer one, and it is read
+  // to its last comment line: ended at the shorter one's last line, its examples would stay under the new comments as a second copy
+  it('mysql: comments of problem 175 written with the examples kept and changed in them since are read to their last comment line', () => {
+    const { fetched, old, shorter } = problem175();
+    // An example's line, two lines past the shorter one's end, changed
+    const changed = old.map((line, index) => (index === shorter.length + 2 ? `${line} (changed)` : line));
+    // The shorter one ends where the examples begin, and the example's heading stands two lines past its end — the helper's premises;
+    // of this spec: the line under that heading is changed
+    expect(changed[shorter.length + 2]).not.toBe(old[shorter.length + 2]);
+
+    expect(problemComments(fetched, [...changed, '', 'SELECT 1;', ''])).toEqual({ start: 0, end: old.length - 1 });
+    // The control: written without the examples, a comment of the user's right under them — the document parts from the longer one at
+    // once, where the helper's blank comment `#` stands —, and fetched with them: the shorter one, and the comment stays
+    expect(problemComments(fetched, [...shorter, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: shorter.length - 1 });
+  });
+
+  // BACKLOG P2-341. Two limits of that rule, each KNOWN QUIRK (pinned, not endorsed): the first waits for a rule a human decides, and the
+  // second is what comparing lines cannot see. Both are shown on problem 175, as `problem175()` above hands it out: `old` the comments
+  // written with its examples kept, `shorter` those of the description without them, one line above the blank comment that opens the examples
   // First: the longer one is told from a comment of the user's under the shorter one by one line — the first past the shorter one's end, which
   // the document must hold as the longer one writes it. Where the longer one was changed in that line itself, the blank line gone or
   // something written on it, the document passes for the shorter one with a comment of the user's under it: the comments end at the
@@ -815,8 +801,8 @@ describe('the comments of a problem, found in a document and written again in th
   // Second: a line is held with the whitespace at its end left out (P2-293), and the longer one's line there — the first past the shorter
   // one's end — is blank. A blank comment of the user's right under the shorter one is that line too, `# ` as much as `#` to the letter: the
   // document is read as the longer one and to its last comment line, the blank comment and a comment of the user's under it going with the
-  // old comments. With a word in it the comment stays, as the control of the spec above holds. Of the two rows, `# ` is the whitespace's
-  // doing, and `#` is the extension's own blank line, which no comparison of lines tells from it
+  // old comments. With a word in it the comment stays, as the control of the P2-293 spec holds and its own under it. Of the two rows,
+  // `# ` is the whitespace's doing, and `#` is the extension's own blank line, which no comparison of lines tells from it
   it.each([
     ['"# "', '# '],
     ['"#"', '#'],

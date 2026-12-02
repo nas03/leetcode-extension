@@ -83,6 +83,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   holds `$(name)` — the syntax of an icon, to VS Code: the address and the slug as they came, into messages, the title of the list
   of hints, a hint's row and the message of a problem with no hints. Pinned as a known quirk, for BACKLOG P2-23 to measure and
   to flip. No change to the extension's behaviour (BACKLOG P2-70a).
+- The header of the unit spec `src/test/unit/examples.test.ts` names where each captured answer it reads came from — for LeetCode's answers of
+  2026-11-30 and 2026-12-01: the script a human made them with, the day, and the BACKLOG item whose record says what each holds —, and CLAUDE.md's
+  "Network" convention asks as much of every capture's header: a capture made after 2026-11-28 is a human's, since the loop is offline. No change
+  to the extension's behaviour (BACKLOG P2-299).
+- The unit spec `src/test/unit/text/comments.test.ts` of a re-fetch in MySQL — problem 175 written with its examples kept, one of their
+  lines changed since — takes its problem from `problem175()`, the helper above it, which the two KNOWN QUIRK specs under it took it from
+  already, and asserts nothing the helper asserts. Its answers are as they were. No change to the extension's behaviour (BACKLOG P2-370).
 - What axios rejects with at a cancel — `ERR_CANCELED` "canceled" — is built in one function of the HTTP seam, `cancelledError`, where
   `sendWithTimeout` and the crawler's wait before a retry each built its own copy. No change to the extension's behaviour (BACKLOG P2-384).
 - The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of
