@@ -9639,7 +9639,7 @@ by Ctrl+C, leave no process of the test's profiles and not the second launch's f
 lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers still hold is where a removal fails: `removedOnExit`
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
 
-### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -9653,8 +9653,32 @@ followed by `ps`, finds no process and no profile.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the probe is the infra lane's file. Its block at the end
 of the script (`require.main === module`) can take `endRunWhenOutputFails` from `out/test/brokenOutput.js` — it already reads
 `out/test/vscodeVersion.js` for `--floor` —, as the launcher does (`src/test/runTest.ts`).
+**Done:** this commit — built. [executed 2026-12-02, macOS arm64, VS Code 1.149.0, Node v24.22.3] `node scripts/test/keybinding.test.js
+2>&1 | head -3`: `head` left at 5.6 s, the script ended 2.6 s later — 8.2 s in all, the instance closed and its profile removed
+first —, and the temporary folder held no new `vsc-kb-*` after either of two runs; `vsc-kb-vh41Mx`, the infra lane's of 13:12, was
+there before and after (a human's to remove). Not read: that no process stayed — `ps` is in no allowlist of the loop —; a profile
+goes only once its instance has exited (`instance.close`). Nor the script's status in that run, which a pipe's last command hides:
+the unit spec reads 130 of the started script. Fix: `endRun(signal, { instances, exit })`, which the handler of each signal calls
+now and which a failed write of either stream calls as SIGINT — a run a signal is ending already is ended as that signal —, and
+`endWhenOutputFails(streams, end)`, in the script after the launcher's `endRunWhenOutputFails` and not taken from `out/`: a spec
+starts the script from a repository with nothing compiled, and the launcher's `interruptRun` acts on the process it runs in.
+Specs in `src/test/unit/keybindingProbe.test.ts` (four): the script started from a copy in a repository whose
+@vscode/test-electron is a stand-in that writes one line into a pipe nobody reads and never answers, once with its stdout closed
+and once with its stderr closed — status 130 each time, no `.vscode-test` asked for —; `endRun` closes each instance that runs
+before it exits, and a launch asked for after is refused; `endWhenOutputFails` ends the run on the first failed write alone. Before
+the fix the two of the started script read `[1, null]`. Four mutants red: stderr not bound (one: `[1, null]`); a listener that
+ends nothing (two: still running at 10 s); the exit before the closes (one: the order); the run not marked interrupted (one: the
+launch not refused — that mutant left `vsc-kb-aaZKLR` in the temporary folder, for `launch` throws at `spawn` after its
+`mkdtempSync`; removed through a throwaway spec). The two specs of the started script ran on macOS alone: Linux and Windows are
+for CI's first run to read. Not fixed here: a failed write during the download leaves the archive it staged (INFRA-157), and a failed
+write on the last line, the summary, ends the script with 130 or with the run's own status, by which of the two lands first — nothing
+is left behind either way.
+**Blocked:** the Done when's `ps` is in no allowlist of the loop, so "no process" is a human's reading — unblocked when one runs
+`node scripts/test/keybinding.test.js 2>&1 | head -3`, then `ps -ax -o pid,command | grep -- "--user-data-dir=.*vsc-kb-"`, finds no
+process, records it here and marks the item `[x]`.
+**Attempts:** 0 (the build is this commit's; nothing is parked)
 
-### [ ] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
+### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
 an untitled document edited through the API read `isDirty === false` in the second launch. A VS Code that stays up on its save
 prompt — `files.hotExit` `off` and a dirty file — would hold the launcher until someone answers, and the library's `ctrlc2`
@@ -9665,6 +9689,44 @@ recorded — how long the launcher waited and what it left —; if the launcher 
 with its spec, and the same run shows it end.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it in that lane's line of
 `scripts/lanes.conf`, or closes it as not worth a run.
+**Done:** this commit — measured: the launcher is not held, so no second emit is built. The Done when's own state — `dirty === true`
+on an untitled document holding the typed text — was not reached on VS Code 1.149.0: the API reads `isDirty === true` while such a
+document is empty (three runs) and `false` once it holds the `x` (two runs, one reading it so a second later; not read why — the
+`isDirty === false` INFRA-146 read after its edit is this). [executed 2026-12-02, macOS arm64, Node v24.22.3; a throwaway driver
+under vitest starting `out/test/runTest.js` with both pipes read and a throwaway spec of the second launch printing its document's
+state, the pipes destroyed once the line was read] On 1.149.0, with `files.hotExit` set to `off` in the second launch's own profile
+and an untitled document typed into through `executeCommand('type', …)`: the output closed at the first reading, the document still
+empty (one run), then once the `x` was in it, `dirty === false` (two runs): the launcher ended 1.25 s and 1.6 s after the close,
+status 1, and the temporary folder held no `leetcode-ws-*` and no `vscode-ws-*` — the third run's time was lost to the driver's
+window —; the suite ending with that document open and no interrupt (one run): VS Code exited 0, 1.1 s after the suite. The same
+with a file of the launch's folder, `dirty.txt`, typed from `clean` to `xclean` — `dirty === true` —: the interrupt (one run): 1.55 s,
+status 1, nothing left; the suite's end (one run): exit 0 after 1.1 s; `workbench.action.quit` run by the spec while it was still
+running (one run): exit 1 after 1.2 s, the library reporting `Test run failed with code 1`. On the floor, VS Code 1.74.0, the file and
+the interrupt alone (one run): 1.0 s, status 1, nothing left. So in the window the launcher opens no dirty file kept VS Code up — on
+the signal, on the suite's end, on `workbench.action.quit` —, and the interrupt is not held: "how long it waited" is 1.0 to 1.6 s and
+"what it left" is nothing; that no prompt was shown is read from its exit, not seen. Not measured: a main process that hangs; other
+platforms; a user's window, where the prompt is looked for by reading.
+A lesson from the driver: two of its ten runs failed in the first launch — P2-1's spec of the bundle by its title in one, by the same
+cause in the other —, both after a compile that reported type errors: tsc writes its unbundled `out/extension.js` all the same and
+the bundle step does not run (CLAUDE.md, Gotchas). A launcher is started after a compile that reported nothing.
+Review: loop-reviewer, foreground: APPROVE, no must-fix; six should-fix, all taken — the count of runs per reading, the clause that
+says the Done when's own state was not reached, "no prompt shown" marked as read from the exit and not seen, the floor's run named
+as the signal alone, the library's message of the quit run, INFRA-146's wording. Its follow-up is INFRA-159.
+
+### [!] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
+**Why:** INFRA-146's second part, what INFRA-151 left. The interrupt of a failed output emits SIGINT once (`interruptRun`,
+`src/test/brokenOutput.ts`), and the library's `killTree` runs on a second alone. A window with a dirty file does not hold the
+launcher (INFRA-151); a main process that hangs, or is stopped, would — read, not run: the signal is not taken, VS Code does not
+close, and the launcher waits until someone presses Ctrl+C.
+**Done when:** with the main process of the launcher's VS Code stopped — `kill -STOP <pid>`, named by `ps`, which the loop's shell
+is denied — and the launcher's output closed, what happens is recorded: how long the launcher waited and what it left. Then either a
+second emit after a deadline is built in `interruptRun`, with a spec of `src/test/unit/brokenOutput.test.ts`, and the same run shows
+the launcher end by itself; or the item is closed as not worth a run.
+**Blocked:** the run needs `ps` to name the main process — unblocked when a human makes it and records it here, or the integrator
+closes the item.
+**Attempts:** 0
+**Notes:** Filed by the tooling lane, which has no inbox: the integrator lists it in that lane's line of `scripts/lanes.conf`, or
+closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what VS Code took when it closed (INFRA-146, INFRA-151).
 
 ### [ ] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
@@ -9689,6 +9751,20 @@ of `src/`. None of the three is in the tree [read 2026-12-02: no `require(`, no 
 that a deliberate circumvention needs no guard; whichever is built, one mutant per route turns it red.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox; the infra lane owns `eslint.config.mjs`, so the integrator routes it.
 For the `.d.ts` route, `src/test/unit/node16.test.ts` already walks the files that compile holds.
+
+### [ ] INFRA-157 · A failed write of the probe's output during the download of VS Code leaves the archive it staged `S`
+**Why:** Review of INFRA-150. A signal removes the archive the download staged (INFRA-21): `downloadVSCode` in
+`scripts/test/keybinding.test.js` listens for `ENDING_SIGNALS` alone, and a failed write of the output ends the run through `endRun`,
+which is no signal — the script exits with 130 past the download's `finally`. The script prints nothing of its own before the
+download ends, but what the library reports goes to its `reporter.error`, `console.error`: a reader that leaves during a download
+whose errors that reports — `2>&1 | head`, each retry reporting — ends the run with the zip staged in the temporary folder, as before
+INFRA-150, when the script died of the error. Read, not run.
+**Done when:** a failed write of either stream during the download removes the archive it staged as a signal does, and a spec of
+`src/test/unit/keybindingProbe.test.ts` holds it with a stand-in download; CLAUDE.md's row of the probe says so.
+**Notes:** Filed beside INFRA-154 by the tooling lane, which has no inbox; the probe is the infra lane's file. One shape: the output's
+listener ends the run by emitting on the process the signal the download hears, as the launcher's `interruptRun` does
+(`src/test/brokenOutput.ts`) — which no spec can call in its own process; or `downloadVSCode` listens for the errors of the streams
+as it does for `signals`.
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing

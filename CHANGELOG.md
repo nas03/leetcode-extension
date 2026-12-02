@@ -89,6 +89,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   ever stale —, and an exemption by name hides any module state the class would reach later. Every pattern of that module that keeps a
   cursor is now made where it is read. The spec's reading of a top-level `const` written through, which those two stood for on the
   tree, is held now on text of the spec's own (BACKLOG P2-383). No change to the extension's behaviour.
+- The keybinding probe piped into `head` no longer dies of the failed write and leaves its profile behind: a failed write to its
+  stdout or to its stderr is taken as Ctrl+C — the instance it started is closed and its profile removed, and the script ends with
+  130. Before, the error had no listener, the script ended of it, and the profile stayed in the temporary folder. No change to the
+  extension's behaviour (BACKLOG INFRA-150).
 - CI finds out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
   `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
   the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step
