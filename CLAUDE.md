@@ -140,7 +140,9 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         a search answers at once while it is true, and while it is false — nothing kept, a download on its way or not —,
                         the search downloads the list first, and the list says it waits (P2-49): false while a refresh is on its way when
                         nothing is kept and true when a list is; false again once the list is a day old, from memory or from the store;
-                        `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e);
+                        `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e) — as
+                        captured 2026-11-30, a hint is HTML and is handed over as text (`htmlToText`, its examples kept); `[]` is no hints
+                        and `null` a Premium-only problem's, reported `paid-only` (P2-73);
                         `fetchExamples(slug)` asks for a problem's `content`, `exampleTestcases` and `metaData`, in a request of their own that keeps
                         nothing (P1-11b: nothing calls it until P1-11e)
 src/text/html.ts        htmlToText(html, { keepExamples }): LeetCode's HTML → plain text (pure)

@@ -1040,11 +1040,14 @@ export class LeetCodeCrawler {
   /**
    * Fetch the hints of a problem from LeetCode, in a request of their own that asks for `hints` alone (BACKLOG P1-10e): a
    * hint is a spoiler, and a field LeetCode may not serve then fails this request alone. Resolves with LeetCode's hints, in
-   * its order — an empty list for a problem it lists no hints for. Nothing is kept: every call asks LeetCode, and the
-   * problem `lastFetchedProblem()` hands out is left as it was.
+   * its order, each as text — LeetCode sends a hint as HTML, as it does the description (BACKLOG P2-73) —: an empty list for a
+   * problem it lists no hints for. Nothing is kept: every call asks LeetCode, and the problem `lastFetchedProblem()` hands out is
+   * left as it was.
    * @param titleSlug LeetCode's own slug of the problem
    * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an
-   *   answer whose `hints` is not a list of strings (blocked) and an answer without the problem (not-found)
+   *   answer without the problem (not-found), one whose `hints` is null (paid-only: LeetCode serves the hints of Premium-only
+   *   problems to subscribers, and answers a problem without hints with an empty list) and one of another shape, `hints` not a
+   *   list of strings (blocked)
    */
   async fetchHints(titleSlug: string): Promise<string[]> {
     const query = `
@@ -1062,10 +1065,18 @@ export class LeetCodeCrawler {
     }
     // Read as unknown: only `T` of the request says what the answer is. Reading on would crash, or show a hint that is not text
     const hints: unknown = typeof question === 'object' ? (question as { hints?: unknown }).hints : undefined;
+    // Apart from the shape, and before it: a Premium-only problem's answer holds null here (`live-hints-meeting-rooms.json`), where
+    // LeetCode answers a problem it lists no hints for with an empty list (`live-hints-add-two-numbers.json`; BACKLOG P2-73)
+    if (hints === null) {
+      // LeetCode serves the hints of Premium-only problems to subscribers only
+      throw new LeetCodeError('paid-only', `"${titleSlug}" is a LeetCode Premium problem: its hints are only available to subscribers.`);
+    }
     if (!Array.isArray(hints) || !hints.every(hint => typeof hint === 'string')) {
       throw new LeetCodeError('blocked', `LeetCode's answer about the hints of "${titleSlug}" has an unexpected shape — the extension may need an update.`);
     }
-    return hints;
+    // Each hint is HTML, and is handed over as text, as the description is. The examples are kept: a hint is no description, and
+    // nothing of it is to be cut as a section of examples is — one that starts with "Example:" stays whole (BACKLOG P2-73)
+    return hints.map(hint => htmlToText(hint, { keepExamples: true }));
   }
 
   /**

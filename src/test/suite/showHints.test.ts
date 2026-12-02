@@ -9,8 +9,10 @@ import type Mocha from 'mocha';
 import * as vscode from 'vscode';
 import { HintsCrawler, showHints, ShowHintsDeps, showHintsCommand } from '../../showHints';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
+import { hintList } from '../../text/hints';
 import { formatProblemContent, problemUrl } from '../../text/python';
 import { noWait, twoSumQuestion } from '../unit/fixtures';
+import { captured } from './captured';
 import { openUntitled } from './untitled';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -35,6 +37,25 @@ const thirdHint: Row[] = [
 /** Every hint revealed, the newest on top: in no order that a sort by label gives. */
 const everyRow: Row[] = [...thirdHint, ...secondHint, ...firstHint];
 const labelsOf = (rows: readonly Row[]): string[] => rows.map((row) => row.label);
+
+/**
+ * BACKLOG P2-73. Two Sum's hints as `fetchHints` hands them over: LeetCode's captured answer (`live-hints-two-sum.json`) as text. Its second
+ * hint holds three names in <code> tags, in single quotes here as a docstring shows them. The texts are the unit spec's
+ * (`src/test/unit/hints.test.ts`, "as LeetCode's capture gives them").
+ */
+const twoSumHintsAsText = [
+  "A really brute force way would be to search for all possible pairs of numbers but that would be too slow. Again, it's best to try out brute force solutions just for completeness. It is from these brute force solutions that you can come up with optimizations.",
+  "So, if we fix one of the numbers, say 'x', we have to scan the entire array to find the next number 'y' which is 'value - x' where value is the input parameter. Can we change our array somehow so that this search becomes faster?",
+  'The second train of thought is, without changing the array, can we use additional space somehow? Like maybe a hash map to speed up the search?',
+];
+
+/**
+ * The rows of the list for hints given as text, once `shown` of them are revealed: what `showHints` makes of `hintList`, the first row of a
+ * hint tagged with its number and every row always shown. For a spec that holds a hint's text (BACKLOG P2-73).
+ */
+function rowsOf(hints: readonly string[], shown: number): Row[] {
+  return hintList(hints, shown).map((row) => ({ label: row.label, ...(row.hint === undefined ? {} : { description: `Hint ${row.hint}` }), alwaysShow: true }));
+}
 
 /** "Pascal's Triangle" as a problem the crawler resolved with — no topics, no starter. Another problem than the crawler below remembers, so the two are told apart. */
 const pascalsTriangle: LeetCodeProblem = {
@@ -751,9 +772,38 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     assert.deepStrictEqual(asked, []);
   });
 
-  // A problem LeetCode lists no hints for, and a failed request: `Error: ` with the cause, as the crawler words it (P1-10e)
+  // BACKLOG P2-73. LeetCode sends a hint as HTML — in Two Sum's second hint, as captured, three names stand in <code> tags —, and up to
+  // P2-73 the list showed the tags themselves. The crawler hands the hints over as text, as it does the description. LeetCode's captured
+  // answer is what the transport resolves with, whole
+  test("shows LeetCode's captured hints of Two Sum as text: the words of the code, not its tags", async () => {
+    const html = (captured('live-hints-two-sum.json') as { data: { question: { hints: string[] } } }).data.question.hints;
+    assert.strictEqual(html.length, 3, 'the premise: the capture holds three hints');
+    assert.ok(html[1].includes('<code>'), 'the premise: the second hint holds code tags');
+    const crawler = new LeetCodeCrawler({ transport: async (query) => (query.includes('hints') ? captured('live-hints-two-sum.json') : { data: { question: twoSumQuestion } }) });
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    const shown: Shown = { information: [], errors: [] };
+    const { deps, lists } = onVSCode(shown, { on: false });
+    const state = track(showHints(crawler, deps));
+    await until(() => lists.length === 1 && lists[0].placeholder !== undefined, 'the first hint is revealed');
+
+    const pick = lists[0];
+    assert.strictEqual(pick.title, 'Hints for two-sum');
+    assert.deepStrictEqual(shown, { information: [], errors: [] });
+    assert.deepStrictEqual(pick.items, rowsOf(twoSumHintsAsText, 1));
+    await enterUntil(pick, 3);
+    assert.deepStrictEqual(pick.items, rowsOf(twoSumHintsAsText, 3));
+    assert.ok(labelsOf(pick.items).every((label) => !/[<&>]/.test(label)), 'no tag and no entity in a row');
+
+    await escape();
+    await ended(state, 3);
+  });
+
+  // A problem LeetCode lists no hints for, a Premium-only problem, and a failed request: `Error: ` with the cause, as the crawler words it
+  // (P1-10e, P2-73)
   for (const [what, answer, errors] of [
     ['a problem without hints', [], []],
+    // [captured 2026-11-30, live-hints-meeting-rooms.json] `hints` null is how LeetCode answers a Premium-only problem (BACKLOG P2-73)
+    ['a Premium-only problem, which LeetCode answers with null hints', { hints: null }, ['Error: "two-sum" is a LeetCode Premium problem: its hints are only available to subscribers.']],
     ['a problem LeetCode no longer has', null, [`Error: LeetCode has no problem "two-sum". It may have been removed or renamed.`]],
     ['a transport that cannot be reached', unreachable, ['Error: Could not reach LeetCode (Network Error). Check your internet connection, then try again.']],
   ] as const) {

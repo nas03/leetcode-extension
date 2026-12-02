@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: Show Hints` shows a hint's text, not the HTML LeetCode sends it in**: a hint comes as HTML, as the description does, and
+  a name in `<code>` tags was listed with its tags — `say <code>x</code>`. The list now shows the hint as text, `say 'x'`, as a docstring
+  shows it. A Premium-only problem, whose hints LeetCode gives to subscribers only, was reported as an answer of an unexpected shape that
+  asks for an update; it is reported as a Premium problem (BACKLOG P2-73).
 - **`LeetCode: Show Hints` no longer shows another problem's hints when the file's `URL:` line names no problem**: an address pasted
   into the line by hand that is no problem's page — an explore card's, `https://leetcode.com/explore/…` — sent the command to the
   problem fetched last, and the list was titled with that problem's name. The line is now reported by a message that gives the

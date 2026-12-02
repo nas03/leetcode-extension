@@ -910,6 +910,12 @@ describe('README.md', () => {
     expect(errorRows).toHaveLength(2);
     const leetCodeRow = errorRows.find((row) => row.includes('`LeetCode has no problem "…"`')) ?? '';
     expect(leetCodeRow).toContain("`LeetCode's answer about the hints of`");
+    // A Premium-only problem's hints are for subscribers: the crawler reports it as one (BACKLOG P2-73), and the row names that message
+    expect(leetCodeRow).toContain('`is a LeetCode Premium problem`');
+    // The hints come as HTML and are listed as text (BACKLOG P2-73): the section says so by a hint of LeetCode's and what the list shows
+    const usage = readme.slice(section, readme.indexOf('\n### ', section + 1));
+    expect(usage).toContain("the list shows its text: `say 'x'`, where");
+    expect(usage).toContain("LeetCode's hint says `say <code>x</code>`");
     // The command in the column of the message, where `troubleshootingPieces` reads and a reader scans for it
     const vsCodeRow = errorRows.find((row) => row.includes("VS Code's message"))?.split('|')[1] ?? '';
     expect(vsCodeRow, "the message of the row for `Error: ` and then VS Code's message").toContain(title);

@@ -10045,6 +10045,26 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
+**Why:** Found by the review of P2-73. `fetchHints` (`src/leetcodeCrawler.ts`) reports `hints` null as `paid-only`, "is a LeetCode Premium
+problem". The captures (`src/test/unit/responses/live-hints-*.json`, 2026-11-30) show null for one Premium-only problem (`meeting-rooms`)
+and `[]` for two free problems without hints: a free problem LeetCode answers with null would be called Premium. So would
+`fetchProblem`'s `content: null` and `fetchExamples`' be, by the same reading. Not captured either: a hint holding more than sentences
+and `<code>` tags — an image, which `htmlToText` writes as `[image: …]` and `hintRows` cuts across rows; a list; a `<pre>`.
+**Done when:** a human captures the hints query for more problems — a recent one, a contest one, a SQL one, a Premium one known to have
+no hints, and any whose hints hold an image or a list — under `src/test/unit/responses/`, byte for byte (needs human: the network).
+This item says what they show. Null for a free problem: `fetchHints` reports it by what the captures show it means, its spec changed
+on purpose. A hint with an image or a list: a spec on its capture, and a rule of `hintRows` for a placeholder too long for a row where
+a human says one is wanted.
+**Notes:** needs human — the captures, and the decision on a row too narrow for a placeholder.
+
+### [ ] P2-394 · Two Sum's hints as text are written out twice: in the unit spec of `fetchHints` and in the suite's of Show Hints `S`
+**Why:** Found by the review of P2-73; not urgent. `twoSumHintsAsText` (`src/test/unit/hints.test.ts`,
+`src/test/suite/showHints.test.ts`) is one list of three strings in two files. Both copies must match what `fetchHints` resolves
+with, so a drift between them turns one spec red and passes nothing silently.
+**Done when:** one copy, in a module that is no spec file, where both read it — `src/test/unit/fixtures.ts`, as the suite reads
+`twoSumQuestion` from —, or this item says why two stand. A fixture's move needs no spec of its own.
+**Notes:** `src/test/unit/fixtures.ts` is the core lane's file: route there, or decide here.
 ### [ ] P2-389 · A `URL:` line that holds no address reads as no line: Show Hints still asks for the problem fetched last `S`
 **Why:** Found by P2-381. `headerUrl` (`src/text/python.ts`) gives `undefined` where the header has no `URL:` line and where its first one
 holds anything but an address (`URL: see the contest page`, `URL: https://leetcode.com/two sum/`), and `problemUrl` hands that on; so
@@ -10827,7 +10847,7 @@ Read and not changed: the six are in P1-10e's Why, the fourth clause of its Done
 Unblocked when a **Decision** line here says which of the two; then the six pointers of P1-10e's record to P1-10h are the loop's, or nothing is.
 **Attempts:** 0 (not built; no WIP branch).
 
-### [ ] P2-73 · No capture shows LeetCode's answer to the hints query `S`
+### [x] P2-73 · No capture shows LeetCode's answer to the hints query `M`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** every answer HTTP 200, byte for byte in `src/test/unit/responses/live-hints-*.json`. A problem with hints (`two-sum`): a list of 3 strings, and they hold HTML (`<code>x</code>`). Without hints (`add-two-numbers`, `combine-two-tables`): `"hints":[]`. Premium-only (`meeting-rooms`): `"hints":null` — today refused as `blocked` (an answer of an unexpected shape), so a Premium problem must be read as having no hints or reported as Premium; and the hints' HTML wants `htmlToText`. Left: specs on the captures, and those two fixes.
 **Why:** P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) asks `question(titleSlug: $titleSlug) { hints }`, and its 17 specs answer with a shape written to the backlog's words,
 `hints` a list of strings: no capture of an answer is under `src/test/`, and the loop reads neither LeetCode (CLAUDE.md, rule 9) nor `handoff/repro/api-probe/` (P2-14). Unknown:
@@ -10837,6 +10857,31 @@ unexpected shape today —; and what it sends for a Premium-only problem.
 into `src/test/unit/responses/`, a spec in `src/test/unit/hints.test.ts` uses it, and it is said here what the three show. If LeetCode sends null for no hints, `fetchHints` reads it
 as none, its specs changed on purpose. Either this item records the date of the answers, or the field is refused: then this item says so, and P1-10g is blocked on a field LeetCode
 does not serve.
+**Done:** this commit — the date of the answers is the Captured paragraph's, 2026-11-30, and the spec's header names it with the commit that
+brought the copies (`8853559`); the originals of `.claude/loop/live-capture/` are outside a lane's worktree, so the copies were not compared again.
+`fetchHints` (`src/leetcodeCrawler.ts`) hands each hint over as text (`htmlToText`) and reports `hints` null as `paid-only`,
+with `fetchExamples`' kind and wording: `"…" is a LeetCode Premium problem: its hints are only available to subscribers.` Decided, the Captured
+paragraph's second way, since LeetCode answers a problem without hints with `[]` (two captures) and the Premium-only problem with null (one,
+`meeting-rooms`): "no hints" said of a Premium problem would hide what is wrong, as P1-10e's record reasoned on no capture. Up to now that answer
+was `blocked` — an answer of an unexpected shape, which asks for an update of the extension —, and the list showed a hint's `<code>` tags as LeetCode
+wrote them. Decided too: the examples are kept in the conversion — a hint is no description, and one starting with "Example:" is cut out whole by
+the default (a spec holds it) —; the conversion is the crawler's, where the description's is (`fetchExamples` resolves with
+`description: htmlToText(…)`), so a list row shows what the crawler resolved with. Specs: unit (`src/test/unit/hints.test.ts`) — the four
+captures, each with its shape pinned; Two Sum's three hints as text, written out; six shapes no capture holds (an entity in code, bold and italic,
+a superscript and a subscript, two paragraphs, a list, tags alone); the "Example:" hint; `hints` null out of the table of unexpected shapes;
+suite (`src/test/suite/showHints.test.ts`) — the capture's answer, whole, through the real crawler into VS Code's own list: the rows those of
+the texts; a Premium-only problem among the messages shown. README ("Show Hints"; the hints' `Error: ` row), CHANGELOG's first Fixed, CLAUDE.md
+(the crawler's row), `HintsData` (`string[] | null`, its comment). [executed 2026-12-02, macOS arm64, VS Code 1.149.0] `npm run check` exit 0 (2797
+tests in 50 files; INFRA-153's spec was red once in the first of two runs, green in the second on the same tree, which touches none of its files
+— its lines were read through a filter, no further); `npm run test:ext` exit 0 — before the review's fixes 322 passing, 4 pending, and
+after them 326 passing and none pending (the four need the desktop's focus), the folder run 1 passing. Mutants, each restored: the hints
+handed over as sent → 7 red in unit, 1 in the suite; null not Premium → 1 and 1; the examples not kept → 1 in unit; README's row and its
+sentence → 1 each. Not run: the floor, the probe, CI.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its four should-fix three taken — the fixture of the `lastFetchedProblem` spec named
+as a Premium-only answer since P2-73, CLAUDE.md's "handed over as text", README's "with a message that says so" — and one not, by
+evidence: the suite's "no tag and no entity in a row" was read as catching tags alone, where its class `/[<&>]/` holds the ampersand.
+Its follow-ups, in the lane's inbox: P2-393 (the captures of more problems — needs human), P2-394 (Two Sum's texts written out in two
+spec files).
 
 ### [ ] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
 **Why:** Review of P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) reads `data.question` and its `hints` outside any `try`: a transport that resolves with a throwing getter makes it reject

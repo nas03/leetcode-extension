@@ -6,11 +6,20 @@ import { graphqlResponse, noWait, twoSumQuestion } from './fixtures';
 //   handoff/repro/api-probe/responses/r10-daily.json (HTTP 400): LeetCode's refusal of a query that asked for a field
 //   it does not serve on that query. Read here as what a refusal of `hints` would come back as.
 import dailyRefusedResponse from './responses/r10-daily.json';
+// Captured from LeetCode on 2026-11-30, by a human, with the crawler's own query and unauthenticated (BACKLOG P2-73): every answer HTTP 200,
+// copied byte for byte into src/test/unit/responses/ (commit 8853559). What the four show:
+//   live-hints-two-sum.json: three hints, plain sentences; the second holds HTML, three names in <code> tags
+//   live-hints-add-two-numbers.json, live-hints-combine-two-tables.json: "hints": [] — LeetCode lists no hints for them
+//   live-hints-meeting-rooms.json: "hints": null — a Premium-only problem
+import addTwoNumbersResponse from './responses/live-hints-add-two-numbers.json';
+import combineTwoTablesResponse from './responses/live-hints-combine-two-tables.json';
+import meetingRoomsResponse from './responses/live-hints-meeting-rooms.json';
+import twoSumResponse from './responses/live-hints-two-sum.json';
 
 // BACKLOG P1-10e, the request half of "LeetCode: Show Hints" (the command is P1-10h). LeetCode keeps a problem's hints behind
 // `hints` on `question(titleSlug:)`, and the crawler asks for that field alone, so that a field LeetCode may not serve fails
-// the command alone. No capture of an answer to this query is under src/test/ (P2-73): every answer below is written to the
-// shape the backlog names, `hints` a list of strings.
+// the command alone. The answers below are LeetCode's as captured where a capture holds the case ("[captured]", BACKLOG P2-73), and
+// written to the shape the captures show where none does.
 
 /** One request as the crawler sent it. */
 interface Request {
@@ -20,12 +29,22 @@ interface Request {
 
 /**
  * Three strings as the hints of a problem, in an order that no sort gives back: not by length, not alphabetical, nor either
- * reversed.
+ * reversed. Plain text: `fetchHints` leaves a hint that is plain as it is.
  */
 const hints = [
   'Check every pair of numbers, and stop at the first pair that adds up to the target.',
   'That is too slow.',
   'Keep each number in a hash map, and look for the target minus it.',
+];
+
+/**
+ * Two Sum's three hints as `fetchHints` hands them over: their text as captured, and in the second the `<code>` tags gone, what
+ * they held in single quotes as a docstring shows it (`htmlToText`).
+ */
+const twoSumHintsAsText = [
+  "A really brute force way would be to search for all possible pairs of numbers but that would be too slow. Again, it's best to try out brute force solutions just for completeness. It is from these brute force solutions that you can come up with optimizations.",
+  "So, if we fix one of the numbers, say 'x', we have to scan the entire array to find the next number 'y' which is 'value - x' where value is the input parameter. Can we change our array somehow so that this search becomes faster?",
+  'The second train of thought is, without changing the array, can we use additional space somehow? Like maybe a hash map to speed up the search?',
 ];
 
 /** `data` of an answer to the hints query, with `hints` as given. */
@@ -70,6 +89,56 @@ describe('fetchHints', () => {
     expect(await new LeetCodeCrawler({ transport: leetCode([], hintsAnswer([])) }).fetchHints('two-sum')).toEqual([]);
   });
 
+  // [captured 2026-11-30] The fixture is a claim too: three hints, plain sentences, the second alone in HTML — three names in <code> tags
+  it('the capture of Two Sum holds three hints, the second alone in HTML', () => {
+    expect(twoSumResponse.data.question.hints).toHaveLength(3);
+    expect(twoSumResponse.data.question.hints.map((hint) => /<\/?[a-z]+[^>]*>/.test(hint))).toEqual([false, true, false]);
+  });
+
+  it("resolves with Two Sum's hints as LeetCode's capture gives them, each as text: the tags gone and what they held in single quotes", async () => {
+    expect(await new LeetCodeCrawler({ transport: leetCode([], twoSumResponse) }).fetchHints('two-sum')).toEqual(twoSumHintsAsText);
+  });
+
+  // No capture holds a hint in these shapes: read from `htmlToText`, as the HTML of a description is
+  it.each([
+    ['an entity in its code', 'Use <code>nums[i] &lt; 0</code>', "Use 'nums[i] < 0'"],
+    ['bold and italic', '<strong>Brute force</strong> is <em>too slow</em>', 'Brute force is too slow'],
+    ['a superscript and a subscript', 'x<sup>2</sup> and a<sub>i</sub>', 'x^2 and a_i'],
+    ['two paragraphs', '<p>First.</p><p>Then.</p>', 'First.\n\nThen.'],
+    ['a list', '<ul><li>Sort.</li><li>Two pointers.</li></ul>', '• Sort.\n\n• Two pointers.'],
+    // Blank, it adds no row to the list (BACKLOG P1-10g)
+    ['tags alone', '<p></p>', ''],
+  ])('resolves with a hint as text from %s', async (_, html, text) => {
+    expect(await new LeetCodeCrawler({ transport: leetCode([], hintsAnswer([html])) }).fetchHints('two-sum')).toEqual([text]);
+  });
+
+  // A hint is no description: nothing of it is cut as an examples section is, though it start as one
+  it('keeps a hint whole that starts with "Example:", where the examples of a description are cut out', async () => {
+    expect(await new LeetCodeCrawler({ transport: leetCode([], hintsAnswer(['Example 1: sorted, the pairs that add up are next to each other.'])) }).fetchHints('two-sum'))
+      .toEqual(['Example 1: sorted, the pairs that add up are next to each other.']);
+  });
+
+  // [captured 2026-11-30] Two problems LeetCode lists no hints for are answered with an empty list, and not with null
+  it.each([
+    ['Add Two Numbers', addTwoNumbersResponse],
+    ['Combine Two Tables', combineTwoTablesResponse],
+  ])('resolves with an empty list for %s, as captured', async (_, body) => {
+    expect(body).toEqual({ data: { question: { hints: [] } } });
+    expect(await new LeetCodeCrawler({ transport: leetCode([], body) }).fetchHints('two-sum')).toEqual([]);
+  });
+
+  // [captured 2026-11-30, live-hints-meeting-rooms.json] A Premium-only problem is answered with null, where a problem LeetCode lists no hints
+  // for is answered with [] (the two captures above). Reported as the Premium problem it is, as `fetchProblem` and `fetchExamples` report
+  // one — not as an answer of an unexpected shape, which asks for an update of the extension (BACKLOG P2-73: up to it null was `blocked`)
+  it('reports a Premium-only problem by its slug, from the capture', async () => {
+    expect(meetingRoomsResponse).toEqual({ data: { question: { hints: null } } });
+    await expect(new LeetCodeCrawler({ transport: leetCode([], meetingRoomsResponse) }).fetchHints('meeting-rooms')).rejects.toMatchObject({
+      name: 'LeetCodeError',
+      kind: 'paid-only',
+      message: '"meeting-rooms" is a LeetCode Premium problem: its hints are only available to subscribers.',
+    });
+  });
+
   it('asks LeetCode on every call: no answer of it is kept', async () => {
     const requests: Request[] = [];
     const crawler = new LeetCodeCrawler({ transport: leetCode(requests) });
@@ -103,7 +172,7 @@ describe('fetchHints', () => {
   it.each([
     ['a question that is not an object', { question: 'two-sum' }],
     ['a question without `hints`', { question: {} }],
-    ['`hints` null', { question: { hints: null } }],
+    // `hints` null is no unexpected shape since BACKLOG P2-73: a Premium-only problem's answer, reported as that ("as captured" above)
     ['a hint that is not a string', { question: { hints: ['Keep each number in a hash map.', 7] } }],
     ['`hints` a string', { question: { hints: 'Keep each number in a hash map.' } }],
     // A body without `data` at all never gets here: `responseData` refuses it with a `blocked` error of its own
@@ -135,6 +204,7 @@ describe('fetchHints', () => {
       if (!query.includes('hints')) {
         return { data: { question: twoSumQuestion } };
       }
+      // The failed request is a Premium-only problem's answer since BACKLOG P2-73: `paid-only` now, `blocked` before — a failure either way
       return { data: { question: variables.titleSlug === 'two-sum' ? { hints: null } : { hints: ['Keep each number in a hash map.'] } } };
     } });
     const problem = await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
