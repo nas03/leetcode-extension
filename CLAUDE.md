@@ -485,7 +485,16 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   iterable — called as the iterable is made, before the loop's first wait —, nor when it is the loop around the two, as the seam's own `for`
   is. Since P2-297 it counts an `await using` declaration by the end of the block that holds it, which waits there [executed 2026-12-02,
   TypeScript 5.9.3's emit run on Node v24.18.0] — of the whole `switch` for one in a `case` clause —: when that end lies between the two
-  calls; not a block around the edit, nor the seam's loop body. Not read yet: `for (await using … of …)`, a wait per iteration (BACKLOG P2-311).
+  calls; not a block around the edit, nor the seam's loop body. Since P2-311 it counts a loop whose head declares an `await using`
+  resource — the declaration list is the loop's initializer —, both forms accepted by TypeScript 5.9.3's checker [executed 2026-12-02, its
+  emit to ES2022 run on Node v24.18.0]: `for (await using held of helds)`, which gives its resource up — awaited — at the end of each
+  iteration and reads its iterable as a plain `for…of` does (`Symbol.iterator` asked, no answer awaited before the body), is counted as a
+  `for await` is — put between, around the step with the edit after the loop, with the step in its iterable —, what may wait being
+  counted: with the edit reached in the first iteration's body it waits for nothing between. `for (await using held = open(); ;)`, which
+  waits once where the loop ends, when that end lies between the two calls. Neither as the loop around the two. `for await (await using
+  … of …)` is one statement, counted as the `for await` it also is. Not read: a loop around the two whose body calls the step in one
+  iteration and the edit in a later one, through a `continue` between them (BACKLOG P2-371); nor a source that does not parse, which is
+  read as the parser left it (BACKLOG P2-372).
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in

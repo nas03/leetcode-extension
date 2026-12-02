@@ -3782,16 +3782,46 @@ the block it would replace is not the block the first attempt read, line for lin
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. The second attempt replaces the description, which is what the command was run to do; a keystroke typed into the old description is part of what is being replaced. Closed with no code.
 
-### [ ] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
+### [x] P2-311 · `for (await using … of …)` between the step and the edit waits at the end of each iteration, and the reading of P2-189 sees nothing `S`
 **Why:** From the review of P2-297. Since P2-297 `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts an `await using` declaration
 statement by the end of its block. In `for (await using x of xs)` (or a `for (await using …;;)`) the declaration list is the loop's
 initializer, not a `VariableStatement`, so it is not collected; its resource is disposed — awaited — at the end of each iteration, so a loop
-around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`). Read, not run.
-Implausible in this seam, the class of P2-205 and P2-297.
+around the step with the edit after it waits between the two calls, as a `for await` around the step does (`loopAroundStep`).
+[executed 2026-12-02, Node v24.18.0; a throwaway in `src/test/unit/fetchAndInsert.source.test.ts`, since removed] Sources with a step that
+queues a microtask, transpiled by TypeScript 5.9.3's `transpileModule` to ES2022 and run. `for (await using held of [r]) { step } edit`: step,
+disposal start, the step's microtask, disposal end, edit — with `Symbol.dispose` alone, and with `null`, a turn. The loop around the two, the
+step in its iterable and the edit in its body, the two in one body: step, edit, disposal. `for (await using held = r; ;) { step; break } edit`:
+step, disposal start, the step's microtask, disposal end, edit — once, where the loop ends, over two iterations and through `continue` too.
+`for (using …)`: no wait, in either head. An iterable with both iterators: `Symbol.iterator` alone is asked. The checker
+(`ts.getPreEmitDiagnostics` over a program of one file kept in memory) accepts a plain `for` with `await using` in its head and `for await
+(await using … of …)`, and refuses `for (using held in {})` (TS1493), the control. Implausible in this seam, the class of P2-205 and P2-297.
 **Done when:** the reading counts such a loop as it counts a `for await` around the step (the edit after the loop; the loop put between), and
 not when it is the loop around the two; rows of the table say so, and a mutant that leaves it out turns the first red. First run TypeScript
 5.9.3's emit of it once, as P2-297's Why did, to confirm where it waits.
 **Notes:** free.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) collects a loop whose head declares an `await using`
+resource, the declaration list being the loop's initializer (`declaresAwaitUsingInHead`; the flags test of P2-297 is `isAwaitUsingList`, asked
+of a statement's list and of a loop's). `for (await using … of …)`, counted as a `for await` is: put between; around the step, the edit after
+the loop; the step in its iterable. `for (await using …;;)`, counted when the loop's end lies between the two calls. Neither as the loop
+around the two; `for await (await using … of …)` once, as the `for await` it also is. Eleven rows: around the step (counted); put between
+(counted); the iterable calling the step, the edit after the loop (counted); around the two (nothing); the iterable calling the step and the
+body the edit (counted — what may wait: a later iteration's edit waits for the first's disposal, read from the disposal at each iteration's
+end in the Why and not run for that shape, and the first iteration's does not wait, run); the iterable calling the edit (nothing); `for
+await (await using … of …)` (counted, once); a plain `for (using … of …)` around the step (nothing); a plain `for` with `await using` in
+its head around the step (counted), around the two (nothing) and before the step (nothing). [executed 2026-12-02] Mutants, each the spec
+file alone: the loops left out of the reading — five red, the first
+row among them; both waits of one statement collected — six red, the `for await (await using …)` row among them; `loopAroundStep` without "the
+edit after the loop" — the two rows of a loop around the two red; the flags tested as `(flags & Using) !== 0` — the two plain-`using` rows red;
+the plain `for`'s end not held before the edit — one red; not held after the step — one red; the edit no longer kept out of what is waited for —
+34 red, the row of the iterable calling the edit among them. Gate: `npm run check` exit 0 (2580 tests in 46 files; 2569 before);
+`npm run test:ext` exit 0 (304 passing, 4 pending before the review, 306 passing, 2 pending after it, VS Code 1.148.0; no suite file
+changed); the floor and the probe not run. Review (loop-reviewer):
+CHANGES_REQUIRED; taken: the follow-up's id — P2-370 was taken by lane text (`843abbb`) as this was built —; a carve-out that did not count the
+step in the iterable of a `for (await using … of …)`, which left a later iteration's wait uncounted where the mirror shape, the step before the
+loop, was counted — that row is counted now, as a `for await`'s is —; a row name that said "the first iteration ends" where none may; and this
+Why's "Read, not run". Not covered, filed as P2-371: a loop around the two whose body calls the step in one iteration and the edit in a later
+one. From the review, filed as P2-372: a source that does not parse is read as the parser left it. Size: 126 added + 23 removed in the spec; `S`
+was the estimate (2026-12-02).
 
 ### [ ] P2-321 · The spec of the suite's copies follows no call, and exempts a whole variable `S`
 **Why:** Found in the review of P2-152. `src/test/unit/suiteImports.test.ts` counts an exported function as an accessor of activation state
@@ -3842,6 +3872,32 @@ Nothing is sent when it fires. Harmless but for the timer.
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
+**Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with
+`ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)` and never reads its `parseDiagnostics`: a source TypeScript cannot parse — a brace
+too many, a keyword misplaced — still gives nodes, and what the walk collects of them is read as the seam's. Nothing shows it today: `npm run
+check`'s `tsc` fails on a `src/fetchAndInsert.ts` that does not parse before the spec runs, so such a source is the spec's rows' alone, and
+those parse. Not measured: what the parser makes of a broken source — whether the two calls are each found once and the reading answers
+`{ awaited: [] }`, or is "unreadable" for another reason.
+**Done when:** `readSeam` is not made of a source with a parse diagnostic, and says so, naming the first (its line and its message); a row of
+the table says so; `npm run check` is green.
+**Notes:** free to take. One reading: `source.parseDiagnostics.length > 0` once the file is made. Not asked: whether a row may hold a diagnostic
+that harms nothing — none does.
+
+### [ ] P2-371 · A loop around the two whose body calls the step in one iteration and the edit in a later one: the wait between the two is counted nowhere `S`
+**Why:** Found while P2-311 was built. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`) counts nothing of a `for await` —
+and since P2-311 of a `for (await using … of …)` — that is the loop around the two: in an iteration the edit is called in the step's turn. That
+holds while the two are called in one iteration. [executed 2026-12-02, Node v24.18.0, TypeScript 5.9.3's emit to ES2022, run; a throwaway in
+that spec, since removed] With the loop around the two and in its body, before the edit, `if (n++ === 0) { deps.beforeEdit(); continue; }`:
+step, disposal start, the step's microtask, disposal end, edit — the edit of the second iteration comes after the first's wait. `for await`
+waits there by its own account (it awaits each answer before the next body runs), read and not run. The other side of the `break` the reading
+counts in a loop around the step ("what may wait is counted"), under the same kind of `if`.
+**Done when:** a `continue` after the step and before the edit, in the body of a waiting loop around the two — `for await` or `for (await using
+… of …)`: the innermost loop around the `continue`, or the one a label names —, makes the reading count that loop; rows of the table say so (the
+`continue` between, counted; one after the edit, not), and a mutant that leaves it out turns the first red. First run the `for await` form
+once, as the `for (await using … of …)` one was above.
+**Notes:** free to take. Not asked: which branch runs — the condition of the `if` is not read, as it is not for `break`.
 
 ### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
 **Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
