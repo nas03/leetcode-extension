@@ -1,17 +1,18 @@
-import { existsSync, readdirSync, readFileSync } from 'fs';
+import { spawnSync } from 'child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { load } from 'js-yaml';
-import { resolve } from 'path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { tmpdir } from 'os';
+import { dirname, join, resolve } from 'path';
+import { afterAll, describe, expect, it, type TestContext } from 'vitest';
 
 /**
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
  * runs the gate, the extension tests and the keybinding probe, in a job of its own the suite on the oldest VS Code and in a
  * third the same three on Windows, that no job hangs, calls an npm script that does not exist, runs a step before its checkout or runs a
- * command by another shell or from another folder and uses no YAML merge key, which the parser here cannot unfold (INFRA-129), and that each job's
- * cache of the VS Code build is keyed on the build: restored
- * before the tests, saved after them whatever they
- * said, and only where the download marked it complete (INFRA-12c).
+ * command by another shell or from another folder and uses no YAML merge key, which the parser here cannot unfold (INFRA-129), and that each
+ * job's cache of the VS Code build is keyed on the build: restored before the tests, saved after them whatever they said, and only where
+ * the download marked it complete — the check of it run by bash, and held to the library that marks it (INFRA-12c, INFRA-12e).
  * A job of `ci.yml` renamed or removed is red by name, and each spec that reads it is skipped with that as its reason, so the file still
  * loads and its other specs report their own verdicts (INFRA-66: `reads`, in the describe of `ci.yml`).
  */
@@ -444,7 +445,8 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 
 	/**
 	 * A spec that reads the jobs `names` of `ci.yml`, which it hands to `body` by name: the parameter is typed by `names`, so a job
-	 * the spec does not declare cannot be read. One the file names no more is not read: the spec is skipped, with `noJob` as its
+	 * the spec does not declare cannot be read. The test's context is handed on with them, for a spec to make itself pending
+	 * where what it needs is not there (bash, below). One the file names no more is not read: the spec is skipped, with `noJob` as its
 	 * reason, and never passed on a job that is not there; without the skip it would fail with the one `TypeError` every such spec
 	 * shares. The spec of the names is red by then. Vitest's `default` reporter prints the reason after the title, as it lists every
 	 * spec of a file with a red one; the `minimal` reporter, its choice in an agent's session, prints the file's counts alone:
@@ -452,7 +454,7 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 	 */
 	const reads =
 		<Names extends JobName[]>(...names: Names) =>
-		(title: string, body: (jobs: Pick<Jobs, Names[number]>) => unknown): void => {
+		(title: string, body: (jobs: Pick<Jobs, Names[number]>, context: TestContext) => unknown): void => {
 			for (const name of names) {
 				declared.add(name);
 			}
@@ -465,7 +467,10 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 				}
 				// Each of `names` is there.
 				reached.add(title);
-				return body(Object.fromEntries(names.map((name) => [name, workflow.jobs[name]])) as Pick<Jobs, Names[number]>);
+				return body(
+					Object.fromEntries(names.map((name) => [name, workflow.jobs[name]])) as Pick<Jobs, Names[number]>,
+					context,
+				);
 			});
 		};
 
@@ -510,7 +515,8 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 	});
 
 	// A skipped spec fails nothing. Each reader that starts is to reach its body, or to be skipped for a job that was missing: a skip
-	// of any other kind would leave the gate green on a spec that never ran.
+	// of any other kind would leave the gate green on a spec that never ran — save the bash spec's own, below, which is pending by design
+	// where there is no bash and reaches its body before it skips.
 	afterAll(() => {
 		const forAMissingJob = new Set(skipped.filter((skip) => skip.missing.length > 0).map((skip) => skip.spec));
 		const neither = [...started].filter((spec) => !reached.has(spec) && !forAMissingJob.has(spec));
@@ -724,6 +730,7 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 			// well, and a newer push cancels runs as a matter of course. The entry of a build the job restored exists already. And the build is saved
 			// only where the step before found the file @vscode/test-electron writes into a build once it is whole.
 			const jobs = { ci, floor, windows };
+			const checks = new Set<string | undefined>();
 			for (const { job, naming, build } of builds) {
 				const steps = jobs[job].steps;
 				const { naming: named, restore, complete, save } = buildCacheOf(jobs[job], naming);
@@ -736,6 +743,10 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 				// own is PowerShell; and it looks for the build the key names.
 				expect(steps[complete].if).toBe('always() && !cancelled()');
 				expect(steps[complete].shell).toBe('bash');
+				// Nor run from another folder than the workspace: in `.vscode-test` itself the script would look under
+				// `.vscode-test/.vscode-test`, find no build and name nothing — saved by no run, and red nowhere. The spec below runs it
+				// where the runner runs a step that names no folder.
+				expect(steps[complete], `${job}: the step that checks the build`).not.toHaveProperty('working-directory');
 				// The expression as the workflow holds it: `${{ steps.<id>.outputs.<name> }}`.
 				expect(steps[complete].env?.BUILD).toBe(`\${{ steps.${steps[named].id}.outputs.${build} }}`);
 				// `vscode-<platform>-<version>`, the folder the library names.
@@ -743,9 +754,87 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 				// And both of its branches answer through the file a step's outputs come from: a branch that answered elsewhere names no
 				// output, and nothing is saved.
 				expect(steps[complete].run?.match(/>> "\$GITHUB_OUTPUT"/g)).toHaveLength(2);
+				checks.add(steps[complete].run);
+			}
+			// One script in the three jobs, which lets the run of the `ci` job's below stand for the three (INFRA-12e).
+			expect(checks.size).toBe(1);
+		},
+	);
+
+	// The spec below runs the check by bash, as the Windows job runs it too: where there is none, the spec is pending.
+	const bashArguments = ['--noprofile', '--norc', '-eo', 'pipefail'];
+	const hasBash = spawnSync('bash', [...bashArguments, '-c', 'exit 0']).status === 0;
+
+	reads('ci')(
+		'checks for the file the library writes into a build, and for it alone',
+		({ ci: job }, context) => {
+			if (!hasBash) {
+				context.skip('bash was not found');
+			}
+			// INFRA-12e. The check's script as this file holds it, run by bash as the step runs it — the runner's options, which end the
+			// script at its first failing command outside an `if`; in the workspace, with `GITHUB_OUTPUT` naming a file and `BUILD` the version
+			// the key names —, in a folder of the spec's own. The three jobs hold the one script, which the spec before made sure of.
+			const script = job.steps.find((step) => step.run?.includes('is-complete'))?.run;
+			expect(script, 'the step that checks the build').toBeDefined();
+			const folder = mkdtempSync(join(tmpdir(), 'ci-workflow-'));
+			const output = join(folder, 'output.txt');
+			try {
+				// What is under .vscode-test when the step runs, and what the save is to read of it.
+				const cases: [string, string[] | null, string][] = [
+					['a build the library marked complete', ['vscode-linux-x64-1.149.0/is-complete'], 'complete=true'],
+					['a build of another platform, named as the library names it on Windows', ['vscode-win32-x64-archive-1.149.0/is-complete'], 'complete=true'],
+					['a build whose download was cut off: its folder, without the file', ['vscode-linux-x64-1.149.0/bin/code'], 'complete=false'],
+					['a build of another version alone', ['vscode-linux-x64-1.74.0/is-complete'], 'complete=false'],
+					['no folder of builds at all', null, 'complete=false'],
+				];
+				for (const [what, files, expected] of cases) {
+					rmSync(join(folder, '.vscode-test'), { force: true, recursive: true });
+					for (const file of files ?? []) {
+						mkdirSync(dirname(join(folder, '.vscode-test', file)), { recursive: true });
+						writeFileSync(join(folder, '.vscode-test', file), '');
+					}
+					writeFileSync(output, '');
+					// As a runner hands a step its environment, with the step's two names in it: the whole of this process's, for a bash that
+					// needs more of it than a path — Git's on Windows — starts under the same names here as at the probe above. A script that
+					// waits is ended at ten seconds, in place of the worker of the run.
+					const run = spawnSync('bash', [...bashArguments, '-c', script ?? 'exit 1'], {
+						cwd: folder,
+						encoding: 'utf8',
+						env: { ...process.env, BUILD: '1.149.0', GITHUB_OUTPUT: output },
+						timeout: 10_000,
+					});
+					// A step that ends in another way names no output, and the save reads it as not complete.
+					expect(run.status, `${what}: the status of the step; bash said: ${run.stderr}; ${run.error}`).toBe(0);
+					expect(readFileSync(output, 'utf8'), what).toBe(`${expected}\n`);
+				}
+			} finally {
+				rmSync(folder, { force: true, recursive: true });
 			}
 		},
 	);
+
+	reads('ci')('checks for the file @vscode/test-electron writes into a build, in the folder it names', ({ ci: job }) => {
+		// Read from the library's own module, as `stableReleases.test.ts` reads the address of the update service: a name of this file's own
+		// could drift from the download's, and the check would then find nothing — or less than a whole build —, with nothing red on GitHub.
+		const library = read('node_modules/@vscode/test-electron/out/download.js');
+		const marker = /const COMPLETE_FILE_NAME = '([^']+)'/.exec(library)?.[1];
+		const folder = /`(vscode-)\$\{platform\}(-)\$\{version\.id\}`/.exec(library); // the library's template, inside its backticks
+		// The folder the builds are kept in, under the extension's root.
+		const cache = /exports\.defaultCachePath = path\.resolve\(extensionRoot, '([^']+)'\)/.exec(library)?.[1];
+		expect(marker, 'the name of the file, as the library spells it').toBeDefined();
+		expect(folder, "the name of a build's folder, as the library spells it").toBeDefined();
+		expect(cache, 'the folder the builds are kept in, as the library spells it').toBeDefined();
+		// The file is written into the folder of the build once its extraction has ended — a download that failed or was cut off leaves
+		// neither —, and a build is run only where the file is: so a folder without it is not a whole build.
+		const extracted = library.indexOf('await unzipVSCode(reporter, downloadedPath, platform, download)');
+		const written = library.indexOf("await fs.promises.writeFile(path.join(downloadedPath, COMPLETE_FILE_NAME), '')");
+		expect(extracted, 'the extraction of the build, as the library spells it').toBeGreaterThan(-1);
+		expect(written, 'where the library writes the file').toBeGreaterThan(extracted);
+		expect(library).toContain('if (fs.existsSync(path.join(downloadedPath, COMPLETE_FILE_NAME)))');
+		const check = job.steps.find((step) => step.run?.includes('is-complete'))?.run ?? '';
+		expect(check, 'the step that checks the build').not.toBe('');
+		expect(check).toContain(`${cache}/${folder?.[1]}*${folder?.[2]}"$BUILD"/${marker}`);
+	});
 
 	reads('ci', 'floor', 'windows')('only calls npm scripts that exist in package.json', ({ ci: job, floor, windows }) => {
 		const called = npmScripts(job);

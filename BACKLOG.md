@@ -11064,7 +11064,7 @@ Size: 468 raw lines over six files — `ci.yml` 152, the spec 200, BACKLOG 92, t
 ~300 of an `M`, said here: the workflow's are three jobs of four steps more each, and a third of BACKLOG's is the two items this files.
 INFRA-12e was cut out to bring it no lower (2026-12-03).
 
-### [ ] INFRA-12e · INFRA-12c's check of the build: its script run by bash, and its marker and folder held to the library `S`
+### [x] INFRA-12e · INFRA-12c's check of the build: its script run by bash, and its marker and folder held to the library `S`
 **Why:** The fourth slice of INFRA-12, cut from INFRA-12c once it was built: with these specs and its record INFRA-12c came to about 500
 raw lines, and a slice is about 400 at most. The workflow of INFRA-12c holds a bash script in each of its three jobs, which says whether
 the VS Code build is complete by the file @vscode/test-electron writes into it; its specs read the script's text and no more.
@@ -11083,6 +11083,45 @@ session's to write, and the gate to run again. INFRA-12c's review changed its sp
 check after the last download, one check in a job, both branches through `GITHUB_OUTPUT`, the Windows list by the check's place —: take
 the two last specs and `checks.size` into the committed file, not the file whole. Before the push INFRA-172 waits for: INFRA-12c reads
 the check's script as text alone, and only its run shows that it answers as the save reads.
+**Done:** this commit — `src/test/unit/ciWorkflow.test.ts`: `reads` hands its body the test's context; the spec of the save's condition
+holds the three jobs to one script (`checks.size`) and refuses the check a `working-directory`; a spec runs the `ci` job's script by
+bash with the runner's options (`--noprofile --norc -eo pipefail`) in a `mkdtemp` folder of its own — the process's environment, with
+`BUILD=1.149.0` and `GITHUB_OUTPUT` naming a file; a script that waits is ended at ten seconds —, over five states of `.vscode-test`:
+a complete build, `complete=true`; a build of another platform (`vscode-win32-x64-archive-1.149.0`, as the library names it on
+Windows), `complete=true`; a build cut off, a build of another version alone and no folder at all, `complete=false`; where `bash` is
+not found the spec skips itself, pending; and a spec reads the library's `out/download.js` as text — the marker's name
+(`COMPLETE_FILE_NAME`), the build folder's template (`vscode-${platform}-${version.id}`) and the cache folder's
+(`defaultCachePath`) —, holds the script to the three, and holds the library to writing the file after `unzipVSCode` and to running
+a build only where the file is. The two specs went into the committed file by hand, as the Notes asked: `wip/INFRA-12e` is spent.
+CLAUDE.md's CI row and the CHANGELOG say it; INFRA-172's Blocked line names what a run is to show.
+**Decisions (a human's to ratify):** (1) The script is run with the runner's options, as remembered offline (`bash --noprofile --norc
+-eo pipefail {0}`): without them a script that went on past a failing command answered as the save reads under a plain `bash -c`,
+where under the runner it names nothing for a build that is not there. (2) The environment is the process's own with the step's two
+names, not three names alone as the WIP had it: Git's bash on Windows may need more than a path to start [read, not run], and the
+gate runs in the Windows job. (3) Beyond the letter of the Done when: three statements of the library's module and the folder it
+keeps the builds in are held too — a red bump of `@vscode/test-electron` is INFRA-116's signal to read the library again.
+**Evidence:** [executed 2026-12-03, macOS arm64] mutants of `ci.yml`, each red by its rows and the file restored after each: the
+script's answer inverted in the three jobs (1 spec: the bash one, at its first row); the build's folder looked for in place of the
+marker, the word `is-complete` kept in a comment (3: the bash spec at the cut-off row, `complete=true` for `complete=false`; the
+save's condition; the library) — the marker dropped from the script altogether was 5 red, but because the step is no longer found
+by it; the glob without the version (3, the bash spec at the row of another version); the floor job's script alone inverted (1:
+`checks.size` 2); `working-directory: .vscode-test` on the `ci` job's check (1: the new line — the bash spec was green on it, which
+is why the line is there); `sleep 20` before the script (the bash spec at 10.0 s, `spawnSync bash ETIMEDOUT`; the run 10.3 s in
+all); `ls`, then `if [ $? -eq 0 ]` (the bash spec red under the runner's options, status 1 and no output, and green with the
+options taken out of the spec); bash "not found" — the probe pointed at a name that is not there (`-t "checks for the file"`:
+`1 passed | 28 skipped`: the spec pending, never passed). By hand in the library's module, each put back and read back: the marker
+renamed (1); the marker written into `cachePath` for `downloadedPath` (1, "where the library writes the file"); the cache folder
+renamed (1).
+**Not run:** the script by the bash of Git for Windows and by the ubuntu runner's (INFRA-172); the runner's options are as remembered.
+**Gate:** `npm run check` 3278 tests in 53 files (the baseline's 3276 and the two specs); `npm run test:ext` on VS Code 1.149.0 —
+`336 passing`, `4 pending`, exit 0, and `1 passing` in the run with a folder, the baseline's counts; `npx vsce ls`: the six files.
+The floor not run: no file its suite loads changed.
+Review: loop-reviewer, foreground (8.3 min, 123.4k tokens, 27 tool uses): APPROVE — no must-fix; two should-fix, both taken (the
+`afterAll` comment, which the bash spec's own skip made untrue; the CHANGELOG's "cannot drift", more than the code held); of four
+follow-ups three taken in code (the `working-directory`; the environment and the ten seconds; the cache folder held to the
+library), the fourth in words (INFRA-116's family: decision (3)); its Windows reading is in INFRA-172's line.
+**Size:** 161 raw lines over four files — the spec 107, BACKLOG 45, the two documents 9 —, for an `S` whose Done when is four
+sentences: the record is more than a quarter of it.
 
 ### [!] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
 **Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
@@ -11096,7 +11135,9 @@ cache (`Unable to reserve cache with key …`), its step green; `Failed to save:
 second; three entries exist, named `vscode-test-<system>-<version>`; and no job was red for a cache step. A line that says otherwise
 becomes a new item. INFRA-12d's durations are read from the same runs.
 **Blocked:** only a human can push and read a run — unblocked when INFRA-12c has reached CI through a human's push, INFRA-12e with it:
-INFRA-12c reads the check's script as text alone, and only its run shows that it answers as the save reads.
+INFRA-12c reads the check's script as text alone, and INFRA-12e runs it by bash on macOS alone, so only a run shows that the runners'
+bash answer as the save reads — and that the gate stays green in the Windows job with INFRA-12e's spec, which is to pass there or to
+be pending with `bash was not found`, never red.
 **Attempts:** 0 — nothing is the loop's to build.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
@@ -11166,12 +11207,46 @@ was not read; with 4.1.1 the gap is there. The warning `npm run package` prints 
 `npx vsce ls --no-dependencies` list the six files as before (2026-12-02). Review: approved; the comment says why `*.log` stays;
 follow-up INFRA-145.
 
-### [ ] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
+### [x] INFRA-145 · Other lines of `.vscodeignore` without a slash name the root's files alone to vsce `S`
 **Why:** Review of INFRA-14. To vsce a line without a slash names the root's files alone [executed 2026-12-02, vsce 4.1.1: `*.log`
 did not keep out `media/run.log`]. `*.vsix`, `bun.lock` and `package-lock.json` are such lines: a `.vsix` written below the root
 (`npm run package -- --out sub/x.vsix`) would ship, as would a lockfile in a subfolder.
 **Done when:** each such line of `.vscodeignore` is checked against vsce's `listFiles` on a folder of the spec's own, as the INFRA-14
 spec does, and gets its `**/` twin where a nested file would ship; `npx vsce ls` lists the six files.
+**Done:** this commit — every line of `.vscodeignore` without a slash has a `**/` twin under it but `*.vsix`: eleven got one,
+`.vscode-test`, `.gitignore`, `tsconfig*.json`, `bun.lock`, `package-lock.json`, `CLAUDE.md`, `BACKLOG.md`, `HANDOFF.md`,
+`handoff`, `vitest.config.mts`, `eslint.config.mjs` —; `*.log` had its twin from INFRA-14. `manifest.test.ts` reads those lines
+from the file — trimmed, no comment, no negation, no slash — and for each lists, with vsce's `listFiles`, a folder of its own
+holding this `.vscodeignore`, a manifest, a readme, a file of the line's name at the root (`*` read as `x`: `tsconfigx.json`)
+and ones one and two folders below it: `['README.md', 'package.json']` alone. One spec holds the rows to the file: the three
+names of the Why and a dot-name are among the lines read. CLAUDE.md's `.vscodeignore` row and the CHANGELOG say it (2026-12-03).
+**Decisions (a human's to ratify):** (1) "Each such line" is every line of the file without a slash, the two folder entries
+that are symlinks in a lane worktree among them, not the three of the Why alone. (2) `*.vsix` has no twin: the Why's "a `.vsix`
+below the root would ship" is not so on vsce 4.1.1, whose own `defaultIgnore` names `**/*.vsix` [read: its `out/package.js`];
+a twin no spec needs would be a line nothing holds, and the row is what turns red if a vsce drops the default. (3) INFRA-14's
+spec keeps the folder setup of its own: the helper new here was not folded into it, the item not needing that spec to change.
+**Evidence:** [executed 2026-12-03, macOS arm64, vsce 4.1.1] With the file as it was, eleven of the thirteen rows were red —
+each `sub/<name>` listed — and `*.log` and `*.vsix` green. Mutants, each red by its row and the file restored after each:
+`**/bun.lock` out (`sub/bun.lock`); `**/handoff` out (`sub/handoff`); `*/bun.lock` for `**/bun.lock` — the reviewer's — on the
+row as committed, red at `sub/deeper/bun.lock`; on the row with one depth, as first built, the same mutant was green, and that
+is the second depth; a throwaway `*.tmp` with no twin — a row for it red without being listed in the spec, green once `**/*.tmp`
+is under it —; the reading inverted, lines with a slash: fourteen red, the spec that holds the rows to the file among them. By
+hand in the installed vsce, `'**/*.vsix'` out of `defaultIgnore` and put back (read back at its line): the `*.vsix` row alone
+red, `sub/x.vsix`.
+**Not run:** a `.vsix` written below the root by `npm run package` (the Why's example).
+**Gate:** `npm run check` 3292 tests in 53 files — the baseline's 3278 and the fourteen —, before the review and again on the
+tree committed; `npm run test:ext` on VS Code 1.149.0 — `336 passing`, `4 pending`, exit 0, and `1 passing` in the run with a
+folder, the baseline's counts — on the tree before the review's two edits, which touched the rows' file list, a comment of
+`.vscodeignore` and the two documents, none of them loaded by the suite; `npx vsce ls`: the six files; `npm run package --
+--out "$TMPDIR/infra-145.vsix"`: `DONE Packaged … (8 files, 215.56 KB)`, the six and the two files vsce writes; the VSIX went
+to the temporary folder and none into the worktree. The floor not run.
+Review: loop-reviewer, foreground (3.6 min, 86.1k tokens, 27 tool uses): APPROVE — no must-fix; two should-fix, both taken (a
+second depth in each row — a twin written `*/` had passed the row with one —; the staging before the commit); of three
+follow-ups one taken (a dot-name among the names the spec that holds the rows asks for); INFRA-14's spec onto the helper, not
+taken, as decision (3) says; twins for the lines that name the root's folder alone (`coverage/`, `src/**`: to vsce
+`sub/coverage/x` ships), not filed: the spec that holds vsce's listing of the root to the six files is red the moment a file
+outside them would ship, that one among them; an item would add lines no spec of its own needs.
+**Size:** 107 raw lines over five files — the spec 43, BACKLOG 36, `.vscodeignore` 16, the two documents 12 —, for an `S`.
 
 ### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it
