@@ -10771,7 +10771,7 @@ Size: 468 raw lines over six files — `ci.yml` 152, the spec 200, BACKLOG 92, t
 ~300 of an `M`, said here: the workflow's are three jobs of four steps more each, and a third of BACKLOG's is the two items this files.
 INFRA-12e was cut out to bring it no lower (2026-12-03).
 
-### [ ] INFRA-12e · INFRA-12c's check of the build: its script run by bash, and its marker and folder held to the library `S`
+### [x] INFRA-12e · INFRA-12c's check of the build: its script run by bash, and its marker and folder held to the library `S`
 **Why:** The fourth slice of INFRA-12, cut from INFRA-12c once it was built: with these specs and its record INFRA-12c came to about 500
 raw lines, and a slice is about 400 at most. The workflow of INFRA-12c holds a bash script in each of its three jobs, which says whether
 the VS Code build is complete by the file @vscode/test-electron writes into it; its specs read the script's text and no more.
@@ -10790,6 +10790,45 @@ session's to write, and the gate to run again. INFRA-12c's review changed its sp
 check after the last download, one check in a job, both branches through `GITHUB_OUTPUT`, the Windows list by the check's place —: take
 the two last specs and `checks.size` into the committed file, not the file whole. Before the push INFRA-172 waits for: INFRA-12c reads
 the check's script as text alone, and only its run shows that it answers as the save reads.
+**Done:** this commit — `src/test/unit/ciWorkflow.test.ts`: `reads` hands its body the test's context; the spec of the save's condition
+holds the three jobs to one script (`checks.size`) and refuses the check a `working-directory`; a spec runs the `ci` job's script by
+bash with the runner's options (`--noprofile --norc -eo pipefail`) in a `mkdtemp` folder of its own — the process's environment, with
+`BUILD=1.149.0` and `GITHUB_OUTPUT` naming a file; a script that waits is ended at ten seconds —, over five states of `.vscode-test`:
+a complete build, `complete=true`; a build of another platform (`vscode-win32-x64-archive-1.149.0`, as the library names it on
+Windows), `complete=true`; a build cut off, a build of another version alone and no folder at all, `complete=false`; where `bash` is
+not found the spec skips itself, pending; and a spec reads the library's `out/download.js` as text — the marker's name
+(`COMPLETE_FILE_NAME`), the build folder's template (`vscode-${platform}-${version.id}`) and the cache folder's
+(`defaultCachePath`) —, holds the script to the three, and holds the library to writing the file after `unzipVSCode` and to running
+a build only where the file is. The two specs went into the committed file by hand, as the Notes asked: `wip/INFRA-12e` is spent.
+CLAUDE.md's CI row and the CHANGELOG say it; INFRA-172's Blocked line names what a run is to show.
+**Decisions (a human's to ratify):** (1) The script is run with the runner's options, as remembered offline (`bash --noprofile --norc
+-eo pipefail {0}`): without them a script that went on past a failing command answered as the save reads under a plain `bash -c`,
+where under the runner it names nothing for a build that is not there. (2) The environment is the process's own with the step's two
+names, not three names alone as the WIP had it: Git's bash on Windows may need more than a path to start [read, not run], and the
+gate runs in the Windows job. (3) Beyond the letter of the Done when: three statements of the library's module and the folder it
+keeps the builds in are held too — a red bump of `@vscode/test-electron` is INFRA-116's signal to read the library again.
+**Evidence:** [executed 2026-12-03, macOS arm64] mutants of `ci.yml`, each red by its rows and the file restored after each: the
+script's answer inverted in the three jobs (1 spec: the bash one, at its first row); the build's folder looked for in place of the
+marker, the word `is-complete` kept in a comment (3: the bash spec at the cut-off row, `complete=true` for `complete=false`; the
+save's condition; the library) — the marker dropped from the script altogether was 5 red, but because the step is no longer found
+by it; the glob without the version (3, the bash spec at the row of another version); the floor job's script alone inverted (1:
+`checks.size` 2); `working-directory: .vscode-test` on the `ci` job's check (1: the new line — the bash spec was green on it, which
+is why the line is there); `sleep 20` before the script (the bash spec at 10.0 s, `spawnSync bash ETIMEDOUT`; the run 10.3 s in
+all); `ls`, then `if [ $? -eq 0 ]` (the bash spec red under the runner's options, status 1 and no output, and green with the
+options taken out of the spec); bash "not found" — the probe pointed at a name that is not there (`-t "checks for the file"`:
+`1 passed | 28 skipped`: the spec pending, never passed). By hand in the library's module, each put back and read back: the marker
+renamed (1); the marker written into `cachePath` for `downloadedPath` (1, "where the library writes the file"); the cache folder
+renamed (1).
+**Not run:** the script by the bash of Git for Windows and by the ubuntu runner's (INFRA-172); the runner's options are as remembered.
+**Gate:** `npm run check` 3278 tests in 53 files (the baseline's 3276 and the two specs); `npm run test:ext` on VS Code 1.149.0 —
+`336 passing`, `4 pending`, exit 0, and `1 passing` in the run with a folder, the baseline's counts; `npx vsce ls`: the six files.
+The floor not run: no file its suite loads changed.
+Review: loop-reviewer, foreground (8.3 min, 123.4k tokens, 27 tool uses): APPROVE — no must-fix; two should-fix, both taken (the
+`afterAll` comment, which the bash spec's own skip made untrue; the CHANGELOG's "cannot drift", more than the code held); of four
+follow-ups three taken in code (the `working-directory`; the environment and the ten seconds; the cache folder held to the
+library), the fourth in words (INFRA-116's family: decision (3)); its Windows reading is in INFRA-172's line.
+**Size:** 161 raw lines over four files — the spec 107, BACKLOG 45, the two documents 9 —, for an `S` whose Done when is four
+sentences: the record is more than a quarter of it.
 
 ### [!] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
 **Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
@@ -10803,7 +10842,9 @@ cache (`Unable to reserve cache with key …`), its step green; `Failed to save:
 second; three entries exist, named `vscode-test-<system>-<version>`; and no job was red for a cache step. A line that says otherwise
 becomes a new item. INFRA-12d's durations are read from the same runs.
 **Blocked:** only a human can push and read a run — unblocked when INFRA-12c has reached CI through a human's push, INFRA-12e with it:
-INFRA-12c reads the check's script as text alone, and only its run shows that it answers as the save reads.
+INFRA-12c reads the check's script as text alone, and INFRA-12e runs it by bash on macOS alone, so only a run shows that the runners'
+bash answer as the save reads — and that the gate stays green in the Windows job with INFRA-12e's spec, which is to pass there or to
+be pending with `bash was not found`, never red.
 **Attempts:** 0 — nothing is the loop's to build.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`

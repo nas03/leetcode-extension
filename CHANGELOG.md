@@ -108,6 +108,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   a build the job restored, and not one whose download is not complete: only a build that `@vscode/test-electron` marked complete is
   saved. Nothing of it has run on GitHub yet — what the actions do is read from their documentation —, so the first run's log lines
   are a maintainer's to read (BACKLOG INFRA-172). No change to the extension's behaviour (BACKLOG INFRA-12c).
+- The step of CI that says whether a downloaded VS Code build is complete is run by a unit spec as the workflow holds it, by
+  bash: a build `@vscode/test-electron` marked complete answers `complete=true`, and a build whose download was cut off, a build of
+  another version alone and no folder of builds at all answer `complete=false`, which the save reads. The three jobs hold the one
+  script, and the file the library marks a build with, the folder it keeps the builds in and the name it gives a build's folder are
+  read from the library's own module, so that the script's names cannot drift from the download's without a red gate. Run by
+  macOS's bash alone: not by the bash of Git for Windows, nor the ubuntu runner's. No change to the extension's behaviour
+  (BACKLOG INFRA-12e).
 - CI's step that names the VS Code builds (`node out/test/ciVersions.js`) takes an argument for the job that runs on the oldest VS Code
   the extension declares: `node out/test/ciVersions.js floor` prints and appends `floor=<version>` alone and asks the update service
   nothing, where the step without the argument asks for the newest stable release and ends the process with 1 where it cannot read the
