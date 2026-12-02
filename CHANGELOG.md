@@ -18,6 +18,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the header it is a space**: U+2028 and U+2029, and a carriage return, would have left what follows them as code in a language that counts it a
   line break. A description's line now ends at each of them, each line under the prefix, and a field of the header keeps its line. A control
   character is dropped as a description's is, a NUL excepted. LeetCode sends none in a title or a topic (BACKLOG P2-68).
+- **A NUL in the title, the difficulty, a topic or the URL is dropped, in the comments of every language**: the four are written as
+  LeetCode sends them, and a Python file with one in its header was one Python refuses to read — `ValueError: source code string cannot
+  contain null bytes` —, and its `URL:` line handed the address on with the NUL in it. A description's NUL is dropped already, in the
+  text LeetCode's HTML is made into. LeetCode has not been seen to send a NUL in any of the four (BACKLOG P2-390).
 - **A file ends with one line break, whatever LeetCode's starter ends with**: LeetCode ends some of its starters — SQL and Bash among
   them — with a line break of their own, and a file of such a problem — `LeetCode: Fetch Problem` in MySQL, or `New Problem File` — ended
   with a blank line. The line breaks at a starter's end are left out; a file whose starter ends without one is as it was (BACKLOG P2-66).

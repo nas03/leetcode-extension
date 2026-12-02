@@ -390,19 +390,26 @@ sys.stdout.buffer.write(json.dumps(readings).encode("ascii"))
       expect(read([problem.codeSnippet, formatProblemContent(problem)])).toEqual([refused, refused]);
     });
 
-    // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-390). Python source cannot hold a NUL. A description's never reaches the docstring:
-    // `htmlToText` drops every NUL of the HTML first. A field of the header is written as LeetCode sent it, and Python refuses the file.
-    // No evidence that LeetCode sends one
-    it('refuses a text with a NUL: none reaches it from a description, one does from a field of the header (KNOWN QUIRK, pinned, not endorsed)', () => {
+    // BACKLOG P2-390 (decided by a human, 2026-12-02; up to it a KNOWN QUIRK row, pinned and not endorsed). Python source cannot hold a NUL. A
+    // description's never reaches the docstring: `htmlToText` drops every NUL of the HTML first. A field of the header does not go through
+    // it, and its NUL is dropped before the field is written (`fieldIn`), in every kind of comment (comments.test.ts): Python accepts the
+    // file. The control is the same text with a NUL put back into the header — Python's refusal is the premise, read here and not assumed of
+    // a text the extension no longer writes. No evidence that LeetCode sends one in any of the four fields
+    it('accepts a text whose fields of the header held a NUL: none reaches it, as none does from a description; with one put back, Python refuses it', () => {
       // The character is made, not typed (CLAUDE.md, Gotchas)
       const nul = String.fromCharCode(0);
       const described = withDescription(htmlToText(`<p>Given a${nul}b.</p>`));
-      const titled: LeetCodeProblem = { ...problem, title: `Two${nul}Sum`, codeSnippet: STARTER };
+      /** The header's four fields, each with a NUL in it. */
+      const asSent: LeetCodeProblem = {
+        ...problem, title: `Binary Tree${nul} Inorder Traversal`, difficulty: `E${nul}asy`, topics: [`Depth-${nul}First Search`, 'Tree', 'Binary Tree'],
+        url: `https://leetcode.com/problems/binary-tree-inorder${nul}-traversal/`, codeSnippet: STARTER,
+      };
       const refused = expect.objectContaining({
         accepted: false, error: expect.stringMatching(/^ValueError: source code string cannot contain null bytes/),
       });
 
-      expect(read([formatProblemContent(described), formatProblemContent(titled)])).toEqual([written(described), refused]);
+      expect(read([formatProblemContent(described), formatProblemContent(asSent)])).toEqual([written(described), written(withDescription(problem.description))]);
+      expect(read([formatProblemContent(asSent).replace('Inorder Traversal', `Inorder${nul}Traversal`)])).toEqual([refused]);
     });
 
     // A carriage return inside a line: Python reads a line break for it. From a description through `htmlToText` it is a line feed already

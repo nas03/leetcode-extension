@@ -475,6 +475,65 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
       expect(problemComments(written(slug, { description: `first${separator}second` }), document)).toEqual({ start: 0, end: headerIn(prefix).length + 2 });
     });
   });
+
+  // BACKLOG P2-390 (decided by a human, 2026-12-02). Python source cannot hold a NUL: a Python3 file whose header held one was refused whole, by
+  // anything that compiles it — the describe of P2-13 in python.test.ts has Python refuse it —, and a field of the header does not go through
+  // `htmlToText`, where a description loses its NULs. So a NUL is dropped from the header's fields before they are written, in every kind of
+  // comment. No evidence that LeetCode sends one in any of them. A description handed on with one is written as it was, as none is: the decision
+  // is the header's, and no spec holds that
+  describe('a NUL in a field of the header (BACKLOG P2-390)', () => {
+    // The character is made, not typed (CLAUDE.md, Gotchas)
+    const nul = String.fromCharCode(0);
+
+    /** What the comments of a language are, for the titles of the specs. */
+    const KIND = { docstring: 'a docstring', block: 'a block comment', line: 'a line comment' } as const;
+
+    /** A field of the header with a NUL in it, and what makes it so in `problem`. */
+    const FIELDS: readonly (readonly [field: string, changes: Partial<LeetCodeProblem>])[] = [
+      ['the title', { title: `Two${nul} Sum` }],
+      ['the difficulty', { difficulty: `E${nul}asy` }],
+      ['a topic', { topics: ['Array', `Hash${nul} Table`] }],
+      ['the URL', { url: `https://leetcode.com/problems/two${nul}-sum/` }],
+    ];
+
+    // The header keeps the layout the extension reads it back by: its lines are an ordinary header's, so the comments are found again, and
+    // the URL line is read as an address — with the NUL in it, it was handed on as one
+    it.each(LANGUAGES.flatMap(language => FIELDS.map(([field, changes]) => ({ name: language.name, slug: language.slug, kind: KIND[language.comments.kind], field, changes }))))(
+      '$name, in $kind: a NUL in $field is dropped before it is written: the header is an ordinary one\'s, the comments are found again, and the URL is read',
+      ({ slug, changes }) => {
+        const fetched = written(slug, changes);
+        const text = formatProblemContent(fetched);
+        // The comments of the problem as it ordinarily is: the header's four lines and the description under them
+        const comments = lines(written(slug)).slice(0, -UNDER_COMMENTS.length);
+
+        expect(text).not.toContain(nul);
+        expect(text.split('\n')).toEqual([...comments, ...UNDER_COMMENTS]);
+        expect(problemComments(fetched, text.split('\n'))).toEqual({ start: 0, end: comments.length - 1 });
+        expect(problemUrl(text)).toBe(problem.url);
+      },
+    );
+
+    // A title that is a NUL alone, or NULs and spaces, is blank once the NULs are dropped, and gets no title line, as an empty or a blank one
+    // does (BACKLOG P2-51): the number line opens the header, by which the comments are found again
+    /** A title that is NULs alone, or NULs and spaces: blank once the NULs are dropped, with what makes it so in `problem`. */
+    const BLANK_TITLES = [['a NUL alone', nul], ['NULs and spaces', ` ${nul} ${nul} `]] as const;
+
+    it.each(LANGUAGES.flatMap(language => BLANK_TITLES.map(([title, asSent]) => ({ name: language.name, slug: language.slug, lineComment: language.comments.kind === 'line', title, asSent }))))(
+      '$name: a title that is $title gets no title line, as a blank one: the comments are found again, and the URL is read',
+      ({ slug, lineComment, asSent }) => {
+        const fetched = written(slug, { title: asSent });
+        const text = formatProblemContent(fetched);
+        const withTitle = lines(written(slug));
+        // A docstring and a block comment open with a line of their own; then the header's lines, the title's the first of them
+        const titleLine = lineComment ? 0 : 1;
+
+        expect(text).not.toContain(nul);
+        expect(text.split('\n')).toEqual(withTitle.filter((_, at) => at !== titleLine));
+        expect(problemComments(fetched, text.split('\n'))).toEqual({ start: 0, end: withTitle.length - UNDER_COMMENTS.length - 2 });
+        expect(problemUrl(text)).toBe(problem.url);
+      },
+    );
+  });
 });
 
 // BACKLOG P1-4b. A problem fetched again into a document that holds its comments: they are replaced, not written in a second time. Which

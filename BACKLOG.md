@@ -7129,7 +7129,7 @@ the specs that need the desktop's focus. The extension suite loads nothing this
 commit changes. The floor, the probe and CI were not run: CI's first run of the spec is its first on another Python (`ubuntu-latest`'s, as
 far as known — read, not run); the IndentationError's message is held by its first words alone, for its end names the line in 3.10's words.
 
-### [ ] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
+### [x] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
 **Why:** P2-13's check, measured there with Python 3.10.20: `ast.parse` refuses a source that holds a NUL — `ValueError: source code string
 cannot contain null bytes`. A description's never reaches the comments, for `htmlToText` drops every NUL of the HTML first; the title, the
 difficulty, a topic and the URL do not go through it, and in a docstring each is written as LeetCode sent it — `fieldIn` drops nothing there
@@ -7142,6 +7142,33 @@ of comment, with a spec, the KNOWN QUIRK row flipping on purpose; or it stays, a
 **Blocked:** a human's decision — unblocked when a human decides. The loop recommends dropping it in a docstring: none of the four fields
 can hold a NUL that a reader wants, and what the other kinds of comment make of one is P2-387's question.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** a NUL is dropped from the header's fields (title, difficulty, topics, URL) before they are written, in every kind of comment, not the docstring alone; the KNOWN QUIRK row of P2-13 flips on purpose, with a spec per kind of comment. Ready.
+**Done:** this commit — `fieldIn` (`src/text/python.ts`), the path of the header's four fields, drops a NUL from a field before it is written, in
+every kind of comment (2026-12-03): a docstring and a block comment take LeetCode's text but for that, a line comment its path's. A title that is a
+NUL alone, or NULs and spaces, is blank once they are dropped and gets no title line, as an empty one does (P2-51), in every kind: `hasTitleLine`
+reads it through the same `fieldIn`, so `problemComments` finds the comments by their number line. A description is not touched: every one is
+`htmlToText`'s, which drops the NULs of LeetCode's HTML first (html.test.ts), and one handed on with a NUL is written as it was, as none is — no
+spec holds that, for it would pin a file Python refuses along a path no fetch takes. Before [executed 2026-12-03, macOS arm64, a throwaway probe of
+the spec since removed, Go]: each of the four lines held its NUL, a title that is a NUL alone was a line of its own, and `problemUrl` handed on the
+address with the NUL in it — an address, to a browser and to the clipboard. Specs: the describe "a NUL in a field of the header (BACKLOG P2-390)"
+of `src/test/unit/text/comments.test.ts` — a row per field per row of `LANGUAGES` (19 languages, the kind named in each title: a docstring, a block
+comment, a line comment) asking that no NUL be in the text, that the lines be an ordinary header's, that the comments be found again and the URL
+read, and two rows per language for a title that is a NUL alone and for one that is NULs and spaces: 114 —; and the KNOWN QUIRK row of P2-13
+(`src/test/unit/text/python.test.ts`) flipped on purpose: Python 3.10.20 accepts the text of all four fields with a NUL in them and reads the
+docstring as the fixture's, and the control is that text with a NUL put back into its title, which Python refuses — the premise read, no longer a
+reading of a text the extension writes. Red first, the final specs against the source as it was: 115, every row. Mutants, each on the final tree:
+no drop in a docstring or a block comment — 49 red (the 48 rows of the eight languages of those kinds, and Python's); none in a line comment — 66
+(the 44 field rows and 22 of the blank title); a NUL made a space, in every kind — 77 (every field row and Python's; the 38 blank-title rows are
+green under it, a space alone being blank once trimmed); and, in `problemComments` alone, the number line looked for as under a title — 61 (the
+38 blank-title rows and 23 of P2-51's and P2-68's): the reading is held. Not run: Run Examples' import of such a file, which would refuse it [read:
+the runner imports the file]; another Python. Left as it is, for a file written before this change, none being known: one whose title was NULs
+alone is not found on a fetch again, and its comments go in a second time; one with a NUL in the other three fields is found — the number line is
+read by its start —, and in a docstring or a block comment replaced to its closer; in a line comment its lines are no longer held line for line
+(`lineCommentsEnd`), so its comments are read to their last prefix line, a comment of the user's right under the description with them, as for a
+description LeetCode changed (P2-91) [executed 2026-12-03 by a throwaway probe of the spec's, since removed: Go with a NUL in the title, with a
+title that is a NUL alone and — Python3's too — with it in the difficulty, Java with it in the title; a topic and a URL in a line comment read].
+CHANGELOG's Unreleased and CLAUDE.md's Layout row and
+Testing row say the change. Gate on the final tree, after the review's fixes: `npm run check` 3485 tests in 54 files; `npm run test:ext` on
+1.149.0 336 passing, 4 pending, then 1 passing, exit 0. Size: 150 raw lines.
 **Attempts:** 0
 
 ### [ ] P2-395 · `src/text/literal.ts` keeps three cursors in module-level sticky patterns, which `matched()` sets through its parameter `S`
