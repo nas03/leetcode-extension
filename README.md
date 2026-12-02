@@ -310,8 +310,9 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   and what stands past them — written `_` — is not; a number other than the one expected fails whatever the elements. The
   elements are compared in order, or sorted when the judge the description shows sorts them (`sort(nums, 0, k);`, as Remove
   Element's does): a `FAIL` shows both sides as compared — `FAIL example 1: got [2,[2,3]], expected [2,[2,2]]`. A return
-  that is no `int` — a float, a bool, nothing — fails, as LeetCode's typed judge refuses it, whatever it equals:
-  `FAIL example 1: returned 2.0, expected the whole number 2` (a bool is shown `true` or `false`, nothing `null`).
+  that is no whole number — a float, a bool, nothing — fails, as LeetCode's typed judge refuses it, whatever it equals:
+  `FAIL example 1: returned 2.0, expected the whole number 2` (a bool is shown `true` or `false`, nothing `null`). A whole
+  number of another type, as `numpy`'s `int64`, counts as the number it gives.
 - **Not run:** the examples of a problem whose types the extension cannot build, and of a problem whose description does not
   state one output per example — of a design problem, one output per call: a message says which. Among the types is a
   method that returns nothing where LeetCode names no argument it changes: its message names the type LeetCode gives the

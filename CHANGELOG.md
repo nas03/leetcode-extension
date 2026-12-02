@@ -36,6 +36,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count fails its example when it
   returns no `int` — a float, a bool, nothing —, with `FAIL example 1: returned 2.0, expected the whole number 2`, as LeetCode's typed
   judge refuses it; a float equal to the number passed where the argument was exactly that long (BACKLOG P2-351).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count may return its
+  number as `numpy`'s `int64`, or as any whole number with `__index__`: it counts as that number, where its example failed with
+  `FAIL example 1: returned 2, expected the whole number 2` under numpy 1.x, as if the number were wrong (BACKLOG P2-362).
 
 ### Development
 

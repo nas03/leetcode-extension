@@ -40,6 +40,7 @@ import importlib.machinery
 import importlib.util
 import json
 import math
+import operator
 import os
 import sys
 import threading
@@ -298,8 +299,9 @@ const IN_PLACE: Part = {
 /**
  * Of a problem whose method returns how many of an argument's first elements count (BACKLOG P2-194): a new `Solution` for each too; the method is called, and what is compared is the list of
  * what it returned and as many first elements of the argument `metaData` names (`CHANGED`) after the call, those elements sorted when LeetCode's judge sorts them (`SORTED`), and the
- * expected ones with them. As LeetCode's judge, a number not the one expected fails whatever the elements, and a return that is no `int` — a `bool` among them — fails with a line of
- * its own, whatever it equals (BACKLOG P2-351).
+ * expected ones with them. As LeetCode's judge, a number not the one expected fails whatever the elements, and a return that is no whole number — a float, a `bool`, nothing — fails with
+ * a line of its own, whatever it equals (BACKLOG P2-351); a whole number of another type — `numpy`'s `int64`, as any value with `__index__` — counts as the `int` that gives, and the number
+ * compared and cut by is that `int` (BACKLOG P2-362).
  */
 const SIZED: Part = {
   comments: [
@@ -310,11 +312,16 @@ const SIZED: Part = {
   run: loop(`            # What is compared is the number the method returns, and as many first elements of the argument after the call: past them, LeetCode compares nothing
             args = arguments()
             returned = getattr(solution(), METHOD)(**args)
-            # A number LeetCode's typed judge would refuse — a float, a bool, nothing — is this example's FAIL, whatever it equals (BACKLOG P2-351)
-            whole = isinstance(returned, int) and not isinstance(returned, bool)
+            # A number LeetCode's typed judge would refuse — a float, a bool, nothing — is this example's FAIL, whatever it equals (BACKLOG P2-351). A whole number of
+            # another type — numpy's int64 — counts as the int its __index__ gives (BACKLOG P2-362)
+            try:
+                count = operator.index(returned)
+            except TypeError:
+                count = None
+            whole = count is not None and not isinstance(returned, bool)
             changed = list(globals()[RETURNS](args[CHANGED]))
-            kept = changed[:returned] if whole and returned >= 0 else changed
-            got = [returned, sorted(kept) if SORTED and whole else kept]
+            kept = changed[:count] if whole and count >= 0 else changed
+            got = [count, sorted(kept) if SORTED and whole else kept]
             expected = [expected[0], sorted(expected[1]) if SORTED else expected[1]]`,
   { test: 'not whole', line: 'f"FAIL example {number}: returned {as_text(returned)}, expected the whole number {as_text(expected[0])}"' }),
 };

@@ -9133,12 +9133,50 @@ the sort. A negative or too large `int` is whole: the usual `got … expected �
 **Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — the record, the sort skipped for a return not whole (with Remove Element's row), README's values as
 the line shows them. Its follow-up of a spec of Debug Examples' line was not filed: the command runs the same script, and the Done when asks none.
 
-### [ ] P2-362 · A sized method that returns a `numpy` integer fails with `returned 2, expected the whole number 2` `S`
+### [x] P2-362 · A sized method that returns a `numpy` integer fails with `returned 2, expected the whole number 2` `S`
 **Why:** Found by the review of P2-351. Since P2-351 a sized method's return must be an `int`; `numpy.int64` is not one, and `as_text` falls back to `repr`, which writes `2` under
 numpy 1.x, so the line reads as if the number were right. Whether LeetCode's judge takes such a return is not known: no capture or run holds it.
 **Done when:** a human says whether a return of a `numpy` integer is taken (LeetCode run once, or the decision taken without); the runner takes it, or its line says the type
 (`returned 2 (int64)`), with a spec either way.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a count is any whole number but a `bool`: a value with `__index__` (`operator.index` succeeds), as a `numpy` integer has, counts as the whole number it gives. A spec with a stand-in class that has `__index__`, since numpy is not installed here.
+**Done:** this commit — the runner's `SIZED` loop (`src/text/runnerScript.ts`) reads the count through `operator.index`: a return with
+`__index__` — `numpy`'s `int64` — counts as the whole number that gives, and that `int` is the number compared and cut by, where the return was refused
+as no `int` — its line read `returned 2, expected the whole number 2` under numpy 1.x [read: the Why's, not run]. A float, a `bool`, nothing are
+refused as before (P2-351's rows), and with them an `__index__` that gives no `int` or raises `TypeError`, Python's or its own;
+one that raises anything else is the loop's `raised …` line, and the next example runs. The script imports `operator`. README ("First elements.")
+and CHANGELOG Fixed. Specs: the unit pin of the loop and of the script's imports (`runnerScript.test.ts`); the suite's Remove Duplicates spec
+(`runExamples.test.ts`) — a stand-in of the file's, `Count`, with `__index__` and no `__eq__` or `__repr__`: the distinct values and
+`Count(len(nums))` pass; `Count(len(nums) + 1)` fails, `got [3,[1,2]], expected [2,[1,2]]` and `got [6,[0,1,2,3,4]], expected [5,[0,1,2,3,4]]`, 0/2;
+a `Count` whose `__index__` gives `2.0` or raises `TypeError` fails `returned Count(), expected the whole number 2` and `5`; one whose
+`__index__` raises `ValueError`, `raised ValueError: why`, the next example's line the same. [before the fix] the pin red, and the suite spec with
+`FAIL example 1: returned <leetcode_solution.Count object at 0x…>, expected the whole number 2`. [mutants, each reverted] the `bool` let through →
+the suite red, by P2-351's bool row (`got [1,[1]], expected [2,[1,2]]`); the value let through unconverted after `operator.index` → the suite red
+(`raised TypeError: '>=' not supported between instances of 'Count' and 'int'`); `import operator` gone → the unit pin red; `except TypeError` widened
+to `Exception` → the suite red (`returned Count(), expected the whole number 2` for the `ValueError`); narrowed to `ValueError` → the suite red by
+P2-351's float row first (`raised TypeError: 'float' object cannot be interpreted as an integer`). The two refused rows share their path with that
+float row: no mutant of the runner reaches them alone.
+[executed 2026-12-02, python3 3.10.20, macOS arm64, VS Code 1.148.0] `npm run check` exit 0 (2569 tests in 46 files); `npm run test:ext` exit 0 —
+308 passing, none pending, the folder run 1 passing. Not run: with numpy, which is not installed here (`No module named 'numpy'`, [executed] — the
+stand-in is for it); the floor. Not handled: a `bool` that an `__index__` itself gives, which `operator.index` turns into `1` on 3.10.20 with a
+DeprecationWarning [executed] — P2-373.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its three should-fix all taken — the sentence of an `__index__` that gives no `int` or raises,
+held by three rows; the `returned 2` line marked read, with the CHANGELOG's "under numpy 1.x"; the JSDoc's "no `int`" made "no whole number".
+Of its follow-ups, two are in P2-373: `numpy`'s `bool_`, and an `int` subclass with an `__index__` of its own; the stand-in's having no `__eq__` and no
+`__repr__` is said in its comment alone: a `Count` that gains either unholds its row silently (not filed).
+
+### [!] P2-373 · A `bool` that an `__index__` gives counts as 1 on Python 3.10: the decision's "but a `bool`" does not reach it `S`
+**Why:** Found while P2-362 was built. [executed 2026-12-02, python3 3.10.20, macOS arm64, a throwaway spec since removed] `operator.index` of a class
+whose `__index__` gives `True` answers `1`, with a DeprecationWarning (`__index__ returned non-int (type bool)`), which the Output channel shows under
+`--- error output ---` [read: `runExamples.ts`]: Python takes it, as deprecated. So the runner's `SIZED` loop, which reads the count through
+`operator.index` and refuses a `bool` by the return's own type, counts such a return as 1, where a `bool` returned as it is refuses the example
+(P2-351). Of a kind with it: an `int` subclass with an `__index__` of its own is read by that `__index__` since P2-362, where P2-351 read its value.
+Not run: another Python, and `numpy`'s `bool_`.
+**Done when:** a human decides whether the runner refuses a `bool` that an `__index__` gives — read by calling `__index__` itself, where
+`operator.index` converts it — or leaves it as Python has it; a spec either way, or the record that it is left on purpose.
+**Blocked (2026-12-02, lane features):** the Done when's first ask is a human's. Unblocked when a **Decision** line here says which.
+**Attempts:** 0 (not built; no WIP branch).
+**Notes:** the recommendation is to leave it: no example of a solution returning one is at hand, Python deprecates it, and refusing it means reading
+`__index__` by hand, where the decision of P2-362 names `operator.index`.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
