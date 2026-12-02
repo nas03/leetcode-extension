@@ -9104,12 +9104,18 @@ three specs of the focus, which skip themselves in a window without the desktop'
 a string is no longer read as nothing — a row each.
 **Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the three decisions of the commit stand: `_` is whatever stands there and nothing past the first `ret` elements is read; the runner sorts both sides where a line of the description starts `sort(<arg>,` (Remove Element's judge), else compares in order; a FAIL line shows both sides as compared. Merged and gated on `autonomy`: check 2290, test:ext 292 + 1, floor 292 + 1.
 
-### [ ] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
+### [!] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
 **Why:** Found by the review of P2-194. Since P2-194 an `Output:` beside `"size": "ret"` is read as `2, nums = [1,2,_]`, as both captures state it; String Compression (443) states
 `Output: Return 6, and the first 6 characters of the input array should be: ["a","2","b","2","c","3"]`, as remembered, and is refused by `mismatch` where it was by `literal`. Remove Duplicates
 from Sorted Array II (80) is remembered in the shape read. No capture holds either.
 **Done when:** a human captures `fetchExamples`' answer for 443 and 80 under `src/test/unit/responses/`; this item says what their `metaData` and `Output:` lines hold, and a human decides whether
 the other shape is read; a spec on each capture.
+**Notes:** needs human — the two captures (the network: CLAUDE.md, rule 9) and the decision on the other shape.
+**Blocked (2026-12-02, lane features):** no file under `src/test/unit/responses/` holds 443 or 80 — none of its `live-examples-*` names either
+(`git ls-files` there: the two of P2-194 are the newest) —, and no decision says whether an `Output:` in String Compression's shape is read; both are
+the Done when's first asks, and neither is the loop's. Unblocked when the two captures are there — as P2-194's came, by a script of
+`.claude/loop/live-capture/` — and a **Decision** line here says whether the other shape is read; then the spec on each capture is the loop's, or the
+record that the shape is refused on purpose. **Attempts:** 0 (not built; no WIP branch).
 
 ### [x] P2-351 · A sized method that returns no whole number has every element compared `S`
 **Why:** Found by the review of P2-194. The runner's `SIZED` loop compares all the argument's elements when the method returns no whole number (`2.0`, `None`): where the list is exactly as
