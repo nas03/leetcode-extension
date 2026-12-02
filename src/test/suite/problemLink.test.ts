@@ -237,6 +237,33 @@ for (const command of commands) {
             await expectLink(twoSumUrl);
         });
 
+        // BACKLOG P2-23, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — what VS Code reads in a label as an icon.
+        // KNOWN QUIRK (pinned, not endorsed): the address goes into a message as it came, and what VS Code makes of it there was not measured:
+        // P2-23 measures it, and flips this spec to the harmless form it decides. The link is the line's own, as handed to the browser and to
+        // the clipboard
+        test("with `$(…)` in the address of the active file's URL line, the address is shown as it came: KNOWN QUIRK, not made harmless", async () => {
+            const address = 'https://leetcode.com/problems/pascals-triangle$(error)/';
+            await showDocument(pascalsTriangleFile.replace(pascalsTriangleUrl, address));
+            const { deps, shown, done } = recording();
+            const requests: string[] = [];
+
+            await command.run(await crawlerOnTwoSum(requests), deps);
+
+            // The link is the line's own: to the browser as a Uri, which writes `$(` as `%24%28`; to the clipboard as the address itself
+            const asHanded = command.id === 'leetcode.openProblemInBrowser' ? 'https://leetcode.com/problems/pascals-triangle%24%28error%29/' : address;
+            assert.deepStrictEqual(command.did(done), [asHanded]);
+            assert.deepStrictEqual(shown, { information: command.success(address), errors: [] });
+            assert.deepStrictEqual(requests, []);
+            // What the command shows of the link when all did not go well
+            for (const failure of command.failures()) {
+                const failed = recording();
+
+                await command.run(await crawlerOnTwoSum([]), { ...failed.deps, ...failure.deps });
+
+                assert.deepStrictEqual(failed.shown, { information: [], errors: failure.reported.map((message) => message.replace(twoSumUrl, address)) });
+            }
+        });
+
         test('reads the editor it is given in place of the active one', async () => {
             // The active file gives no link and the crawler remembers none: the link can come from the editor given alone
             await showDocument('x = 1\n');

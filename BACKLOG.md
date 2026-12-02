@@ -6407,6 +6407,11 @@ same text went into a toast before P0-9b, which may read it the same way.
 and `$(x` shows; if an icon is read or text is dropped, the row shows the text with `$(` made harmless, and a spec states it
 for the messages that interpolate foreign text.
 **Notes:** From the review of P0-9b. Text without `$(` must come out as it is.
+When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): their messages, the
+title of the list of hints, a hint's row, the message of a problem with no hints and the message that reports a line naming no problem carry
+a `URL:` line's address or slug as it came, and `src/test/suite/problemLink.test.ts` (for each link command) and `showHints.test.ts` pin
+it as KNOWN QUIRK — six places, each by a mutant —, to be flipped (BACKLOG P2-70a). Not pinned: the `Error: …` of a failed request for
+hints, whose messages in `src/leetcodeCrawler.ts` name the slug as it came (the review of P2-70a).
 
 ### [ ] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
@@ -10533,6 +10538,10 @@ the Settings UI open `activeTextEditor` is `undefined`. For lane core: the defec
 **Done when:** the commands that insert into the active editor refuse one whose document is not a file of the user's — `accessible-view:` is the
 one seen — before LeetCode is asked, with a message of its own in README's Troubleshooting; a suite spec shows it on 1.148.0 and says what it finds
 on the floor. Until then a chord without `when` for the daily command (P1-13) asks LeetCode from the terminal's accessible buffer.
+**Notes:** When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): measured
+2026-12-03 on VS Code 1.149.0, with the terminal's accessible buffer holding a problem's file, each acts on the buffer's link and Show
+Hints asks for the buffer's problem. P2-70 as filed had the buffer give no link and the problem remembered be acted on and asked for;
+whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b is to pin what is there.
 
 ---
 
@@ -11438,7 +11447,7 @@ an `https:` address — an external opener that declined, for one — or what it
 records here what the browser, the clipboard and the messages showed; for what `openExternal` resolves `false` is recorded here too, and the README's row of `Could not
 open the link in a browser` says it.
 
-### [ ] P2-70 · The two link commands and `LeetCode: Show Hints` join the commands P2-23 and P2-58 name `S`
+### [x] P2-70a · The two link commands and `LeetCode: Show Hints` join the commands P2-23 and P2-58 name: what they do with `$(…)` is pinned `S`
 **Why:** Review of P1-10d. `openProblemInBrowser` and `copyProblemLink` (`src/problemLink.ts`) read `vscode.window.activeTextEditor` as the daily command does (P2-58:
 the terminal's accessible buffer is taken for an editor), and two of their messages show an address as it came — `Problem link copied to the clipboard: <address>`
 and `Could not open the link in a browser: <address>` —, where the address is the `URL:` line of a document of the user's own (P2-23: VS Code may read `$(name)` in a
@@ -11446,9 +11455,47 @@ message as an icon). Neither was measured. `LeetCode: Show Hints` (`showHints`, 
 what came from a document of the user's into what it shows as it came: the slug of its `URL:` line — any characters but `/`, `?` and `#` pass `problemSlug`, `$(` among
 them — into the title of its list (`Hints for <slug>`) and into `No hints to show: …`, and the text of LeetCode's hints into the rows of the list. Whether VS Code
 reads `$(name)` in the title or the rows of a list was not measured either.
-**Done when:** P2-23 and P2-58 name the two link commands and `LeetCode: Show Hints` when they are taken, and a spec of the suite of P1-10d covers what is found for each
-link command: a buffer of the terminal's gives no link, and the problem fetched last is acted on; a `URL:` line with `$(…)` is shown as it should be. For
-`LeetCode: Show Hints`, a spec in `src/test/suite/showHints.test.ts` says the same two things.
+**Done when:** P2-23 and P2-58 name the two link commands and `LeetCode: Show Hints` in their Notes, for when they are taken; a spec of the
+suite of P1-10d, run for each link command, and two in `src/test/suite/showHints.test.ts` state what the three commands hand VS Code for a
+`URL:` line with `$(…)` in its address — KNOWN QUIRK, for P2-23 to flip —; and what was measured of the terminal's accessible buffer is
+recorded, under P2-70b.
+**Notes:** P2-70 as filed asked for two fixes, in one Done when. The fixes are P2-23's and P2-58's to make; this item pins what is there
+today for them to flip — a re-scoping for a human to ratify. The terminal's buffer is P2-70b's now: it took the focus back after its spec
+in runs of the suite.
+**Done:** this commit — P2-23 and P2-58 each carry a Notes paragraph naming the three commands; P2-23's names the six places and the
+specs to flip. In `src/test/suite/problemLink.test.ts`, for each link command, and twice in `src/test/suite/showHints.test.ts`, KNOWN
+QUIRK specs state what is handed to VS Code for a `URL:` line whose address holds `$(error)`: the address as it came, in Copy Problem
+Link's message and in Open Problem in Browser's when VS Code did not open the link; the slug as it came to LeetCode, into the title of the
+list, into the message of a problem with no hints and into the message that reports a line naming no problem, and a hint's `$(…)` as it
+came into its row. To the browser Open Problem in Browser hands a `Uri` of the address, which writes `$(` as `%24%28` [executed
+2026-12-03: the recorder read `…pascals-triangle%24%28error%29/`], and the spec holds that form. What VS Code makes of `$(` in a message, a
+title and a row is P2-23's to measure: nothing here says it looks wrong. Six mutants of `src/problemLink.ts` and `src/showHints.ts`, each
+stripping `$(` in one place: six red, each by its own — four in one run, the row's and the reported line's in a run each. No source
+changed. 129 raw lines over four files, 55 of them this file's. Gate on the final tree: check 3092 in 51; ext on VS Code 1.149.0 328
+passing, 4 pending, then 1 passing, exit 0 for both launches; the floor and the probe not run. Review: CHANGES_REQUIRED on one must-fix —
+the sixth place, the message that reports a line naming no problem — taken; three should-fix taken (the `Uri`'s form measured and held,
+P2-58's Notes no longer pre-deciding its road, this record's wording). (2026-12-03)
+
+### [ ] P2-70b · The terminal's accessible buffer: what the link commands and Show Hints read from it, pinned to run last `M`
+**Why:** Measured for P2-70a [executed 2026-12-03, VS Code 1.149.0, throwaway specs; INFRA-19 saw the buffer first, on 1.148.0]. A
+terminal the suite makes — a pseudoterminal of its own, printing a problem's file — has its accessible buffer focused by
+`workbench.action.terminal.focusAccessibleBuffer`: `activeTextEditor` is then a document of the scheme `accessible-view`, in the language
+`terminal`, holding what was printed with a blank line of the file left out. Both link commands act on the buffer's link — Pascal's
+Triangle printed, Two Sum remembered — and Show Hints asks for the buffer's problem: the defect P2-58 names, in three commands more. On
+1.74.0 the command does not exist and no editor is active with the terminal shown: there the problem remembered is acted on and asked for
+[executed, the same day]. The buffer stays the active editor after its terminal is disposed, after `closeAllEditors` and with the
+secondary side bar closed; showing a document takes the editor away, and the specs of the WIP branch pass — but in four runs of seven the
+buffer was the active editor again in the specs after, from `defaultMessages` on (25 failing in one run), and in three it was not. Not by
+whether the specs passed or failed: runs with them red under the helper were of both kinds, and the one run with them green was clean.
+Waiting for `exitStatus` (13 ms after the disposal) before the rest, in two runs: both had the buffer back. What gives the buffer the
+focus back was not read; nor whether the window's desktop focus matters.
+**Done when:** `src/test/suite/terminalBuffer.ts` — on `wip/P2-70b`, with `src/test/unit/terminalBuffer.test.ts` — makes the terminal and
+focuses its buffer, and the three specs are KNOWN QUIRK pins in a spec file of their own that `src/test/suite/index.ts` lists last, for
+nothing is to run after a spec that focused the buffer: a link the terminal printed is acted on, and its problem asked for, where VS Code
+can focus the buffer; the problem remembered where it cannot. Each red under a mutant that refuses the buffer (measured: three such among
+six red in one run). Three runs of the suite green on 1.149.0, and one on 1.74.0.
+**Attempts:** 1 (the WIP branch `wip/P2-70b`, `3efa539`: the helper, its unit spec, and the three specs in `problemLink.test.ts` and
+`showHints.test.ts`).
 
 ### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.
