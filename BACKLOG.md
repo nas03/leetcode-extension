@@ -3810,19 +3810,61 @@ functions it covers rather than the variable, and a row of the spec's own text s
 **Done when:** a human has pressed F5 in this repo's VS Code window once — the Extension Development Host starts with no "waiting for
 preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save under it — and `npm run watch` has run once on Windows (the
 job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
+**F5, seen by a human (2026-12-02, macOS arm64):** F5 in this repo's window ran the watch task (`node ./scripts/watch.js`), the Extension Development Host opened with no preLaunchTask left spinning, and `out/extension.js` was the bundle afterwards (691344 bytes, axios inside, written 07:26). Left: one run of `npm run watch` on Windows, which no machine here can give — the item stays open for it alone.
 
-### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
+### [x] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
 problem list's 2-minute cap, Cancel) only stops waiting (`until` in `request`, `src/leetcodeCrawler.ts`): the page's request goes on until its
 own deadline aborts it — up to `leetcode.requestTimeoutSeconds` later, 600 s at most — and its timer stays set until then.
 **Done when:** a stopped download aborts the signal of the request on its way at the stop (e.g. `sendWithTimeout` takes a signal of the
 caller's and aborts its own with it), and clears that request's deadline timer; a spec shows the signal aborted at the stop and no timer left.
+**Done:** this commit — `sendWithTimeout` takes a signal of the caller's (`src/leetcodeApi.ts`): aborted, it aborts the transport's own
+signal at once, rejects with what axios rejects with at a cancel (`ERR_CANCELED` "canceled") and so clears its deadline's timer; a signal aborted
+already sends nothing, and its listener is removed once the request settles. The problem list's `Stop` (`src/leetcodeCrawler.ts`) carries a
+`signal` that `fire` aborts after setting the reason, and `request` hands it on; the crawler still rejects with the stop's reason, read before
+`transportError`. Specs: three in `describe('sendWithTimeout')` (`src/test/unit/leetcodeApi.test.ts`), and two in the P2-98 describe of
+`src/test/unit/leetcodeCrawler.network.test.ts` — Cancel and the cap, a request deadline of 600 s, the signal not aborted before the stop and
+aborted at it, `vi.getTimerCount()` 0. [executed] Six mutants, each red: `request` not passing the signal (2 red), `fire` not aborting (2),
+`giveUp` not aborting the transport's signal (3), not rejecting (4), no branch for a signal aborted already (1), no `removeEventListener` (1).
+`npm run check` exit 0 (2299 tests), `npm run test:ext` exit 0 (289 passing, 3 pending, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer):
+APPROVE; its optional `clearTimeout` inside `giveUp` (the timer is cleared a few microtasks after the stop, in `finally`) not taken. Follow-up:
+P2-365, the wait before a retry.
+
+### [ ] P2-365 · A list download stopped during the wait before a retry leaves that wait's timer set `S`
+**Why:** The reviewer's follow-up to P2-320. A stop that falls in `this.wait(delay)` (`waitFor`, `src/leetcodeCrawler.ts`) stops the wait for it
+(`until`), but its `setTimeout` runs out on its own — up to the 30 s of a 429's `Retry-After` (`MAX_RETRY_AFTER_MS`), else a backoff of 1 to 2 s.
+Nothing is sent when it fires. Harmless but for the timer.
+**Done when:** the wait takes the stop's `signal` and clears its timer at the stop; a spec stops a download during a 429's wait and reads
+`vi.getTimerCount()` 0 at once.
 
 ---
 
 ## Inbox — lane core
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
+**Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
+asked for and asks nothing of its language. With an empty content — `acceptance.test.ts` (the daily command's spec) and
+`defaultMessages.test.ts` — that comparison holds of any open, empty document: of the first way the hazard shows (the module's comment), where
+`openTextDocument` resolves with a second `Untitled-1`, empty. So at those two openings the helper does not open again. By the reviewer's
+reading the spec then fails as it did without the helper: the command at `auto` reads the language of the document shown, and one the extension
+does not write in is reported. So the helper closes less of the hazard there than it seems to.
+**Done when:** `openUntitled` reads the language back too, and opens again where VS Code gave a document in another language than the one asked
+for; `src/test/unit/untitled.test.ts` has a row for it; the suite is green on both versions.
+**Notes:** free to take. To measure first, in a throwaway spec on both versions: what language the second `Untitled-1` has. Were it the language
+asked for, an open empty document in it is what was asked for and nothing is lost; the reviewer's "default-language document" is an inference.
+The name of a language is read from `document.languageId`, as the suite asserts it (`pickProblem.test.ts`, `daily.test.ts`). Of the openings
+P2-201c took, `acceptance.test.ts`'s is the one with an empty content.
+
+### [ ] P2-343 · The reading of the suite's sources does not unwrap a callee: `openTextDocument` behind parentheses, `!` or `as` is not seen `S`
+**Why:** The review of P2-201c, by reading; not run. `callsOf` (`src/test/unit/suiteUntitled.test.ts`) knows a callee that is a property access
+or an identifier. `(vscode.workspace.openTextDocument)({ … })`, `vscode.workspace.openTextDocument!({ … })` and
+`(vscode.workspace.openTextDocument as …)({ … })` are neither, so such an opening is seen by nothing — the spec's head names the shapes
+since P2-201c. `unwrapped` takes such wrappers off an argument, and is not asked of a callee. Nothing in the suite writes a callee so.
+**Done when:** `callsOf` unwraps the callee with `unwrapped`; the reading's table has a row for each of the three shapes; an opening so written
+in a spec file is red (a mutant, undone); `npm run check` is green.
+**Notes:** free to take. One token: `const callee = unwrapped(node.expression);`.
 
 ### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
@@ -4130,7 +4172,7 @@ min / 97k tokens / 26 tool uses, foreground; `npm run check` and the unit spec b
 **To ratify:** the Done when as **Rewritten** has it, and the split in three; a document given up is left open; 2 ms and twice, read from the
 timelines of the cut-off iteration's probes.
 
-### [ ] P2-201b · Where a spec opens an untitled document with no helper — the seam's file, the list's, the links' and the hints' — nothing reads it back: through the helper of P2-201a `M`
+### [x] P2-201b · Where a spec opens an untitled document with no helper — the seam's file, the list's, the links' and the hints' — nothing reads it back: through the helper of P2-201a `M`
 **Why:** The hazard of P2-201a where no helper stands: `vscode.workspace.openTextDocument({ language, content })` inline, each opening under the
 first name VS Code finds free — on 1.74.0 the name of a document the spec before closed, whose closing may take the new one. Thirteen in
 `fetchAndInsert.test.ts`, thirteen in `pickProblem.test.ts`, two in `problemLink.test.ts`, one each in `showHints.test.ts`,
@@ -4140,13 +4182,105 @@ first name VS Code finds free — on 1.74.0 the name of a document the spec befo
 **Notes:** free once P2-201a is done. A document a spec opens and never shows — a diff's original side — is opened and not shown. The reading of
 P2-201a's unit spec (`src/test/unit/untitled.test.ts`) matches the two helpers' call and not its arguments — `openUntitled(content, language)`
 passes it (the review of P2-201a): the TypeScript reading this item asks for holds `openUntitled(language, content)`'s order.
+**Done:** this commit — the 34 openings inline of the six files go through `openUntitled(language, content)`, each on the line it replaced, and
+nothing else in those specs changed: 16 in `fetchAndInsert.test.ts` (the Why counted 13 at `b6c1b3f`; P2-198's diff spec brought the other three,
+`9a760ee`), 13 in `pickProblem.test.ts`, two in `problemLink.test.ts`, one each in `showHints.test.ts`, `defaultMessages.test.ts` and
+`daily.test.ts`. The one opening of a file on disk among them, `openTextDocument(vscode.Uri.file(file))` (`fetchAndInsert.test.ts`), is left as
+it is. `src/test/unit/suiteUntitled.test.ts` (new, 37 specs) reads every TypeScript file of `src/test/suite` as TypeScript: a spec of each of the
+six files is red on a call of `openTextDocument` handed an object literal — or nothing, which opens an empty one —, naming its line, and asks
+that the file still calls the helper, so that a file changed to files on disk is not "nothing found". A call is seen as
+`vscode.workspace.openTextDocument(…)`, as a bare name and as `name?.(…)`, and an object literal is one through parentheses, `as`, a type
+assertion, `!` and `satisfies`, a spread included. Not seen, as the spec's head says: an object built elsewhere and handed over by
+name; a first argument that is no object literal on its face — an `await`, a conditional —, which reads as a file on disk; the function
+under another name, renamed or reached as `workspace['openTextDocument']`. Nothing in the suite does any of these. The order of the arguments,
+which the review of P2-201a found unread: the same
+spec holds every call of `openUntitled` in the suite — 36 at the commit — to a first argument naming a language, a string literal `LANGUAGES`
+holds (LeetCode's slug or one VS Code gives a file) or a name starting with `language`, and a second that names none; a call with one or three
+arguments is refused too. So no call the reading accepts is accepted with its two swapped, and a spec swaps every call and asks that each
+be refused. The loop's decision, to ratify: a language `LANGUAGES` does not hold is named by a variable (`plaintext`, as `pickProblem.test.ts`
+already does by `languageId`) or the reading grows; and the second argument is refused when it names a language — a literal `LANGUAGES` holds
+(`'c'`), or a name starting with `language` —, which no content in the suite does. The reading of P2-201a (`src/test/unit/untitled.test.ts`, as
+text) stays, its comment saying which spec holds the arguments. CLAUDE.md's Gotcha; a note under P2-201c. No source, no CHANGELOG entry: nothing
+a user sees changed.
+**Mutants** [executed 2026-12-02, each undone to an empty unstaged diff, the work staged first] on the suite's sources, through
+`suiteUntitled.test.ts` with `untitled.test.ts`: one opening given back inline in `daily.test.ts` (1 red, naming line 347) and in
+`fetchAndInsert.test.ts` (1, line 360); two literals swapped in `problemLink.test.ts` (2, line 118: the order and the swapped); a literal and a
+name swapped in `pickProblem.test.ts` (2, line 708); the helper's own `openUntitled(content, language)` in `fetchAndInsert.test.ts` (2, line 83)
+— under it the 16 of `untitled.test.ts` stayed green, the gap of P2-201a. On the reading: `opensUntitled` never true (8 red: the control on the
+real sources — the helper's own opening and each of the three files left — and seven rows; the six per-file specs green, blind); a name
+not read as a language (3: the order naming `daily.test.ts:141`, `fetchAndInsert.test.ts:83` and `pickProblem.test.ts:708`, and two rows); the
+order not judged (7: the swapped, listing every call, and six rows); a bare call not seen (23: every call of `openUntitled` is one); a wrapped
+argument not unwrapped (1, the row with `(… as …)`). Before the change the spec was red by its six files — naming the 34 lines, or that
+the helper was not asked — and by the swapped spec's premise (2 calls in the suite, 6 asked): 7 failed, 30 passed. After the review's fixes:
+a call of one argument put in `daily.test.ts` (1 red: the order naming line 347, "asked for 1 argument"; the swapped spec green — it asks two
+of a call before it swaps).
+**Not measured:** how many of the 34 openings the helper opened again for in these runs — it keeps no count; no loop was run over these places,
+as P2-201a's was over its two helpers'. The pending of the last runs — 3 on 1.148.0 and 2 on 1.74.0; none and 3 in the runs before, on the
+same tree — are the specs that skip themselves where keys do not reach the window (CLAUDE.md, Gotchas); their titles were not read.
+**Gate** on the tree as committed, every leg again after the review's fixes: `npm run check` 2293 unit tests in 45 files, exit 0; `npm run
+test:ext` on 1.148.0 `287 passing, 3 pending`, exit 0 (the folder run 1 passing); `npm run test:ext:floor` on 1.74.0 `288 passing, 2 pending`,
+exit 0 (the folder run 1 passing). The clean tree's, before the change: 2256 unit tests in 44 files; `290 passing` on 1.148.0; the floor was
+not run on it today.
+**Review:** APPROVE, no must-fix, three should-fix (all taken: the swapped spec asks two arguments of a call before it swaps — under a call of
+one it threw, red by a `TypeError` in place of its message —; the spec's head and this record name what is not seen, an awaited or
+conditional argument among them; a content that names a language is refused too, said here), no follow-up filed (P2-201c's note and P2-304
+say them). 1.5 min / 68k tokens / 34 tool uses, foreground (its own count: about 6 min, 21 calls); `npm run check` and the two specs by
+running, the rest by reading.
+359 raw lines over 10 files by `git diff --numstat HEAD` — the new spec 216, BACKLOG.md 53 and 2, CLAUDE.md 8 and 3, the six spec files 38
+and 34, `src/test/unit/untitled.test.ts` 3 and 2 —: over the ~300 of an `M`, the new spec and this record most of it.
+**To ratify:** the language rule — a string literal `LANGUAGES` holds or a name starting with `language`, on the first argument, and neither
+on the second; that each covered file asks the helper at least once; what is not seen; no CHANGELOG entry.
 
-### [ ] P2-201c · Where a spec opens an untitled document with no helper — `extension.test.ts`, `newFile.test.ts`, `acceptance.test.ts` — nothing reads it back: through the helper of P2-201a `S`
+### [x] P2-201c · Where a spec opens an untitled document with no helper — `extension.test.ts`, `newFile.test.ts`, `acceptance.test.ts` — nothing reads it back: through the helper of P2-201a `S`
 **Why:** The hazard of P2-201a in the last three files: six such opens in `extension.test.ts`, one in `newFile.test.ts` and one in
 `acceptance.test.ts`, whose other `openTextDocument` opens a file on disk [counted 2026-12-02].
 **Done when:** each opens through the helper of P2-201a, and the unit spec of P2-201b is red on an `openTextDocument({` in those files outside
 the helper; the suite is green on both versions.
-**Notes:** free once P2-201b is done.
+**Notes:** free once P2-201b is done. From P2-201b: `newFile.test.ts:297` asks for no language (`{ content: 'other' }`) and the helper takes one
+— which to ask for there is this item's to find out —; the reading of `src/test/unit/suiteUntitled.test.ts` takes a literal language from
+`LANGUAGES` alone or a name starting with `language`, and `plaintext` is in neither: by such a name, or the reading grows. The three files join
+`THROUGH_THE_HELPER` and leave `NOT_YET` in that spec, and its control on the three — that each still opens inline — goes with them.
+**Done:** this commit — the nine openings inline of the three files go through `openUntitled(language, content)`, nothing else in those specs
+changed: six in `extension.test.ts`, two in `newFile.test.ts` (the Why says one: its Java opening, of P1-1f, was not counted), one in
+`acceptance.test.ts`. The one opening of a file on disk among them, `openTextDocument(file)` (`acceptance.test.ts`), is left as it is.
+`newFile.test.ts`'s "other" file was opened with no language, and the helper takes one: a throwaway spec read that VS Code 1.148.0 gives such a
+document `plaintext` [executed 2026-12-02], and the helper is asked for that — by a name, `languageId`, for the reading takes a literal
+language from `LANGUAGES` alone (P2-201b's rule, on a third file now). No assertion of that spec reads the file's language, and what 1.74.0
+gives a document asked for with no language was not read: nothing turns on it, the language being asked for.
+`src/test/unit/suiteUntitled.test.ts`: the three files join `THROUGH_THE_HELPER`; `NOT_YET` goes, and with it the control that each still opened
+inline, its premise gone by design; that the reading sees the helper's own opening is kept, as the expected value of the spec below. Beyond
+the item's Notes, the loop's decision: (1) one spec reads every TypeScript file of `src/test/suite`, whatever its name — the spec files and
+the modules they share —, and holds that the only opening of an untitled document with `openTextDocument` is the helper's own, exactly one. So a
+file added to the suite since is held before any table names it, and a second helper module too. (2) The table names exactly the spec files that
+ask the helper, all of them and no other: a spec file that starts to ask it is added to the table. The spec's head names one shape more it does
+not see, a callee behind parentheses, `!` or `as` (P2-343). No source, no CHANGELOG entry: nothing a user sees changed.
+**Mutants** [executed 2026-12-02 on the tree as committed, each undone to the same diff]: one opening given back inline in
+`extension.test.ts` (2 red: its row and the folder's, naming line 196), in `acceptance.test.ts` (3: "the helper is asked in this file", the
+folder's naming line 191, and the table's) and in `newFile.test.ts` (2, line 455); the `plaintext` call with its arguments swapped (2: the order
+naming line 301, and the swapped); `plaintext` as a string literal (1: the order); the reading blind in the folder's spec (1: `expected [] to
+deeply equal ['src/test/suite/untitled.ts']`); an inline opening put in `errorCause.test.ts`, a spec file no table names (1: the folder's
+alone), and in `fakeList.ts`, a module (1, naming the file); a spec file no table names asking the helper (1: the table's); `newFile.test.ts`
+taken out of the table (1: the table's), and `errorCause.test.ts` put in (2: the table's, and that file's row). Eleven, each through
+`npm test -- src/test/unit/suiteUntitled.test.ts`. Before the three files changed, the spec was red by its three rows and by the folder's spec
+of the time, which named the nine lines. Before the review's fixes, when that spec read `*.test.ts` alone: an opening in `errorCause.test.ts`
+was 1 red, and with its filter made blind 0 red — the rows saw nothing of it.
+**Not measured:** how many of the nine the helper opened again for in the gate's runs — it keeps no count. The baseline's run had 3 pending on
+1.148.0, two of them read in its output, both of `showHints.test.ts`: the specs that skip themselves where keys do not reach the window
+(CLAUDE.md, Gotchas). None were pending in the gate's three runs.
+**Gate** on the tree as committed: `npm run check` 2297 unit tests in 45 files, exit 0; `npm run test:ext` on 1.148.0 `290 passing`, none
+pending, exit 0 (the folder run 1 passing); `npm run test:ext:floor` on 1.74.0 `290 passing`, none pending, exit 0 (the folder run 1 passing).
+The two extension runs were before the review's fixes, and `npm run check` after them: the fixes changed no file of the suite. The clean tree's,
+before the change: 2293 unit tests in 45 files, exit 0; `npm run test:ext` on 1.148.0 `287 passing, 3 pending`, exit 0 (the folder run's count
+was not read); the floor was not run on it.
+**Review:** APPROVE, no must-fix, one should-fix (taken: the table's comment said it named every spec file that asks the helper, and nothing
+held it — decision 2), three follow-ups (one closed here, in the spec this item adds — decision 1, a module beside the spec files too —; two
+filed: P2-342, P2-343). 5.6 min / 95k tokens / 30 tool uses, foreground; `npm run check` and the one spec by running, the rest by reading; no
+extension run, the gate's above being the evidence it was given.
+150 raw lines over 7 files by `git diff --numstat HEAD` — the three spec files 26, the unit specs 48, CLAUDE.md 10, BACKLOG.md 66, the record
+and its two items most of it: an `S` by its code.
+**To ratify:** the two decisions above — the folder's spec over every TypeScript file of `src/test/suite`, with the helper's opening as its
+expected value; the table held to be exactly the spec files that ask the helper —; `plaintext` by a name; that the control over `NOT_YET` went
+with its premise; the Why's count, one short; what is not measured; no CHANGELOG entry.
 
 ### [x] P2-202 · A red extension run is read through any filter; the skill says nothing of keeping a failure whole `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the sentence is added to the skill's step 5 as proposed (`.claude/skills/iterate/SKILL.md`, by the integrator in an interactive session); this item is closed.
@@ -4643,7 +4777,7 @@ on its way and takes its first row.
 the test's list and on VS Code's own QuickPick, and README says so.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. Enter takes the row the list shows; the case where VS Code hides every row is rare and harmless, since the list closes and nothing is fetched. Losing the key, or waiting on LeetCode, would be worse. Closed with no code.
 
-### [!] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
+### [ ] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
 **Why:** Found in the review of P2-85, which held one hand-written list to a captured page. The other lists that claim LeetCode's difficulties
 are held to none for the rest of their problems: `questionListFixture` (`src/test/unit/fixtures.ts`: 4, 8, 80, 85, 86, 800), `sumProblems`
 (15, 16, 39, 653), `withDifficulties` (`src/test/unit/search/local.test.ts`: 4, 8, 85, 841, 653), the catalogue of `src/test/unit/readme.test.ts`
@@ -4656,7 +4790,7 @@ list's one captured page (`live-list-page-skip100.json`) holds, of the problems 
 `skip: 700` and `skip: 800` [read: every problem named above lies on them, if what holds of the captured page — `skip: 100` holds 101 to
 200 — holds of the others] —; then a line of each list's spec holds every difficulty the pages hold to them, as the spec of P2-85 does, and
 each list's doc says which difficulties are LeetCode's own.
-**Blocked:** a human's capture — unblocked when the four pages are in the folder. **Attempts:** 0
+**Capture (human, 2026-12-02):** `capture6.mjs` wrote the four pages; they are copied byte for byte as `src/test/unit/responses/live-list-page-skip0.json`, `-skip600`, `-skip700` and `-skip800.json` (`git diff --no-index` empty for each). They hold 1–100, 601–700, 701–800 and 801–900, `total` 4129. Read from them: 2, 8, 15, 16, 17, 18, 39, 80, 81, 82, 86, 840, 841 and 842 Medium; 4, 84 and 85 Hard; 653 Easy. The item is Ready.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -5389,7 +5523,7 @@ wait a minute, then try again."): the 4xx with a JSON body and no GraphQL `error
 that stated the old wording in `leetcodeApi.test.ts` were changed on purpose, under the decision; README's Troubleshooting row names
 `Try again later.` (2026-11-30)
 
-### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
+### [x] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave it: the rejection stays `network`, kept as `cause`; the spec says so. Closes with that sentence.
 **Why:** Review of P0-4d. `transportError` never throws (P0-4d): when reading the rejection throws, it reports the `network`
 error "Could not reach LeetCode (unknown error)". That is faithful for an object without a readable `response`, less so when
@@ -5398,6 +5532,13 @@ throws): LeetCode did answer then, so `blocked` ("its answer could not be read")
 axios; only an injected transport can produce it.
 **Done when:** a human decides — leave it (the rejection is kept as `cause`) or make the fallback report `blocked` once
 `response` is known to be a record, flipping the spec "reports a rejection that cannot be read" into two.
+**Done:** this commit — left as decided: the rejection stays `network`, kept as `cause`; the spec says so. Three rows of an `it.each` under
+`describe('transportError')` in `src/test/unit/leetcodeApi.test.ts` — a `response` record whose `status` getter throws, one whose `data` getter
+throws, one whose GraphQL `errors` entry throws from `String()` — each `network`, "unknown error", `cause` the rejection itself; the spec "reports a
+rejection that cannot be read" is unchanged, and the catch of `transportError` names the decision. No code path changed. [executed] Two mutants: the
+catch reporting `blocked` for a record `response` turned the three rows red; the cause dropped turned them and the old spec red. `npm run check`
+exit 0 (2294 tests), `npm run test:ext` exit 0 (292 passing on VS Code 1.148.0, 1 in the folder run) (2026-12-02). Review (loop-reviewer):
+CHANGES_REQUIRED for this line alone; each row traced to the catch.
 
 ### [ ] P2-10 · `LeetCodeProblem` is declared in the crawler although pure modules import its type `S`
 **Why:** Review of P0-5b (hygiene, optional). `src/text/python.ts` imports the type `LeetCodeProblem` from `src/leetcodeCrawler.ts`, which imports
@@ -5462,6 +5603,7 @@ those two lanes merge with each other is not this commit's to say. Delete this p
 passes one to every `withProgress` task. Harmless while the progress is `cancellable: false`, as it is today; an item that makes the fetch cancellable
 (P1-9 and P2-4 reuse the seam) would have to change the seam's signature first.
 **Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the progress "Fetching LeetCode problem..." gets a Cancel button. Cancel aborts the request through the signal P2-320 gave `sendWithTimeout`, inserts nothing, and shows no error message. The token reaches the fetch through the seam, with a spec of a Cancel before LeetCode answers and one after.
 
 ### [ ] P2-13 · Parse the inserted docstring with Python itself `S`
 **Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
@@ -5687,7 +5829,7 @@ the rule to change — and the pinned rows flip with it; `npm run check` and `np
 **Notes:** Also from that review, older than the loop: an `<img>` whose attribute holds `>` is read up to that character, and
 the `<pre>` pattern of `src/text/html.ts` is case-sensitive while that of `examples.ts` is not.
 
-### [ ] P2-35 · The caches live as long as the extension and are never evicted `S`
+### [x] P2-35 · The caches live as long as the extension and are never evicted `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave the caches as they are, with a comment saying why it is safe (entries are small, bounded by the problems a user fetches in one session, and expire by the TTL); a spec states that nothing evicts them.
 **Why:** Review of P0-9a. Since the commands share one crawler per activation, `searchCache` and `problemCache`
 (`src/leetcodeCrawler.ts`) grow for as long as VS Code runs: `isCacheValid` is read when an entry is used, nothing
@@ -5695,6 +5837,16 @@ removes an entry, and nothing calls `clearCache()`. Bounded in practice — at m
 few KB per problem — but not by design.
 **Done when:** a human decides — `clearCache()` in `deactivate`, a size cap, or leaving it with a comment that says why
 it is safe — and a spec states the decision.
+**Done:** this commit — left as decided. `searchCache`, which the Why names, is gone since P0-10e (a search runs over the kept problem list),
+so the decision covers `problemCache` alone; a comment at it in `src/leetcodeCrawler.ts` says nothing evicts an entry and why that is safe (an
+entry is a few KB, one per problem and way of the settings it was fetched with; one past `cacheTtlMinutes` is not served and is replaced at the
+next fetch of it). Two specs at the end of `describe('the setting leetcode.cacheTtlMinutes')` (`src/test/unit/leetcodeCrawler.network.test.ts`):
+two entries stay a day past their minutes and a fetch again replaces its own, adding none; and no module under `src/` outside the specs uses the
+name `clearCache` — comments and the declaration taken out, a guard that the method's body is still read — while `deactivate()` is `{}` as
+written. [executed] Five mutants, each red: expired entries evicted before a set (2 red), a module calling `crawler.clearCache ()`, a bound
+`this['clearCache']()` in the crawler, a body in `deactivate`. No CHANGELOG entry: nothing a user sees changed. `npm run check` exit 0 (2301
+tests), `npm run test:ext` exit 0 (292 passing, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer): CHANGES_REQUIRED for this record alone;
+its should-fix taken — the name, not `.clearCache(` alone, is looked for —, and the exact text of `deactivate` is deliberate, said in the spec.
 
 ### [ ] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
 **Why:** Found by a mutation while building P1-1c. `uncomments class definitions in the returned snippet`
@@ -5764,6 +5916,26 @@ hints for` name such a file among their causes (the review of P2-77). Best built
 ## Inbox — lane infra
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
+
+### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
+**Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
+Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
+2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
+Shortcut" and the row of the probe in CLAUDE.md say of Linux that a terminal, the five states with the extension and six of the nine chords are not measured there.
+**Done when:** INFRA-130 is done and a human has read on Linux a run of the probe that gets past the terminal and has written its lines into INFRA-130's record; README
+and CLAUDE.md then say of Linux what it holds — the terminal, the first key starting each chord in the five states with the extension, and the chords that ran —, each line
+the record's, as INFRA-63 wrote the Windows lines from INFRA-114's. Until then they stay as they are. With the same reading two records on `autonomy` are a human's to
+reconcile: INFRA-114's ends "Linux is still unmeasured", and INFRA-130's Why calls run 46779746558 "its first run on Linux past the controls", against INFRA-9b's "all
+checks passed" of run 46397000907. Needs a human to push and read CI.
+
+### [ ] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+**Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
+changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
+-- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
+human's.
+**Done when:** a human says which: the line names the version, and a spec — `src/test/unit/manifest.test.ts` reads the manifest already — holds it
+to `package.json`'s `version`, seen red on the manifest alone and on CLAUDE.md alone; or it names none and points to `package.json` for it, and it
+does. "Up to 1.0.4" in CLAUDE.md's Gotchas is history and stays.
 
 ### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
@@ -6121,7 +6293,7 @@ Size: 325 raw lines — BACKLOG.md 86, CHANGELOG.md 6, CLAUDE.md 12, README.md 9
 `git diff HEAD --numstat` after the record's last edit.
 Follow-ups: INFRA-117.
 
-### [ ] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 `S`
+### [x] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 `S`
 **Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting
 `leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code by default." — the reading INFRA-44
 took out of the diagram, Python3 by default for what a `.java` file gets at the default, where the extension writes Java comments and Java's
@@ -6134,7 +6306,32 @@ tables, its numbers and the "8" of two places alone.
 docstring or comments in the language of the file, with its starter code; Python3 otherwise" —, and then it does; or that it stays, and this closes
 with that sentence. It may be taken with P2-76, if the human widens that item to this section.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the sentence says what the default does, in INFRA-44's words: "so, by default, a docstring or comments in the language of the file, with its starter code; Python3 otherwise". A lane takes it once its id is in `scripts/lanes.conf` (infra).
-**Attempts:** 0 — nothing for the loop to try.
+**Attempts:** 1 — done at the first, on the decision above.
+**Done:** this commit — the sentence of README's "Daily Challenge" says what the setting's default does, in the decision's words: "so, by default, a
+docstring or comments in the language of the file, with its starter code; Python3 otherwise" where "so a Python docstring with Python3's starter code
+by default" stood; the paragraph is wrapped again around it, and nothing else of the section changed. No source. `readme.test.ts` holds the section's
+sentence — read as one line, wherever the paragraph is wrapped — and what it says to the code, in the pieces the daily command uses: today's challenge
+is asked for in the language the default of `leetcode.language` and the active file's choose, and it is written as that language writes it — a block
+comment above Java's starter for a `.java` file, a docstring above Python3's for a file in none of the languages the extension writes in. The command
+itself (`src/daily.ts`) is not run there: its choice is the extension suite's (`src/test/suite/daily.test.ts`). A bullet of the CHANGELOG, under a
+`## [Unreleased]` made anew above `## 1.0.5`, under `### Development` as INFRA-44's is: the release renamed the one section there was. For the human,
+two things the loop leaves: 1.0.5's entry of `LeetCode: Fetch Daily Problem` says "a docstring and Python3's starter code by default" still, the same
+loose reading in a published section; and "with its starter code" is not so where P2-60 writes another language's starter for the file's — Pandas' for
+a `.py` file, a SQL dialect's for a `.sql` one, a problem LeetCode offers in that one alone —, which README's Settings says: the words are the
+decision's (2026-12-02).
+Review (the `loop-reviewer`, foreground: APPROVE, no must-fix, three should-fix, all taken; three follow-ups): the spec's comment and title, the
+bullet and this record said "the daily command writes" of pieces the command uses — by its reading, no run: a mutation of `src/daily.ts` would leave
+the spec green; the bullet goes under `### Development`, 1.0.5's sort of INFRA-44's, not under `### Fixed`; a missing full stop and the bullet's
+wrap. Of the follow-ups two are the human's, the lines above; the third is filed as INFRA-119.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2] Red when written, on the README as it was: `expected '### Daily Challenge  No search is nee…' to contain
+'the setting `leetcode.language` and t…'`, 2256 green. Red on each mutant, one at a time and each restored by its inverse Edit, the restores proved by the
+`git diff --numstat` taken before them: the same three files after each. In the code alone: `problemLanguage` Python3 at the default whatever the file
+(`src/text/languages.ts`) — `expected 'r"""\nTwo Sum\nLeetCode 1 - Difficult…' to match /^\/\*\nTwo S…/`, the challenge of a `.java` file come as a
+docstring, 11 red in all, this spec among them; `fetchDailyProblem` handing `PYTHON.slug` on whatever it was asked for (`src/leetcodeCrawler.ts`) —
+the same row of this spec and two of `daily.test.ts`'s, 3 red in all. In the README alone nothing was run beyond the red of the sentence as it was:
+one assertion reads it. The gate on the final tree, before the review's fixes and after them: `npm run check` 2257 tests in 44 files; `npm run test:ext`
+on 1.148.0 exit 0, `288 passing, 2 pending` (the window without the desktop's focus: the baseline's run, with it, printed `290 passing`), the folder run
+1 passing. The floor was not run.
 
 ### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
 **Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
@@ -6378,7 +6575,7 @@ green, `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing`.
 Size: 12 raw lines — BACKLOG.md 8, CLAUDE.md 4. Follow-ups: none of its own; INFRA-67 was filed from the same session after this commit, on a second look at the `npm ci` row.
 **For the integrator:** the infra lane's list in `scripts/lanes.conf` ends at INFRA-62. INFRA-63, INFRA-65, INFRA-66 and INFRA-67 are in this inbox and in no lane's list, so the lane's next Ready item by its list is INFRA-50 until a human adds them (the file is a guardrail, rule 7).
 
-### [ ] INFRA-63 · README's "Keyboard Shortcuts" still say the Windows/Linux chords, `Ctrl+D` there and `Ctrl+Alt+J` were not measured; CI measured them on Linux `S`
+### [x] INFRA-63 · README's "Keyboard Shortcuts" still say the Windows/Linux chords, `Ctrl+D` there and `Ctrl+Alt+J` were not measured; CI measured them on Linux `S`
 **Why:** Found in INFRA-61, in the job it adds for Windows. README says "the Windows/Linux chords were not measured", of `Ctrl+D` "there this was not measured" and of
 `Ctrl+Alt+J` "that key has not been measured yet" (Keyboard Shortcuts). INFRA-9b's record has them from CI run 46393184545 on `ubuntu-latest` (read 2026-11-30): every
 probe line passed there but the control `alt+l`, among them `ctrl+alt+j` bound to nothing in the editor and in its four states, `ctrl+d` still Add Selection To Next Find
@@ -6389,6 +6586,50 @@ on macOS only": the same. On Windows the keys are unmeasured until the job `wind
 **Done when:** README and CLAUDE.md say where each was measured — macOS by hand, Linux in those two CI runs — and say of Windows that nothing has measured it there until the
 job `windows` has run; INFRA-9b's record is the source of each line, and nothing is written as measured that no record holds. The Windows lines follow when a human has
 written that job's result into INFRA-61's record.
+**Done (this commit, 2026-12-02):** README's "Keyboard Shortcut" and CLAUDE.md say, for macOS, Linux and Windows each, where the first key, `Ctrl+D` and the
+chords were measured and what was not, and every line is a record's:
+- **macOS, by hand** — as README said; the notebook with it, since INFRA-26 (1.74.0 and 1.148.0), of which README still said "A notebook was not measured".
+- **Linux, in CI on 1.148.0** — INFRA-9b's record: run 46393184545 (`autonomy` @ ef018dd: one chord; `ctrl+alt+j` bound to nothing in the editor and its four
+  states; `ctrl+d` still Add Selection To Next Find Match with the extension; `ctrl+alt+j ctrl+l` runs `leetcode.fetchProblem`; the control `alt+l` failed) and run
+  46397000907 (@ e165ef6: `all checks passed; 4 chord(s) not pressed to the end`, read with the probe at that commit: seven chords, `SHOWN` naming three — Fetch Problem,
+  New Problem File and Fetch Daily Problem are the three that ran —, four states, no `VIEWS`, no terminal; the daily chord pressed with no editor focused, by
+  its state). And INFRA-130's record on `autonomy` (`65ece92`; not in
+  this branch, read with `git show`): run 46779746558 passed every check without the extension up to the Output panel — the five states, the Explorer's file tree, the
+  Output panel —, then ended in `resolve`'s error at the terminal, before the pass with the extension. So README and CLAUDE.md say of Linux: bound to nothing without
+  the extension in every place and state but a terminal; with it a chord started for each of seven chords — six in an editor, the daily one with no editor
+  focused —, three of which ran, and `Ctrl+D` left alone; a
+  terminal, the five states with the extension and six of the nine chords not measured there.
+- **Windows, in CI on 1.148.0** — INFRA-114's record on `autonomy` (`ac993a3`): run 46778249713 passed — 104 PASS, `all checks passed; 2 chord(s) not pressed to the
+  end`. 104 is every check the probe makes at `712a901`, the commit the run was of [counted in `main` of `scripts/test/keybinding.test.js`, the file unchanged since]:
+  76 without the extension (3 controls, 9 in a plain editor, 7 places and states × 9 commands, 1 in a terminal) and 28 with it (1 for `ctrl+d`, 5 states, 1 for at
+  least one chord pressed to the end, 9 that start with a chord, 7 that run, 4 that the file is open again, 1 in a terminal).
+**Decision (the loop's; a human's to ratify):** the Done when said of Windows "nothing has measured it there until the job `windows` has run", its lines to follow
+"when a human has written that job's result into INFRA-61's record". A human wrote that job's result on 2026-12-02 — into INFRA-114's record, not INFRA-61's. A record
+holds each Windows line — the notebook's and the three controls' by its lines, the rest by its count of 104, which is every check —, which is what the Done when is for,
+so the lines are written now from it: "not measured on Windows" would have been false on `autonomy` from the integration on. That INFRA-61's own record has none of the
+job's lines is left to the human.
+**Built beyond the Done when:** a spec (`src/test/unit/readme.test.ts`) holds the section's two lists — the chords that run their commands and those whose second key
+was not pressed — to the probe's `SHOWN` and to the rest of the manifest's chords; each phrase is read once, in the section as a reader sees it (a line break inside a
+paragraph is a space). [executed 2026-12-02, `npx vitest run src/test/unit/readme.test.ts`] Red as first written, twice: the section held "the chords of " a second
+time ("With the chords of today", now "With today's chords"), and a line break split "the second keys of" from the key it names (the section is read with a
+paragraph's line breaks as spaces since). With the README as it stands, 44 of 44. Two mutants in README alone, each red by its own list and undone (`git diff --stat`
+the same after): `LeetCode: Copy Problem Link` left out of the list that runs ("expected [ …(6) ] to deeply equal [ 'LeetCode: Copy Problem Link', …(6) ]", 1 failed
+| 43 passed); `LeetCode: Debug Examples` left out of the list not pressed ("expected [ 'LeetCode: Run Examples' ] to deeply equal [ 'LeetCode: Debug Examples', …(1) ]").
+**Verified:** the baseline on the clean tree green (`npm run check` 2257 tests in 44 files; `npm run test:ext` 290 passing, exit 0); after the change `npm run check` exit
+0 (44 files, 2258 tests) and `npm run test:ext` green on 1.148.0 (288 passing, 2 pending — the window unfocused —, exit 0; the folder run 1 passing); after the review's
+fixes the same (`npm run check` 2258 tests, exit 0; 287 passing, 3 pending, exit 0). No source of the extension changed; the floor was not run.
+**Review (loop-reviewer): CHANGES_REQUIRED, one must-fix — taken.** At `e165ef6` the daily chord was pressed with no editor focused, by its state in `SHOWN`, so "started each
+of the seven chords in an editor" — CLAUDE.md's row, and this record — said more than the source holds: six in an editor, the daily one with no editor focused, since. Its
+three should-fix, all taken: README said "with VS Code 1.148.0 on each" and then "with VS Code 1.74.0 and 1.148.0" of macOS (now "— by hand, and with VS Code 1.74.0 as
+well"); a Linux reader was not told which chords were never started there (README names the two now, and says that four more started without being pressed to the end);
+INFRA-121's Why gave both runs of 2026-11-30 seven chords, and this record said a record "holds each Windows line" where the Explorer, the Output panel and the terminal are
+held by the count (both since as they should be). It confirmed the count of 104, the reading of run 46397000907 against the probe at `e165ef6`, the spec's refusals, and that
+the fold leaves `readme` as the other specs of the file read it. Its follow-ups: INFRA-61's record reads as if no Windows run existed (the human's, above); INFRA-114's and
+INFRA-130's records on `autonomy` disagree with each other and with INFRA-9b's on Linux (a human's; in INFRA-121 now); INFRA-68 — the chords starting in the Explorer and the
+Output panel with the extension — is unmeasured on every platform, and README's Windows sentence says no more than its paragraph claims (filed already, in this inbox).
+The reviewer ran `npm run check` (exit 0, 44 files, 2258 tests) and the spec (44 of 44).
+Size: 133 raw lines — BACKLOG.md 57, CHANGELOG.md 5, CLAUDE.md 11, README.md 25, `readme.test.ts` 35: `S` was the estimate.
+Follow-ups: INFRA-121; INFRA-61's record without the job's lines, and the ratifying of the Decision above (human).
 
 ### [ ] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the job `windows` of `ci.yml` also runs `npm run check` and `npm run test:ext` (no xvfb), before the probe; the specs that skip themselves on `win32` stay as they are. `ciWorkflow.test.ts` and CLAUDE.md's CI row say so. Its first result is read by the human after a push.
@@ -7952,13 +8193,66 @@ class is VS Code's. With `probe.py` open too, "View: Reopen Closed Editor" broug
 chords with a state, on both versions: the check "the probe's file is open again" now names the active tab, and the chords after it are
 pressed in `probe.txt` as before.
 
-### [ ] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured — needs human `S`
+### [x] INFRA-130 · On Linux a key pressed in a terminal is logged by no line the probe reads, and the run ends in an error, not a report `S`
+**Why:** CI run 46779746558 (`autonomy` @ ac993a3, 2026-12-02, `ubuntu-latest`, VS Code 1.148.0, the human's push), both matrix jobs: `npm run check` and the
+extension tests passed, and the keybinding probe passed every check without the extension up to the Output panel — its first run on Linux past
+the controls (INFRA-51, INFRA-9b) —, then ended with `Error: VS Code 1.148.0 logged no line that names the key "ctrl+alt+j", although a key was
+logged when the instance started` (`scripts/test/keybinding.test.js`, the message at `resolve`'s refusal). The next state is the terminal
+(`TERMINAL`, its first `reach` in the pass without the extension): on Linux, under xvfb, the key pressed there reaches no line of VS Code's
+keybinding log, where on macOS and on Windows (run 46778249713, 104 PASS) it is logged as bound to nothing. The terminal's check is a report, not a
+hold ("its outcome is reported, not held to nothing"), but a key VS Code logs nothing for is `resolve`'s error, which ends the run: CI is red on
+Linux, and nothing after the terminal — the whole pass with the extension — has run there. Not looked at: the log lines the error prints after
+its message (`since`), which `gh run view --log-failed` holds whole.
+**Done when:** in a terminal, a first key VS Code logs no line for is reported — named as not dispatched by VS Code's keybinding service, the
+terminal's own — and the run goes on, with a unit spec on a fake log of no line; everywhere else such a key stays `resolve`'s error. The next
+CI run on Linux gets past the terminal; its lines for the terminal and for the pass with the extension are read and written here.
+**Notes:** release item: CI is red on `autonomy` and on `main` until this is done. The infra lane's. The error's `since` lines [read 2026-12-02, Node 22's job]: the key did reach the keybinding service, as a
+*soft* dispatch named by its scan code — `/ Soft dispatching keyboard event`, `| Resolving ctrl+alt+[KeyJ]`, `\ No keybinding entries.`, twice —,
+then Escape the same way (`| Resolving [Escape]`, `From 84 keybinding entries, no when clauses matched the context.`). So the probe's reading
+misses the scan-code form `[KeyJ]` (and, may be, the soft dispatch): reading `ctrl+alt+[KeyJ]` as `ctrl+alt+j` is likely the whole fix — the
+key is then bound to nothing there, as on the other two platforms. Which of the two the probe misses is to be settled on a fake log of
+these lines first.
+**Done:** this commit — both, settled on a fake log of the CI lines: the probe read a key from its "Received keydown" line alone, and on
+Linux the key had none — only the soft dispatch, which names it by its scan code. In a terminal alone (`inTerminal(focus)`, the focus
+`TERMINAL.focus`) `resolution(…, { soft })` now reads a key with no such line from its soft dispatch — the line `dispatchedKey` names,
+`ctrl+alt+[KeyJ]`: VS Code's modifiers in its order, each with "+", the code the probe presses the key with in brackets (`[Escape]`,
+`[Space]`, and `[Digit1]` were digits in the key table, which holds none), in a pass begun by "Soft dispatching keyboard event"
+(`softDispatchOf`) — and reports it `soft`, the detail saying so; the CI lines read "is bound to nothing, as the soft dispatch the terminal
+asks of VS Code's keybinding service resolved it". A key no line names there is reported as not dispatched by that service, the
+terminal's own, and the run goes on (`unresolvedKey`); anywhere else it is `resolve`'s error, which for a key resolved in a soft dispatch
+alone now says that. The read after the pause replaces the first (`reread`), so a dispatch logged after the soft one drops its `soft`
+(the review's should-fix). One spec on the lines, rows in `unresolvedKeyError`'s; nineteen mutants, each red but one: `resolve`'s own
+call of `reread`, and the `inTerminal(focus)` beside it, run inside `launch`, where no unit spec reaches — the predicate itself is held.
+[executed 2026-12-02, macOS arm64] `node scripts/test/keybinding.test.js` (1.148.0) and `--floor` (1.74.0): 104 PASS each, "all checks
+passed; 2 chord(s) not pressed to the end" — the terminal's lines read from the dispatch, as before. Linux was not run here: the next CI
+push reads it (INFRA-131). With the extension a key no line names passes "starts no chord in a terminal" on the status bar and the page
+alone — the keybinding service never saw it —, which its detail says (review, should-fix, kept). (2026-12-02)
+
+### [x] INFRA-131 · Read the first Linux CI run after INFRA-130: the terminal's lines and the pass with the extension `S`
+**Why:** INFRA-130's Done when: "The next CI run on Linux gets past the terminal; its lines for the terminal and for the pass with the
+extension are read and written here." Linux cannot be run where the loop runs, and only a human pushes and reads CI.
+**Done when:** the matrix jobs' probe step of the first run after INFRA-130 is read: the terminal's line without the extension (expected
+"ctrl+alt+j is bound to nothing, as the soft dispatch …"), every line of the pass with the extension — never run on Linux so far —, and
+the last line; they are written here, and whatever fails is a new item.
+**Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Node 22 and Node 24 on `ubuntu-latest`, VS Code 1.148.0 on linux: `npm run check` 2291, the suite 292 + 1, and the probe "all checks passed; 2 chord(s) not pressed to the end" (104 PASS lines in Node 22's job). In the terminal: `ctrl+alt+j` "is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it", without and with the extension, and starts no chord there. The pass with the extension ran whole on Linux for the first time.
+
+### [ ] INFRA-132 · In a terminal on Linux a key from the desktop, and Escape, are logged by a soft dispatch alone, which `strayKeys` and `leftBy` do not read `S`
+**Why:** Review of INFRA-130. `strayKeys` finds a key the probe did not press by its "Received keydown" line; on Linux a key in a terminal
+has none, so a keystroke from the desktop there is not seen and a check cannot be `DISTURBED`. Escape in a terminal is soft-only too, so
+`leftBy` and `chordEnd` read nothing there — harmless while `TERMINAL` has no `leftThrough`. `dispatchedKey` matches a first key alone:
+a line of chord mode that printed the earlier keys before it would not match.
+**Done when:** `strayKeys` reads the soft dispatch's keys in a terminal, with a spec on a fake log, or this record shows from CI's lines
+why no key from the desktop reaches a terminal of the probe's.
+
+### [x] INFRA-114 · The notebook state on Linux and Windows: pressed in CI, never measured `S`
 **Why:** Review of INFRA-26. The fifth context of CONTEXTS opens `probe.ipynb` by Quick Open (`ctrl+p` there) and proves it with Win+Alt+J
 (`['alt', 'cmd', 'j']`, the DevTools meta bit), read from VS Code's defaults (`KeyMod.WinCtrl | KeyMod.Alt | KeyJ`). Only macOS ran it. CI's
 Linux jobs (xvfb) and the `windows` job will press it; if Quick Open, the notebook's focus or the proof key behaves otherwise there, the run fails.
 **Done when:** the first CI runs on Linux and Windows are read for the notebook lines — Quick Open's row, `notebook.cell.joinBelow, when:
 notebookEditorFocused`, and the chords' first key bound to nothing there — and the probe or this record is corrected to what they show. Needs
 a human to push and read CI.
+**CI, read 2026-12-02 (run 46778249713, `autonomy` @ 712a901, the human's push):** Windows measured. The job "Keybinding probe on Windows" (VS Code 1.148.0 on win32) passed: 104 PASS, "all checks passed; 2 chord(s) not pressed to the end". Of them, `ctrl+alt+j` is bound to nothing with a notebook open and its list of cells focused, for each of the nine chords, and with the extension it starts a chord there; the controls `ctrl+d`, `ctrl+k` and `alt+y` read as INFRA-61 expected. Linux is still unmeasured: the matrix jobs failed `npm run check` before their probe step, on the Python 3.12 hint fixed in `5bc1c11`. The next push reads it.
+**Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Linux: in the same run, 10 PASS lines name the notebook state (Node 22's job) — `ctrl+alt+j` bound to nothing with a notebook's list of cells focused, and with the extension starting a chord there. Windows was read from run 46778249713. Both platforms measured.
 
 ### [ ] INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured `S`
 **Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next
@@ -8297,12 +8591,65 @@ one is due; the word is not — the method returns nothing. Filed as P2-302.
 **Next for the lane by file order among its items:** P2-195 (maybe the integrator's to assign, as P2-44's), then P2-83; by the lane's list: P2-83.
 Size: raw 148 over 7 files.
 
-### [ ] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be `S`
+### [x] P2-194 · `metaData` may hold an `output` beside a return of a type known: it is not read, and a capture is to say whether it should be `S`
 **Why:** Found by the review of P2-182. Since P2-182 `output.paramindex` is read beside a return written `void` alone; beside any other return the return alone is compared, as before — and no capture holds the two
 together. A problem that states two outputs in one `Output:` line (Remove Duplicates from Sorted Array, 26: `Output: 2, nums = [1,2,_]`, as remembered) is refused today as `literal`.
 **Done when:** a human captures `fetchExamples`' answer for such a problem under `src/test/unit/responses/`, and this item says what its `metaData` and its examples hold; from the capture, `exampleCases` refuses such a
 `metaData` on purpose or compares what LeetCode compares, with a spec on the capture and README put right.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the integrator writes a capture script for a human to run (`.claude/loop/live-capture/capture5.mjs`: Remove Duplicates from Sorted Array and Remove Element). Until the capture is in `src/test/unit/responses/`, the lane passes this item over.
+**Capture (human, 2026-12-02):** `capture5.mjs` wrote Remove Duplicates from Sorted Array (26) and Remove Element (27), copied byte for byte as `src/test/unit/responses/live-examples-remove-duplicates-from-sorted-array.json` and `live-examples-remove-element.json`. Both `metaData` hold a return of type `integer` beside `"output": { "paramindex": 0, "size": "ret" }`: what LeetCode compares is the first `ret` elements of the argument at index 0, after the call. `exampleTestcases` are `[1,1,2]` / `[0,0,1,1,1,2,2,3,3,4]` and `[3,2,2,3]`, `3` / `[0,1,2,2,3,0,4,2]`, `2`. **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** compare what LeetCode compares: the return, and the first `ret` elements of that argument (its `Output:` line states both), with a spec on each capture. The item is Ready.
+**Done:** this commit — the human's decision: what LeetCode compares. `readMetaData` (`src/text/exampleCases.ts`) reads `output` beside a return other than `void` when its `size` is `ret`
+(`sizedParameter`, the index read as P2-182's); the return must be a number and the argument a list of values, else `type` with the one that is not. Each `Output:` is read as the number, then the
+argument by its name (`sizedOutput`: `2, nums = [1,2,_]`), and `expected` is the list of the number and as many first elements (`[2, [1, 2]]`); `exampleCases` resolves with `changed` and
+`sized: { sorted }`. The runner (`src/text/runnerScript.ts`) has a fourth loop, `SIZED`, and a line `SORTED`: the method is called, and `[returned, nums[:returned]]` is compared with the
+expected list — all the elements when it returned no whole number, so a wrong return fails whatever the elements, as LeetCode's `assert k == expectedNums.length`. README ("First elements.",
+the Troubleshooting row), the CHANGELOG (a new `[Unreleased]` above the released 1.0.5) and CLAUDE.md's Layout say so. Decisions: (1) a `_` is "whatever stands here": read as nothing, and
+nothing past the first `ret` elements is read, `_` or a value, as LeetCode compares nothing there; a `_` or a value not of the items' type among the first `ret` is `mismatch`, as are a number
+that is not whole or larger than the list, another argument named, and a line of another shape; a number or a list that is no literal is `literal`. A `_` inside a string is left as it is.
+(2) The captures differ where `metaData` does not: Remove Element's judge sorts the first `k` before it compares (its description's `sort(nums, 0, k);`, and its example 2 states
+`[0,1,4,0,3]`, which the common order-keeping solution does not give), Remove Duplicates' does not. So `sorted` is read from the description: a line that starts `sort(<argument>,`; with it
+both sides are sorted in the runner. (3) The FAIL line shows both sides as compared: `FAIL example 1: got [2,[2,3]], expected [2,[2,2]]`. Specs: `exampleCases.test.ts` both captures whole and
+their claim (`metaData`, and which description sorts), five rows of what is read, five of the sort's line, eleven refusals of the output, four of `type`, two of `output` not read;
+`runnerScript.test.ts` Remove Element's script, head and loop, and Remove Duplicates' `SORTED = False`; `runExamples.test.ts` a real `python3` on each capture — Remove Duplicates in order (2/2;
+the right values reversed and the argument left alone, 0/2), Remove Element sorted (2/2 with `[0,1,3,0,4]`; the argument left alone and a wrong number, 0/2). [mutants, each reverted] 14 on
+`exampleCases.ts` — the size never read, any size read, the sort never read or read mid-line, `_` not read, the name, the length, the `_` among the compared, the whole number, the two types,
+the items' type, all items kept, strings not skipped — each red in the unit specs (1 to 25); the sort dropped from the runner → the suite 291 passing, 1 failing (Remove Element). [executed
+2026-12-02, python3 3.10.20, macOS arm64] `npm run check` exit 0; `npm run test:ext` on VS Code 1.148.0: 292 passing before the review's two fixes; after them 289 passing and 3 pending — the
+three specs of the focus, which skip themselves in a window without the desktop's focus — and the folder run's 1, exit 0. Not run: `npm run test:ext:floor`
+(the two suite specs do what Rotate Array's beside them do). Follow-ups: P2-350, P2-351.
+**Review (loop-reviewer): APPROVE, no must-fix; of its two should-fix (the bookkeeping aside) both taken:** the elements compared are checked against the argument's items' type, and a `_` inside
+a string is no longer read as nothing — a row each.
+**Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the three decisions of the commit stand: `_` is whatever stands there and nothing past the first `ret` elements is read; the runner sorts both sides where a line of the description starts `sort(<arg>,` (Remove Element's judge), else compares in order; a FAIL line shows both sides as compared. Merged and gated on `autonomy`: check 2290, test:ext 292 + 1, floor 292 + 1.
+
+### [ ] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
+**Why:** Found by the review of P2-194. Since P2-194 an `Output:` beside `"size": "ret"` is read as `2, nums = [1,2,_]`, as both captures state it; String Compression (443) states
+`Output: Return 6, and the first 6 characters of the input array should be: ["a","2","b","2","c","3"]`, as remembered, and is refused by `mismatch` where it was by `literal`. Remove Duplicates
+from Sorted Array II (80) is remembered in the shape read. No capture holds either.
+**Done when:** a human captures `fetchExamples`' answer for 443 and 80 under `src/test/unit/responses/`; this item says what their `metaData` and `Output:` lines hold, and a human decides whether
+the other shape is read; a spec on each capture.
+
+### [x] P2-351 · A sized method that returns no whole number has every element compared `S`
+**Why:** Found by the review of P2-194. The runner's `SIZED` loop compares all the argument's elements when the method returns no whole number (`2.0`, `None`): where the list is exactly as
+long as the number expected, a float equal to it passes, where LeetCode's typed judge would refuse the answer. Not pinned either way.
+**Done when:** a return that is no `int` (a `bool` among them) fails its example with a line that says so, a suite spec with a real `python3` holds it, and README says it.
+**Done:** this commit — the runner's `SIZED` loop (`src/text/runnerScript.ts`) reads `whole` (an `int` and no `bool`) after the call; where the return is not whole the
+example fails with `FAIL example N: returned <it, as the other lines show values>, expected the whole number <the number stated>` and nothing is compared, whatever it equals — the
+loop helper takes that test and line (`loop(got, refused)`), the other loops' text unchanged —, and nothing is sorted for such a return, so its line is not hidden by a `TypeError` of
+the sort. A negative or too large `int` is whole: the usual `got … expected …` FAIL, as before. README ("First elements.") and CHANGELOG Fixed. Specs: the unit pin of the loop
+(`runnerScript.test.ts`); the suite's Remove Duplicates spec (`runExamples.test.ts`) — the argument cut to the distinct values and `float(len(nums))`, a bool, nothing returned:
+`returned 2.0`, `returned true`, `returned null`, `expected the whole number 2` / `5`, 0/2 each —, and Remove Element's (its judge sorts) — `[None, 1]` left, nothing returned:
+`returned null`. [mutants, each reverted] the `bool` let through → the unit spec and the suite red (`got [true,[1]]`); the refusal's test `False` → the suite red, the float's run
+`passed`; the sort taken for a return not whole → the suite red (`raised TypeError: '<' not supported …`). [executed 2026-12-02, python3 3.10, macOS arm64, VS Code 1.148.0]
+`npm run check` exit 0; `npm run test:ext` exit 0 — the counts in the commit. `json.dumps` writes `2.0`, `true`, `null` alike on 3.10 and 3.12 (review). Follow-up: P2-362.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — the record, the sort skipped for a return not whole (with Remove Element's row), README's values as
+the line shows them. Its follow-up of a spec of Debug Examples' line was not filed: the command runs the same script, and the Done when asks none.
+
+### [ ] P2-362 · A sized method that returns a `numpy` integer fails with `returned 2, expected the whole number 2` `S`
+**Why:** Found by the review of P2-351. Since P2-351 a sized method's return must be an `int`; `numpy.int64` is not one, and `as_text` falls back to `repr`, which writes `2` under
+numpy 1.x, so the line reads as if the number were right. Whether LeetCode's judge takes such a return is not known: no capture or run holds it.
+**Done when:** a human says whether a return of a `numpy` integer is taken (LeetCode run once, or the decision taken without); the runner takes it, or its line says the type
+(`returned 2 (int64)`), with a spec either way.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a count is any whole number but a `bool`: a value with `__index__` (`operator.index` succeeds), as a `numpy` integer has, counts as the whole number it gives. A spec with a stand-in class that has `__index__`, since numpy is not installed here.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
@@ -9082,7 +9429,7 @@ host's window during a run (start a second VS Code) and see whether the command'
 loop can then close this. Review (loop-reviewer) of a first draft that closed it: CHANGES_REQUIRED (the cause stated as found); taken by
 leaving the item open. Follow-up: P2-275.
 
-### [ ] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
+### [x] P2-300 · Under the debugger of `LeetCode: Debug Examples` the runner's report goes to the stream debugpy gives `sys.stderr`: whether a line holding a lone surrogate is written there is not measured, and no spec holds the plain error output to it `S`
 **Why:** Found by the review of P2-196. Debug Examples starts the runner with no argument (`src/text/debugConfiguration.ts`),
 so its report goes to the error output, which P2-196 did not change. [executed 2026-12-02, python3 3.10.20, macOS, a throwaway run] A plain
 interpreter wrote the same lines there, the surrogate by its code, by Python's own handler for `sys.stderr`. Under debugpy the stream is the
@@ -9093,8 +9440,39 @@ report's file before P2-196. What the plain interpreter does is held by no spec:
 line in the Debug Console and the example after it run — or shows the run ending, and it no longer does —; and a spec in
 `src/test/unit/text/pythonReads.test.ts` runs the runner with no argument and reads from the error output the lines the specs of P2-196
 read from the file.
+**Done:** this commit — measured at the debugger's protocol, not in the Debug Console's window, and held by a spec for the plain interpreter. [read,
+debugpy 1.8.20 bundled with `ms-python.debugpy` 2026.6.0] For a `launch` with `console: internalConsole` the adapter takes `redirectOutput` off the
+debuggee (`adapter/clients.py`: "The launcher is doing output redirection"), pydevd's in-process redirection stays off
+(`enable_output_redirection(False, False)`), and the launcher sets `PYTHONIOENCODING=utf-8` itself (`launcher/handlers.py`): `sys.stderr` is Python's
+own stream, and the launcher reads its pipe as bytes (`launcher/output.py`, UTF-8 with `surrogateescape`). [executed 2026-12-02, macOS arm64, python3
+3.10.20 and /usr/bin/python3 3.9.6; a throwaway client under `/tmp`, not kept in the tree] A DAP client started that adapter itself — not through VS
+Code and the extension's resolver, which for `internalConsole` adds only `redirectOutput`, the adapter's default there (review, read in its
+`dist/extension.js`) — and launched with the fields of `debugConfiguration` (no argument, `internalConsole`, `PYTHONIOENCODING=utf-8`) a runner of
+three examples — the line separator, a lone surrogate, the delete character — on a solution that fails each: the `stderr` output events read, as
+`ascii()` printed them (`\\ud800` a backslash and `ud800`, `\u2028` the character), `FAIL example 1: got "\u2028", …`, `FAIL example 2: got "\\ud800",
+expected "\\ud800x"`, `FAIL example 3: …`, `0/3 examples passed`, then `exited` with code 1, on both versions; on a solution that raises, `FAIL
+example 2: raised ValueError: \\ud800` and example 3 after it. So the surrogate is written by its code and the run goes on. `pythonReads.test.ts` runs
+the runner with no argument and the configuration's `PYTHONIOENCODING` (read from `debugConfiguration`; Run Examples' specs keep their own `utf-8`)
+and reads from the error output the lines of P2-196's two specs. [mutants, each reverted] the error output opened strictly (`open(2, "w",
+encoding="utf-8", closefd=False)` in the place of `sys.stderr`) → the new spec red; `PYTHONIOENCODING=utf-8:strict` in the configuration → green:
+CPython opens `sys.stderr` with `backslashreplace` whatever the variable's handler, an equivalent mutant. [executed 2026-12-02, python3 3.10, VS Code
+1.148.0] `npm run check` exit 0 (2292); `npm run test:ext` exit 0, 292 passing and the folder run's 1. No CHANGELOG or README line: nothing the user
+sees changed. Not measured: the Debug Console's window, and the debugger type `python` of an older Python extension, which bundles a debugpy of its
+own: P2-361.
+**Review (loop-reviewer): APPROVE, no must-fix;** of its should-fix all taken — Run Examples' specs keep their own encoding, the record says the
+client skipped VS Code's resolver and that the type `python` was not measured, the lines rewrapped. Its follow-up of an empty output on the debugged
+path was not taken: the solution prints there by design.
+**Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** closed on the protocol-level measurement, as the commit says; what only a human can see (the Debug Console window, the older debugger type) is P2-361's.
 
-### [ ] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
+### [ ] P2-361 · The Debug Console's window is not looked at for a FAIL line holding a lone surrogate, nor the debugger type `python` `S`
+**Why:** P2-300 measured what debugpy 1.8.20's adapter sends (DAP `output` events, the surrogate by its code) and holds the plain error output by a
+spec; no run looked at what VS Code's Debug Console shows of those events, as the downloaded VS Code of the suite has no Python extension, and
+`pythonDebugger`'s fallback — the type `python` of an older `ms-python.python`, with a debugpy of its own — was not run at all.
+**Done when:** a human runs `LeetCode: Debug Examples` once on a solution that fails an example whose output holds a lone surrogate and writes here
+what the Debug Console shows — the line with `\ud800` and the examples after it, or not —; the type `python` is run the same way, or this item says it
+is not supported.
+
+### [x] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
 **Why:** Found while P2-193 was built. `list_node_values` and `tree_node_values` in the runner's script (`src/text/runnerScript.ts`) raise
 `ValueError("the linked list returned has a cycle")` and `… the tree returned has a cycle …` for a node reached twice, written for a return; since
 P2-182 the same helpers read the argument a method that returns nothing changes. [executed 2026-12-02, python3 3.10.20, macOS, VS Code 1.148.0; a
@@ -9106,6 +9484,19 @@ return the method does not make. Not run: a list of the kind, by `list_node_valu
 **Done when:** a helper's message says what is read back without `returned` — `the linked list has a cycle`, `the tree has a cycle` —; both lines
 pinned by `src/test/unit/text/runnerScript.test.ts` with them; a spec with a real `python3` reads the FAIL line of a tree left so, on the capture of
 P2-193; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `list_node_values` and `tree_node_values` (`src/text/runnerScript.ts`) raise `the linked list has a cycle` / `the tree has a cycle`, for a return
+and an argument read back alike; both lines pinned in `runnerScript.test.ts`; the suite's Flatten spec (`runExamples.test.ts`) runs a third solution on the capture of P2-193 — the
+chain linked in pre-order on `right`, the `left` pointers kept — and reads `FAIL example 1: raised ValueError: the tree has a cycle`, `PASS example 2`, `PASS example 3`, `2/3 examples
+passed`. CHANGELOG Fixed. [mutants, each reverted] each message put back to `… returned has a cycle` → the unit spec red; the tree's → the suite red, 291 passing, 1 failing (that spec).
+[executed 2026-12-02, python3 3.10, macOS arm64, VS Code 1.148.0] `npm run check` exit 0 (2291); `npm run test:ext` exit 0, 292 passing and the folder run's 1. The line is
+`traceback.format_exception_only` of a one-line `ValueError`, the same on 3.8 to 3.13 (review). Follow-up: P2-360.
+**Review (loop-reviewer): APPROVE, no must-fix;** its should-fix (this record) taken; its follow-up filed as P2-360.
+
+### [ ] P2-360 · No spec with a real `python3` reads `the linked list has a cycle` `S`
+**Why:** Found by the review of P2-302. The tree's line is read by the suite's Flatten spec; the linked list's is pinned in the script alone, and no solution of the suite leaves a
+list with a node reached twice — returned, or changed in place as Reorder List's method changes it.
+**Done when:** the suite's Reorder List spec (`src/test/suite/runExamples.test.ts`) runs a solution that leaves the list with a cycle and reads its line
+`FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext` exit 0.
 
 ---
 

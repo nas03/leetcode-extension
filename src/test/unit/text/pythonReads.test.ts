@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
+import { debugConfiguration } from '../../../text/debugConfiguration';
 import { Literal, pythonLiteral } from '../../../text/literal';
 import { RunnableCases, runnerScript } from '../../../text/runnerScript';
 
@@ -102,9 +103,10 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
 
   /**
    * The runner's script, started as the command starts it (src/runExamples.ts), on the solution `code` gives (`RETURNING` by default): one example per text of `texts`, whose expected
-   * output is what `expected` gives. How Python ended, and what it wrote to the report and to its output.
+   * output is what `expected` gives. How Python ended, and what it wrote to the report and to its output. With `debugged`, started as Debug Examples starts it
+   * (src/text/debugConfiguration.ts): no argument, so the report is the error output, and the environment's `PYTHONIOENCODING` the configuration's (BACKLOG P2-300).
    */
-  function runRunner(texts: readonly string[], expected: (value: string) => string, code: string = RETURNING): { status: number | null; stderr: string; stdout: string; reported: string } {
+  function runRunner(texts: readonly string[], expected: (value: string) => string, code: string = RETURNING, debugged = false): { status: number | null; stderr: string; stdout: string; reported: string } {
     const folder = mkdtempSync(join(tmpdir(), 'leetcode-python-reads-'));
     try {
       const solution = join(folder, 'solution.py');
@@ -115,8 +117,12 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
         examples: texts.map(value => ({ arguments: [{ name: 'text', expression: pythonLiteral(string(value)) }], expected: pythonLiteral(string(expected(value))) })),
       };
       writeFileSync(join(folder, 'runner.py'), runnerScript(cases, solution));
-      const run = spawnSync('python3', [join(folder, 'runner.py'), report], { cwd: folder, encoding: 'utf8', timeout: 20_000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
-      return { status: run.status, stderr: run.stderr, stdout: run.stdout, reported: readFileSync(report, 'utf8') };
+      const encoding = debugged ? debugConfiguration('debugpy', 'identity', join(folder, 'runner.py'), solution).env.PYTHONIOENCODING : 'utf-8';
+      const env = { ...process.env, PYTHONIOENCODING: encoding };
+      const run = spawnSync('python3', [join(folder, 'runner.py'), ...(debugged ? [] : [report])], { cwd: folder, encoding: 'utf8', timeout: 20_000, env });
+      return debugged
+        ? { status: run.status, stderr: '', stdout: run.stdout, reported: run.stderr }
+        : { status: run.status, stderr: run.stderr, stdout: run.stdout, reported: readFileSync(report, 'utf8') };
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
@@ -163,6 +169,23 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
     const run = runRunner([loneSurrogate, 'a'], value => value, RAISING);
     expect([run.status, run.stderr], run.stdout).toEqual([1, '']);
     expect(run.reported.split('\n')).toEqual([`FAIL example 1: raised ValueError: ${byCode(0xd800)}`, 'FAIL example 2: raised ValueError: a', '0/2 examples passed', '']);
+  });
+
+  // BACKLOG P2-300. Debug Examples starts the runner with no argument, and the report goes to the error output — Python's own stream, whose handler writes a character its encoding
+  // cannot hold by its code. The lines of the two specs above, read from there: the examples after the one holding a lone surrogate run, and the error output holds nothing else
+  it('writes the same lines to the error output when started as Debug Examples starts it, with no argument (P2-300)', () => {
+    const texts = [lineSeparator, loneSurrogate, deleted];
+    const failing = runRunner(texts, value => value + 'x', RETURNING, true);
+    expect(failing.status, failing.stdout).toBe(1);
+    expect(failing.reported.split('\n')).toEqual([
+      `FAIL example 1: got "${lineSeparator}", expected "${lineSeparator}x"`,
+      `FAIL example 2: got "${byCode(0xd800)}", expected "${byCode(0xd800)}x"`,
+      `FAIL example 3: got "${deleted}", expected "${deleted}x"`,
+      `0/${texts.length} examples passed`, '',
+    ]);
+    const raising = runRunner([loneSurrogate, 'a'], value => value, RAISING, true);
+    expect(raising.status, raising.stdout).toBe(1);
+    expect(raising.reported.split('\n')).toEqual([`FAIL example 1: raised ValueError: ${byCode(0xd800)}`, 'FAIL example 2: raised ValueError: a', '0/2 examples passed', '']);
   });
 });
 

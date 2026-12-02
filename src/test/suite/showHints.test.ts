@@ -11,6 +11,7 @@ import { HintsCrawler, showHints, ShowHintsDeps, showHintsCommand } from '../../
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
 import { noWait, twoSumQuestion } from '../unit/fixtures';
+import { openUntitled } from './untitled';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 
@@ -301,7 +302,7 @@ async function listedRows(pick: vscode.QuickPick<Row>): Promise<string[]> {
 
 /** An untitled document that holds `text`, shown so that it is the active editor: needs no workspace and writes nothing to disk. */
 async function showDocument(text: string): Promise<vscode.TextEditor> {
-  return vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'python', content: text }));
+  return vscode.window.showTextDocument(await openUntitled('python', text));
 }
 
 suite('Show Hints (BACKLOG P1-10g)', () => {

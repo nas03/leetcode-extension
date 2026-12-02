@@ -41,19 +41,37 @@ export const axiosTransport: Transport = async (query, variables, options) => {
  * which `transportError` reports as `timeout`. The timer is cleared as soon as the transport settles. At the deadline the
  * transport's `signal` is aborted too, so that the request given up does not go on in the background; the request rejects
  * with the deadline all the same, whatever the transport rejects with once aborted (BACKLOG P2-97).
+ *
+ * `signal` is the caller's (BACKLOG P2-320: the problem list's download, stopped by its cap or by Cancel): once it is aborted, the
+ * transport's signal is aborted at once and the deadline's timer cleared, and the request rejects with what axios rejects with
+ * at a cancel, `ERR_CANCELED` "canceled" — the caller, which gave it up, reports its own reason. With `signal` aborted already,
+ * nothing is sent.
  */
-export function sendWithTimeout(transport: Transport, query: string, variables: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+export function sendWithTimeout(transport: Transport, query: string, variables: Record<string, unknown>, timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const abort = new AbortController();
+	let giveUp = (): void => undefined;
 	const deadline = new Promise<never>((_, reject) => {
 		timer = setTimeout(() => {
 			reject(Object.assign(new Error(`timeout of ${timeoutMs}ms exceeded`), { code: 'ECONNABORTED' }));
 			abort.abort();
 		}, timeoutMs);
+		giveUp = () => {
+			reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' }));
+			abort.abort();
+		};
 	});
+	if (signal?.aborted) {
+		giveUp();
+		return deadline.finally(() => clearTimeout(timer));
+	}
+	signal?.addEventListener('abort', giveUp, { once: true });
 	// A transport that throws instead of returning a promise rejects too, as an async call would
 	const sent = (async () => transport(query, variables, { timeoutMs, signal: abort.signal }))();
-	return Promise.race([sent, deadline]).finally(() => clearTimeout(timer));
+	return Promise.race([sent, deadline]).finally(() => {
+		clearTimeout(timer);
+		signal?.removeEventListener('abort', giveUp);
+	});
 }
 
 /** What went wrong, so callers can branch without matching on message text. */
@@ -269,7 +287,9 @@ export function transportError(error: unknown): LeetCodeError {
 	try {
 		return classifyRejection(error);
 	} catch {
-		// A rejection that cannot even be read (an object whose getter throws) is reported like one without a detail
+		// A rejection that cannot even be read (an object whose getter throws) is reported like one without a detail. So is one whose
+		// `response` is a record and a later read of it throws, although LeetCode may have answered then: it stays `network`, the
+		// rejection kept as `cause` (BACKLOG P2-9, a human's decision of 2026-11-30). Only an injected transport rejects so.
 		return networkError(error, '');
 	}
 }
