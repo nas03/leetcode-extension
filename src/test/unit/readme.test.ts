@@ -897,9 +897,10 @@ describe('README.md', () => {
     expect(summary).toMatch(/hints/i);
 
     // The two messages of its own, and `Error: ` with the cause. That row names the two messages a request for hints fails with
-    // that are its own (P1-10e): of `LeetCode has no problem "…"`, the row above advises a search, and this command searches nothing
+    // that are its own (P1-10e): of `LeetCode has no problem "…"`, the row above advises a search, and this command searches nothing.
+    // The third message is the line's that names no problem (BACKLOG P2-381)
     const rows = table('| The message contains').filter((row) => row.includes(title));
-    for (const piece of ['No problem found to show hints for', 'No hints to show', 'Error: ']) {
+    for (const piece of ['No problem found to show hints for', 'No LeetCode problem is named by the URL line of the active file', 'No hints to show', 'Error: ']) {
       expect(rows.some((row) => row.includes(`\`${piece}\``)), `a row for a message containing "${piece}"`).toBe(true);
     }
     // Two rows carry `Error: `, each read by what else it names: the row with the two messages of P1-10e, and the row the two link
@@ -1382,6 +1383,52 @@ describe('README.md', () => {
     expect(row).toContain('no open file starts with the comments of a problem with its `URL:` line');
     expect(row).toContain('or open a file that starts with such comments');
     expect(row).not.toContain('docstring');
+  });
+
+  // BACKLOG P2-381, a human's decision — the integrator's, at the user's request —, as P2-110's for the examples commands. A `URL:` line
+  // whose address names no problem of LeetCode's — an explore card's page, pasted into the line by hand; `problems/` with nothing after
+  // it — gave no slug, and the command fell back on the problem fetched last: the hints of another problem, under a list titled with its
+  // slug. Since P2-381 the line is reported and LeetCode is asked for nothing; where the file gives no address at all the fallback
+  // stands (the spec above). The section "Show Hints" and a row of Troubleshooting say so; the command itself is held to the file
+  // here, by what it asks LeetCode for
+  it('says in "Show Hints" that a URL line naming no problem is reported, and the command reports it without asking LeetCode (BACKLOG P2-381)', async () => {
+    const crawler = new LeetCodeCrawler({ transport: async () => ({ data: { question: twoSumQuestion } }) });
+    const python = formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum'));
+    expect(problemUrl(python), 'the premise: the file names its problem in its URL line').toBe('https://leetcode.com/problems/two-sum/');
+    // The crawler remembers another problem than the file's, Pascal's Triangle: had the command fallen back on it, it would be asked for
+    const remembered = { ...await crawler.fetchProblem(1, 'Two Sum', 'two-sum'), url: 'https://leetcode.com/problems/pascals-triangle/' };
+    for (const address of [
+      'https://leetcode.com/explore/interview/card/top-interview-questions-easy/127/arrays/546/',
+      'https://leetcode.com/problems/',
+      'https://leetcode.com/problemset/',
+    ]) {
+      const file = python.replace('https://leetcode.com/problems/two-sum/', address);
+      expect(problemUrl(file), 'the premise: the file names the address in its URL line').toBe(address);
+      // With another problem remembered — had the command fallen back on it, it would be asked for — and with nothing remembered: the
+      // line is what is wrong either way, and the message is the line's (the review of P2-381)
+      for (const [what, lastFetchedProblem] of [['another problem remembered', () => remembered], ['nothing remembered', () => undefined]] as const) {
+        const asked: string[] = [];
+        const shown: string[] = [];
+        await showHints({ lastFetchedProblem, fetchHints: async (askedFor) => { asked.push(askedFor); return []; } }, {
+          activeEditor: () => ({ document: { getText: () => file } }),
+          withProgress: (task) => task(),
+          showErrorMessage: (message) => { shown.push(message); },
+          showInformationMessage: (message) => { shown.push(message); },
+        });
+        expect(asked, `${address}, ${what}: the problem asked for`).toEqual([]);
+        expect(shown, `${address}, ${what}: what was shown`).toEqual([`No LeetCode problem is named by the URL line of the active file: ${address}. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.`]);
+      }
+    }
+
+    // Read as one line, wherever the paragraph is wrapped
+    const section = readme.slice(readme.indexOf('### Show Hints'), readme.indexOf('### Run Examples')).replace(/\n/g, ' ');
+    expect(section).toContain('A `URL:` line whose address names no problem');
+    expect(section).toContain('the problem fetched last is not used in its place');
+    const row = table('| The message contains').find((line) => line.includes('`No LeetCode problem is named by the URL line of the active file`'));
+    expect(row, 'the Troubleshooting row of the message').toBeDefined();
+    expect(row).toContain('`LeetCode: Show Hints`');
+    expect(row).toContain('The problem fetched last is not asked for in its place');
+    expect(row).toContain('Nothing was asked of LeetCode');
   });
 
   it('shows the uncommented TreeNode definition as the extension writes it', () => {

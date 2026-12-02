@@ -168,6 +168,18 @@ suite("the commands' default messages", () => {
             run: () => showHintsCommand({ lastFetchedProblem: () => resolved, fetchHints: async () => [] }),
             expected: [['information', 'No hints to show: LeetCode lists none for the problem "pascals-triangle".']],
         },
+        // BACKLOG P2-381. The `URL:` line of the active file names no problem: reported through the same default, from a file of the
+        // spec's own — Pascal's Triangle's with an explore card's address in place of the problem's —, with a problem remembered that
+        // must not be asked for
+        {
+            command: 'LeetCode: Show Hints, with a URL line that names no problem', runs: 'showHints.ts showHints showErrorMessage',
+            run: async () => {
+                const address = 'https://leetcode.com/explore/interview/card/top-interview-questions-easy/127/arrays/546/';
+                await vscode.window.showTextDocument(await openUntitled('python', formatProblemContent(resolved).replace(resolved.url, address)));
+                await showHintsCommand({ lastFetchedProblem: () => resolved, fetchHints: async () => { throw new Error('the problem fetched last was asked for'); } });
+            },
+            expected: [['error', 'No LeetCode problem is named by the URL line of the active file: https://leetcode.com/explore/interview/card/top-interview-questions-easy/127/arrays/546/. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.']],
+        },
         // LeetCode: Run Examples and LeetCode: Debug Examples — they show errors alone
         {
             command: 'LeetCode: Run Examples, with no editor', runs: 'runExamples.ts runExamples showErrorMessage',

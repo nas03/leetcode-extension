@@ -275,6 +275,20 @@ async function ended(state: Run, revealed: number): Promise<void> {
   assert.deepStrictEqual([state.rejected, state.revealed], [false, revealed], state.rejected ? `the run rejected: ${textOf(state.cause)}` : undefined);
 }
 
+/**
+ * Waits for the run to end, and states that it resolved — not rejected — with no hint revealed: a run that reports instead of
+ * asking. Its failure says what was shown and asked of LeetCode when the run is still pending after 2 s — as one is that opened a
+ * list and waits for it to be hidden (BACKLOG P2-381).
+ */
+async function endedWithNoList(state: Run, shown: Shown, asked: Asked[], lists: readonly vscode.QuickPick<Row>[]): Promise<void> {
+  // The 2 s of `until`, in a loop of its own as `revealing` has it: the failure says what was shown and asked once the wait is over
+  for (let i = 0; i < 400 && !state.settled; i++) {
+    await pause(5);
+  }
+  assert.ok(state.settled, `the run ends with no list: not within 2 s. ${cameToNoList(shown, asked, lists, state)}`);
+  assert.deepStrictEqual([state.rejected, state.revealed], [false, 0], state.rejected ? `the run rejected: ${textOf(state.cause)}` : undefined);
+}
+
 /** The label of the focused row; undefined when no row has the focus. */
 const focusedLabel = (pick: vscode.QuickPick<Row>): string | undefined => pick.activeItems[0]?.label;
 
@@ -601,6 +615,8 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
   for (const [what, file, slug] of [
     ['as the extension wrote it', pascalsTriangleFile, 'pascals-triangle'],
     ['whose docstring is under imports, which gives no URL', `import os\n\n${pascalsTriangleFile}`, 'two-sum'],
+    // BACKLOG P2-381: the fallback stands where the file has no `URL:` line at all, where a line naming no problem is reported (the next specs)
+    ['whose docstring has no URL line', pascalsTriangleFile.replace(/^URL:.*\n/m, ''), 'two-sum'],
     ['no file open', undefined, 'two-sum'],
   ] as const) {
     test(`asks for the hints of "${slug}" with ${file === undefined ? what : `a file ${what}`}`, async () => {
@@ -658,6 +674,56 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     assert.deepStrictEqual(asked.map((request) => request.slug), ['two-sum']);
     await escape();
     await ended(state, 1);
+  });
+
+  // BACKLOG P2-381, a human's decision — as P2-110's for the examples commands. A `URL:` line whose address names no problem of LeetCode's
+  // — an explore card's page, pasted into the line by hand; `problems/` with nothing after it — gave no slug, and the command fell back
+  // on the problem the crawler remembers: the hints of another problem, under a list titled with its slug. Since P2-381 the line is
+  // reported and LeetCode is asked for nothing. Read from the comments of each syntax named here as a problem's address is (P2-290).
+  // Pascal's Triangle's file with another address in its line, Two Sum remembered. The file is written in the language's slug and opened
+  // as VS Code gives that language's files (`otherLanguages`): `formatProblemContent` finds no row for an id of VS Code's and writes
+  // a docstring in its fallback, so a file said to be of another language would hold one still (the review of P2-381)
+  const exploreCard = 'https://leetcode.com/explore/interview/card/top-interview-questions-easy/127/arrays/546/';
+  for (const [language, slug, address] of [
+    ['python', 'python3', exploreCard],
+    ['java', 'java', exploreCard],
+    ['python', 'python3', 'https://leetcode.com/problems/'],
+  ] as const) {
+    test(`with a URL line whose address names no problem — "${address}" in ${language} — it says so: LeetCode is asked for nothing, the problem the crawler remembers is not used, no list opens and no hint is revealed`, async () => {
+      const text = formatProblemContent({ ...pascalsTriangle, language: slug }).replace(pascalsTriangle.url, address);
+      assert.strictEqual(problemUrl(text), address, 'the premise: the file names the address in its URL line');
+      await showDocumentIn(language, text);
+      assert.strictEqual(vscode.window.activeTextEditor?.document.getText(), text, 'the premise: the file is the active one, as it was written');
+      const shown: Shown = { information: [], errors: [] };
+      const asked: Asked[] = [];
+      const { deps, lists } = onVSCode(shown, { on: false });
+      const crawler = await crawlerRememberingTwoSum(hints, asked, { on: false });
+
+      await endedWithNoList(track(showHints(crawler, deps)), shown, asked, lists);
+      assert.deepStrictEqual(shown, {
+        information: [],
+        errors: [`No LeetCode problem is named by the URL line of the active file: ${address}. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.`],
+      });
+      assert.deepStrictEqual(lists, []);
+      assert.deepStrictEqual(asked, []);
+    });
+  }
+
+  // BACKLOG P2-381, the review's. With no problem remembered the line is what is wrong all the same, and the message is the line's: the
+  // other would say that no open file starts with the comments of a problem with its URL line, which this file does
+  test('with a URL line whose address names no problem and no problem remembered, it says so by the same message: LeetCode is asked for nothing and no list opens', async () => {
+    await showDocument(pascalsTriangleFile.replace(pascalsTriangle.url, exploreCard));
+    const shown: Shown = { information: [], errors: [] };
+    const asked: Asked[] = [];
+    const { deps, lists } = onVSCode(shown, { on: false });
+
+    await endedWithNoList(track(showHints(crawlerOnNothing(asked), deps)), shown, asked, lists);
+    assert.deepStrictEqual(shown, {
+      information: [],
+      errors: [`No LeetCode problem is named by the URL line of the active file: ${exploreCard}. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.`],
+    });
+    assert.deepStrictEqual(lists, []);
+    assert.deepStrictEqual(asked, []);
   });
 
   test('reads the editor it is given in place of the active one', async () => {

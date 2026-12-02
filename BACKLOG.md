@@ -10045,7 +10045,18 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `S`
+### [ ] P2-389 · A `URL:` line that holds no address reads as no line: Show Hints still asks for the problem fetched last `S`
+**Why:** Found by P2-381. `headerUrl` (`src/text/python.ts`) gives `undefined` where the header has no `URL:` line and where its first one
+holds anything but an address (`URL: see the contest page`, `URL: https://leetcode.com/two sum/`), and `problemUrl` hands that on; so
+`showHints` cannot tell the two apart, and such a line — written by hand, as an explore card's address is — sends the command to the
+problem fetched last: the hints of another problem, under a list titled with its slug, as an explore card's address did before P2-381.
+**Done when:** a reader in `src/text/python.ts` tells a `URL:` line that holds no address from no `URL:` line — or a human says the two are
+one case, and README says so —; Show Hints reports the first as P2-381 reports an address naming no problem, with a suite spec in
+`src/test/suite/showHints.test.ts`, README and CHANGELOG; the two link commands change nothing.
+**Notes:** `src/text/python.ts` is the text lane's file, and P2-381 stayed in `src/showHints.ts`: route there, or decide here. Not
+measured: how often such a line is written.
+
+### [x] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `M`
 **Why:** Found by P2-83. `problemSlug` reads the slug after the last `problems/` of an address's path since it, so a contest page's address names
 its problem. An address with no `problems/` — an explore card's, `https://leetcode.com/explore/interview/card/…/546/`, pasted into a `URL:` line
 by hand —, or one whose `problems/` is followed by nothing, gives no slug, and `showHints` (`hintsSlug`, `src/showHints.ts`) asks for the problem
@@ -10059,6 +10070,34 @@ suite spec in `src/test/suite/showHints.test.ts`, and the behaviour follows the 
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the second: such a line is reported — a message that its `URL:` line names no LeetCode problem, the remembered problem not asked for —, as P2-110 decided for Run Examples; a suite spec in `src/test/suite/showHints.test.ts`, README and CHANGELOG `[Unreleased]` with it. The fallback stays where the file has no `URL:` line at all. Ready.
 **Attempts:** 0.
 **Notes:** the two link commands are as they should be: they use the address as it is. Not measured: how often an address of another shape is pasted.
+**Done:** this commit — the decision's second way (2026-12-02). `showHints` (`src/showHints.ts`) reads the file's address (`lineAddress`:
+`problemUrl`) and its slug (`hintsSlug`) apart: a line that names a problem gives its slug; a file that gives no address at all gives the
+problem the crawler remembers, as before; a file that gives an address naming no problem shows `noProblemInLineMessage(address)` — `No
+LeetCode problem is named by the URL line of the active file: <address>. Show Hints asks LeetCode for the hints of the problem that
+line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the
+line.` —, asks LeetCode for nothing, opens no list and resolves with 0. A `URL:` line that holds no address at all is as no line
+(`headerUrl` gives none): P2-389. Specs: a unit one of its own (`src/test/unit/readme.test.ts`: three addresses, each with another
+problem remembered and with nothing remembered; the README's sentence and row; the P1-10h spec's list names the third piece); in
+`src/test/suite/showHints.test.ts` four specs (an explore card's address in a docstring and in a Java block comment, and
+`https://leetcode.com/problems/` in a docstring — Pascal's Triangle's file with its line replaced, Two Sum remembered —; and with no
+problem remembered, the line's message all the same, a clause for a human to ratify), a control row in the table of the problem asked
+for (a docstring with no `URL:` line at all: the remembered one) and the helper `endedWithNoList`, whose failure says what was shown and
+asked; a case of `src/test/suite/defaultMessages.test.ts` through VS Code's own `showErrorMessage`. README ("Show Hints", a row of
+Troubleshooting), the CHANGELOG's first Fixed, CLAUDE.md (the row of `src/showHints.ts`, the data flow). Gate on the final tree: check
+2786 in 50; ext on VS Code 1.149.0 324 passing, none pending, then 1 passing, exit 0 (earlier runs read 320 passing, 3 pending, and 321,
+2: specs that skip themselves when the window lacks the desktop's focus are among those that can); `npx vsce ls` the six; the floor, the
+probe and CI not run.
+232 raw lines over 8 files (the heading's `S` is `M`). Mutants, each red and restored: the condition of the fallback inverted — 33 red in
+the suite, the three of P2-381 by `endedWithNoList` naming `Asked of LeetCode: two-sum. Lists made: 1`; the old message always — 4 red
+in the suite (the three, and the default's case) and 1 in unit; the old message where nothing is remembered — 1 red in the suite (the spec
+of that case) and 1 in unit; the new message always — 1 red in unit (the probe's spec of the message with no editor and nothing fetched:
+the control that the old message stays where no address is); the README's sentence changed — 1 red in unit; its row removed — 2 red in
+unit.
+**Review:** loop-reviewer, foreground: CHANGES REQUIRED — one must-fix (the follow-up was filed as P2-388, which `autonomy-core` took at
+`6429a96` while this session worked: renamed P2-389 here, free on all eight branches at the commit), three should-fix, all taken (the
+table's rows give `formatProblemContent` the language's slug, not VS Code's id, which fell back to a docstring; the case of nothing
+remembered pinned by a spec; README's sentence names the command, for the link commands report nothing); 5.4 min / 114k tokens / 48 tool
+uses; the fixes were not read again — the gate and the fourth mutant cover them.
 
 ### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
 **Why:** Found by the review of P2-195. The three files that read a capture ask `src/test/suite/captured.ts` since, and no other file of the suite
