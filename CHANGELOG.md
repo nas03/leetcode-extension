@@ -69,6 +69,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit counts a `continue` put between
+  the two in a waiting loop around them (BACKLOG P2-371): the step is called in one iteration and the edit in the next, after the loop's
+  wait, where the reading said that nothing is awaited. Read are the loops the `continue` passes — those it leaves, and the one it goes on
+  with —, and each of them that waits is counted: a `for await` asked for its `return` as a `continue outer` leaves it for a plain loop
+  around it, and a `for` whose head declares `await using`, left, its resource given up. A plain loop among them, a `continue` before the
+  step and one after the edit count nothing. No change to the extension's behaviour.
 - The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit refuses a source that does not
   parse, naming the parser's first diagnostic by its line and its message (BACKLOG P2-372). The parser still gives nodes of such a source:
   a seam in little with a brace too many and one with a keyword misplaced were each read as "nothing is awaited" — a green reading of a
