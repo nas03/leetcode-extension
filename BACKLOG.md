@@ -8550,7 +8550,7 @@ without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and te
 leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
 `scripts/lanes.conf`.
 
-### [ ] INFRA-21 · An interrupt during a download leaves what it staged `S`
+### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
 The probe's signal handler exits the process, so the library's own cleanup does not run, and the launcher has no handler at all
 while it downloads (`runTests` installs its Ctrl+C handlers for the test run alone), so `vscode-test-<ms>.zip`, up to 372 MB, stays
@@ -8559,6 +8559,21 @@ a download.
 **Done when:** the probe removes the archive it staged when a signal ends it, as it removes its instances' profiles; the launcher
 does the same on SIGINT, SIGTERM and SIGHUP and then ends as it would have; CLAUDE.md says so for both; a way to see it — a download
 interrupted by hand — is described here. Needs its line in `scripts/lanes.conf`.
+**Done:** this commit — `downloadVSCode` (`src/test/vscodeDownload.ts`) listens for SIGINT, SIGTERM and SIGHUP while the download
+runs: a signal takes its listeners off, removes the archive the call staged and sends the signal again (`end`), which then ends the
+process by default; once the call is over no listener stays. The probe's copy listens on the same list (`ENDING_SIGNALS`, which its
+own handler takes too) and only removes the archive: its handler ends the run. Specs: an emitter of the spec's own for each signal,
+in both suites, and the default `end` through a spied `process.kill`; 11 mutants, each red. How to see it, by hand: a throwaway
+script that calls the compiled helper (`out/test/vscodeDownload.js`) on `downloadAndUnzipVSCode({ version: '1.74.0', cachePath: <an
+empty folder> })` and sends itself SIGINT after 6 s. [executed 2026-12-02, macOS arm64] It exited 130 and left no
+`vscode-test-*.zip` in the temporary folder (10 MB were staged at the signal); with the helper given an emitter of its own instead of
+the process, 23 MB stayed. With `npm run test:ext`: point `.vscode-test` at an empty folder, press Ctrl+C while it says
+`Downloading`, then list `$TMPDIR` for `vscode-test-*.zip` — not run so (the folder is shared by the lanes). The probe the same way:
+`node scripts/test/keybinding.test.js` with `.vscode-test` empty, Ctrl+C at `Downloading` — not run either: its copy is held by the
+specs alone (its handler, registered first, exits only after closing its instances, so the download's listener runs in the same
+emit). Where the signal cannot be sent again — on Windows libuv sends SIGINT and SIGTERM alone [read], and a closed console is SIGHUP
+— `endAsSignalled` exits with 128 + its number (review). The sweep removes any `vscode-test-<n>.zip` that appeared since the call
+began, another lane's archive in progress among them: INFRA-20 has that, and a signal is a third way to it.
 
 ### [x] INFRA-22 · A way to see a download's deadline without editing the scripts `S`
 **Decision (human, 2026-11-30):** no environment variable; closed with this decision.

@@ -53,6 +53,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
   root's files alone, so `**/*.log` is there too; `manifest.test.ts` pins both lines and lists a folder of its own with vsce (INFRA-14).
+- Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
+  temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
+  removes it beside its instances' profiles (INFRA-21).
 
 ## 1.0.5
 
