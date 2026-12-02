@@ -79,10 +79,10 @@ const valueOf = (declaration: ts.VariableDeclaration, list: ts.VariableDeclarati
 
 /**
  * Whether something is written through `name`, an identifier of a top-level `const`: an assignment to a property or an element
- * of it — `kept.folder = folder`, `kept[0] += 1` —, `++` or `--` of one, or a `delete` of one. Not seen, and not counted (BACKLOG
- * P2-382): a call that changes what it holds (`kept.set(k, v)`, `list.push(v)`, `Object.assign(kept, v)`), a destructuring
- * assignment's target (`[kept.a] = xs`), a `for` head's (`for (kept.a of xs)`), and a write through a name the `const` is handed
- * to — a parameter's. A write at the module's top level counts, run alike in every copy.
+ * of it — `kept.folder = folder`, `kept[0] += 1` —, `++` or `--` of one, or a `delete` of one. Not seen, and not counted — by a
+ * human's decision, the gaps standing (BACKLOG P2-382): a call that changes what it holds (`kept.set(k, v)`, `list.push(v)`,
+ * `Object.assign(kept, v)`), a destructuring assignment's target (`[kept.a] = xs`), a `for` head's (`for (kept.a of xs)`), and a
+ * write through a name the `const` is handed to — a parameter's. A write at the module's top level counts, run alike in every copy.
  */
 function writtenThrough(name: ts.Identifier): boolean {
   let value: ts.Node = name;
@@ -619,12 +619,19 @@ describe('the suite reads activation state through extension alone (BACKLOG P2-1
     ['const kept = { count: 0 }; export function next() { return ++kept.count; }', ['next']],
     // Written in one function and read in another: both name the state of the module's copy
     ['const kept = {}; function remember(folder) { kept.folder = folder; } export function get() { return kept.folder; }', ['get']],
-    // What is only read through a top-level `const` is no state. KNOWN QUIRK (pinned, not endorsed): nor what a call changes, a
-    // destructuring assignment's target or a `for` head's — written, all three, and unseen by the reading (P2-382)
+    // What is only read through a top-level `const` is no state
     ['const kept = { folder: undefined }; export function get() { return kept.folder; }', []],
+    // KNOWN QUIRK (pinned, not endorsed): written too, and unseen by the reading — what a call changes, a destructuring assignment's
+    // target, a `for` head's, and a cursor set through a name the `const` is handed to, a parameter's. The gaps stand by a human's
+    // decision (P2-382); the parameter's form is the last quirk's, under the next comment
     ['const kept = new Map(); export function remember(key, value) { kept.set(key, value); }', []],
     ['const kept = { a: 0 }; export function set(xs) { [kept.a] = xs; }', []],
     ['const kept = { a: 0 }; export function each(xs) { for (kept.a of xs) { } }', []],
+    // KNOWN QUIRK (pinned, not endorsed), the last of them: a cursor set by name is counted — the control —; set through a parameter,
+    // as a function that gives a sticky pattern its place before it reads does, it is not
+    ['const NUMBER = /[0-9]+/y; export function value(text) { NUMBER.lastIndex = 0; return NUMBER.exec(text)?.[0]; }', ['value']],
+    ['const NUMBER = /[0-9]+/y; function matched(pattern, text) { pattern.lastIndex = 0; return pattern.exec(text)?.[0]; } '
+      + 'export function value(text) { return matched(NUMBER, text); }', []],
     // An exported top-level `let` is the state of the module's copy under its own name, with an initializer and without
     ['export let s = 0;', ['s']],
     ['export let s;', ['s']],

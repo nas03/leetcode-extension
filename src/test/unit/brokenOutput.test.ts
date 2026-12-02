@@ -17,6 +17,108 @@ import { endRunWhenOutputFails, interruptRun } from '../brokenOutput';
 const root = resolve(__dirname, '..', '..', '..');
 const epipe = () => Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
 
+/**
+ * INFRA-153. The errno Node names in its report of a child that died of its stdout's write — its line `Error: write EPIPE` —, or
+ * undefined where the report names no write error. Which errno is the kernel's, and not one: [executed 2026-12-03, macOS arm64,
+ * Node v24.18.0, a throwaway that ran the control of the spec below 54026 times] with the reader of the pipe gone, macOS answered
+ * `EPIPE` in 53546 children and `ENOTCONN` in the other 480 — none of 4938 run one at a time on an idle machine or beside ten
+ * busy loops, 175 of 24872 with eight writing at once, 305 of 24216 with eight at once and the unit suite running beside; the kernel's
+ * window between the two, not read — and every child ended alike, status 1 and an 'error' event nobody heard. So a control over
+ * a real pipe asks for the write's error and for no one errno. With another kernel not measured beyond `EPIPE`, which a green gate
+ * of CI on Linux has read each time; the gate of the Windows job has not been read (INFRA-128).
+ */
+function writeErrorOf(report: string): string | undefined {
+    return /^Error: write (E[A-Z]+)\r?$/m.exec(report)?.[1];
+}
+
+/**
+ * INFRA-153. What the control of "hears a real pipe closed under a Node writing to it" reads of the child that died: the code of the
+ * write's error, whichever the kernel answered. The two reports are whole stderrs the throwaway counted, as Node printed them.
+ */
+describe("the code of the write that ended a Node writing to a closed pipe, read from its report (writeErrorOf)", () => {
+    // As Node v24.18.0 printed them on macOS arm64, 2026-12-03: the whole of each child's stderr, nothing cut.
+    const DIED_OF_EPIPE = `node:events:487
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: write EPIPE
+    at afterWriteDispatched (node:internal/stream_base_commons:159:15)
+    at writeGeneric (node:internal/stream_base_commons:150:3)
+    at Socket._writeGeneric (node:net:1026:11)
+    at Socket._write (node:net:1038:8)
+    at writeOrBuffer (node:internal/streams/writable:570:12)
+    at _write (node:internal/streams/writable:499:10)
+    at Writable.write (node:internal/streams/writable:508:10)
+    at Timeout._onTimeout ([eval]:3:34)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:19)
+Emitted 'error' event on Socket instance at:
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  errno: -32,
+  code: 'EPIPE',
+  syscall: 'write'
+}
+
+Node.js v24.18.0
+`;
+    const DIED_OF_ENOTCONN = `node:events:487
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: write ENOTCONN
+    at WriteWrap.onWriteComplete [as oncomplete] (node:internal/stream_base_commons:87:19)
+Emitted 'error' event on Socket instance at:
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  errno: -57,
+  code: 'ENOTCONN',
+  syscall: 'write'
+}
+
+Node.js v24.18.0
+`;
+
+    it.each([
+        ['EPIPE', DIED_OF_EPIPE],
+        ['ENOTCONN', DIED_OF_ENOTCONN],
+    ])("names %s where the report is of the write's error", (code, report) => {
+        expect(writeErrorOf(report)).toBe(code);
+        // Each report says the same of itself in the lines Node prints after the stack
+        expect(report).toContain(`  code: '${code}',\n  syscall: 'write'`);
+    });
+
+    it("names nothing where the report is of another death, or where EPIPE is a word of a line that is no write error", () => {
+        // Written here, of the shape of Node's reports: not captures
+        const DIED_OF_ANOTHER_ERROR = `node:internal/modules/cjs/loader:1380
+  throw err;
+  ^
+
+Error: Cannot find module '/no/such/module'
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1377:15) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: []
+}
+
+Node.js v24.18.0
+`;
+        // A text the control's toContain('EPIPE'), before INFRA-153, took for the pipe's error: EPIPE is in it and no line is a write's error
+        const MENTIONS_EPIPE = `(node:1) ExperimentalWarning: EPIPE is a word of this line
+Error: read ECONNRESET
+    at TCP.onStreamRead (node:internal/stream_base_commons:216:20) {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+`;
+        expect(writeErrorOf(DIED_OF_ANOTHER_ERROR)).toBeUndefined();
+        expect(writeErrorOf(MENTIONS_EPIPE)).toBeUndefined();
+        expect(writeErrorOf('')).toBeUndefined();
+    });
+});
+
 describe('a launcher whose output fails (src/test/brokenOutput.ts)', () => {
     it('interrupts the run once, on the first error of either stream, and the error throws nothing', () => {
         for (const failing of [0, 1]) {
@@ -81,10 +183,11 @@ describe('a launcher whose output fails (src/test/brokenOutput.ts)', () => {
         });
         const fixed = await run(true);
         expect(fixed).toEqual({ status: 7, stderr: 'interrupted' });
-        // The control: without it the write's error ends the process, as it ended the launcher.
+        // The control: without it the write's error ends the process, as it ended the launcher. Which errno the kernel answers is not
+        // asked (INFRA-153): EPIPE, or on macOS ENOTCONN too (`writeErrorOf`, above).
         const control = await run(false);
-        expect(control.stderr).toContain('EPIPE');
-        expect(control.status).toBe(1);
+        expect(writeErrorOf(control.stderr), control.stderr).toBeDefined();
+        expect(control.status, control.stderr).toBe(1);
     }, 20_000);
 
     it('is installed by the launcher on its stdout and stderr before anything is downloaded or started', () => {

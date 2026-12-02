@@ -3966,6 +3966,17 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
+**Why:** P2-383's record [executed 2026-12-02, lane text] names line 87 of `src/test/unit/brokenOutput.test.ts`, `expect(control.status).toBe(1)`,
+for one red gate of three, two other lanes running vitest beside it: by its lines the child died of `EPIPE` — line 86 passed — and of
+something else than the uncaught exception; or the session read the line off the code frame's neighbourhood and it was INFRA-153's
+`ENOTCONN`. [executed 2026-12-03, macOS arm64, Node v24.18.0, INFRA-153] In 54026 children of that control, eight at a time and with the unit
+suite running beside, the status was 1 every time.
+**Done when:** the next red run of that spec whose failing line is the status alone is read from what it prints — since INFRA-153 the
+assertion's message is the child's report —, and this record says what ended the child (`null`: a signal; 7: a failure inside Node's handling
+of an uncaught exception); or ten clean gates of lanes and CI later this record says so and the item is closed as not seen again.
+**Notes:** free to take. Nothing starts such a run on purpose: a red gate is the only road.
+
 ### [ ] P2-391 · Nothing standing holds the cancel error to one builder: its literal written again in a product source turns no spec red `S`
 **Why:** The review of P2-384. `cancelledError` (`src/leetcodeApi.ts`) is what `giveUp` of `sendWithTimeout` and the crawler's `waitFor` reject
 with, and three mutants of it, each restored, turned red the specs of both callers. But those specs compare each caller's rejection with
@@ -4070,7 +4081,7 @@ loop of the thread's own, which no timeout interrupts: three runs stopped by Tas
 `pgrep -fl vitest` then listing other lanes' runners alone). The floor, the probe and CI not run; 140 raw lines, 83 of them the module and its
 spec — the heading's `S` is `M` by the record's lines.
 
-### [ ] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter `S`
+### [x] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter `S`
 **Why:** Found while P2-321b was built. The reading counts what is written *through* a top-level `const` — an assignment to its property or
 element, `++`/`--` of one, a `delete` of one (`writtenThrough`, `src/test/unit/suiteImports.test.ts`) — and tells no call from a read: a function
 that changes what such an object holds by a method, or by `Object.assign(kept, value)`, is no accessor, and a suite import of it is flagged by
@@ -4084,23 +4095,72 @@ every method called on a top-level `const` would make `LANGUAGES` of `src/text/l
 two statement forms in `writtenThrough` — and the rows flipped; the type checker is asked; or the gaps stand, the row and `writtenThrough`'s
 comment saying so.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the gaps stand: counting every method call would make `LANGUAGES` state, and the type checker is more than the reading is for. The KNOWN QUIRK row stays pinned, and `writtenThrough`'s comment names the forms not counted — a method that changes what the object holds, `Object.assign`, a destructuring assignment's target, a `for` head's, a write through a parameter. Ready: that comment is the loop's.
-**Notes:** Not measured: how many top-level `const`s of `src/` have a method called on them in a function a suite file imports.
+**Done:** this commit — the decision's third road, on a tree that held most of it: `writtenThrough`'s comment named the five forms since
+P2-321b (`bee6ca9`) and since this commit says they stand by decision; the table's KNOWN QUIRK rows pin a call, a destructuring assignment's
+target and a `for` head as before, and a fourth since this commit pins a cursor set through a parameter — the form the tree keeps today in
+`src/text/literal.ts`, `matched()` setting `lastIndex` of three sticky patterns (P2-395) —, the same cursor set by name in the row before it
+for its control. [executed 2026-12-03, macOS arm64: a throwaway `it` and mutants of the reading in the spec, each undone, the numstat and
+the diff read after each] Measured: 43 calls of a method on a top-level `const` in the sources outside `src/test`, in eight modules and on 26
+`const`s; 40 inside a function, none changing what its `const` holds [read: `test` and `exec` on 16 patterns with neither `g` nor `y`, and
+`has`, `get`, `find`, `filter`, `map`; `Object.assign` and its like on no `const`, `git grep`]; the other three run at the top level of
+`src/text/html.ts`, two `NAMED_ENTITIES.set` and the `LATIN_1.forEach` one of them is the callback of. Three mutants of the reading, each
+restored. One counting every method call on a top-level `const` turns one row of the table, the `kept.set` one, and makes the guard flag 43
+suite imports — another count, no relation to the 43 calls — in 16 files of the suite: `LANGUAGES` behind 41, `DIFFICULTY_PREFIX` and
+`src/text/literal.ts`'s `WORDS` behind the other two (a wider first form of this mutant, counting a property read of a `const` handed to a
+call as an argument too, `URL_LINE.length` of `src/text/python.ts` among them, flagged 55; the counts here are the narrower one's). One
+counting a `const` handed to a call as an argument turns the new row (`['value']`) and makes the guard name the tree's instance:
+`debugExamples.test.ts: exampleCases`, reaching `NUMBER`, `STRING` and `WHITESPACE`. The reviewer's, making `writtenThrough` count a `const`
+whose parent is a call once the walk up is done — the callee's object or an argument —, turns exactly two rows of the table, the `kept.set`
+one and the new one. Gate on the final code: check 3082 in 50; ext on VS Code 1.149.0 324 passing, 4 pending, then 1 passing, exit 0, on the
+tree before the review's fixes, which are in comments and the docs; the floor, the probe and CI not run. 19 raw lines in the spec, the rest
+BACKLOG's, the CHANGELOG's and CLAUDE.md's. (2026-12-03)
+**Notes:** Measured at the close: 26 top-level `const`s of `src/`, in eight modules, have a method called on them, 25 inside a function, and
+under the mutant every one of them is reached from a suite file's import; none is changed by a call (the Done line).
 Nor read, none in the tree [executed 2026-12-02, `git grep`]: state a class's static keeps, a namespace's `let`, a `declare global`. Read the
 other way: a write at a module's top level is counted, run alike in every copy.
 
-### [ ] INFRA-153 · `hears a real pipe closed under a Node writing to it` was red once in a green suite: its record names no timing `S`
+### [x] INFRA-153 · `hears a real pipe closed under a Node writing to it` was red once in a green suite: its record names no timing `S`
 **Why:** [executed 2026-12-02, macOS arm64, lane core] The spec of `src/test/unit/brokenOutput.test.ts` (INFRA-10) failed once in about
 twenty-five runs of `npm test` of one session — in a batch of eight mutants of another file, none touching it —; its message was not read, the
 run's titles being filtered. The other runs and four more of the file alone were green. It starts two real Node children and reads
 which of an `EPIPE` and an interrupt ends each; other lanes were running on the machine. A race under load, by inference.
 **Done when:** the failure is read from a red run — under load, or from the next red gate on a clean tree — and the spec rests on no timing
 the load can turn; or this record says how rare it is, and a red gate is run once more before an item is blocked on it.
-**Notes:** to route: tooling, INFRA-146 being the module's. Read once from a red gate [executed 2026-12-02, about 23:20, macOS arm64, lane infra:
+**Notes:** filed for tooling, INFRA-146 being the module's; taken by lane core on 2026-12-03 — the item is in its line of `scripts/lanes.conf`,
+its first Ready one in file order —: the integrator may still move it. For the integration: `autonomy-tooling`'s `b10c940` (INFRA-152, at
+00:59, after this session began) changes `src/test/unit/brokenOutput.test.ts` too — HEAD's line 8, 95, 228, 236 and 122 lines at its end —,
+and none of its hunks touches this commit's (after line 19, and 84 to 87); its line 86 still reads `toContain('EPIPE')`, so a resolution by
+that file whole would drop this commit's control: both sides are kept.
+Read once from a red gate [executed 2026-12-02, about 23:20, macOS arm64, lane infra:
 `npm run check` on a tree that changed the keybinding probe, its unit spec and the docs alone, with nothing else of that session running]:
 `expected 'node:events:487\n      throw er; // U…' to contain 'EPIPE'`, the value's lines `throw er; // Unhandled 'error' event`, `Error: write
 ENOTCONN` and `Emitted 'error' event on Socket instance`, at the control's line — 84, where the write's error is to end the child —; the gate
 run right after, on the same tree, was green. So the control's child died of `ENOTCONN` where the spec asks for `EPIPE`: the pipe gone before
 the write, by inference.
+**Done:** this commit — the Done when's first road. [executed 2026-12-03, macOS arm64, Node v24.18.0] The failure was read from red runs
+made to order: a throwaway `it` in the spec file (since removed) started the control's child as the spec does and judged each as the
+spec did. With the reader of the pipe gone, the kernel answered the child's write `EPIPE` in 53546 children of 54026 and `ENOTCONN`
+(`errno: -57`, `syscall: 'write'`) in the other 480: none of 4938 run one at a time on an idle machine or beside ten busy loops; 175 of
+24872 with eight writing at once; 305 of 24216 with eight at once and the unit suite running beside (five runs, then ten). Every child
+died alike — status 1, `throw er; // Unhandled 'error' event`, `Error: write E…` — and with `endRunWhenOutputFails` installed the child
+exited 7 with `interrupted` alone in 12271 of 12271 under the same conditions. The kernel's window between the two answers, not read;
+the Notes' inference — the pipe gone before the write — is what every control does, and is not what turns the answer. So the control
+asks for the write's error (`writeErrorOf`, the line `Error: write E…` of the report) and for the death, status 1; no errno is held to
+one, and a red assertion prints the report. A `describe` of its own holds the helper to the two reports the throwaway counted, each a
+whole stderr, and to naming nothing in a report of another death or where `EPIPE` is a word of another line — `toContain('EPIPE')`, the
+reading before, took that too. One mutant, restored: the helper naming `EPIPE` alone — 1 red, the `ENOTCONN` row. The last of those runs,
+judged again with the helper in the file — 15504 children, 152 `ENOTCONN`, the second of the eight-at-a-time ones above —: red 152 times
+by the reading before, by the one now none. [read] Five red runs of the control are recorded before this commit, the message read twice,
+`write ENOTCONN` both times (the Notes; INFRA-123); P2-383's record alone names line 87, `control.status`, for its red gate: in 54026
+children the status was 1 every time, and what that run showed is not known — INFRA-166 holds it, and a status other than 1 fails now with
+the report printed, `null` being a signal and 7 a failure inside Node's handling of an uncaught exception. Review (loop-reviewer):
+CHANGES_REQUIRED on two must-fix, both taken — the CHANGELOG bullet stood in `## 1.0.5`, the release's own section, and is under
+`## [Unreleased]` now; "three green suites red" where the records read two —; four should-fix, all taken (this Notes' line for the
+integration; the 15504 said to be one of the totals; INFRA-166; the size). `npm run check` exit 0 (3085 tests), `npm run test:ext` exit
+0 (328 passing, then 1 passing, VS Code 1.149.0); the floor, the probe and CI not run: a unit spec alone is touched. Not measured: Linux
+beyond the `EPIPE` every green gate of CI has read; Windows, whose job's gate is unread (INFRA-128). Size: 169 raw lines — the spec
+106 + 3, 43 of them the two reports; `BACKLOG.md` 42 + 2; `CLAUDE.md` 10; `CHANGELOG.md` 6 —: the heading's `S` is `M` by its lines, as
+P2-383's was. (2026-12-03)
 
 ### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
 **Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with

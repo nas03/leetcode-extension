@@ -69,6 +69,16 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec no longer turns a green gate red at random on macOS: `hears a real pipe closed under a Node writing to it`
+  (`src/test/unit/brokenOutput.test.ts`) starts a Node over a pipe, closes the reader's end and asks what ended the Node. Its control
+  held the kernel's answer to one errno, `EPIPE`; macOS answers `ENOTCONN` too — about one child in a hundred where eight write at
+  once —, and five red runs of that spec are recorded, the message read twice, `ENOTCONN` both times. The control now asks for the
+  write's error, whichever errno the kernel names, and for the death it caused (BACKLOG INFRA-153). No change to the extension's
+  behaviour.
+- The unit test that keeps the extension suite from reading activation state through its own copy of a module
+  (BACKLOG P2-382) counts a top-level `const` something is written through, and by a decision not what a call, a
+  destructuring assignment, a `for` head or a parameter writes: each form has its pinned test, and where the reading is
+  says so. No change to the extension's behaviour.
 - What axios rejects with at a cancel — `ERR_CANCELED` "canceled" — is built in one function of the HTTP seam, `cancelledError`, where
   `sendWithTimeout` and the crawler's wait before a retry each built its own copy. No change to the extension's behaviour (BACKLOG P2-384).
 - The unit tests build LeetCode's HTTP 429 — with its `Retry-After` header, or without one — in one helper of
