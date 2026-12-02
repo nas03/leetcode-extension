@@ -5,7 +5,7 @@ import * as os from 'os';
 import { join, resolve } from 'path';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { endRunWhenOutputFails, interruptRun } from '../brokenOutput';
+import { endRunWhenOutputFails, interruptRun, interruptWhenSignalled } from '../brokenOutput';
 
 /**
  * INFRA-10. `npm run test:ext 2>&1 | head` closed the launcher's output: runTests writes what VS Code prints to it, the write's
@@ -92,7 +92,8 @@ describe('a launcher whose output fails (src/test/brokenOutput.ts)', () => {
         const installed = source.indexOf('    endRunWhenOutputFails([process.stdout, process.stderr], interruptRun);\n');
         expect(installed, 'the call, at the top of main()').toBeGreaterThan(-1);
         expect(installed).toBeLessThan(source.indexOf('await downloadVSCode('));
-        expect(installed).toBeLessThan(source.indexOf('await runTests('));
+        // Before the first launch's options end, whether or not that launch is wrapped since INFRA-152
+        expect(installed).toBeLessThan(source.indexOf('vscodeExecutablePath }'));
     });
 });
 
@@ -225,7 +226,8 @@ describe('what the second launch removes when the launcher exits inside it (src/
         const profile = calls.find((call) => call.getText(file).startsWith("mkdtempSync(path.join(os.tmpdir(), 'vscode-ws-')"));
         expect(profile).toBeDefined();
         expect(installed[0].getStart(file)).toBeGreaterThan(profile!.getEnd());
-        // The name it is bound to is what the `finally` of the launch's `try` calls, and that `try` is the one that awaits runTests
+        // The name it is bound to is what the `finally` of the launch's `try` calls, and that `try` is the one that awaits the launch: its
+        // `runTests`, wrapped as INFRA-152 has each launch, and nothing else called in it
         expect(ts.isVariableDeclaration(installed[0].parent)).toBe(true);
         const bound = (installed[0].parent as ts.VariableDeclaration).name.getText(file);
         const stops = calls.filter((call) => callee(call) === bound);
@@ -233,7 +235,133 @@ describe('what the second launch removes when the launcher exits inside it (src/
         const block = stops[0].parent.parent;
         const attempt = block.parent;
         expect(ts.isBlock(block) && ts.isTryStatement(attempt) && attempt.finallyBlock === block).toBe(true);
-        expect(attempt.getText(file)).toContain('await runTests(');
+        // `attempt`, as the line above holds it to be
+        const tried = attempt as ts.TryStatement;
+        const inside = calls.filter((call) => call.getStart(file) > tried.tryBlock.getStart(file) && call.getEnd() < tried.tryBlock.getEnd());
+        expect(inside.map(callee)).toEqual(['interruptWhenSignalled', 'runTests']);
+        expect(ts.isAwaitExpression(inside[0].parent)).toBe(true);
         expect(installed[0].getEnd()).toBeLessThan(attempt.getStart(file));
+    });
+});
+
+/**
+ * INFRA-152. A SIGTERM — `kill <pid of the launcher>` — or a SIGHUP — a terminal closed — while a launch runs. runTests listens for SIGINT
+ * alone, so by Node's default the launcher ended at once: no listener of `exit` runs for a signal, `removedOnExit` removed nothing, and
+ * [executed 2026-12-03, macOS arm64, VS Code 1.149.0] a SIGTERM in the second launch left its folder and its profile in the temporary
+ * folder, its VS Code going on with no one reading it. `interruptWhenSignalled` makes each of the two the interrupt a failed output is,
+ * around each of the launcher's two `runTests`.
+ */
+describe('SIGTERM and SIGHUP during a launch (src/test/brokenOutput.ts)', () => {
+    const ending = ['SIGTERM', 'SIGHUP'] as const;
+
+    it('interrupts the launch on each of them, as often as each comes, and listens for neither nor for SIGINT once the launch is over', async () => {
+        const signals = new EventEmitter();
+        const interrupt = vi.fn();
+        let end!: (value: string) => void;
+        let heardWhenCalled!: number[];
+        const launch = vi.fn(() => {
+            // Read as the launch is called: the listeners are bound before it, so no signal lands between the two
+            heardWhenCalled = [...ending, 'SIGINT'].map((signal) => signals.listenerCount(signal));
+            return new Promise<string>((resolve) => (end = resolve));
+        });
+        const running = interruptWhenSignalled(signals, interrupt, launch);
+        // SIGINT is not listened for: Ctrl+C is the library's own, and heard here again one press would be the forceful close
+        expect(heardWhenCalled).toEqual([1, 1, 0]);
+        // A second one is the forceful close: the library's second handler runs on a second SIGINT alone (INFRA-146)
+        signals.emit('SIGTERM');
+        signals.emit('SIGTERM');
+        signals.emit('SIGHUP');
+        expect(interrupt).toHaveBeenCalledTimes(3);
+        end('done');
+        await expect(running).resolves.toBe('done');
+        for (const signal of ending) {
+            expect(signals.listenerCount(signal), signal).toBe(0);
+        }
+        signals.emit('SIGTERM');
+        expect(interrupt).toHaveBeenCalledTimes(3);
+    });
+
+    it('listens for neither once the launch has failed', async () => {
+        const signals = new EventEmitter();
+        const interrupt = vi.fn();
+        const running = interruptWhenSignalled(signals, interrupt, async () => {
+            throw new Error('Test run failed with code 1');
+        });
+        await expect(running).rejects.toThrow('Test run failed with code 1');
+        signals.emit('SIGTERM');
+        signals.emit('SIGHUP');
+        expect(interrupt).not.toHaveBeenCalled();
+        for (const signal of ending) {
+            expect(signals.listenerCount(signal), signal).toBe(0);
+        }
+    });
+
+    // Not on Windows [read, not run]: a spec's child.kill cannot deliver either signal to a listener of Node's there, so neither row could run
+    for (const signal of ending) {
+        it.skipIf(process.platform === 'win32')(`to a real ${signal} does what Ctrl+C does to runTests — its SIGINT handler runs, then its exit —, and what that exit removes is gone`, async () => {
+            // The compiled module, as the launcher loads it: `npm run check` compiles before it tests.
+            const compiled = resolve(root, 'out', 'test', 'brokenOutput.js');
+            expect(existsSync(compiled), `${compiled} is missing: run npm run compile first`).toBe(true);
+            const made = [mkdtempSync(join(os.tmpdir(), 'infra152-')), mkdtempSync(join(os.tmpdir(), 'infra152-'))];
+            const node = (installed: boolean) => [
+                `const { interruptRun, interruptWhenSignalled, removedOnExit } = require(${JSON.stringify(compiled)});`,
+                `const paths = ${JSON.stringify(made)};`,
+                'removedOnExit(paths);', // as the second launch binds it, before its runTests
+                // As the handler runTests binds for SIGINT, once its VS Code has closed with status 0: it ends the launcher with status 1
+                "process.on('SIGINT', () => { require('fs').writeSync(1, 'closing VS Code\\n'); process.exit(1); });",
+                // The launch, never over by itself, with a timer keeping the Node up while it runs — as the process of its VS Code keeps
+                // the launcher up: a listener of a signal alone does not [executed 2026-12-03, Node v24.18.0, macOS: with one and nothing
+                // else, a Node ends with 0 once its script is done]
+                installed
+                    ? 'void interruptWhenSignalled(process, interruptRun, () => new Promise(() => setInterval(() => {}, 1000)));'
+                    : 'void new Promise(() => setInterval(() => {}, 1000));',
+                "process.stdout.write('ready\\n');", // once the listeners above are bound
+            ].join('\n');
+            const run = (installed: boolean) => new Promise<{ status: number | null; signal: string | null; out: string; left: string[] }>((done) => {
+                const child = spawn(process.execPath, ['-e', node(installed)], { stdio: ['ignore', 'pipe', 'pipe'] });
+                let out = '';
+                child.stdout!.on('data', (chunk) => { out += String(chunk); });
+                child.stdout!.once('data', () => child.kill(signal));
+                // A run whose signal did not end its Node leaves none behind on the launch's timer
+                const watchdog = setTimeout(() => child.kill('SIGKILL'), 15_000);
+                child.on('close', (status, by) => {
+                    clearTimeout(watchdog);
+                    done({ status, signal: by, out, left: made.filter((one) => existsSync(one)) });
+                });
+            });
+            try {
+                // The control: without it the signal is Node's default, which ends the process with no `exit`
+                const control = await run(false);
+                expect([control.status, control.signal, control.out, control.left]).toEqual([null, signal, 'ready\n', made]);
+                const fixed = await run(true);
+                expect([fixed.status, fixed.signal, fixed.out, fixed.left]).toEqual([1, null, 'ready\nclosing VS Code\n', []]);
+            } finally {
+                made.forEach((one) => rmSync(one, { recursive: true, force: true }));
+            }
+        }, 20_000);
+    }
+
+    it('is what the launcher starts both its launches with — process and interruptRun — and every runTests of it is inside one, awaited', () => {
+        const file = ts.createSourceFile('runTest.ts', readFileSync(resolve(root, 'src', 'test', 'runTest.ts'), 'utf8'), ts.ScriptTarget.Latest, true);
+        const calls: ts.CallExpression[] = [];
+        const visit = (node: ts.Node): void => {
+            if (ts.isCallExpression(node)) {
+                calls.push(node);
+            }
+            ts.forEachChild(node, visit);
+        };
+        visit(file);
+        const name = (call: ts.CallExpression) => call.expression.getText(file);
+        const wrapped = calls.filter((call) => name(call) === 'interruptWhenSignalled');
+        expect(wrapped.map((call) => call.arguments.slice(0, 2).map((argument) => argument.getText(file)))).toEqual([['process', 'interruptRun'], ['process', 'interruptRun']]);
+        const launches = calls.filter((call) => name(call) === 'runTests');
+        expect(launches).toHaveLength(2);
+        for (const [index, launch] of launches.entries()) {
+            // The launch is all the arrow function holds, and the launcher waits for what wraps it: the listeners stay as long as it runs
+            const around = launch.parent;
+            expect(ts.isArrowFunction(around) && around.body === launch, `launch ${index + 1} is the body of an arrow function`).toBe(true);
+            expect(around, `launch ${index + 1}`).toBe(wrapped[index].arguments[2]);
+            expect(ts.isAwaitExpression(wrapped[index].parent), `launch ${index + 1} is awaited`).toBe(true);
+        }
     });
 });

@@ -14,7 +14,7 @@ import * as path from 'path';
 import { downloadAndUnzipVSCode, runTests, TestOptions } from '@vscode/test-electron';
 import { expectedVersionEnv, profileDir, vscodeVersion, workspaceFolderEnv } from './vscodeVersion';
 import { downloadVSCode } from './vscodeDownload';
-import { endRunWhenOutputFails, interruptRun, removedOnExit } from './brokenOutput';
+import { endRunWhenOutputFails, interruptRun, interruptWhenSignalled, removedOnExit } from './brokenOutput';
 
 async function main(): Promise<void> {
     // A run piped into `head` loses its output: that is an interrupt, which ends the VS Code it started (INFRA-10).
@@ -56,7 +56,7 @@ async function main(): Promise<void> {
         };
         // runTests downloads VS Code itself when it is given no executable, with no deadline for that.
         const vscodeExecutablePath = await downloadVSCode(() => downloadAndUnzipVSCode(options));
-        await runTests({ ...options, vscodeExecutablePath });
+        await interruptWhenSignalled(process, interruptRun, () => runTests({ ...options, vscodeExecutablePath }));
         await runInFolder({ ...options, vscodeExecutablePath });
         process.exit(0);
     } catch (err) {
@@ -78,15 +78,16 @@ async function runInFolder(options: TestOptions & { vscodeExecutablePath: string
     // Short, under the system temp dir, as `profileDir` is: VS Code puts its sockets in it
     const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'vscode-ws-'));
     // The library ends the launcher itself once it has handled a SIGINT and VS Code has closed with status 0 — a failed output is
-    // such an interrupt (src/test/brokenOutput.ts) —, and the `finally` below does not run then. Both are removed on its exit too.
+    // such an interrupt (src/test/brokenOutput.ts), and so are a SIGTERM and a SIGHUP since INFRA-152 —, and the `finally` below does
+    // not run then. Both are removed on its exit too.
     const removeBoth = removedOnExit([folder, userDataDir]);
     console.log(`[test:ext] the same VS Code with the folder ${folder} open, profile ${userDataDir}`);
     try {
-        await runTests({
+        await interruptWhenSignalled(process, interruptRun, () => runTests({
             ...options,
             extensionTestsEnv: { ...options.extensionTestsEnv, [workspaceFolderEnv]: folder },
             launchArgs: [folder, `--user-data-dir=${userDataDir}`],
-        });
+        }));
     } finally {
         removeBoth();
     }

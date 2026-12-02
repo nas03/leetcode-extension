@@ -144,6 +144,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - A closed output during the second launch of `npm run test:ext` no longer leaves that launch's folder and its profile in the
   temporary folder: once that VS Code has closed with status 0 after the interrupt, the test library ends the launcher itself past
   the launch's cleanup; both are removed on the launcher's exit as well (INFRA-146).
+- A SIGTERM — `kill <pid of the launcher>` — or a SIGHUP while a launch of `npm run test:ext` runs is taken as Ctrl+C is: the test library
+  closes its VS Code, the second launch's folder and profile are removed, and the launcher exits 1. Before, the launcher ended on the spot with
+  the signal, VS Code went on with nobody reading it, and that folder and profile stayed in the temporary folder (INFRA-152). Measured on
+  macOS with each signal sent to the launcher by itself; a terminal's closing, which sends SIGHUP as it takes the output away, was not run.
 - `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
   extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
   tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the
