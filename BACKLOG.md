@@ -6229,7 +6229,7 @@ and a mutant); three follow-ups: P2-308, filed below; P2-201b/c, `showDocument` 
 spec asserts the document it got —; and the two README rows, filed as P2-308. Read after the review: lane core's `3fd395e` opens `showDocument` through
 `openUntitled`, at the lines this change had given a second parameter — so the old helper is as it was again, and the new one reads the document back too.
 
-### [ ] P2-308 · README's features row of the header and its Settings rows of `leetcode.keepExamples` and `leetcode.showHeader` say "docstring" of what every language's comments carry `S`
+### [x] P2-308 · README's features row of the header and its Settings rows of `leetcode.keepExamples` and `leetcode.showHeader` say "docstring" of what every language's comments carry `S`
 **Why:** From the review of P2-67. Since P1-1b the three commands that fetch a problem write the header and the description — the examples kept or
 left out — in the comments of the problem's language, a block or a line comment outside Python. README says "the docstring" of it in three places: the
 features row "Topics and Link" ("The docstring's header names the problem's topics and its URL on LeetCode"), and the Settings rows of `leetcode.keepExamples`
@@ -6238,6 +6238,43 @@ docstring their file does not have.
 **Done when:** the three say "the comments" — a Python docstring, or the comments of another language —, as "Problem Link" does since P2-67, and
 `src/test/unit/readme.test.ts` stays green: its readers hold every number a row states. An orphan beside P2-67, as the text lane has no inbox: the
 integrator routes it.
+**Done:** this commit — the three rows say "the comments", "a Python docstring, or the comments of another language", as "Problem Link"
+does (2026-12-03). README alone changed for a user: the features row "Topics and Link" ("The header of the problem's comments — a
+Python docstring, or the comments of another language — names the problem's topics and its URL on LeetCode"), the row of
+`leetcode.keepExamples` ("left out of the comments a problem is written in — a Python docstring, or the comments of another language")
+and the row of `leetcode.showHeader` ("The comments a problem is written in — a Python docstring, or the comments of another language —
+start with the problem's header"). No number changed in a row: the 48 other specs of `readme.test.ts` are green with the rows as
+changed. One new spec in that file holds what the three say to the code and the three to it: Two Sum is fetched through a crawler
+from the captured answer `live-two-sum.json` — the fixture `twoSumQuestion` holds a starter for Python3, Java and C++ alone — in one
+language of each kind of comment (Python3, Java, Go). By default the comments start with the header — the title, the number and
+difficulty, the topics, the `URL:` line —,
+`problemUrl` reads the address back and `Example 1:` is no line of them; with `leetcode.keepExamples` on it is a line, under the
+same header; with `leetcode.showHeader` off the comments hold the description as it stands under the header, and no address is read.
+Then each row is asked for, held to the phrase, held to say "the docstring" of them no more (`/[Tt]he docstring/`), and to what it
+says of the comments. Red first, on the features row. Nine mutants, each restored and red as counted: the three rows reverted one
+at a time, each red at its own row's name; the header written in a docstring alone (`textLines`: "the header in a Java file") and
+dropped from a line comment (`commentLines`: "the header in a Go file", the review's); the examples kept in a Python file alone
+(`fetchProblem`: "the examples kept in a Java file"); the examples kept by default ("the examples by default in a Python3 file");
+the header kept in a docstring with the setting off, and the crawler's flag on the problem always true ("without the header in a
+Python3 file", both). Gate on macOS arm64: `npm run check` exit 0 (3278 in 53); `npm run test:ext` on VS Code 1.149.0 336 passing,
+4 pending, then 1 passing, exit 0 — the suite ran before the review's rewording of one README row, a file no spec of the suite
+reads; `npx vsce ls` the six. Review: loop-reviewer, APPROVE, no must-fix; two should-fix, both taken (a row's "it" that read as
+the Examples section's; "the fixture" named, `twoSumQuestion`).
+Raw lines: 123 for an `S` — BACKLOG 39, the spec 74, README 6, CHANGELOG 4.
+**Not built:** three places more of the family, beyond this Done when's three, filed as P2-408 below: the descriptions of the two
+settings in `package.json`, which the Settings UI shows, and step 5 of README's "How It Works". Nothing to ratify: README's words,
+held to the code.
+
+### [ ] P2-408 · `package.json`'s two setting descriptions and README's step "Insert" say "docstring" of what every language's comments carry `S`
+**Why:** From the build of P2-308, which changed README's three places; these three are the same words elsewhere, beyond its Done when.
+`package.json` describes `leetcode.keepExamples` as "Keep the Examples section of a problem in the inserted docstring. By default the
+examples are removed." and `leetcode.showHeader` as "Start the docstring with the problem's header: …" — what VS Code's Settings UI
+shows a user with a Java file, whose examples and header are in a block comment. And step 5 of README's "How It Works" says
+"**Insert**: Places the docstring and the starter code at the top of the file". No spec reads any of the three today.
+**Done when:** each says "the comments" — a Python docstring, or the comments of another language —, as README's rows do since
+P2-308, in words that fit a setting's description (one line, in the manifest's tabs); `src/test/unit/settings.test.ts` holds each
+description to it, and a spec of the README holds the step to it. An orphan in no lane's line, as P2-308 was: the integrator routes
+it — by its files, if the manifest is another lane's.
 
 ### [x] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field — the references: P2-387 `M`
 **Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is

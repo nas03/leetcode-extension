@@ -10,10 +10,12 @@ import { TIME_LIMIT_MS } from '../../runExamples';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { parseSearchQuery } from '../../search/query';
 import { showHints } from '../../showHints';
-import { LANGUAGES, problemLanguage } from '../../text/languages';
+import { LANGUAGES, ProblemLanguage, problemLanguage } from '../../text/languages';
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
 import { treeSnippet, twoSumQuestion } from './fixtures';
+// Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte (BACKLOG P2-59)
+import twoSumCapture from './responses/live-two-sum.json';
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none, and to register the command. Neither runs
 // here: the specs below give it a list of their own.
@@ -1453,6 +1455,76 @@ describe('README.md', () => {
     expect(row).toContain('`LeetCode: Show Hints`');
     expect(row).toContain('The problem fetched last is not asked for in its place');
     expect(row).toContain('Nothing was asked of LeetCode');
+  });
+
+  // BACKLOG P2-308, from the review of P2-67. Since P1-1b a problem is written in the comments of its language — a Python docstring, a block
+  // comment, a line comment —, and README said "the docstring" of the header and of the examples in three places: the features row "Topics and
+  // Link" and the rows of `leetcode.keepExamples` and `leetcode.showHeader`, as though a Java file carried no header and kept no examples.
+  // The three say "the comments" now, as "Problem Link" and "Show Hints" do; what they say of the comments is held to the code here, in each
+  // of the three kinds of comment — the capture offers a starter in each language taken
+  it('says in "Topics and Link" and in the rows of leetcode.keepExamples and leetcode.showHeader that the header and the examples are in the comments of every language (BACKLOG P2-308)', async () => {
+    // One request each, answered with the capture: no network. A crawler made without a reader does what the setting's default does. The
+    // file as the extension writes it, and the lines its comments hold without their syntax: what stands between a docstring's and a block
+    // comment's marks, and after a line comment's prefix, up to the first line that is no comment
+    const fetched = async (language: ProblemLanguage, readers: { keepExamples?: () => boolean; showHeader?: () => boolean } = {}) => {
+      const crawler = new LeetCodeCrawler({ transport: async () => twoSumCapture, ...readers });
+      const file = lines(formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum', language.slug)));
+      const { comments } = language;
+      const fileLines = file.split('\n');
+      let texts: string[];
+      if (comments.kind === 'docstring') {
+        texts = file.slice('r"""\n'.length, file.indexOf('\n"""\n')).split('\n');
+      } else if (comments.kind === 'block') {
+        texts = file.slice(comments.open.length + 1, file.indexOf(`\n${comments.close}\n`)).split('\n');
+      } else {
+        texts = fileLines.slice(0, fileLines.findIndex((line) => !line.startsWith(comments.prefix))).map((line) => line.slice(comments.prefix.length + 1));
+      }
+      return { file, texts };
+    };
+    // The header the comments start with: the title; the number and the difficulty; the topics; the URL on LeetCode; the blank line that ends it
+    const header = ['Two Sum', 'LeetCode 1 - Difficulty: Easy', 'Topics: Array, Hash Table', 'URL: https://leetcode.com/problems/two-sum/', ''];
+    // One language of each kind of comment; a fetch in a language the capture offers no starter in would be refused
+    const languages = LANGUAGES.filter((language) => ['python3', 'java', 'golang'].includes(language.slug));
+    expect(languages.map((language) => [language.slug, language.comments.kind]), 'a language of each kind of comment').toEqual([
+      ['python3', 'docstring'], ['java', 'block'], ['golang', 'line'],
+    ]);
+    for (const language of languages) {
+      const where = `in a ${language.name} file`;
+      // "Topics and Link": the header of the comments names the problem's topics and its URL on LeetCode — read back as the link commands
+      // read it —, and by default the Examples section is left out
+      const asFetched = await fetched(language);
+      expect(asFetched.texts.slice(0, header.length), `the header ${where}`).toEqual(header);
+      expect(problemUrl(asFetched.file), `the URL line ${where}`).toBe('https://leetcode.com/problems/two-sum/');
+      expect(asFetched.texts.includes('Example 1:'), `the examples by default ${where}`).toBe(false);
+      // `leetcode.keepExamples` on: kept, as plain text, under the same header
+      const kept = await fetched(language, { keepExamples: () => true });
+      expect(kept.texts.slice(0, header.length), `the header with the examples kept ${where}`).toEqual(header);
+      expect(kept.texts.includes('Example 1:'), `the examples kept ${where}`).toBe(true);
+      // `leetcode.showHeader` off: the description and the starter alone — the description as it stands under the header, nothing above it
+      const bare = await fetched(language, { showHeader: () => false });
+      expect(bare.texts, `without the header ${where}`).toEqual(asFetched.texts.slice(header.length));
+      expect(problemUrl(bare.file), `the URL line without the header ${where}`).toBeUndefined();
+    }
+
+    // The three rows, with what each says of the comments — held to the code above. Each is asked for before anything is asked of it: a row
+    // not found is red, not green with nothing absent from it. Each says "the comments", a Python docstring or another language's, as
+    // "Problem Link" does; none says "the docstring" of them
+    const settings = table('| Setting | Default | Effect |');
+    const rows: [string, string | undefined, string[]][] = [
+      ['the features row "Topics and Link"', table('| Feature | Description |').find((row) => row.includes('**Topics and Link**')),
+        ['names the problem\'s topics and its URL on LeetCode', 'a setting leaves the header out']],
+      ['the row of `leetcode.keepExamples`', settings.find((row) => row.startsWith('| `leetcode.keepExamples`')),
+        ['left out of', 'Turn this on to keep it, as plain text']],
+      ['the row of `leetcode.showHeader`', settings.find((row) => row.startsWith('| `leetcode.showHeader`')),
+        ['start with the problem\'s header', 'Turn this off to insert the description and the starter code alone']],
+    ];
+    for (const [which, row, said] of rows) {
+      expect(row, which).toBeDefined();
+      const text = row ?? '';
+      expect(text, `${which}: the comments of every language`).toContain('a Python docstring, or the comments of another language');
+      expect(text, `${which}: not a docstring alone`).not.toMatch(/[Tt]he docstring/);
+      for (const claim of said) expect(text, `${which}: "${claim}"`).toContain(claim);
+    }
   });
 
   it('shows the uncommented TreeNode definition as the extension writes it', () => {
