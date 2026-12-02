@@ -17,6 +17,7 @@ import { FakeList } from './fakeList';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
+import { capturedDifficulties } from '../unit/capturedList';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-1d. The first suite gives no reader of `leetcode.language` in its specs, so the command's own reads VS Code, where the
@@ -43,22 +44,24 @@ const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow:
 // before it can answer
 const downloadingRow = { label: "Downloading LeetCode's problem list", detail: 'The first search of the day downloads it, before the search can answer', alwaysShow: true };
 
-// BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles, slugs and difficulties as known on
-// 2026-11-30 — the loop is offline —, except 167, which the captured page `src/test/unit/responses/live-list-page-skip100.json` sends
-// as Medium. With Two Sum (Easy) they make a list of five: three of its four "sum" titles are Medium, and Two Sum III is Easy
+// BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles and slugs as known on 2026-11-30 — the loop is
+// offline —. The difficulties of the seven problems of this file are LeetCode's own since BACKLOG P2-298: the first spec holds each to the
+// captured pages of the list for the page that holds it. `paidOnly` is held to no capture (BACKLOG P2-379): 170 Premium-only and 841 free are
+// as the pages say them [read 2026-12-02, one entry a command line], the five others free by choice. With Two Sum (Easy) they make a list of
+// five: three of its four "sum" titles are Medium, and Two Sum III is Easy
 const threeSum: ListedProblem = { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false };
 const twoSumII: ListedProblem = { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false };
 const twoSumIII: ListedProblem = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true };
-const keysAndRooms: ListedProblem = { questionId: '841', title: 'Keys and Rooms', titleSlug: 'keys-and-rooms', difficulty: 'Medium', paidOnly: true };
+const keysAndRooms: ListedProblem = { questionId: '841', title: 'Keys and Rooms', titleSlug: 'keys-and-rooms', difficulty: 'Medium', paidOnly: false };
 
-/** The rows the command makes of them: unmarked, as the rows of every search without a difficulty prefix are. */
+/** The rows the command makes of them: unmarked, as the rows of every search without a difficulty prefix are; of a Premium-only problem, with "Premium" beside the difficulty (BACKLOG P2-55). */
 const threeSumRow = { label: '0015. 3Sum', description: 'Difficulty: Medium', detail: '3sum', problemNumber: 15, problemName: '3Sum', titleSlug: '3sum' };
 const twoSumIIRow = { label: '0167. Two Sum II - Input Array Is Sorted', description: 'Difficulty: Medium', detail: 'two-sum-ii-input-array-is-sorted', problemNumber: 167, problemName: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted' };
-const twoSumIIIRow = { label: '0170. Two Sum III - Data structure design', description: 'Difficulty: Easy', detail: 'two-sum-iii-data-structure-design', problemNumber: 170, problemName: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design' };
+const twoSumIIIRow = { label: '0170. Two Sum III - Data structure design', description: 'Difficulty: Easy (Premium)', detail: 'two-sum-iii-data-structure-design', problemNumber: 170, problemName: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design' };
 const keysAndRoomsRow = { label: '0841. Keys and Rooms', description: 'Difficulty: Medium', detail: 'keys-and-rooms', problemNumber: 841, problemName: 'Keys and Rooms', titleSlug: 'keys-and-rooms' };
 
 // BACKLOG P2-56. A problem whose title holds "tree" and, with two words between, "sum": LeetCode's number, title and slug as known on
-// 2026-12-02 — the loop is offline —; Hard, and not Premium-only
+// 2026-12-02 — the loop is offline —; Hard, as the captured page of the problems 101 to 200 says (BACKLOG P2-298), and not Premium-only
 const maximumPathSum: ListedProblem = { questionId: '124', title: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum', difficulty: 'Hard', paidOnly: false };
 const maximumPathSumRow = { label: '0124. Binary Tree Maximum Path Sum', description: 'Difficulty: Hard', detail: 'binary-tree-maximum-path-sum', problemNumber: 124, problemName: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum' };
 
@@ -236,6 +239,20 @@ suite('LeetCode: Fetch Problem', () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
 
+    // BACKLOG P2-298. The problems of this file are written by hand, so their difficulties are held to LeetCode's for every one that the
+    // captured pages of the list hold — all seven: 1 and 15 on the page of the problems 1 to 100, 118, 124, 167 and 170 on that of 101 to
+    // 200, 841 on that of 801 to 900 —, as `src/test/unit/leetcodeCrawler.network.test.ts` holds its lists. Which they are is stated first,
+    // so that the reading is of seven and not of none (sorted: the problems are declared in no order of their own). The seven are named here
+    // by hand: a problem declared in this file joins the reading when it is added to this list
+    test('the difficulties of the problems of this file are LeetCode\'s own: each is what the captured pages of the list give it', () => {
+        const onThePages = [twoSum, pascalsTriangle, threeSum, twoSumII, twoSumIII, keysAndRooms, maximumPathSum]
+            .filter(problem => capturedDifficulties.has(problem.questionId));
+        assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '841']);
+        for (const problem of onThePages) {
+            assert.strictEqual(problem.difficulty, capturedDifficulties.get(problem.questionId), problem.questionId);
+        }
+    });
+
     test('the problems a search finds are the rows of the list: number, title, difficulty and slug', async () => {
         const list = new FakeList();
         const asked: Asked[] = [];
@@ -258,6 +275,30 @@ suite('LeetCode: Fetch Problem', () => {
         await run;
         assert.strictEqual(list.shown, 1);
         assert.strictEqual(list.disposed, 1);
+        assert.deepStrictEqual(shown, []);
+    });
+
+    // BACKLOG P2-55, a human's decision. LeetCode gives the description of a Premium-only problem to subscribers only, and a pick of one ends in
+    // that message: the row says so before the pick, "Premium" beside the difficulty and in plain text — no `$(…)`, which VS Code may read as an
+    // icon (P2-23). The search is the real one over a list of the test's own. Of its four problems Two Sum III alone is Premium-only
+    test('the row of a Premium-only problem says so beside its difficulty, in plain text; the other rows say the difficulty alone', async () => {
+        const list = new FakeList();
+        const asked: string[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerOver([twoSum, threeSum, twoSumII, twoSumIII], asked), onList(list, shown));
+
+        list.type('two sum');
+        await until(() => asked.length === 1 && !list.busy, 'the search is answered');
+        assert.deepStrictEqual(list.items.map((row) => row.label), ['0001. Two Sum', '0167. Two Sum II - Input Array Is Sorted', '0170. Two Sum III - Data structure design']);
+        assert.deepStrictEqual(list.items.map((row) => row.description), ['Difficulty: Easy', 'Difficulty: Medium', 'Difficulty: Easy (Premium)']);
+
+        // Typed with a difficulty prefix: the same said, in rows made to stay listed whatever is typed
+        list.type('e: two sum');
+        await until(() => asked.length === 2 && !list.busy, 'the second search is answered');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumRow), alwaysShown(twoSumIIIRow)]);
+
+        list.escape();
+        await run;
         assert.deepStrictEqual(shown, []);
     });
 
@@ -1310,6 +1351,71 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
+
+    /**
+     * BACKLOG P2-340. The list before a keystroke: `typed` is answered with two rows whose line holds "two" — Two Sum II and Two Sum III —,
+     * marked to stay listed whatever is typed when `marked` is set, and the focus is moved to the second. The newer search is never answered.
+     */
+    async function twoRowsFocusedOnTheSecond(typed: string, marked: boolean):
+        Promise<{ pick: vscode.QuickPick<vscode.QuickPickItem>; asked: Asked[]; run: Promise<void> }> {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), onList(pick, []));
+        pick.value = typed;
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII, twoSumIII]);
+        await until(() => pick.activeItems.length === 1 && !pick.busy, 'the rows are listed and the list stops waiting');
+        assert.deepStrictEqual(pick.items, marked ? [alwaysShown(twoSumIIRow), alwaysShown(twoSumIIIRow)] : [twoSumIIRow, twoSumIIIRow]);
+        // The 150 ms first: a move asked at once after rows are set is undone by their arrival (BACKLOG INFRA-60)
+        await pause(150);
+        assert.strictEqual(await moveFocus(pick, 'the focus reaches the second row'), twoSumIIIRow.label, 'the focus is on the second row');
+        return { pick, asked, run };
+    }
+
+    // BACKLOG P2-340. Where the focus is once the prefix is typed away: "m: two" answered with two rows, the focus on the second, then "two"
+    // typed — the command makes the rows anew, unmarked (P2-295) —, and the focus is on the first, before the newer search answers. [executed
+    // 2026-12-02, macOS arm64, on 1.148.0 and 1.74.0 by a throwaway probe since removed, read 120 ms after the keystroke: 30 of 30 on each; this
+    // spec reads once, 200 ms after it, and is green on 1.74.0, 1.148.0 and 1.149.0] The second spec is the control: the same at a keystroke that
+    // draws nothing again, in an ordinary search. So it is VS Code's doing at every value change — its list puts the focus on the first row —,
+    // and the rows made anew find it there and move it no further; the same was seen in a list of VS Code's own with no command and with rows
+    // left marked [executed, the same day, on 1.148.0 and 1.74.0]. The two pin VS Code's doing on purpose, as a KNOWN QUIRK tags the extension's own;
+    // whether the command gives the focus back is a human's decision (BACKLOG P2-376). Both rows match the text typed, so that no row is
+    // hidden and the focus's going is not VS Code's hiding the row under it, as it is where a row stops matching (the spec above); that the
+    // second row is listed still is read after
+    test('the prefix typed away, the focus on the second of two rows that match the text left is on the first', async () => {
+        const { pick, asked, run } = await twoRowsFocusedOnTheSecond('m: two', true);
+
+        pick.value = 'two';
+        await until(() => asked.length === 2, 'the second search is asked');
+        assert.strictEqual(asked[1].query, 'two');
+        assert.deepStrictEqual(pick.items, [twoSumIIRow, twoSumIIIRow], 'the command unmarked the rows');
+        // VS Code draws the rows on its own time, and `activeItems` is read after it could
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), twoSumIIRow.label, 'the focus is on the first row');
+        assert.strictEqual(pick.busy, true, 'the list waits for the newer search');
+        assert.strictEqual(await moveFocus(pick, 'the focus reaches the second row'), twoSumIIIRow.label, 'the second row is listed still');
+
+        pick.hide();
+        await run;
+    });
+
+    test('a keystroke that redraws nothing, in an ordinary search: the focus on the second of two rows that match is on the first too', async () => {
+        const { pick, asked, run } = await twoRowsFocusedOnTheSecond('two', false);
+        const rows = [...pick.items];
+
+        // Typed on to what is in the line of both rows: the command leaves them until the newer search answers (BACKLOG P2-86)
+        pick.value = 'two s';
+        await until(() => asked.length === 2, 'the second search is asked');
+        // The same two row objects: the command drew nothing again
+        assert.strictEqual(pick.items[0], rows[0], 'the command left the rows as they were');
+        assert.strictEqual(pick.items[1], rows[1]);
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), twoSumIIRow.label, 'the focus is on the first row, the rows untouched');
+        assert.strictEqual(await moveFocus(pick, 'the focus reaches the second row'), twoSumIIIRow.label, 'the second row is listed still');
+
+        pick.hide();
+        await run;
+    });
 });
 
 // BACKLOG P1-1d. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader
@@ -1461,6 +1567,60 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         await run;
     });
 
+    // BACKLOG P2-340. The prefix typed away, the rows are drawn again unmarked (P2-295), and a star clicked before the search typed without it
+    // answers draws them again from what the list shows then: they stay unmarked, as the rows of a search without the prefix are — left to
+    // VS Code's filter —, with the star shown, the focused row focused and the scroll kept, as in the spec above. The rows are read in the
+    // turn of the keystroke — unmarked, before the search typed without the prefix is asked — and again once the star is clicked, while the
+    // newer search is asked and left unanswered: nothing of the list changes from that keystroke to the answer, so the star draws from what the
+    // keystroke left
+    test('a star clicked after the prefix was typed away, before the newer search answers: the rows are made again and stay unmarked', async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        const store = storeOf(undefined);
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), { ...onList(list, []), favourites: store });
+
+        // A row without its star: what it hands over on a pick, and its mark of one that stays listed whatever is typed
+        const unstarred = (row: vscode.QuickPickItem): vscode.QuickPickItem => ({ ...row, buttons: undefined });
+        const rows = (): vscode.QuickPickItem[] => list.items.map(unstarred);
+
+        list.type('m: two');
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII, keysAndRooms]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(rows(), [twoSumIIRow, keysAndRoomsRow].map((row) => unstarred(alwaysShown(row))), 'the rows of a search typed with the prefix are marked');
+
+        // The focus is on Keys and Rooms, as the arrow keys put it; the star clicked is Two Sum II's
+        list.activeItems = [list.items[1]];
+
+        list.type('two');
+        // In the turn of the keystroke, before the search typed without the prefix is asked: unmarked already, and nothing has drawn them again
+        assert.deepStrictEqual(rows(), [twoSumIIRow, keysAndRoomsRow].map(unstarred), 'the command unmarked the rows in the turn of the keystroke');
+        await until(() => asked.length === 2, 'the newer search is asked');
+        assert.strictEqual(asked[1].query, 'two');
+        assert.strictEqual(list.busy, true, 'the list waits for the newer search');
+        list.star('0167. Two Sum II - Input Array Is Sorted');
+        await until(() => store.writes.length === 1 && list.items[0].buttons?.[0].tooltip === 'Remove from favourites', 'the star is kept');
+
+        assert.deepStrictEqual(rows(), [twoSumIIRow, keysAndRoomsRow].map(unstarred), 'the rows stay unmarked');
+        assert.deepStrictEqual(stars(list), [
+            '0167. Two Sum II - Input Array Is Sorted: star-full (Remove from favourites)',
+            '0841. Keys and Rooms: star-empty (Add to favourites)',
+        ]);
+        assert.deepStrictEqual(store.writes, [[kept(twoSumII)]]);
+        // The new row of the problem focused is focused, and the list was kept scrolled while its rows were replaced
+        assert.strictEqual(list.activeItems.length, 1);
+        assert.strictEqual(list.activeItems[0], list.items[1]);
+        assert.deepStrictEqual(list.scrollKept, [true, false]);
+
+        // The answer of the newer search replaces them: the rows of a search without the prefix, unmarked
+        asked[1].resolve([twoSum, twoSumII, keysAndRooms]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(rows(), [twoSumRow, twoSumIIRow, keysAndRoomsRow].map(unstarred), 'the newer search replaces them');
+
+        list.escape();
+        await run;
+    });
+
     test("the favourites come first among a search's rows, each part in the search's order", async () => {
         const list = new StarList();
         const asked: Asked[] = [];
@@ -1547,6 +1707,13 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
             { frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false },
             { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
         ] } } };
+        // BACKLOG P2-298. The page is written by hand and spells three difficulties: each is LeetCode's, held to the captured pages of the
+        // list — they hold all three —, as the first spec of this file holds the seven problems of it
+        const onTheCapturedPages = page.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
+        assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId).sort(), ['118', '15', '167']);
+        for (const question of onTheCapturedPages) {
+            assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+        }
         let requests = 0;
         const leetCode: Transport = async () => { requests++; return page; };
         await new LeetCodeCrawler({ transport: leetCode, listStore }).fetchProblemList();
@@ -1600,6 +1767,48 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         await run;
         assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
         assert.strictEqual(requests, 1);
+    });
+
+    // BACKLOG P2-55. A Premium-only favourite says so too, where the kept problem list says it of the problem: what the list says of the problem
+    // now is shown with its title and its difficulty (the spec above, P2-122). A favourite the list does not hold is as it was kept — four
+    // fields, nothing of Premium — and its row says the difficulty alone. The list of the store is the real crawler's, over a page of the test's own
+    test('before anything is typed, a favourite the kept problem list says Premium-only says so in its row; one the list does not hold says nothing', async () => {
+        const list = new StarList();
+        const values = new Map<string, unknown>();
+        const listStore: ProblemListStore = {
+            get: <T>(key: string): T | undefined => {
+                const value = values.get(key);
+                return value === undefined ? undefined : JSON.parse(JSON.stringify(value)) as T;
+            },
+            update: async (key, value) => { values.set(key, value); },
+        };
+        // LeetCode's answer to the problem-list query: one page, with Two Sum III Premium-only, as the captured page of the problems 101 to 200
+        // says it. Its two difficulties are LeetCode's, read as the spec above reads them
+        const page = { data: { problemsetQuestionList: { total: 2, questions: [
+            { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
+            { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
+        ] } } };
+        const onTheCapturedPages = page.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
+        assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['1', '170']);
+        for (const question of onTheCapturedPages) {
+            assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+        }
+        const leetCode: Transport = async () => page;
+        await new LeetCodeCrawler({ transport: leetCode, listStore }).fetchProblemList();
+        const crawler = new LeetCodeCrawler({ transport: leetCode, listStore });
+        // Starred in the order of the rows. LeetCode makes Similar RGB Color Premium-only too — the captured page of the problems 701 to 800 says
+        // so [read 2026-12-02] —, but the crawler's list does not hold it: nothing kept of the favourite says so
+        const similarRgbColor = { questionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy' };
+        const store = storeOf([similarRgbColor, kept(twoSumIII)]);
+        const run = pickAndFetchProblem({ ...crawlerAskedBy([]), keptProblemList: () => crawler.keptProblemList() }, { ...onList(list, []), favourites: store });
+
+        assert.deepStrictEqual(list.items.map((row) => `${row.label} | ${row.description}`), [
+            '0800. Similar RGB Color | Difficulty: Easy',
+            '0170. Two Sum III - Data structure design | Difficulty: Easy (Premium)',
+        ]);
+
+        list.escape();
+        await run;
     });
 
     // The kept list is read for a view that lists a favourite, and not at all without one: with no favourite nothing of it is needed

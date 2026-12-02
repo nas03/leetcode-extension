@@ -136,13 +136,19 @@ function downloadingRow(): vscode.QuickPickItem {
  * hides every row whose line does not match what is typed, and no line of a problem contains the prefix: unmarked, such a
  * search lists nothing. Marked, its rows stay whatever is typed, as the row of a failed search does, and the search alone
  * filters. The rows of every other search are left to VS Code's filter.
+ *
+ * The row says the problem's difficulty, and of a Premium-only problem — LeetCode gives its description to subscribers only, so
+ * a pick of it ends in a message — it says so beside it, "Difficulty: Easy (Premium)": before the pick (BACKLOG P2-55, a human's
+ * decision). Plain text, for VS Code may read `$(name)` in a row as an icon (BACKLOG P2-23). The problem list alone says it of a
+ * problem (`ListedProblem`): a favourite as it was kept does not, and its row says the difficulty alone.
  */
 function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean, favourites?: readonly Favourite[]): ProblemRow {
   // What a pick hands over is on the row (`pickedProblem`): the list resolves with it when the row is picked
+  const premiumOnly = 'paidOnly' in problem && problem.paidOnly === true;
   const row: ProblemRow = {
     ...pickedProblem(problem),
     label: `${problem.questionId.padStart(4, '0')}. ${problem.title}`,
-    description: `Difficulty: ${problem.difficulty}`,
+    description: `Difficulty: ${problem.difficulty}${premiumOnly ? ' (Premium)' : ''}`,
     detail: problem.titleSlug,
   };
   if (alwaysShow) {

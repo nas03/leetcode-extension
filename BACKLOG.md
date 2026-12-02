@@ -4959,7 +4959,7 @@ README's paragraph of P2-86 and the Unreleased CHANGELOG entry of the difficulty
 Review: no must-fix; README gained that a prefix typed away to text no row matches leaves the list empty until the new rows are in,
 and Enter there closes it (P2-296's way, decided "as now"). Follow-up: P2-340.
 
-### [ ] P2-340 · No spec holds a star clicked after the prefix was typed away, nor where the focus goes as the rows are unmarked `S`
+### [x] P2-340 · No spec holds a star clicked after the prefix was typed away, nor where the focus goes as the rows are unmarked `M`
 **Why:** Found in the review of P2-295. Once the prefix is typed away the rows are drawn again unmarked (`showProblems(shown.problems,
 false)`); a click on a star before the newer search answers redraws them from `shown`, whose `alwaysShow` is then false, so they should
 stay unmarked [read, not run]. And the unmarking sets `items` anew, which may move the focus and the scroll to the first row, where the
@@ -4967,6 +4967,81 @@ star's redraw keeps both (`keepScrollPosition`, the focused row given back). Nei
 **Done when:** a fake-list spec: `m: two` answered, `two` typed, a star clicked — the rows stay unmarked; and on VS Code's own QuickPick
 on 1.148.0 and 1.74.0, the focus on the second of two matching rows before `m: ` is typed away read after: kept, or moved to the first —
 recorded, and kept by the code if a human decides so.
+**Done (this commit, 2026-12-02, lane search):** no code; three specs of `src/test/suite/pickProblem.test.ts` and the record of what they measured.
+(a) The star, in the suite of the favourites, on the test's own list with stars: `m: two` answered, `two` typed, the newer search asked and left
+unanswered, the star of Two Sum II clicked: the rows are made again and stay unmarked, the star is shown and the store written, the focused row is
+the new row of the problem focused, the list was kept scrolled while its rows were replaced, and the newer search's answer replaces them. The rows
+are read in the turn of the keystroke too — unmarked, before the search without the prefix is asked; the fake list hears a keystroke at once —,
+so that (a) alone tells a keystroke that does not unmark from a star that draws the rows marked again (the review's); the click's redraw is read
+once the newer search is asked, and nothing of the list changes from the keystroke to the click — the unmarking is in `shown` in the turn of the
+keystroke, and the star draws from `shown`. (b) The focus [executed by the earlier session, 2026-12-02, macOS arm64: 1.148.0 by `npm run test:ext`
+and 1.74.0 by `npm run test:ext:floor`; the session that finished this item ran the pinned specs on 1.74.0 and on 1.149.0, the newest stable
+release by the evening of that day — its build reached `.vscode-test/`, the folder every lane shares, at 19:43, and every `npm run test:ext`
+of that session ran on it]: `m: two` answered with Two Sum II and Two Sum III, whose lines both hold "two"; the focus on the second by "select
+next"; `m: ` typed away: the rows unmarked, the newer search asked and unanswered, and the focus on the first — the pinned spec reads it 200 ms
+after the keystroke, once a run; the earlier session's throwaway loop, since removed, read it 120 ms after: 30 of 30 on each version, and in one
+run more Enter then fetched Two Sum II. VS Code's own doing, not the rows': the focus goes to the first at every value change — the earlier
+session's throwaway probes, since removed, once each on each version: in a QuickPick of VS Code's own with no command (rows `xA`, `xB`; `''` to
+`x`), with rows left marked and no command (`m: two` to `m: two s`), with the command and the prefix kept (its rows untouched), and in an
+ordinary search (`two` to `two s`, its rows untouched; the control spec holds it now); `onDidChangeActive` fires with no row and then with the
+first. And before the command hears the change: in a listener of `onDidChangeValue` `activeItems[0]` named the first row [the earlier session:
+read on 1.148.0; on 1.74.0 the row a refocus asked from that reading named it]. The session that finished this item read it again on 1.74.0 and
+1.149.0, in one listener registered before the command's own and in one after it: the same each time [a throwaway probe since removed]. So the
+star's way cannot keep the focus there: [executed by the earlier session, the mutant in place and restored] its three lines set where the rows are
+unmarked left the focus on the first — `311 passing` on 1.148.0, the two pinned specs green on 1.74.0. A focus asked for by name does land,
+however it is asked at a value change: in a QuickPick of VS Code's own (rows `xA`, `xB`; `''` to `x`; every listener registered before the
+keystroke; read 250 ms later; a throwaway probe since removed, of the session that finished this item) the focus ended on the second row when
+`activeItems` was set in a listener of the change in the same turn as `items`, from a timer of 0 ms, from a timer of 50 ms, and in a listener of
+the active row's change — in its first firing with a row and at every firing — 3 of 3 in each way on 1.74.0 and 1.149.0, the floor run twice [the
+earlier session had the fourth of these ways on 1.148.0 alone; on 1.74.0 not reproduced]. A listener that sets the focus at every firing loops on
+1.74.0: 80 to 83 firings in 250 ms, 2 on 1.149.0.
+The two specs of the suite on VS Code's own QuickPick pin the reading and its control, the keystroke that redraws nothing; they pin VS Code's doing
+on purpose, with no KNOWN QUIRK, which tags the extension's own. Mutants of `src/pickProblem.ts` in the extension suite on 1.149.0, each restored,
+by the session that finished this item: the unmarking leaving its mark in the list's state, so that the star's redraw marks the rows (the Why's
+defect) — 1 red, (a) alone; the star's redraw marking its rows — 2 red, the older spec of a star and (a); the condition on the prefix inverted —
+6 red, (a) at the turn of the keystroke and the pinned reading among them. The earlier session's two, the last two: the same two and six. Gate on
+the final tree, by the session that finished this item: `npm run check` 2569 tests in 46 files; `npm run test:ext` on 1.149.0 `307 passing`,
+`4 pending` (the specs that need the desktop's focus), exit 0 for both launches; `npm run test:ext:floor` on 1.74.0 `308 passing`, `3 pending`,
+exit 0 for both. The earlier session's gate: check 2569; `npm run test:ext` on 1.148.0 `311 passing`, exit 0; the floor `308 passing`,
+`3 pending`, exit 0. Not measured: the scroll (two rows do not scroll); a star clicked in VS Code's own list, which no API clicks (P2-123's
+sighting stands). Seen in the earlier session's runs under its throwaway probes and a mutant — not in its gate, which passed —, and filed with
+their titles: P2-377; in this session's runs no spec failed but those a probe or a mutant meant. CLAUDE.md's Gotchas say (b); CHANGELOG's
+Development names the three specs.
+**Review:** three reads by the `loop-reviewer`, each in the foreground, each on the tree the one before it changed. CHANGES REQUIRED: one must-fix —
+the Gotcha and this record said different things about where a focus asked for in a listener lands; measured anew, both say what was read —; five
+should-fix, all taken: the gate line attributed, the earlier session's probes marked as such, a spec comment's 30 of 30 made the throwaway loop's,
+the rows read in the turn of the keystroke in (a), the size `M`. CHANGES REQUIRED: one must-fix — a 300 ms read that no record held; the Gotcha
+now gives the read times this record has —; three should-fix, all taken. CHANGES REQUIRED: one must-fix — the Gotcha's list of the four scenarios
+folded two into one and named a fifth that was the loop's and the pinned spec's; it is this record's four now —; one should-fix, taken; two
+follow-ups, both taken as wording. None returned APPROVE: the third's fixes were not read again, and were held to this record by hand.
+Follow-ups: P2-376 (a human's decision on the focus), P2-377.
+
+### [ ] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
+**Why:** P2-340's reading. With the focus on the second of two rows, `m: ` typed away leaves the focus on the first, and Enter fetches that one.
+It is VS Code's doing at every value change — also where the command redraws nothing —, and done before `onDidChangeValue` reaches the command:
+what `activeItems` holds there is the first row already. So the star's way (the focused row read before the rows are set and given back after)
+cannot serve; to give the focus back at a keystroke the command would keep the row focused before it — from `onDidChangeActive`, where VS Code's
+reset and the user's move look alike — and give it back after every value change, against what VS Code does in each of its own lists.
+**Done when:** a human decides — as now, and this closes with the decision written; or the focus is given back, built with a spec on VS Code's own
+QuickPick that flips the two pinned specs of P2-340, README's paragraph of P2-86 saying so, and the record saying how the row focused before the
+keystroke is known.
+**Notes:** needs human. The loop's recommendation: as now. The facts are P2-340's record [executed 2026-12-02: on 1.74.0, 1.148.0 and 1.149.0]:
+among them that a focus asked for by name in a listener of the change lands on 1.74.0 and on 1.149.0, and that one set at every change of the
+active row loops on 1.74.0 — so the question is what the list should do, not whether it can. Whether the scroll goes with the focus was not
+measured (a list of two rows does not scroll).
+
+### [ ] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
+**Why:** P2-289 asks that a later run read whole be filed with its title. [executed 2026-12-02, macOS arm64, lane search; each while P2-340's
+throwaway probes stood in `pickProblem.test.ts`, and the floor run also under a mutant of the unmarking in `src/pickProblem.ts`, since restored —
+nothing in either that these two specs read] On 1.148.0, `npm run test:ext`, one run in seventeen: `fetchAndInsert` — `shown again while the focus
+is in another group: the focus stays there, and keys keep going into the file that has it:` `Expected values to be strictly equal`, `'#beside\n'`
+where `'#*beside\n'` was due (`out/test/suite/fetchAndInsert.test.js:373`): the first key reached the file, the second did not. On 1.74.0, `npm run
+test:ext:floor`, one run in three: `Show Hints (BACKLOG P1-10g)` — `the focus leaving the list closes it:` `the run ends: not within 2 s`
+(`out/test/suite/showHints.test.js:501`). The other runs of the earlier session passed, apart from reds meant by mutants and probes. Whether another
+lane's suite ran at the same moment was not looked at.
+**Done when:** each of the two ends pending, not red, where what it needs does not come — a second key that does not arrive, a list that does not
+hide —, with no assertion weakened; or a human decides they stay as they are and the flake is accepted.
+**Notes:** the files are the core lane's (`fetchAndInsert.test.ts`) and the features lane's (`showHints.test.ts`): to route.
 
 ### [x] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
 **Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows
@@ -4978,7 +5053,7 @@ on its way and takes its first row.
 the test's list and on VS Code's own QuickPick, and README says so.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. Enter takes the row the list shows; the case where VS Code hides every row is rare and harmless, since the list closes and nothing is fetched. Losing the key, or waiting on LeetCode, would be worse. Closed with no code.
 
-### [ ] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
+### [x] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
 **Why:** Found in the review of P2-85, which held one hand-written list to a captured page. The other lists that claim LeetCode's difficulties
 are held to none for the rest of their problems: `questionListFixture` (`src/test/unit/fixtures.ts`: 4, 8, 80, 85, 86, 800), `sumProblems`
 (15, 16, 39, 653), `withDifficulties` (`src/test/unit/search/local.test.ts`: 4, 8, 85, 841, 653), the catalogue of `src/test/unit/readme.test.ts`
@@ -4992,6 +5067,81 @@ list's one captured page (`live-list-page-skip100.json`) holds, of the problems 
 200 — holds of the others] —; then a line of each list's spec holds every difficulty the pages hold to them, as the spec of P2-85 does, and
 each list's doc says which difficulties are LeetCode's own.
 **Capture (human, 2026-12-02):** `capture6.mjs` wrote the four pages; they are copied byte for byte as `src/test/unit/responses/live-list-page-skip0.json`, `-skip600`, `-skip700` and `-skip800.json` (`git diff --no-index` empty for each). They hold 1–100, 601–700, 701–800 and 801–900, `total` 4129. Read from them: 2, 8, 15, 16, 17, 18, 39, 80, 81, 82, 86, 840, 841 and 842 Medium; 4, 84 and 85 Hard; 653 Easy. The item is Ready.
+**Done:** this commit — every difficulty was LeetCode's already; what the lists lacked is the reading. `src/test/unit/capturedList.ts` (new)
+imports the five captured pages into `capturedDifficulties`, a difficulty by id, and each list's spec holds its difficulties to it as the spec
+of P2-85 does: which problems the pages hold is stated first, sorted, then each difficulty is the page's. Read, and where: `sumProblems`,
+all eight, where P2-85 read three (`leetcodeCrawler.network.test.ts`, 'title query "sum"', its reading widened); `questionListFixture`, all
+seven (that file, 'a difficulty prefix ("h:") is answered from the list', a reading added); `withDifficulties`, all eight
+(`src/test/unit/search/local.test.ts`, a new spec); the catalogue of `readme.test.ts`, seventeen of its eighteen — 508 is on no page, and a
+third line says so — (a new spec); the seven problems of `src/test/suite/pickProblem.test.ts` (a new spec of the suite, the first of the file)
+and the page of three that the spec of P2-122 spells, in that spec. Each of the five lists' docs says which difficulties are LeetCode's own —
+all but 508's — and that `paidOnly` is not LeetCode's (P2-379). No list changed, no source changed, nothing a user sees: no CHANGELOG or
+README entry.
+The helper imports the pages as the unit specs import their captures. [executed 2026-12-02] After `npm run compile` the five are under
+`out/test/unit/responses/`, where the suite's files find them: the compiler writes a JSON file to `out/` when a file of the program imports it.
+A first draft read them from the source tree with `fs`, on a reading that the compiler carried no JSON into `out/` — it had looked for two pages
+no spec imports, and found none —; the review found the page `local.test.ts` imports there, and the helper was changed.
+[measured 2026-12-02, `git grep -o` over the five pages and `cut -c` on the first: a page holds 100 entries; `total` 4128 on that of `skip: 100`,
+4129 on the other four] The difficulties are as the Capture note says, and 118 Easy and 124 Hard. [executed 2026-12-02] With the readings in and no
+list changed, `npm run test` was red on the catalogue's alone, on its premise — an order typed by hand put "84" after "842", and the run's own
+output gave the order —, and green once that was right: the readings agree with every list, as P2-85's did not with 170. A first reading of the
+pages by eye, seventeen entries of one `git grep -o` listing, took 2 as Easy, and a change of README's `m:` row was drafted on it; that run, green
+with the catalogue unchanged, was the contradiction, and the page read again, one problem a line, says Medium. Nothing of the draft is in the
+tree. Mutants in the unit specs, each undone before the next, `git diff --numstat` back to this change's counts after each: 653 of `sumProblems`
+as Hard — 1 red, the reading, `653: expected 'Hard' to be 'Easy'`; 800 of `questionListFixture` as Hard — 2 red, the reading and the older
+'numeric query "8"'; 841 of `withDifficulties` as Easy — 5 red, the new spec among four older; 840 of the catalogue as Hard — 1 red, the new spec
+alone; the helper built from four pages, without `skip800` — 2 red, the premises of `withDifficulties` and of the catalogue. The four in the lists
+ran under the helper's first draft, the reading lines being the same since; the helper's ran again under the helper as it is. In the extension
+suite on VS Code 1.149.0, under the first draft, two at once: 170 as Medium — 7 red, the new spec first, `AssertionError: 170`, and six older
+specs of the prefix; the page of P2-122's spec with 167 as Easy — 1 red, that spec, at its reading, `AssertionError: 167`. Not read: the copy of
+Pascal's Triangle on the page of one spec of the suite's file; three more lists (P2-380). Gate on the final tree, after the two reads and their
+fixes: `npm run check` 2642 tests in 47 files; `npm run test:ext` on VS Code 1.149.0 `308 passing`, `4 pending` (the specs that need the
+desktop's focus), exit 0 for both launches; `npm run test:ext:floor` on 1.74.0 `309 passing`, `3 pending`, exit 0 for both. Under the helper's
+first draft, before the first read: `npm run check` 2642 and `npm run test:ext` `308 passing`, `4 pending`, exit 0 for both.
+**Review:** two reads by the `loop-reviewer`, each in the foreground, each on the tree the one before it changed. CHANGES REQUIRED: one must-fix,
+taken — P2-379's Why said every other flag of the five lists was as the pages say, and `list` of `local.test.ts` has 800 free where the page says
+Premium-only: seven entries, not five, and the lists named one by one —; three should-fix, all taken: `keysAndRooms` is `list`'s alone and
+`withDifficulties` has an entry of its own; the claim about the lists' docs was false for the catalogue, whose doc says now that its flags are the
+spec's choice; the helper's reason for reading with `fs` — that the compiler carried no JSON into `out/` — did not hold, the page `local.test.ts`
+imports being there, so the helper imports the pages, and the compiler's rule stands in its doc and in CLAUDE.md's Testing section. Three
+follow-ups, taken as wording: `sumProblems` named in P2-379; `list` of `local.test.ts` left out by design in P2-380; the suite's seven problems
+named by hand, said in its comment. CHANGES REQUIRED: one must-fix, taken — P2-378 was taken on `autonomy-features` the same day, for a reader of
+the suite's captures, which this lane's first id had doubled: its two are P2-379 and P2-380 now —; six should-fix, all taken: `withDifficulties`'
+doc said its flags were held to no capture, where the last spec's premise holds two; the suite's said "as known", which reads as LeetCode's; the
+index still held the helper's first draft, staged again; the gate line did not say which run was on which tree; P2-380's 167 named in both its
+forms; a verb missing from P2-379's Done when. For the integrator, from the second read: `autonomy-features` has `src/test/suite/captured.ts`
+(P2-195), which reads the captures for the suite from the source tree with `fs`, and its P2-378 is to hold the suite's spec files to that reader;
+`capturedDifficulties` is the unit specs' route, a module that imports the pages, and after the integration the two are to be reconciled or named
+together. The fixes of the second read were not read again.
+
+### [ ] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and six entries in five lists say the opposite of the pages `S`
+**Why:** P2-298's reading holds difficulties alone. [measured 2026-12-02, `git grep -o` over the pages, one problem a line] The pages give 800
+Similar RGB Color Premium-only and 841 Keys and Rooms free; that of the problems 1 to 100 gives 85 free and, with that of 101 to 200, 170
+Premium-only. Written the other way round: 800 free in `questionListFixture` (`src/test/unit/fixtures.ts`), whose doc said until P2-298 that none
+of the seven is Premium-only on LeetCode; in `src/test/unit/search/local.test.ts`, 800 free and 841 and 85 Premium-only in `list` — `keysAndRooms`
+is `list`'s —, and 841 Premium-only in `withDifficulties`, an entry of its own; 170 free in the catalogue of `src/test/unit/readme.test.ts`, where
+`listed()` gives every problem `paidOnly: false`; 841 Premium-only in `keysAndRooms` of `src/test/suite/pickProblem.test.ts`. Every other flag of
+those five lists that a page holds is as the page says, and so are all eight of `sumProblems`. One line holds a flag to a page — the premise of
+the last spec of `local.test.ts`: `paidOnly` of 167 and 170 with their difficulties —; nothing holds the rest, and before P2-298 `sumProblems`' doc
+alone said its flags were the spec's choice. P2-55, which is to tell a Premium-only problem from a free one in the list, will want flags that are
+LeetCode's.
+**Done when:** `capturedDifficulties` — or a sibling of it — gives `paidOnly` as the pages do; a line of each list's spec holds it for every
+problem the pages hold, as P2-298's do the difficulty; and the six entries say what the pages say, with the specs built on the old flags changed
+with them — or the list's doc says its flags are by design, and the reading leaves them out, named.
+**Notes:** the files are mostly the search lane's, `fixtures.ts` and `readme.test.ts` being every lane's. For its line of `scripts/lanes.conf`,
+which a human extends. [2026-12-02, P2-55] `keysAndRooms` of `src/test/suite/pickProblem.test.ts` is free since, as the page says: six entries
+now, the heading counted with it. Flags are on two lists more since, none the other way round: the page of that file's spec of P2-55 — 1 free,
+170 Premium-only — and the entries of `favouritesAsListed`'s spec (`src/test/unit/favourites.test.ts`: 167, 118 and 170 as the pages say them;
+170 free in one list of its last spec, by design). All held to no capture.
+
+### [ ] P2-380 · Three more hand-written lists spell LeetCode's difficulties, and no spec reads them `S`
+**Why:** P2-298 held the five lists its Why names. [read 2026-12-02] Also spelling a difficulty for a problem of LeetCode's:
+`src/test/unit/favourites.test.ts` (1, 15 and 118, and 167 as LeetCode lists it, Medium; the same 167 as starred, Easy, and 230 are by design),
+`src/test/unit/pickProblem.test.ts` (1 and 118) and `src/test/suite/newFile.test.ts` (118 on a page of its own; its "Pascal's triangle", Medium, is
+a starred entry's, by design). Each is as the pages say today, and none is held to them. Their files are other lanes'. Left out on purpose:
+`list` of `src/test/unit/search/local.test.ts`, all Easy by design, as its doc says — no query of it carries a difficulty prefix.
+**Done when:** a line of each of the three holds its difficulties to `capturedDifficulties` as P2-298's lines do, the entries that are by design
+left out and named.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -5643,7 +5793,7 @@ the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, w
 — is matched against the ids, as a number is by its first digits; if it is, `searchProblemList` matches so with its specs, the order
 of P0-10a kept, and README's "Search Examples" says so.
 
-### [ ] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
+### [x] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
 **Why:** Found while finishing P0-10e. Since P0-10d and P0-10e every search resolves with the list's entries, `paidOnly` included
 (`ListedProblem`, `src/search/local.ts`), and the list shows nothing of it: the row of a Premium-only problem says "Difficulty: Easy" as a
@@ -5651,6 +5801,32 @@ free problem's does, and the user learns it from the fetch, after the pick (`"�
 **Done when:** a human decides whether the row of a Premium-only problem says so — in its `description`, beside the difficulty, or not at all
 (P2-23: VS Code may read `$(…)` in a row as an icon) —; if it does, `toRow` (`src/pickProblem.ts`) shows it, a suite spec states the row through
 `pickProblem`, and README's "Search Examples" says so.
+**Done (2026-12-02):** this commit — the decision built: the `description` of a row says `Difficulty: Easy (Premium)` of a problem the list
+says Premium-only (`toRow`, `src/pickProblem.ts`), in plain text; every other row says the difficulty alone. The loop's choice, to ratify: the
+form `Difficulty: <difficulty> (Premium)`. The same on a favourite's row where the kept problem list holds its slug: `favouritesAsListed`
+carries `paidOnly` from the list with the title and the difficulty (P2-122), and takes the list as `ListedProblem[]`; a favourite as kept has
+four fields, and its row says nothing of Premium. [read 2026-12-02, `git grep -o` over the pages, one entry a line] The pages give 170
+Premium-only and 841 free: `keysAndRooms` of `src/test/suite/pickProblem.test.ts` was Premium-only by choice and is free since, that a mark in
+a row be LeetCode's (P2-379 names the entries written the other way round; this was one). Specs [executed 2026-12-02]: one of the suite
+through `pickAndFetchProblem` over a list of the test's own — three "Two Sum" rows, 170's alone with the mark, and under `e:` the same in rows
+made to stay listed —; one of the suite on the favourites listed before anything is typed, the list of the store the real crawler's (170 with
+the mark; Similar RGB Color — Premium-only on the page of 701 to 800 — without it, as the list does not hold it); a unit spec of
+`favouritesAsListed` carrying `paidOnly` both ways. Before the source changed: that unit spec 6 red (the new one, and five whose list fixtures
+carry `paidOnly: false`); `npm run compile` red on the list's old type (TS2353); the suite on VS Code 1.149.0 6 red with `favouritesAsListed`
+changed and `toRow` not — the two new specs and four older ones that hold `twoSumIIIRow`. One mutant, `toRow` marking every row Premium: the
+two unit spec files of the list stayed green (13 passed: they compare no description) and the suite went 25 red, New Problem File's specs among
+them; undone. README ("Search Examples", "Favourites"), the CHANGELOG's first Fixed, CLAUDE.md's row of `src/pickProblem.ts`.
+Gate, before the review and again after its fixes — the same: `npm run check` 2643 tests in 47 files; `npm run test:ext` on VS Code 1.149.0
+`310 passing`, `4 pending`, exit 0 for both launches; `npm run test:ext:floor` on 1.74.0 `311 passing`, `3 pending`, exit 0 for both launches;
+`npx vsce ls` the six. Not run: the keybinding probe, CI.
+**Review (2026-12-02):** the `loop-reviewer`, in the foreground, on the tree that gate ran on: APPROVE, no must-fix; three should-fix, all
+taken — the new unit spec's fixture was 841 Premium-only by choice, the opposite of the page, in the change that frees the suite's 841: 170
+since, as the page says, and the spec's doc says which flags are LeetCode's; `favouritesAsListed` returns `FavouriteAsListed`, a union that
+says a listed favourite carries `paidOnly`; README's "nothing says then" named the case of no kept list alone, and names a favourite the list
+does not hold since. Follow-ups, taken here as bookkeeping: P2-379's heading and Done when count six entries since, and its Notes name the two
+lists that carry flags since, none the other way round. Not taken: the two `### Fixed` of `[Unreleased]` (the integrator's, P2-305); README's
+"New Problem File" section, which says of its list that it is the one of Fetch Problem and nothing more of the mark. The fixes were not read
+again.
 
 ### [ ] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request `S`
 **Decision (human, 2026-11-30):** shorten the pause to about 50 ms (not 0). Build it with its specs and README.

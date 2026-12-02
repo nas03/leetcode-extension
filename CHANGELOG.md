@@ -12,6 +12,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
   and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
   the search starts until it answers. The favourites listed before you typed stay above it and can be picked meanwhile (BACKLOG P2-49).
+- **The list says which problems are Premium-only**: the row of a problem whose description LeetCode gives to subscribers only reads
+  `Difficulty: Medium (Premium)`, in the rows of a search and among the favourites the kept problem list holds. It read like a free
+  problem's, and the message came only after the pick (BACKLOG P2-55).
 ### Added
 
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument
@@ -73,6 +76,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
   test holds its two lists of chords to what the probe presses to the end and to what it does not. No change to the extension's
   behaviour.
+- Three specs of the extension suite hold what the list does once a difficulty prefix is typed away, before the newer search
+  answers: a star clicked makes the rows again and they stay unmarked, left to VS Code's filter as the rows of any search without
+  the prefix; and the focus is on the first row, as it is after every keystroke — VS Code's own doing, measured on 1.74.0,
+  1.148.0 and 1.149.0; the rows made anew do not move it further. No change to the extension's behaviour (BACKLOG P2-340).
 ### Development
 
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the

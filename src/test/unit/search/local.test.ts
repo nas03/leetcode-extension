@@ -3,6 +3,7 @@
 // difficulty prefix.
 import { describe, expect, it } from 'vitest';
 import { ListedProblem, searchProblemList } from '../../../search/local';
+import { capturedDifficulties } from '../capturedList';
 import listPage from '../responses/live-list-page-skip100.json';
 
 /**
@@ -215,8 +216,10 @@ describe('searchProblemList, with the favourites first', () => {
 /**
  * Eight problems with LeetCode's difficulties, for a difficulty prefix: two or three of each, numbers that share a first digit across
  * the difficulties (8, 85, 841), and a Premium-only one. In no order of its own, so that lowest-number-first is the search's doing.
- * The difficulties of 167 and 170 are LeetCode's own, from the captured page under `responses/` (the last spec reads them back); the
- * other six are as known on 2026-11-30 — the loop is offline, and no capture under `src/test/` holds them.
+ * The difficulties are LeetCode's own, all eight: the spec 'the difficulties of the eight are LeetCode's own' holds each to the captured
+ * pages of the list under `responses/` for the page that holds it (BACKLOG P2-298; P2-85 read 167 and 170 from one page before). `paidOnly`
+ * is the spec's choice and not LeetCode's for every problem: the last spec's premise holds 167's and 170's to one page, and nothing holds the rest
+ * (BACKLOG P2-379).
  */
 const withDifficulties: ListedProblem[] = [
   problem('1', 'Two Sum', 'Easy'),
@@ -310,6 +313,18 @@ describe('searchProblemList, with a difficulty prefix', () => {
     of('h: 8');
 
     expect(withDifficulties.map(problem => problem.questionId)).toEqual(['1', '170', '8', '653', '167', '841', '85', '4']);
+  });
+
+  // BACKLOG P2-298. The list is written by hand, so its difficulties are held to LeetCode's for every problem of it that the captured pages of
+  // the list hold — all eight: 1, 4 and 8 on the page of the problems 1 to 100, 167 and 170 on that of 101 to 200, 653 on that of 601 to 700
+  // and 841 on that of 801 to 900 —, as `leetcodeCrawler.network.test.ts` holds its lists. Which they are is stated first, so that a reading
+  // that found none could not pass (sorted: the list is in no order of its own)
+  it("the difficulties of the eight are LeetCode's own: every problem of the list that the captured pages hold has the difficulty they give it", () => {
+    const onThePages = withDifficulties.filter(problem => capturedDifficulties.has(problem.questionId));
+    expect(onThePages.map(problem => problem.questionId).sort()).toEqual(['1', '167', '170', '4', '653', '8', '841', '85']);
+    for (const problem of onThePages) {
+      expect(problem.difficulty, problem.questionId).toBe(capturedDifficulties.get(problem.questionId));
+    }
   });
 
   // LeetCode's own values, as it sent them: a captured page of its list, the problems 101 to 200

@@ -178,6 +178,10 @@ what you typed: as you type on, a row whose line no longer does is hidden at onc
 search. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
 line of a problem contains the prefix. The row of a failed search is one too (see "Troubleshooting").
 
+Each row says the problem's difficulty, and the row of a Premium-only problem says so beside it — `Difficulty: Medium (Premium)` —
+for LeetCode gives the description of such a problem to subscribers only. You know it before you pick it; picked all the same, the
+problem shows the message in "Troubleshooting" and nothing goes into your file.
+
 The list searches again once you stop typing. Until the new rows are in, the old ones stay and the list shows that it is busy. So
 after `m: two` was found, typing on to `m: two zzz` still shows the problems found for `m: two`, and Enter fetches the one that
 has the focus. Type the prefix away — `two` — and those rows stay too, but no longer whatever you type: VS Code's filter narrows
@@ -199,9 +203,10 @@ VS Code session to the next, for every workspace, and with Settings Sync on they
 
 - **Before you type**, and once you clear what you typed, the list shows your favourites, in the order you starred them,
   without asking LeetCode. Each is shown with the title and the difficulty that the problem list the extension keeps holds for
-  it, so a problem LeetCode has renamed or given another difficulty is listed as it is now. Until the extension keeps that list —
-  it is downloaded by a search, and kept for a day —, a favourite is as it was when you starred it. Pick one as any other
-  problem. A favourite you unstar there stays listed, with an empty star, until you type.
+  it, so a problem LeetCode has renamed or given another difficulty is listed as it is now, and a Premium-only one says so, as
+  the rows of a search do. A favourite the list does not hold — and every one until the extension keeps that list: it is
+  downloaded by a search, and kept for a day — is as it was when you starred it, and nothing says then whether it is
+  Premium-only. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until you type.
 - **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
   most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
   other problems with lower numbers match. The row you starred stays where it is until the next search.

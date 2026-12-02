@@ -85,7 +85,12 @@ export interface RawQuestion {
   [key: string]: unknown;
 }
 
-/** Mixed problem list used for the numeric-prefix ("8") search path. None of the seven is Premium-only on LeetCode. */
+/**
+ * Mixed problem list used for the numeric-prefix ("8") search path. Its difficulties are LeetCode's own, all seven: held to the captured
+ * pages of the list for every problem of it that they hold by the spec 'a difficulty prefix ("h:") is answered from the list' of
+ * `leetcodeCrawler.network.test.ts` (BACKLOG P2-298). `paidOnly` is held to no capture: LeetCode's page gives 800 Premium-only, where the
+ * list has it free (BACKLOG P2-379).
+ */
 export const questionListFixture: RawQuestion[] = [
   { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
   { frontendQuestionId: '8', title: 'String to Integer (atoi)', titleSlug: 'string-to-integer-atoi', difficulty: 'Medium', paidOnly: false },
