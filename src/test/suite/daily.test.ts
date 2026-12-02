@@ -12,6 +12,7 @@ import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
 import { noWait } from '../unit/fixtures';
+import { openUntitled } from './untitled';
 
 // BACKLOG P1-1e. The first suite and the last give no reader of `leetcode.language` in their specs, so the command's own reads VS
 // Code, where the setting is at `auto` unless a test wrote it. The last suite writes one and puts it back in its teardown: a run
@@ -134,9 +135,10 @@ function progressCounted(runs: { runs: number }): NonNullable<DailyCommandDeps['
     };
 }
 
-// Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads and inserts into.
+// Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command reads and inserts into. Opened through
+// `openUntitled`, which reads the document back and opens again where VS Code gave another (CLAUDE.md, Gotchas; BACKLOG P2-201a)
 async function openDocument(language: string = 'python') {
-    const document = await vscode.workspace.openTextDocument({ language, content: 'x = 1\n' });
+    const document = await openUntitled(language, 'x = 1\n');
     await vscode.window.showTextDocument(document);
     return document;
 }
