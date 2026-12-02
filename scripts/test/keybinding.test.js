@@ -35,6 +35,8 @@
 // extension each chord's first key is pressed in each, and with it each first key must start its chord in each where a chord on it applies
 // (INFRA-27, INFRA-122): there the
 // Escape read for the state is the one after another that ends the chord. A state is brought about through keys and commands of VS Code's own.
+// Before the key in a list — the notebook's two modes, the Explorer, the Problems view — every toast is closed by a command of VS Code's
+// own: with a toast up, Escape hides it and leaves no list (INFRA-127).
 // That a widget was open the probe knows from VS Code's log rather than from the page: right after the key, Escape is bound
 // to the command that leaves it, whose `when` clause the log prints — a window that is covered renders no edit (INFRA-25).
 // Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
@@ -411,6 +413,27 @@ const noEditorState = (message) => ({
   undo: 'View: Reopen Closed Editor',
 });
 
+// The palette's title of notifications.clearAllNotifications: it closes every toast, as it does before the state with no editor
+// (noEditorState). With a toast up, Escape hides toasts wherever no widget takes the key. [executed 2026-12-02, macOS, VS Code 1.148.0,
+// without the extension] With the Explorer's tree focused it ran `notifications.hideToasts`, where the probe reads `list.clear` (INFRA-51's
+// mutant; INFRA-127's Why); [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0, without the extension] with the editor of a notebook's
+// cell focused and the toast that recommends the Python extension up, it ran `notifications.hideToasts` where the probe reads
+// `notebook.cell.quitEdit`, and the state was not got to — passed at a second or a third attempt, after an Escape had hidden the toast
+// (INFRA-126). In the notebook's command mode that toast was seen after the key on each version, once, and the check passed; which command
+// Escape ran was not read there, nor was it ever in the Problems view — the binding held for both is the Explorer's, by analogy. That
+// command is no row of the palette of either version [executed 2026-12-03, macOS, for "Notification"]: 1.149.0 lists Accept Notification
+// Primary Action, Clear All Notifications, Show Notifications and the two of Do Not Disturb, and 1.74.0 Clear All Notifications, Show
+// Notifications and Toggle Do Not Disturb Mode; "Notifications: Hide Notification Toasts" typed into 1.149.0's lists "similar commands" and
+// another first. So each list state names this title in `clear`, and reachAndPress runs it after the state's reach and before each key: a
+// toast the reach raised is closed as well, and the attempts of INFRA-111 are not spent on one (INFRA-127). [executed 2026-12-03, macOS,
+// both versions, with and without the extension, the page read around the step in one run of each] Without the extension the toast that
+// recommends the Python extension was up after the reach of each notebook state — in edit mode again, after the command mode's key and
+// undo; what raised it again was not read —; with it the page held none before the step. After the command it held none in either pass,
+// the focus was back on the list with its row focused or on the editor of the cell, and no check line that can say it said the state was
+// got to at a later attempt: without the extension none of the four list states', with it neither notebook state's — the Explorer's and the
+// Problems view's are pressed once in that pass, which retries nothing.
+const CLEAR_TOASTS = 'Notifications: Clear All Notifications';
+
 /** The detail of a chord whose last key was not pressed: the state `state` was not seen, `whyNot` (null when not read) saying what was missing. */
 const notReadyDetail = (state, whyNot) => `not pressed to the end: after "${state.reach}" the probe does not see ${state.readyIs}${whyNot ? ` (${whyNot})` : ''}. The last key is pressed only once the probe sees that: the one state in which it knows the command reports before it asks LeetCode`;
 
@@ -609,6 +632,9 @@ const closeNotebook = async (app) => {
  * 1.149.0, without the extension and with it] Enter ran `notebook.cell.edit`; alt+cmd+j was bound to nothing there and with the extension
  * started a chord; Escape ran `notebook.cell.quitEdit` under the clause above, which 1.74.0 words without `!inlineChatFocused`. An editor
  * has the focus there, so every chord applies in it, as in a plain editor (applyingIn).
+ * Since INFRA-127 both notebook states close every toast before each key (`clear`, CLEAR_TOASTS): with the toast that recommends the
+ * Python extension up, Escape in edit mode ran `notifications.hideToasts`, where the check reads `notebook.cell.quitEdit` (INFRA-126);
+ * in command mode the toast was once seen after the key, and the command was not read — CLEAR_TOASTS has both.
  */
 const CONTEXTS = [
   {
@@ -655,6 +681,8 @@ const CONTEXTS = [
     is: 'a notebook open in command mode, a cell focused and its editor not',
     reach: reachNotebook,
     undo: closeNotebook,
+    // A toast up while the list has the focus takes Escape from it (CLEAR_TOASTS): every toast is closed before each key.
+    clear: CLEAR_TOASTS,
     focus: FOCUS_NOTEBOOK,
     proves: 'a notebook editor has the focus',
     // Command mode (INFRA-68b), by the page right after the key — the list of cells has the focus, a cell of it is focused and no editor in
@@ -673,6 +701,8 @@ const CONTEXTS = [
     // Closed as the state before it, which reverts what its reach changed: nothing was typed into the cell, for no chord's first key is
     // a character.
     undo: closeNotebook,
+    // With a toast up, Escape hides toasts instead of quitting the cell's editor: every toast is closed before each key (CLEAR_TOASTS).
+    clear: CLEAR_TOASTS,
     // The reach leaves the focus in the editor of a cell, by Enter — a key of VS Code's own —: the expression gives it to nothing, it reads
     // where it is.
     focus: NOTEBOOK_CELL_EDITOR,
@@ -766,6 +796,9 @@ async function reachProblems(app, timeout = DEADLINE) {
  * focused was bound to nothing without the extension; Escape then ran `list.clear` as in the Explorer, under each version's clause, and with
  * the extension the key started a chord and the Escape after the one that ended it ran `list.clear`. Closed by "View: Revert and Close
  * Editor", the file took its problem from the view — no row was left —, and probe.txt was the active tab again.
+ * Since INFRA-127 the Explorer's state and the Problems view's close every toast before each key (`clear`, CLEAR_TOASTS): with a toast up,
+ * Escape ran `notifications.hideToasts` with the Explorer's tree focused, where the check reads `list.clear` [executed 2026-12-02, macOS,
+ * 1.148.0, INFRA-51's mutant]; in the Problems view not read — the same binding, by analogy.
  */
 const VIEWS = [
   {
@@ -774,6 +807,8 @@ const VIEWS = [
       await app.runCommand('File: Focus on Files Explorer');
       await app.press(['down']); // a row gets the focus: the command alone gives none once Escape has cleared the list
     },
+    // A toast up while the tree has the focus takes Escape from it (CLEAR_TOASTS): every toast is closed before each key.
+    clear: CLEAR_TOASTS,
     focus: FOCUS_EXPLORER,
     leftThrough: 'listFocus',
     at: FOCUS_IS_INSIDE('.explorer-folders-view'),
@@ -818,6 +853,8 @@ const VIEWS = [
         throw new Error(`probe.txt is not the active tab after "View: Revert and Close Editor" closed ${PROBLEM_FILE}: the active tab is ${tab}, and the place was not left as it was`);
       }
     },
+    // A toast up while the list has the focus takes Escape from it (CLEAR_TOASTS): every toast is closed before each key.
+    clear: CLEAR_TOASTS,
     focus: FOCUS_PROBLEMS,
     leftThrough: 'listFocus',
     at: `(${FOCUS_IS_INSIDE('.markers-panel .monaco-list')}) && !!document.querySelector('.markers-panel .monaco-list-row.focused')`,
@@ -866,6 +903,9 @@ const firstKeys = (chords) => [...new Set(chords.map(({ keys }) => keys[0].join(
  * the active tab for the states after [1.148.0 with the extension: INFRA-27's error]. A state that the key's own Escape leaves is
  * reached again as it was; the Explorer's reach and the Problems view's give a row the focus every time (VIEWS).
  *
+ * A state may name a command of the palette in `clear`: run after each reach and before each key, at every attempt — a list state, where
+ * with a toast up Escape hides toasts instead of clearing the list (CLEAR_TOASTS, INFRA-127). A state that names none runs nothing there.
+ *
  * `judge(label, first)`, when given, is called with each key's report as soon as its key was read and the state left, before the next
  * key is pressed (INFRA-76): its check lines print then, so a later key whose read throws — `unresolvedKeyError` — no longer takes
  * those of the keys before it with it. The probe's passes judge through it; the map returned is read by the unit spec alone.
@@ -878,6 +918,10 @@ async function reachAndPress(app, context, keys, press, judge, notThere = () => 
     const missed = []; // why each attempt before the last did not get there: said in the check's detail (attemptsSaid)
     for (let attempts = 1; attempts <= REACH_ATTEMPTS; attempts++) {
       const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
+      // A list state closes every toast before its key (`clear`, CLEAR_TOASTS): with one up, the Escape read for the state hides it instead.
+      if (context.clear) {
+        await app.runCommand(context.clear);
+      }
       first = { ...(await press(key)), reached, attempts, missed: [...missed] };
       if (context.undo) {
         await context.undo(app);
