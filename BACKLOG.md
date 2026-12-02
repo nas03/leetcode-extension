@@ -7824,7 +7824,7 @@ the `BASH_ENV` caveat in the Notes with a run, two rows of the defaults —, and
 in words — INFRA-174's scope and the result not understood, INFRA-175's reusable workflow, two labels of this record. Its one reading not
 taken: `job?.steps` for a job that is `null`, which throws here as the two older readings do (2026-12-03)
 
-### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
+### [!] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
 2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
@@ -7836,6 +7836,21 @@ chords that ran —, each line the record's, as INFRA-63 wrote the Windows lines
 reading two records on `autonomy` are a human's to
 reconcile: INFRA-114's ends "Linux is still unmeasured", and INFRA-130's Why calls run 46779746558 "its first run on Linux past the controls", against INFRA-9b's "all
 checks passed" of run 46397000907. Needs a human to push and read CI.
+**Read before the block [read 2026-12-03, `autonomy-infra` at `7738215`, `git log` and `git show`; no CI run was read — a run is a human's
+to read]:** the records name one Linux run past the terminal — 46783402820 (`autonomy` @ c3e6492, 2026-12-02; INFRA-131's Done and
+INFRA-114's), read by the integrator: "all checks passed; 2 chord(s) not pressed to the end", 104 PASS lines in Node 22's job; in a
+terminal `ctrl+alt+j` "is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it",
+without and with the extension, and starts no chord there; the pass with the extension ran whole. At that commit the probe has five
+states and two places outside an editor (`CONTEXTS` and `VIEWS` at `c3e6492`: seven `is:` lines, ten today), and it is before INFRA-125's
+Problems view and INFRA-126's edit mode — `git log 481cd18..c3e6492` lists no commit —, where the Done when asks for six states. Not
+known here: which commits the human has pushed since, and what their runs showed.
+**Blocked:** the reading is a human's — the probe does not run on Linux where the loop runs, and only a human pushes and reads CI —;
+unblocked when a run of a commit at or after `481cd18` has been read on Linux, past the terminal — the terminal's lines, the pass with
+the extension at the six states and the four places, the chords that ran and the last line — and is written into a record: INFRA-130's,
+as the Done when says, or INFRA-131's, where the last one is. The human sets the item back to `[ ]` with the reading there; the loop
+then makes README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md say what it showed, each line the record's, and the two
+records in the Why's last sentence are reconciled with the same reading. The loop's reading, to ratify: the integrator's reading of a
+run stands for the human's, as INFRA-128's block has it. **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
 ### [ ] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
