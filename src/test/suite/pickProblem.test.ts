@@ -46,17 +46,18 @@ const downloadingRow = { label: "Downloading LeetCode's problem list", detail: '
 
 // BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles and slugs as known on 2026-11-30 — the loop is
 // offline —. The difficulties of the seven problems of this file are LeetCode's own since BACKLOG P2-298: the first spec holds each to the
-// captured pages of the list for the page that holds it. `paidOnly` is the spec's choice, held to no capture. With Two Sum (Easy) they make a list of
+// captured pages of the list for the page that holds it. `paidOnly` is held to no capture (BACKLOG P2-379): 170 Premium-only and 841 free are
+// as the pages say them [read 2026-12-02, one entry a command line], the five others free by choice. With Two Sum (Easy) they make a list of
 // five: three of its four "sum" titles are Medium, and Two Sum III is Easy
 const threeSum: ListedProblem = { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false };
 const twoSumII: ListedProblem = { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false };
 const twoSumIII: ListedProblem = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true };
-const keysAndRooms: ListedProblem = { questionId: '841', title: 'Keys and Rooms', titleSlug: 'keys-and-rooms', difficulty: 'Medium', paidOnly: true };
+const keysAndRooms: ListedProblem = { questionId: '841', title: 'Keys and Rooms', titleSlug: 'keys-and-rooms', difficulty: 'Medium', paidOnly: false };
 
-/** The rows the command makes of them: unmarked, as the rows of every search without a difficulty prefix are. */
+/** The rows the command makes of them: unmarked, as the rows of every search without a difficulty prefix are; of a Premium-only problem, with "Premium" beside the difficulty (BACKLOG P2-55). */
 const threeSumRow = { label: '0015. 3Sum', description: 'Difficulty: Medium', detail: '3sum', problemNumber: 15, problemName: '3Sum', titleSlug: '3sum' };
 const twoSumIIRow = { label: '0167. Two Sum II - Input Array Is Sorted', description: 'Difficulty: Medium', detail: 'two-sum-ii-input-array-is-sorted', problemNumber: 167, problemName: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted' };
-const twoSumIIIRow = { label: '0170. Two Sum III - Data structure design', description: 'Difficulty: Easy', detail: 'two-sum-iii-data-structure-design', problemNumber: 170, problemName: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design' };
+const twoSumIIIRow = { label: '0170. Two Sum III - Data structure design', description: 'Difficulty: Easy (Premium)', detail: 'two-sum-iii-data-structure-design', problemNumber: 170, problemName: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design' };
 const keysAndRoomsRow = { label: '0841. Keys and Rooms', description: 'Difficulty: Medium', detail: 'keys-and-rooms', problemNumber: 841, problemName: 'Keys and Rooms', titleSlug: 'keys-and-rooms' };
 
 // BACKLOG P2-56. A problem whose title holds "tree" and, with two words between, "sum": LeetCode's number, title and slug as known on
@@ -274,6 +275,30 @@ suite('LeetCode: Fetch Problem', () => {
         await run;
         assert.strictEqual(list.shown, 1);
         assert.strictEqual(list.disposed, 1);
+        assert.deepStrictEqual(shown, []);
+    });
+
+    // BACKLOG P2-55, a human's decision. LeetCode gives the description of a Premium-only problem to subscribers only, and a pick of one ends in
+    // that message: the row says so before the pick, "Premium" beside the difficulty and in plain text — no `$(…)`, which VS Code may read as an
+    // icon (P2-23). The search is the real one over a list of the test's own. Of its four problems Two Sum III alone is Premium-only
+    test('the row of a Premium-only problem says so beside its difficulty, in plain text; the other rows say the difficulty alone', async () => {
+        const list = new FakeList();
+        const asked: string[] = [];
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerOver([twoSum, threeSum, twoSumII, twoSumIII], asked), onList(list, shown));
+
+        list.type('two sum');
+        await until(() => asked.length === 1 && !list.busy, 'the search is answered');
+        assert.deepStrictEqual(list.items.map((row) => row.label), ['0001. Two Sum', '0167. Two Sum II - Input Array Is Sorted', '0170. Two Sum III - Data structure design']);
+        assert.deepStrictEqual(list.items.map((row) => row.description), ['Difficulty: Easy', 'Difficulty: Medium', 'Difficulty: Easy (Premium)']);
+
+        // Typed with a difficulty prefix: the same said, in rows made to stay listed whatever is typed
+        list.type('e: two sum');
+        await until(() => asked.length === 2 && !list.busy, 'the second search is answered');
+        assert.deepStrictEqual(list.items, [alwaysShown(twoSumRow), alwaysShown(twoSumIIIRow)]);
+
+        list.escape();
+        await run;
         assert.deepStrictEqual(shown, []);
     });
 
@@ -1742,6 +1767,48 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
         await run;
         assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
         assert.strictEqual(requests, 1);
+    });
+
+    // BACKLOG P2-55. A Premium-only favourite says so too, where the kept problem list says it of the problem: what the list says of the problem
+    // now is shown with its title and its difficulty (the spec above, P2-122). A favourite the list does not hold is as it was kept — four
+    // fields, nothing of Premium — and its row says the difficulty alone. The list of the store is the real crawler's, over a page of the test's own
+    test('before anything is typed, a favourite the kept problem list says Premium-only says so in its row; one the list does not hold says nothing', async () => {
+        const list = new StarList();
+        const values = new Map<string, unknown>();
+        const listStore: ProblemListStore = {
+            get: <T>(key: string): T | undefined => {
+                const value = values.get(key);
+                return value === undefined ? undefined : JSON.parse(JSON.stringify(value)) as T;
+            },
+            update: async (key, value) => { values.set(key, value); },
+        };
+        // LeetCode's answer to the problem-list query: one page, with Two Sum III Premium-only, as the captured page of the problems 101 to 200
+        // says it. Its two difficulties are LeetCode's, read as the spec above reads them
+        const page = { data: { problemsetQuestionList: { total: 2, questions: [
+            { frontendQuestionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false },
+            { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
+        ] } } };
+        const onTheCapturedPages = page.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
+        assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['1', '170']);
+        for (const question of onTheCapturedPages) {
+            assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+        }
+        const leetCode: Transport = async () => page;
+        await new LeetCodeCrawler({ transport: leetCode, listStore }).fetchProblemList();
+        const crawler = new LeetCodeCrawler({ transport: leetCode, listStore });
+        // Starred in the order of the rows. LeetCode makes Similar RGB Color Premium-only too — the captured page of the problems 701 to 800 says
+        // so [read 2026-12-02] —, but the crawler's list does not hold it: nothing kept of the favourite says so
+        const similarRgbColor = { questionId: '800', title: 'Similar RGB Color', titleSlug: 'similar-rgb-color', difficulty: 'Easy' };
+        const store = storeOf([similarRgbColor, kept(twoSumIII)]);
+        const run = pickAndFetchProblem({ ...crawlerAskedBy([]), keptProblemList: () => crawler.keptProblemList() }, { ...onList(list, []), favourites: store });
+
+        assert.deepStrictEqual(list.items.map((row) => `${row.label} | ${row.description}`), [
+            '0800. Similar RGB Color | Difficulty: Easy',
+            '0170. Two Sum III - Data structure design | Difficulty: Easy (Premium)',
+        ]);
+
+        list.escape();
+        await run;
     });
 
     // The kept list is read for a view that lists a favourite, and not at all without one: with no favourite nothing of it is needed

@@ -35,9 +35,11 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3), until the next search answers
                         or the prefix is typed away, which leaves them to VS Code's filter at once (P2-295) —
                         Enter before that fetches the focused row (P2-86, the loop's decision) —; before anything is typed the
-                        favourites are listed with the title and the difficulty the kept problem list holds for each slug
-                        (`favouritesAsListed`, `src/favourites.ts`; the crawler's `keptProblemList()`, P2-122), as they were kept
-                        where it does not hold it; while a search waits for LeetCode's problem list — the crawler keeps none
+                        favourites are listed with the title, the difficulty and whether LeetCode makes the problem Premium-only that
+                        the kept problem list holds for each slug (`favouritesAsListed`, `src/favourites.ts`; the crawler's
+                        `keptProblemList()`, P2-122, P2-55), as they were kept where it does not hold it; a row's `description` says
+                        `(Premium)` of a Premium-only problem beside the difficulty, in plain text — of a favourite as kept, nothing
+                        — (P2-55, a human's decision); while a search waits for LeetCode's problem list — the crawler keeps none
                         (`keepsProblemList()`): the first search of a day downloads it —, one row under the rows shown,
                         `Downloading LeetCode's problem list`, says so from the moment the search is asked until it answers: the
                         favourites stay above it — those VS Code's filter still lists — and pickable, a failed search's row gives way to

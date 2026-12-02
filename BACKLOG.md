@@ -5009,7 +5009,7 @@ forms; a verb missing from P2-379's Done when. For the integrator, from the seco
 `capturedDifficulties` is the unit specs' route, a module that imports the pages, and after the integration the two are to be reconciled or named
 together. The fixes of the second read were not read again.
 
-### [ ] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and seven entries in five lists say the opposite of the pages `S`
+### [ ] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and six entries in five lists say the opposite of the pages `S`
 **Why:** P2-298's reading holds difficulties alone. [measured 2026-12-02, `git grep -o` over the pages, one problem a line] The pages give 800
 Similar RGB Color Premium-only and 841 Keys and Rooms free; that of the problems 1 to 100 gives 85 free and, with that of 101 to 200, 170
 Premium-only. Written the other way round: 800 free in `questionListFixture` (`src/test/unit/fixtures.ts`), whose doc said until P2-298 that none
@@ -5021,10 +5021,13 @@ the last spec of `local.test.ts`: `paidOnly` of 167 and 170 with their difficult
 alone said its flags were the spec's choice. P2-55, which is to tell a Premium-only problem from a free one in the list, will want flags that are
 LeetCode's.
 **Done when:** `capturedDifficulties` — or a sibling of it — gives `paidOnly` as the pages do; a line of each list's spec holds it for every
-problem the pages hold, as P2-298's do the difficulty; and the seven entries say what the pages say, with the specs built on the old flags changed
+problem the pages hold, as P2-298's do the difficulty; and the six entries say what the pages say, with the specs built on the old flags changed
 with them — or the list's doc says its flags are by design, and the reading leaves them out, named.
 **Notes:** the files are mostly the search lane's, `fixtures.ts` and `readme.test.ts` being every lane's. For its line of `scripts/lanes.conf`,
-which a human extends.
+which a human extends. [2026-12-02, P2-55] `keysAndRooms` of `src/test/suite/pickProblem.test.ts` is free since, as the page says: six entries
+now, the heading counted with it. Flags are on two lists more since, none the other way round: the page of that file's spec of P2-55 — 1 free,
+170 Premium-only — and the entries of `favouritesAsListed`'s spec (`src/test/unit/favourites.test.ts`: 167, 118 and 170 as the pages say them;
+170 free in one list of its last spec, by design). All held to no capture.
 
 ### [ ] P2-380 · Three more hand-written lists spell LeetCode's difficulties, and no spec reads them `S`
 **Why:** P2-298 held the five lists its Why names. [read 2026-12-02] Also spelling a difficulty for a problem of LeetCode's:
@@ -5685,7 +5688,7 @@ the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, w
 — is matched against the ids, as a number is by its first digits; if it is, `searchProblemList` matches so with its specs, the order
 of P0-10a kept, and README's "Search Examples" says so.
 
-### [ ] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
+### [x] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
 **Why:** Found while finishing P0-10e. Since P0-10d and P0-10e every search resolves with the list's entries, `paidOnly` included
 (`ListedProblem`, `src/search/local.ts`), and the list shows nothing of it: the row of a Premium-only problem says "Difficulty: Easy" as a
@@ -5693,6 +5696,32 @@ free problem's does, and the user learns it from the fetch, after the pick (`"�
 **Done when:** a human decides whether the row of a Premium-only problem says so — in its `description`, beside the difficulty, or not at all
 (P2-23: VS Code may read `$(…)` in a row as an icon) —; if it does, `toRow` (`src/pickProblem.ts`) shows it, a suite spec states the row through
 `pickProblem`, and README's "Search Examples" says so.
+**Done (2026-12-02):** this commit — the decision built: the `description` of a row says `Difficulty: Easy (Premium)` of a problem the list
+says Premium-only (`toRow`, `src/pickProblem.ts`), in plain text; every other row says the difficulty alone. The loop's choice, to ratify: the
+form `Difficulty: <difficulty> (Premium)`. The same on a favourite's row where the kept problem list holds its slug: `favouritesAsListed`
+carries `paidOnly` from the list with the title and the difficulty (P2-122), and takes the list as `ListedProblem[]`; a favourite as kept has
+four fields, and its row says nothing of Premium. [read 2026-12-02, `git grep -o` over the pages, one entry a line] The pages give 170
+Premium-only and 841 free: `keysAndRooms` of `src/test/suite/pickProblem.test.ts` was Premium-only by choice and is free since, that a mark in
+a row be LeetCode's (P2-379 names the entries written the other way round; this was one). Specs [executed 2026-12-02]: one of the suite
+through `pickAndFetchProblem` over a list of the test's own — three "Two Sum" rows, 170's alone with the mark, and under `e:` the same in rows
+made to stay listed —; one of the suite on the favourites listed before anything is typed, the list of the store the real crawler's (170 with
+the mark; Similar RGB Color — Premium-only on the page of 701 to 800 — without it, as the list does not hold it); a unit spec of
+`favouritesAsListed` carrying `paidOnly` both ways. Before the source changed: that unit spec 6 red (the new one, and five whose list fixtures
+carry `paidOnly: false`); `npm run compile` red on the list's old type (TS2353); the suite on VS Code 1.149.0 6 red with `favouritesAsListed`
+changed and `toRow` not — the two new specs and four older ones that hold `twoSumIIIRow`. One mutant, `toRow` marking every row Premium: the
+two unit spec files of the list stayed green (13 passed: they compare no description) and the suite went 25 red, New Problem File's specs among
+them; undone. README ("Search Examples", "Favourites"), the CHANGELOG's first Fixed, CLAUDE.md's row of `src/pickProblem.ts`.
+Gate, before the review and again after its fixes — the same: `npm run check` 2643 tests in 47 files; `npm run test:ext` on VS Code 1.149.0
+`310 passing`, `4 pending`, exit 0 for both launches; `npm run test:ext:floor` on 1.74.0 `311 passing`, `3 pending`, exit 0 for both launches;
+`npx vsce ls` the six. Not run: the keybinding probe, CI.
+**Review (2026-12-02):** the `loop-reviewer`, in the foreground, on the tree that gate ran on: APPROVE, no must-fix; three should-fix, all
+taken — the new unit spec's fixture was 841 Premium-only by choice, the opposite of the page, in the change that frees the suite's 841: 170
+since, as the page says, and the spec's doc says which flags are LeetCode's; `favouritesAsListed` returns `FavouriteAsListed`, a union that
+says a listed favourite carries `paidOnly`; README's "nothing says then" named the case of no kept list alone, and names a favourite the list
+does not hold since. Follow-ups, taken here as bookkeeping: P2-379's heading and Done when count six entries since, and its Notes name the two
+lists that carry flags since, none the other way round. Not taken: the two `### Fixed` of `[Unreleased]` (the integrator's, P2-305); README's
+"New Problem File" section, which says of its list that it is the one of Fetch Problem and nothing more of the mark. The fixes were not read
+again.
 
 ### [ ] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request `S`
 **Decision (human, 2026-11-30):** shorten the pause to about 50 ms (not 0). Build it with its specs and README.

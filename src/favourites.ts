@@ -2,6 +2,7 @@
 // starred in it, kept in the extension's `globalState` under `FAVOURITES_STORE_KEY`. Pure: no `vscode` import and no I/O — what is
 // stored is read and written by the list (src/pickProblem.ts) through the store it is given. The imports are type-only.
 import type { LeetCodeProblemInfo } from './leetcodeCrawler';
+import type { ListedProblem } from './search/local';
 
 /** The key the favourites are kept under in the store. */
 export const FAVOURITES_STORE_KEY = 'leetcode.favourites';
@@ -29,6 +30,12 @@ export function syncFavourites(store: SyncedStore): void {
 
 /** A favourite as it is kept: what a row of the list shows, so that the favourites are listed without asking LeetCode. */
 export type Favourite = LeetCodeProblemInfo;
+
+/**
+ * A favourite as the list shows it before anything is typed (`favouritesAsListed`): as it was kept, or — where the kept problem list holds
+ * its slug — with what the list says of the problem now, whether LeetCode makes it Premium-only included.
+ */
+export type FavouriteAsListed = Favourite | (Favourite & { paidOnly: boolean });
 
 function isFavourite(value: unknown): value is Favourite {
   if (typeof value !== 'object' || value === null) {
@@ -86,17 +93,19 @@ export function favouritesFirst<T extends { titleSlug: string }>(problems: reado
 /**
  * The favourites as the list shows them before anything is typed (BACKLOG P2-122): a favourite whose slug `list` — the problem
  * list the crawler keeps — holds takes the title and the difficulty LeetCode lists its problem under now, so that a title renamed
- * or a difficulty changed is not left as it was when starred. Any other favourite, and every one when no list is kept
- * (`undefined`), is as it was kept: LeetCode is asked for nothing here. The number and the slug are as they were kept, in the
- * order they were starred, and neither `favourites` nor `list` is changed.
+ * or a difficulty changed is not left as it was when starred, and whether LeetCode makes the problem Premium-only (BACKLOG P2-55),
+ * which a favourite does not keep: the row of the list says so of it then, as a search's row of the problem does. Any other
+ * favourite, and every one when no list is kept (`undefined`), is as it was kept: LeetCode is asked for nothing here, and its
+ * row says nothing of Premium. The number and the slug are as they were kept, in the order they were starred, and neither
+ * `favourites` nor `list` is changed.
  */
-export function favouritesAsListed(favourites: readonly Favourite[], list: readonly LeetCodeProblemInfo[] | undefined): Favourite[] {
+export function favouritesAsListed(favourites: readonly Favourite[], list: readonly ListedProblem[] | undefined): FavouriteAsListed[] {
   if (list === undefined) {
     return [...favourites];
   }
   const bySlug = new Map(list.map((problem) => [problem.titleSlug, problem]));
   return favourites.map((favourite) => {
     const listed = bySlug.get(favourite.titleSlug);
-    return listed === undefined ? favourite : { ...favourite, title: listed.title, difficulty: listed.difficulty };
+    return listed === undefined ? favourite : { ...favourite, title: listed.title, difficulty: listed.difficulty, paidOnly: listed.paidOnly };
   });
 }
