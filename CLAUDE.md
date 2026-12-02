@@ -418,6 +418,16 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   over the whole unit suite. The extension suite: 317 passing, 2 pending, on VS Code 1.149.0]
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose
   when fixing the defect.
+- A spec that starts a real child over a pipe and closes the reader's end reads the death and no errno [executed 2026-12-03, macOS arm64,
+  Node v24.18.0, INFRA-153: the control of `hears a real pipe closed under a Node writing to it` (`src/test/unit/brokenOutput.test.ts`), its
+  child started by a throwaway 54026 times]: with the reader gone, the kernel answered the child's write `EPIPE` in 53546 children and
+  `ENOTCONN` (`errno: -57`) in 480 — none of 4938 run one at a time on an idle machine or beside ten busy loops, 175 of 24872 with eight writing
+  at once, 305 of 24216 with eight at once and the unit suite running beside; the kernel's window between the two, not read — and every child
+  ended alike: status 1, `throw er; // Unhandled 'error' event`, `Error: write E…`. Five red runs of that control are recorded before this,
+  the message read twice: `write ENOTCONN` both times. So the control asks for the write's error (`writeErrorOf` in that file: the line
+  `Error: write E…` of the report, which a red assertion prints). With another kernel not measured beyond `EPIPE`, which every green gate of
+  CI on Linux has read; the gate of the Windows job is unread (INFRA-128). A red at the status alone is recorded once and unexplained
+  (INFRA-166).
 - The compiler writes a JSON file into `out/` when a file of the program imports it — on one line, with spaces —, and not otherwise
   [executed 2026-12-02, `npm run compile`: `out/test/unit/responses/` held `live-list-page-skip100.json`, which `local.test.ts` imports, and
   none of the four pages no spec imported; all five once `src/test/unit/capturedList.ts` imported them]. So a module under `src/test/unit/` that
