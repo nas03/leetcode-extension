@@ -6160,7 +6160,7 @@ the problems 1 to 100 and 601 to 900.
 P2-306 below, with the space typed away. (b) That 0124 and 0508 are the first two of LeetCode's list for `tree sum`: as known, and
 held over the spec's catalogue alone. 234 raw lines over ten files, 125 of them specs.
 
-### [ ] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
+### [!] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
 **Why:** Found in the review of P2-56. Since P2-56 a title is matched by the words typed, and a space typed is where one word ends.
 Typed without it — `twosum` — the text is one word that no title holds, and the search lists nothing, although VS Code's filter,
 matching characters one by one, would show `0001. Two Sum` [read from its rule; not run]. The other way round, `str str` — words
@@ -6171,6 +6171,59 @@ space there [read; the class of "7. Keys" (INFRA-34a), which was measured]. In 1
 `twosum` and `two  sum` alike —, having read or measured what LeetCode's search made of them; if it does, `searchProblemList`
 matches so with its specs, README's "Search Examples" says so, and the filter is measured on VS Code's own list for both inputs; if
 it does not, the decision is written here and the item is closed.
+**Notes:** needs human. Measured before the decision [executed 2026-12-03, macOS arm64, VS Code 1.149.0, by throwaway specs of the suite, since
+removed; the floor and CI not run]. The extension's own list matches a row by its line alone (`matchOnDescription` and `matchOnDetail` off,
+`src/pickProblem.ts`). Read through the command on VS Code's own QuickPick, the real search over the problems of `pickProblem.test.ts` — 1, 15,
+118, 124, 167, 170 and 841 — and 28 and 51 as remembered; and with no command running, a row alone in a list, and in a list of nine:
+(1) `twosum`: the search lists nothing, and VS Code's filter does not list `0001. Two Sum` either: the Why's "would show" is wrong as read. By
+its line alone that row is hidden for `twosum`, `twosu`, `twos`, `tosum`, `tsum` and `wosum`. What the filter does with letters typed across a
+space of the line depends on the line, its length among others; VS Code's reason was not read. Hidden, 13 to 20 characters, for `twosum`:
+`0001. Two Sum`, `0001. Two Sumx`, `0001. Two Sum II` and `0001. Two Sum abcdef`; for `nqueens`: `0051. N-Queens` and `0051. N-Queens II`; for
+`keysandrooms`: `0841. Keys and Rooms`. Listed, 21 and more: `0001. Two Sum abcdefg`, `0118. Pascal's Triangle` for `pascalstriangle`, `0124.
+Binary Tree Maximum Path Sum` for `binarytree`, `treemax` and `pathsum`, `0167. Two Sum II - Input Array Is Sorted` and `0170. Two Sum III -
+Data structure design` for `twosum`. A first run wrote 167's title "Is a Sorted" for "Is Sorted": its readings are not cited here. Listed too, at
+6 to 10 characters: `Two Sum` and `TwoSum` for `twosum`, `N-Queens` for `nqueens`, `0. Two Sum` for `twosum` — the letters start at the first
+character, save in the last. In a list of VS Code's own, where `description` and `detail` match too, `twosum` listed `0001. Two Sum` after
+167's row — inferred to be by its `detail`, `two-sum`, its line being hidden and its description holding no "w" —; by itself with those
+defaults, read 300 ms after the keystroke, it was not listed: not looked at why.
+(2) The other way round, through the command: `str str` has the search list `0028. Implement strStr()` and VS Code hide it; `two  sum` — two
+spaces — has the search list 0001, 0167 and 0170 and VS Code list none; `n queens` has it list `0051. N-Queens` and VS Code hide the row: an
+empty list each. As the readings have it, a space typed matches a space of the line, one for one — `two sum` and `implement strstr` listed,
+`two  sum`, `str str` and `n queens` not —; VS Code's source is unread. P2-399 below.
+(3) The Why's title of 28 is one LeetCode no longer lists: the captured page of the problems 1 to 100 (`live-list-page-skip0.json`) gives 28
+as "Find the Index of the First Occurrence in a String", Easy and free. The row was written as remembered, and `local.test.ts`'s list names 28
+so too.
+(4) LeetCode's search, read: 1.0.4 (`af2719b`, `src/leetcodeCrawler.ts`) sent the text typed, trimmed, as `searchKeywords` of
+`problemsetQuestionList` — "token-OR, relevance-ranked", as the comment above the heading of P0-10a in this file has the investigation of
+2026-11-28 —, so `twosum` went as one word. What LeetCode answered is a live run's, a human's (Autonomy rule 9).
+The loop's recommendation: it does not — as now. On `twosum` the search and the filter agree on 0001; a title matched with the spaces done away
+with would have the search list 0001, a row the list hides, beside 0167 and 0170, which it shows.
+Under "it does", readings (1) and (2) on VS Code's own list are the Done when's "measured", to be pinned with the build, the floor run first;
+under "it does not" nothing is built, and pinning (1) would keep the premise of the decision checked: the loop's to write either way, once
+this is unblocked.
+**Blocked:** a human's decision — the loop recommends "it does not", the item closing as now; unblocked when a human decides, having run or read
+what LeetCode's search makes of `twosum`.
+**Attempts:** 0
+
+### [!] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
+**Why:** P2-306's measurements of 2026-12-03 (VS Code 1.149.0, through the command on VS Code's own QuickPick). The search matches by words, the
+whitespace typed collapsed, and each typed word may end where the title has a hyphen — `n queens` finds `N-Queens` by "n" and by "queens" (P2-56).
+As five readings have VS Code's filter, unread in its source, a space typed matches a space of the line, one for one. So `two  sum` has the
+search list 0001, 0167 and 0170 and the list show no row; `n queens` has it list `0051. N-Queens` and VS Code hide that row; `str str` the same
+for a row `0028. Implement strStr()`: an empty list each. README says of the words typed "it does not matter how much space you leave between
+them" (Search Examples) — true of the search, false of the list —, and the unit spec 'the words of a title are matched however much whitespace
+separates them' (`src/test/unit/search/local.test.ts`) holds the search alone. P2-56 read a row the filter hides as no loss where the search
+finds nothing; that a search finding such rows shows an empty list it named under "Not measured" and did not run.
+**Done when:** a human decides: (a) the rows of an answered search stay listed whatever is typed — `alwaysShow`, as a difficulty prefix's rows
+do (P1-3) —, the search being the filter; given up: VS Code's narrowing of the rows in the pause before a search answers (P2-295), by which
+Enter in that pause takes a row that matches what was typed, and the order the search lists its rows in, where VS Code moves rows that all stay
+listed (P2-81). Or (b) as now, and README says that two spaces, or a space where the title has none, show nothing. Built with specs on VS
+Code's own QuickPick for `two  sum`, `n queens` and `str str`; README's sentence with it.
+**Notes:** needs human. The loop's recommendation: (b) — a wording, the smaller change, (a) giving up two behaviours the suite pins on purpose.
+Not measured: how a tab typed between two words is filtered; how often a user types so; 1.74.0.
+**Blocked:** a human's decision — the loop recommends (b); unblocked when a human decides. Filed blocked: nothing in it is the loop's to build
+before that.
+**Attempts:** 0
 
 ### [ ] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
