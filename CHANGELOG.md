@@ -11,6 +11,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   returned and as many first elements of the argument are compared after the call, as LeetCode's judge does — what stands past them, `_`,
   is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
 
+### Fixed
+
+- A download of the problem list stopped by its cap of 2 minutes or by Cancel aborts the request it was waiting for at once,
+  where that request went on in the background until its own deadline — up to `leetcode.requestTimeoutSeconds` later (BACKLOG P2-320).
+
 ## 1.0.5
 
 ### Highlights

@@ -2869,6 +2869,46 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
     expect(transport).toHaveBeenCalledTimes(1);
   });
 
+  // BACKLOG P2-320: the request on its way is aborted at the stop, not left to its own deadline — up to 600 s later —, and that
+  // deadline's timer is cleared with it. A request deadline of 600 s, so that only the stop can have aborted it
+  /** A LeetCode that never answers, and the signal of each request it was sent. */
+  function hangingTransport() {
+    const transport = vi.fn<Transport>(() => new Promise(() => undefined));
+    const signals = () => transport.mock.calls.map(call => call[2]?.signal);
+    return { transport, signals };
+  }
+
+  it('Cancel aborts the request on its way at once, and leaves no timer of its deadline', async () => {
+    const { transport, signals } = hangingTransport();
+    const source = cancellationSource();
+    const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 }).refreshProblemList(source.token);
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(signals()).toHaveLength(1);
+    expect(signals()[0]?.aborted).toBe(false);
+
+    source.cancel();
+    await expect(result).rejects.toMatchObject({ kind: 'cancelled', message: CANCELLED });
+
+    expect(signals()[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the cap of 2 minutes aborts the request on its way at once, and leaves no timer of its deadline', async () => {
+    const { transport, signals } = hangingTransport();
+    const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 }).fetchProblemList();
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS - 1);
+    expect(signals()[0]?.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).rejects.toMatchObject({ kind: 'timeout', message: TIMED_OUT });
+
+    expect(signals()).toHaveLength(1);
+    expect(signals()[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('a cap that falls during the wait a 429 asks for ends the download then, not when the wait is over', async () => {
     const tooMany = Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: { 'retry-after': '30' } } });
     // The first page comes after 100 s, the second is refused with a Retry-After of 30 s: its retry would be at 130 s

@@ -3812,12 +3812,30 @@ preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save 
 job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
 **F5, seen by a human (2026-12-02, macOS arm64):** F5 in this repo's window ran the watch task (`node ./scripts/watch.js`), the Extension Development Host opened with no preLaunchTask left spinning, and `out/extension.js` was the bundle afterwards (691344 bytes, axios inside, written 07:26). Left: one run of `npm run watch` on Windows, which no machine here can give — the item stays open for it alone.
 
-### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
+### [x] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
 problem list's 2-minute cap, Cancel) only stops waiting (`until` in `request`, `src/leetcodeCrawler.ts`): the page's request goes on until its
 own deadline aborts it — up to `leetcode.requestTimeoutSeconds` later, 600 s at most — and its timer stays set until then.
 **Done when:** a stopped download aborts the signal of the request on its way at the stop (e.g. `sendWithTimeout` takes a signal of the
 caller's and aborts its own with it), and clears that request's deadline timer; a spec shows the signal aborted at the stop and no timer left.
+**Done:** this commit — `sendWithTimeout` takes a signal of the caller's (`src/leetcodeApi.ts`): aborted, it aborts the transport's own
+signal at once, rejects with what axios rejects with at a cancel (`ERR_CANCELED` "canceled") and so clears its deadline's timer; a signal aborted
+already sends nothing, and its listener is removed once the request settles. The problem list's `Stop` (`src/leetcodeCrawler.ts`) carries a
+`signal` that `fire` aborts after setting the reason, and `request` hands it on; the crawler still rejects with the stop's reason, read before
+`transportError`. Specs: three in `describe('sendWithTimeout')` (`src/test/unit/leetcodeApi.test.ts`), and two in the P2-98 describe of
+`src/test/unit/leetcodeCrawler.network.test.ts` — Cancel and the cap, a request deadline of 600 s, the signal not aborted before the stop and
+aborted at it, `vi.getTimerCount()` 0. [executed] Six mutants, each red: `request` not passing the signal (2 red), `fire` not aborting (2),
+`giveUp` not aborting the transport's signal (3), not rejecting (4), no branch for a signal aborted already (1), no `removeEventListener` (1).
+`npm run check` exit 0 (2299 tests), `npm run test:ext` exit 0 (289 passing, 3 pending, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer):
+APPROVE; its optional `clearTimeout` inside `giveUp` (the timer is cleared a few microtasks after the stop, in `finally`) not taken. Follow-up:
+P2-365, the wait before a retry.
+
+### [ ] P2-365 · A list download stopped during the wait before a retry leaves that wait's timer set `S`
+**Why:** The reviewer's follow-up to P2-320. A stop that falls in `this.wait(delay)` (`waitFor`, `src/leetcodeCrawler.ts`) stops the wait for it
+(`until`), but its `setTimeout` runs out on its own — up to the 30 s of a 429's `Retry-After` (`MAX_RETRY_AFTER_MS`), else a backoff of 1 to 2 s.
+Nothing is sent when it fires. Harmless but for the timer.
+**Done when:** the wait takes the stop's `signal` and clears its timer at the stop; a spec stops a download during a 429's wait and reads
+`vi.getTimerCount()` 0 at once.
 
 ---
 

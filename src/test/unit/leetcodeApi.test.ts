@@ -139,6 +139,45 @@ describe('sendWithTimeout', () => {
     expect(transport.mock.calls[0][2]?.signal?.aborted).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  // BACKLOG P2-320. A caller that gives the request up — the problem list's download, stopped by its cap or by Cancel — aborts it
+  // there through a signal of its own, and its deadline's timer goes with it
+  it("aborts the signal it hands the transport as soon as the caller's signal is aborted, rejects, and leaves no timer", async () => {
+    const transport = vi.fn((_query: string, _variables: Record<string, unknown>, _options?: TransportOptions) => new Promise<unknown>(() => undefined));
+    const caller = new AbortController();
+    const caught = sendWithTimeout(transport, 'query q { a }', {}, 600_000, caller.signal).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(1000);
+    const signal = transport.mock.calls[0][2]?.signal;
+    expect(signal?.aborted).toBe(false);
+    expect(signal).not.toBe(caller.signal);
+
+    caller.abort();
+
+    expect(signal?.aborted).toBe(true);
+    expect(await caught).toMatchObject({ code: 'ERR_CANCELED', message: 'canceled' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("sends nothing when the caller's signal is aborted already, and leaves no timer", async () => {
+    const transport = vi.fn((_query: string, _variables: Record<string, unknown>, _options?: TransportOptions) => Promise.resolve<unknown>({ data: {} }));
+    const caller = new AbortController();
+    caller.abort();
+
+    await expect(sendWithTimeout(transport, 'query q { a }', {}, 2000, caller.signal)).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+    expect(transport).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a request answered before its caller's signal is aborted is answered, and the abort that follows reaches it no more", async () => {
+    const transport = vi.fn((_query: string, _variables: Record<string, unknown>, _options?: TransportOptions) => Promise.resolve<unknown>({ data: {} }));
+    const caller = new AbortController();
+
+    await expect(sendWithTimeout(transport, 'query q { a }', {}, 2000, caller.signal)).resolves.toEqual({ data: {} });
+    caller.abort();
+
+    expect(transport.mock.calls[0][2]?.signal?.aborted).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 describe('LeetCodeError', () => {

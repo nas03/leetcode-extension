@@ -235,11 +235,13 @@ export interface ListCancellation {
 
 /**
  * The end of a download that is stopped before it is over: `reason` once it is stopped, and `stopped`, which rejects
- * with it then. A request of the download stops waiting for its answer, or for its retry, at once.
+ * with it then. A request of the download stops waiting for its answer, or for its retry, at once; `signal` is aborted then
+ * too, so that the request on its way is aborted with its deadline's timer, not left to that deadline (BACKLOG P2-320).
  */
 interface Stop {
   reason?: LeetCodeError;
   readonly stopped: Promise<never>;
+  readonly signal: AbortSignal;
 }
 
 /** A `Stop` and the function that stops it, with the error its requests then reject with; only the first stop counts. */
@@ -250,13 +252,15 @@ function stopper(): { stop: Stop; fire: (reason: LeetCodeError) => void } {
   });
   // Raced by the requests alone: one that is not waiting when the stop comes must not leave it unhandled
   stopped.catch(() => undefined);
-  const stop: Stop = { stopped };
+  const abort = new AbortController();
+  const stop: Stop = { stopped, signal: abort.signal };
   return {
     stop,
     fire: (reason) => {
       if (stop.reason === undefined) {
         stop.reason = reason;
         reject(reason);
+        abort.abort();
       }
     },
   };
@@ -517,7 +521,8 @@ export class LeetCodeCrawler {
       }
       try {
         // The deadline is read at each try, so that a changed setting applies to the next one (BACKLOG P1-14)
-        return responseData<T>(await until(sendWithTimeout(this.transport, query, variables, this.requestTimeoutSeconds() * 1000)));
+        // The stop's signal aborts the request on its way at the stop (BACKLOG P2-320)
+        return responseData<T>(await until(sendWithTimeout(this.transport, query, variables, this.requestTimeoutSeconds() * 1000, stop?.signal)));
       } catch (error) {
         // Stopped: the stop's reason, whatever the request failed with, and no retry
         if (stop?.reason !== undefined) {
