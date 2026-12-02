@@ -8625,6 +8625,17 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
+**Why:** Found while closing P2-64 (2026-12-02). `27cf6ed` renamed `## [Unreleased]` to `## 1.0.5` and set `package.json` to 1.0.5, and no commit
+since opened an `[Unreleased]` again: `git diff --numstat 27cf6ed HEAD -- CHANGELOG.md` reads `24 0`, the lines of P2-60, of P2-271 and of the
+icon fix `141a957` among them, all inside `## 1.0.5`. CLAUDE.md's Conventions send every user-visible change to `## [Unreleased]`, and Autonomy
+rule 3 keeps a session off the published sections. So a session that finds a bullet of 1.0.5 wrong can neither correct it — the section is
+not `[Unreleased]` — nor add an entry anywhere else, and P2-64 closed on a wording it left alone. Whether 1.0.5 is published is not known
+here: `141a957`'s own bullet, in that section, tells of an icon the Marketplace refuses.
+**Done when:** a human says whether 1.0.5 is published. If it is, `## [Unreleased]` is opened above it with the entries added since `27cf6ed`
+under it. If it is not, CLAUDE.md's Conventions and rule 3 say where a session writes until the release is cut — the bullets of the version
+being released, and which of its bullets a session may correct —, and that wording closes this item. Needs human.
+
 ### [x] P2-294 · INFRA-72 is the infra lane's `df07faa` (2026-12-01, 23:32), not yet on `autonomy`: a tree that lacks it is red on the two `runExamples` specs where Python writes bytecode — that is no item to build again; the features lane's own version is parked on `wip/INFRA-72-features` `S`
 **Why:** The session of the features lane that began on 2026-12-01 at 23:02 took INFRA-72 by the skill's step 1: its baseline's `npm run test:ext` was red on a
 clean tree on exactly the item's two specs (three runs: 260 to 262 passing, 2 to 4 pending, 2 failing), although `scripts/lanes.conf` lists the id for features. It
@@ -9290,11 +9301,17 @@ not captured (P2-14, P2-62).
 empty bodies; from that the rules of P1-5a are widened or the case is closed as not LeetCode's, and it is decided whether the starter is made
 LF whatever the setting says.
 
-### [ ] P2-64 · CHANGELOG's entry of P1-5b still says that no setting asks for the calls: lane core's pending commit inserts right after that line `S`
+### [x] P2-64 · CHANGELOG's entry of P1-5b still says that no setting asks for the calls: lane core's pending commit inserts right after that line `S`
 **Why:** P1-5c changed the line of P1-5a's entry above it but kept this one: `9f0ba64` on `autonomy-core` inserts its entry of P1-1a right after
 it (`git diff -U0 autonomy..autonomy-core -- CHANGELOG.md`), and an edit beside another lane's insertion is a conflict at the integration (P2-53).
 **Done when:** once `9f0ba64` is integrated, the line reads `problem's, or an integer with leading zeros). The setting `leetcode.makeRunnable` asks
 for the calls (see "Added").` in place of its `No setting asks for the calls yet (BACKLOG P1-5c). No change to the extension's behaviour.`
+**Done:** this commit — checked and closed, `CHANGELOG.md` not edited: `9f0ba64` (P1-1a) is in this branch's history, and the
+stale sentence had already gone in `5f725a8` (P2-61, 2026-12-02): the bullet of P1-5b now ends `or an integer with leading
+zeros). The setting `leetcode.makeRunnable` asks for them (see "Added").` — "them" where the Done when wrote "the calls", the
+same claim. That text is a bullet of `## 1.0.5` since `27cf6ed` renamed `[Unreleased]`; no commit has edited an existing bullet
+of that section since, only added entries (P2-305), and rule 3 of CLAUDE.md's Autonomy rules lets a session edit `[Unreleased]`
+alone, so the word was left. `No setting asks for the calls` is in no tracked file but this one [read 2026-12-02, `git grep`].
 
 ### [ ] P2-65 · The teardown of the suite of `leetcode.showHeader` closes the editors only after it checks that the setting is back `S`
 **Why:** Review of P1-5c. In `src/test/suite/extension.test.ts` that suite's `teardown` resets the setting, asserts the default, then runs
