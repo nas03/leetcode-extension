@@ -69,11 +69,18 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- CI keeps each downloaded VS Code build in GitHub's cache under a key that names the version. Before, the key was new for every run, so
+  every run restored the build of the run before it, and downloaded the newest release again as soon as one was published. Each job now
+  finds out the build it will download (`node out/test/ciVersions.js`), restores it by that key before its tests, and saves it after
+  them whatever the tests said: a job whose tests failed has the build as whole as one whose tests passed. Not from a cancelled job, not
+  a build the job restored, and not one whose download is not complete: only a build that `@vscode/test-electron` marked complete is
+  saved. Nothing of it has run on GitHub yet — what the actions do is read from their documentation —, so the first run's log lines
+  are a maintainer's to read (BACKLOG INFRA-172). No change to the extension's behaviour (BACKLOG INFRA-12c).
 - CI's step that names the VS Code builds (`node out/test/ciVersions.js`) takes an argument for the job that runs on the oldest VS Code
   the extension declares: `node out/test/ciVersions.js floor` prints and appends `floor=<version>` alone and asks the update service
   nothing, where the step without the argument asks for the newest stable release and ends the process with 1 where it cannot read the
   answer. That job runs on a version `package.json` names, so an outage of the service does not fail it. Any other argument ends the
-  process with 1 before anything is asked. No workflow calls either form yet: the next change keys the VS Code cache on the builds
+  process with 1 before anything is asked. The CI workflow runs each form in its job, to key the VS Code cache on the builds
   (BACKLOG INFRA-124; INFRA-12c). No change to the extension's behaviour.
 - A unit spec no longer turns a green gate red at random on macOS: `hears a real pipe closed under a Node writing to it`
   (`src/test/unit/brokenOutput.test.ts`) starts a Node over a pipe, closes the reader's end and asks what ended the Node. Its control
@@ -124,8 +131,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
   the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step
   `node out/test/ciVersions.js` outputs that release (`stable=<version>`) and the oldest version the extension supports
-  (`floor=<version>`); where it cannot read the service's answer it fails and outputs nothing. No workflow calls the step
-  yet: the next change keys the VS Code cache on the two, so that a build is downloaded once per release (BACKLOG INFRA-12a,
+  (`floor=<version>`); where it cannot read the service's answer it fails and outputs nothing. The CI workflow runs the step in
+  each of its jobs, to key the VS Code cache on the two, so that a build is downloaded once per release (BACKLOG INFRA-12a,
   INFRA-12b). No change to the extension's behaviour.
 - The README's "Daily Challenge" section said the daily problem came as "a Python docstring with Python3's starter code
   by default" — as if a `.java` file got Python at the default, the reading the diagram of "How It Works" gave until 1.0.5. The

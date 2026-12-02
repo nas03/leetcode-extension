@@ -717,6 +717,11 @@ on Node 22 and 24 (Ubuntu) it runs `npm ci`, `npm run check`, the extension test
 the extension tests again on the oldest VS Code version the extension supports (`npm run test:ext:floor`); and a job of its own,
 on Node 22 and Windows, runs `npm run check`, the extension tests and the keybinding probe again, without a virtual display. The
 three runs on Ubuntu each have one.
+Each job finds out which VS Code it will download before its tests run (`node out/test/ciVersions.js`) and keeps the downloaded
+build in GitHub's cache under a key that names that version and operating system, so that a build is downloaded once per
+release, operating system and branch — a cache entry is reachable from its branch and from the default branch — and restored by
+every run after it. A build is saved whatever the tests said, and only once its download is complete: one that failed or was
+cut off is never cached.
 [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev
 dependencies; a maintainer reviews and merges them.

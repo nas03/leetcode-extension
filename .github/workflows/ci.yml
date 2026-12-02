@@ -47,20 +47,26 @@ jobs:
 
       - run: npm ci
 
-      # `npm run test:ext` downloads VS Code (~370 MB) into .vscode-test/ on first use, always the
-      # newest stable release. The key is new for every run, so no existing entry skips the post-job
-      # save: a job that succeeded caches its build; `restore-keys` first restores the previous run's
-      # snapshot. Both matrix jobs share the key: the second save is skipped with a warning. The floor
-      # job keeps its build under a key of its own.
-      - name: Cache the downloaded VS Code build
-        uses: actions/cache@v4
+      - run: npm run check
+
+      # Which VS Code this job will download, found out before anything downloads it (src/test/ciVersions.ts; BACKLOG INFRA-12b):
+      # `stable`, the newest stable release `engines.vscode` admits. The gate above built `out/`. Where the step cannot read
+      # the update service's answer it fails, and no step after it runs: the key of the cache below never names an empty version.
+      - name: The VS Code version of this run
+        id: versions
+        run: node out/test/ciVersions.js
+
+      # One entry of the cache per VS Code build, its key naming the version (BACKLOG INFRA-12c): a build is downloaded once
+      # per release, by each branch and system that runs here, and restored by every run after it. By its key alone, with no
+      # `restore-keys`: a prefix restores the newest entry whose key starts with it, another release's build, in the place of the
+      # one this run names. A miss restores nothing: the steps below download the build, and the last step saves it. Both matrix
+      # jobs restore the same entry; on a release's first run each downloads the build, and the first to finish saves it.
+      - name: Restore the downloaded VS Code build
+        id: restore
+        uses: actions/cache/restore@v4
         with:
           path: .vscode-test
-          key: vscode-test-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
-          restore-keys: |
-            vscode-test-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-
-      - run: npm run check
+          key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
 
       # VS Code needs a display even to run tests. The Linux runner has none, so Xvfb provides a
       # virtual one; it is installed only if the runner image lacks it.
@@ -79,10 +85,37 @@ jobs:
       - name: Keybinding probe
         run: xvfb-run -a node scripts/test/keybinding.test.js
 
+      # @vscode/test-electron writes `is-complete` into the folder of a build once its extraction has ended, and runs a build only
+      # where the file is (its out/download.js). A download that failed or was cut off leaves none: on Linux the build is extracted
+      # as it comes. Saved all the same, it would be restored in the build's place by every later run, for an entry is never
+      # replaced. `$BUILD` is the version the key names, in the folder the library names: `vscode-<platform>-<version>`.
+      - name: Whether the VS Code build is complete
+        id: complete
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          if ls -d .vscode-test/vscode-*-"$BUILD"/is-complete > /dev/null 2>&1; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          BUILD: ${{ steps.versions.outputs.stable }}
+
+      # Saved whatever the tests said: a job whose tests failed has the build as whole as one whose tests passed, and the next run
+      # needs it just the same. Not from a cancelled job, not a build the job restored — saved once already —, and not one that is
+      # not complete.
+      - name: Save the downloaded VS Code build
+        if: always() && !cancelled() && steps.restore.outputs.cache-hit != 'true' && steps.complete.outputs.complete == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
+
   # The same suite on the oldest VS Code `engines.vscode` admits (`npm run test:ext:floor`: 1.74.0 today). `npm run check`
   # only compiles against that version's API, and "Extension tests" runs the newest release, so nothing else notices a suite
   # that cannot load or does not pass on the floor (BACKLOG P2-5, INFRA-9a). A job of its own (INFRA-9b, a human's decision):
-  # one download of that build per run, not one per Node version — the suite runs on that VS Code's own Node whatever
+  # one download of that build, not one per Node version — the suite runs on that VS Code's own Node whatever
   # launches it —, and no failed step of the other jobs, the keybinding probe's for one, skips it.
   floor:
     name: Extension tests on the floor
@@ -99,23 +132,51 @@ jobs:
 
       - run: npm ci
 
-      # The floor's build (~118 MB for 1.74.0) under a key of its own: in the entry of the other jobs it would grow theirs,
-      # and a save of either would hold one build alone. The key is new for every run, as theirs is.
-      - name: Cache the downloaded VS Code build
-        uses: actions/cache@v4
+      - run: npm run compile
+
+      # The floor's version, from `engines.vscode` of package.json: asked for `floor`, the step outputs that alone and asks the update
+      # service nothing (src/test/ciVersions.ts; BACKLOG INFRA-124), so an outage of the service fails this job no more than it did
+      # without the step. It reads `out/`, which the compile above built. Any other outcome ends the step, and the job with it.
+      - name: The VS Code version of this run
+        id: versions
+        run: node out/test/ciVersions.js floor
+
+      # The floor's build (~118 MB for 1.74.0) under a key of its own, as the other jobs' caches are keyed (INFRA-12c): the oldest
+      # version the extension supports, downloaded once and restored by every run after it. The other jobs name the newest release.
+      - name: Restore the downloaded VS Code build
+        id: restore
+        uses: actions/cache/restore@v4
         with:
           path: .vscode-test
-          key: vscode-test-floor-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
-          restore-keys: |
-            vscode-test-floor-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-
-      - run: npm run compile
+          key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.floor }}
 
       - name: Ensure Xvfb
         run: command -v xvfb-run > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb; }
 
       - name: Extension tests on the floor
         run: xvfb-run -a npm run test:ext:floor
+
+      # As the matrix job's two last steps (INFRA-12c): saved whatever the tests said, only where @vscode/test-electron marked the build
+      # complete, and not from a cancelled job or for a build the job restored.
+      - name: Whether the VS Code build is complete
+        id: complete
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          if ls -d .vscode-test/vscode-*-"$BUILD"/is-complete > /dev/null 2>&1; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          BUILD: ${{ steps.versions.outputs.floor }}
+
+      - name: Save the downloaded VS Code build
+        if: always() && !cancelled() && steps.restore.outputs.cache-hit != 'true' && steps.complete.outputs.complete == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.floor }}
 
   # The gate, the extension tests and the keybinding probe on Windows, in a job of its own. The jobs above run on Ubuntu, so the
   # probe reads the `key` half of each chord on Linux alone. Before this job, no run had pressed a key on Windows: neither
@@ -139,18 +200,23 @@ jobs:
 
       - run: npm ci
 
-      # The Windows build under a key of its own, as the floor's: neither other job's `restore-keys` matches it, nor it theirs —
-      # a Windows build is of no use on Ubuntu, nor theirs on Windows. The key is new for every run, as theirs are.
-      - name: Cache the downloaded VS Code build
-        uses: actions/cache@v4
+      # The matrix job's gate, which also builds `out/extension.js`, without which the probe refuses to run, and `out/`, which the
+      # next step reads.
+      - run: npm run check
+
+      # The matrix job's step: the newest stable release, as it names it.
+      - name: The VS Code version of this run
+        id: versions
+        run: node out/test/ciVersions.js
+
+      # The Windows build under a key of its own, as the other jobs' are keyed (INFRA-12c): the system is in the key, for a Windows
+      # build is of no use on Ubuntu, nor theirs on Windows.
+      - name: Restore the downloaded VS Code build
+        id: restore
+        uses: actions/cache/restore@v4
         with:
           path: .vscode-test
-          key: vscode-test-windows-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
-          restore-keys: |
-            vscode-test-windows-${{ hashFiles('package-lock.json') }}-
-
-      # The matrix job's gate, which also builds `out/extension.js`, without which the probe refuses to run.
-      - run: npm run check
+          key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
 
       # The matrix jobs' step, without Xvfb: the result of its first run here is read by a human after a push (BACKLOG INFRA-64).
       - name: Extension tests
@@ -160,3 +226,25 @@ jobs:
       # read by a human, into INFRA-114's record.
       - name: Keybinding probe
         run: node scripts/test/keybinding.test.js
+
+      # As the matrix job's two last steps (INFRA-12c), in bash, which the Windows runner has: saved whatever the tests said, only
+      # where @vscode/test-electron marked the build complete, and not from a cancelled job or for a build the job restored.
+      - name: Whether the VS Code build is complete
+        id: complete
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          if ls -d .vscode-test/vscode-*-"$BUILD"/is-complete > /dev/null 2>&1; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          BUILD: ${{ steps.versions.outputs.stable }}
+
+      - name: Save the downloaded VS Code build
+        if: always() && !cancelled() && steps.restore.outputs.cache-hit != 'true' && steps.complete.outputs.complete == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
