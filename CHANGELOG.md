@@ -206,6 +206,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   holds that compile to the extension's own sources — none of which may declare a module, augment the global scope, be no module or carry a
   triple-slash reference — beside the libraries, VS Code's types and Node 16's. A cast to `any` is still lint's warning, as before
   (BACKLOG INFRA-154). No change to the extension's behaviour.
+- The keybinding probe closes every toast before it presses a key in a list: in a notebook in command mode and in edit mode, in the file
+  tree of the Explorer and in the Problems view. With a toast up, Escape hides it instead of clearing the list or leaving the cell, and a
+  notebook's edit mode took a second or a third attempt in five of eleven runs on macOS; in one run of each of VS Code 1.149.0 and 1.74.0
+  since this, no list state did (BACKLOG INFRA-127). No change to the extension's behaviour.
 
 ## 1.0.5
 

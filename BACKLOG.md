@@ -7182,6 +7182,41 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-168 · A throw inside the toast step of a list state ends the whole run, where a toast there was one red check and two more attempts `S`
+**Why:** The review of INFRA-127. `reachAndPress` runs "Notifications: Clear All Notifications" through the palette after the reach of each list
+state, and `runFromPalette` throws when the palette lists another row first or does not open: the throw goes through `main`'s `finally` and
+ends the run. Before INFRA-127 a toast up in a list state made one check red and the key was pressed again, twice at most. The same class as
+every reach's own `runCommand`; the step adds four states, two passes and each attempt of palette round trips, and for the Problems view it
+sits one wait for its problem after Quick Open (INFRA-164's setting).
+**Done when:** decided and written: a clear that throws is reported — a check line of its own, naming the state and the palette's error —
+and the run goes on to the next state, no key pressed there; or the row of CLAUDE.md says that it ends the run, and why. A spec holds the
+choice with a stand-in whose `runCommand` rejects.
+**Notes:** [executed 2026-12-03, macOS, 1.149.0] INFRA-127's first run, with the title "Notifications: Hide Notification Toasts", which no
+palette lists, ended in that error at the first list state: the shape seen once. With the title that is listed, not met in four runs.
+
+### [ ] INFRA-169 · A toast raised between the toast step and the key is not closed, and the detail does not name it `S`
+**Why:** INFRA-127 closes every toast after the reach and before each key; `runCommand` then sleeps 500 ms and `resolve` makes a round trip to
+the page before the key, and a toast raised in that window stays up: Escape hides it, the check fails safe as "not got to" and the key is
+pressed again (INFRA-111), the next attempt closing toasts first. Not seen in four runs, two of each version. INFRA-127's Done when offered
+a second way — the state judged not got to when the page sees a toast —, which would name the cause where today the detail says only that
+Escape ran `notifications.hideToasts`.
+**Done when:** the page is read for a toast right before the key of a list state; with one up, the check's detail names its text, and a spec
+holds the reading with a stand-in; or INFRA-127's record says why the check's own detail is enough.
+**Notes:** a toast is a `.notification-list-item` [read 2026-12-03 from the page, both versions]; none was in the page after the command.
+
+### [ ] INFRA-170 · `noEditorState` spells "Notifications: Clear All Notifications" as a literal while `CLEAR_TOASTS` is defined below it `S`
+**Why:** INFRA-127 added the constant for the list states; the state with no editor (INFRA-140) still names the title inline, and the spec of
+each holds its own string: two places to change for one title of VS Code's.
+**Done when:** one constant, defined before both uses and named by both; the specs hold each use to it; no behaviour changes.
+
+### [ ] INFRA-171 · Three older specs of `reachAndPress` record a palette command as it is called: a reach or an undo not awaited stays green `S`
+**Why:** The review of INFRA-127. The stand-ins of the specs of INFRA-110, INFRA-111 and INFRA-76 push the title in `runCommand` before any
+`await`, so the order they read is the order of the calls, not of the answers: with the `await` dropped from `reachAndPress`'s reach or undo,
+the key is pressed while the reach is on its way and the three stay green [read, not run]. INFRA-127's spec has its stand-in yield before it
+records, and its mutant is red.
+**Done when:** the three stand-ins yield before they record, and a mutant with the `await` of the reach, and one with that of the undo,
+dropped, is red in each of the three; no reading changes otherwise.
+
 ### [ ] INFRA-163 · The Problems view with two first keys on the floor: a second reach was run on 1.149.0 alone `S`
 **Why:** INFRA-125's place (`reachProblems`, the fourth of `VIEWS`) is reached once per distinct first key. With a throwaway second first key
 the place was reached twice in each pass on 1.149.0 and both keys passed; today's manifest has one first key, so CI presses the place once per
@@ -7407,7 +7442,7 @@ passed at the second attempt four times and at the third once (INFRA-111) — IN
 state — the page's reading, the reach's order and its proof, `seenIn` with both of Escape's holds, `startedIn`, the undo shared with command
 mode, `applyingIn` —; seven mutants, each red and restored. Not run: Linux and Windows — CI's next run is for a human to read. (2026-12-03)
 
-### [ ] INFRA-127 · A toast up while a list has the focus makes Escape run `notifications.hideToasts`: the Explorer's check since INFRA-51 and the notebook's since INFRA-68b go red for what is no keybinding `S`
+### [x] INFRA-127 · A toast up while a list has the focus makes Escape run `notifications.hideToasts`: the Explorer's check since INFRA-51 and the notebook's since INFRA-68b go red for what is no keybinding `S`
 **Why:** The review of INFRA-68b. `list.clear` under `listFocus && listHasSelectionOrFocus && !inputFocus` is what Escape runs with the
 Explorer's tree or a notebook's list focused, and `notifications.hideToasts` runs instead while a toast is up [executed 2026-12-02, macOS,
 VS Code 1.148.0, without the extension: in the run of INFRA-68b's mutant, whose notebook state gave a cell's editor the focus, `— the probe did
@@ -7429,6 +7464,26 @@ the desktop's focus. With a cell's editor focused and the toast up, Escape ran `
 passed at the second attempt four times and at the third once. On each version, once, the toast was up after the key in command mode's list
 too, and that check passed — at which attempt, and which command Escape ran, was not read. Not in `scripts/lanes.conf` until the integrator
 lists it.
+**Done:** this commit — every toast is closed before the key in each list state (2026-12-03), and in the runs since no check line tells of
+a later attempt. The command is "Notifications: Clear All Notifications": [read 2026-12-03, macOS, the palette of 1.149.0 and 1.74.0 for
+"Notification"] neither lists "Hide Notification Toasts" — 1.149.0 lists Accept Notification Primary Action, Clear All Notifications, Show
+Notifications and the two of Do Not Disturb, 1.74.0 Clear All Notifications, Show Notifications and Toggle Do Not Disturb Mode —; typed into
+1.149.0's palette, the title listed "similar commands" and another first, and `runFromPalette`'s error ended the run. A state names it in
+`clear`, and `reachAndPress` runs it after the reach and before each key, at every attempt; the Problems view (INFRA-125) has the step too,
+one state more than the Done when names: a list whose Escape is read as `list.clear`, like the Explorer's. [executed 2026-12-03, macOS,
+1.149.0 and 1.74.0, with and without the extension, one run of each with the page read around the step] without the extension the toast that
+recommends the Python extension was up after the reach of each notebook state — in edit mode again; what raised it again was not read —,
+and with it the page held none before the step; after the command it held none in either pass, and the focus was back on the notebook's list
+with its row focused, on the editor of the cell (a native edit context in 1.149.0, a textarea in 1.74.0), on the Explorer's list and on the
+Problems view's, each with a row focused. [the final tree, one run of each] `all checks passed; 2 chord(s) not pressed to the end` on both,
+and no check line that can say it told of a later attempt: without the extension none of the four list states', with it neither notebook
+state's — the Explorer's and the Problems view's are pressed once in that pass, which retries nothing. Not read: which command Escape runs
+with a toast up in the notebook's command mode and in the Problems view; the binding held for both is the Explorer's, read on 1.148.0
+(INFRA-51's mutant). The palette right after Quick Open (INFRA-164) was not met in two runs of the floor, both passes.
+`src/test/unit/keybindingProbe.test.ts` holds the order for each key and at every attempt, with a stand-in that yields before it records;
+that the four states name the command; and that every state whose Escape is read as a list's is among them. Five mutants were red: the
+command after the key, on the first attempt alone, not awaited, a state's `clear` removed, and a list state without it. Not measured: Linux
+and Windows — a human reads CI.
 
 ### [ ] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
 **Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human

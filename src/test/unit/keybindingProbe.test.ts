@@ -39,6 +39,9 @@ interface ProbeState {
   /** Brings the state about; the terminal's waits for its element of keys, `timeout` ms at most (the probe's deadline unless given). */
   reach(app: unknown, timeout?: number): Promise<unknown>;
   undo?(app: unknown): Promise<unknown>;
+  /** A command of the Command Palette, by its title, run after the state's reach and before each key in it: for a list, where with a toast
+   * up Escape hides toasts instead of clearing the list (INFRA-127). */
+  clear?: string;
   focus: string;
   leftThrough?: string;
   /** For a state that names the command Escape runs too: no other binding under `leftThrough` is the state's (INFRA-126). */
@@ -1047,6 +1050,77 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const text = readFileSync(script, 'utf8');
     expect(text.match(/await reachAndPress\(app, context, firstKeys\((?:chords|applying|outside)\), \(key\) => app\.resolve\(key, \{ focus: context\.focus, at: context\.at \}\), \(label, first\) => \{/g)).toHaveLength(3);
     expect(text).not.toMatch(/const firsts = await reachAndPress/);
+  });
+
+  it('reachAndPress: a state that names a command in `clear` has it run after its reach and before its key, at every attempt, and a state that names none runs nothing there (INFRA-127)', async () => {
+    const calls: string[] = [];
+    // The stand-in yields before it records, as a round trip to the palette does: a step not awaited then lands after the key, and is red.
+    const app = { runCommand: vi.fn(async (title: string) => { await Promise.resolve(); calls.push(title); }) };
+    const listed: ProbeState = {
+      is: 'a list with the focus',
+      reach: async () => { calls.push('reach'); },
+      undo: async () => { calls.push('undo'); },
+      focus: '.monaco-list',
+      clear: 'Notifications: Clear All Notifications',
+    };
+    const press = async (key: string[]) => {
+      const label = key.join('+');
+      calls.push(`key ${label}`);
+      return { label, there: true };
+    };
+    // Reached, cleared, pressed, undone — for each key, in the state reached for it alone.
+    await probe.reachAndPress(app, listed, [['alt', 'cmd', 'j'], ['alt', 'cmd', 'u']], press);
+    expect(calls).toEqual([
+      'reach', 'Notifications: Clear All Notifications', 'key alt+cmd+j', 'undo',
+      'reach', 'Notifications: Clear All Notifications', 'key alt+cmd+u', 'undo',
+    ]);
+    // At every attempt: a toast that came up after the first clear is closed before the second key is pressed — not left to the first
+    // attempt's Escape, which hides the toast and with it the state (seenIn reads the command Escape ran).
+    calls.length = 0;
+    const there = [false, true];
+    const again = async (key: string[]) => {
+      calls.push(`key ${key.join('+')}`);
+      return { label: key.join('+'), there: there.shift() ?? true };
+    };
+    await probe.reachAndPress(app, listed, [['alt', 'cmd', 'j']], again, undefined, (first) => (first.there ? '' : 'gone'));
+    expect(calls).toEqual([
+      'reach', 'Notifications: Clear All Notifications', 'key alt+cmd+j', 'undo',
+      'reach', 'Notifications: Clear All Notifications', 'key alt+cmd+j', 'undo',
+    ]);
+    // A state that names none: nothing is run between its reach and its key, as the specs above read of the Python file's state.
+    calls.length = 0;
+    const bare: ProbeState = { ...listed };
+    delete bare.clear;
+    await probe.reachAndPress(app, bare, [['alt', 'cmd', 'j']], press);
+    expect(calls).toEqual(['reach', 'key alt+cmd+j', 'undo']);
+  });
+
+  it('the lists — the notebook in command mode and in edit mode, the Explorer and the Problems view — close every toast before each key, and no other state of CONTEXTS or VIEWS does: with a toast up, Escape runs notifications.hideToasts where the check reads list.clear (INFRA-127)', () => {
+    // [read 2026-12-03, macOS, the palette of VS Code 1.149.0 and 1.74.0 for "Notification"] Neither lists "Hide Notification Toasts",
+    // the command Escape runs while a toast is up (notifications.hideToasts): the palette's command that closes every toast is this one.
+    // [executed, the same day, both versions, with and without the extension, the page read around the step in one run of each] Without the
+    // extension the toast that recommends the Python extension was up after the reach of each notebook state, and with it the page held none
+    // before the step; after the command it held none in either pass, and no check line that can say it said the state was got to at a
+    // later attempt.
+    const hiding = [...probe.CONTEXTS, ...probe.VIEWS].filter((state) => state.clear !== undefined);
+    expect(hiding.map((state) => state.is)).toEqual([
+      'a notebook open in command mode, a cell focused and its editor not',
+      'a notebook open in edit mode, the editor of a cell focused',
+      'the file tree of the Explorer focused',
+      'the Problems view focused on a problem',
+    ]);
+    for (const state of hiding) {
+      expect(state.clear).toBe('Notifications: Clear All Notifications');
+    }
+    // The other way: every state whose Escape is read as a list's — through listFocus, or by the cell editor's own command — is among them,
+    // so a list state added without the step is red here, whatever the four names above say.
+    const lists = [...probe.CONTEXTS, ...probe.VIEWS].filter((state) => state.leftThrough === 'listFocus' || state.leftTo === 'notebook.cell.quitEdit');
+    expect(lists).toHaveLength(4);
+    for (const state of lists) {
+      expect(hiding).toContain(state);
+    }
+    // The terminal is no list: it names none, and its key is not pressed through reachAndPress.
+    expect(probe.TERMINAL.clear).toBeUndefined();
   });
 
   it('without the extension: each first key, in the states of CONTEXTS and in the places of VIEWS, is judged by what the log says of it — no command and no chord — and by seenIn, the state having been seen; read in the loop\'s slice of the probe\'s text (INFRA-123)', () => {
