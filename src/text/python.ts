@@ -206,7 +206,7 @@ function commentLines(problem: LeetCodeProblem, language: ProblemLanguage): stri
 /**
  * Format a problem as the extension inserts it: its header and description in the comment syntax of the problem's language
  * (`commentLines`; BACKLOG P1-1b) — for Python3 a raw docstring (`r"""…"""`), as every problem was written until P1-1 —,
- * a blank line, and the starter code as LeetCode sent it, but for the line breaks at its end. The header is the title — no line for
+ * a blank line, and the starter code as LeetCode sent it, but for its line endings — made LF — and the line breaks at its end. The header is the title — no line for
  * an empty or blank one, nor in a line comment for one its path leaves blank (BACKLOG P2-68) —; the number and difficulty; the topics, as
  * LeetCode files them, on one line, left out for a problem LeetCode
  * files under none; and the URL on LeetCode — unless the problem was fetched with the setting `leetcode.showHeader` off (`showHeader`):
@@ -215,14 +215,16 @@ function commentLines(problem: LeetCodeProblem, language: ProblemLanguage): stri
  * `problem.language` is LeetCode's slug of a row of `LANGUAGES` (`./languages.ts`); a slug the table does not hold — none the
  * crawler builds — is written as Python3 is. A starter that is blank — empty, or blank lines alone — is left out. One that
  * opens with a shebang keeps it on the first line of the file, where alone a kernel reads it: above the description, the rest
- * of the starter under it. The text ends with one line break and nothing after it: the line breaks at a starter's end are left
- * out (BACKLOG P2-66), a line break being `\n` or `\r\n` — LeetCode ends a starter with one at times, the captured SQL and Bash
- * starters all do —; a line of spaces at its end stays, the empty body of a Python3 method that most captured Python3 starters end
- * with. The line breaks inside a starter stay as LeetCode wrote them.
+ * of the starter under it. Its line endings are made LF first, the description's own, whatever LeetCode sent — `\r\n`, and a
+ * carriage return alone, each made `\n`, as the crawler makes a Python starter's when it is made runnable (`runnableStarter`) —, so
+ * that a file never holds two line endings (BACKLOG P2-374); no capture shows a starter LeetCode sends with any but LF. The text ends
+ * with one line break and nothing after it: the line breaks at a starter's end are left out (BACKLOG P2-66) — LeetCode ends a
+ * starter with one at times, the captured SQL and Bash starters all do —; a line of spaces at its end stays, the empty body of a
+ * Python3 method that most captured Python3 starters end with.
  */
 export function formatProblemContent(problem: LeetCodeProblem): string {
-  // Blank, or blank lines alone: nothing goes under the comments
-  const code = problem.codeSnippet.replace(/(\r?\n)+$/, '');
+  // Its line endings made LF (BACKLOG P2-374); blank, or blank lines alone: nothing goes under the comments
+  const code = problem.codeSnippet.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
   const starter = code.trim() === '' ? [] : code.split('\n');
   // A kernel reads a shebang on the first line of a file alone, so one a starter opens with is written above the description
   const shebang = starter[0]?.startsWith('#!') ? starter.shift() : undefined;

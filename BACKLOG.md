@@ -6030,7 +6030,7 @@ Mutants, each red by its rows: no fix; `\s+$` (`python.test.ts` among the red); 
 Review: APPROVE, no must-fix; two should-fix taken (a CRLF starter's line breaks; the doc comment's first paragraph); P2-374 and P2-375
 filed beside this item. The floor, the probe and CI not run.
 
-### [ ] P2-374 · A starter with CRLF line endings gives a file of two line endings: the description's LF and the starter's CRLF `S`
+### [x] P2-374 · A starter with CRLF line endings gives a file of two line endings: the description's LF and the starter's CRLF `S`
 **Why:** Found in P2-66's review. With `leetcode.makeRunnable` off, the crawler leaves a starter's line endings as LeetCode wrote them
 (`src/test/unit/leetcodeCrawler.network.test.ts`: no capture under `src/test/` shows those of one), and `formatProblemContent` splits a
 starter on `\n` alone: the CR stays at the end of each of its lines, under a description whose lines end in LF. Since P2-66 the line breaks
@@ -6039,7 +6039,44 @@ in an editor — which one VS Code gives the document, and what Python or a shel
 **Done when:** a decision — a starter's line endings are made LF as `runnableStarter` makes them under `leetcode.makeRunnable`, or they stay
 — and, for the first, a spec of `formatProblemContent` on a starter with CRLF line endings; the pin of P2-66 flipped on purpose. A capture of
 such a starter, if LeetCode sends one: needs human.
-**Attempts:** 0
+**Done (this commit, 2026-12-03):** the first, a decision the loop took, for a human to ratify: a starter's line endings are made LF, in
+`formatProblemContent` (`src/text/python.ts`) — `\r\n`, and a carriage return alone, each made `\n` wherever it stands in the starter,
+inside a string too, the rule of `runnableStarter`; the line breaks at its end then left out by `/\n+$/`, no CR being left by then —, so
+that a file holds the description's line endings alone whatever LeetCode sent; the crawler hands `codeSnippet` on as LeetCode wrote it,
+its spec of that (`leetcodeCrawler.network.test.ts`) as it was and the doc of the field saying since the review what stands in the file.
+Not retroactive: a file written before with a CRLF starter keeps its CRs when the problem is fetched into it again, the comments alone
+being replaced (P1-4b) — no capture shows such a file. Why not "they stay": the description's lines are the extension's
+own and end in LF, and nobody chose a file of two line endings — P2-66's reason for the blank last line —; under `leetcode.makeRunnable`
+a Python starter was made LF already, so whether a file had one line ending or two hung on a setting about making code runnable; and a
+shell does not run it [executed 2026-12-03, macOS arm64, a throwaway vitest spec with `spawnSync`; Python 3.10.20, `/bin/bash`]: Python
+runs a file with LF, with CRLF and the mixed one alike (status 0), where bash runs the LF one alone — with CRLF lines
+`if true; then … fi` ends `syntax error: unexpected end of file` (2), the starter's lines with CRLF under a shebang with LF as the whole
+file with them, and a shebang ending in a CR, the file run by itself, gives `env: bash\r: No such file or directory` (127). The editor
+[executed 2026-12-03, macOS, VS Code 1.149.0, a throwaway spec of the suite; untitled documents alone]: an edit inserting `a\r\nb\r\n`
+at a document's start reads `a\nb\n`, `eol` 1, in an empty one and in one with LF, and `a\r\nb\r\n…`, `eol` 2, in one with CRLF — VS
+Code gives an edit's text the document's line ending —, so the file of two line endings reached the disk by `New Problem File` alone,
+into a new file or an empty one; `LeetCode: Fetch Problem` made none. Specs: P2-66's pin flipped on purpose and widened
+(`src/test/unit/text/comments.test.ts`) — over every row of `LANGUAGES`, a starter with CRLF line endings, with a carriage return
+alone, with the three mixed, with a line of spaces at its end and opening with a shebang is written as the same one with LF, the text
+equal, a red naming its starter, each row held to holding a CR and to being another starter than the one with LF; and blank line
+breaks with a CR in them left out as the blank ones are, three rows —; and one through the seam, of the suite
+(`src/test/suite/newFile.test.ts`): New Problem File in MySQL, with a starter LeetCode sends with CRLF line endings, writes the file's
+exact text, that of the starter with LF. Mutants, each red by its rows, on the line as it stands: no normalization (38 red in the
+unit spec — the 19 of the rows and the 19 of P2-66's CRLF ones, which the strip of the end now leaves a CR in —; in the suite that
+spec of the seam alone red, 332 passing); `/\r\n/` alone, a lone `\r` kept (19 red, each naming `a\rb\r\r`); `/[\r\n]+/`, the line
+breaks collapsed into one (445 red). README ("Other Languages"), the row of `python.ts` in CLAUDE.md and the CHANGELOG say it.
+**The two lanes decided one question at two layers in the same hour.** P2-63 (lane features, `f8dad21` on `autonomy-features`; not on
+`autonomy` as this was written) pins that none of the 201 captured starters holds a carriage return, and decides that with
+`leetcode.makeRunnable` off the crawler does not make a starter LF. The two hold together as the code stands — the crawler hands the
+starter on as LeetCode wrote it, and the file is written with LF —, but P2-63's words ("with the setting off the starter is not made
+LF") read as the opposite of these. For the integrator, with the human's ratification: its Gotcha in CLAUDE.md, its CHANGELOG bullet and
+its record say "the crawler's", or the human picks one road and the other commit is reverted. A capture holding a carriage return fails
+P2-63's first spec and reopens both decisions. The floor, the probe and CI not run.
+Review (loop-reviewer, foreground, 6.3 min / 94k tokens / 38 tool uses): APPROVE, no must-fix; four should-fix, all taken — the
+CHANGELOG's two overstatements (in an editor a file takes the document's line ending, so LF alone is `New Problem File`'s; the setting
+makes LF a Python starter's alone), the doc of `codeSnippet`, each row's premise asserted and the blank line breaks with a CR, and the
+`\r?` left dead in the strip of the end —. Of the follow-ups none is an item: two are kept above (a CR inside a string; not
+retroactive), one went into the specs (the blank line breaks with a CR), and one was a verification with nothing left to do.
 
 ### [ ] P2-375 · The doc comment of `runnableCode` says "without the blank lines at its end", and the code leaves out every whitespace there `S`
 **Why:** Found in P2-66's review. `src/text/runnable.ts` documents `runnableCode` as leaving the blank lines at a starter's end out, and does

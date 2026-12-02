@@ -618,6 +618,42 @@ suite('newProblemFile', () => {
         assert.deepStrictEqual(shown.information, ["Created 118-pascals-triangle.sql with Pascal's Triangle (Easy)."]);
         assert.deepStrictEqual(shown.errors, []);
     });
+
+    // BACKLOG P2-374. The starter is written with LF line endings, as the description is, whatever LeetCode sent: the crawler hands a starter on
+    // as LeetCode wrote it, line endings included, and one with CRLF line endings gave a file of two line endings — the description's LF and
+    // the starter's CRLF. No capture shows such a starter (src/test/unit/leetcodeCrawler.network.test.ts): LeetCode's answer here is the test's
+    test('a file of a starter that LeetCode sends with CRLF line endings holds LF ones alone', async () => {
+        const folder = await emptyFolder();
+        const file = path.join(folder, '118-pascals-triangle.sql');
+        const shown = nothingShown();
+        const mysql = {
+            question: {
+                ...postgresqlProblem.question,
+                codeSnippets: [{ lang: 'MySQL', langSlug: 'mysql', code: '# Write your MySQL query statement below\r\n\r\nselect 1;\r\n\r\n' }],
+            },
+        };
+        // The file of the starter with LF line endings, line for line (the spec above)
+        const content = [
+            "# Pascal's Triangle",
+            '# LeetCode 118 - Difficulty: Easy',
+            '# Topics: Array, Dynamic Programming',
+            '# URL: https://leetcode.com/problems/pascals-triangle/',
+            '#',
+            "# Given an integer 'numRows', return the first numRows of Pascal's triangle.",
+            '',
+            '# Write your MySQL query statement below',
+            '',
+            'select 1;',
+            '',
+        ].join('\n');
+
+        await newProblemFile(crawlerOn([], undefined, mysql), pick, { ...inFolder(folder, shown), languageSetting: () => 'mysql' });
+
+        assert.strictEqual(await readFile(file, 'utf8'), content);
+        assert.deepStrictEqual(showing(file), [content]);
+        assert.deepStrictEqual(shown.information, ["Created 118-pascals-triangle.sql with Pascal's Triangle (Easy)."]);
+        assert.deepStrictEqual(shown.errors, []);
+    });
 });
 
 // BACKLOG P1-9e. The setting `leetcode.workspaceFolder`, from VS Code's own configuration to the file on disk: the folder

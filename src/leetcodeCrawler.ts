@@ -14,7 +14,8 @@ export interface LeetCodeProblem {
    * (Python3, Pandas): there its class definitions are uncommented, and, for a problem fetched with the setting
    * `leetcode.makeRunnable` on, it is made runnable (`src/text/runnable.ts`): the typing import above it, `pass` in
    * every empty body under a one-line `def` or `class`, and a main block with a call for each example. It is what stands
-   * below the description's comments.
+   * below the description's comments — as `formatProblemContent` (`src/text/python.ts`) writes it: with LF line endings and without
+   * the line breaks at its end (BACKLOG P2-66, P2-374); as LeetCode sent it, line endings included, is what the crawler hands on.
    */
   codeSnippet: string;
   problemNumber: number;

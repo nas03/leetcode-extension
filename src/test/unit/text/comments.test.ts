@@ -199,8 +199,8 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
     expect(lines(written(slug, { description: backslashes(1, 'u0041') }))).toEqual(['/*', ...HEADER, '', backslashes(1, 'u0041'), '*/', ...UNDER_COMMENTS]);
   });
 
-  // Python3's included, where until P1-1b a blank line followed the docstring
-  it.each(['', ' ', '\n', '  \n \n'])('leaves a starter of %j out, in every language: the text is the comments alone', (codeSnippet) => {
+  // Python3's included, where until P1-1b a blank line followed the docstring. The last two are blank line breaks with a CR in them (P2-374)
+  it.each(['', ' ', '\n', '  \n \n', '\r\n', ' \r\n \r\n', '\r'])('leaves a starter of %j out, in every language: the text is the comments alone', (codeSnippet) => {
     for (const language of LANGUAGES) {
       expect(lines(written(language.slug, { codeSnippet }))).toEqual(lines(written(language.slug)).slice(0, -STARTER.length));
     }
@@ -249,11 +249,29 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
     expect(lines(written(language.slug, { codeSnippet: `${problem.codeSnippet}\n  ` }))).toEqual([...without.slice(0, -1), '  ', '']);
   });
 
-  // The line breaks inside a starter are LeetCode's still. A starter is split on `\n` alone, so one with CRLF line endings keeps the
-  // `\r` at the end of each of its lines, among the description's lines that end in LF: what such a file does in an editor is not
-  // measured, and whether it stays so is P2-374's to decide
-  it('keeps the line endings inside a starter with CRLF ones: the CR at the end of each of its lines, the line breaks at its end left out', () => {
-    expect(lines(written('mysql', { codeSnippet: 'a\r\nb\r\n\r\n' })).slice(-3)).toEqual(['a\r', 'b', '']);
+  // BACKLOG P2-374 — P2-66's pin, flipped on purpose. The line endings inside a starter are made LF, as the description's are and as the
+  // crawler makes a Python starter's when it is made runnable (`runnableStarter`): a starter LeetCode sends with CRLF line endings, or with
+  // a carriage return alone, gave a file of two line endings under a description whose lines end in LF. No capture shows a starter with such
+  // line endings (src/test/unit/leetcodeCrawler.network.test.ts): the starters of these rows are the test's
+  /** A starter as LeetCode sent it, with other line endings than LF, and the same one with LF: the first is written as the second. */
+  const OTHER_LINE_ENDINGS: readonly (readonly [sent: string, withLf: string])[] = [
+    ['a\r\nb\r\n\r\n', 'a\nb'], // P2-66's pin had the starter's first two lines come out `a\r` and `b`
+    ['a\rb\r\r', 'a\nb'], // a carriage return alone
+    ['a\r\nb\rc\nd', 'a\nb\nc\nd'], // the three mixed
+    ['a\r\n  \r\n', 'a\n  '], // the line of spaces at the end stays, as it does with LF
+    ['#!/usr/bin/env bash\r\nfirst line of the starter\r\n\r\nthird line', `#!/usr/bin/env bash\n${problem.codeSnippet}`], // the shebang too
+  ];
+
+  it.each(LANGUAGES)('$name: makes the line endings inside a starter LF, whatever LeetCode sent: the file holds one line ending', (language) => {
+    for (const [sent, withLf] of OTHER_LINE_ENDINGS) {
+      // The premises of what follows: the starter as sent holds a carriage return and is not the one with LF, whose text holds none.
+      // A red names the starter it was written from
+      expect(sent.includes('\r'), `the starter as sent: ${JSON.stringify(sent)}`).toBe(true);
+      expect(sent, `the starter as sent: ${JSON.stringify(sent)}`).not.toBe(withLf);
+      const expected = formatProblemContent(written(language.slug, { codeSnippet: withLf }));
+      expect(expected.includes('\r'), `the starter with LF: ${JSON.stringify(withLf)}`).toBe(false);
+      expect(formatProblemContent(written(language.slug, { codeSnippet: sent })), `the starter as sent: ${JSON.stringify(sent)}`).toBe(expected);
+    }
   });
 
   it.each(['fortran', 'Python3', ' golang', ''])('writes a problem whose language the table does not hold (%j) in Python3\'s docstring, as every problem was', (language) => {
