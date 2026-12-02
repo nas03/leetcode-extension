@@ -3966,6 +3966,25 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-404 · A `continue` between the two that closes an `await using` block, or passes a `finally` that awaits, waits uncounted `S`
+**Why:** Found while P2-371 was built: by reading first, then run. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`)
+counts what a `continue` between the step and the edit passes of loops — the waiting ones it leaves and the one it goes on with, and a
+plain `for` whose head declares `await using`, left (P2-371) —; an `await using` declaration by where its block ends in the text; an
+`await` by where it stands. A `continue` passes more than loops, and comes back into the loop's body, where the edit may be called later in
+the evaluation and stand in the text before the end of what the `continue` closes. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's
+emit to ES2022; throwaways in that spec, since removed; in a plain loop, a step that queues a microtask, then the edit in a later
+iteration] A block holding `await using held = resource()` that the `continue` closes, the edit after it in the same block: step, disposal
+start, the step's microtask, disposal end, edit. A `try` the `continue` leaves, with a `finally` that awaits: step, finally, the step's
+microtask, settled, edit. Each shape is read as `{ awaited: [] }`.
+**Done when:** the reading counts what a `continue` between the two passes on its way out — for each block it closes up to the loop it
+goes on with, an `await using` declared there before it; for each `try` it leaves, what waits in its `finally`, by the rules `readSeam`
+already has for where they stand —; rows of the table hold the two shapes, each turned red once by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file, beside P2-401. One road: `loopsPassedBy` walks the `continue`'s parents, and the same walk
+names the blocks and the `try` statements it leaves. A plain `for` whose head declares `await using` is counted since P2-371 where a
+`continue` leaves it: not this item's. In a `finally` more than an `await` waits — a `for await` there, an `await using` block [the review
+of P2-371; read, not run]. Nothing is asked of `break`, `return` or `throw` [read, not run]: the code a `break` goes on with stands after
+all it passes, in the text as in the evaluation, and `return` and `throw` end the flow.
+
 ### [ ] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
 **Why:** P2-383's record [executed 2026-12-02, lane text] names line 87 of `src/test/unit/brokenOutput.test.ts`, `expect(control.status).toBe(1)`,
 for one red gate of three, two other lanes running vitest beside it: by its lines the child died of `EPIPE` — line 86 passed — and of
@@ -4162,7 +4181,7 @@ beyond the `EPIPE` every green gate of CI has read; Windows, whose job's gate is
 106 + 3, 43 of them the two reports; `BACKLOG.md` 42 + 2; `CLAUDE.md` 10; `CHANGELOG.md` 6 —: the heading's `S` is `M` by its lines, as
 P2-383's was. (2026-12-03)
 
-### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
+### [x] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
 **Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with
 `ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)` and never reads its `parseDiagnostics`: a source TypeScript cannot parse — a brace
 too many, a keyword misplaced — still gives nodes, and what the walk collects of them is read as the seam's. Nothing shows it today: `npm run
@@ -4173,8 +4192,24 @@ those parse. Not measured: what the parser makes of a broken source — whether 
 the table says so; `npm run check` is green.
 **Notes:** free to take. One reading: `source.parseDiagnostics.length > 0` once the file is made. Not asked: whether a row may hold a diagnostic
 that harms nothing — none does.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads the parser's diagnostics first, once its source is
+made: a source with one is `unreadable`, naming the first by its line and its message — `seam.ts does not parse: line 10: Declaration or
+statement expected.` The Notes' one line does not compile: `parseDiagnostics` is not in `typescript`'s public types (TS2339 under `tsc`; vitest
+type-checks nothing, so the spec alone was green with it), so it is read through `parseDiagnosticsOf`, one cast, as `watch.test.ts` reads
+`ts.Diagnostics`. [executed 2026-12-03, macOS, TypeScript 5.9.3; throwaways in the spec, since removed] A file without the property makes
+`parseDiagnosticsOf` throw naming the property and the version; the reading calls it first of all [read], so no reading would then
+answer of a source that does not parse that nothing is awaited. Before the change the reading answered `{ awaited: [] }`, a green
+reading, for a seam in little with a brace too many — a `}` after the step, the edit left outside the loop; the parser says `Declaration
+or statement expected.` on the file's last line — and for one with a keyword misplaced — `const if = 1;` after the step, three
+diagnostics on its line, the first `'if' is not allowed as a variable declaration name.`. Two rows of the table, each red before the
+change and green after. Refused too, measured with the change and held by no row: a seam in little without the last character of its
+text — the function's `}`, its last line left empty —, `line 9: '}' expected.`; and one without its loop's `  }`, `line 8: '}' expected.`.
+Left as it is: the rows pin the wording of TypeScript's messages, so a `typescript` minor that rewords one turns them red, to be changed
+with it. Not taken: the public typed route — a program's `getSyntacticDiagnostics` of a `.ts` file returns that same array, and a
+program would be made for each of the table's sources [read in 5.9.3's `typescript.js`, not run]. Not refused: a source that parses and
+the checker refuses for a grammar error alone (P2-401).
 
-### [ ] P2-371 · A loop around the two whose body calls the step in one iteration and the edit in a later one: the wait between the two is counted nowhere `S`
+### [x] P2-371 · A loop around the two whose body calls the step in one iteration and the edit in a later one: the wait between the two is counted nowhere `S`
 **Why:** Found while P2-311 was built. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`) counts nothing of a `for await` —
 and since P2-311 of a `for (await using … of …)` — that is the loop around the two: in an iteration the edit is called in the step's turn. That
 holds while the two are called in one iteration. [executed 2026-12-02, Node v24.18.0, TypeScript 5.9.3's emit to ES2022, run; a throwaway in
@@ -4187,6 +4222,29 @@ counts in a loop around the step ("what may wait is counted"), under the same ki
 `continue` between, counted; one after the edit, not), and a mutant that leaves it out turns the first red. First run the `for await` form
 once, as the `for (await using … of …)` one was above.
 **Notes:** free to take. Not asked: which branch runs — the condition of the `if` is not read, as it is not for `break`.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads the `continue` statements of the seam's flow put
+between the two, and counts each loop that waits among those one of them passes: `loopsPassedBy` walks up from the `continue` to the loop
+it goes on with — the innermost, or the one its label names —, naming the loops it leaves and that one. [executed 2026-12-03, Node
+v24.18.0, TypeScript 5.9.3's emit to ES2022; a step that queues a microtask, then the edit; throwaways in the spec, since removed] The
+`for await` form of the Why, as the Done when asks: next asked, step, next asked, the step's microtask, edit — and without the
+`continue`, step, edit, the step's microtask. Beyond the letter of the Done when, measured: a `continue outer` whose label names a plain
+loop around a `for await` that holds the two asks that loop for its `return` and awaits it — next asked, step, return asked, the step's
+microtask, next asked, edit —, so every waiting loop on the way is counted, the labeled one and those left to reach it; and the review's
+finding, run after the review and folded in: the same `continue outer` out of a `for (await using held = open(); …;;)` that holds the two
+gives its resource up — step, disposal start, the step's microtask, disposal end, edit —, read as `{ awaited: [] }` before; out of a `for
+(await using held of helds)`, the same order, run at the second review's asking. Not counted, measured: a plain loop around the two (step,
+edit, the step's microtask), a `for` with `await using` in its head under an unlabeled `continue` (the same, then its disposal as the loop
+ends), and a `continue` before the step. Twelve rows; eight mutants, each restored with an empty `git diff --stat`: the rule left out — the
+five rows that count, the first row first; the label's text not compared — the first label row; every loop up to the function's edge, left
+and gone on with not told apart — the unlabeled row and the innermost-plain row; a `continue` anywhere — the three of after the edit and
+before the step; a plain `for` counted as gone on with — the unlabeled row; the loop it goes on with alone, the letter of the Done when —
+the two rows of a loop left for a plain loop around it; a plain `for` left and not counted — its row; a waiting `for…of` counted as left
+alone — the two unlabeled rows that count and the first label row. A label that names no loop around it passes none, as a row holds — the
+checker refuses that source (P2-401's class) —: the second review found the walk naming every loop up to the function's edge there, and
+the row is red as it stood and green as it was righted. Found, filed as P2-404: a `continue` that closes a block holding `await using`, or
+passes a `finally` that awaits, waits between the two — each run — and is read as `{ awaited: [] }`. The walk is `nodesIn` now, shared with
+`awaitsEvaluatedIn`. No product source changed. About 208 raw lines, 148 of them the spec's, over four files: the heading's `S` is `M` by
+its lines.
 
 ### [ ] P2-342 · `openUntitled` reads the text back alone: asked for an empty content, any open empty document passes for the one it asked for `S`
 **Why:** The review of P2-201c, by reading; not run. `isAsAsked` (`src/test/suite/untitled.ts`) compares a document's text with the content
@@ -4224,6 +4282,17 @@ which failed its own spec every time.
 `activeTextEditor` names then, in an empty group and in one with editors —; and where that can take a spec's reading of no editor, the helper
 shows what it gave up and closes that editor (`workbench.action.closeActiveEditor`), with a spec for it; or the record says why it does not.
 **Notes:** free to take. The helper's module comment (`src/test/suite/untitled.ts`) says the same.
+
+### [ ] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
+**Why:** The review of P2-372, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) refuses a source with a
+parse diagnostic alone (P2-372). The checker's grammar errors — `await` outside an `async` function, a modifier misplaced (TS1184) — are
+semantic diagnostics, reported once the file parses [read in TypeScript 5.9.3's `typescript.js`: `hasParseDiagnostics` gates them, and a
+program's `getSyntacticDiagnostics` of a `.ts` file returns the file's `parseDiagnostics`]. So a seam `tsc` refuses for one alone still
+gives the reading its nodes, as one that did not parse did: `npm run check`'s `tsc` fails first, so such a source is the spec's rows' alone.
+**Done when:** a human decides one of two: the reading asks the checker too — a program for each source, as `node16.test.ts` makes one —,
+with a row for a grammar error; or CLAUDE.md's Gotchas keep saying it is not refused, and this item is closed as kept.
+**Notes:** free to take once decided. To measure first, in a throwaway: what the reading makes of a seam in little whose function lost
+its `async` — whether its `await`s are counted the same. The decision is a human's.
 
 ### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block

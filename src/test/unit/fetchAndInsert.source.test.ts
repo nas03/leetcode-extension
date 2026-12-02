@@ -94,18 +94,69 @@ function declaresAwaitUsingInHead(loop: ts.ForOfStatement | ts.ForStatement): bo
  * the text; and the `await using` declarations there, which wait where their block ends, and the loops whose head declares one.
  */
 function awaitsEvaluatedIn(flow: ts.Node): (Wait | ts.VariableStatement)[] {
-  const waits: (Wait | ts.VariableStatement)[] = [];
+  return nodesIn(flow, (node): node is Wait | ts.VariableStatement => ts.isAwaitExpression(node)
+    || (ts.isForOfStatement(node) && (node.awaitModifier !== undefined || declaresAwaitUsingInHead(node)))
+    || (ts.isForStatement(node) && declaresAwaitUsingInHead(node)) || isAwaitUsing(node));
+}
+
+/**
+ * The nodes of `flow` that `is` holds of — in `flow` itself, and not in a function of its own inside it, which is another flow —, in the order of
+ * the text.
+ */
+function nodesIn<T extends ts.Node>(flow: ts.Node, is: (node: ts.Node) => node is T): T[] {
+  const found: T[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isAwaitExpression(node) || (ts.isForOfStatement(node) && (node.awaitModifier !== undefined || declaresAwaitUsingInHead(node)))
-      || (ts.isForStatement(node) && declaresAwaitUsingInHead(node)) || isAwaitUsing(node)) {
-      waits.push(node);
+    if (is(node)) {
+      found.push(node);
     }
     if (!ts.isFunctionLike(node)) {
       ts.forEachChild(node, visit);
     }
   };
   ts.forEachChild(flow, visit);
-  return waits;
+  return found;
+}
+
+/** What a `continue` statement passes on its way: the loops it leaves, and the one it goes on with. */
+interface LoopsPassed {
+  left: ts.IterationStatement[];
+  goneOnWith: ts.IterationStatement | undefined;
+}
+
+/**
+ * The loops a `continue` statement passes (BACKLOG P2-371): those it leaves, from the innermost around it up to the one it goes on with — the
+ * innermost loop, or the one its label names —, and that one. Gone on with, a `for await` waits for its next answer; left, it is asked for its
+ * `return` and awaits it; a `for…of` whose head declares `await using` gives its resource up either way; a plain `for` with such a head holds
+ * its resource while the loop goes on and gives it up as the loop is left. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to
+ * ES2022: a step that queues a microtask, then the edit in a later entry of the loop — after the microtask under each of those that wait, before
+ * it in a plain loop and under an unlabeled `continue` in a plain `for` with such a head] Nothing where no loop is gone on with inside the flow
+ * — the label names none, or a function's edge stands between —: a source the checker refuses.
+ */
+function loopsPassedBy(statement: ts.ContinueStatement): LoopsPassed {
+  const left: ts.IterationStatement[] = [];
+  for (let at = statement.parent; at !== undefined && !ts.isFunctionLike(at); at = at.parent) {
+    if (ts.isIterationStatement(at, false)) {
+      if (statement.label === undefined || (ts.isLabeledStatement(at.parent) && at.parent.label.text === statement.label.text)) {
+        return { left, goneOnWith: at };
+      }
+      left.push(at);
+    }
+  }
+  // No loop gone on with: nothing is passed, whatever loops stand around the `continue`
+  return { left: [], goneOnWith: undefined };
+}
+
+/**
+ * The parser's diagnostics of a source file (BACKLOG P2-372): a `SourceFile` has them at run time and its public type does not say so — `tsc`
+ * refuses the property with TS2339 —, so they are read through one cast, as `watch.test.ts` reads `ts.Diagnostics`. Were the property to go
+ * under a `typescript` bump, every reading would throw naming it, and not answer of a source that does not parse that nothing is awaited.
+ */
+function parseDiagnosticsOf(source: ts.SourceFile): ts.DiagnosticWithLocation[] {
+  const { parseDiagnostics } = source as unknown as { parseDiagnostics?: ts.DiagnosticWithLocation[] };
+  if (parseDiagnostics === undefined) {
+    throw new Error(`a SourceFile made by typescript ${ts.version} has no parseDiagnostics: this reading asks for it (BACKLOG P2-372)`);
+  }
+  return parseDiagnostics;
 }
 
 /**
@@ -126,12 +177,27 @@ function awaitsEvaluatedIn(flow: ts.Node): (Wait | ts.VariableStatement)[] {
  * is counted, and where a `for await` waits before its first body it awaits nothing — with the step in its iterable and the edit in its body
  * it waits between the two only when the edit is reached in an iteration after the first, and with no iteration not at all. A plain `for`
  * with such a head — `for (await using held = open(); ;)` — waits once, where the loop ends, and is counted when the loop ends after the step
- * and before the edit. Neither is counted when it is the loop around the two. A source is not read that does not hold one call of each, in
- * one function and the step first: its reading says so, for a reading of nothing would be green and say nothing.
+ * and before the edit, or as a `continue` between leaves it for a loop around it (BACKLOG P2-371). Neither is counted when it is the loop
+ * around the two — in an iteration the edit is called in the step's turn —, save where a `continue` lies between the two: it goes on with a
+ * loop and the edit is called in a later iteration, after what the loops it passes await (`loopsPassedBy`) — those it leaves and the one it
+ * goes on with, a `for await` that a `continue outer` leaves for a plain loop around it too. In a plain loop around the two a `continue`
+ * awaits nowhere — in a `for` with `await using` in its head too, which holds its resource while it goes on —, and one before the step or
+ * after the edit is not between. A source is not read that does not hold one call of each, in one function and the step first: its reading
+ * says so, for a reading of nothing would be green and say nothing. Nor is one that does not parse (BACKLOG P2-372): the parser gives nodes
+ * of a source it cannot read — [executed 2026-12-03, TypeScript 5.9.3] a seam in little with a brace too many and one with a keyword
+ * misplaced were each read as `{ awaited: [] }`, the two calls found —, so the parser's first diagnostic is read before the calls, and the
+ * reading names it by its line and its message.
  */
 function readSeam(text: string, file: string): Reading {
   // Parent pointers are asked for: the function a call is in is read by walking up from the call, and the parser sets none unless asked
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  // A source TypeScript cannot parse still gives nodes, and the walk below would read them as the seam's (BACKLOG P2-372): the parser's first
+  // diagnostic is the reading instead, by its line and its message
+  const [first] = parseDiagnosticsOf(source);
+  if (first !== undefined) {
+    const line = source.getLineAndCharacterOfPosition(first.start).line + 1;
+    return { unreadable: `${file} does not parse: line ${line}: ${ts.flattenDiagnosticMessageText(first.messageText, ' ')}` };
+  }
   const steps = callsOf(source, 'deps.beforeEdit', source);
   const edits = callsOf(source, 'target.edit', source);
   if (steps.length !== 1) {
@@ -164,22 +230,34 @@ function readSeam(text: string, file: string): Reading {
   // The end of a plain `for` whose head declares `await using`, where it waits once: after the step was called — before the loop or in it
   // — and before the edit was
   const loopEndsBetween = (loop: ts.ForStatement): boolean => step.getEnd() <= loop.getEnd() && loop.getEnd() <= edit.getStart(source);
+  // A `continue` after the step was called and before the edit — a statement, so never among the edit's arguments (BACKLOG P2-371)
+  const continuesBetween = nodesIn(flowOf(step, source), ts.isContinueStatement)
+    .filter((each) => startOf(each) >= step.getEnd() && each.getEnd() <= edit.getStart(source));
+  // What each `continue` between passes, read loop by loop: a loop it leaves, or the one it goes on with
+  const passes = continuesBetween.map(loopsPassedBy);
+  const leftBy = (loop: ts.ForOfStatement | ts.ForStatement): boolean => passes.some(({ left }) => left.includes(loop));
+  const goneOnWithBy = (loop: ts.ForOfStatement | ts.ForStatement): boolean => passes.some(({ goneOnWith }) => goneOnWith === loop);
   const awaited = awaitsEvaluatedIn(flowOf(step, source)).filter((each) => {
     if (isAwaitUsing(each)) {
       return disposedBetween(each);
     }
+    // A plain `for` whose head declares `await using` waits where it ends, and as a `continue` between leaves it: its resource is given up then,
+    // and held while the loop goes on
     if (ts.isForStatement(each)) {
-      return loopEndsBetween(each);
+      return loopEndsBetween(each) || leftBy(each);
     }
     // After the step was called and before the edit's call ends — an await among the edit's arguments is evaluated before the edit is
     // called
     const putBetween = startOf(each) >= step.getEnd() && startOf(each) < edit.getEnd();
     // A `for…of` around the step, the edit after the loop
     const aroundStep = ts.isForOfStatement(each) && loopAroundStep(each);
-    // Any of the three is a wait between the two calls, save when the edit is among what is waited for: that wait is the edit's own. The
+    // A waiting `for…of` around the two that a `continue` between goes on with or leaves: the edit is called in a later iteration, after what
+    // it awaits
+    const continued = ts.isForOfStatement(each) && (leftBy(each) || goneOnWithBy(each));
+    // Any of the four is a wait between the two calls, save when the edit is among what is waited for: that wait is the edit's own. The
     // step among what is waited for — awaited, or called as the iterable of a `for…of` is made — may wait for nothing between when the
     // first iteration's body calls the edit: what may wait is counted
-    return (putBetween || awaitsCall(each, step) || aroundStep) && !awaitsCall(each, edit);
+    return (putBetween || awaitsCall(each, step) || aroundStep || continued) && !awaitsCall(each, edit);
   })
     .map((each) => ({
       line: source.getLineAndCharacterOfPosition(each.getStart(source)).line + 1,
@@ -369,6 +447,73 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
     source: inLittle([], 'for (await using held = open(); ;) {\n      break;\n    }\n    deps.beforeEdit?.();'),
     reading: { awaited: [] },
   },
+  // BACKLOG P2-371. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022] With a `continue` between the two in a loop around
+  // them, a step that queues a microtask, then the edit in a later iteration: `for await` — next asked, step, next asked, the step's microtask,
+  // edit; `for (await using … of …)` — step, disposal start, the step's microtask, disposal end, edit; a `continue outer` to a plain loop around
+  // the `for await` — next asked, step, return asked, the step's microtask, next asked, edit; one out of a `for (await using held = open();
+  // …;;)` and one out of a `for (await using held of helds)` — step, disposal start, the step's microtask, disposal end, edit, each. In a
+  // plain loop — a `for` with `await using` in its head too, which holds its resource while it goes on —, under no `continue`, and under one
+  // before the step, the edit comes before the microtask: step, edit, the step's microtask.
+  {
+    name: 'counts a `for await` around the two with a `continue` between: the step is called in one iteration and the edit in the next, after the answer it waits for',
+    source: loopingInLittle('for await (const attempt of attempts(editor))', ['if (first) { deps.beforeEdit?.(); continue; }', 'target.edit(builder);'], []),
+    reading: { awaited: [{ line: 2, text: 'for await (const attempt of attempts(editor)) { if (first) { deps.beforeEdit?.(); continue; } target.edit(builder); }' }] },
+  },
+  {
+    name: 'counts nothing of a `for await` around the two with a `continue` after the edit: in an iteration the edit is called in the step\'s turn',
+    source: loopingInLittle('for await (const attempt of attempts(editor))', ['deps.beforeEdit?.();', 'target.edit(builder);', 'continue;'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for (await using … of …)` around the two with a `continue` between: its resource is given up — awaited — before the edit of the next iteration',
+    source: loopingInLittle('for (await using attempt of attempts(editor))', ['if (first) { deps.beforeEdit?.(); continue; }', 'target.edit(builder);'], []),
+    reading: { awaited: [{ line: 2, text: 'for (await using attempt of attempts(editor)) { if (first) { deps.beforeEdit?.(); continue; } target.edit(builder); }' }] },
+  },
+  {
+    name: 'counts nothing of a `for (await using … of …)` around the two with a `continue` after the edit',
+    source: loopingInLittle('for (await using attempt of attempts(editor))', ['deps.beforeEdit?.();', 'target.edit(builder);', 'continue;'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing of a `continue` before the step in a `for await` around the two: the answer it waits for comes before the step was called',
+    source: loopingInLittle('for await (const attempt of attempts(editor))', ['if (stale(attempt)) { continue; }', 'deps.beforeEdit?.();', 'target.edit(builder);'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing of a `continue` between in a plain loop around the two: the edit of the next iteration comes at once, before the step\'s microtask',
+    source: inLittle(['    if (first) {', '      continue;', '    }']),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing of an unlabeled `continue` between in a `for (await using …;;)` around the two: it waits where the loop ends, and a `continue` that goes on with it does not end it',
+    source: inLittle(['    if (first) {', '      continue;', '    }'], STEP, EDIT, '  for (await using attempt = open(); attempts(editor);) {'),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for (await using …;;)` around the two that a `continue outer` leaves for a plain loop around it: its resource is given up — awaited — as it is left',
+    source: loopingInLittle('outer: for (let attempt = 0; attempt < 2; attempt++)', ['for (await using held = open(); attempts(editor);) {', '  if (first) { deps.beforeEdit?.(); continue outer; }', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 3, text: 'for (await using held = open(); attempts(editor);) { if (first) { deps.beforeEdit?.(); continue outer; } target.edit(builder); }' }] },
+  },
+  {
+    name: 'counts nothing of a `continue` whose label names no loop around it: the checker refuses that source, and the reading passes none',
+    source: loopingInLittle('for await (const attempt of attempts(editor))', ['if (first) { deps.beforeEdit?.(); continue nowhere; }', 'target.edit(builder);'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing of a `continue` between whose innermost loop is a plain one, in a `for await` around the two: the inner loop goes on at once, and the edit is called in the second step\'s turn',
+    source: loopingInLittle('for await (const attempt of attempts(editor))', ['for (let i = 0; i < 2; i++) {', '  deps.beforeEdit?.();', '  continue;', '}', 'target.edit(builder);'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts the loop its label names, past a loop of another label: from a plain loop labeled `inner`, inside a `for await` labeled `outer`, `continue outer` goes on with the `for await`',
+    source: loopingInLittle('outer: for await (const attempt of attempts(editor))', ['inner: for (let i = 0; i < 1; i++) {', '  if (first) { deps.beforeEdit?.(); continue outer; }', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 2, text: 'for await (const attempt of attempts(editor)) { inner: for (let i = 0; i < 1; i++) { if (first) { deps.beforeEdit?.(); continue outer; } target.edit(builder); } }' }] },
+  },
+  {
+    name: 'counts a `for await` around the two that a `continue outer` leaves for a plain loop around it: it is asked for its `return`, and awaits it',
+    source: loopingInLittle('outer: for (let attempt = 0; attempt < 2; attempt++)', ['for await (const each of eachs(editor)) {', '  if (first) { deps.beforeEdit?.(); continue outer; }', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 3, text: 'for await (const each of eachs(editor)) { if (first) { deps.beforeEdit?.(); continue outer; } target.edit(builder); }' }] },
+  },
   {
     name: 'counts the step awaited: the seam drops its result, and the edit follows in its turn',
     source: inLittle([], 'await deps.beforeEdit?.();'),
@@ -441,6 +586,18 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
       '}',
     ].join('\n'),
     reading: { unreadable: 'seam.ts calls deps.beforeEdit in one function and target.edit in another: this reading is of the two in one, and of nothing that passes between two' },
+  },
+  // BACKLOG P2-372. [executed 2026-12-03, TypeScript 5.9.3] The parser gives nodes of a source it cannot read: with the step and the edit
+  // where the reading finds them, each of these two was read as `{ awaited: [] }` — a green reading of a seam that is no code.
+  {
+    name: 'is not made of a source that does not parse, a brace too many: the parser leaves the two calls where the reading finds them',
+    source: inLittle(['    }']),
+    reading: { unreadable: 'seam.ts does not parse: line 10: Declaration or statement expected.' },
+  },
+  {
+    name: 'is not made of a source that does not parse, a keyword misplaced: the first of its diagnostics is the one named',
+    source: inLittle(['    const if = 1;']),
+    reading: { unreadable: "seam.ts does not parse: line 6: 'if' is not allowed as a variable declaration name." },
   },
 ];
 

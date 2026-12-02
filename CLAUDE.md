@@ -383,7 +383,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - A spec that reads a source parses it as TypeScript: `readme.test.ts` the sources, for the messages they raise (INFRA-8);
   `fetchAndInsert.source.test.ts` `src/fetchAndInsert.ts`, for what the seam awaits between its step and its edit, which a run of the
   suite does not show (P2-189). Such a reading refuses a source it cannot read — a call it looks for, found no times or twice, or the two
-  calls no longer in one function — instead of answering "nothing found", which would be green; refused, it says which. Then the call is
+  calls no longer in one function; for the seam's, a source that does not parse too (P2-372) — instead of answering "nothing found", which
+  would be green; refused, it says which. Then the call is
   renamed in the spec with the seam, or the edit is kept where the step is — or the reading and its table are changed with the code.
   `ts.createSourceFile(file, text, ts.ScriptTarget.Latest)` sets no parent pointer in TypeScript 5.9.3 unless its fourth argument is
   `true` [executed 2026-12-01: an `await` and its operand without one when the argument is left out or `false`, with one when `true`],
@@ -617,9 +618,20 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `for await` is — put between, around the step with the edit after the loop, with the step in its iterable —, what may wait being
   counted: with the edit reached in the first iteration's body it waits for nothing between. `for (await using held = open(); ;)`, which
   waits once where the loop ends, when that end lies between the two calls. Neither as the loop around the two. `for await (await using
-  … of …)` is one statement, counted as the `for await` it also is. Not read: a loop around the two whose body calls the step in one
-  iteration and the edit in a later one, through a `continue` between them (BACKLOG P2-371); nor a source that does not parse, which is
-  read as the parser left it (BACKLOG P2-372).
+  … of …)` is one statement, counted as the `for await` it also is. Since P2-371 a `continue` put between the two is read for the loops it
+  passes — those it leaves, and the one it goes on with: the innermost loop, or the one its label names —, and each of them that waits is
+  counted: a `for await` asked for its `return` as a `continue outer` leaves it for a plain loop around it, and a `for`
+  whose head declares `await using`, left — its resource given up — [executed 2026-12-03, Node v24.18.0: the edit of the next
+  iteration comes after the step's microtask — before it in a plain loop, in a `for` with `await using` in its head
+  under an unlabeled `continue`, and under a `continue` before the step]; a plain loop among them, a `continue` before the step
+  and one after the edit count nothing. Not counted: a `continue` that closes a block holding `await using` on its way out, or passes
+  `finally` that awaits (BACKLOG P2-404). A source that does not parse is refused since
+  P2-372: the parser still gives nodes of such a source, and [executed 2026-12-03, TypeScript 5.9.3] a brace too many and a keyword misplaced
+  were each read as `{ awaited: [] }` before. The reading names the parser's first diagnostic by its line and its message —
+  `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in
+  `parseDiagnosticsOf`, which throws naming the property were a file to lack it. The two rows pin the wording of TypeScript's messages, so
+  a `typescript` minor that rewords one turns them red. Not refused: a source that parses but the checker refuses for a grammar error
+  alone — `await` outside an `async` function, a modifier misplaced —, a semantic diagnostic and `tsc`'s to report (BACKLOG P2-401).
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
