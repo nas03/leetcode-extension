@@ -3810,6 +3810,7 @@ functions it covers rather than the variable, and a row of the spec's own text s
 **Done when:** a human has pressed F5 in this repo's VS Code window once — the Extension Development Host starts with no "waiting for
 preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save under it — and `npm run watch` has run once on Windows (the
 job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
+**F5, seen by a human (2026-12-02, macOS arm64):** F5 in this repo's window ran the watch task (`node ./scripts/watch.js`), the Extension Development Host opened with no preLaunchTask left spinning, and `out/extension.js` was the bundle afterwards (691344 bytes, axios inside, written 07:26). Left: one run of `npm run watch` on Windows, which no machine here can give — the item stays open for it alone.
 
 ### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
