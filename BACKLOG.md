@@ -7743,7 +7743,7 @@ and searched for a place that still says the probe stages an archive uncondition
 Commands. Not run by it: `npm run test:ext`.
 Size: 59 raw lines — BACKLOG.md 57 (56 added, 1 removed), CLAUDE.md 2 (1 added, 1 removed).
 
-### [!] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored — needs human `S`
+### [ ] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored `S`
 **Why:** The review of INFRA-38a. `src/test/unit/vscodeDownload.test.ts` reads the library's transpiled `out/download.js`, to hold the two
 deadline messages to what it stages. `.github/dependabot.yml` ignores none of the library, so its minor and patch updates come in the weekly group
 of the devDependencies, and one that recompiles `unzipVSCode` fails `npm run check` until the reading is made again. The file's own rule: "a
@@ -7751,7 +7751,7 @@ dependency that `npm run check` refuses to move must be ignored here: a pull req
 **Done when:** a human has said which it is: the library stays in the groups, the rule gets its exception written in `dependabot.yml`'s comment,
 and the reading's red stands as the signal to read the library again (INFRA-38a's Decision (1)); or the library is ignored, as `mocha`'s majors
 are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are the infra lane's: route this item there.
-**Blocked:** a human's decision — unblocked when it is written here.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the library stays in Dependabot's groups. `dependabot.yml`'s comment gets the exception written: a red bump of `@vscode/test-electron` is the signal to read the library again and remake INFRA-38a's reading. No `pinned` row. The infra lane's.
 **Attempts:** 0 — nothing for the loop to try.
 
 ### [x] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
@@ -8764,7 +8764,7 @@ updates alone; that an `ignore` rule by name suppresses security updates too; th
 **Done when:** a human reads Dependabot's options reference and settles each; the config follows — the `axios` rule goes if it
 suppresses security updates and `allow` covers version updates —, with `src/test/unit/dependabot.test.ts`; GitHub's check of the config
 after the next push is read; the pull request that bumps `@types/node` 22 → 26 is closed (the config ignores that major since INFRA-11).
-**Blocked:** needs a human — the reference is online and a pull request is GitHub's.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the config stays as INFRA-11 wrote it: `allow: dependency-type: development` on the npm entry, and the `axios` ignore rule beside it, since `axios` is the one runtime dependency and its bumps are a human's (rule 5). Left for a human: GitHub's check of the config after `autonomy` first reaches `main`, and closing the `@types/node` 26 pull request (#4), which is GitHub's.
 **Read 2026-12-02:** Dependabot reads `.github/dependabot.yml` from the default branch, `main`, which still holds the old file: its last runs (2026-12-01, `npm_and_yarn` and `github_actions`) succeeded on it. The new file's check comes with the first push of `autonomy` into `main` — the release of 1.0.6 does not carry it (`release-1.0.6` predates INFRA-11).
 
 ### [ ] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
@@ -9139,14 +9139,9 @@ lost there; the change makes that hold by construction, should an `await` ever c
 of CONTEXTS, VIEWS and TERMINAL hand on no `end`, as their reach steps press keys of the probe's own (F1, Enter, `down`) that would be read
 as stray, and no chord is open between them.
 
-### [!] INFRA-113b · One run on macOS with a real keystroke from another app, reported `DISTURBED` `S`
+### [x] INFRA-113b · One run on macOS with a real keystroke from another app, reported `DISTURBED` `S`
 **Done when:** one run on macOS with a real keystroke from another app shows it logged as "Received keydown" and reported `DISTURBED`.
-**Blocked:** needs a person at an unlocked desktop — on 2026-12-02 the frontmost process was `loginwindow` (pid 420: the desktop locked, read
-with `osascript` asking System Events for the frontmost process), so no keystroke can reach a window; none was sent. Unblocked when a human
-runs: `node scripts/test/keybinding.test.js`, and once it prints "with the extension, in 5 more states of the editor:", clicks into the
-probe's VS Code window — a key typed while another app has the focus goes to that app — and taps ArrowRight a few times. Expected: one or
-more `DISTURBED` lines naming `modifiers: [], code: ArrowRight`, and the run ending "… check(s) disturbed by a key from the desktop: run the
-probe again" (exit 1). The tap lands inside one key's window, as the gap between two has zero width (INFRA-113a). **Attempts:** 0.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** closed unmeasured. A key from the desktop is read and reported `DISTURBED` on fake logs (INFRA-30, INFRA-113a, INFRA-132), and one real stray `MetaLeft` was reported so by a floor run on 2026-12-02 (INFRA-111's session). A tap by hand would prove no more than that.
 
 ### [x] INFRA-112 · Without the extension, nothing proves VS Code's own keybindings registered before a key is read as bound to nothing `S`
 **Why:** Review of INFRA-29. The instance without the extension still sleeps 3 s after its log is proven, as both did before INFRA-29: a
