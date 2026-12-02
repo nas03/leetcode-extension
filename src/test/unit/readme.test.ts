@@ -321,7 +321,7 @@ const FIRST_LISTED: [input: string, first: string[]][] = [
 // another number with the gate green. Each is read from the README here, and the code is held to what was read.
 
 /**
- * A reader of a number the README states: the phrasing it reads the number in — "300 ms", "10 problems" — and the spec that holds the code
+ * A reader of a number the README states: the phrasing it reads the number in — "50 ms", "10 problems" — and the spec that holds the code
  * to what it reads, one thing (BACKLOG INFRA-71). A reader's spec reads its number through `numberStated`, which keeps what the reader read,
  * and the catch-all of INFRA-41 takes a number as read from what a reader's spec read in the run alone: a reader whose spec is deleted, or
  * emptied, reads nothing, and the numbers its phrasing covers are red in the catch-all, the reader named.
@@ -352,7 +352,7 @@ interface Reader {
 const NUMBER_WORDS = new Map(Object.entries({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, a: 1 }));
 
 /**
- * The numbers the README states everywhere `reader` reads them — "300"; "10"; the "five" and the "ten" of a range —, one list per place; the
+ * The numbers the README states everywhere `reader` reads them — "50"; "10"; the "five" and the "ten" of a range —, one list per place; the
  * reader's from then on. A spec that reads fails when no place states them, or when two places disagree: the README is then not one voice
  * on what the code does.
  */
@@ -364,7 +364,7 @@ function readBy(reader: Reader): number[] {
   return stated[0];
 }
 
-/** The one number the README states everywhere `reader` reads it — "300 ms", "10 problems". */
+/** The one number the README states everywhere `reader` reads it — "50 ms", "10 problems". */
 function numberStated(reader: Reader): number {
   return readBy(reader)[0];
 }
@@ -518,7 +518,7 @@ const READERS: Record<string, Reader> = {
     title: 'the delay after the last keystroke: the search starts no earlier',
     holds: async (stated) => {
       const delay = stated();
-      // That each keystroke starts the wait again is the extension suite's (src/test/suite/pickProblem.test.ts)
+      // That each keystroke starts the wait again is a unit spec's (src/test/unit/pickProblem.test.ts, BACKLOG P2-54) and the extension suite's
 
       // One millisecond short of it: nothing is asked
       expect((await typedFor('8', delay - 1)).asked, 'asked before the README\'s delay').toEqual([]);

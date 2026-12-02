@@ -795,7 +795,7 @@ it closes the list and fetches nothing. Before, a failed search left the list em
 <details>
 <summary><strong>Autocomplete is slow</strong></summary>
 
-- A search starts 300 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
+- A search starts 50 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
   exception is the first search of a day, and any typed while it is still on its way: they wait for the list to download first
   (about 42 requests in a row), and the list says so in one row, `Downloading LeetCode's problem list`, until they answer (see
   "Search Examples")

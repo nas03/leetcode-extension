@@ -6409,7 +6409,7 @@ Not measured: how a tab typed between two words is filtered; how often a user ty
 before that.
 **Attempts:** 0
 
-### [ ] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
+### [!] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
 pins it), so `LCP 06` and `lcp` are a title's text, and no title is an id: nothing is listed, although the list holds such ids and
 the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, whose two titles are made up). `numberOf` of
@@ -6417,6 +6417,48 @@ the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, w
 **Done when:** a human decides whether an id like `LCP 06` — as the list writes it, in either case, with or without its zeros (P2-43)
 — is matched against the ids, as a number is by its first digits; if it is, `searchProblemList` matches so with its specs, the order
 of P0-10a kept, and README's "Search Examples" says so.
+**Notes:** needs human. The Why's "although the list holds such ids" does not hold: LeetCode's problem list, paged as
+`fetchProblemList` pages it, holds no id that is not a number. A human's capture of 2026-12-01 read all 4128 entries and found none —
+"the `LCP` problems are not in it" (P2-171's record, in the inbox of the final lane) — and the human's decision of that day dropped the
+non-numeric id from P2-171 "as the list holds none". A human's capture of 2026-11-30 fetched the whole list as well (P2-47's record:
+4128 entries, 4128 distinct `frontendQuestionId`s) and says nothing of their form. So `LCP 06` typed lists nothing because there is no such
+problem to list: read as an id, it would list nothing as well, for no entry's id starts with `LCP`.
+Measured before the decision [executed 2026-12-03, macOS arm64, vitest 5.1.2, by a throwaway `it` in `src/test/unit/search/local.test.ts`,
+since removed; the extension suite and the floor not run for it]: the five captured pages under `src/test/unit/responses/` (the problems 1
+to 100, 101 to 200, 601 to 700, 701 to 800 and 801 to 900) hold 500 entries, every id digits and no title holding "lcp".
+`parseSearchQuery` reads `LCP 06`, `LCP 42`, `lcp 42`, `LCP 042`, `lcp`, `LCP`, `LCP 07`, `lcp pair` and `e: LCP 42` as a title's text
+(`numberPrefix: null`), and `searchProblemList` lists nothing for each of the nine: on the spec's list of `local.test.ts`, which holds
+`LCP 42` "Pair Sum" and `LCP 07` "Sum of Two Coins" — titles made up, as its doc says —, and on the 500 captured entries. Their titles find
+both, on the spec's list: `pair sum` lists LCP 42 and `coins` LCP 07. A number is read as before: `42` and `042` list 42 on the captured
+entries, `6` and `06` 6, 60, 61 and 62 — the first four, the limit asked there being 4. The row of such an entry would read
+`LCP 42. Pair Sum`: `padStart(4, '0')` leaves an id of four characters or more as it is (`toRow`, `src/pickProblem.ts`) [read], and an
+answer of no problem leaves the list with no rows (`showProblems`, the same file) [read]. Not measured: what VS Code's own list lists for
+`LCP 06` in the pause before the search answers; the entries of the other pages, which are in no file under `src/test/`; the form such an
+id has in LeetCode's list, which no capture holds — none can, while the list holds none.
+The doc of the spec's list (`src/test/unit/search/local.test.ts`) says the list "stands for LeetCode's full one", with two problems
+"whose id is not a number — LeetCode has such ids": stale as to the list, by the capture. P2-400 below is to reword it; the two
+entries stay, the fixture of the order.
+The loop's recommendation: it is not — there is no id to match an id against —, and the item closes as it stands: by "it is not" a user
+loses nothing that the list gives today, for no such problem can be picked from it. Should LeetCode's list come to hold such ids, the Done
+when's build is: `parseSearchQuery` reads a leading run of letters, a space and digits as an id prefix — in either case, the zeros after
+the letters stripped as P2-43 strips a number's, which holds only if the list writes such an id unpadded, as it writes a number —,
+`searchProblemList` matches `questionId` by its first characters, whatever the case, as a number is matched by its first digits, the
+order of P0-10a kept (`byNumber`), with specs and README's "Search Examples".
+**Blocked:** a human's decision — the loop recommends "it is not", the item closing as now; unblocked when a human decides; a capture of
+the whole list showing an id that is not a number reopens it, the decision still a human's.
+**Attempts:** 0
+
+### [ ] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
+**Why:** Found in the review of P2-307's record (above). The list of `src/test/unit/search/local.test.ts` is documented as one that "stands
+for LeetCode's full one", "with two problems whose id is not a number — LeetCode has such ids, and `parseInt` gives NaN for them". LeetCode
+has such problems; its list does not hold them: a human's capture of 2026-12-01 found no id that is not a number among the 4128 entries
+(P2-171's record), and the five captured pages hold none (P2-307's record). The two entries are the fixture of P0-10a's order: an id that
+is not a number comes after every number. No spec depends on their standing for LeetCode's list, and README says nothing of such ids.
+**Done when:** the doc comment says what the two entries stand for — no capture, and none to be made while the list holds none; the
+fixture of the order alone —, as P2-171's decision keeps the crawler's handling of such an id what its unit specs say; no row, no
+assertion and no entry of the list changes; `npm run check` exits 0. For the integrator, beside it: P2-171's Done when (the inbox of the
+final lane) still asks for a capture of such an entry and for the acceptance pass to list it, which its Decision of 2026-12-01 dropped.
+**Notes:** in no lane's line — `scripts/lanes.conf` is the integrator's to edit —, the search lane's by its file: the spec is the lane's.
 
 ### [x] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
@@ -6453,7 +6495,7 @@ lists that carry flags since, none the other way round. Not taken: the two `### 
 "New Problem File" section, which says of its list that it is the one of Fetch Problem and nothing more of the mark. The fixes were not read
 again.
 
-### [ ] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request `S`
+### [x] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request `S`
 **Decision (human, 2026-11-30):** shorten the pause to about 50 ms (not 0). Build it with its specs and README.
 **Why:** Found while measuring P0-10e. `pickProblem` (`src/pickProblem.ts`) waits `searchDelay`, 300 ms, after a keystroke before it searches —
 from when every search asked LeetCode. Since P0-10e a search over a kept list of 4,124 problems takes about 0.2 ms in memory (measured under
@@ -6464,6 +6506,31 @@ state it —, gets shorter, or goes; what is decided is built with its specs, an
 the list downloads) and P1-3 (a difficulty filter, which would run in memory too).
 **Notes:** P2-86 (done) leaves the rows of a prefixed search on the list until the next search answers, so the shorter this pause is, the
 shorter they are stale.
+**Done:** this commit — the command's default pause is 50 ms (`searchDelay`, `src/pickProblem.ts`), by the decision above, and
+README's "Autocomplete is slow" says so. The digit is the unit specs', under fake timers: the reader `delay` of
+`src/test/unit/readme.test.ts` holds the command to the README's number as before — one millisecond short of it nothing is asked, at
+it the search is —; the download row's spec of `src/test/unit/pickProblem.test.ts` reads the pause at 49 ms and at 50; and a spec new
+in that file types three texts 30 ms apart and reads nothing asked until the pause after the last has passed, then one search, for the
+last text alone. [executed 2026-12-03] A default of 49 and one of 51, before the new spec was written, turn the reader and the
+download row's spec red; 300 turns those two and the new spec red; the wait not started again at a keystroke turns the new spec red
+alone in its file. In the tree one spec of the suite and one of the unit specs stated the default, not two of the suite.
+The suite's spec (`src/test/suite/pickProblem.test.ts`) keeps what the old one read on the extension host in a form that rests on no
+stall: its three keystrokes are typed in one turn, where no timer of the host's runs between them; the search is asked for the last
+text alone, and no earlier than half the pause after the last keystroke, on `performance.now()` — the timers' clock, where the wall
+clock's granularity, not measured on Windows, could round a 49 read short. The old form — 40 ms between the keystrokes, nothing asked
+within 200 ms of the last — was true of a host that stalls for under 100 ms, and of a 50 ms pause no such reading is left: a stall of
+10 ms between two keystrokes 40 ms apart would ask for the earlier text, and rightly. So the suite reads none, and the digit is read
+under fake timers. [executed 2026-12-03, macOS arm64, VS Code 1.149.0] Green, 329 passing: in the spec's first form, its bound
+49 ms by `Date.now()`, the search started 50 ms after the keystroke in the run read. On the final form a default of 0 is red, `the
+search started 1.3082500000000437 ms after the last keystroke`, and the wait not started again at a keystroke is red, three searches.
+[executed 2026-12-03, Node v24.18.0 under vitest, a throwaway spec since removed] A timer of 50 ms, the loop woken every 5 ms,
+fired 49.6 to 51.8 ms after it was made on `performance.now()`, made 0, 1, 2, 3 and 5 ms into the turn of the loop alike: its clock
+starts when it is made. The item's review took it to start with the turn, which would have fired the timer that much early; not so.
+Not run: the floor (Node 16.14.2), Linux, Windows.
+`typed()` of the unit file lets a second of the fake clock pass, so that the download row's specs rest on no digit of the pause.
+CHANGELOG under Unreleased, "Changed"; CLAUDE.md's line of the README's numbers, and the three doc comments of
+`src/test/unit/readme.test.ts` that cite the README's number, with it. P2-49a's ratify list and P2-366's Why, which stated 300 ms as
+what is, say since when it is 50 (2026-12-03).
 
 ### [x] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
 **Why:** Left by P0-10e. Lane features' P1-10b (`8f34990`) was not integrated when P0-10e was built, and git reports a conflict for hunks that
@@ -6499,7 +6566,8 @@ shows; a suite spec drives it on VS Code's own list with a search answered by ha
 names the row. For a human to ratify: (1) a row, not the placeholder — whether VS Code shows the placeholder under typed text was not
 measured; (2) the row is asked of an optional method of the crawler, read once `searchProblems` is called, and a crawler without the method
 gets no row — `keptProblemList()` copies the whole list at each search, and could not tell "no method" from "no list"; (3) the row comes
-when the search is asked (300 ms after the keystroke, by default), not at the keystroke; (4) the CHANGELOG bullet under `### Fixed`.
+when the search is asked (300 ms after the keystroke by default when written; 50 ms since P2-54), not at the keystroke; (4) the
+CHANGELOG bullet under `### Fixed`.
 **Split after its review (2026-12-02, the loop's decision):** the whole change came to 622 lines against the limit of about 400 — counted
 after the review, not before —, so the specs of the row among the rows the list shows, and of the crawler's word during a refresh and after
 a day, are P2-49b's. The code is this slice's whole: the favourites stay above the row and pickable, a failed search's row gives way to it,
@@ -6553,9 +6621,10 @@ follow-ups of P2-49a's review are P2-366 to P2-369 (2026-12-02).
 ### [ ] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
 **Why:** Found in the review of P2-49. `showProblems` (`src/pickProblem.ts`) sets `quickPick.items` to a new array when a search begins to
 wait for LeetCode's problem list and when it stops, and on VS Code's own list a new set of rows puts the focus on the first row (CLAUDE.md,
-Gotchas). The row comes 300 ms after the keystroke and goes with the answer: a user who had walked down the favourites and typed on may find
-the focus back on the first row — whether VS Code does that here, nothing measured. A click on a star keeps both (`keepScrollPosition`,
-`activeItems`). P2-49b's suite spec reads the focus right after the row came, where the first row is the favourite and the focus belongs there.
+Gotchas). The row comes 300 ms after the keystroke (50 ms since P2-54) and goes with the answer: a user who had walked down the
+favourites and typed on may find the focus back on the first row — whether VS Code does that here, nothing measured. A click on a star
+keeps both (`keepScrollPosition`, `activeItems`). P2-49b's suite spec reads the focus right after the row came, where the first row is
+the favourite and the focus belongs there.
 **Done when:** a suite spec on VS Code's own list reads the focused row before the row comes and after it went, on a list long enough to
 scroll: if the focus and the scroll stay, the item closes with that measurement; if not, the row's coming and going leave both where they
 were, as a click on a star does, and the spec holds it.

@@ -31,6 +31,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list says which problems are Premium-only**: the row of a problem whose description LeetCode gives to subscribers only reads
   `Difficulty: Medium (Premium)`, in the rows of a search and among the favourites the kept problem list holds. It read like a free
   problem's, and the message came only after the pick (BACKLOG P2-55).
+
+### Changed
+
+- **The list searches sooner after you stop typing**: a search starts 50 ms after the last keystroke, where it waited 300 ms — from when
+  every search asked LeetCode. A search now runs over the problem list the extension keeps, in memory; only the first search of a day, and
+  any typed while that list is still downloading, wait for LeetCode (BACKLOG P2-54).
+
 ### Added
 
 - `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument
