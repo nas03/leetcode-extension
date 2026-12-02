@@ -1,4 +1,6 @@
 import axios from 'axios';
+import * as fs from 'fs';
+import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
 import { cacheTtlMinutesOf, LeetCodeCrawler, ListCancellation, PROBLEM_LIST_DEADLINE_MS, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
@@ -2281,6 +2283,40 @@ describe('the setting leetcode.cacheTtlMinutes', () => {
     expect(transport).toHaveBeenCalledTimes(2);
     expect(cacheTtlMinutes).toHaveBeenCalledTimes(2);
   });
+
+  // BACKLOG P2-35, a human's decision of 2026-11-30: the cache is left as it is — nothing evicts an entry. One past its minutes is not
+  // served, and is replaced when its problem is fetched again; the entries stay for as long as the crawler lives
+  it('nothing evicts a cached problem: entries past their minutes stay, and a fetch again replaces its own, adding none', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    const crawler = new LeetCodeCrawler({ transport });
+    const entries = () => (crawler as unknown as { problemCache: Map<string, unknown> }).problemCache.size;
+
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum-again');
+    expect(entries()).toBe(2);
+    vi.setSystemTime(NOW + 24 * 60 * MINUTE);
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(transport).toHaveBeenCalledTimes(3);
+    expect(entries()).toBe(2);
+  });
+
+  // The name, not a call's form alone: `clearCache ()`, `?.()`, `['clearCache']`, a bound or destructured method are uses too. Comments and
+  // the method's declaration are taken out first. `deactivate` is read as written: another form of an empty body is red here, on purpose
+  it('no module of the extension uses clearCache(), and deactivate() does nothing', () => {
+    const src = path.join(__dirname, '..', '..');
+    const sources = fs.readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('.ts') && !file.startsWith(`test${path.sep}`));
+    expect(sources).toContain('leetcodeCrawler.ts');
+    const code = (file: string) => fs.readFileSync(path.join(src, file), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '')
+      .replace('public clearCache(): void', '');
+
+    expect(code('leetcodeCrawler.ts')).toContain('this.problemCache.clear()');
+    expect(sources.filter(file => /\bclearCache\b/.test(code(file)))).toEqual([]);
+    expect(fs.readFileSync(path.join(src, 'extension.ts'), 'utf8')).toContain('export function deactivate() {}');
+  });
 });
 
 // BACKLOG P1-14. Every request has a deadline: the setting `leetcode.requestTimeoutSeconds` (15 by default), a reader given to the
@@ -2867,6 +2903,46 @@ describe('the problem list download: a cap of 2 minutes, and Cancel (BACKLOG P2-
     await expect(result).rejects.toMatchObject({ kind: 'cancelled' });
     await vi.advanceTimersByTimeAsync(60 * 1000);
     expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  // BACKLOG P2-320: the request on its way is aborted at the stop, not left to its own deadline — up to 600 s later —, and that
+  // deadline's timer is cleared with it. A request deadline of 600 s, so that only the stop can have aborted it
+  /** A LeetCode that never answers, and the signal of each request it was sent. */
+  function hangingTransport() {
+    const transport = vi.fn<Transport>(() => new Promise(() => undefined));
+    const signals = () => transport.mock.calls.map(call => call[2]?.signal);
+    return { transport, signals };
+  }
+
+  it('Cancel aborts the request on its way at once, and leaves no timer of its deadline', async () => {
+    const { transport, signals } = hangingTransport();
+    const source = cancellationSource();
+    const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 }).refreshProblemList(source.token);
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(signals()).toHaveLength(1);
+    expect(signals()[0]?.aborted).toBe(false);
+
+    source.cancel();
+    await expect(result).rejects.toMatchObject({ kind: 'cancelled', message: CANCELLED });
+
+    expect(signals()[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the cap of 2 minutes aborts the request on its way at once, and leaves no timer of its deadline', async () => {
+    const { transport, signals } = hangingTransport();
+    const result = new LeetCodeCrawler({ transport, requestTimeoutSeconds: () => 600 }).fetchProblemList();
+    result.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS - 1);
+    expect(signals()[0]?.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).rejects.toMatchObject({ kind: 'timeout', message: TIMED_OUT });
+
+    expect(signals()).toHaveLength(1);
+    expect(signals()[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a cap that falls during the wait a 429 asks for ends the download then, not when the wait is over', async () => {

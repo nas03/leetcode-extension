@@ -3812,12 +3812,30 @@ preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save 
 job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
 **F5, seen by a human (2026-12-02, macOS arm64):** F5 in this repo's window ran the watch task (`node ./scripts/watch.js`), the Extension Development Host opened with no preLaunchTask left spinning, and `out/extension.js` was the bundle afterwards (691344 bytes, axios inside, written 07:26). Left: one run of `npm run watch` on Windows, which no machine here can give — the item stays open for it alone.
 
-### [ ] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
+### [x] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
 problem list's 2-minute cap, Cancel) only stops waiting (`until` in `request`, `src/leetcodeCrawler.ts`): the page's request goes on until its
 own deadline aborts it — up to `leetcode.requestTimeoutSeconds` later, 600 s at most — and its timer stays set until then.
 **Done when:** a stopped download aborts the signal of the request on its way at the stop (e.g. `sendWithTimeout` takes a signal of the
 caller's and aborts its own with it), and clears that request's deadline timer; a spec shows the signal aborted at the stop and no timer left.
+**Done:** this commit — `sendWithTimeout` takes a signal of the caller's (`src/leetcodeApi.ts`): aborted, it aborts the transport's own
+signal at once, rejects with what axios rejects with at a cancel (`ERR_CANCELED` "canceled") and so clears its deadline's timer; a signal aborted
+already sends nothing, and its listener is removed once the request settles. The problem list's `Stop` (`src/leetcodeCrawler.ts`) carries a
+`signal` that `fire` aborts after setting the reason, and `request` hands it on; the crawler still rejects with the stop's reason, read before
+`transportError`. Specs: three in `describe('sendWithTimeout')` (`src/test/unit/leetcodeApi.test.ts`), and two in the P2-98 describe of
+`src/test/unit/leetcodeCrawler.network.test.ts` — Cancel and the cap, a request deadline of 600 s, the signal not aborted before the stop and
+aborted at it, `vi.getTimerCount()` 0. [executed] Six mutants, each red: `request` not passing the signal (2 red), `fire` not aborting (2),
+`giveUp` not aborting the transport's signal (3), not rejecting (4), no branch for a signal aborted already (1), no `removeEventListener` (1).
+`npm run check` exit 0 (2299 tests), `npm run test:ext` exit 0 (289 passing, 3 pending, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer):
+APPROVE; its optional `clearTimeout` inside `giveUp` (the timer is cleared a few microtasks after the stop, in `finally`) not taken. Follow-up:
+P2-365, the wait before a retry.
+
+### [ ] P2-365 · A list download stopped during the wait before a retry leaves that wait's timer set `S`
+**Why:** The reviewer's follow-up to P2-320. A stop that falls in `this.wait(delay)` (`waitFor`, `src/leetcodeCrawler.ts`) stops the wait for it
+(`until`), but its `setTimeout` runs out on its own — up to the 30 s of a 429's `Retry-After` (`MAX_RETRY_AFTER_MS`), else a backoff of 1 to 2 s.
+Nothing is sent when it fires. Harmless but for the timer.
+**Done when:** the wait takes the stop's `signal` and clears its timer at the stop; a spec stops a download during a 429's wait and reads
+`vi.getTimerCount()` 0 at once.
 
 ---
 
@@ -5390,7 +5408,7 @@ wait a minute, then try again."): the 4xx with a JSON body and no GraphQL `error
 that stated the old wording in `leetcodeApi.test.ts` were changed on purpose, under the decision; README's Troubleshooting row names
 `Try again later.` (2026-11-30)
 
-### [ ] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
+### [x] P2-9 · `transportError` reports `network` for a rejection that throws after its `response` was read `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave it: the rejection stays `network`, kept as `cause`; the spec says so. Closes with that sentence.
 **Why:** Review of P0-4d. `transportError` never throws (P0-4d): when reading the rejection throws, it reports the `network`
 error "Could not reach LeetCode (unknown error)". That is faithful for an object without a readable `response`, less so when
@@ -5399,6 +5417,13 @@ throws): LeetCode did answer then, so `blocked` ("its answer could not be read")
 axios; only an injected transport can produce it.
 **Done when:** a human decides — leave it (the rejection is kept as `cause`) or make the fallback report `blocked` once
 `response` is known to be a record, flipping the spec "reports a rejection that cannot be read" into two.
+**Done:** this commit — left as decided: the rejection stays `network`, kept as `cause`; the spec says so. Three rows of an `it.each` under
+`describe('transportError')` in `src/test/unit/leetcodeApi.test.ts` — a `response` record whose `status` getter throws, one whose `data` getter
+throws, one whose GraphQL `errors` entry throws from `String()` — each `network`, "unknown error", `cause` the rejection itself; the spec "reports a
+rejection that cannot be read" is unchanged, and the catch of `transportError` names the decision. No code path changed. [executed] Two mutants: the
+catch reporting `blocked` for a record `response` turned the three rows red; the cause dropped turned them and the old spec red. `npm run check`
+exit 0 (2294 tests), `npm run test:ext` exit 0 (292 passing on VS Code 1.148.0, 1 in the folder run) (2026-12-02). Review (loop-reviewer):
+CHANGES_REQUIRED for this line alone; each row traced to the catch.
 
 ### [ ] P2-10 · `LeetCodeProblem` is declared in the crawler although pure modules import its type `S`
 **Why:** Review of P0-5b (hygiene, optional). `src/text/python.ts` imports the type `LeetCodeProblem` from `src/leetcodeCrawler.ts`, which imports
@@ -5458,11 +5483,18 @@ This commit's own merges should pass — read from `git diff autonomy...autonomy
 line next to theirs, and its CHANGELOG bullet sits after P0-12b's README bullet because lane features adds one where it stood first. Whether
 those two lanes merge with each other is not this commit's to say. Delete this paragraph once the lines are in.
 
-### [ ] P2-12 · The seam's `withProgress` drops VS Code's cancellation token `S`
+### [!] P2-12 · The seam's `withProgress` drops VS Code's cancellation token `S`
 **Why:** Review of P0-5c. `FetchAndInsertDeps.withProgress` and `ProgressTask` (`src/fetchAndInsert.ts`) have no `CancellationToken`, although VS Code
 passes one to every `withProgress` task. Harmless while the progress is `cancellable: false`, as it is today; an item that makes the fetch cancellable
 (P1-9 and P2-4 reuse the seam) would have to change the seam's signature first.
 **Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
+**Blocked:** needs human (2026-12-02). Taken up by the integrator's batch; nothing has made the fetch cancellable — the seam's default and every
+command that reuses it (`src/fetchAndInsert.ts`, `src/newFile.ts`, `src/daily.ts`) still show `cancellable: false`, and the refresh of the list
+(P2-98) has its own `CancellableProgressTask` in `src/refreshList.ts`. The item's own text says "no code change" until then, and whether
+"Fetching LeetCode problem..." gets a Cancel — and what a Cancel does: insert nothing, abort the request (as P2-320 does for the list), or both —
+is a decision no text recommends. A token in the types that VS Code never cancels would be code no user reaches. Unblocked when a human decides
+to make the fetch cancellable (then this item is built with it: both types, a spec that cancels through the seam, and nothing awaited between
+`deps.beforeEdit` and the edit), or decides it stays not cancellable and the item closes as is. **Attempts:** 0 (not built: a decision).
 
 ### [ ] P2-13 · Parse the inserted docstring with Python itself `S`
 **Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
@@ -5688,7 +5720,7 @@ the rule to change — and the pinned rows flip with it; `npm run check` and `np
 **Notes:** Also from that review, older than the loop: an `<img>` whose attribute holds `>` is read up to that character, and
 the `<pre>` pattern of `src/text/html.ts` is case-sensitive while that of `examples.ts` is not.
 
-### [ ] P2-35 · The caches live as long as the extension and are never evicted `S`
+### [x] P2-35 · The caches live as long as the extension and are never evicted `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave the caches as they are, with a comment saying why it is safe (entries are small, bounded by the problems a user fetches in one session, and expire by the TTL); a spec states that nothing evicts them.
 **Why:** Review of P0-9a. Since the commands share one crawler per activation, `searchCache` and `problemCache`
 (`src/leetcodeCrawler.ts`) grow for as long as VS Code runs: `isCacheValid` is read when an entry is used, nothing
@@ -5696,6 +5728,16 @@ removes an entry, and nothing calls `clearCache()`. Bounded in practice — at m
 few KB per problem — but not by design.
 **Done when:** a human decides — `clearCache()` in `deactivate`, a size cap, or leaving it with a comment that says why
 it is safe — and a spec states the decision.
+**Done:** this commit — left as decided. `searchCache`, which the Why names, is gone since P0-10e (a search runs over the kept problem list),
+so the decision covers `problemCache` alone; a comment at it in `src/leetcodeCrawler.ts` says nothing evicts an entry and why that is safe (an
+entry is a few KB, one per problem and way of the settings it was fetched with; one past `cacheTtlMinutes` is not served and is replaced at the
+next fetch of it). Two specs at the end of `describe('the setting leetcode.cacheTtlMinutes')` (`src/test/unit/leetcodeCrawler.network.test.ts`):
+two entries stay a day past their minutes and a fetch again replaces its own, adding none; and no module under `src/` outside the specs uses the
+name `clearCache` — comments and the declaration taken out, a guard that the method's body is still read — while `deactivate()` is `{}` as
+written. [executed] Five mutants, each red: expired entries evicted before a set (2 red), a module calling `crawler.clearCache ()`, a bound
+`this['clearCache']()` in the crawler, a body in `deactivate`. No CHANGELOG entry: nothing a user sees changed. `npm run check` exit 0 (2301
+tests), `npm run test:ext` exit 0 (292 passing, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer): CHANGES_REQUIRED for this record alone;
+its should-fix taken — the name, not `.clearCache(` alone, is looked for —, and the exact text of `deactivate` is deliberate, said in the spec.
 
 ### [ ] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
 **Why:** Found by a mutation while building P1-1c. `uncomments class definitions in the returned snippet`
