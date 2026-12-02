@@ -85,6 +85,18 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
+  second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
+  "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is
+  read by the list of the README's numbers too (BACKLOG INFRA-117).
+- A unit spec fails when a step of a workflow file would run its command by another shell than the keyword `bash` or from a folder of its
+  own: a `shell:` or a `working-directory:` on the step, or in the `run` defaults of its job or of the workflow (BACKLOG INFRA-129). As
+  GitHub's documentation describes a shell of a step's own — read as remembered, not run —, it ends the step as it ends: a command that fails
+  is not noticed where another follows it in the script, and a step of the gate, the extension tests or the keybinding probe could pass. Every
+  step with a command of every job is read; the three checks of the VS Code build keep `bash`. `env:` and `timeout-minutes:` are not refused:
+  neither changes how a step's exit code is read, as far as the item read (BACKLOG says what it did not). A second spec fails on a YAML merge key
+  (`<<:`) in a workflow file: the spec's parser leaves it a key named `<<`, so what it merges would be seen by nothing. No change to the
+  extension's behaviour.
 - The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit counts a `continue` put between
   the two in a waiting loop around them (BACKLOG P2-371): the step is called in one iteration and the edit in the next, after the loop's
   wait, where the reading said that nothing is awaited. Read are the loops the `continue` passes — those it leaves, and the one it goes on

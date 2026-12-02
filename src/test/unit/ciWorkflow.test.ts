@@ -7,8 +7,10 @@ import { afterAll, describe, expect, it } from 'vitest';
  * `.github/workflows/ci.yml`, and every other workflow file for what holds for each. GitHub Actions can be neither
  * run nor read from here, so this is the local check that the files stay valid YAML, that CI keeps its triggers,
  * runs the gate, the extension tests and the keybinding probe, in a job of its own the suite on the oldest VS Code and in a
- * third the same three on Windows, that no job hangs, calls an npm script that does not exist or runs a step before its checkout,
- * and that each job's cache of the VS Code build is keyed on the build: restored before the tests, saved after them whatever they
+ * third the same three on Windows, that no job hangs, calls an npm script that does not exist, runs a step before its checkout or runs a
+ * command by another shell or from another folder and uses no YAML merge key, which the parser here cannot unfold (INFRA-129), and that each job's
+ * cache of the VS Code build is keyed on the build: restored
+ * before the tests, saved after them whatever they
  * said, and only where the download marked it complete (INFRA-12c).
  * A job of `ci.yml` renamed or removed is red by name, and each spec that reads it is skipped with that as its reason, so the file still
  * loads and its other specs report their own verdicts (INFRA-66: `reads`, in the describe of `ci.yml`).
@@ -20,10 +22,18 @@ interface Step {
 	uses?: string;
 	run?: string;
 	shell?: string;
+	'working-directory'?: string;
 	env?: Record<string, string>;
+	'timeout-minutes'?: number;
 	with?: Record<string, string>;
 	'continue-on-error'?: boolean | string;
 	if?: string;
+}
+
+/** What says of a `run` step's shell and of the folder it runs from: the step, the `run` defaults of its job, those of its workflow (INFRA-129). */
+interface RunWhere {
+	shell?: string;
+	'working-directory'?: string;
 }
 
 /** Any job of any workflow file: what these specs read in each. */
@@ -35,6 +45,7 @@ interface AnyJob {
 	if?: string;
 	'continue-on-error'?: boolean | string;
 	strategy?: unknown;
+	defaults?: { run?: RunWhere | null };
 }
 
 interface Job extends AnyJob {
@@ -52,6 +63,7 @@ interface Concurrency {
 /** Any workflow file: its jobs, whichever file they are in. */
 interface AnyWorkflow {
 	jobs: Record<string, AnyJob>;
+	defaults?: { run?: RunWhere | null };
 }
 
 /** The jobs of `ci.yml` these specs read by name: what each spec reads of them. */
@@ -123,6 +135,63 @@ const withoutCheckout = (workflows: [string, AnyWorkflow][]): string[] =>
 			.filter(([, job]) => job.uses === undefined && !job.steps?.[0]?.uses?.startsWith('actions/checkout'))
 			.map(([name]) => `${file}: ${name}`));
 
+/**
+ * The `run` steps of the workflows' jobs that would run by a `shell` other than the keyword `bash` or from a `working-directory`, each as
+ * `<file>: <job>: step <place> (<name or id>): <what says it>[, from <where>]` (BACKLOG INFRA-129). A step that cannot fail the job measures
+ * nothing, and the specs below ask of the gate, the tests, the probe and the step that names the build that they can. With no `shell` the
+ * runner runs the command in the shell of its system, and `bash`, the keyword, is what the three checks of the build name (INFRA-12c)
+ * [GitHub's documentation, remembered: the loop is offline]. Any other `shell` names a command of its own, and the step ends as that command
+ * ends: a bash run without `-e` ends with the status of its last command, so a failed command passes where another follows it. A
+ * `working-directory` runs the command from another folder than the one the checkout filled. Both are named, whatever they say and wherever
+ * they are said — the step, the `run` defaults of its job, those of its workflow, the nearest of the three alone counting, as the runner takes
+ * them [remembered]. `env` and `timeout-minutes` are not named — the item's decision, held by the rows of the describe below —: neither gives
+ * up the exit code.
+ */
+const anotherShellOrFolder = (workflows: [string, AnyWorkflow][]): string[] =>
+	workflows.flatMap(([file, workflow]) =>
+		Object.entries(workflow.jobs).flatMap(([name, job]) =>
+			(job.steps ?? []).flatMap((step, at) => {
+				if (step.run === undefined) {
+					return [];
+				}
+				// What says of the step, the nearest first.
+				const said: [from: string, where: RunWhere | null | undefined][] = [
+					['', step],
+					["the job's defaults", job.defaults?.run],
+					["the workflow's defaults", workflow.defaults?.run],
+				];
+				const named = (['shell', 'working-directory'] as const).flatMap((key) => {
+					// The first that says something of the key is the one the runner takes.
+					const nearest = said.find(([, where]) => where?.[key] !== undefined);
+					if (nearest === undefined || (key === 'shell' && nearest[1]?.[key] === 'bash')) {
+						return [];
+					}
+					const [from, where] = nearest;
+					return [`${key} ${JSON.stringify(where?.[key])}${from === '' ? '' : `, from ${from}`}`];
+				});
+				if (named.length === 0) {
+					return [];
+				}
+				const label = step.name ?? step.id;
+				return [`${file}: ${name}: step ${at}${label === undefined ? '' : ` (${label})`}: ${named.join(', ')}`];
+			}),
+		),
+	);
+
+/**
+ * Where a workflow file uses a YAML merge key — `<<: *anchor` —, each as `<file>: <path of the mapping that holds it>` (BACKLOG INFRA-129). The
+ * parser of these specs leaves it a key named `<<`, and what it merges is read by no spec: a `shell`, a folder or a whole step brought in by one
+ * would be seen by nothing here. An alias alone (`*anchor`) is resolved. What GitHub's parser makes of a merge key was not read [the loop is
+ * offline], so one is refused whatever it merges; a describe of its own holds the parser to this.
+ */
+const mergeKeysIn = (file: string, node: unknown, path = ''): string[] =>
+	typeof node !== 'object' || node === null
+		? []
+		: Object.entries(node).flatMap(([key, value]) => {
+				const below = path === '' ? key : `${path}.${key}`;
+				return [...(key === '<<' ? [`${file}: ${path === '' ? '(the top level)' : path}`] : []), ...mergeKeysIn(file, value, below)];
+			});
+
 describe('workflow files (.github/workflows)', () => {
 	// What holds for every job, whichever file it is in; what CI does is read from its file below.
 
@@ -149,6 +218,19 @@ describe('workflow files (.github/workflows)', () => {
 		// The step removed, the job has no file of the repository: `npm ci` finds no lockfile, on GitHub alone, and no other
 		// spec turns red. Which jobs those are is `withoutCheckout`'s to say, held by the describe below.
 		expect(withoutCheckout(workflows)).toEqual([]);
+	});
+
+	it('run no command by another shell or from another folder, in any job', () => {
+		// INFRA-129. A step that cannot fail the job measures nothing, and the shell of a step — said by the step or by the defaults above
+		// it — ends the step as it ends. Which steps would run by another is `anotherShellOrFolder`'s to say, held by the describe below;
+		// the three checks of the build name `bash` (INFRA-12c).
+		expect(anotherShellOrFolder(workflows)).toEqual([]);
+	});
+
+	it('use no YAML merge key, which the parser of these specs cannot unfold', () => {
+		// INFRA-129. A merge key is left a key named `<<` by the parser here, and what it merges is read by no spec: a shell, a folder or a whole
+		// step brought in by one would be seen by nothing. Which places hold one is `mergeKeysIn`'s to say, held by the describe below.
+		expect(workflows.flatMap(([file, workflow]) => mergeKeysIn(file, workflow))).toEqual([]);
 	});
 });
 
@@ -184,6 +266,155 @@ describe('which jobs are named as starting without a checkout', () => {
 			['other.yml', { jobs: { ci: { steps: [checkout] }, again: { steps: [setup] } } }],
 		];
 		expect(withoutCheckout(files)).toEqual(['other.yml: again']);
+	});
+});
+
+describe('which steps are named as run by another shell or from another folder', () => {
+	const checkout: Step = { uses: 'actions/checkout@v4' };
+	const gate: Step = { run: 'npm run check' };
+	// The jobs of a workflow file as js-yaml gives them, and what is named of them.
+	const cases: [string, Record<string, AnyJob>, string[]][] = [
+		['a step with a command alone is not named', { ci: { steps: [checkout, gate] } }, []],
+		[
+			'a step that names the keyword bash is not named, as the three checks of the build do',
+			{ ci: { steps: [{ name: 'Whether the VS Code build is complete', run: 'ls -d .vscode-test', shell: 'bash', env: { BUILD: '1.74.0' } }] } },
+			[],
+		],
+		['a step that names another shell of the runner is named', { ci: { steps: [{ ...gate, shell: 'sh' }] } }, ['ci.yml: ci: step 0: shell "sh"']],
+		[
+			'a step that names bash with a place for the script is named: that is not the keyword',
+			{ ci: { steps: [{ ...gate, shell: 'bash {0}' }] } },
+			['ci.yml: ci: step 0: shell "bash {0}"'],
+		],
+		['the keyword in another case is named too', { ci: { steps: [{ ...gate, shell: 'Bash' }] } }, ['ci.yml: ci: step 0: shell "Bash"']],
+		['a step that names a program to run its script is named', { ci: { steps: [{ ...gate, shell: 'node {0}' }] } }, ['ci.yml: ci: step 0: shell "node {0}"']],
+		[
+			'a step that names a folder is named, the folder of the checkout among them',
+			{ ci: { steps: [{ name: 'Extension tests', run: 'npm run test:ext', 'working-directory': '.' }] } },
+			['ci.yml: ci: step 0 (Extension tests): working-directory "."'],
+		],
+		[
+			'a step that names a shell and a folder is named once, with both, by its id where it has no name',
+			{ ci: { steps: [{ id: 'probe', run: 'node scripts/test/keybinding.test.js', shell: 'pwsh', 'working-directory': 'scripts' }] } },
+			['ci.yml: ci: step 0 (probe): shell "pwsh", working-directory "scripts"'],
+		],
+		// The item's decision (BACKLOG INFRA-129): neither gives up the exit code, so neither is named.
+		['a step that names an environment for its command is not named', { ci: { steps: [{ ...gate, env: { BUILD: '1.74.0' } }] } }, []],
+		['a step that names a limit of its own is not named', { ci: { steps: [{ ...gate, 'timeout-minutes': 5 }] } }, []],
+		[
+			'a step with a condition or continue-on-error is not named here: other specs ask whether it can fail the job',
+			{ ci: { steps: [{ ...gate, if: 'always()', 'continue-on-error': true }] } },
+			[],
+		],
+		['a step that calls an action is not named, whatever else it names', { ci: { steps: [{ ...checkout, shell: 'sh', 'working-directory': '.' }] } }, []],
+		['a job with no step, and one that only calls a reusable workflow, name none', { ci: {}, called: { uses: './.github/workflows/other.yml' } }, []],
+	];
+
+	it.each(cases)('%s', (_, jobs, named) => {
+		expect(anotherShellOrFolder([['ci.yml', { jobs }]])).toEqual(named);
+	});
+
+	it('names each with its file, its job and the place of its step, of whichever file it is in', () => {
+		const files: [string, AnyWorkflow][] = [
+			['ci.yml', { jobs: { ci: { steps: [gate, { ...gate, shell: 'sh' }] } } }],
+			['other.yml', { jobs: { ci: { steps: [gate] }, probe: { steps: [{ ...gate, 'working-directory': 'scripts' }] } } }],
+		];
+		expect(anotherShellOrFolder(files)).toEqual(['ci.yml: ci: step 1: shell "sh"', 'other.yml: probe: step 0: working-directory "scripts"']);
+	});
+
+	// A `run` step takes its shell and its folder from the first that says something of them: the step, the `run` defaults of its job, those of
+	// its workflow [remembered]. A default puts them on every step with a command under it, and is named on each.
+	const defaulted: [string, AnyWorkflow, string[]][] = [
+		[
+			'a shell the defaults of a job name is named on each of its steps with a command, and nowhere else',
+			{ jobs: { ci: { defaults: { run: { shell: 'bash {0}' } }, steps: [checkout, gate] }, floor: { steps: [gate] } } },
+			["ci.yml: ci: step 1: shell \"bash {0}\", from the job's defaults"],
+		],
+		[
+			'what the step says is named from the step, where the defaults say something too',
+			{ jobs: { ci: { defaults: { run: { shell: 'sh' } }, steps: [{ ...gate, shell: 'pwsh' }] } } },
+			['ci.yml: ci: step 0: shell "pwsh"'],
+		],
+		[
+			'the defaults of the job are nearer than those of the workflow',
+			{ defaults: { run: { shell: 'pwsh' } }, jobs: { ci: { defaults: { run: { shell: 'sh' } }, steps: [gate] } } },
+			["ci.yml: ci: step 0: shell \"sh\", from the job's defaults"],
+		],
+		[
+			'a folder the defaults of a workflow name is named on each step with a command of each of its jobs, from there',
+			{ defaults: { run: { 'working-directory': 'src' } }, jobs: { ci: { steps: [gate] }, floor: { steps: [checkout, gate] } } },
+			[
+				"ci.yml: ci: step 0: working-directory \"src\", from the workflow's defaults",
+				"ci.yml: floor: step 1: working-directory \"src\", from the workflow's defaults",
+			],
+		],
+		[
+			'the keyword bash in the defaults of a workflow names nothing, and neither does a job with defaults and no step with a command',
+			{ defaults: { run: { shell: 'bash' } }, jobs: { ci: { steps: [gate] }, floor: { defaults: { run: { shell: 'sh' } }, steps: [checkout] } } },
+			[],
+		],
+		[
+			'the keyword bash said by the step names nothing over a shell the defaults of the job name',
+			{ jobs: { ci: { defaults: { run: { shell: 'sh' } }, steps: [{ ...gate, shell: 'bash' }] } } },
+			[],
+		],
+		[
+			'each key asks for the nearest that says something of it alone: a folder the defaults of a job name hides no shell the workflow names',
+			{
+				defaults: { run: { shell: 'pwsh' } },
+				jobs: { ci: { defaults: { run: { 'working-directory': 'src' } }, steps: [gate] } },
+			},
+			["ci.yml: ci: step 0: shell \"pwsh\", from the workflow's defaults, working-directory \"src\", from the job's defaults"],
+		],
+	];
+
+	it.each(defaulted)('%s', (_, workflow, named) => {
+		expect(anotherShellOrFolder([['ci.yml', workflow]])).toEqual(named);
+	});
+});
+
+describe('where a YAML merge key is named', () => {
+	// Documents as the parser gives them, with the key `<<` where a merge key was written, and what is named of them.
+	const cases: [string, unknown, string[]][] = [
+		['a document without one names nothing', { on: { push: null }, jobs: { ci: { steps: [{ uses: 'a/b@v1', with: { x: '1' } }] } } }, []],
+		[
+			'one is named by the path of the mapping that holds it, under a list and at the top level too',
+			{
+				'<<': { env: { A: '1' } },
+				jobs: { ci: { steps: [{ run: 'npm run check', '<<': { shell: 'bash {0}' } }] } },
+			},
+			['ci.yml: (the top level)', 'ci.yml: jobs.ci.steps.0'],
+		],
+	];
+
+	it.each(cases)('%s', (_, document, named) => {
+		expect(mergeKeysIn('ci.yml', document)).toEqual(named);
+	});
+
+	// What the rule rests on: the parser of these specs. An alias alone is resolved; a merge key stays a key named `<<`, and the shell it brings
+	// is seen by `anotherShellOrFolder` not at all. A parser that came to unfold the one would turn this red — and the other specs would read
+	// what it merges.
+	it('is left a key by the parser, where an alias alone is resolved, and hides a shell from the reading of the steps', () => {
+		const document = load(
+			[
+				'shared: &shared',
+				'  shell: bash {0}',
+				'env: &env',
+				'  A: \'1\'',
+				'jobs:',
+				'  ci:',
+				'    env: *env',
+				'    steps:',
+				'      - <<: *shared',
+				'        run: npm run check',
+				'',
+			].join('\n'),
+		) as AnyWorkflow;
+		const job = document.jobs.ci as AnyJob & { env?: unknown };
+		expect(job.env).toEqual({ A: '1' });
+		expect(Object.keys(job.steps?.[0] ?? {})).toEqual(['<<', 'run']);
+		expect(anotherShellOrFolder([['ci.yml', document]])).toEqual([]);
+		expect(mergeKeysIn('ci.yml', document)).toEqual(['ci.yml: jobs.ci.steps.0']);
 	});
 });
 

@@ -3,8 +3,11 @@
 # own, the same tests again on the oldest VS Code the extension declares; and in a third job, the gate, the extension
 # tests and the keybinding probe on Windows.
 # src/test/unit/ciWorkflow.test.ts parses this file, so it must stay valid YAML and only call npm scripts
-# that exist in package.json. It reads every workflow file for both, for the timeout each job must declare, and for a checkout
-# (actions/checkout) as the first step of each job that runs steps: without it, npm ci finds no lockfile there.
+# that exist in package.json. It reads every workflow file for both, for the timeout each job must declare, for a checkout
+# (actions/checkout) as the first step of each job that runs steps: without it, npm ci finds no lockfile there; for no `run` step that
+# would run by a `shell` other than the keyword `bash` or from a `working-directory`, said by the step or by the `run` defaults of its job or
+# of this file (INFRA-129: as GitHub's documentation describes a shell of a step's own, not run here, it ends the step as it ends, and a
+# failed command passes where another follows it); and for no YAML merge key (`<<:`), which that spec's parser cannot unfold.
 # The spec reads the jobs ci, floor and windows of this file by name: a job renamed or removed here is red there, by name, and
 # the specs that read it are skipped until the spec names it again (Jobs in ciWorkflow.test.ts, and the names given to its reads).
 name: CI

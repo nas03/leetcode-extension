@@ -7461,6 +7461,68 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-176 · An `unlisted` reader whose spec is deleted or emptied leaves nothing red: the catch-all of INFRA-41 sees no number in a phrasing of words `S`
+**Why:** The review of INFRA-117. INFRA-71 made a reader one thing — its phrasing and the spec that holds the code to it — and the catch-all
+of INFRA-41 names a reader whose spec read nothing in the run under each number its phrasing covers. A phrasing `unlisted` states its
+number in words or with no unit, and the list reads digits with a unit: its first loop lets an `unlisted` reader pass, and its `unread`
+branch runs for a hit of the list alone. [executed 2026-12-03, macOS arm64] The two assertions of `rateLimitWait` taken out of its `holds`
+and README's "waits five to ten" made "waits five to fifteen": `npm test -- src/test/unit/readme.test.ts`, 52 passed. So of the seven
+readers `unlisted` since INFRA-117 — `downloadSeconds`, `rateLimitWait`, `aboutAMinute` and its four — the README alone states another
+number and stays green once the spec is gone or emptied; three were so before it.
+**Done when:** the catch-all is red when the spec of an `unlisted` reader read nothing in the run, the reader named — one assertion after
+the loop over the readers: every entry of `READERS` has `read` by then —, seen red on the probe above and green on the tree; what that
+assertion says where INFRA-115's catch-all is red alone is said in its message. Or a human says the gap stands, and this closes with
+that sentence.
+**Notes:** of the same class, by design since INFRA-41: a number in digits followed by a word that is no unit of the list — "3 times",
+"3 tries", "3 answers" — is seen by nothing (the review's example). To take such words is to widen `UNITS`, and a number stated with one
+is then read by a reader or named as no code's. Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-177 · The readers of a retry's waits hold `retryDelayMs` at a literal index: that the crawler's first retry is its index 0 is INFRA-70's specs' alone `S`
+**Why:** The review of INFRA-117. `firstRetryWait` and `secondRetryWait` call `retryDelayMs` with the retry 0 and with 1, as that item's
+Done when asked; that the crawler's own loop — `request` in `src/leetcodeCrawler.ts`, `for (let retry = 0; ; retry++)` — counts so is
+read by nothing in them. [executed 2026-12-03, macOS arm64] With the loop begun at 1 both stay green, and INFRA-70's `requestTimeout`
+and `reportedAfter` are red: 2 failed, 50 passed, of the file's 52. So the waits are held to the README through the crawler by those two
+alone, whose numbers follow from the waits.
+**Done when:** the two readers hold the gaps between the tries of a request LeetCode never answers, as the crawler makes them under the
+fake clock — the deadline and then the README's first wait, then its second —, seen red on the loop begun at 1 and on `BACKOFF_BASE_MS`
+changed; or the record says why INFRA-70's red is enough.
+**Notes:** a helper beside `triesOf` that records the fake clock at each try. The file is every lane's: no line of another reader's moves.
+Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-173 · The job `ci` may say `continue-on-error` or `if` of its own: its gate, tests and probe go red with the run green `S`
+**Why:** Found while INFRA-129 was built, by reading `src/test/unit/ciWorkflow.test.ts`. The specs of the floor job and of the Windows job refuse
+each one's `needs`, `if` and `continue-on-error`, and the Windows job's spec refuses the `needs` of the matrix job alone; a `continue-on-error` or an
+`if` on the job `ci` is read by no spec. [executed 2026-12-03, macOS] Both put on the job `ci` of `ci.yml` left the file's specs green, 47 then.
+GitHub's documentation describes the two keys [remembered: the loop is offline], a job with `continue-on-error: true` fails without failing the run,
+and one whose `if` is false never runs: the gate, the extension tests and the keybinding probe on both Node versions would be red with the run's
+conclusion green, or would not run at all.
+**Done when:** a spec fails for a `continue-on-error` or an `if` on the job `ci` of `ci.yml`, seen red on each added to the job and green with them
+gone; the steps of the job are left to the specs that read them (INFRA-64's two keys, INFRA-129's shell and folder).
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-174 · INFRA-129 refuses no `env:`: `BASH_ENV`, the file bash runs at its start, was tried on bash 3.2, not on the runners' `S`
+**Why:** The review of INFRA-129. Its decision (3) refuses no `env:` on the ground that none changes how the exit code is read. Bash runs the file the
+variable `BASH_ENV` names when it starts a script [its manual, remembered: the loop is offline], and the runner's `--norc` does not turn that off:
+a step's `env: BASH_ENV: ./x.sh` and a file in the tree holding `set +e` were a way to give up the exit code. [executed 2026-12-03, macOS, GNU bash
+3.2.57] On it the way was not there: started with `-e` — as `-eo pipefail`, as `-e -o pipefail` and as `-e` alone —, with `--noprofile --norc` and
+without, bash ran the file and still ended the script where a command failed. Why it so holds was not read: the manual, as remembered, does not
+say that `-e` holds against a `set +e` in a startup file, so a run on a bash 5 decides and is no formality. No bash 5 is on the machine; the
+runners' was not run. `ENV` is read by `sh` alone and `SHELLOPTS` can only add an option [remembered].
+**Done when:** decided and written: `anotherShellOrFolder` names a step whose `env` holds `BASH_ENV` or `ENV` — a row each, seen red on `ci.yml`
+with one added —, or the record of INFRA-129 says it is not needed, on a run on a bash 5 or on a runner's; a human says which, with the word on (3).
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it. A second file in the tree is needed for the way to work, which no spec reads; a
+`shell:` needs none.
+
+### [ ] INFRA-175 · A composite action of the repository would run commands that no spec reads: `.github/workflows` alone is parsed `S`
+**Why:** The review of INFRA-129. `workflowsIn` parses every file of `.github/workflows` and nothing else under `.github`: an action of the repository
+(`.github/actions/<name>/action.yml`, `runs.steps` in it, called by `uses: ./…`) would run a command by any shell and from any folder with no spec
+red. None is in the tree [read, 2026-12-03: `git ls-files .github` holds `dependabot.yml` and `workflows/ci.yml`], and whether the steps of such an
+action take the `run` defaults of the job that calls it was not read.
+**Done when:** decided and written: a spec fails while a workflow step calls an action of the repository by a path — `uses: ./…` naming no workflow
+of `.github/workflows`, which INFRA-65's rule expects to check out for itself —, or while `.github/actions` holds a folder; seen red on a throwaway;
+or the header of `ci.yml` says none may be added without a spec that reads it.
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-168 · A throw inside the toast step of a list state ends the whole run, where a toast there was one red check and two more attempts `S`
 **Why:** The review of INFRA-127. `reachAndPress` runs "Notifications: Clear All Notifications" through the palette after the reach of each list
 state, and `runFromPalette` throws when the palette lists another row first or does not open: the throw goes through `main`'s `finally` and
@@ -7799,7 +7861,7 @@ the reading says whether those runs listed five jobs. The human sets the item ba
 makes the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
 **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [ ] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
+### [x] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
 **Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
 `continue-on-error` alone. A step that cannot fail the job measures nothing, and the file asks that of the probe's, the floor's and —
 since INFRA-64 — the Windows job's gate and tests, by those two keys. `shell:`, `working-directory:`, `env:` and `timeout-minutes` are
@@ -7807,9 +7869,61 @@ unread: of them, a custom `shell:` that gives up the exit code could let a red g
 one); the others can only fail their step.
 **Done when:** a spec fails for a `shell:` or a `working-directory:` on any `run` step of a job of `ci.yml`, seen red on one added
 to a step and green with it gone; whether `env:` and `timeout-minutes` are refused with them is decided in the item.
-**Notes:** not in `scripts/lanes.conf` until the integrator lists it.
+**Notes:** in the infra line of `scripts/lanes.conf`. Three decisions, the loop's, for a human to ratify. (1) Every workflow file's jobs are read, as
+the rule of the checkout is (INFRA-65), where the Done when asks for the jobs of `ci.yml`: a job of a second file measures as little on a step that
+cannot fail. (2) The keyword `bash` is allowed on any step with a command, not on the three checks of the build alone: it is the one shell the file
+names, and it fails the step when the script fails, as the shell the runner takes on Linux does [remembered], so a second step that needs it — on
+Windows, whose runner takes PowerShell — is not red here. (3) `env:` and `timeout-minutes:`, which the Done when leaves to the item, are not refused:
+neither changes how the exit code is read — the first is the environment of the command, as a variable of the runner's is; the second can end a step
+early, which fails the job —, and the three checks read `BUILD` from an `env:` (INFRA-12c). A row holds each as not named (`if` and
+`continue-on-error` in one), so refusing one later is a row flipped on purpose. The review named one way an `env:` could reach the exit code: bash
+runs the file `BASH_ENV` names at its start [its manual, remembered]. [executed 2026-12-03, macOS, GNU bash 3.2.57] It does not give up `-e`
+there — started with `-e`, as `-eo pipefail`, as `-e -o pipefail` and as `-e` alone, with `--noprofile --norc` and without, bash sourced the file
+and still ended the script where a command failed; why, was not read —, and the runners' bash 5 was not run: INFRA-174 holds it, with the word on
+this decision.
+**Done:** this commit — `anotherShellOrFolder` (`src/test/unit/ciWorkflow.test.ts`) names each step with a command that would run by a `shell` other
+than the keyword `bash` or from a `working-directory`, as `ci.yml: ci: step 3: shell "sh"`; a spec of the first describe asks `[]` of every
+workflow file, and the helper has two tables in a describe of its own: thirteen rows of what a step says, and seven of the `run` defaults of a job and
+of a workflow (`defaults.run`) — the item's text names the step alone, and a default puts a shell or a folder on every step under it: what the step
+says counts first, then the job's defaults, then the workflow's, each key asked for its own nearest. A second reading, a follow-up of the review
+taken here: `mergeKeysIn` names each YAML merge key (`<<: *anchor`) of a workflow file by the path of the mapping that holds it — the parser here
+leaves it a key named `<<`, where an alias alone is resolved, so a shell brought in by one was seen by nothing —, with two rows and a spec of its own
+that parses text and holds the parser to that. [executed 2026-12-03, macOS arm64] Mutants of `ci.yml`, each restored — its diff against the index
+empty after —, each red on one new spec alone: `shell: sh` on the matrix job's gate, `ci.yml: ci: step 3: shell "sh"`;
+`shell: 'bash {0}'` on the Windows job's tests; `working-directory: .`, the folder of the checkout itself, on the floor job's tests; two at once,
+`shell: Bash` and `working-directory: src` on the matrix job's gate and its step that names the build, both named in one array; `defaults.run.shell:
+'bash {0}'` on the floor job, its five steps with a command named with `, from the job's defaults` and its check of the build not, which says `bash`
+itself; `defaults.run.working-directory: .` on the workflow, nineteen names, every step with a command of the three jobs; `<<: *shared`, bringing
+`shell: bash {0}`, on the Windows job's tests, red on the merge key's spec alone, `ci.yml: jobs.windows.steps.6`, the first reading green — the
+hole it closes. The control, `shell: bash` on the Windows job's gate: green. Twenty-three mutants of the helpers, each restored — the spec's diff
+against its staged self empty after —; sixteen were run again on the final tree, with the review's rows, and the other seven before them: the
+keyword `bash` named, 4 red, the file's spec and three rows; a shell that starts with `bash` taken for it, 2; the keyword read in any case, 1; a
+step with no command read, 4; no folder named, 5; an `env` named, 3; a `timeout-minutes` named, 1; an `if` named, 2; a `continue-on-error` named, 1;
+a step named by its name alone, 1; its place counted from one, 12; the file and the job fixed, 2; the first of two things named alone, 2; the
+farthest that says something taken, 3; the defaults of a job not read, 3; those of a workflow not read, 2; those of a workflow taken as the nearer,
+1; what the step itself says not read, 9; where it is said not named, 4; a merge key not known, 2; its place not named, 2; the top level alone
+read, 2; one nearest for both keys, asked of whatever a place says — the review's row —, 1. The seven run before the review's rows — a step with no
+command read, an `env`, a `timeout-minutes`, an `if` and a `continue-on-error` named, the label by its name alone, the file and the job fixed —
+were not run again: their red sets did not change, by reading. Measured in a throwaway, removed [executed 2026-12-03, macOS, GNU bash 3.2.57]: a
+script of `false` and `echo done` ends 0 under `bash <script>`, and 1 under `-e` and under `-eo pipefail`; one of `false | cat` and `echo done`
+ends 0 without `pipefail`, under `-e` too, and 1 under `-eo pipefail`; `false` alone ends 1 under the three. Not run: the runner. What it makes of
+a `shell` — the keyword `bash` run with `-e` and `-o pipefail`, a step's own over the defaults of its job over those of its workflow, a command of a
+step's own ending the step as it ends — is GitHub's documentation as remembered, what it makes of a merge key was not read, and whether the runner
+accepts a shell that gives up the exit code (the Why) is not verified here either. What the tree reads of the environment by name [executed: `git
+grep process.env -- src scripts`; its other hits hand the environment on to a child, `{ ...process.env }`, or are a spec's stand-ins]:
+`GITHUB_OUTPUT`, the two names the launcher hands the suite (`src/test/suite/index.ts`), `CI` in one assertion, and the two of Python's bytecode
+that two specs strip (INFRA-72); what Node, npm, vitest, TypeScript, ESLint, mocha and the test library read of it was not read. Found on the way:
+`continue-on-error` and `if` on the job `ci` are read by no spec, filed as INFRA-173; INFRA-174 and INFRA-175 are the review's follow-ups. 233
+lines in the spec, 342 raw lines in all, for an `S` — `M` by its lines: the defaults and the merge key were not in the item's text. Gate on the
+committed tree: `npm run check` 3302 tests in 53 files, exit 0, twice; `npm run test:ext` on VS Code 1.149.0 336 passing, 4 pending, then 1
+passing, exit 0; `npm run test:ext:floor` on 1.74.0 337 passing, 3 pending, then 1 passing, exit 0; `npx vsce ls` the six. Review (loop-reviewer,
+foreground, two passes: 5.6 min / 107.5k tokens / 33 tool uses, then 4.2 min / 136.0k tokens / 16 tool uses): APPROVE WITH FIXES each, no
+must-fix; the first pass's four should-fix, all taken — the workflow's header hedged, the CHANGELOG's "would measure nothing" made "could pass",
+the `BASH_ENV` caveat in the Notes with a run, two rows of the defaults —, and its merge-key follow-up built here; the second pass's three, all
+in words — INFRA-174's scope and the result not understood, INFRA-175's reusable workflow, two labels of this record. Its one reading not
+taken: `job?.steps` for a job that is `null`, which throws here as the two older readings do (2026-12-03)
 
-### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
+### [!] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
 2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
@@ -7821,8 +7935,23 @@ chords that ran —, each line the record's, as INFRA-63 wrote the Windows lines
 reading two records on `autonomy` are a human's to
 reconcile: INFRA-114's ends "Linux is still unmeasured", and INFRA-130's Why calls run 46779746558 "its first run on Linux past the controls", against INFRA-9b's "all
 checks passed" of run 46397000907. Needs a human to push and read CI.
+**Read before the block [read 2026-12-03, `autonomy-infra` at `7738215`, `git log` and `git show`; no CI run was read — a run is a human's
+to read]:** the records name one Linux run past the terminal — 46783402820 (`autonomy` @ c3e6492, 2026-12-02; INFRA-131's Done and
+INFRA-114's), read by the integrator: "all checks passed; 2 chord(s) not pressed to the end", 104 PASS lines in Node 22's job; in a
+terminal `ctrl+alt+j` "is bound to nothing, as the soft dispatch the terminal asks of VS Code's keybinding service resolved it",
+without and with the extension, and starts no chord there; the pass with the extension ran whole. At that commit the probe has five
+states and two places outside an editor (`CONTEXTS` and `VIEWS` at `c3e6492`: seven `is:` lines, ten today), and it is before INFRA-125's
+Problems view and INFRA-126's edit mode — `git log 481cd18..c3e6492` lists no commit —, where the Done when asks for six states. Not
+known here: which commits the human has pushed since, and what their runs showed.
+**Blocked:** the reading is a human's — the probe does not run on Linux where the loop runs, and only a human pushes and reads CI —;
+unblocked when a run of a commit at or after `481cd18` has been read on Linux, past the terminal — the terminal's lines, the pass with
+the extension at the six states and the four places, the chords that ran and the last line — and is written into a record: INFRA-130's,
+as the Done when says, or INFRA-131's, where the last one is. The human sets the item back to `[ ]` with the reading there; the loop
+then makes README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md say what it showed, each line the record's, and the two
+records in the Why's last sentence are reconciled with the same reading. The loop's reading, to ratify: the integrator's reading of a
+run stands for the human's, as INFRA-128's block has it. **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [ ] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+### [!] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
 changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
 -- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
@@ -7830,8 +7959,19 @@ human's.
 **Done when:** a human says which: the line names the version, and a spec — `src/test/unit/manifest.test.ts` reads the manifest already — holds it
 to `package.json`'s `version`, seen red on the manifest alone and on CLAUDE.md alone; or it names none and points to `package.json` for it, and it
 does. "Up to 1.0.4" in CLAUDE.md's Gotchas is history and stays.
+**Read before the block [read 2026-12-03, `autonomy-infra` at `7738215`; `git grep`]:** CLAUDE.md names a version twice — "v1.0.4" at
+line 7 ("What this is") and "up to 1.0.4" at line 515 (Gotchas, the old chord: history, which the Done when says stays) — and
+`package.json` says 1.0.5. No spec reads CLAUDE.md's text: `manifest.test.ts` names the file in its comments and as an entry of
+`.vscodeignore` alone. So the line is stale today and nothing is red.
+**Blocked:** the Done when opens with "a human says which", and the two roads are one line of CLAUDE.md apart — unblocked when the
+human writes the road here and sets the item back to `[ ]`, or makes the change and closes the item with a word. The loop's road, to
+decide: the second — line 7 names no version and points to `package.json` for it —, held by a spec on the paragraph of "What this is"
+alone (no version in it, `package.json` named), as the first road's spec would hold the other way. For the Why's own reason: a line
+that names the version goes stale at every release, and under the first road the gate is red from each release until CLAUDE.md's line
+follows it — a release being the human's, that red would be the loop's to clear. **Attempts:** 0 — nothing was built: the blocker is a
+human's decision.
 
-### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
+### [x] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
 after half a second to a second, then after one to two seconds" — `MAX_RETRIES` and `BACKOFF_BASE_MS`, `src/leetcodeApi.ts` —, and of a request
 LeetCode keeps rate-limiting that its message comes "after about a minute and three answers". Since INFRA-70 eight readers hold the README's
@@ -7847,6 +7987,32 @@ and of the second ("then after one to two seconds": 1000 and 2000) —, each see
 requests/second", "5 per second" pass unflagged —: take those forms, or say here why not.
 **Notes:** the lists of INFRA-41 and INFRA-70 read digits alone: the waits in words are no hit of theirs, so nothing is red until a reader
 reads them.
+**Done:** this commit — four readers more in `READERS`, each `unlisted`, its number in words: `firstRetryWait` ("after half a second
+to a second") and `secondRetryWait` ("then after one to two seconds") hold `retryDelayMs` of a `timeout` at the ends of its jitter to
+the README's two numbers (`half` is a number word since this); `retries` reads how many times a request is sent again in its four
+phrasings — "is sent again, twice at most", "each of the two retries", "share those two retries", "asked at most two times more than
+there are pages" —, one number of four places, and `answers` "minute and three answers": each holds the tries of a request under the
+fake clock (`triesOf`: the first try and one a retry) to the README's number, so `MAX_RETRIES` is held both ways. The list of INFRA-41
+reads a rate's unit — behind a slash, after a word or after none, and after "per" (`statedWithUnit`; four rows in the table of its
+forms, red before: `about 42 requests/second: expected [] to deeply equal [ '42 requests/second' ]`). README's sentence in
+Contributing names the waits and the two forms. Mutants [executed 2026-12-03, macOS arm64, `npm test -- src/test/unit/readme.test.ts`,
+one a run, each restored from the index after]: the README alone — "to a second" made "to two seconds" (`firstRetryWait`: `the longest
+wait: expected 1000 to be 2000`), "half" made "one" (`the shortest wait: expected 500 to be 1000`), "one to two seconds" made "two to
+three" (`secondRetryWait`: `expected 1000 to be 2000`), "twice" made "thrice" (`retries`: `one number where the README states NaN; 2;
+2; 2`, which is the four places), "three answers" made "two" (`answers`: `expected 3 to be 2`), "share those two" made "share those
+three" (`2; 2; 3; 2`); the code alone — `BACKOFF_BASE_MS` 2000 (both waits' readers red, `reportedAfter` with them; `requestTimeout`
+not, as the Why says), `MAX_RETRIES` 3 (`retries` and `answers` red, with three of INFRA-70's); a rate put into README's line 391 —
+"about 42 requests/second" and "fetched 5 per second at most", each `README.md:391 states "…" … and no reader reads it`. The loop's
+reading, to ratify: (1) `retries` reads four phrasings where the Done when names "twice at most", and `answers` is built too, where it
+asks for one or the other; (2) the list reads a unit behind a slash after no word as well ("42/s"). A number stated in a word
+`NUMBER_WORDS` lacks ("thrice", "four") is red by the reader's one-number check, which names no code's number.
+Size: 164 raw lines for an `S`, 26 of them the two items filed in the lane's inbox. Gate: `npm run check` 3306 in 53;
+`npm run test:ext` 336 passing, 4 pending, then 1 passing, exit 0 — each before the review's fix and after it.
+Review (loop-reviewer, foreground, 8.3 min / 119.7k tokens / 35 tool uses): APPROVE, no must-fix; its should-fix taken:
+`triesOf` asserts that the request was reported within the ten minutes, as `reportedAfterSeconds` does, for tries that outran the
+clock would be counted too few and the count would point at the retries. Its three follow-ups are INFRA-176 and INFRA-177 in the lane's
+inbox, the third — a count in digits with a word that is no unit — in the Notes of the first. Not run: the floor suite (no file the
+suite loads changed), CI.
 
 ### [ ] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
 **Why:** The review of INFRA-71. The catch-all takes a number as read from what a reader's spec read in the run (`READERS`,
