@@ -8336,6 +8336,7 @@ three specs of the focus, which skip themselves in a window without the desktop'
 (the two suite specs do what Rotate Array's beside them do). Follow-ups: P2-350, P2-351.
 **Review (loop-reviewer): APPROVE, no must-fix; of its two should-fix (the bookkeeping aside) both taken:** the elements compared are checked against the argument's items' type, and a `_` inside
 a string is no longer read as nothing — a row each.
+**Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the three decisions of the commit stand: `_` is whatever stands there and nothing past the first `ret` elements is read; the runner sorts both sides where a line of the description starts `sort(<arg>,` (Remove Element's judge), else compares in order; a FAIL line shows both sides as compared. Merged and gated on `autonomy`: check 2290, test:ext 292 + 1, floor 292 + 1.
 
 ### [ ] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
 **Why:** Found by the review of P2-194. Since P2-194 an `Output:` beside `"size": "ret"` is read as `2, nums = [1,2,_]`, as both captures state it; String Compression (443) states
