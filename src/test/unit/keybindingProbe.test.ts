@@ -1,4 +1,4 @@
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import { createHash } from 'crypto';
 import { EventEmitter } from 'events';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
@@ -182,6 +182,14 @@ interface Probe {
     context: { leftThrough?: string; atIs?: string; proves?: string },
     first: { leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null; reached?: unknown },
   ): { there: boolean; said: string };
+  /** Starts an instance of VS Code at `executable`: refused before anything starts while a signal, or a failed write of the output, is ending the run. */
+  launch(executable: string, version: string, extension: string | null): Promise<unknown>;
+  /** Ends the run early, as a signal does and as a failed write of the output does (INFRA-150): every instance that runs is closed — which
+   * ends it and removes its profile — and only then is `exit` called with 128 and the signal's number. The script's own instances and
+   * `process.exit`, unless given. */
+  endRun(signal: string, parts?: { instances: { close(): Promise<unknown> }[]; exit(code: number): void }): Promise<void>;
+  /** Calls `end` on the first error of `streams` alone (INFRA-150): every write after a failed one fails too, and ends nothing more. */
+  endWhenOutputFails(streams: { on(event: 'error', listener: () => void): unknown }[], end: () => void): void;
 }
 
 // Loaded by Node itself, not transformed: the script is CommonJS, and it starts VS Code only where it is `require.main`.
@@ -1847,5 +1855,83 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         expect(run.stdout).toBe('');
         expect(existsSync(join(repo, '.vscode-test'))).toBe(false);
       }));
+  });
+
+  // INFRA-150. A run piped into `head`: the reader leaves after its lines, and the script's next write to the pipe fails with EPIPE.
+  describe('ended by a failed write of its output', () => {
+    // Last in this file: from this spec on the module is as the script leaves it after an interrupt — `launch` refuses —, so a spec
+    // that asks for a launch goes before it.
+    it("closes every instance that runs — which ends it and removes its profile — and only then exits with 128 and the signal's number; a launch asked for after starts nothing", async () => {
+      const order: string[] = [];
+      const first = { close: async () => { order.push('first closed'); } };
+      const second = { close: () => new Promise<void>((resolve) => { setTimeout(() => { order.push('second closed'); resolve(); }, 20); }) };
+      const exit = (code: number) => { order.push(`exit ${code}`); };
+      await probe.endRun('SIGINT', { instances: [first, second], exit });
+      // The second takes longer than the first: an exit asked for by the first would come before it.
+      expect(order).toEqual(['first closed', 'second closed', 'exit 130']);
+      // Refused before it takes a port, makes a profile or starts a process.
+      await expect(probe.launch('', '1.74.0', null)).rejects.toThrow('interrupted by SIGINT before this instance started');
+    });
+
+    it('ends the run on the first failed write of either stream alone: every write after it fails too, and ends nothing more', () => {
+      const [out, err] = [new EventEmitter(), new EventEmitter()];
+      const end = vi.fn();
+      probe.endWhenOutputFails([out, err], end);
+      expect([out.listenerCount('error'), err.listenerCount('error')], 'a listener on each stream').toEqual([1, 1]);
+      expect(end).not.toHaveBeenCalled();
+      for (const stream of [out, err, out]) {
+        stream.emit('error', new Error('write EPIPE'));
+      }
+      expect(end).toHaveBeenCalledTimes(1);
+    });
+
+    /** A copy of the script in a repository of its own, where @vscode/test-electron is a stand-in: it writes one line to the stream
+     * `KB_PROBE_STREAM` names and hands back a download that never answers. No VS Code is asked for. */
+    const repoOfStandIn = (repo: string) => {
+      mkdirSync(join(repo, 'scripts', 'test'), { recursive: true });
+      copyFileSync(script, join(repo, 'scripts', 'test', 'keybinding.test.js'));
+      const keybindings = [{ command: 'probe.nothing', key: 'ctrl+k ctrl+l', mac: 'cmd+k cmd+l' }];
+      writeFileSync(join(repo, 'package.json'), JSON.stringify({ main: './out/extension.js', engines: { vscode: '^1.74.0' }, contributes: { keybindings } }));
+      mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+      writeFileSync(join(repo, 'out', 'extension.js'), '');
+      // Which VS Code to run on, as the compiled vscodeVersion answers it: a version, so no rule of the floor is read.
+      writeFileSync(join(repo, 'out', 'test', 'vscodeVersion.js'), "exports.vscodeVersion = () => '1.74.0';");
+      const library = join(repo, 'node_modules', '@vscode', 'test-electron');
+      mkdirSync(library, { recursive: true });
+      writeFileSync(join(library, 'package.json'), JSON.stringify({ name: '@vscode/test-electron', version: '0.0.0', main: 'index.js' }));
+      writeFileSync(join(library, 'index.js'), [
+        "const stream = process.env.KB_PROBE_STREAM === 'stderr' ? process.stderr : process.stdout;",
+        'exports.downloadAndUnzipVSCode = async () => {',
+        "  stream.write('a line for a reader that has left\\n');",
+        '  return new Promise(() => {});',
+        '};',
+      ].join('\n'));
+    };
+
+    /** Runs the copy in a Node of its own, both of its pipes closed as it starts — as `head` leaves a run —, and gives how that Node ended:
+     * its status and the signal. One still running 10 s on is ended, and that is the error. */
+    const startedWithItsOutputClosed = (repo: string, stream: 'stdout' | 'stderr') => new Promise<[number | null, NodeJS.Signals | null]>((resolve, reject) => {
+      const child = spawn(process.execPath, [join(repo, 'scripts', 'test', 'keybinding.test.js')], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, KB_PROBE_STREAM: stream } });
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      const giveUp = setTimeout(() => {
+        child.kill('SIGKILL');
+        reject(new Error('the script was still running 10 s after its output failed: nothing ended it'));
+      }, 10_000);
+      child.once('error', (error) => { clearTimeout(giveUp); reject(error); });
+      child.once('close', (status, signal) => { clearTimeout(giveUp); resolve([status, signal]); });
+    });
+
+    // Had the run gone on after the failed write it would be waiting for the download still. With no listener the error is unhandled,
+    // and Node ends the script with status 1.
+    for (const stream of ['stdout', 'stderr'] as const) {
+      it(`started with its ${stream} closed: ends with 130, as Ctrl+C ends it, though what it waited for never answered`, () =>
+        withTempDir(async (repo) => {
+          repoOfStandIn(repo);
+
+          expect(await startedWithItsOutputClosed(repo, stream), 'how the Node ended: status, signal').toEqual([130, null]);
+          expect(existsSync(join(repo, '.vscode-test'))).toBe(false);
+        }), 15_000); // past the 10 s after which a script still running is ended
+    }
   });
 });

@@ -9220,7 +9220,7 @@ by Ctrl+C, leave no process of the test's profiles and not the second launch's f
 lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers still hold is where a removal fails: `removedOnExit`
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
 
-### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -9234,6 +9234,30 @@ followed by `ps`, finds no process and no profile.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the probe is the infra lane's file. Its block at the end
 of the script (`require.main === module`) can take `endRunWhenOutputFails` from `out/test/brokenOutput.js` — it already reads
 `out/test/vscodeVersion.js` for `--floor` —, as the launcher does (`src/test/runTest.ts`).
+**Done:** this commit — built. [executed 2026-12-02, macOS arm64, VS Code 1.149.0, Node v24.22.3] `node scripts/test/keybinding.test.js
+2>&1 | head -3`: `head` left at 5.6 s, the script ended 2.6 s later — 8.2 s in all, the instance closed and its profile removed
+first —, and the temporary folder held no new `vsc-kb-*` after either of two runs; `vsc-kb-vh41Mx`, the infra lane's of 13:12, was
+there before and after (a human's to remove). Not read: that no process stayed — `ps` is in no allowlist of the loop —; a profile
+goes only once its instance has exited (`instance.close`). Nor the script's status in that run, which a pipe's last command hides:
+the unit spec reads 130 of the started script. Fix: `endRun(signal, { instances, exit })`, which the handler of each signal calls
+now and which a failed write of either stream calls as SIGINT — a run a signal is ending already is ended as that signal —, and
+`endWhenOutputFails(streams, end)`, in the script after the launcher's `endRunWhenOutputFails` and not taken from `out/`: a spec
+starts the script from a repository with nothing compiled, and the launcher's `interruptRun` acts on the process it runs in.
+Specs in `src/test/unit/keybindingProbe.test.ts` (four): the script started from a copy in a repository whose
+@vscode/test-electron is a stand-in that writes one line into a pipe nobody reads and never answers, once with its stdout closed
+and once with its stderr closed — status 130 each time, no `.vscode-test` asked for —; `endRun` closes each instance that runs
+before it exits, and a launch asked for after is refused; `endWhenOutputFails` ends the run on the first failed write alone. Before
+the fix the two of the started script read `[1, null]`. Four mutants red: stderr not bound (one: `[1, null]`); a listener that
+ends nothing (two: still running at 10 s); the exit before the closes (one: the order); the run not marked interrupted (one: the
+launch not refused — that mutant left `vsc-kb-aaZKLR` in the temporary folder, for `launch` throws at `spawn` after its
+`mkdtempSync`; removed through a throwaway spec). The two specs of the started script ran on macOS alone: Linux and Windows are
+for CI's first run to read. Not fixed here: a failed write during the download leaves the archive it staged (INFRA-157), and a failed
+write on the last line, the summary, ends the script with 130 or with the run's own status, by which of the two lands first — nothing
+is left behind either way.
+**Blocked:** the Done when's `ps` is in no allowlist of the loop, so "no process" is a human's reading — unblocked when one runs
+`node scripts/test/keybinding.test.js 2>&1 | head -3`, then `ps -ax -o pid,command | grep -- "--user-data-dir=.*vsc-kb-"`, finds no
+process, records it here and marks the item `[x]`.
+**Attempts:** 0 (the build is this commit's; nothing is parked)
 
 ### [ ] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
@@ -9270,6 +9294,20 @@ of `src/`. None of the three is in the tree [read 2026-12-02: no `require(`, no 
 that a deliberate circumvention needs no guard; whichever is built, one mutant per route turns it red.
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox; the infra lane owns `eslint.config.mjs`, so the integrator routes it.
 For the `.d.ts` route, `src/test/unit/node16.test.ts` already walks the files that compile holds.
+
+### [ ] INFRA-157 · A failed write of the probe's output during the download of VS Code leaves the archive it staged `S`
+**Why:** Review of INFRA-150. A signal removes the archive the download staged (INFRA-21): `downloadVSCode` in
+`scripts/test/keybinding.test.js` listens for `ENDING_SIGNALS` alone, and a failed write of the output ends the run through `endRun`,
+which is no signal — the script exits with 130 past the download's `finally`. The script prints nothing of its own before the
+download ends, but what the library reports goes to its `reporter.error`, `console.error`: a reader that leaves during a download
+whose errors that reports — `2>&1 | head`, each retry reporting — ends the run with the zip staged in the temporary folder, as before
+INFRA-150, when the script died of the error. Read, not run.
+**Done when:** a failed write of either stream during the download removes the archive it staged as a signal does, and a spec of
+`src/test/unit/keybindingProbe.test.ts` holds it with a stand-in download; CLAUDE.md's row of the probe says so.
+**Notes:** Filed beside INFRA-154 by the tooling lane, which has no inbox; the probe is the infra lane's file. One shape: the output's
+listener ends the run by emitting on the process the signal the download hears, as the launcher's `interruptRun` does
+(`src/test/brokenOutput.ts`) — which no spec can call in its own process; or `downloadVSCode` listens for the errors of the streams
+as it does for `signals`.
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing

@@ -67,7 +67,8 @@
 //
 // A window that stops answering fails the probe after 30 s instead of hanging it, and a download of VS Code that has not
 // finished after ten minutes (DOWNLOAD_DEADLINE). An interrupt (Ctrl+C, a kill) ends the instances and removes their
-// profiles, as a failed check does. src/test/unit/keybindingProbe.test.ts requires this file to try all three without a
+// profiles, as a failed check does, and so does a failed write of this script's own output: a run piped into `head`, whose
+// reader leaves first (INFRA-150). src/test/unit/keybindingProbe.test.ts requires this file to try all of these without a
 // VS Code.
 'use strict';
 const fs = require('fs');
@@ -1276,7 +1277,7 @@ async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, 
 
 // Every instance that is running — launched, and not yet closed and removed — so that the script can end it however it ends.
 const live = new Set();
-let interrupted = ''; // the signal that ended the probe early, '' while none did
+let interrupted = ''; // the signal the run is being ended early by — one sent, or SIGINT for a failed write of the output —, '' while none did
 
 // `env` is added to the environment the instance inherits (refusingProxy, for the one with the extension); `notPort` is the port
 // `freePort` must not give the instance (the proxy's).
@@ -1758,8 +1759,38 @@ async function main() {
 }
 
 /**
+ * Ends the run early, as a signal does and as a failed write of the output does (INFRA-150): nothing more is started from now on —
+ * `launch` refuses while `interrupted` —, every instance that runs is closed, which ends it and removes its profile, and the script
+ * exits with 128 and the signal's number once each is. `main()` need not end first: it can sit in a pause, and a step it is in fails
+ * on the closed connection. `instances` and `exit` are the script's own; a spec gives fakes.
+ */
+function endRun(signal, { instances = live, exit = (code) => process.exit(code) } = {}) {
+  interrupted = signal;
+  const code = 128 + os.constants.signals[signal];
+  return Promise.all([...instances].map((instance) => instance.close())).then(() => exit(code));
+}
+
+/**
+ * Calls `end` on the first error of `streams` — a write to a pipe whose reader has left fails with EPIPE —, once: every write after
+ * it fails too, whichever stream it goes to. As the launcher's own (`endRunWhenOutputFails`, src/test/brokenOutput.ts), written here
+ * rather than taken from `out/`: a spec starts this script from a repository that has nothing compiled, and the launcher's
+ * `interruptRun` acts on the process it runs in, which a spec cannot give.
+ */
+function endWhenOutputFails(streams, end) {
+  let ended = false;
+  for (const stream of streams) {
+    stream.on('error', () => {
+      if (!ended) {
+        ended = true;
+        end();
+      }
+    });
+  }
+}
+
+/**
  * Runs the probe and leaves no instance behind. Exit status 0 when every check passed, 1 when one failed or the probe
- * could not finish, 128 + the signal's number when a signal ended it early.
+ * could not finish, 128 + the signal's number when a signal ended it early or a failed write of the output did, as SIGINT.
  */
 async function run() {
   let status = 0;
@@ -1781,13 +1812,15 @@ if (require.main === module) {
   // nothing more is started. A second signal ends the script at once.
   for (const signal of ENDING_SIGNALS) {
     process.once(signal, () => {
-      interrupted = signal;
-      // The script exits once the instances are closed and their profiles removed. main() need not end first: it can sit
-      // in a pause, and nothing more starts after an interrupt (launch refuses one).
-      const code = 128 + os.constants.signals[signal];
-      Promise.all([...live].map((instance) => instance.close())).then(() => process.exit(code));
+      endRun(signal);
     });
   }
+  // A failed write of the script's stdout or of its stderr is an interrupt as Ctrl+C is (INFRA-150): a run piped into `head`, whose
+  // reader leaves while the first instance runs. Nothing more is started, the instances are closed and their profiles removed,
+  // and the script exits with 130. [executed 2026-12-02, macOS arm64, Node v24.22.3] Before this the error had no listener: the
+  // script died of it, its `exit` handler ended the instance, and the profile stayed in the temporary folder. A run a signal is
+  // ending already is ended as that signal, not over again as this one.
+  endWhenOutputFails([process.stdout, process.stderr], () => endRun(interrupted || 'SIGINT'));
   // Any other end of the script, an uncaught exception for one: the instance is at least ended, and the profile it leaves is named.
   process.once('exit', () => live.forEach((instance) => instance.abandon()));
   run().catch((error) => {
@@ -1795,5 +1828,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, outsideEditors, contributedChords };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, outsideEditors, contributedChords, launch, endRun, endWhenOutputFails };
 }
