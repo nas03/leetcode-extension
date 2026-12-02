@@ -17,6 +17,7 @@ import { FakeList } from './fakeList';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
+import { capturedDifficulties } from '../unit/capturedList';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-1d. The first suite gives no reader of `leetcode.language` in its specs, so the command's own reads VS Code, where the
@@ -43,9 +44,10 @@ const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow:
 // before it can answer
 const downloadingRow = { label: "Downloading LeetCode's problem list", detail: 'The first search of the day downloads it, before the search can answer', alwaysShow: true };
 
-// BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles, slugs and difficulties as known on
-// 2026-11-30 — the loop is offline —, except 167, which the captured page `src/test/unit/responses/live-list-page-skip100.json` sends
-// as Medium. With Two Sum (Easy) they make a list of five: three of its four "sum" titles are Medium, and Two Sum III is Easy
+// BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles and slugs as known on 2026-11-30 — the loop is
+// offline —. The difficulties of the seven problems of this file are LeetCode's own since BACKLOG P2-298: the first spec holds each to the
+// captured pages of the list for the page that holds it. `paidOnly` is the spec's choice, held to no capture. With Two Sum (Easy) they make a list of
+// five: three of its four "sum" titles are Medium, and Two Sum III is Easy
 const threeSum: ListedProblem = { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false };
 const twoSumII: ListedProblem = { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false };
 const twoSumIII: ListedProblem = { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true };
@@ -58,7 +60,7 @@ const twoSumIIIRow = { label: '0170. Two Sum III - Data structure design', descr
 const keysAndRoomsRow = { label: '0841. Keys and Rooms', description: 'Difficulty: Medium', detail: 'keys-and-rooms', problemNumber: 841, problemName: 'Keys and Rooms', titleSlug: 'keys-and-rooms' };
 
 // BACKLOG P2-56. A problem whose title holds "tree" and, with two words between, "sum": LeetCode's number, title and slug as known on
-// 2026-12-02 — the loop is offline —; Hard, and not Premium-only
+// 2026-12-02 — the loop is offline —; Hard, as the captured page of the problems 101 to 200 says (BACKLOG P2-298), and not Premium-only
 const maximumPathSum: ListedProblem = { questionId: '124', title: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum', difficulty: 'Hard', paidOnly: false };
 const maximumPathSumRow = { label: '0124. Binary Tree Maximum Path Sum', description: 'Difficulty: Hard', detail: 'binary-tree-maximum-path-sum', problemNumber: 124, problemName: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum' };
 
@@ -234,6 +236,20 @@ suite('LeetCode: Fetch Problem', () => {
     // No dirty untitled editor is left open for later tests.
     teardown(async () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    // BACKLOG P2-298. The problems of this file are written by hand, so their difficulties are held to LeetCode's for every one that the
+    // captured pages of the list hold — all seven: 1 and 15 on the page of the problems 1 to 100, 118, 124, 167 and 170 on that of 101 to
+    // 200, 841 on that of 801 to 900 —, as `src/test/unit/leetcodeCrawler.network.test.ts` holds its lists. Which they are is stated first,
+    // so that the reading is of seven and not of none (sorted: the problems are declared in no order of their own). The seven are named here
+    // by hand: a problem declared in this file joins the reading when it is added to this list
+    test('the difficulties of the problems of this file are LeetCode\'s own: each is what the captured pages of the list give it', () => {
+        const onThePages = [twoSum, pascalsTriangle, threeSum, twoSumII, twoSumIII, keysAndRooms, maximumPathSum]
+            .filter(problem => capturedDifficulties.has(problem.questionId));
+        assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '841']);
+        for (const problem of onThePages) {
+            assert.strictEqual(problem.difficulty, capturedDifficulties.get(problem.questionId), problem.questionId);
+        }
     });
 
     test('the problems a search finds are the rows of the list: number, title, difficulty and slug', async () => {
@@ -1666,6 +1682,13 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
             { frontendQuestionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false },
             { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
         ] } } };
+        // BACKLOG P2-298. The page is written by hand and spells three difficulties: each is LeetCode's, held to the captured pages of the
+        // list — they hold all three —, as the first spec of this file holds the seven problems of it
+        const onTheCapturedPages = page.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
+        assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId).sort(), ['118', '15', '167']);
+        for (const question of onTheCapturedPages) {
+            assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
+        }
         let requests = 0;
         const leetCode: Transport = async () => { requests++; return page; };
         await new LeetCodeCrawler({ transport: leetCode, listStore }).fetchProblemList();

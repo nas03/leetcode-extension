@@ -4948,7 +4948,7 @@ on its way and takes its first row.
 the test's list and on VS Code's own QuickPick, and README says so.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. Enter takes the row the list shows; the case where VS Code hides every row is rare and harmless, since the list closes and nothing is fetched. Losing the key, or waiting on LeetCode, would be worse. Closed with no code.
 
-### [ ] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
+### [x] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
 **Why:** Found in the review of P2-85, which held one hand-written list to a captured page. The other lists that claim LeetCode's difficulties
 are held to none for the rest of their problems: `questionListFixture` (`src/test/unit/fixtures.ts`: 4, 8, 80, 85, 86, 800), `sumProblems`
 (15, 16, 39, 653), `withDifficulties` (`src/test/unit/search/local.test.ts`: 4, 8, 85, 841, 653), the catalogue of `src/test/unit/readme.test.ts`
@@ -4962,6 +4962,78 @@ list's one captured page (`live-list-page-skip100.json`) holds, of the problems 
 200 — holds of the others] —; then a line of each list's spec holds every difficulty the pages hold to them, as the spec of P2-85 does, and
 each list's doc says which difficulties are LeetCode's own.
 **Capture (human, 2026-12-02):** `capture6.mjs` wrote the four pages; they are copied byte for byte as `src/test/unit/responses/live-list-page-skip0.json`, `-skip600`, `-skip700` and `-skip800.json` (`git diff --no-index` empty for each). They hold 1–100, 601–700, 701–800 and 801–900, `total` 4129. Read from them: 2, 8, 15, 16, 17, 18, 39, 80, 81, 82, 86, 840, 841 and 842 Medium; 4, 84 and 85 Hard; 653 Easy. The item is Ready.
+**Done:** this commit — every difficulty was LeetCode's already; what the lists lacked is the reading. `src/test/unit/capturedList.ts` (new)
+imports the five captured pages into `capturedDifficulties`, a difficulty by id, and each list's spec holds its difficulties to it as the spec
+of P2-85 does: which problems the pages hold is stated first, sorted, then each difficulty is the page's. Read, and where: `sumProblems`,
+all eight, where P2-85 read three (`leetcodeCrawler.network.test.ts`, 'title query "sum"', its reading widened); `questionListFixture`, all
+seven (that file, 'a difficulty prefix ("h:") is answered from the list', a reading added); `withDifficulties`, all eight
+(`src/test/unit/search/local.test.ts`, a new spec); the catalogue of `readme.test.ts`, seventeen of its eighteen — 508 is on no page, and a
+third line says so — (a new spec); the seven problems of `src/test/suite/pickProblem.test.ts` (a new spec of the suite, the first of the file)
+and the page of three that the spec of P2-122 spells, in that spec. Each of the five lists' docs says which difficulties are LeetCode's own —
+all but 508's — and that `paidOnly` is not LeetCode's (P2-379). No list changed, no source changed, nothing a user sees: no CHANGELOG or
+README entry.
+The helper imports the pages as the unit specs import their captures. [executed 2026-12-02] After `npm run compile` the five are under
+`out/test/unit/responses/`, where the suite's files find them: the compiler writes a JSON file to `out/` when a file of the program imports it.
+A first draft read them from the source tree with `fs`, on a reading that the compiler carried no JSON into `out/` — it had looked for two pages
+no spec imports, and found none —; the review found the page `local.test.ts` imports there, and the helper was changed.
+[measured 2026-12-02, `git grep -o` over the five pages and `cut -c` on the first: a page holds 100 entries; `total` 4128 on that of `skip: 100`,
+4129 on the other four] The difficulties are as the Capture note says, and 118 Easy and 124 Hard. [executed 2026-12-02] With the readings in and no
+list changed, `npm run test` was red on the catalogue's alone, on its premise — an order typed by hand put "84" after "842", and the run's own
+output gave the order —, and green once that was right: the readings agree with every list, as P2-85's did not with 170. A first reading of the
+pages by eye, seventeen entries of one `git grep -o` listing, took 2 as Easy, and a change of README's `m:` row was drafted on it; that run, green
+with the catalogue unchanged, was the contradiction, and the page read again, one problem a line, says Medium. Nothing of the draft is in the
+tree. Mutants in the unit specs, each undone before the next, `git diff --numstat` back to this change's counts after each: 653 of `sumProblems`
+as Hard — 1 red, the reading, `653: expected 'Hard' to be 'Easy'`; 800 of `questionListFixture` as Hard — 2 red, the reading and the older
+'numeric query "8"'; 841 of `withDifficulties` as Easy — 5 red, the new spec among four older; 840 of the catalogue as Hard — 1 red, the new spec
+alone; the helper built from four pages, without `skip800` — 2 red, the premises of `withDifficulties` and of the catalogue. The four in the lists
+ran under the helper's first draft, the reading lines being the same since; the helper's ran again under the helper as it is. In the extension
+suite on VS Code 1.149.0, under the first draft, two at once: 170 as Medium — 7 red, the new spec first, `AssertionError: 170`, and six older
+specs of the prefix; the page of P2-122's spec with 167 as Easy — 1 red, that spec, at its reading, `AssertionError: 167`. Not read: the copy of
+Pascal's Triangle on the page of one spec of the suite's file; three more lists (P2-380). Gate on the final tree, after the two reads and their
+fixes: `npm run check` 2642 tests in 47 files; `npm run test:ext` on VS Code 1.149.0 `308 passing`, `4 pending` (the specs that need the
+desktop's focus), exit 0 for both launches; `npm run test:ext:floor` on 1.74.0 `309 passing`, `3 pending`, exit 0 for both. Under the helper's
+first draft, before the first read: `npm run check` 2642 and `npm run test:ext` `308 passing`, `4 pending`, exit 0 for both.
+**Review:** two reads by the `loop-reviewer`, each in the foreground, each on the tree the one before it changed. CHANGES REQUIRED: one must-fix,
+taken — P2-379's Why said every other flag of the five lists was as the pages say, and `list` of `local.test.ts` has 800 free where the page says
+Premium-only: seven entries, not five, and the lists named one by one —; three should-fix, all taken: `keysAndRooms` is `list`'s alone and
+`withDifficulties` has an entry of its own; the claim about the lists' docs was false for the catalogue, whose doc says now that its flags are the
+spec's choice; the helper's reason for reading with `fs` — that the compiler carried no JSON into `out/` — did not hold, the page `local.test.ts`
+imports being there, so the helper imports the pages, and the compiler's rule stands in its doc and in CLAUDE.md's Testing section. Three
+follow-ups, taken as wording: `sumProblems` named in P2-379; `list` of `local.test.ts` left out by design in P2-380; the suite's seven problems
+named by hand, said in its comment. CHANGES REQUIRED: one must-fix, taken — P2-378 was taken on `autonomy-features` the same day, for a reader of
+the suite's captures, which this lane's first id had doubled: its two are P2-379 and P2-380 now —; six should-fix, all taken: `withDifficulties`'
+doc said its flags were held to no capture, where the last spec's premise holds two; the suite's said "as known", which reads as LeetCode's; the
+index still held the helper's first draft, staged again; the gate line did not say which run was on which tree; P2-380's 167 named in both its
+forms; a verb missing from P2-379's Done when. For the integrator, from the second read: `autonomy-features` has `src/test/suite/captured.ts`
+(P2-195), which reads the captures for the suite from the source tree with `fs`, and its P2-378 is to hold the suite's spec files to that reader;
+`capturedDifficulties` is the unit specs' route, a module that imports the pages, and after the integration the two are to be reconciled or named
+together. The fixes of the second read were not read again.
+
+### [ ] P2-379 · `paidOnly` of the hand-written lists is held to no capture, and seven entries in five lists say the opposite of the pages `S`
+**Why:** P2-298's reading holds difficulties alone. [measured 2026-12-02, `git grep -o` over the pages, one problem a line] The pages give 800
+Similar RGB Color Premium-only and 841 Keys and Rooms free; that of the problems 1 to 100 gives 85 free and, with that of 101 to 200, 170
+Premium-only. Written the other way round: 800 free in `questionListFixture` (`src/test/unit/fixtures.ts`), whose doc said until P2-298 that none
+of the seven is Premium-only on LeetCode; in `src/test/unit/search/local.test.ts`, 800 free and 841 and 85 Premium-only in `list` — `keysAndRooms`
+is `list`'s —, and 841 Premium-only in `withDifficulties`, an entry of its own; 170 free in the catalogue of `src/test/unit/readme.test.ts`, where
+`listed()` gives every problem `paidOnly: false`; 841 Premium-only in `keysAndRooms` of `src/test/suite/pickProblem.test.ts`. Every other flag of
+those five lists that a page holds is as the page says, and so are all eight of `sumProblems`. One line holds a flag to a page — the premise of
+the last spec of `local.test.ts`: `paidOnly` of 167 and 170 with their difficulties —; nothing holds the rest, and before P2-298 `sumProblems`' doc
+alone said its flags were the spec's choice. P2-55, which is to tell a Premium-only problem from a free one in the list, will want flags that are
+LeetCode's.
+**Done when:** `capturedDifficulties` — or a sibling of it — gives `paidOnly` as the pages do; a line of each list's spec holds it for every
+problem the pages hold, as P2-298's do the difficulty; and the seven entries say what the pages say, with the specs built on the old flags changed
+with them — or the list's doc says its flags are by design, and the reading leaves them out, named.
+**Notes:** the files are mostly the search lane's, `fixtures.ts` and `readme.test.ts` being every lane's. For its line of `scripts/lanes.conf`,
+which a human extends.
+
+### [ ] P2-380 · Three more hand-written lists spell LeetCode's difficulties, and no spec reads them `S`
+**Why:** P2-298 held the five lists its Why names. [read 2026-12-02] Also spelling a difficulty for a problem of LeetCode's:
+`src/test/unit/favourites.test.ts` (1, 15 and 118, and 167 as LeetCode lists it, Medium; the same 167 as starred, Easy, and 230 are by design),
+`src/test/unit/pickProblem.test.ts` (1 and 118) and `src/test/suite/newFile.test.ts` (118 on a page of its own; its "Pascal's triangle", Medium, is
+a starred entry's, by design). Each is as the pages say today, and none is held to them. Their files are other lanes'. Left out on purpose:
+`list` of `src/test/unit/search/local.test.ts`, all Easy by design, as its doc says — no query of it carries a difficulty prefix.
+**Done when:** a line of each of the three holds its difficulties to `capturedDifficulties` as P2-298's lines do, the entries that are by design
+left out and named.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
