@@ -56,6 +56,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
   temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
   removes it beside its instances' profiles (INFRA-21).
+- The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
+  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
 
 ## 1.0.5
 

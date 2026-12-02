@@ -8421,7 +8421,7 @@ can reach the job's 30 minutes is two downloads that stay under their deadline a
 before. With the second build, an entry of the cache is the larger: INFRA-12, whose key would then have to name the floor's version
 too, weighs the more for it.
 
-### [ ] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
+### [x] INFRA-10 · A launcher that dies mid-run leaves a VS Code instance that blocks its profile `S`
 **Why:** [executed 2026-11-29] `npm run test:ext:floor 2>&1 | head -24`: `head` exited first, the launcher died of the broken pipe.
 The two floor runs after it failed with "Running extension tests from
 the command line is currently only supported if no other instance of Code is running" while `npm run test:ext` passed; the floor run
@@ -8432,6 +8432,28 @@ gets a fresh profile that the launcher removes on exit); a run piped through `he
 says how to find and end such an instance by hand (the launcher prints the profile).
 **Needs human (now):** look for, and end, the VS Code 1.74.0 instance that the piped run may have left behind — see P2-5. If `ps`/`kill` on the loop's own
 test instances should be allowlisted, that is a change to `.claude/settings.json` (rule 7).
+**Done:** this commit — the first way: `src/test/brokenOutput.ts`, installed at the top of the launcher's `main()`, listens for an
+error of its stdout and stderr and, on the first, interrupts the run as Ctrl+C would: runTests' own SIGINT handler (`ctrlc1`) sends
+SIGINT to its VS Code and the launcher exits 1 once it has closed; during the download INFRA-21's handler takes it; with no listener no
+VS Code runs and it exits 1. [executed 2026-12-02, macOS arm64, VS Code 1.148.0, an interactive session with `ps`] Control, the install
+line taken out: `node ./out/test/runTest.js 2>err | head -3` — the launcher died of `EPIPE` (status 1) and, 20 s on, 9 processes ran
+on its profile (ended by hand with `pkill -f`). With it: status 1 and none, 20 s on. Then `npm run test:ext` passed on that profile
+(the gate of this commit). Specs: `src/test/unit/brokenOutput.test.ts`, 5 mutants red. CLAUDE.md's Gotchas say how to find and end a
+leftover by its printed profile. The old 1.74.0 leftover of P2-5 was not looked for: a reboot since 2026-11-29 would have ended it,
+and the how-to covers it. The keybinding probe writes through `console`, whose errors Node drops, and was not changed.
+Review: approved; applied — a spec with a real pipe closed under a Node writing to it (the interrupt runs; its control dies of
+`EPIPE`), and the status during the download is 130 (INFRA-21's handler re-raises the emitted SIGINT, read). Follow-up INFRA-146.
+
+### [ ] INFRA-146 · The interrupt of a broken output: what it does not cover `S`
+**Why:** Review of INFRA-10, each read from @vscode/test-electron 3.1.0's `innerRunTests` and not run. (1) A pipe closed during
+`runInFolder`: when its VS Code exits 0 after the SIGINT, `innerRunTests` calls `process.exit(1)` and `runInFolder`'s `finally` does not
+run, leaving its `leetcode-ws-*` folder and `vscode-ws-*` profile in the temporary folder. (2) One SIGINT is emitted, so only the
+library's graceful `ctrlc1` runs, never `ctrlc2`'s `killTree`: a VS Code that stalls on SIGINT keeps the launcher waiting until the
+suite ends. (3) On Windows `cmd.kill('SIGINT')` ends `Code.exe`'s main process alone; its children may outlive it. (4) The keybinding
+probe piped into `head` was not tried.
+**Done when:** each is seen or ruled out: (1) by a run whose pipe is closed while the second launch runs, the temporary folder listed
+after it, (2) by a second emit after a deadline if a stalled SIGINT is seen, (3) on the Windows job once it runs the suite (INFRA-64),
+(4) by `node scripts/test/keybinding.test.js | head -3` followed by `ps` for its profiles; what is found is fixed or recorded.
 
 ### [ ] INFRA-11 · Dependabot: the ignore rules are tied to nothing; two questions only its reference answers `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
