@@ -1,6 +1,7 @@
 // The script of the runner of "LeetCode: Run Examples" (BACKLOG P1-11d): the Python that imports the user's file, calls the method of `Solution` on each
 // example `exampleCases` read (BACKLOG P1-11c) — and, for a design problem, makes the class of each example by its first call and calls the rest of its
-// methods on it (BACKLOG P2-88), and a method that returns nothing is judged by the argument it changes, after the call (BACKLOG P2-182) — and says, for
+// methods on it (BACKLOG P2-88), and a method that returns nothing is judged by the argument it changes, after the call (BACKLOG P2-182), and one that returns
+// how many of an argument's first elements count by that number and those elements (BACKLOG P2-194) — and says, for
 // each, whether what came back is what was expected. The function behind the command writes it to a file and starts Python on it (BACKLOG P1-11e). Pure:
 // no I/O, no `vscode` import. The Python is pinned by its text alone: nothing here runs it.
 import { DesignCall, ExampleCases, Returned } from './exampleCases';
@@ -20,7 +21,7 @@ const AS_LEETCODE: Readonly<Record<Returned, string>> = {
 };
 
 /**
- * The part of the script that is the same for every problem, around the class its calls name and the loop of `run` of its kind (`PLAIN`, `IN_PLACE`, `DESIGN`): LeetCode's two node classes,
+ * The part of the script that is the same for every problem, around the class its calls name and the loop of `run` of its kind (`PLAIN`, `IN_PLACE`, `SIZED`, `DESIGN`): LeetCode's two node classes,
  * the builders `exampleCases` writes an argument with (`list_node`, `tree_node`), the two that turn a node back into LeetCode's list, the comparison, and the run. A float is
  * compared with a tolerance of 1e-5, as an output of a `double` is stated rounded (`2.00000`); a boolean is equal to a boolean alone. Each example gets an instance of its own
  * and its arguments built anew, so that one example's changes do not reach the next. A call that raises — `SystemExit` of an `exit()` among it — or a comparison that raises is
@@ -96,7 +97,7 @@ def list_node_values(head):
     seen = set()
     while head is not None:
         if id(head) in seen:
-            raise ValueError("the linked list returned has a cycle")
+            raise ValueError("the linked list has a cycle")
         seen.add(id(head))
         values.append(head.val)
         head = head.next
@@ -112,7 +113,7 @@ def tree_node_values(root):
             values.append(None)
             continue
         if id(node) in seen:
-            raise ValueError("the tree returned has a cycle")
+            raise ValueError("the tree has a cycle")
         seen.add(id(node))
         values.append(node.val)
         queue.append(node.left)
@@ -247,15 +248,18 @@ interface Part {
 
 /**
  * The loop of `run` for a problem whose examples call one method, with `got` as its step that obtains what is compared with the output: per example that step in a `try`, then a line for a
- * pass, for a fail and for a method that raises; the count at the end.
+ * pass, for a fail and for a method that raises; the count at the end. With `refused`, a test and its line: where the test holds after the step, the example fails with that line and
+ * nothing is compared.
  */
-const loop = (got: string): string => `    passed = 0
+const loop = (got: string, refused?: { readonly test: string; readonly line: string }): string => `    passed = 0
     for number, (arguments, expected) in enumerate(EXAMPLES, start=1):
         # The comparison too: an __eq__ that raises, or an integer too large for a float, is this example's FAIL. And exit(): its SystemExit
         # would end the thread without a word
         try:
 ${got}
-            if same(got, expected):
+${refused ? `            if ${refused.test}:
+                line = ${refused.line}
+            elif` : '            if'} same(got, expected):
                 line = f"PASS example {number}"
                 passed += 1
             else:
@@ -289,6 +293,30 @@ const IN_PLACE: Part = {
             args = arguments()
             getattr(solution(), METHOD)(**args)
             got = globals()[RETURNS](args[CHANGED])`),
+};
+
+/**
+ * Of a problem whose method returns how many of an argument's first elements count (BACKLOG P2-194): a new `Solution` for each too; the method is called, and what is compared is the list of
+ * what it returned and as many first elements of the argument `metaData` names (`CHANGED`) after the call, those elements sorted when LeetCode's judge sorts them (`SORTED`), and the
+ * expected ones with them. As LeetCode's judge, a number not the one expected fails whatever the elements, and a return that is no `int` — a `bool` among them — fails with a line of
+ * its own, whatever it equals (BACKLOG P2-351).
+ */
+const SIZED: Part = {
+  comments: [
+    '# The runner of "LeetCode: Run Examples", written by the LeetCode Problem Fetcher extension: it imports the file below, calls the method of',
+    '# Solution on each example of the problem, which returns how many first elements of an argument count, and reports PASS or FAIL for each to',
+    '# the file its first argument names, else to the error output: what is compared is that number and those elements after the call.',
+  ],
+  run: loop(`            # What is compared is the number the method returns, and as many first elements of the argument after the call: past them, LeetCode compares nothing
+            args = arguments()
+            returned = getattr(solution(), METHOD)(**args)
+            # A number LeetCode's typed judge would refuse — a float, a bool, nothing — is this example's FAIL, whatever it equals (BACKLOG P2-351)
+            whole = isinstance(returned, int) and not isinstance(returned, bool)
+            changed = list(globals()[RETURNS](args[CHANGED]))
+            kept = changed[:returned] if whole and returned >= 0 else changed
+            got = [returned, sorted(kept) if SORTED and whole else kept]
+            expected = [expected[0], sorted(expected[1]) if SORTED else expected[1]]`,
+  { test: 'not whole', line: 'f"FAIL example {number}: returned {as_text(returned)}, expected the whole number {as_text(expected[0])}"' }),
 };
 
 /**
@@ -346,6 +374,7 @@ function own(cases: RunnableCases): string[] {
       `METHOD = ${pythonString(cases.method)}`,
       `RETURNS = ${pythonString(AS_LEETCODE[cases.returns])}`,
       ...(cases.changed === undefined ? [] : [`CHANGED = ${pythonString(cases.changed)}`]),
+      ...(cases.sized === undefined ? [] : [`SORTED = ${cases.sized.sorted ? 'True' : 'False'}`]),
       'EXAMPLES = [',
       ...cases.examples.map(example => `    (lambda: dict(${named(example)}), ${example.expected}),`),
       ']',
@@ -363,7 +392,7 @@ function own(cases: RunnableCases): string[] {
  * the module name besides — above the part every problem shares (`helpers`), which names the class its calls do: `Solution`, or a design problem's.
  */
 export function runnerScript(cases: RunnableCases, solutionPath: string): string {
-  const part = cases.kind === 'design' ? DESIGN : cases.changed === undefined ? PLAIN : IN_PLACE;
+  const part = cases.kind === 'design' ? DESIGN : cases.sized !== undefined ? SIZED : cases.changed === undefined ? PLAIN : IN_PLACE;
   return [
     ...part.comments,
     `SOLUTION_PATH = ${pythonString(solutionPath)}`,

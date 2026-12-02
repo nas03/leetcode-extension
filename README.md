@@ -73,20 +73,29 @@ Each is a chord: press the first pair, release it, then press the second while t
 "Waiting for second key of chord". All of them start with the same first pair. `LeetCode: Fetch Problem` inserts into the
 editor that has the focus, and `LeetCode: Run Examples` and `LeetCode: Debug Examples` run the file in it, so their chords work there alone; the others work wherever the focus is but in a terminal, which
 keeps the first pair for its shell. To change one, open *Preferences: Open Keyboard Shortcuts* and search for `leetcode.`.
-Measured on macOS with VS Code 1.148.0: the first pair starts each chord, and the chords of `LeetCode: Fetch Problem`,
+Measured with the keybinding probe of this repository (`scripts/test/keybinding.test.js`), run by hand on macOS and in CI on
+Linux and on Windows, with VS Code 1.148.0 on each: the first pair starts each chord, and the chords of `LeetCode: Fetch Problem`,
 `LeetCode: Fetch Daily Problem`, `LeetCode: Refresh Problem List`, `LeetCode: Open Problem in Browser`,
 `LeetCode: Copy Problem Link`, `LeetCode: New Problem File` and `LeetCode: Show Hints` run their commands; the second keys of
-`LeetCode: Run Examples` and `LeetCode: Debug Examples` were not pressed, and the Windows/Linux chords were not measured.
+`LeetCode: Run Examples` and `LeetCode: Debug Examples` were not pressed. On Windows every check of the probe passed. On Linux
+seven chords were started with the extension installed, and three ran their commands — `LeetCode: Fetch Problem`,
+`LeetCode: New Problem File` and `LeetCode: Fetch Daily Problem`; four more started there without being pressed to the end, and
+the two of `LeetCode: Run Examples` and `LeetCode: Debug Examples` were not pressed on Linux at all. What else was measured
+there, the paragraph on the first key says.
 
 **Changed from `Cmd+D Cmd+L` / `Ctrl+D Ctrl+L`**, the default up to version 1.0.4. While this extension was installed,
 `Cmd+D` / `Ctrl+D` no longer added the next occurrence to the selection, in any editor: VS Code gives an extension's
 chord priority over its own command for the same first key. (Confirmed on macOS with VS Code 1.148.0. `Ctrl+D` is the
-same command in VS Code's default Windows/Linux keybindings; there this was not measured.) The new Mac first key,
-`Option+Cmd+J`, is one that VS Code does not use in an editor — not in a plain text file, with the suggest widget or the
-find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is switched off there. Outside an editor,
-with the file tree of the Explorer or the Output panel focused, VS Code does not use it either, and in a terminal no chord of
-this extension starts there (VS Code 1.74.0 and 1.148.0). A notebook was not measured. `Ctrl+Alt+J` is
-its Windows/Linux counterpart; that key has not been measured yet.
+same command in VS Code's default Windows/Linux keybindings; that the old chord took it away there was not measured.) With
+today's chords, `Ctrl+D` is still Add Selection To Next Find Match with the extension installed, in CI on Linux and on
+Windows alike. The new Mac first key, `Option+Cmd+J`, is one that VS Code does not use in an editor — not in a plain text
+file, with the suggest widget or the find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is
+switched off there. Outside an editor, with the file tree of the Explorer or the Output panel focused, VS Code does not use
+it either, and in a terminal no chord of this extension starts there. In a notebook, with its list of cells focused, VS Code
+binds it to nothing as well. All of this was measured on macOS — by hand, and with VS Code 1.74.0 as well. `Ctrl+Alt+J` is
+its Windows/Linux counterpart. On Windows it was measured in each of these places and states, with the same result on every
+count. On Linux, without the extension, `Ctrl+Alt+J` is bound to nothing in each of them but a terminal; with the extension
+installed it starts a chord in an editor, and in the other states and in a terminal it was not measured on Linux.
 
 To get the old shortcut back — together with that conflict — open *Preferences: Open Keyboard Shortcuts (JSON)* and
 add the line for your platform (only the Mac line was measured):
@@ -196,10 +205,10 @@ No search is needed for the problem LeetCode features today: run `LeetCode: Fetc
 Command Palette. It inserts today's daily coding challenge where `LeetCode: Fetch Problem` puts a problem you
 searched for: at the top of the file that was active when you ran the command, or where the cursor is when
 `leetcode.insertPosition` says so (see "Settings"). It is written in the language the setting
-`leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code
-by default. It reports a failure with the same messages (see "Troubleshooting"), and a setting that names no
-language too, before LeetCode is asked for the challenge. Its shortcut is `Option+Cmd+J Cmd+D` (Mac) /
-`Ctrl+Alt+J Ctrl+D` (Windows/Linux).
+`leetcode.language` and that file choose (see "Settings"), so, by default, a docstring or comments in the
+language of the file, with its starter code; Python3 otherwise. It reports a failure with the same messages
+(see "Troubleshooting"), and a setting that names no language too, before LeetCode is asked for the
+challenge. Its shortcut is `Option+Cmd+J Cmd+D` (Mac) / `Ctrl+Alt+J Ctrl+D` (Windows/Linux).
 
 ### New Problem File
 
@@ -290,6 +299,14 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   place is turned back into LeetCode's list, as one that is returned is — read back from the nodes it was built from, not from
   what the method returned. That is as LeetCode's answer is captured for `Reorder List` and `Flatten Binary Tree to Linked
   List`.
+- **First elements.** A method that returns how many first elements of an argument count and changes those in place (as
+  `Remove Duplicates from Sorted Array` and `Remove Element` do — `Output: 2, nums = [1,2,_]`) is run too: as LeetCode's
+  judge does, the number it returns and as many first elements of the argument LeetCode names are compared after the call,
+  and what stands past them — written `_` — is not; a number other than the one expected fails whatever the elements. The
+  elements are compared in order, or sorted when the judge the description shows sorts them (`sort(nums, 0, k);`, as Remove
+  Element's does): a `FAIL` shows both sides as compared — `FAIL example 1: got [2,[2,3]], expected [2,[2,2]]`. A return
+  that is no `int` — a float, a bool, nothing — fails, as LeetCode's typed judge refuses it, whatever it equals:
+  `FAIL example 1: returned 2.0, expected the whole number 2` (a bool is shown `true` or `false`, nothing `null`).
 - **Not run:** the examples of a problem whose types the extension cannot build, and of a problem whose description does not
   state one output per example — of a design problem, one output per call: a message says which. Among the types is a
   method that returns nothing where LeetCode names no argument it changes: its message names the type LeetCode gives the
@@ -715,7 +732,7 @@ failed search left the list empty, as if nothing matched:
 | `Run Examples runs Python alone` | `LeetCode: Run Examples` was run on a file that is not Python | Open the Python file of your solution |
 | `Run Examples runs a file on disk` | `LeetCode: Run Examples` was run on a file never saved, one of a remote or virtual workspace, or one whose save failed | Save the file to a folder on this machine |
 | `No LeetCode problem found in the active file`, from `LeetCode: Run Examples` | `LeetCode: Run Examples` was run on a file that does not start with the docstring of a problem with its `URL:` line; the problem fetched last is not used in its place. Nothing was asked of LeetCode | Fetch the problem into the file first |
-| `The examples of` `"…"` `cannot be run` | `LeetCode: Run Examples` cannot run this problem's examples; the message says why: a description of its method, or of the class of a design problem, the extension does not read, a type it cannot build (a method that returns nothing where LeetCode names no argument it changes, `void`, among them), no example, examples that do not give every parameter a value, a value it cannot read or not of its type, or not one output per example | Run the examples on LeetCode |
+| `The examples of` `"…"` `cannot be run` | `LeetCode: Run Examples` cannot run this problem's examples; the message says why: a description of its method, or of the class of a design problem, the extension does not read, a type it cannot build (a method that returns nothing where LeetCode names no argument it changes, `void`, among them), no example, examples that do not give every parameter a value, a value it cannot read or not of its type (of a method that returns how many first elements of an argument count: an output not written as the number, then the argument, `2, nums = [1,2,_]`, or a `_` among the elements compared), or not one output per example | Run the examples on LeetCode |
 | `Error: ` and then `LeetCode has no problem "…"`, `LeetCode's answer about the examples of` `"…"` `has an unexpected shape`, `is a LeetCode Premium problem` or another of LeetCode's messages above, from `LeetCode: Run Examples` | The examples could not be fetched: LeetCode has no problem by the name of the file's `URL:` line (written by hand, or the problem was renamed), LeetCode's API changed, the problem is for subscribers alone, or the request failed. `Error: ` and another message: the script could not be written or Python not started | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch it again by its title into the file. Otherwise update the extension, or report the message |
 | `Python could not be started`, in the Output channel | `LeetCode: Run Examples` could not start the interpreter the message names | Install Python 3, or set `python.defaultInterpreterPath` to one |
 | `Python was stopped after`, in the Output channel | The examples did not finish in 10 seconds: an endless loop, or a solution far too slow | Look for a loop that does not end |

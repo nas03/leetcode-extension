@@ -333,7 +333,7 @@ suite('fetchAndInsert', () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
         const shown = nothingShown();
-        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+        const other = await openUntitled('python', 'other\n');
 
         // Shown in the same group: the first file is still open, but no longer in front
         await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
@@ -356,8 +356,8 @@ suite('fetchAndInsert', () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
         const shown = nothingShown();
-        const second = await vscode.workspace.openTextDocument({ language: 'python', content: 'second\n' });
-        const third = await vscode.workspace.openTextDocument({ language: 'python', content: 'third\n' });
+        const second = await openUntitled('python', 'second\n');
+        const third = await openUntitled('python', 'third\n');
 
         await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
             await vscode.window.showTextDocument(second);
@@ -383,8 +383,8 @@ suite('fetchAndInsert', () => {
             const { document, editor } = await openDocument();
             const column = editor.viewColumn;
             const shown = nothingShown();
-            const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
-            const beside = await vscode.workspace.openTextDocument({ language: 'python', content: 'beside\n' });
+            const other = await openUntitled('python', 'other\n');
+            const beside = await openUntitled('python', 'beside\n');
             let besideColumn: vscode.ViewColumn | undefined;
             let keysArrive = false;
 
@@ -430,7 +430,7 @@ suite('fetchAndInsert', () => {
             const { document, editor } = await openDocument();
             const column = editor.viewColumn;
             const shown = nothingShown();
-            const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+            const other = await openUntitled('python', 'other\n');
             let keysArrive = false;
 
             await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
@@ -468,7 +468,7 @@ suite('fetchAndInsert', () => {
         // The same file in a second group: the editor a command reads when it runs from there
         const split = await vscode.window.showTextDocument(document, vscode.ViewColumn.Beside);
         const column = split.viewColumn;
-        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+        const other = await openUntitled('python', 'other\n');
 
         await fetchAndInsert(split, selection, fetchedMeanwhile(shown, async () => {
             await vscode.window.showTextDocument(other, column);
@@ -501,9 +501,9 @@ suite('fetchAndInsert', () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
         const shown = nothingShown();
-        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
-        const spare = await vscode.workspace.openTextDocument({ language: 'python', content: 'spare\n' });
-        const original = await vscode.workspace.openTextDocument({ language: 'python', content: 'original\n' });
+        const other = await openUntitled('python', 'other\n');
+        const spare = await openUntitled('python', 'spare\n');
+        const original = await openUntitled('python', 'original\n');
         let secondColumn: vscode.ViewColumn | undefined;
 
         await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
@@ -555,7 +555,7 @@ suite('fetchAndInsert', () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
         const shown = nothingShown();
-        const original = await vscode.workspace.openTextDocument({ language: 'python', content: 'original\n' });
+        const original = await openUntitled('python', 'original\n');
 
         await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
             // A diff in front of the file's group, over the file's own tab: the file as the side with the changes
@@ -590,9 +590,9 @@ suite('fetchAndInsert', () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
         const shown = nothingShown();
-        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
-        const spare = await vscode.workspace.openTextDocument({ language: 'python', content: 'spare\n' });
-        const modified = await vscode.workspace.openTextDocument({ language: 'python', content: 'modified\n' });
+        const other = await openUntitled('python', 'other\n');
+        const spare = await openUntitled('python', 'spare\n');
+        const modified = await openUntitled('python', 'modified\n');
         let secondColumn: vscode.ViewColumn | undefined;
 
         await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
@@ -749,7 +749,7 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
         const { document, editor } = await openDocument('a\nb\nc\n');
         editor.selection = new vscode.Selection(1, 1, 1, 1);
         const shown = nothingShown();
-        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+        const other = await openUntitled('python', 'other\n');
 
         await fetchAndInsert(editor, selection, {
             ...fetchedMeanwhile(shown, () => vscode.window.showTextDocument(other)),
@@ -771,7 +771,7 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
         // The first group's editor: its cursor further in the third line
         editor.selection = new vscode.Selection(2, 1, 2, 1);
         const shown = nothingShown();
-        const other = await vscode.workspace.openTextDocument({ language: 'python', content: 'other\n' });
+        const other = await openUntitled('python', 'other\n');
 
         await fetchAndInsert(split, selection, {
             ...fetchedMeanwhile(shown, async () => {

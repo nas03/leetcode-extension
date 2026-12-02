@@ -12,6 +12,36 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
   and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
   the search starts until it answers (BACKLOG P2-49).
+### Added
+
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument
+  count, as `Remove Duplicates from Sorted Array` and `Remove Element` do (`Output: 2, nums = [1,2,_]`), where they refused it: the number
+  returned and as many first elements of the argument are compared after the call, as LeetCode's judge does — what stands past them, `_`,
+  is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
+
+### Fixed
+
+- A download of the problem list stopped by its cap of 2 minutes or by Cancel aborts the request it was waiting for at once,
+  where that request went on in the background until its own deadline — up to `leetcode.requestTimeoutSeconds` later (BACKLOG P2-320).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a linked list or a tree that a method changed in place and left with a node
+  reached twice fails its example with `the linked list has a cycle` / `the tree has a cycle`, where the line named a return the method
+  does not make (`the tree returned has a cycle`) (BACKLOG P2-302).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count fails its example when it
+  returns no `int` — a float, a bool, nothing —, with `FAIL example 1: returned 2.0, expected the whole number 2`, as LeetCode's typed
+  judge refuses it; a float equal to the number passed where the argument was exactly that long (BACKLOG P2-351).
+
+### Development
+
+- The README's "Daily Challenge" section said the daily problem came as "a Python docstring with Python3's starter code
+  by default" — as if a `.java` file got Python at the default, the reading the diagram of "How It Works" gave until 1.0.5. The
+  sentence says what the default does, as the diagram does: by default a docstring or comments in the language of the file, with
+  its starter code; Python3 otherwise. A unit test holds the sentence to what the default of `leetcode.language` chooses and to
+  how today's challenge is written in that language. No change to the extension's behaviour.
+- The README's "Keyboard Shortcut" section said the Windows/Linux chords were not measured, and `Ctrl+D` and `Ctrl+Alt+J` with
+  them. CI has measured them since: on Windows every check of the keybinding probe passed, and on Linux some. The section says
+  now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
+  test holds its two lists of chords to what the probe presses to the end and to what it does not. No change to the extension's
+  behaviour.
 
 ## 1.0.5
 
@@ -182,6 +212,11 @@ The full list follows.
   each package against the hash in the file. No installed version changed.
 
 ### Development
+- The keybinding probe (`scripts/test/keybinding.test.js`) no longer ends in an error on Linux when it presses a key in a terminal: there
+  VS Code logs such a key only in the soft dispatch the terminal asks of its keybinding service, named by its scan code
+  (`ctrl+alt+[KeyJ]`), which the probe now reads in a terminal; a key no line names there is reported as not dispatched by that
+  service, and the run goes on. Anywhere else such a key is the probe's error, as before (BACKLOG INFRA-130). No change to the
+  extension's behaviour.
 - `npm run watch` (VS Code's default build task, which F5 runs first) bundles `out/extension.js` again after every compilation, before
   it reports the compilation done: until now tsc's watch left its unbundled file in place of the bundle at every save, so F5 did not
   run what ships and the suite's bundle spec failed. It is `scripts/watch.js`, TypeScript's watch with the `bundle` script (BACKLOG
