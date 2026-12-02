@@ -6174,6 +6174,30 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-122 · INFRA-27's check is red for a first key that only `editorTextFocus` chords have: with the find widget open and with a notebook focused VS Code starts none there, and the manifest's one first key passes through the six chords that hold `!terminalFocus` `S`
+**Why:** Found in the runs of INFRA-68a with a throwaway chord on a second first key. `main` of `scripts/test/keybinding.test.js` holds each first
+key to start a chord in every state of CONTEXTS with the extension, on the ground that "the chords hold no `when` a state makes false —
+`editorTextFocus` or `!terminalFocus`". [executed 2026-12-02, macOS, 1.148.0: a throwaway `alt+cmd+u cmd+x` with `when: editorTextFocus`] With
+the find widget open the key `is bound to nothing` there, and the same check failed with a notebook focused (its detail was cut from the output
+kept). `alt+cmd+j` starts in both states — INFRA-27's pass measures it; that the six chords on it that hold `!terminalFocus` are why is read.
+So the manifest's one first key passes by them, and a chord on a first key of its own would turn the probe red for what VS Code
+does by design.
+**Done when:** the check holds each first key to what its chords' `when` clauses allow in the state — as the pass of INFRA-68a does for the places
+of VIEWS with `outsideEditors` — and a manifest with a second first key on an `editorTextFocus` chord passes, the find widget and the notebook
+still pressed for a first key that has a chord applying there; or a human says the red is right for such a manifest, and this closes with that
+sentence. Not in `scripts/lanes.conf` until the integrator lists it.
+**Notes:** the comment above that loop in `main` says the same — "the chords hold no `when` a state makes false — `editorTextFocus` or
+`!terminalFocus` —": reworded with the check.
+
+### [ ] INFRA-123 · No unit spec reads the `check` in the judges of the two older loops through `reachAndPress`: one weakened to the log's chord alone is green in every run that passes `S`
+**Why:** The review of INFRA-68a. INFRA-76's spec reads each call of `reachAndPress` up to `(label, first) => {`, and INFRA-27's spec holds `startedIn`
+on fakes; that the loop of CONTEXTS with the extension and the loops without it judge each key through `startedIn` and `seenIn` is read by nothing. A
+judge changed to `check(first.chord, …)` — the status bar and the page's read of the state dropped — passes the unit specs and every real run that
+passes. The loop INFRA-68a added is held from its commit: its spec reads `check(ok, …)` in the pass's slice of the text.
+**Done when:** for each of the three loops a unit spec reads, in its slice of the probe's text, the `check` that judges a key — `startedIn` with the
+extension, `seenIn` and the free key without it —, seen red on a judge with its `ok` replaced by `first.chord`. Not in `scripts/lanes.conf` until
+the integrator lists it.
+
 ### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
@@ -6590,7 +6614,7 @@ one assertion reads it. The gate on the final tree, before the review's fixes an
 on 1.148.0 exit 0, `288 passing, 2 pending` (the window without the desktop's focus: the baseline's run, with it, printed `290 passing`), the folder run
 1 passing. The floor was not run.
 
-### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
+### [x] INFRA-68a · With the extension, the first key of the chords that hold `when: !terminalFocus` is not measured with the file tree of the Explorer and with the Output panel focused: that it starts a chord there `S`
 **Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
 `when: !terminalFocus` "work wherever the focus is but in a terminal". Since INFRA-51 the probe measures without the extension that
 VS Code binds `alt+cmd+j` to nothing with the file tree of the Explorer and with the Output panel focused, and with the extension
@@ -6600,14 +6624,59 @@ the first key in the two other places the Why of INFRA-51 names, a notebook's co
 `ctrl+alt+j` on macOS [read, INFRA-3]) and the Command Palette's input.
 **Done when:** with the extension, the first key of a chord that holds `when: !terminalFocus` starts a chord — the log and the status
 bar say so, and the page says the Explorer had the focus — with the file tree of the Explorer and with the Output panel focused, and
-no further key is pressed there (each command needs an editor, a problem or LeetCode); without the extension, the first key is pressed
-in a notebook's command mode and in the Command Palette's input and must be bound to nothing there, each state seen as the others
-are. Seen on macOS; a human reads Linux in CI.
+no further key is pressed there (each command needs an editor, a problem or LeetCode). Seen on macOS; a human reads Linux in CI.
 **Notes:** a chord's second key is not to be pressed with the focus in the Explorer or in a panel: every one of the six commands
 then asks LeetCode, opens a browser, writes the clipboard or shows a QuickPick that the probe would have to close. INFRA-51's record
-has what each state looked like on both versions. Of a panel, INFRA-51 measured the Output panel's code editor alone: a panel's list
-— the Problems view with a problem in it — is not measured either, and is to be thought of with this item. `M` for the two states it
-needs that no instance has yet: a notebook open in its command mode, and the Command Palette left open on its input.
+has what each state looked like on both versions.
+**Split (2026-12-02):** INFRA-68 was split in place by the lane's iteration into this slice and INFRA-68b, in the order of its Done when; the
+Why above is the item's, for both.
+**Done:** this commit — `outsideEditors` (`scripts/test/keybinding.test.js`): of the chords `contributedChords` reads, with the `when`
+clause of each since this commit, those whose clause asks for no editor's focus — the six that hold `!terminalFocus`. In the instance
+with the extension, after the chords and before the terminal, their first keys are pressed in each place of `VIEWS` through `reachAndPress`,
+and judged by `startedIn`: VS Code's log and its status bar see the chord, the page sees the focus there, and in the Explorer the Escape
+after the one that ends the chord runs `list.clear`. No second key is pressed there. A check of its own fails a run in which no chord
+applies outside an editor, which would press nothing there and pass on that alone. `src/test/unit/keybindingProbe.test.ts`: a spec for
+`outsideEditors` — of chords of its own and of the manifest's, which `contributedChords`, exported, reads with each clause — and for the
+pass, read from the probe's text: its call, its judge, in the instance with the extension; and the readings of INFRA-110 and INFRA-76 count
+three loops. The script's header, README's "Keyboard Shortcut", CLAUDE.md's row of the probe and the CHANGELOG
+say it (2026-12-02).
+**Measured [executed 2026-12-02, macOS arm64]:** 1.148.0: `all checks passed; 2 chord(s) not pressed to the end`, with `PASS  with the extension:
+at least one chord applies outside an editor — the first key of 6 of 9 chords is pressed with the focus outside the editor` and, under `with
+the extension, with the focus in 2 places outside the editor:`, both PASS — in the Explorer `alt+cmd+j waits for the rest of the chord, and the
+status bar says so; Escape then left through "list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused";
+the Explorer has the focus`, in the Output panel `alt+cmd+j waits for the rest of the chord, and the status bar says so; the editor of the Output
+panel has the focus`. 1.74.0 (`--floor`): both PASS the same way — `list.clear, when: listFocus && listHasSelectionOrFocus &&
+`!inputFocus` — in each of two runs; the first ended with one FAIL in another pass — INFRA-111's, the suggest widget with the extension —, the second `all checks passed; 2
+chord(s) not pressed to the end`. The count of PASS in these runs was not captured; the reviewer's run on 1.148.0, `all checks passed`, had 31
+PASS lines with the extension, 28 before: 107 in all with the 76 without.
+**Mutants:** (1) `outsideEditors` inverted: one spec red, its own. (2) the new loop on `firstKeys(chords)`: one red, the new spec's reading of its
+call. (3) that call without `at: context.at`: two red, INFRA-76's count and the new spec. (4) in a real run, `outsideEditors` answering `[]`:
+`FAIL  with the extension: at least one chord applies outside an editor — no chord of package.json applies with the focus outside an editor:
+nothing would be pressed there, and the run would pass on that alone`, and nothing under the header after it (that run's summary line and exit
+code were not captured). (5) `contributedChords` without the `when` clause: one red, the new spec's reading of the manifest's chords. (6) the new
+loop's judge on `first.chord` alone: one red, the new spec's reading of its `check`.
+**A second first key [executed, 1.148.0, a throwaway tenth chord `alt+cmd+u cmd+x` in package.json, restored after]:** holding
+`editorTextFocus`: `6 of 10 chords`, and under the header `alt+cmd+j` alone — `alt+cmd+u` is not pressed there —; holding
+`!terminalFocus` (with the chord of Debug Examples listed twice): `7 of 11 chords`, `alt+cmd+u` starts a chord in both places, `all checks
+passed; 4 chord(s) not pressed to the end`. The first of the two runs ended with three FAILs in the passes before the new one and none in it:
+two of the throwaway chord in the states of CONTEXTS with the extension — with the find widget open `alt+cmd+u is bound to nothing`, with a
+notebook focused, its detail cut from the output kept — and one of a QuickPick the probe did not see (INFRA-111's). The two are INFRA-122.
+**Not held:** whether a chord that holds `editorTextFocus` starts none outside an editor — nothing of such a chord is pressed there with the
+extension. Not run on Linux or Windows: CI's next runs are the first to read the pass.
+**Review:** APPROVE, no must-fix, three should-fix taken — INFRA-122's "not measured" was a measured start with its cause read; that
+`contributedChords` hands the `when` clause on was held by nothing (the manifest's chords in the new spec); the README's new sentence sat under
+"measured by hand" — and four follow-ups: INFRA-123 filed; the comment INFRA-122's Notes name; the count of 107 for whoever reads CI's next run;
+and `scripts/lanes.conf`, where `INFRA-68` covers INFRA-68b and INFRA-122 waits for the integrator.
+
+### [ ] INFRA-68b · Without the extension, the first key is not pressed in a notebook's command mode nor in the Command Palette's input `M`
+**Why:** The second half of the Done when of INFRA-68 (split on 2026-12-02; its Why is INFRA-68a's): two places where VS Code's default
+bindings are at their narrowest, which no instance has pressed a key in. Since INFRA-26 a notebook is a state of CONTEXTS with its list of
+cells focused; command mode — a cell focused, its editor not — is another, and the palette's input a third.
+**Done when:** without the extension, the first key is pressed in a notebook's command mode and in the Command Palette's input and must be
+bound to nothing there, each state seen as the others are. Seen on macOS; a human reads Linux in CI.
+**Notes:** of a panel, INFRA-51 measured the Output panel's code editor alone: a panel's list — the Problems view with a problem in it — is
+not measured either, and is to be thought of with this item. `M` for the two states it needs that no instance has yet: a notebook open in its
+command mode, and the Command Palette left open on its input. Next for the lane after INFRA-68a.
 
 ### [ ] INFRA-67 · Three places call the install scripts undecided: CLAUDE.md's `npm ci` row (INFRA-37 "not decided", P2-150 "needs human"), CHANGELOG's bullet ("open still") and a spec's comment `S`
 **Why:** Found in the session of INFRA-62, after its commit, while the memory's standing follow-ups were read: one of them was "decide INFRA-37". The row of

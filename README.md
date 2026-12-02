@@ -92,7 +92,10 @@ Windows alike. The new Mac first key, `Option+Cmd+J`, is one that VS Code does n
 file, with the suggest widget or the find widget open, in snippet mode, or in a Python file — so nothing of VS Code's is
 switched off there. Outside an editor, with the file tree of the Explorer or the Output panel focused, VS Code does not use
 it either, and in a terminal no chord of this extension starts there. In a notebook, with its list of cells focused, VS Code
-binds it to nothing as well. All of this was measured on macOS — by hand, and with VS Code 1.74.0 as well. `Ctrl+Alt+J` is
+binds it to nothing as well. All of this was measured on macOS — by hand, and with VS Code 1.74.0 as well. With the extension
+installed, the keybinding probe measured that the first pair starts a chord with the file tree of the Explorer and with the Output
+panel focused, and is pressed no further there, as its second key would run a command — on macOS with VS Code 1.148.0 and 1.74.0
+alone so far. `Ctrl+Alt+J` is
 its Windows/Linux counterpart. On Windows it was measured in each of these places and states, with the same result on every
 count. On Linux, without the extension, `Ctrl+Alt+J` is bound to nothing in each of them but a terminal; with the extension
 installed it starts a chord in an editor, and in the other states and in a terminal it was not measured on Linux.

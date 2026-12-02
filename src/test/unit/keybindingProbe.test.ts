@@ -147,6 +147,11 @@ interface Probe {
   TERMINAL: ProbeState;
   /** The chords' first keys, each distinct key once, as the probe presses them. */
   firstKeys(chords: { command: string; keys: string[][] }[]): string[][];
+  /** Of chords as the probe reads them from package.json, those that apply with the focus outside every editor: their `when` clause asks for no
+   * editor's focus (INFRA-68a). */
+  outsideEditors<T extends { when?: string }>(chords: T[]): T[];
+  /** The chords package.json contributes, with the `when` clause of each. */
+  contributedChords(): { command: string; keys: string[][]; when?: string }[];
   /** Presses the chords' distinct first `keys` in the state `context` — each through `press` —, each in the state reached for it alone
    * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. `judge` is called with each
    * key's label and report as soon as its key was read, before the next key is pressed (INFRA-76). */
@@ -703,11 +708,11 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     calls.length = 0;
     expect((await probe.reachAndPress(app, python, [], press)).size).toBe(0);
     expect(calls).toEqual([]);
-    // Both passes of the probe go through it. Read from its text — the loops of main start a VS Code —: the helper called twice, and
-    // nowhere else a state reached for a key or undone. A loop written in other words than these gets past, and the probe with the
-    // manifest's one first key cannot tell: only a run with two shows it.
+    // Both passes of the probe go through it, and the places of VIEWS with the extension too (INFRA-68a). Read from its text — the loops of
+    // main start a VS Code —: the helper called three times, and nowhere else a state reached for a key or undone. A loop written in
+    // other words than these gets past, and the probe with the manifest's one first key cannot tell: only a run with two shows it.
     const text = readFileSync(script, 'utf8');
-    expect(text.match(/await reachAndPress\(app, context, firstKeys\(chords\),/g)).toHaveLength(2);
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\((?:chords|outside)\),/g)).toHaveLength(3);
     expect(text.match(/context\.reach\(app\)/g)).toHaveLength(1);
     expect(text.match(/\.undo\(app\)/g)).toHaveLength(1);
   });
@@ -732,9 +737,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor', 'judged alt+cmd+j as alt+cmd+j',
       'View: Open Next Editor',
     ]);
-    // Both passes hand the helper what judges a key, and nothing reads its map afterwards to check: read from the probe's text.
+    // All three passes hand the helper what judges a key, and nothing reads its map afterwards to check: read from the probe's text.
     const text = readFileSync(script, 'utf8');
-    expect(text.match(/await reachAndPress\(app, context, firstKeys\(chords\), \(key\) => app\.resolve\(key, \{ focus: context\.focus, at: context\.at \}\), \(label, first\) => \{/g)).toHaveLength(2);
+    expect(text.match(/await reachAndPress\(app, context, firstKeys\((?:chords|outside)\), \(key\) => app\.resolve\(key, \{ focus: context\.focus, at: context\.at \}\), \(label, first\) => \{/g)).toHaveLength(3);
     expect(text).not.toMatch(/const firsts = await reachAndPress/);
   });
 
@@ -957,6 +962,41 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // Once per distinct first key: the nine chords share one today.
     const chord = (command: string, ...keys: string[]) => ({ command, keys: keys.map((key) => key.split('+')) });
     expect(probe.firstKeys([chord('a', 'alt+cmd+j', 'cmd+l'), chord('b', 'alt+cmd+j', 'cmd+d'), chord('c', 'ctrl+k', 'ctrl+z')])).toEqual([['alt', 'cmd', 'j'], ['ctrl', 'k']]);
+  });
+
+  it('outsideEditors: the chords that apply with the focus outside every editor are those whose when clause asks for no editor\'s focus — with the extension their first keys, and no others, are pressed in VIEWS (INFRA-68a)', () => {
+    const chord = (command: string, when?: string) => ({ command, when, keys: [['alt', 'cmd', 'j'], ['cmd', 'l']] });
+    // Six chords hold `!terminalFocus` and three `editorTextFocus` (src/test/unit/keybindings.test.ts holds each clause): the first six apply
+    // in the Explorer and in a panel too, the others in an editor alone. A chord with no clause at all applies everywhere.
+    const outside = probe.outsideEditors([chord('a', '!terminalFocus'), chord('b', 'editorTextFocus'), chord('c', '!terminalFocus'), chord('d'), chord('e', 'editorTextFocus')]);
+    expect(outside.map(({ command }) => command)).toEqual(['a', 'c', 'd']);
+    // A clause is read as VS Code names its keys — `editorTextFocus` as itself, not negated and not inside a longer name —, so a chord kept
+    // from an editor's input alone is one that applies outside every editor.
+    expect(probe.outsideEditors([chord('f', '!editorTextFocus'), chord('g', 'editorTextFocus && !inputFocus')]).map(({ command }) => command)).toEqual(['f']);
+    expect(probe.outsideEditors([])).toEqual([]);
+    // The manifest's own chords, as the probe reads them: the six that hold `!terminalFocus` apply outside an editor, and the three that hold
+    // `editorTextFocus` — Fetch Problem, Run Examples and Debug Examples — do not (src/test/unit/keybindings.test.ts pins each clause). That
+    // `contributedChords` hands each clause on is what makes it so: without the clause every chord would count as applying there.
+    expect(probe.outsideEditors(probe.contributedChords()).map(({ command }) => command)).toEqual([
+      'leetcode.fetchDailyProblem', 'leetcode.newProblemFile', 'leetcode.refreshProblemList', 'leetcode.openProblemInBrowser', 'leetcode.copyProblemLink', 'leetcode.showHints',
+    ]);
+    // With the extension the first keys of those chords alone are pressed in each place of VIEWS, each in the place reached for it alone and
+    // judged as soon as it was read (reachAndPress), and judged by `startedIn`: the log and the status bar saw the chord and the page saw the
+    // place. Read from the probe's text — the loops of main start a VS Code: in the instance with the extension, the chords before it and the
+    // terminal after, as the places are pressed in the instance without it.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/const outside = outsideEditors\(chords\);/g)).toHaveLength(1);
+    expect(text.match(/for \(const context of VIEWS\) \{/g)).toHaveLength(1);
+    const withExtension = text.indexOf('app = await launch(executable, version, REPO,');
+    const views = text.indexOf('for (const context of VIEWS) {');
+    const terminal = text.indexOf('await TERMINAL.reach(app)', views);
+    expect(withExtension).toBeGreaterThan(-1);
+    expect(views).toBeGreaterThan(withExtension);
+    expect(terminal).toBeGreaterThan(views);
+    const pass = text.slice(views, terminal);
+    expect(pass).toContain('await reachAndPress(app, context, firstKeys(outside), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {');
+    expect(pass).toContain('const { ok, detail } = startedIn(context, first);');
+    expect(pass).toContain('check(ok, `with the extension: ${first.label}, the first key of the chords that apply outside an editor, starts a chord with ${context.is}`, detail, [first]);');
   });
 
   it('pressedKeys: presses a chord to the end for a command the probe can see, and no further than its first key for any other', () => {

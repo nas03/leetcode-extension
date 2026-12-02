@@ -24,7 +24,7 @@
 //
 // It exits 0 when, without the extension, VS Code binds the first key of every contributed chord to nothing — in a plain
 // editor, in each state of CONTEXTS below and in each place of VIEWS —; when it reaches a terminal, where no chord starts, and
-// reports what VS Code did with the first key there; and, with the extension, each chord starts — in a plain editor and in each state of CONTEXTS —, no chord starts in a terminal,
+// reports what VS Code did with the first key there; and, with the extension, each chord starts — in a plain editor and in each state of CONTEXTS —, the first key of each chord that applies outside an editor starts its chord in each place of VIEWS, no chord starts in a terminal,
 // each chord whose command the probe can see the effect of runs its command, and Cmd+D / Ctrl+D is still VS Code's own Add
 // Selection To Next Find Match. VS Code gives an extension's chord priority over its own binding for the same first key, so a
 // first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
@@ -37,9 +37,10 @@
 // to the command that leaves it, whose `when` clause the log prints — a window that is covered renders no edit (INFRA-25).
 // Which file is active, and where the focus is, it reads from the page, which sets those attributes covered or not.
 //
-// Six chords hold `when: !terminalFocus` and apply with the focus outside every editor as well. So the first key is pressed
-// with the file tree of the Explorer and with the Output panel focused (VIEWS) and must be bound to nothing there; the instance
-// opens a folder, which gives the Explorer its tree. In a terminal no chord starts: there the first key is pressed once and what
+// Six chords hold `when: !terminalFocus` and apply with the focus outside every editor as well. So without the extension the first
+// key is pressed with the file tree of the Explorer and with the Output panel focused (VIEWS) and must be bound to nothing there; with
+// it, the first key of those chords must start a chord in each, and nothing more is pressed there (INFRA-68a). The instance opens a
+// folder, which gives the Explorer its tree. In a terminal no chord starts: there the first key is pressed once and what
 // VS Code did with it is reported, and with the extension it must start no chord.
 //
 // A chord whose command shows something the probe cannot see (SHOWN below) gets no further than its first key: the last
@@ -582,7 +583,8 @@ const CONTEXTS = [
 /**
  * Places of the window with the focus outside every editor, in which six of the chords apply as well: they hold `when: !terminalFocus`,
  * so the first key is the extension's in the Explorer and in a panel too (the other three hold `editorTextFocus`).
- * Without the extension each chord's first key is pressed in each, as in CONTEXTS, and must be bound to nothing there. `reach` gives
+ * Without the extension each chord's first key is pressed in each, as in CONTEXTS, and must be bound to nothing there; with it, the first key
+ * of the chords that apply there (outsideEditors) must start a chord in each, and no other key is pressed there (INFRA-68a). `reach` gives
  * the place the focus by a command of the Command Palette; `focus` keeps it there — not FOCUS_EDITOR, which would hand the key to a
  * code editor —; right after the key the page says it was pressed there (`at`). In the Explorer, Escape is read as well
  * (`leftThrough`): it runs the command that clears a focused list. The instance opens the folder of the probe's files for the
@@ -824,14 +826,22 @@ const unstartedDetail = (unstarted, unpressed, stray = []) => (stray.length
   ? `not pressed to the end: after ${unstarted} a key the probe did not press came in, which ends a chord, so ${unpressed.join(' ')} was not pressed — outside a chord it runs whatever VS Code binds it to there`
   : `not pressed to the end: VS Code's log saw ${unstarted} start no chord, so ${unpressed.join(' ')} was not pressed — outside a chord it runs whatever VS Code binds it to there`);
 
-/** The chords package.json contributes, as VS Code reads them here: 'cmd+d cmd+l' → { command, keys: [['cmd', 'd'], ['cmd', 'l']] }. */
+/** The chords package.json contributes, as VS Code reads them here: 'cmd+d cmd+l' → { command, keys: [['cmd', 'd'], ['cmd', 'l']] }, with the `when` clause of each. */
 function contributedChords() {
   const { keybindings } = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).contributes;
   return keybindings
-    .map((entry) => ({ command: entry.command, binding: MAC && entry.mac ? entry.mac : entry.key }))
+    .map((entry) => ({ command: entry.command, binding: MAC && entry.mac ? entry.mac : entry.key, when: entry.when }))
     .filter((entry) => entry.binding.includes(' '))
-    .map((entry) => ({ command: entry.command, keys: entry.binding.split(' ').map((key) => key.split('+')) }));
+    .map((entry) => ({ command: entry.command, keys: entry.binding.split(' ').map((key) => key.split('+')), when: entry.when }));
 }
+
+/**
+ * Of `chords` — as `contributedChords` reads them —, those that apply with the focus outside every editor: their `when` clause asks for no
+ * editor's focus. Today six hold `when: !terminalFocus` and three `editorTextFocus` (src/test/unit/keybindings.test.ts holds each clause). With
+ * the extension the first key of these must start a chord in each place of VIEWS (INFRA-68a). Of the other chords nothing is pressed there
+ * with the extension: whether a chord that holds `editorTextFocus` starts none outside an editor is not held by the probe.
+ */
+const outsideEditors = (chords) => chords.filter(({ when }) => !namesKey(when, 'editorTextFocus'));
 
 /**
  * What VS Code logged for the key the probe pressed — `pressed`, as the probe names it (["cmd", "d"]) —: { chord, command, when,
@@ -1339,6 +1349,8 @@ async function main() {
     // With no chord both runs below check nothing but the controls, and would end with "all checks passed".
     throw new Error('package.json contributes no chord keybinding: nothing to probe');
   }
+  // The chords that apply with the focus outside every editor (outsideEditors): with the extension their first keys are pressed in VIEWS.
+  const outside = outsideEditors(chords);
   const missing = missingExtensionEntry(REPO);
   if (missing) {
     throw new Error(`${path.relative(REPO, missing)} is missing: the run with the extension would measure its keybindings without it. Compile first (npm run compile)`);
@@ -1502,6 +1514,22 @@ async function main() {
         check(open, "with the extension: the probe's file is open again", `after "${state.undo}", the active tab ${tab}`);
       }
     }
+    // The places outside every editor, as without the extension (VIEWS): the chords that apply there too hold `when: !terminalFocus`, so
+    // with the extension the first key of those must start a chord in each — VS Code's log and its status bar see it, the page sees the
+    // focus there, and in the Explorer the Escape after the one that ends the chord clears the list (startedIn) —, each key in the place
+    // reached for it alone (reachAndPress). Only the first key is pressed (INFRA-68a): each of their last keys runs a command that needs an
+    // editor, a problem or LeetCode, and the Escape after the first ends the chord before any other key is pressed. Of the chords that
+    // hold `editorTextFocus` nothing is pressed here: whether such a chord starts none outside an editor is not held.
+    // A run in which no chord applied outside an editor would press nothing here and pass on that alone.
+    check(outside.length > 0, 'with the extension: at least one chord applies outside an editor', outside.length ? `the first key of ${outside.length} of ${chords.length} chords is pressed with the focus outside the editor` : 'no chord of package.json applies with the focus outside an editor: nothing would be pressed there, and the run would pass on that alone');
+    console.log(`with the extension, with the focus in ${VIEWS.length} places outside the editor:`);
+    for (const context of VIEWS) {
+      // Each key judged as soon as it was read (INFRA-76).
+      await reachAndPress(app, context, firstKeys(outside), (key) => app.resolve(key, { focus: context.focus, at: context.at }), (label, first) => {
+        const { ok, detail } = startedIn(context, first);
+        check(ok, `with the extension: ${first.label}, the first key of the chords that apply outside an editor, starts a chord with ${context.is}`, detail, [first]);
+      });
+    }
     // A terminal, last: no chord starts there — `when: !terminalFocus` on six chords and `editorTextFocus` on the rest. Only the
     // first key is pressed: should a chord start after all, nothing runs. Neither VS Code's log nor its status bar may see a
     // chord, and the page must see the terminal focused: a state not reached is no pass.
@@ -1558,5 +1586,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary, notebookKey, joinedBelow, reachNotebook };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, strayKeys, verdict, summary, notebookKey, joinedBelow, reachNotebook, outsideEditors, contributedChords };
 }
