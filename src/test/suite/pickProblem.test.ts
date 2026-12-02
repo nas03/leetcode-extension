@@ -1310,6 +1310,71 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.deepStrictEqual(fetched, [[167, 'Two Sum II - Input Array Is Sorted', 'two-sum-ii-input-array-is-sorted', 'python3']]);
         assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
     });
+
+    /**
+     * BACKLOG P2-340. The list before a keystroke: `typed` is answered with two rows whose line holds "two" — Two Sum II and Two Sum III —,
+     * marked to stay listed whatever is typed when `marked` is set, and the focus is moved to the second. The newer search is never answered.
+     */
+    async function twoRowsFocusedOnTheSecond(typed: string, marked: boolean):
+        Promise<{ pick: vscode.QuickPick<vscode.QuickPickItem>; asked: Asked[]; run: Promise<void> }> {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), onList(pick, []));
+        pick.value = typed;
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII, twoSumIII]);
+        await until(() => pick.activeItems.length === 1 && !pick.busy, 'the rows are listed and the list stops waiting');
+        assert.deepStrictEqual(pick.items, marked ? [alwaysShown(twoSumIIRow), alwaysShown(twoSumIIIRow)] : [twoSumIIRow, twoSumIIIRow]);
+        // The 150 ms first: a move asked at once after rows are set is undone by their arrival (BACKLOG INFRA-60)
+        await pause(150);
+        assert.strictEqual(await moveFocus(pick, 'the focus reaches the second row'), twoSumIIIRow.label, 'the focus is on the second row');
+        return { pick, asked, run };
+    }
+
+    // BACKLOG P2-340. Where the focus is once the prefix is typed away: "m: two" answered with two rows, the focus on the second, then "two"
+    // typed — the command makes the rows anew, unmarked (P2-295) —, and the focus is on the first, before the newer search answers. [executed
+    // 2026-12-02, macOS arm64, on 1.148.0 and 1.74.0 by a throwaway probe since removed, read 120 ms after the keystroke: 30 of 30 on each; this
+    // spec reads once, 200 ms after it, and is green on 1.74.0, 1.148.0 and 1.149.0] The second spec is the control: the same at a keystroke that
+    // draws nothing again, in an ordinary search. So it is VS Code's doing at every value change — its list puts the focus on the first row —,
+    // and the rows made anew find it there and move it no further; the same was seen in a list of VS Code's own with no command and with rows
+    // left marked [executed, the same day, on 1.148.0 and 1.74.0]. The two pin VS Code's doing on purpose, as a KNOWN QUIRK tags the extension's own;
+    // whether the command gives the focus back is a human's decision (BACKLOG P2-376). Both rows match the text typed, so that no row is
+    // hidden and the focus's going is not VS Code's hiding the row under it, as it is where a row stops matching (the spec above); that the
+    // second row is listed still is read after
+    test('the prefix typed away, the focus on the second of two rows that match the text left is on the first', async () => {
+        const { pick, asked, run } = await twoRowsFocusedOnTheSecond('m: two', true);
+
+        pick.value = 'two';
+        await until(() => asked.length === 2, 'the second search is asked');
+        assert.strictEqual(asked[1].query, 'two');
+        assert.deepStrictEqual(pick.items, [twoSumIIRow, twoSumIIIRow], 'the command unmarked the rows');
+        // VS Code draws the rows on its own time, and `activeItems` is read after it could
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), twoSumIIRow.label, 'the focus is on the first row');
+        assert.strictEqual(pick.busy, true, 'the list waits for the newer search');
+        assert.strictEqual(await moveFocus(pick, 'the focus reaches the second row'), twoSumIIIRow.label, 'the second row is listed still');
+
+        pick.hide();
+        await run;
+    });
+
+    test('a keystroke that redraws nothing, in an ordinary search: the focus on the second of two rows that match is on the first too', async () => {
+        const { pick, asked, run } = await twoRowsFocusedOnTheSecond('two', false);
+        const rows = [...pick.items];
+
+        // Typed on to what is in the line of both rows: the command leaves them until the newer search answers (BACKLOG P2-86)
+        pick.value = 'two s';
+        await until(() => asked.length === 2, 'the second search is asked');
+        // The same two row objects: the command drew nothing again
+        assert.strictEqual(pick.items[0], rows[0], 'the command left the rows as they were');
+        assert.strictEqual(pick.items[1], rows[1]);
+        await pause(200);
+        assert.strictEqual(focusedLabel(pick), twoSumIIRow.label, 'the focus is on the first row, the rows untouched');
+        assert.strictEqual(await moveFocus(pick, 'the focus reaches the second row'), twoSumIIIRow.label, 'the second row is listed still');
+
+        pick.hide();
+        await run;
+    });
 });
 
 // BACKLOG P1-1d. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader
@@ -1456,6 +1521,60 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
             '0001. Two Sum: star-full (Remove from favourites)',
             "0118. Pascal's Triangle: star-empty (Add to favourites)",
         ]);
+
+        list.escape();
+        await run;
+    });
+
+    // BACKLOG P2-340. The prefix typed away, the rows are drawn again unmarked (P2-295), and a star clicked before the search typed without it
+    // answers draws them again from what the list shows then: they stay unmarked, as the rows of a search without the prefix are — left to
+    // VS Code's filter —, with the star shown, the focused row focused and the scroll kept, as in the spec above. The rows are read in the
+    // turn of the keystroke — unmarked, before the search typed without the prefix is asked — and again once the star is clicked, while the
+    // newer search is asked and left unanswered: nothing of the list changes from that keystroke to the answer, so the star draws from what the
+    // keystroke left
+    test('a star clicked after the prefix was typed away, before the newer search answers: the rows are made again and stay unmarked', async () => {
+        const list = new StarList();
+        const asked: Asked[] = [];
+        const store = storeOf(undefined);
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), { ...onList(list, []), favourites: store });
+
+        // A row without its star: what it hands over on a pick, and its mark of one that stays listed whatever is typed
+        const unstarred = (row: vscode.QuickPickItem): vscode.QuickPickItem => ({ ...row, buttons: undefined });
+        const rows = (): vscode.QuickPickItem[] => list.items.map(unstarred);
+
+        list.type('m: two');
+        await until(() => asked.length === 1, 'the first search is asked');
+        asked[0].resolve([twoSumII, keysAndRooms]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(rows(), [twoSumIIRow, keysAndRoomsRow].map((row) => unstarred(alwaysShown(row))), 'the rows of a search typed with the prefix are marked');
+
+        // The focus is on Keys and Rooms, as the arrow keys put it; the star clicked is Two Sum II's
+        list.activeItems = [list.items[1]];
+
+        list.type('two');
+        // In the turn of the keystroke, before the search typed without the prefix is asked: unmarked already, and nothing has drawn them again
+        assert.deepStrictEqual(rows(), [twoSumIIRow, keysAndRoomsRow].map(unstarred), 'the command unmarked the rows in the turn of the keystroke');
+        await until(() => asked.length === 2, 'the newer search is asked');
+        assert.strictEqual(asked[1].query, 'two');
+        assert.strictEqual(list.busy, true, 'the list waits for the newer search');
+        list.star('0167. Two Sum II - Input Array Is Sorted');
+        await until(() => store.writes.length === 1 && list.items[0].buttons?.[0].tooltip === 'Remove from favourites', 'the star is kept');
+
+        assert.deepStrictEqual(rows(), [twoSumIIRow, keysAndRoomsRow].map(unstarred), 'the rows stay unmarked');
+        assert.deepStrictEqual(stars(list), [
+            '0167. Two Sum II - Input Array Is Sorted: star-full (Remove from favourites)',
+            '0841. Keys and Rooms: star-empty (Add to favourites)',
+        ]);
+        assert.deepStrictEqual(store.writes, [[kept(twoSumII)]]);
+        // The new row of the problem focused is focused, and the list was kept scrolled while its rows were replaced
+        assert.strictEqual(list.activeItems.length, 1);
+        assert.strictEqual(list.activeItems[0], list.items[1]);
+        assert.deepStrictEqual(list.scrollKept, [true, false]);
+
+        // The answer of the newer search replaces them: the rows of a search without the prefix, unmarked
+        asked[1].resolve([twoSum, twoSumII, keysAndRooms]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(rows(), [twoSumRow, twoSumIIRow, keysAndRoomsRow].map(unstarred), 'the newer search replaces them');
 
         list.escape();
         await run;

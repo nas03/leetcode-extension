@@ -4758,7 +4758,7 @@ README's paragraph of P2-86 and the Unreleased CHANGELOG entry of the difficulty
 Review: no must-fix; README gained that a prefix typed away to text no row matches leaves the list empty until the new rows are in,
 and Enter there closes it (P2-296's way, decided "as now"). Follow-up: P2-340.
 
-### [ ] P2-340 · No spec holds a star clicked after the prefix was typed away, nor where the focus goes as the rows are unmarked `S`
+### [x] P2-340 · No spec holds a star clicked after the prefix was typed away, nor where the focus goes as the rows are unmarked `M`
 **Why:** Found in the review of P2-295. Once the prefix is typed away the rows are drawn again unmarked (`showProblems(shown.problems,
 false)`); a click on a star before the newer search answers redraws them from `shown`, whose `alwaysShow` is then false, so they should
 stay unmarked [read, not run]. And the unmarking sets `items` anew, which may move the focus and the scroll to the first row, where the
@@ -4766,6 +4766,81 @@ star's redraw keeps both (`keepScrollPosition`, the focused row given back). Nei
 **Done when:** a fake-list spec: `m: two` answered, `two` typed, a star clicked — the rows stay unmarked; and on VS Code's own QuickPick
 on 1.148.0 and 1.74.0, the focus on the second of two matching rows before `m: ` is typed away read after: kept, or moved to the first —
 recorded, and kept by the code if a human decides so.
+**Done (this commit, 2026-12-02, lane search):** no code; three specs of `src/test/suite/pickProblem.test.ts` and the record of what they measured.
+(a) The star, in the suite of the favourites, on the test's own list with stars: `m: two` answered, `two` typed, the newer search asked and left
+unanswered, the star of Two Sum II clicked: the rows are made again and stay unmarked, the star is shown and the store written, the focused row is
+the new row of the problem focused, the list was kept scrolled while its rows were replaced, and the newer search's answer replaces them. The rows
+are read in the turn of the keystroke too — unmarked, before the search without the prefix is asked; the fake list hears a keystroke at once —,
+so that (a) alone tells a keystroke that does not unmark from a star that draws the rows marked again (the review's); the click's redraw is read
+once the newer search is asked, and nothing of the list changes from the keystroke to the click — the unmarking is in `shown` in the turn of the
+keystroke, and the star draws from `shown`. (b) The focus [executed by the earlier session, 2026-12-02, macOS arm64: 1.148.0 by `npm run test:ext`
+and 1.74.0 by `npm run test:ext:floor`; the session that finished this item ran the pinned specs on 1.74.0 and on 1.149.0, the newest stable
+release by the evening of that day — its build reached `.vscode-test/`, the folder every lane shares, at 19:43, and every `npm run test:ext`
+of that session ran on it]: `m: two` answered with Two Sum II and Two Sum III, whose lines both hold "two"; the focus on the second by "select
+next"; `m: ` typed away: the rows unmarked, the newer search asked and unanswered, and the focus on the first — the pinned spec reads it 200 ms
+after the keystroke, once a run; the earlier session's throwaway loop, since removed, read it 120 ms after: 30 of 30 on each version, and in one
+run more Enter then fetched Two Sum II. VS Code's own doing, not the rows': the focus goes to the first at every value change — the earlier
+session's throwaway probes, since removed, once each on each version: in a QuickPick of VS Code's own with no command (rows `xA`, `xB`; `''` to
+`x`), with rows left marked and no command (`m: two` to `m: two s`), with the command and the prefix kept (its rows untouched), and in an
+ordinary search (`two` to `two s`, its rows untouched; the control spec holds it now); `onDidChangeActive` fires with no row and then with the
+first. And before the command hears the change: in a listener of `onDidChangeValue` `activeItems[0]` named the first row [the earlier session:
+read on 1.148.0; on 1.74.0 the row a refocus asked from that reading named it]. The session that finished this item read it again on 1.74.0 and
+1.149.0, in one listener registered before the command's own and in one after it: the same each time [a throwaway probe since removed]. So the
+star's way cannot keep the focus there: [executed by the earlier session, the mutant in place and restored] its three lines set where the rows are
+unmarked left the focus on the first — `311 passing` on 1.148.0, the two pinned specs green on 1.74.0. A focus asked for by name does land,
+however it is asked at a value change: in a QuickPick of VS Code's own (rows `xA`, `xB`; `''` to `x`; every listener registered before the
+keystroke; read 250 ms later; a throwaway probe since removed, of the session that finished this item) the focus ended on the second row when
+`activeItems` was set in a listener of the change in the same turn as `items`, from a timer of 0 ms, from a timer of 50 ms, and in a listener of
+the active row's change — in its first firing with a row and at every firing — 3 of 3 in each way on 1.74.0 and 1.149.0, the floor run twice [the
+earlier session had the fourth of these ways on 1.148.0 alone; on 1.74.0 not reproduced]. A listener that sets the focus at every firing loops on
+1.74.0: 80 to 83 firings in 250 ms, 2 on 1.149.0.
+The two specs of the suite on VS Code's own QuickPick pin the reading and its control, the keystroke that redraws nothing; they pin VS Code's doing
+on purpose, with no KNOWN QUIRK, which tags the extension's own. Mutants of `src/pickProblem.ts` in the extension suite on 1.149.0, each restored,
+by the session that finished this item: the unmarking leaving its mark in the list's state, so that the star's redraw marks the rows (the Why's
+defect) — 1 red, (a) alone; the star's redraw marking its rows — 2 red, the older spec of a star and (a); the condition on the prefix inverted —
+6 red, (a) at the turn of the keystroke and the pinned reading among them. The earlier session's two, the last two: the same two and six. Gate on
+the final tree, by the session that finished this item: `npm run check` 2569 tests in 46 files; `npm run test:ext` on 1.149.0 `307 passing`,
+`4 pending` (the specs that need the desktop's focus), exit 0 for both launches; `npm run test:ext:floor` on 1.74.0 `308 passing`, `3 pending`,
+exit 0 for both. The earlier session's gate: check 2569; `npm run test:ext` on 1.148.0 `311 passing`, exit 0; the floor `308 passing`,
+`3 pending`, exit 0. Not measured: the scroll (two rows do not scroll); a star clicked in VS Code's own list, which no API clicks (P2-123's
+sighting stands). Seen in the earlier session's runs under its throwaway probes and a mutant — not in its gate, which passed —, and filed with
+their titles: P2-377; in this session's runs no spec failed but those a probe or a mutant meant. CLAUDE.md's Gotchas say (b); CHANGELOG's
+Development names the three specs.
+**Review:** three reads by the `loop-reviewer`, each in the foreground, each on the tree the one before it changed. CHANGES REQUIRED: one must-fix —
+the Gotcha and this record said different things about where a focus asked for in a listener lands; measured anew, both say what was read —; five
+should-fix, all taken: the gate line attributed, the earlier session's probes marked as such, a spec comment's 30 of 30 made the throwaway loop's,
+the rows read in the turn of the keystroke in (a), the size `M`. CHANGES REQUIRED: one must-fix — a 300 ms read that no record held; the Gotcha
+now gives the read times this record has —; three should-fix, all taken. CHANGES REQUIRED: one must-fix — the Gotcha's list of the four scenarios
+folded two into one and named a fifth that was the loop's and the pinned spec's; it is this record's four now —; one should-fix, taken; two
+follow-ups, both taken as wording. None returned APPROVE: the third's fixes were not read again, and were held to this record by hand.
+Follow-ups: P2-376 (a human's decision on the focus), P2-377.
+
+### [ ] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
+**Why:** P2-340's reading. With the focus on the second of two rows, `m: ` typed away leaves the focus on the first, and Enter fetches that one.
+It is VS Code's doing at every value change — also where the command redraws nothing —, and done before `onDidChangeValue` reaches the command:
+what `activeItems` holds there is the first row already. So the star's way (the focused row read before the rows are set and given back after)
+cannot serve; to give the focus back at a keystroke the command would keep the row focused before it — from `onDidChangeActive`, where VS Code's
+reset and the user's move look alike — and give it back after every value change, against what VS Code does in each of its own lists.
+**Done when:** a human decides — as now, and this closes with the decision written; or the focus is given back, built with a spec on VS Code's own
+QuickPick that flips the two pinned specs of P2-340, README's paragraph of P2-86 saying so, and the record saying how the row focused before the
+keystroke is known.
+**Notes:** needs human. The loop's recommendation: as now. The facts are P2-340's record [executed 2026-12-02: on 1.74.0, 1.148.0 and 1.149.0]:
+among them that a focus asked for by name in a listener of the change lands on 1.74.0 and on 1.149.0, and that one set at every change of the
+active row loops on 1.74.0 — so the question is what the list should do, not whether it can. Whether the scroll goes with the focus was not
+measured (a list of two rows does not scroll).
+
+### [ ] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
+**Why:** P2-289 asks that a later run read whole be filed with its title. [executed 2026-12-02, macOS arm64, lane search; each while P2-340's
+throwaway probes stood in `pickProblem.test.ts`, and the floor run also under a mutant of the unmarking in `src/pickProblem.ts`, since restored —
+nothing in either that these two specs read] On 1.148.0, `npm run test:ext`, one run in seventeen: `fetchAndInsert` — `shown again while the focus
+is in another group: the focus stays there, and keys keep going into the file that has it:` `Expected values to be strictly equal`, `'#beside\n'`
+where `'#*beside\n'` was due (`out/test/suite/fetchAndInsert.test.js:373`): the first key reached the file, the second did not. On 1.74.0, `npm run
+test:ext:floor`, one run in three: `Show Hints (BACKLOG P1-10g)` — `the focus leaving the list closes it:` `the run ends: not within 2 s`
+(`out/test/suite/showHints.test.js:501`). The other runs of the earlier session passed, apart from reds meant by mutants and probes. Whether another
+lane's suite ran at the same moment was not looked at.
+**Done when:** each of the two ends pending, not red, where what it needs does not come — a second key that does not arrive, a list that does not
+hide —, with no assertion weakened; or a human decides they stay as they are and the flake is accepted.
+**Notes:** the files are the core lane's (`fetchAndInsert.test.ts`) and the features lane's (`showHints.test.ts`): to route.
 
 ### [x] P2-296 · Enter while a search is on its way: it takes the row the list shows, or by the seam's code closes the list when VS Code hides every row `S`
 **Why:** Found in the review of P2-86. Enter within the pause after a keystroke takes the focused row — of the search before, when its rows

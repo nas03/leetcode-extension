@@ -49,6 +49,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   now, for macOS, Linux and Windows, where the first key, `Ctrl+D` and the chords were measured and what was not, and a unit
   test holds its two lists of chords to what the probe presses to the end and to what it does not. No change to the extension's
   behaviour.
+- Three specs of the extension suite hold what the list does once a difficulty prefix is typed away, before the newer search
+  answers: a star clicked makes the rows again and they stay unmarked, left to VS Code's filter as the rows of any search without
+  the prefix; and the focus is on the first row, as it is after every keystroke — VS Code's own doing, measured on 1.74.0,
+  1.148.0 and 1.149.0; the rows made anew do not move it further. No change to the extension's behaviour (BACKLOG P2-340).
 
 ## 1.0.5
 

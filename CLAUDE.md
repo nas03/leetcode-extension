@@ -559,6 +559,25 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   the filter's rule — and it is why a title is matched by its words in the order typed. To ask of one row among several: give the
   QuickPick that row alone as its `items`, then read `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's:
   "command not found".
+- At every value change of a QuickPick VS Code puts the focus on the first listed row, and has done so before the extension's `onDidChangeValue`
+  listener runs: in that listener `activeItems[0]` already names the first row [executed 2026-12-02, macOS arm64: read on 1.148.0; on 1.74.0
+  first by what a refocus asked from that reading, then read; on 1.149.0 read — the last two in a listener of the change registered before the
+  extension's own and in one registered after it, the same each time]. With the focus on the second of two rows that both match the text, the
+  focus is on the first after the change. The earlier session's readings, on 1.148.0 and 1.74.0 [throwaway probes since removed]: by a loop,
+  read 120 ms later, 30 of 30 on each, with the prefix typed away (P2-295); and once each on each in four other cases — in a QuickPick of VS
+  Code's own with no command, with rows left marked and no command, with the command and the prefix kept (its rows untouched), and in an
+  ordinary search (`two` to `two s`; the control spec holds it now). The pinned spec reads the first case 200 ms after the keystroke, once a
+  run, on 1.74.0, 1.148.0 and 1.149.0; `onDidChangeActive` fires with no row and then with the first. So the unmarking of P2-295 finds the
+  focus on the first already and moves it no further, and a command cannot give it back from what `activeItems` holds in that listener: the
+  star's three lines — the focused row read before the rows are set and given back after — set there asked for the first row, and the suite
+  stayed green [executed, the mutant in `onDidChangeValue`: `311 passing` on 1.148.0; on 1.74.0 the two pinned specs green]. A focus asked for
+  by name does land, however it is asked at a value change: in a QuickPick of VS Code's own (rows `xA`, `xB`; `''` to `x`; every listener
+  registered before the keystroke; read 250 ms later) the focus ended on the second row when `activeItems` was set in a listener of the
+  change in the same turn as `items`, from a timer of 0 ms, from a timer of 50 ms, and in a listener of the active row's change — in its
+  first firing with a row and at every firing — 3 of 3 in each way on 1.74.0 and 1.149.0 [executed 2026-12-02, macOS arm64, a throwaway probe
+  since removed]; a listener that sets it at every firing loops on 1.74.0 (80 to 83 firings in 250 ms; 2 on 1.149.0). The scroll was not
+  measured. Two specs of the suite on VS Code's own QuickPick pin the reading and its control (`src/test/suite/pickProblem.test.ts`; BACKLOG
+  P2-340, P2-376).
 - With rows that all `alwaysShow`, text typed that some rows contain may move rows — an order of VS Code's, not a filter, and
   not "the rows that match first" [executed 2026-12-01, VS Code 1.74.0 and 1.148.0, the same on both]: in the list of hints
   (`src/showHints.ts`) with every hint of three revealed, `the` typed lists the three rows that contain it first and the two
