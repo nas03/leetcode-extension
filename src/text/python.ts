@@ -219,6 +219,12 @@ const NUMBER_LINE = /^LeetCode (\d+) - Difficulty: /;
  * nothing tells a comment of the user's under them from the description's last lines, and the comments end where the prefix ends, as they
  * did before P2-91. So too where it holds a shorter one and goes on as a longer one does for a line at least, to part from it further down:
  * the longer one, changed since — ended at the shorter one's last line, its tail would stay under the new comments.
+ *
+ * Two limits of that, pinned as they are (BACKLOG P2-341). Where the longer one was changed in the first line past the shorter one, the
+ * document passes for the shorter one with a comment of the user's under it: the comments end at the shorter one's last line, and the
+ * longer one's tail stays. And where the longer one's line there is blank, a blank comment of the user's right under the shorter one is
+ * that line too — the prefix alone to the letter, the prefix and a space with the whitespace at its end left out —: the comments are read
+ * to their last comment line, the user's with them.
  */
 function lineCommentsEnd(lines: readonly string[], start: number, prefix: string, written: readonly (readonly string[])[]): number {
   // A line of the document from `start` on, and a line of comments, compared with the whitespace at their ends left out

@@ -4950,7 +4950,7 @@ down, the block is read to its last comment line (`longerChanged`); a spec of pr
 user's right under the shorter one staying; both mutants of the rule red. Follow-up: P2-341. `npm run check` (2115 tests) and
 `npm run test:ext` green.
 
-### [ ] P2-341 · A description changed in the first line past a shorter one it holds is ended there, and a blank comment of the user's is read as the description's `S`
+### [x] P2-341 · A description changed in the first line past a shorter one it holds is ended there, and a blank comment of the user's is read as the description's `S`
 **Why:** From the review of P2-293. `lineCommentsEnd` takes the longest of the fetch's descriptions the document holds, unless the document goes
 on as a longer one does for the next line and parts from it further down (P2-293). Where the longer one — problem 175 with its examples kept —
 was changed in that very next line, nothing tells it from a comment of the user's under the shorter one: it is ended at the shorter one's last
@@ -4958,6 +4958,36 @@ line, and the rest of its examples stays under the new comments. And lines are c
 user's `# ` (a blank comment) reads as the description's blank comment line `#`; no spec states either. [read, not run]
 **Done when:** a spec pins each — as KNOWN QUIRK rows, or flipped by a rule a human decides (e.g. a user's comment is told by a text that is
 no line of any of the fetch's descriptions).
+**Done (this commit, 2026-12-02; the first road of the Done when — no human at hand decides a rule):** both are pinned in
+`src/test/unit/text/comments.test.ts` as KNOWN QUIRK rows, four, on problem 175 (the capture) in MySQL: its comments written with the
+examples kept hold 62 lines and those without them 34, and the first line past the shorter one's end is the blank comment `#` before
+`# Example 1:` [executed 2026-12-02, printed through a throwaway spec since removed]. (1) The longer one changed in that line — the blank
+line gone; something written on it — is ended at the shorter one's last line, and after the fetch `# Example 1:` is in the document
+twice. (2) A blank comment of the user's right under the shorter one — `# `; `#` — is read as the description's: it and `# mine` under it
+are the block; the control in each row, `# mine` with no blank one above it, stays. No source behaviour changed: the JSDoc of
+`lineCommentsEnd` names the two limits and CLAUDE.md's row of `src/text/python.ts` a clause. Mutants of `src/text/python.ts`, each run again
+on the final text and reverted (the file's diff six lines added after each): the line past the held ones no longer required — five red,
+the four rows and P2-293's spec; lines compared to the letter — two red, P2-293's trimmed spec and the row of `# `, the row of `#` green,
+as its comment says: not the whitespace's doing, and no comparison of lines undoes it. **For a human — the rule, the item's other road; each
+tried as a mutant on this spec file alone, the extension suite and the floor not run under any:** asking for two lines past the held ones
+instead of one — two red, the rows of (2), and over the whole unit suite nothing else: it ends (2) and leaves (1), and would miss a change
+in the second line as P2-293's misses one in the first [read]; the Done when's own example, a comment told by a text that is no line of any
+of the fetch's descriptions — four red: the gone blank line's row of (1) is read to its last comment line, both rows of (2) end one line
+sooner — `# mine` stays, the blank comment still goes —, and P2-293's case of a change further down ends at the changed line, its tail
+staying: better in three rows, worse in one that is green today. No CHANGELOG entry and no README change — nothing a user sees changed;
+README's paragraph of the re-fetch says the description "ends at its last line where the file holds it as the extension writes it", which
+is (1), and that one differing otherwise "is read to its last line that is a comment", which is (2). Review: APPROVE, no must-fix; three
+should-fix taken — the fixture claims that the example's heading stands two lines past the shorter one's end; a count that read the whole
+document were the comments not found; a premise that could not fail, gone —; one follow-up filed beside this item: P2-370.
+`npm run check` (2573 tests) and `npm run test:ext` green.
+
+### [ ] P2-370 · The MySQL spec of P2-293 repeats the setup of `problem175()` beside it: fold it onto the helper `S`
+**Why:** From the review of P2-341. `src/test/unit/text/comments.test.ts` builds problem 175 in MySQL — fetched with its examples kept and
+handed both descriptions — twice: in the spec of a change further down (P2-293) and in `problem175()`, the fixture of the two KNOWN QUIRK
+specs under it. The helper asserts what that spec asserts for itself, so a change to the capture or to `descriptions` is made in two places.
+[read, not run]
+**Done when:** the P2-293 spec takes `problem175()` and asserts nothing the helper already does; its answers are as they were, and the helper's
+premises are not weakened to take it.
 
 ### [x] P2-89 · No one has seen a problem go in at the cursor in a real VS Code `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `leetcode.insertPosition` at `cursor`, the problem went above the line with the cursor at its start and below it with the cursor further in, as README's paragraph says; the last line without a line break, a selection and two cursors showed nothing the human judged wrong. Where the cursor and the view ended was not written down in detail; P2-90 holds the decision on the cursor.

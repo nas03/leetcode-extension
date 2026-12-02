@@ -162,7 +162,10 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         line where the document holds the comments the extension writes for the problem fetched now, line for line, and comment
                         lines under them — a comment of the user's right under the description; P2-91 —, or those of a description of the
                         fetch's `descriptions` — both ways of `leetcode.keepExamples` —, the longest held, a line's trailing whitespace
-                        left out; P2-293) and uncommentClassDefinitions (pure)
+                        left out; P2-293 — two limits pinned as KNOWN QUIRK rows, a rule to decide for a human, P2-341: a longer description
+                        changed in the first line past a shorter one held is ended at the shorter one's last line, its tail staying under the
+                        new comments; and a blank comment of the user's right under the shorter one is read as the longer one's blank line
+                        there, the user's comments going with the old ones) and uncommentClassDefinitions (pure)
 src/text/runnable.ts    runnableCode(code, calls): the text below the docstring of a file made runnable — `from typing import *`,
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
