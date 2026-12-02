@@ -1,4 +1,6 @@
 import axios from 'axios';
+import * as fs from 'fs';
+import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
 import { cacheTtlMinutesOf, LeetCodeCrawler, ListCancellation, PROBLEM_LIST_DEADLINE_MS, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
@@ -2280,6 +2282,40 @@ describe('the setting leetcode.cacheTtlMinutes', () => {
     expect(fetched).not.toBe(first);
     expect(transport).toHaveBeenCalledTimes(2);
     expect(cacheTtlMinutes).toHaveBeenCalledTimes(2);
+  });
+
+  // BACKLOG P2-35, a human's decision of 2026-11-30: the cache is left as it is — nothing evicts an entry. One past its minutes is not
+  // served, and is replaced when its problem is fetched again; the entries stay for as long as the crawler lives
+  it('nothing evicts a cached problem: entries past their minutes stay, and a fetch again replaces its own, adding none', async () => {
+    const transport = vi.fn<Transport>().mockResolvedValue(answer);
+    const crawler = new LeetCodeCrawler({ transport });
+    const entries = () => (crawler as unknown as { problemCache: Map<string, unknown> }).problemCache.size;
+
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum-again');
+    expect(entries()).toBe(2);
+    vi.setSystemTime(NOW + 24 * 60 * MINUTE);
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+
+    expect(transport).toHaveBeenCalledTimes(3);
+    expect(entries()).toBe(2);
+  });
+
+  // The name, not a call's form alone: `clearCache ()`, `?.()`, `['clearCache']`, a bound or destructured method are uses too. Comments and
+  // the method's declaration are taken out first. `deactivate` is read as written: another form of an empty body is red here, on purpose
+  it('no module of the extension uses clearCache(), and deactivate() does nothing', () => {
+    const src = path.join(__dirname, '..', '..');
+    const sources = fs.readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('.ts') && !file.startsWith(`test${path.sep}`));
+    expect(sources).toContain('leetcodeCrawler.ts');
+    const code = (file: string) => fs.readFileSync(path.join(src, file), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '')
+      .replace('public clearCache(): void', '');
+
+    expect(code('leetcodeCrawler.ts')).toContain('this.problemCache.clear()');
+    expect(sources.filter(file => /\bclearCache\b/.test(code(file)))).toEqual([]);
+    expect(fs.readFileSync(path.join(src, 'extension.ts'), 'utf8')).toContain('export function deactivate() {}');
   });
 });
 

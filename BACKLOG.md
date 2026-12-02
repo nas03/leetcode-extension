@@ -5720,7 +5720,7 @@ the rule to change — and the pinned rows flip with it; `npm run check` and `np
 **Notes:** Also from that review, older than the loop: an `<img>` whose attribute holds `>` is read up to that character, and
 the `<pre>` pattern of `src/text/html.ts` is case-sensitive while that of `examples.ts` is not.
 
-### [ ] P2-35 · The caches live as long as the extension and are never evicted `S`
+### [x] P2-35 · The caches live as long as the extension and are never evicted `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** leave the caches as they are, with a comment saying why it is safe (entries are small, bounded by the problems a user fetches in one session, and expire by the TTL); a spec states that nothing evicts them.
 **Why:** Review of P0-9a. Since the commands share one crawler per activation, `searchCache` and `problemCache`
 (`src/leetcodeCrawler.ts`) grow for as long as VS Code runs: `isCacheValid` is read when an entry is used, nothing
@@ -5728,6 +5728,16 @@ removes an entry, and nothing calls `clearCache()`. Bounded in practice — at m
 few KB per problem — but not by design.
 **Done when:** a human decides — `clearCache()` in `deactivate`, a size cap, or leaving it with a comment that says why
 it is safe — and a spec states the decision.
+**Done:** this commit — left as decided. `searchCache`, which the Why names, is gone since P0-10e (a search runs over the kept problem list),
+so the decision covers `problemCache` alone; a comment at it in `src/leetcodeCrawler.ts` says nothing evicts an entry and why that is safe (an
+entry is a few KB, one per problem and way of the settings it was fetched with; one past `cacheTtlMinutes` is not served and is replaced at the
+next fetch of it). Two specs at the end of `describe('the setting leetcode.cacheTtlMinutes')` (`src/test/unit/leetcodeCrawler.network.test.ts`):
+two entries stay a day past their minutes and a fetch again replaces its own, adding none; and no module under `src/` outside the specs uses the
+name `clearCache` — comments and the declaration taken out, a guard that the method's body is still read — while `deactivate()` is `{}` as
+written. [executed] Five mutants, each red: expired entries evicted before a set (2 red), a module calling `crawler.clearCache ()`, a bound
+`this['clearCache']()` in the crawler, a body in `deactivate`. No CHANGELOG entry: nothing a user sees changed. `npm run check` exit 0 (2301
+tests), `npm run test:ext` exit 0 (292 passing, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer): CHANGES_REQUIRED for this record alone;
+its should-fix taken — the name, not `.clearCache(` alone, is looked for —, and the exact text of `deactivate` is deliberate, said in the spec.
 
 ### [ ] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
 **Why:** Found by a mutation while building P1-1c. `uncomments class definitions in the returned snippet`

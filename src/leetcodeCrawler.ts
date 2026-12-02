@@ -432,7 +432,10 @@ interface RetryBudget {
 }
 
 export class LeetCodeCrawler {
-  // Cache for problem details. A search has no cache: it runs over the problem list, which is kept for a day (below)
+  // Cache for problem details. A search has no cache: it runs over the problem list, which is kept for a day (below).
+  // Nothing evicts an entry, and nothing calls `clearCache()` (BACKLOG P2-35, a human's decision of 2026-11-30): an entry past
+  // `cacheTtlMinutes` is not served, and is replaced when its problem is fetched again. That is safe: an entry is a few KB of
+  // text, and there is one per problem and per way of the settings it was fetched with: bounded by what a user fetches in one session
   private problemCache: Map<string, CacheEntry<LeetCodeProblem>> = new Map();
   /** The problem `fetchProblem` last resolved with — from the cache too —, handed out by `lastFetchedProblem()` (BACKLOG P1-10c). */
   private lastFetched?: LeetCodeProblem;
