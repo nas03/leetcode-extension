@@ -3979,7 +3979,7 @@ is — what axios rejects with at a cancel, which the caller replaces by its own
 `sendWithTimeout` (`src/test/unit/leetcodeApi.test.ts`) and of the wait (`src/test/unit/leetcodeCrawler.pure.test.ts`) stay green, and so does
 `npm run check`.
 
-### [ ] P2-383 · `src/text/examples.ts` keeps two cursors in module-level regular expressions: `LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` `S`
+### [x] P2-383 · `src/text/examples.ts` keeps two cursors in module-level regular expressions: `LIST_TAGS.lastIndex` and `STARTING_TAG.lastIndex` `S`
 **Why:** Found while P2-321b was built. [executed 2026-12-02] With what is written through a top-level `const` counted, the reading of the
 suite's copies makes `LeetCodeCrawler` an accessor of the two patterns, through `htmlToText` (`src/text/html.ts`), and twelve files of the suite
 import the class. [read] `listAt`, `exampleStart` and `exampleEnd` set each cursor before its loop, so no copy's state is stale; the table
@@ -3992,14 +3992,40 @@ is written through a top-level const" of `src/test/unit/suiteImports.test.ts` tu
 (`readBlock`) sets through its parameter — `CODE_TAGS`, `IMAGE_TAG`, `PARAGRAPH_TAGS`, `BOLD_TAGS`, `TABLE_TAGS` —; whether they are made local
 too is the lane's, and the comment above them ("Sticky and indifferent to the case of a tag") tells of cursors kept at the module's level: it is
 re-read with a change. A pattern made per call is a new `RegExp` each time.
+**Decision (the lane's, 2026-12-02, as the Notes leave it — to ratify):** the five go with the two: every pattern of the module that keeps a cursor
+is made where it is read, so the module keeps one rule and none is left that the reading does not see. A second reason — a write through a parameter
+is the fourth case P2-382 names, and counted one day the class would be an accessor again — gave way under the session: on `autonomy` (`7ed16f4`,
+not on this branch when this was written) P2-382 was decided for the user, the gaps standing. What it costs is a new `RegExp` for each try of a
+block and each walk of one removal; `htmlToText` runs once per problem fetched.
+**Done:** this commit — `src/text/examples.ts`: `LIST_TAGS` is made in `listAt`; the five sticky patterns are made at the `at(…)` call of `readBlock`
+that tries each, the two sentences told of them moved into its doc; `startingTags(from)` makes `STARTING_TAG`'s pattern for each walk of
+`exampleStart` and `exampleEnd`, its cursor at `from`; no pattern at the module's level keeps a cursor. `src/test/unit/suiteImports.test.ts`: the row
+`LeetCodeCrawler` of `NOT_ACTIVATION_STATE` is gone and the table names functions alone (its doc: a class may be among them); the pin that read the
+tree for a top-level `const` written through ("counts on the tree what is written through a top-level const…") held a fact that is no longer true,
+and is replaced by a reading on text of the spec's own: a cursor a function sets before its loop is counted in its module and in one that reaches it
+through a call, and exempted where the table names the class, the function that writes it an accessor still. CLAUDE.md (the bundle's Gotcha, the
+table's clause), the CHANGELOG's first Development bullet of `[Unreleased]`; P2-382's Why names `matched()` of `src/text/literal.ts` for the example
+this change removed (P2-395). [executed 2026-12-02, macOS arm64, VS Code 1.149.0] Before, the row gone and the code as it was: two red — that pin
+and the guard "no file of the suite imports one from its module", twelve suite files naming `LeetCodeCrawler (STARTING_TAG, LIST_TAGS)`. After: the
+gate 3055 in 50 on three runs, one of them red on INFRA-153's spec alone (`hears a real pipe closed under a Node writing to it`, its line 87,
+`control.status`, two other lanes running vitest beside it; the message not read, the run's tail alone kept); ext 319 passing, none pending, then 1
+passing, exit 0, before the review's fixes and after them; `npx vsce ls` the six. Four mutants, each restored (the numstat and a grep of the diff
+read after each): a module-level `STARTING_TAG` written by name through `startingTags` — the guard red, the twelve files `(STARTING_TAG)`; the row
+back — "names in NOT_ACTIVATION_STATE only functions that would be counted but for it" red; the reading counting no write — the new spec and three
+table rows red; `at()` leaving the cursor of the pattern it is given — three small rows red in 3 ms, and under it the whole file does not end: with
+no cursor set, a sticky pattern answers with the block at the start of the HTML at every index, and `exampleEnd`'s walk never reaches the end (a
+loop of the thread's own, which no timeout interrupts: three runs stopped by TaskStop — both files, the one, the row "takes what stands between…";
+`pgrep -fl vitest` then listing other lanes' runners alone). The floor, the probe and CI not run; 140 raw lines, 83 of them the module and its
+spec — the heading's `S` is `M` by the record's lines.
 
 ### [ ] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter — needs human `S`
 **Why:** Found while P2-321b was built. The reading counts what is written *through* a top-level `const` — an assignment to its property or
 element, `++`/`--` of one, a `delete` of one (`writtenThrough`, `src/test/unit/suiteImports.test.ts`) — and tells no call from a read: a function
 that changes what such an object holds by a method, or by `Object.assign(kept, value)`, is no accessor, and a suite import of it is flagged by
 nothing. Its row is a KNOWN QUIRK, pinned and not endorsed. Nor does it see a destructuring assignment's target (`[kept.a] = xs`), a `for`
-head's (`for (kept.a of xs)`), or a write through a name the `const` is handed to — a parameter's: `at()` (`readBlock`,
-`src/text/examples.ts`) sets `lastIndex` of five sticky patterns of its module, and the reading counts none of them. [read, not run] Counting
+head's (`for (kept.a of xs)`), or a write through a name the `const` is handed to — a parameter's: `matched()` (`src/text/literal.ts`) sets
+the cursor of three sticky patterns of its module through its `pattern` parameter, and the reading counts none of them [read 2026-12-02,
+lane text; P2-395]. Until P2-383 `at()` (`readBlock`, `src/text/examples.ts`) set that of five the same way. [read, not run] Counting
 every method called on a top-level `const` would make `LANGUAGES` of `src/text/languages.ts` state (`LANGUAGES.find(…)`,
 `LANGUAGES.filter(…)`, `LANGUAGES.map(…)`) and every function naming it an accessor.
 **Done when:** a human decides, and the decision is written here: the forms are counted — a list of names that change what an object holds, the
@@ -6398,6 +6424,18 @@ of comment, with a spec, the KNOWN QUIRK row flipping on purpose; or it stays, a
 **Blocked:** a human's decision — unblocked when a human decides. The loop recommends dropping it in a docstring: none of the four fields
 can hold a NUL that a reader wants, and what the other kinds of comment make of one is P2-387's question.
 **Attempts:** 0
+
+### [ ] P2-395 · `src/text/literal.ts` keeps three cursors in module-level sticky patterns, which `matched()` sets through its parameter `S`
+**Why:** The review of P2-383, by reading. `WHITESPACE`, `NUMBER` and `STRING` (`src/text/literal.ts`) are sticky patterns at the module's level
+whose cursor `matched(pattern, text, at)` sets through its `pattern` parameter, as `at()` of `src/text/examples.ts` did before P2-383 made every
+pattern that keeps a cursor where it is read. Nothing is wrong today: every call sets the cursor first, so no copy's is stale, and the reading of
+`src/test/unit/suiteImports.test.ts` counts no write through a parameter — and keeps so by P2-382's decision (`autonomy` at `7ed16f4`, when this was
+written). What is left is the rule P2-383 gave the one module, which the other does not keep. [read 2026-12-02, lane text; not run]
+**Done when:** every pattern of the module that keeps a cursor is made where it is read, as `src/text/examples.ts`'s are since P2-383, with the
+specs of `src/test/unit/text/literal.test.ts` green and `npm run check` green; or this closes with a sentence saying why the three stay.
+**Notes:** an orphan beside P2-13 and P2-390, the text lane having no inbox: the integrator routes it. Not this item's [read]: two module-level
+patterns with a cursor that nothing writes — `TOKEN` of `src/text/runnable.ts` (`gy`), read through `matchAll`, which reads a pattern it makes
+from it, and `ANY_ITEM` of `src/text/exampleCases.ts` (`g`), read through `replace`, which sets the cursor back to 0.
 
 ### [ ] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
 **Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was

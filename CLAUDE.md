@@ -442,10 +442,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   re-export, `require` or `import()`; calls are followed since P2-321a, in a module and across `src/` modules — through a
   function of its module, or an import, that reaches it —, and `export * from` and `export * as ns from` since P2-321b; a function that is no
   activation's state — the suite reaches that state through its own copy alone — is named as it is declared, with why, in its
-  `NOT_ACTIVATION_STATE`, which names declared functions and a class, never a `let` or a `var`: a name there must be declared, must reach the state
+  `NOT_ACTIVATION_STATE`, which names declared functions — a class it may name —, never a `let` or a `var`: a name there must be declared, must reach the state
   but for the table, must still be taken by the suite under a name it is exported as, and covers no other function
-  (`registerFetchProblem` and `registerNewProblemFile` are accessors since P2-321a; `LeetCodeCrawler` is in the table since P2-321b for two
-  cursors of `src/text/examples.ts`, which P2-383 would make local).
+  (`registerFetchProblem` and `registerNewProblemFile` are accessors since P2-321a; `LeetCodeCrawler` was in the table from P2-321b to
+  P2-383 for two cursors of `src/text/examples.ts`: since P2-383 every pattern of that module that keeps a cursor — `g` or `y` — is made
+  where it is read, so the class reaches no top-level state, the table names functions alone, and the reading of a top-level `const`
+  written through is held on text of the spec's own).
 - `@vscode/vsce` is on 4.x (4.1.1 since P2-40; it needs Node 22 or later). It finds the files by walking the folder and
   filtering with `.vscodeignore` and its own defaults — nothing reads `.gitignore` [read, its `out/package.js`] — and counts
   a folder that is a symlink as one file. `scripts/lanes.sh` makes `.vscode-test` and `handoff` symlinks in every lane
