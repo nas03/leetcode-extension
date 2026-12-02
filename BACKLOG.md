@@ -6340,7 +6340,7 @@ Not measured: how a tab typed between two words is filtered; how often a user ty
 before that.
 **Attempts:** 0
 
-### [ ] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
+### [!] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
 pins it), so `LCP 06` and `lcp` are a title's text, and no title is an id: nothing is listed, although the list holds such ids and
 the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, whose two titles are made up). `numberOf` of
@@ -6348,6 +6348,48 @@ the command writes them in their rows (`LCP 42. Pair Sum` in the specs' lists, w
 **Done when:** a human decides whether an id like `LCP 06` — as the list writes it, in either case, with or without its zeros (P2-43)
 — is matched against the ids, as a number is by its first digits; if it is, `searchProblemList` matches so with its specs, the order
 of P0-10a kept, and README's "Search Examples" says so.
+**Notes:** needs human. The Why's "although the list holds such ids" does not hold: LeetCode's problem list, paged as
+`fetchProblemList` pages it, holds no id that is not a number. A human's capture of 2026-12-01 read all 4128 entries and found none —
+"the `LCP` problems are not in it" (P2-171's record, in the inbox of the final lane) — and the human's decision of that day dropped the
+non-numeric id from P2-171 "as the list holds none". A human's capture of 2026-11-30 fetched the whole list as well (P2-47's record:
+4128 entries, 4128 distinct `frontendQuestionId`s) and says nothing of their form. So `LCP 06` typed lists nothing because there is no such
+problem to list: read as an id, it would list nothing as well, for no entry's id starts with `LCP`.
+Measured before the decision [executed 2026-12-03, macOS arm64, vitest 5.1.2, by a throwaway `it` in `src/test/unit/search/local.test.ts`,
+since removed; the extension suite and the floor not run for it]: the five captured pages under `src/test/unit/responses/` (the problems 1
+to 100, 101 to 200, 601 to 700, 701 to 800 and 801 to 900) hold 500 entries, every id digits and no title holding "lcp".
+`parseSearchQuery` reads `LCP 06`, `LCP 42`, `lcp 42`, `LCP 042`, `lcp`, `LCP`, `LCP 07`, `lcp pair` and `e: LCP 42` as a title's text
+(`numberPrefix: null`), and `searchProblemList` lists nothing for each of the nine: on the spec's list of `local.test.ts`, which holds
+`LCP 42` "Pair Sum" and `LCP 07` "Sum of Two Coins" — titles made up, as its doc says —, and on the 500 captured entries. Their titles find
+both, on the spec's list: `pair sum` lists LCP 42 and `coins` LCP 07. A number is read as before: `42` and `042` list 42 on the captured
+entries, `6` and `06` 6, 60, 61 and 62 — the first four, the limit asked there being 4. The row of such an entry would read
+`LCP 42. Pair Sum`: `padStart(4, '0')` leaves an id of four characters or more as it is (`toRow`, `src/pickProblem.ts`) [read], and an
+answer of no problem leaves the list with no rows (`showProblems`, the same file) [read]. Not measured: what VS Code's own list lists for
+`LCP 06` in the pause before the search answers; the entries of the other pages, which are in no file under `src/test/`; the form such an
+id has in LeetCode's list, which no capture holds — none can, while the list holds none.
+The doc of the spec's list (`src/test/unit/search/local.test.ts`) says the list "stands for LeetCode's full one", with two problems
+"whose id is not a number — LeetCode has such ids": stale as to the list, by the capture. P2-400 below is to reword it; the two
+entries stay, the fixture of the order.
+The loop's recommendation: it is not — there is no id to match an id against —, and the item closes as it stands: by "it is not" a user
+loses nothing that the list gives today, for no such problem can be picked from it. Should LeetCode's list come to hold such ids, the Done
+when's build is: `parseSearchQuery` reads a leading run of letters, a space and digits as an id prefix — in either case, the zeros after
+the letters stripped as P2-43 strips a number's, which holds only if the list writes such an id unpadded, as it writes a number —,
+`searchProblemList` matches `questionId` by its first characters, whatever the case, as a number is matched by its first digits, the
+order of P0-10a kept (`byNumber`), with specs and README's "Search Examples".
+**Blocked:** a human's decision — the loop recommends "it is not", the item closing as now; unblocked when a human decides; a capture of
+the whole list showing an id that is not a number reopens it, the decision still a human's.
+**Attempts:** 0
+
+### [ ] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
+**Why:** Found in the review of P2-307's record (above). The list of `src/test/unit/search/local.test.ts` is documented as one that "stands
+for LeetCode's full one", "with two problems whose id is not a number — LeetCode has such ids, and `parseInt` gives NaN for them". LeetCode
+has such problems; its list does not hold them: a human's capture of 2026-12-01 found no id that is not a number among the 4128 entries
+(P2-171's record), and the five captured pages hold none (P2-307's record). The two entries are the fixture of P0-10a's order: an id that
+is not a number comes after every number. No spec depends on their standing for LeetCode's list, and README says nothing of such ids.
+**Done when:** the doc comment says what the two entries stand for — no capture, and none to be made while the list holds none; the
+fixture of the order alone —, as P2-171's decision keeps the crawler's handling of such an id what its unit specs say; no row, no
+assertion and no entry of the list changes; `npm run check` exits 0. For the integrator, beside it: P2-171's Done when (the inbox of the
+final lane) still asks for a capture of such an entry and for the acceptance pass to list it, which its Decision of 2026-12-01 dropped.
+**Notes:** in no lane's line — `scripts/lanes.conf` is the integrator's to edit —, the search lane's by its file: the spec is the lane's.
 
 ### [x] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
