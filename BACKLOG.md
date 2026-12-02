@@ -4016,7 +4016,12 @@ run's titles being filtered. The other runs and four more of the file alone were
 which of an `EPIPE` and an interrupt ends each; other lanes were running on the machine. A race under load, by inference.
 **Done when:** the failure is read from a red run — under load, or from the next red gate on a clean tree — and the spec rests on no timing
 the load can turn; or this record says how rare it is, and a red gate is run once more before an item is blocked on it.
-**Notes:** to route: tooling, INFRA-146 being the module's.
+**Notes:** to route: tooling, INFRA-146 being the module's. Read once from a red gate [executed 2026-12-02, about 23:20, macOS arm64, lane infra:
+`npm run check` on a tree that changed the keybinding probe, its unit spec and the docs alone, with nothing else of that session running]:
+`expected 'node:events:487\n      throw er; // U…' to contain 'EPIPE'`, the value's lines `throw er; // Unhandled 'error' event`, `Error: write
+ENOTCONN` and `Emitted 'error' event on Socket instance`, at the control's line — 84, where the write's error is to end the child —; the gate
+run right after, on the same tree, was green. So the control's child died of `ENOTCONN` where the spec asks for `EPIPE`: the pipe gone before
+the write, by inference.
 
 ### [ ] P2-372 · A source that does not parse is read as the parser left it: `readSeam` reads no parse diagnostic `S`
 **Why:** The review of P2-311, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) makes its source file with
@@ -6616,7 +6621,28 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-122 · INFRA-27's check is red for a first key that only `editorTextFocus` chords have: with the find widget open and with a notebook focused VS Code starts none there, and the manifest's one first key passes through the six chords that hold `!terminalFocus` `S`
+### [ ] INFRA-155 · With the extension, a first key left out of a state of CONTEXTS is said not pressed and held to nothing: that it starts no chord where no editor has the focus is measured, not checked `S`
+**Why:** The review of INFRA-122. In the find widget's and the notebook's states the first key of chords that all hold `editorTextFocus` is not
+pressed with the extension, and a line of the run says so. [executed 2026-12-02, macOS, 1.149.0] Pressed there before INFRA-122, `alt+cmd+u`
+was bound to nothing in both. A VS Code that started such a chord there — a key VS Code binds to nothing today, held by the extension where
+no editor has the focus — is noticed by no run; INFRA-68a's record says the same of the places of VIEWS.
+**Done when:** with the extension such a first key is pressed once in each state that leaves it out and must start no chord there, as the
+terminal's check holds every first key — the log and the status bar see none, and the page sees the state —; a state that leaves out no first
+key presses none there and says so, and a run that leaves none out anywhere is not red on that alone; a spec holds the check without a VS
+Code; seen with a throwaway chord on a second first key, on macOS. The same for the places of VIEWS, or a sentence on why not. Not in
+`scripts/lanes.conf` until the integrator lists it.
+
+### [ ] INFRA-156 · The probe reads a chord's `when` clause by one key, `editorTextFocus` (`namesKey`): a chord with another key in its clause would be pressed in a state that makes it false, or left out of one where it applies `S`
+**Why:** The review of INFRA-122. `outsideEditors` and `applyingIn` read a clause by `namesKey(when, 'editorTextFocus')` alone; the manifest's
+clauses are `!terminalFocus` and `editorTextFocus`, and `src/test/unit/keybindings.test.ts` pins each. A chord with `when:
+!terminalFocus && !findWidgetVisible` would be pressed with the find widget open, and red "for what VS Code does by design"; one with
+`editorTextFocus || findInputFocussed` would be left out of the find widget's state, where it applies. Read, not run: no such chord is in
+the manifest.
+**Done when:** a spec holds `namesKey` to refuse a clause the probe cannot read — one naming `editorTextFocus` beside another key, with `&&`
+or `||` —, and the probe names such a clause in an error before a VS Code starts; or a human says one key is all the probe reads, and this
+closes with that sentence. Not in `scripts/lanes.conf` until the integrator lists it.
+
+### [x] INFRA-122 · INFRA-27's check is red for a first key that only `editorTextFocus` chords have: with the find widget open and with a notebook focused VS Code starts none there, and the manifest's one first key passes through the six chords that hold `!terminalFocus` `S`
 **Why:** Found in the runs of INFRA-68a with a throwaway chord on a second first key. `main` of `scripts/test/keybinding.test.js` holds each first
 key to start a chord in every state of CONTEXTS with the extension, on the ground that "the chords hold no `when` a state makes false —
 `editorTextFocus` or `!terminalFocus`". [executed 2026-12-02, macOS, 1.148.0: a throwaway `alt+cmd+u cmd+x` with `when: editorTextFocus`] With
@@ -6630,6 +6656,39 @@ still pressed for a first key that has a chord applying there; or a human says t
 sentence. Not in `scripts/lanes.conf` until the integrator lists it.
 **Notes:** the comment above that loop in `main` says the same — "the chords hold no `when` a state makes false — `editorTextFocus` or
 `!terminalFocus` —": reworded with the check.
+**Done:** this commit — the loop of CONTEXTS with the extension holds each first key to what its chords' `when` clauses allow in the state
+(`applyingIn`, `scripts/test/keybinding.test.js`), as the loop of VIEWS does through `outsideEditors`: a state with the focus in no editor —
+`noEditor`, set on the find widget's and the notebook's — takes the chords that ask for no editor's focus, the six that hold
+`!terminalFocus`; in the other three all apply. The first key of the chords that apply is pressed in the state and must start a chord there,
+as before; a first key that none of them starts is not pressed there, and a line of the run says so for each (`leftOut`). The comment above
+the loop is reworded with it. Runs [executed 2026-12-02, macOS arm64; a throwaway tenth chord, `alt+cmd+u cmd+x` with `when:
+editorTextFocus`, a second chord of Run Examples, put back after]: before, on 1.149.0, 132 PASS and `2 check(s) failed; 3 chord(s) not
+pressed to the end` — `with the extension: alt+cmd+u, the first key of the chords, starts a chord with the find widget open — alt+cmd+u is
+bound to nothing; … the find input has the focus`, and the same with the notebook in command mode, `alt+cmd+u is bound to nothing; … the list
+of the notebook's cells has the focus, a cell is focused and no editor in the notebook has the focus` (the detail the Why's output had lost).
+After: on 1.149.0 and on 1.74.0 (`--floor`), 132 PASS, `all checks passed; 3 chord(s) not pressed to the end`, each with two lines — `not
+pressed with the extension: alt+cmd+u with the find widget open — every chord on it asks for an editor's focus, and no editor has it there
+(INFRA-122)` and the same `with a notebook open in command mode, …` —, and `alt+cmd+j` starting a chord in both, as in the other three
+states. With the manifest as it is, on 1.149.0: 117 PASS, `all checks passed; 2 chord(s) not pressed to the end`, no line "not pressed",
+and the same five lines of `alt+cmd+j` by name as the run before the change's. Not run: Linux and Windows; CI's next run is the first there.
+**The loop's decision, to ratify:** a first key left out of a state is said in a plain line of the run, counted by nothing and with no check
+of its own per state: a manifest whose every chord asks for an editor's focus would press nothing in the find widget's and the notebook's
+states and say so — and is red all the same, by INFRA-68a's guard, since the chords applying in a state with no editor are those that apply
+outside an editor: its message names the places, not the states (the review's reading). And whether such a key starts no chord there is held
+by nothing, as it is not in VIEWS (INFRA-68a's record; INFRA-155). Reading a clause by one key is INFRA-156's. A
+unit spec holds `applyingIn` and `leftOut` on fakes, the two states by `noEditor` and by what the page asks of each, the manifest's own chords
+in every state, `applyingIn` to `outsideEditors` on the rows that tell readings apart (the review's should-fix), and the loop's text in the
+instance with the extension, its `check` included — which leaves INFRA-123 the loop without the
+extension alone. Seven mutants of the script, each red on that spec alone: the state filters nothing; every state filters; the loop presses
+every first key; no line for a key left out; the find widget not `noEditor`; `leftOut` gives nothing; the judge's `ok` replaced by
+`first.chord`. An eighth after the review, a filter by the clause's first character — green before the review's fix by the review's reading
+—, is red on it after. `npm run check` exit 0 (2786 tests in 50 files, one spec more than the tree's), before the review's fixes and after
+— once red in between on INFRA-153's flake (`brokenOutput.test.ts`: `write ENOTCONN` where the spec asks for `EPIPE`; its Notes has the
+message), green on the run after, the same tree.
+`npm run test:ext` on 1.149.0 exit 0 (316 passing, 2 pending, then 1 passing with a folder), run before them: the fixes are in that spec and
+in the docs. Review (loop-reviewer): APPROVE, no must-fix; two should-fix, both taken (the rows above, the sentence on the guard); the
+follow-ups filed in the lane's inbox, INFRA-155 and INFRA-156; INFRA-123's title and Done when name three loops, one more than is left, and
+its Notes says so (2026-12-02)
 
 ### [ ] INFRA-123 · No unit spec reads the `check` in the judges of the two older loops through `reachAndPress`: one weakened to the log's chord alone is green in every run that passes `S`
 **Why:** The review of INFRA-68a. INFRA-76's spec reads each call of `reachAndPress` up to `(label, first) => {`, and INFRA-27's spec holds `startedIn`
@@ -6639,6 +6698,9 @@ passes. The loop INFRA-68a added is held from its commit: its spec reads `check(
 **Done when:** for each of the three loops a unit spec reads, in its slice of the probe's text, the `check` that judges a key — `startedIn` with the
 extension, `seenIn` and the free key without it —, seen red on a judge with its `ok` replaced by `first.chord`. Not in `scripts/lanes.conf` until
 the integrator lists it.
+**Notes:** since INFRA-122 the loop of CONTEXTS with the extension is read: the spec of INFRA-122 (`src/test/unit/keybindingProbe.test.ts`) holds
+`check(ok, …)` in that loop's slice, and is red on `ok` replaced by `first.chord`; the loop without the extension — CONTEXTS and VIEWS together —
+is left.
 
 ### [ ] INFRA-125 · A panel's list — the Problems view with a problem in it — is nowhere the first key is pressed in `S`
 **Why:** The Notes of INFRA-68 asked to think of it with that item, and INFRA-68b took the palette and the notebook: of a panel, INFRA-51 measured
