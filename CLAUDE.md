@@ -782,8 +782,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   The numbers of the search are held to the code each way (INFRA-35): the digits of the pause after a keystroke, of the most
   problems listed, of how long a fetched problem is kept and of how long the problem list is are read from every place the
   README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`
-  must do what they say, so a change to one of them in the code alone, or in the README alone, is red (P2-54 changes the
-  pause: README with it). In words the README is read for "a day" alone: while it says it of the list, the hours are 24. A
+  must do what they say, so a change to one of them in the code alone, or in the README alone, is red (P2-54 shortened the
+  pause to 50 ms, README with it). In words the README is read for "a day" alone: while it says it of the list, the hours are 24. A
   fifth number, how long the download of the problem list is given (2 minutes, in four places), is read the same way since
   INFRA-41 — under fake timers, a download LeetCode never answers has not ended one millisecond short of the README's
   minutes and has at them —; and since INFRA-41 every number the README states with one of their units — `ms`, `s`,
@@ -809,6 +809,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own. Another
   mocks `vscode` for `fetchAndInsert` (`src/test/unit/fetchAndInsert.test.ts`, P2-204), so that a state the suite can reach by timing
   alone — a file switched away from between the seam's two attempts — is the spec's to set (Gotchas).
+- A spec that reads how long the extension host waited reads `performance.now()`, never `Date.now()` (P2-54): the timers' clock, a global
+  since Node 16.0.0 by its types, where the wall clock's granularity — not measured on Windows — could read a wait short. A timer's clock
+  starts when the timer is made, not with the turn of the loop it is made in [executed 2026-12-03, Node v24.18.0 under vitest, a throwaway
+  spec since removed: a timer of 50 ms, the loop woken every 5 ms, fired 49.6 to 51.8 ms after it was made on `performance.now()`, made
+  0, 1, 2, 3 and 5 ms into the turn alike]; and a wait observed as "not done yet" a moment after it began rests on that moment — a host
+  that stalls past it fails a correct command — so the suite reads such a claim as a lower bound, and the digit under fake timers
+  (`src/test/suite/pickProblem.test.ts`, its spec of the pause after a keystroke).
 - Shell is zsh on macOS: no `PIPESTATUS`; `grep` may be ugrep — use `/usr/bin/grep` in scripts.
 - `dontAsk` mode denies the `Write` tool (allowlist has `Edit(*)`, no `Write(*)`): create a file with `Edit` and an
   empty `old_string` (missing parent directories are created too); never route other shell commands through `npm run`.

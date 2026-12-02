@@ -6426,7 +6426,7 @@ lists that carry flags since, none the other way round. Not taken: the two `### 
 "New Problem File" section, which says of its list that it is the one of Fetch Problem and nothing more of the mark. The fixes were not read
 again.
 
-### [ ] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request `S`
+### [x] P2-54 · The list waits 300 ms after the last keystroke for a search that needs no request `S`
 **Decision (human, 2026-11-30):** shorten the pause to about 50 ms (not 0). Build it with its specs and README.
 **Why:** Found while measuring P0-10e. `pickProblem` (`src/pickProblem.ts`) waits `searchDelay`, 300 ms, after a keystroke before it searches —
 from when every search asked LeetCode. Since P0-10e a search over a kept list of 4,124 problems takes about 0.2 ms in memory (measured under
@@ -6437,6 +6437,31 @@ state it —, gets shorter, or goes; what is decided is built with its specs, an
 the list downloads) and P1-3 (a difficulty filter, which would run in memory too).
 **Notes:** P2-86 (done) leaves the rows of a prefixed search on the list until the next search answers, so the shorter this pause is, the
 shorter they are stale.
+**Done:** this commit — the command's default pause is 50 ms (`searchDelay`, `src/pickProblem.ts`), by the decision above, and
+README's "Autocomplete is slow" says so. The digit is the unit specs', under fake timers: the reader `delay` of
+`src/test/unit/readme.test.ts` holds the command to the README's number as before — one millisecond short of it nothing is asked, at
+it the search is —; the download row's spec of `src/test/unit/pickProblem.test.ts` reads the pause at 49 ms and at 50; and a spec new
+in that file types three texts 30 ms apart and reads nothing asked until the pause after the last has passed, then one search, for the
+last text alone. [executed 2026-12-03] A default of 49 and one of 51, before the new spec was written, turn the reader and the
+download row's spec red; 300 turns those two and the new spec red; the wait not started again at a keystroke turns the new spec red
+alone in its file. In the tree one spec of the suite and one of the unit specs stated the default, not two of the suite.
+The suite's spec (`src/test/suite/pickProblem.test.ts`) keeps what the old one read on the extension host in a form that rests on no
+stall: its three keystrokes are typed in one turn, where no timer of the host's runs between them; the search is asked for the last
+text alone, and no earlier than half the pause after the last keystroke, on `performance.now()` — the timers' clock, where the wall
+clock's granularity, not measured on Windows, could round a 49 read short. The old form — 40 ms between the keystrokes, nothing asked
+within 200 ms of the last — was true of a host that stalls for under 100 ms, and of a 50 ms pause no such reading is left: a stall of
+10 ms between two keystrokes 40 ms apart would ask for the earlier text, and rightly. So the suite reads none, and the digit is read
+under fake timers. [executed 2026-12-03, macOS arm64, VS Code 1.149.0] Green, 329 passing: in the spec's first form, its bound
+49 ms by `Date.now()`, the search started 50 ms after the keystroke in the run read. On the final form a default of 0 is red, `the
+search started 1.3082500000000437 ms after the last keystroke`, and the wait not started again at a keystroke is red, three searches.
+[executed 2026-12-03, Node v24.18.0 under vitest, a throwaway spec since removed] A timer of 50 ms, the loop woken every 5 ms,
+fired 49.6 to 51.8 ms after it was made on `performance.now()`, made 0, 1, 2, 3 and 5 ms into the turn of the loop alike: its clock
+starts when it is made. The item's review took it to start with the turn, which would have fired the timer that much early; not so.
+Not run: the floor (Node 16.14.2), Linux, Windows.
+`typed()` of the unit file lets a second of the fake clock pass, so that the download row's specs rest on no digit of the pause.
+CHANGELOG under Unreleased, "Changed"; CLAUDE.md's line of the README's numbers, and the three doc comments of
+`src/test/unit/readme.test.ts` that cite the README's number, with it. P2-49a's ratify list and P2-366's Why, which stated 300 ms as
+what is, say since when it is 50 (2026-12-03).
 
 ### [x] P2-53 · Two lines keep a stale phrase so that lane features' pending commits integrate without a conflict `S`
 **Why:** Left by P0-10e. Lane features' P1-10b (`8f34990`) was not integrated when P0-10e was built, and git reports a conflict for hunks that
@@ -6472,7 +6497,8 @@ shows; a suite spec drives it on VS Code's own list with a search answered by ha
 names the row. For a human to ratify: (1) a row, not the placeholder — whether VS Code shows the placeholder under typed text was not
 measured; (2) the row is asked of an optional method of the crawler, read once `searchProblems` is called, and a crawler without the method
 gets no row — `keptProblemList()` copies the whole list at each search, and could not tell "no method" from "no list"; (3) the row comes
-when the search is asked (300 ms after the keystroke, by default), not at the keystroke; (4) the CHANGELOG bullet under `### Fixed`.
+when the search is asked (300 ms after the keystroke by default when written; 50 ms since P2-54), not at the keystroke; (4) the
+CHANGELOG bullet under `### Fixed`.
 **Split after its review (2026-12-02, the loop's decision):** the whole change came to 622 lines against the limit of about 400 — counted
 after the review, not before —, so the specs of the row among the rows the list shows, and of the crawler's word during a refresh and after
 a day, are P2-49b's. The code is this slice's whole: the favourites stay above the row and pickable, a failed search's row gives way to it,
@@ -6526,9 +6552,10 @@ follow-ups of P2-49a's review are P2-366 to P2-369 (2026-12-02).
 ### [ ] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
 **Why:** Found in the review of P2-49. `showProblems` (`src/pickProblem.ts`) sets `quickPick.items` to a new array when a search begins to
 wait for LeetCode's problem list and when it stops, and on VS Code's own list a new set of rows puts the focus on the first row (CLAUDE.md,
-Gotchas). The row comes 300 ms after the keystroke and goes with the answer: a user who had walked down the favourites and typed on may find
-the focus back on the first row — whether VS Code does that here, nothing measured. A click on a star keeps both (`keepScrollPosition`,
-`activeItems`). P2-49b's suite spec reads the focus right after the row came, where the first row is the favourite and the focus belongs there.
+Gotchas). The row comes 300 ms after the keystroke (50 ms since P2-54) and goes with the answer: a user who had walked down the
+favourites and typed on may find the focus back on the first row — whether VS Code does that here, nothing measured. A click on a star
+keeps both (`keepScrollPosition`, `activeItems`). P2-49b's suite spec reads the focus right after the row came, where the first row is
+the favourite and the focus belongs there.
 **Done when:** a suite spec on VS Code's own list reads the focused row before the row comes and after it went, on a list long enough to
 scroll: if the focus and the scroll stay, the item closes with that measurement; if not, the row's coming and going leave both where they
 were, as a click on a star does, and the spec holds it.

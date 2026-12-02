@@ -55,7 +55,10 @@ export interface ProblemList {
 export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem' | 'beforeEdit'> & {
   /** Makes the list the user types into. Default: `vscode.window.createQuickPick()`. */
   createQuickPick?(): ProblemList;
-  /** How long, in milliseconds, the command waits after a keystroke before it searches. Default: 300. */
+  /**
+   * How long, in milliseconds, the command waits after a keystroke before it searches. Default: 50 (BACKLOG P2-54) — 300 until then, from
+   * when every search asked LeetCode; a search over the kept problem list asks for nothing.
+   */
   searchDelay?: number;
   /** Reads the setting `leetcode.language`, as VS Code holds it. Default: `languageSetting` (src/languageSetting.ts). */
   languageSetting?(): unknown;
@@ -222,7 +225,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * search answers, or until the prefix is typed away: they are then left to VS Code's filter at once (BACKLOG P2-295).
  */
 export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {}): Promise<ProblemSelection | undefined> {
-  const { createQuickPick = quickPickOfVSCode, searchDelay = 300, favourites: store } = deps;
+  const { createQuickPick = quickPickOfVSCode, searchDelay = 50, favourites: store } = deps;
 
   const quickPick = createQuickPick();
   quickPick.placeholder = 'Number, title or "number. title"; e:, m: or h: first for a difficulty';

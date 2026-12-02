@@ -93,7 +93,7 @@ type Fetched = [number, string, string | undefined, string | undefined];
 interface Asked {
     query: string;
     limit: number | undefined;
-    /** When the command asked. */
+    /** When the command asked, on the clock of the timers (`performance.now()`), which the wall clock's granularity does not round (BACKLOG P2-54). */
     at: number;
     resolve(problems: ListedProblem[]): void;
     reject(error: unknown): void;
@@ -106,7 +106,7 @@ interface Asked {
 function crawlerAskedBy(asked: Asked[], fetched: Fetched[] = []): PickCrawler {
     return {
         searchProblems: (query, limit) => new Promise((resolve, reject) => {
-            asked.push({ query, limit, at: Date.now(), resolve, reject });
+            asked.push({ query, limit, at: performance.now(), resolve, reject });
         }),
         fetchProblem: async (problemNumber, problemName, titleSlug, language) => {
             fetched.push([problemNumber, problemName, titleSlug, language]);
@@ -429,25 +429,32 @@ suite('LeetCode: Fetch Problem', () => {
         assert.deepStrictEqual(shown, []);
     });
 
-    test('the search starts 300 ms after the last keystroke and asks for what was typed last', async () => {
+    // BACKLOG P2-54. The command's pause after a keystroke is 50 ms. It was 300, from when every search asked LeetCode: a search over the
+    // kept problem list takes a fraction of a millisecond (the item's record), so the pause was most of the time between the last keystroke
+    // and the rows. The digit is the unit specs', under fake timers: from the README, by the reader `delay` (src/test/unit/readme.test.ts),
+    // and against each keystroke (src/test/unit/pickProblem.test.ts). Read here, on the host's own clock, is that the command waits: a
+    // lower bound alone, for a busy host starts the search later, never earlier — and the half of the pause, a margin for a host not
+    // measured (the floor's, Windows'), since the digit is the unit specs' and a command that does not wait reads a millisecond or two.
+    // `performance.now()` is the clock of the timers, which the granularity of the wall clock does not round. The keystrokes are typed in
+    // one turn, where no timer of the host's runs between them: with a pause of the test's own between two, a host slow enough to let the
+    // command's pause end there would rightly ask for the earlier text
+    test('after a keystroke the command waits before it searches, and asks only for what was typed last', async () => {
         const list = new FakeList();
         const asked: Asked[] = [];
         // No delay of the test's own: the command's
         const run = pickAndFetchProblem(crawlerAskedBy(asked), { ...onList(list, []), searchDelay: undefined });
-        const firstKeystroke = Date.now();
 
         list.type('t');
-        await pause(40);
         list.type('tw');
-        await pause(40);
         list.type('two');
-        await pause(200);
-        assert.strictEqual(asked.length, 0, 'nothing is asked while the user types or within 200 ms of the last keystroke');
-        await until(() => asked.length === 1, 'LeetCode is asked');
+        const lastKeystroke = performance.now();
+        await until(() => asked.length >= 1, 'LeetCode is asked');
+        // Were the pause not started again at each keystroke, the searches of the two before would follow within milliseconds
+        await pause(20);
 
-        assert.deepStrictEqual([asked[0].query, asked[0].limit], ['two', 10]);
-        // 40 ms + 40 ms of typing, then the command's 300 ms; the clock may be rounded down by 1 ms
-        assert.ok(asked[0].at - firstKeystroke >= 379, `the search started ${asked[0].at - firstKeystroke} ms after the first keystroke`);
+        assert.deepStrictEqual(asked.map((search) => [search.query, search.limit]), [['two', 10]], 'one search, for what was typed last');
+        // Half the command's 50 ms
+        assert.ok(asked[0].at - lastKeystroke >= 25, `the search started ${asked[0].at - lastKeystroke} ms after the last keystroke`);
 
         list.escape();
         await run;

@@ -17,7 +17,8 @@ import { capturedDifficulties, capturedPaidOnly } from './capturedList';
  * row stays listed whatever is typed — is in src/test/suite/pickProblem.test.ts; what the real crawler answers is its own spec's
  * (src/test/unit/leetcodeCrawler.network.test.ts), and the last spec here joins the two. The row among the rows the list shows — under
  * the favourites, in place of a failed search's row, through a newer search, a click on a star and a search asked once the crawler
- * keeps the list — has a spec each.
+ * keeps the list — has a spec each. The command's pause after a keystroke, and that each keystroke starts it again (BACKLOG P2-54),
+ * has its spec after them.
  */
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none — none is opened here — and for the star of a row, a
@@ -88,8 +89,10 @@ function ownList(): ProblemList & Use {
     return list;
 }
 
-/** One search as the command asked it: the test settles it when it chooses. */
+/** One search as the command asked it: the text typed, which the test settles when it chooses. */
 interface Asked {
+    /** What was typed when the command asked. */
+    text: string;
     resolve(problems: ListedProblem[]): void;
     reject(error: unknown): void;
 }
@@ -100,7 +103,7 @@ interface Asked {
  */
 function crawlerAskedBy(asked: Asked[], keeps?: () => boolean): PickCrawler {
     return {
-        searchProblems: () => new Promise<ListedProblem[]>((resolve, reject) => { asked.push({ resolve, reject }); }),
+        searchProblems: (text) => new Promise<ListedProblem[]>((resolve, reject) => { asked.push({ text, resolve, reject }); }),
         fetchProblem: async () => { throw new Error('a problem was picked: none is fetched here'); },
         ...(keeps === undefined ? {} : { keepsProblemList: keeps }),
     };
@@ -125,10 +128,14 @@ function opened(list: ProblemList & Use, crawler: PickCrawler, store?: Favourite
     return pickProblem(crawler, { createQuickPick: () => list, ...(store === undefined ? {} : { favourites: store }) });
 }
 
-/** Types `text` and lets the command's pause after a keystroke pass: the search is asked, and what it does to the list at once is done. */
+/**
+ * Types `text` and lets the command's pause after a keystroke pass: the search is asked, and what it does to the list at once is done. A
+ * second of the fake clock: past the command's pause — 50 ms since BACKLOG P2-54 —, so that these specs rest on no digit of it, and short
+ * of a request's deadline.
+ */
 async function typed(list: ProblemList & Use, text: string): Promise<void> {
     list.type(text);
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(1000);
 }
 
 /** Lets what was settled — an answer the test gave, a page LeetCode gave — reach the list. */
@@ -155,9 +162,9 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         const asked: Asked[] = [];
         const run = opened(list, crawlerAskedBy(asked, () => false));
 
-        // At the keystroke: the pause after it has only begun
+        // At the keystroke: the pause after it has only begun — 49 ms of the command's 50 (BACKLOG P2-54)
         list.type('8');
-        await vi.advanceTimersByTimeAsync(299);
+        await vi.advanceTimersByTimeAsync(49);
         expect(asked).toHaveLength(0);
         expect(labels(list)).toEqual([]);
         expect(list.busy).toBe(true);
@@ -365,6 +372,45 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
 
         const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
         expect(readme).toContain(`\`${list.items.at(-1)?.label}\``);
+
+        list.escape();
+        await run;
+    });
+});
+
+// BACKLOG P2-54. The pause after a keystroke is 50 ms — 300 until P2-54, from when every search asked LeetCode. That each keystroke starts
+// the wait again, so that nothing is asked while the user types within the pause, and that the search comes for the last text alone, is
+// read here under fake timers, at the scale of the digit. What the README states is read by the reader `delay`
+// (src/test/unit/readme.test.ts); what the extension host does with the pause is the suite's (src/test/suite/pickProblem.test.ts)
+describe('the pause after a keystroke (BACKLOG P2-54)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('starts again at each keystroke, and the search is asked once it has passed after the last: for the last text alone', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked));
+
+        // Typed 30 ms apart: each keystroke comes within the pause of the one before
+        list.type('t');
+        await vi.advanceTimersByTimeAsync(30);
+        list.type('tw');
+        await vi.advanceTimersByTimeAsync(30);
+        list.type('two');
+        // 60 ms after the first: had the wait not started again, the first text would have been searched for 10 ms ago
+        expect(asked).toHaveLength(0);
+
+        // One millisecond short of the pause after the last keystroke: still nothing
+        await vi.advanceTimersByTimeAsync(49);
+        expect(asked).toHaveLength(0);
+        // At it: one search, for what was typed last
+        await vi.advanceTimersByTimeAsync(1);
+        expect(asked.map((search) => search.text)).toEqual(['two']);
 
         list.escape();
         await run;
