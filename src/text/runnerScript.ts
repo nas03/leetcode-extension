@@ -97,7 +97,7 @@ def list_node_values(head):
     seen = set()
     while head is not None:
         if id(head) in seen:
-            raise ValueError("the linked list returned has a cycle")
+            raise ValueError("the linked list has a cycle")
         seen.add(id(head))
         values.append(head.val)
         head = head.next
@@ -113,7 +113,7 @@ def tree_node_values(root):
             values.append(None)
             continue
         if id(node) in seen:
-            raise ValueError("the tree returned has a cycle")
+            raise ValueError("the tree has a cycle")
         seen.add(id(node))
         values.append(node.val)
         queue.append(node.left)

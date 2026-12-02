@@ -597,7 +597,7 @@ suite('runExamples (P1-11e)', () => {
   });
 
   // BACKLOG P2-193: … and a tree — Flatten Binary Tree to Linked List as LeetCode answered it: the tree is read back after the call, a child that is missing as null
-  test('a real python3 on a problem whose method returns nothing and changes a tree, Flatten Binary Tree to Linked List as LeetCode answered it: the tree is read back after the call; one left as it was fails', async function (this: Mocha.Context) {
+  test('a real python3 on a problem whose method returns nothing and changes a tree, Flatten Binary Tree to Linked List as LeetCode answered it: the tree is read back after the call; one left as it was fails, and one with its left pointers kept fails as a tree with a cycle', async function (this: Mocha.Context) {
     if (!hasPython3) {
       this.skip();
     }
@@ -616,6 +616,14 @@ suite('runExamples (P1-11e)', () => {
       + '            chain = TreeNode(value, None, chain)\n        return chain\n'), 'failed');
     assert.deepStrictEqual(output.lines.slice(1), [
       'FAIL example 1: got [1,2,5,3,4,null,6], expected [1,null,2,null,3,null,4,null,5,null,6]', 'PASS example 2', 'PASS example 3', '2/3 examples passed',
+    ]);
+    // BACKLOG P2-302: the chain linked in pre-order on right, the left pointers left as they were — a node is reached twice when the tree is read back, and the
+    // line names a tree, not a return the method does not make
+    assert.strictEqual(await run('class Solution:\n    def flatten(self, root):\n        order = []\n        stack = [root] if root else []\n'
+      + '        while stack:\n            node = stack.pop()\n            order.append(node)\n            stack.extend(child for child in (node.right, node.left) if child)\n'
+      + '        for node, following in zip(order, order[1:]):\n            node.right = following\n'), 'failed');
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: raised ValueError: the tree has a cycle', 'PASS example 2', 'PASS example 3', '2/3 examples passed',
     ]);
     assert.deepStrictEqual(messages, []);
   });

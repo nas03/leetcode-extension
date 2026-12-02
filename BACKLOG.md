@@ -9166,7 +9166,7 @@ line in the Debug Console and the example after it run — or shows the run endi
 `src/test/unit/text/pythonReads.test.ts` runs the runner with no argument and reads from the error output the lines the specs of P2-196
 read from the file.
 
-### [ ] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
+### [x] P2-302 · A tree a method changed in place and left with a cycle: `FAIL example 1: raised ValueError: the tree returned has a cycle` `S`
 **Why:** Found while P2-193 was built. `list_node_values` and `tree_node_values` in the runner's script (`src/text/runnerScript.ts`) raise
 `ValueError("the linked list returned has a cycle")` and `… the tree returned has a cycle …` for a node reached twice, written for a return; since
 P2-182 the same helpers read the argument a method that returns nothing changes. [executed 2026-12-02, python3 3.10.20, macOS, VS Code 1.148.0; a
@@ -9178,6 +9178,19 @@ return the method does not make. Not run: a list of the kind, by `list_node_valu
 **Done when:** a helper's message says what is read back without `returned` — `the linked list has a cycle`, `the tree has a cycle` —; both lines
 pinned by `src/test/unit/text/runnerScript.test.ts` with them; a spec with a real `python3` reads the FAIL line of a tree left so, on the capture of
 P2-193; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `list_node_values` and `tree_node_values` (`src/text/runnerScript.ts`) raise `the linked list has a cycle` / `the tree has a cycle`, for a return
+and an argument read back alike; both lines pinned in `runnerScript.test.ts`; the suite's Flatten spec (`runExamples.test.ts`) runs a third solution on the capture of P2-193 — the
+chain linked in pre-order on `right`, the `left` pointers kept — and reads `FAIL example 1: raised ValueError: the tree has a cycle`, `PASS example 2`, `PASS example 3`, `2/3 examples
+passed`. CHANGELOG Fixed. [mutants, each reverted] each message put back to `… returned has a cycle` → the unit spec red; the tree's → the suite red, 291 passing, 1 failing (that spec).
+[executed 2026-12-02, python3 3.10, macOS arm64, VS Code 1.148.0] `npm run check` exit 0 (2291); `npm run test:ext` exit 0, 292 passing and the folder run's 1. The line is
+`traceback.format_exception_only` of a one-line `ValueError`, the same on 3.8 to 3.13 (review). Follow-up: P2-360.
+**Review (loop-reviewer): APPROVE, no must-fix;** its should-fix (this record) taken; its follow-up filed as P2-360.
+
+### [ ] P2-360 · No spec with a real `python3` reads `the linked list has a cycle` `S`
+**Why:** Found by the review of P2-302. The tree's line is read by the suite's Flatten spec; the linked list's is pinned in the script alone, and no solution of the suite leaves a
+list with a node reached twice — returned, or changed in place as Reorder List's method changes it.
+**Done when:** the suite's Reorder List spec (`src/test/suite/runExamples.test.ts`) runs a solution that leaves the list with a cycle and reads its line
+`FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext` exit 0.
 
 ---
 

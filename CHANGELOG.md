@@ -11,6 +11,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   returned and as many first elements of the argument are compared after the call, as LeetCode's judge does — what stands past them, `_`,
   is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
 
+### Fixed
+
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a linked list or a tree that a method changed in place and left with a node
+  reached twice fails its example with `the linked list has a cycle` / `the tree has a cycle`, where the line named a return the method
+  does not make (`the tree returned has a cycle`) (BACKLOG P2-302).
+
 ## 1.0.5
 
 ### Highlights
