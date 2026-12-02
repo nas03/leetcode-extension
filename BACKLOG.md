@@ -10959,13 +10959,23 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 **Notes:** When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): measured
 2026-12-03 on VS Code 1.149.0, with the terminal's accessible buffer holding a problem's file, each acts on the buffer's link and Show
 Hints asks for the buffer's problem. P2-70 as filed had the buffer give no link and the problem remembered be acted on and asked for;
-whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b is to pin what is there.
+whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b pins what is there, in
+`src/test/suite/terminalBuffer.test.ts`: three KNOWN QUIRK specs, one per command, to flip with this item's fix.
 
 ---
 
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-402 · Nothing holds that no spec file of the suite has a hook at its root, where one would run after the pins of the terminal's buffer `S`
+**Why:** Found by the review of P2-70b. The three pins of the terminal's accessible buffer (`src/test/suite/terminalBuffer.test.ts`) stand on
+two things: that `index.ts` lists their file last — a unit spec holds it —, and that no spec file declares a hook at its root. A `teardown(`
+at column 0 of any file of the suite runs after each of the three, and a `suiteTeardown(` after them all, with the buffer the active editor.
+[read 2026-12-03: none is in the tree; the four root `suiteSetup`s run before the first test of the run.]
+**Done when:** a spec of `src/test/unit/terminalBuffer.test.ts` reads every TypeScript file of `src/test/suite/` and fails on a `teardown(`
+or a `suiteTeardown(` at column 0 of one, naming the file; red under a mutant that adds one to a spec file, and not green on an empty listing.
+**Notes:** For lane features: P2-70b's review named it as a follow-up, left out of that item for its size.
 
 ### [ ] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
 **Why:** Found by the review of P2-73. `fetchHints` (`src/leetcodeCrawler.ts`) reports `hints` null as `paid-only`, "is a LeetCode Premium
@@ -11896,14 +11906,14 @@ passing, 4 pending, then 1 passing, exit 0 for both launches; the floor and the 
 the sixth place, the message that reports a line naming no problem — taken; three should-fix taken (the `Uri`'s form measured and held,
 P2-58's Notes no longer pre-deciding its road, this record's wording). (2026-12-03)
 
-### [ ] P2-70b · The terminal's accessible buffer: what the link commands and Show Hints read from it, pinned to run last `M`
+### [x] P2-70b · The terminal's accessible buffer: what the link commands and Show Hints read from it, pinned to run last `M`
 **Why:** Measured for P2-70a [executed 2026-12-03, VS Code 1.149.0, throwaway specs; INFRA-19 saw the buffer first, on 1.148.0]. A
 terminal the suite makes — a pseudoterminal of its own, printing a problem's file — has its accessible buffer focused by
 `workbench.action.terminal.focusAccessibleBuffer`: `activeTextEditor` is then a document of the scheme `accessible-view`, in the language
 `terminal`, holding what was printed with a blank line of the file left out. Both link commands act on the buffer's link — Pascal's
 Triangle printed, Two Sum remembered — and Show Hints asks for the buffer's problem: the defect P2-58 names, in three commands more. On
-1.74.0 the command does not exist and no editor is active with the terminal shown: there the problem remembered is acted on and asked for
-[executed, the same day]. The buffer stays the active editor after its terminal is disposed, after `closeAllEditors` and with the
+1.74.0 the command does not exist and no editor is active with the terminal shown and no file open: there the problem remembered is acted on
+and asked for [executed, the same day]. The buffer stays the active editor after its terminal is disposed, after `closeAllEditors` and with the
 secondary side bar closed; showing a document takes the editor away, and the specs of the WIP branch pass — but in four runs of seven the
 buffer was the active editor again in the specs after, from `defaultMessages` on (25 failing in one run), and in three it was not. Not by
 whether the specs passed or failed: runs with them red under the helper were of both kinds, and the one run with them green was clean.
@@ -11916,6 +11926,35 @@ can focus the buffer; the problem remembered where it cannot. Each red under a m
 six red in one run). Three runs of the suite green on 1.149.0, and one on 1.74.0.
 **Attempts:** 1 (the WIP branch `wip/P2-70b`, `3efa539`: the helper, its unit spec, and the three specs in `problemLink.test.ts` and
 `showHints.test.ts`).
+**Done:** this commit — the helper, its unit spec and the three pins, taken from `wip/P2-70b` and reshaped for the road above. The helper,
+`src/test/suite/terminalBuffer.ts` — one function, `focusTerminalBuffer(text)` —, makes a terminal through a pseudoterminal of the suite's
+own, shows it and focuses its buffer, and releases nothing: the WIP's release did not stand. The three pins are in
+`src/test/suite/terminalBuffer.test.ts`, which `index.ts` lists last; the suite's setup focuses the buffer once for them all, and each
+states first that the active editor is as the setup left it. KNOWN QUIRK, as P2-70a measured: on 1.149.0 the buffer's link — Pascal's
+Triangle's — is handed to the browser and written to the clipboard, and its problem asked for; on 1.74.0, where no buffer can be focused
+and no file is open — as the spec files before leave the window; with a file open there `activeTextEditor` still names it —, Two Sum's, the
+problem the crawler remembers. The link commands ask LeetCode for nothing; Open Problem in Browser shows no message and Copy Problem Link
+the one naming the link. The list of Show Hints is the spec's own, handed through the seam. The unit spec
+(`src/test/unit/terminalBuffer.test.ts`, 8 specs) reads the helper against a faked clock: the terminal made once and shown once with
+`preserveFocus` false, as the runs that measured the buffer had it, printing the text with CRLF and a line break after; `true` 250 ms
+after the buffer is asked for; asked for anew every 250 ms while the active editor is not the buffer with the text — a document of
+another scheme, the buffer with other text —, 2 s at most, then an error naming what is active; the text without its blank lines held
+as the text; no command to focus: `false` at 500 ms with no editor active, an error naming one that is; and the file's listing last,
+with nothing listed below it whatever the spelling. **The mutant that refuses the buffer** — the default reader of the active editor
+in `src/problemLink.ts` (twice) and `src/showHints.ts` handing back no editor whose document's scheme is `accessible-view` — [executed
+2026-12-03, VS Code 1.149.0]: `329 passing`, `3 failing` — the three pins and no other, each by its own: Two Sum's link to the browser,
+in the clipboard's message, `two-sum` asked of LeetCode. Mutants of the unit spec: the terminal not shown — 7 red; `show(true)` for
+`show(false)` — 7 red; `true` for `false` where no command is, and the file listed before `suiteRun.test.js` — 2 red, each its own; a
+listing below the file, spelled with double quotes and a comment — 1 red. Gate on the final tree: check 3169 in 52; ext on 1.149.0 332
+passing, 4 pending, then 1 passing, exit 0 for both launches, in three runs and once more after the review; the floor on 1.74.0 333
+passing, 3 pending, then 1 passing, exit 0 for both, in one run and once more after the review; the probe not run. All on macOS arm64:
+Linux and Windows not run, and whether the window's desktop focus matters not read.
+Size: raw 531 (526 added + 5 removed) — the helper 80, its unit spec 219, the spec file 163, `index.ts` 2, CLAUDE.md 15 + 1, CHANGELOG.md 4,
+and this file 43 + 4: the record with its checkbox, two lines of the Why, P2-58's Notes and P2-402 in the inbox. Past the ~400 of rule 8: not
+split once built — a cut between the helper with its unit spec and the three pins
+leaves a slice that pins nothing (P0-1 has the measure). Review: loop-reviewer, APPROVE, no must-fix; three should-fix taken — the
+listing held whatever the spelling, "no editor is active" on 1.74.0 made to ask for no file open, the platforms named — and of its
+follow-ups two taken here (`show(false)` pinned, the hint made one of no account) and one filed, P2-402. (2026-12-03)
 
 ### [ ] P2-63 · No capture shows the line endings of a starter or the shape of its empty bodies `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** No starter of the twelve answers holds a `\r` (every `codeSnippets[].code` is LF). Commented class definitions: `live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`; design classes with several `def`s: `live-lru-cache.json`, `live-find-median-from-data-stream.json`; a database one: `live-second-highest-salary.json`. Left: the spec on their empty bodies.

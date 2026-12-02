@@ -1,0 +1,163 @@
+/**
+ * BACKLOG P2-70b, with P2-58. What the two commands of a link and `LeetCode: Show Hints` read from the accessible buffer of a terminal
+ * (`focusTerminalBuffer`, ./terminalBuffer): inside VS Code, with the active editor as for the user, and the browser, the clipboard, the list
+ * and the messages replaced by recorders — VS Code's own would open a page in the browser of the machine that runs the suite, and write its
+ * clipboard. Nothing here reaches LeetCode or waits for user input (CLAUDE.md, "UI seam").
+ *
+ * The last file `src/test/suite/index.ts` lists, and to stay so: the buffer stays the active editor once it is focused, and in the specs after
+ * those that focused it in other files it was the active editor again, 25 of them failing in one run of the suite. The terminal and its
+ * buffer are left as they are: the end of the run closes VS Code.
+ */
+import * as assert from 'assert';
+import * as vscode from 'vscode';
+import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
+import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
+import { HintList, showHints } from '../../showHints';
+import { formatProblemContent } from '../../text/python';
+import { twoSumQuestion } from '../unit/fixtures';
+import { focusTerminalBuffer } from './terminalBuffer';
+
+const twoSumUrl = 'https://leetcode.com/problems/two-sum/';
+const pascalsTriangleUrl = 'https://leetcode.com/problems/pascals-triangle/';
+
+/** "Pascal's Triangle" as a problem the crawler resolved with — no topics, no starter —, and a file of it as the extension writes it: what the terminal printed. Another problem than the crawler remembers, so the two sources of a link are told apart. */
+const pascalsTriangle: LeetCodeProblem = {
+    title: "Pascal's Triangle", description: 'Given an integer numRows, return the first numRows of Pascal\'s triangle.', difficulty: 'Easy',
+    codeSnippet: '', problemNumber: 118, topics: [], url: pascalsTriangleUrl, showHeader: true, language: 'python3',
+};
+const pascalsTriangleFile = formatProblemContent(pascalsTriangle);
+
+/** One hint, of no account here, so that the list of hints opens: the spec reads which problem was asked for, not the hint. */
+const hints = ['A hint, as LeetCode lists one.'];
+
+/** What the commands were asked to show, and the links handed to the browser or to the clipboard. */
+interface Recorded {
+    information: string[];
+    errors: string[];
+    links: string[];
+}
+
+/**
+ * A crawler that fetched Two Sum, and so remembers the problem. From then on a request for hints — the one request the three commands
+ * can make — is written to `asked`, by its slug, and answered with `hints`.
+ */
+async function crawlerRememberingTwoSum(asked: string[]): Promise<LeetCodeCrawler> {
+    const crawler = new LeetCodeCrawler({
+        transport: async (query, variables) => {
+            if (!query.includes('hints')) {
+                return { data: { question: twoSumQuestion } };
+            }
+            asked.push(String(variables.titleSlug));
+            return { data: { question: { hints } } };
+        },
+    });
+    await crawler.fetchProblem(1, 'Two Sum', 'two-sum');
+    // Stated, so that a spec that means to fall back on the remembered problem does not pass on a crawler without one
+    assert.strictEqual(crawler.lastFetchedProblem()?.url, twoSumUrl);
+    asked.length = 0;
+    return crawler;
+}
+
+/** `deps` of a link command that record in place of opening a page, writing the clipboard and showing a message. The browser answers as VS Code's does when it opened the link. */
+function recording(recorded: Recorded) {
+    return {
+        openExternal: async (target: vscode.Uri) => { recorded.links.push(target.toString()); return true; },
+        writeText: async (text: string) => { recorded.links.push(text); },
+        showErrorMessage: (message: string) => { recorded.errors.push(message); },
+        showInformationMessage: (message: string) => { recorded.information.push(message); },
+    };
+}
+
+/**
+ * A list of the spec's own, as `showHints` asks for one through the seam: what the function sets before it shows the list is read back,
+ * and Enter on the focused row goes to the listener the function registered, as VS Code's own list takes it. `shown` resolves once the
+ * function showed the list.
+ */
+function ownList(): { list: HintList; shown: Promise<void>; enter(): void } {
+    const onAccept: (() => unknown)[] = [];
+    const onHide: (() => unknown)[] = [];
+    let showed = (): void => undefined;
+    const list: HintList = {
+        title: undefined, placeholder: undefined, value: '', matchOnDescription: true, matchOnDetail: true, items: [],
+        show: () => { showed(); },
+        hide: () => { onHide.forEach((listener) => { listener(); }); },
+        dispose: () => undefined,
+        onDidAccept: (listener) => { onAccept.push(listener); return { dispose: () => undefined }; },
+        onDidHide: (listener) => { onHide.push(listener); return { dispose: () => undefined }; },
+    };
+    const shown = new Promise<void>((resolve) => { showed = resolve; });
+    return { list, shown, enter: () => { onAccept.forEach((listener) => { listener(); }); } };
+}
+
+suite("the terminal's accessible buffer, the active editor (BACKLOG P2-70b)", () => {
+    /** Whether the workbench focused the buffer of the terminal that printed Pascal's Triangle's file: stated once, by the setup, and read by each spec. */
+    let focused: boolean;
+
+    // Once for the three specs: none of them shows anything that could take the editor away, and each states that it is as the setup left it
+    suiteSetup(async () => {
+        focused = await focusTerminalBuffer(pascalsTriangleFile);
+    });
+
+    /** The problem at hand as each spec pins it: the one the terminal printed where the buffer is the active editor, and the one the crawler remembers where no editor is. */
+    const atHand = (): { url: string; slug: string } => {
+        return focused ? { url: pascalsTriangleUrl, slug: 'pascals-triangle' } : { url: twoSumUrl, slug: 'two-sum' };
+    };
+
+    /** That the active editor is as the setup left it: the buffer where it was focused, and none where VS Code cannot focus one. */
+    function asTheSetupLeftIt(): void {
+        const active = vscode.window.activeTextEditor;
+        assert.deepStrictEqual([active !== undefined, active?.document.uri.scheme], [focused, focused ? 'accessible-view' : undefined], 'the active editor is as the setup left it');
+    }
+
+    // BACKLOG P2-70b, with P2-58. The terminal printed a file of Pascal's Triangle, as the extension writes it: a link the commands could read and a
+    // problem they could ask for. KNOWN QUIRK (pinned, not endorsed): where VS Code can focus the buffer — from the version that gave it a command of
+    // its own —, each command reads it as a file: Pascal's Triangle in the buffer, Two Sum remembered, the buffer's link is acted on and its problem
+    // asked for, where the buffer is no file of the user's and the problem the crawler remembers is the one to act on and to ask for. P2-58 flips
+    // these specs when it names these commands. On 1.74.0 no buffer can be focused, and with no file open — as the spec files before leave the
+    // window; with a file open, the active editor stays — no editor is active with the terminal shown: there the problem the crawler remembers is
+    // acted on and asked for, as with no file open
+    test("LeetCode: Open Problem in Browser, with the terminal's accessible buffer focused: a link the terminal printed is opened where VS Code can focus the buffer: KNOWN QUIRK; the problem the crawler remembers is where it cannot", async () => {
+        asTheSetupLeftIt();
+        const recorded: Recorded = { information: [], errors: [], links: [] };
+        const asked: string[] = [];
+
+        await openProblemInBrowser(await crawlerRememberingTwoSum(asked), recording(recorded));
+
+        assert.deepStrictEqual(recorded, { information: [], errors: [], links: [atHand().url] });
+        assert.deepStrictEqual(asked, []);
+    });
+
+    test("LeetCode: Copy Problem Link, with the terminal's accessible buffer focused: a link the terminal printed is copied where VS Code can focus the buffer: KNOWN QUIRK; the problem the crawler remembers is where it cannot", async () => {
+        asTheSetupLeftIt();
+        const recorded: Recorded = { information: [], errors: [], links: [] };
+        const asked: string[] = [];
+
+        await copyProblemLink(await crawlerRememberingTwoSum(asked), recording(recorded));
+
+        assert.deepStrictEqual(recorded, { information: [`Problem link copied to the clipboard: ${atHand().url}`], errors: [], links: [atHand().url] });
+        assert.deepStrictEqual(asked, []);
+    });
+
+    test("LeetCode: Show Hints, with the terminal's accessible buffer focused: the problem the terminal printed is asked for where VS Code can focus the buffer: KNOWN QUIRK; the problem the crawler remembers is where it cannot", async () => {
+        asTheSetupLeftIt();
+        const asked: string[] = [];
+        const recorded: Recorded = { information: [], errors: [], links: [] };
+        const { list, shown, enter } = ownList();
+
+        const run = showHints(await crawlerRememberingTwoSum(asked), {
+            createQuickPick: () => list,
+            withProgress: (task) => task(),
+            showErrorMessage: (message) => { recorded.errors.push(message); },
+            showInformationMessage: (message) => { recorded.information.push(message); },
+        });
+        // A run that ended with no list — a message shown instead — is named, not waited for
+        const first = await Promise.race([shown.then(() => 'the list is shown'), run.then((revealed) => `the run ended with ${revealed} hints revealed; shown ${JSON.stringify(recorded)}`)]);
+        assert.strictEqual(first, 'the list is shown');
+
+        assert.deepStrictEqual(asked, [atHand().slug]);
+        assert.deepStrictEqual([list.title, list.placeholder], [`Hints for ${atHand().slug}`, 'Hint 1 of 1. Enter: close.']);
+        // Enter on the last hint closes the list, and the run ends with the one hint revealed
+        enter();
+        assert.deepStrictEqual([await run, recorded], [1, { information: [], errors: [], links: [] }]);
+    });
+});

@@ -83,6 +83,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   holds `$(name)` — the syntax of an icon, to VS Code: the address and the slug as they came, into messages, the title of the list
   of hints, a hint's row and the message of a problem with no hints. Pinned as a known quirk, for BACKLOG P2-23 to measure and
   to flip. No change to the extension's behaviour (BACKLOG P2-70a).
+- Extension tests pin what the two commands of a link and `LeetCode: Show Hints` do with the terminal's accessible buffer focused. On a VS Code
+  that can focus it — 1.149.0 — each reads the buffer as a file: the link the terminal printed is acted on and its problem asked for, where the
+  buffer is no file of the user's; on 1.74.0, which cannot, the problem fetched last is. Pinned as a known quirk, for BACKLOG P2-58 to flip. Theirs
+  is the suite's last file, for the buffer stays the active editor. No change to the extension's behaviour (BACKLOG P2-70b).
 - The header of the unit spec `src/test/unit/examples.test.ts` names where each captured answer it reads came from — for LeetCode's answers of
   2026-11-30 and 2026-12-01: the script a human made them with, the day, and the BACKLOG item whose record says what each holds —, and CLAUDE.md's
   "Network" convention asks as much of every capture's header: a capture made after 2026-11-28 is a human's, since the loop is offline. No change
