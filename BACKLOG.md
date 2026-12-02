@@ -11379,12 +11379,53 @@ evidence: the suite's "no tag and no entity in a row" was read as catching tags 
 Its follow-ups, in the lane's inbox: P2-393 (the captures of more problems — needs human), P2-394 (Two Sum's texts written out in two
 spec files).
 
-### [ ] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
+### [x] P2-74 · A body a transport resolves with is read as JSON, in `fetchHints` as in `fetchProblem` and `fetchDailyProblem` `S`
 **Why:** Review of P1-10e. `fetchHints` (`src/leetcodeCrawler.ts`) reads `data.question` and its `hints` outside any `try`: a transport that resolves with a throwing getter makes it reject
 with a plain `Error`, not a `LeetCodeError`, and a list with a hole passes `every`, which skips holes, and resolves with the hole. Unreachable through axios, whose body is what
 `JSON.parse` made; `fetchProblem` and `fetchDailyProblem` read theirs the same way. Read from the code, not executed.
 **Done when:** decided once for the three reads: either each rejects with a `LeetCodeError` for a body that cannot be read, with a spec apiece, or this item records that a body is JSON by
 contract and CLAUDE.md's convention says so.
+**Decision (the loop's, 2026-12-03 — a human's to ratify, as the user had the integrator take P2-9's):** the second way: a body is JSON by
+contract, and no code path changes.
+**Done:** this commit — the contract is written where a transport is defined (`Transport`, `src/leetcodeApi.ts`) and in CLAUDE.md's
+convention, and `src/test/unit/transportBody.test.ts` (new, 12 specs) holds the default transport to it. Not the first way: through the
+default transport no such body can come [read in axios 1.21.1: its http adapter hands the transform the body as a string
+(`lib/adapters/http.js`), and `transformResponse` parses a string body when no `responseType` is asked for and keeps the string when
+that fails (`silentJSONParsing`, `lib/defaults/index.js`); the `response.data` of a rejection takes the same way, or is undefined when the
+body's stream aborted before its end — a `response` with no `data` yet, which `classifyRejection` reads without throwing —, so P2-9's
+rejection is unreachable like it]. The first way would guard three of five reads — `fetchExamples` and the pages of the problem list read past
+`request` as the three do —, or wrap `fetchProblem` and `fetchDailyProblem`, the core lane's, in a `try`; and the human left P2-9's
+case as it was. The Why, executed (2026-12-03, macOS arm64; a throwaway spec since removed; an injected transport): a `question`
+getter that throws makes `fetchProblem`, `fetchHints` and `fetchExamples` reject with a plain `TypeError`, and `fetchDailyProblem` one
+on `activeDailyCodingChallengeQuestion` the same; `fetchHints` resolves with a list with a hole as it is (`Object.keys` gives `0` and
+`2`); a page of the problem list with a hole rejects with a plain `TypeError` (its destructure). The reads of `responseData` are
+inside `request`'s `try`: a getter that throws on `errors` or on `data` comes out a `LeetCodeError` of kind `network`, "Could not
+reach LeetCode (getter). Check your internet connection, then try again.", after three asks. The spec takes axios as it is, with an
+adapter of its own in axios's defaults, one that answers in the process and whose single call `afterEach` holds every spec to: LeetCode's
+JSON comes back what `JSON.parse` made, with no accessor (every property of it, of its `data`, of its question and of its list a data
+property) and no hole (the keys of its list its indices), and `fetchHints` reads it through the default transport to the hints as text;
+a page, an empty body and another text come back as they are and `responseData` refuses them `blocked`; JSON that is no response with
+data (null, a number, a list, a string) comes back parsed and is refused the same; `fetchHints` rejects `blocked` on a page through the
+default transport. Mutants of `src/leetcodeApi.ts`, each restored: `responseType: 'text'` — 8 red; a getter left on `hints` — 1 red
+("has no accessor"); a hole in the hints — 3 red (what `JSON.parse` makes, by `toStrictEqual`'s eye for a sparse list; "has no hole", by
+the keys; the read by `fetchHints`); the text with a space appended, axios's transform replaced — 11 red; strict JSON
+(`responseType: 'json'`, `silentJSONParsing: false`) — 2 red (the page and the other text; the empty body axios does not parse at
+all, and the fetch still reports a page `blocked`, by `classifyRejection`'s branch for a 2xx answer, which `leetcodeApi.test.ts`
+pins); `responseData` never refusing — 8 red (the seven rows and the fetch); an `adapter` option of the transport's own, answering the
+right JSON — 12 red, the four of the JSON by the hook alone ("expected +0 to be 1"). Not held by the spec: a response interceptor
+registered at activation would change bodies after the transport, and none is registered. No CHANGELOG entry: nothing a user sees
+changes, as P2-9's. [executed 2026-12-03] `npm run check` exit 0 (3092 tests in 51 files); `npm run test:ext` exit 0 — 325
+passing, 3 pending, on VS Code 1.149.0, then 1 passing in the folder run (two runs before it: 324 passing, 4 pending); one run
+red at a spec this commit does not touch, in `pickProblem.test.ts` — "the prefix typed away, the focus on the second of two rows
+that match the text left is on the first": "the rows are listed and the list stops waiting: not within 2 s" —, a run of a minute
+against 28 to 33 s, most likely other lanes' suites on the machine; green in the run right after, on the same tree. Not run: the
+floor, the probe, CI. 185 raw lines over 4 files (the heading's `S` is `M`).
+**Review (loop-reviewer): APPROVE, no must-fix;** of its seven should-fix all taken — CLAUDE.md's "which", which could take the whole
+disjunction for what `responseData` refuses; "makes a read reject" said of a hole, which comes back; a "no accessor" spec that a text
+passed, its predicate answering true of anything that is no object — the predicate is gone for a look at the body's own descriptors;
+"no request leaves the machine", which nothing checked — the hook and its mutant; the rejection whose `response` has no `data` yet; a
+title's "as through an injected one", which no spec of `fetchHints` shows. Its follow-ups: the decision is named for the human's
+follow-ups, with P2-9's precedent; an interceptor's is the "not held" sentence.
 
 ### [x] P2-69 · No run shows VS Code's own browser and clipboard behind the two link commands `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** closed on what the human saw on the newest VS Code. The runs with no file open and with neither source are the suite's (`problemLink.test.ts`, recorders behind the same code path); 1.74.0 and an `openExternal` that resolves `false` are not looked at, and README's row of `Could not open the link in a browser` stays as it is.
