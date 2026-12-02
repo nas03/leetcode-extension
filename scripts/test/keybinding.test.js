@@ -30,7 +30,8 @@
 // first key it binds itself (cmd+d cmd+l up to 1.0.4) switches that command off in every editor while the extension is installed.
 //
 // VS Code binds most keys by the `when` clause of the binding, in some states of an editor alone. CONTEXTS names the states
-// asked for — the suggest widget and the find widget open, snippet mode, a file of another language —, and without the
+// asked for — the suggest widget and the find widget open, snippet mode, a file of another language, a notebook in command mode and
+// in edit mode (INFRA-126) —, and without the
 // extension each chord's first key is pressed in each, and with it each first key must start its chord in each where a chord on it applies
 // (INFRA-27, INFRA-122): there the
 // Escape read for the state is the one after another that ends the chord. A state is brought about through keys and commands of VS Code's own.
@@ -540,6 +541,43 @@ async function reachNotebook(app, wait = 5000) {
   return { proof: joinedBelow(key) ? `${key.label} ran ${key.command}, when: ${key.when}` : null, tried: [key.command ?? 'nothing'] };
 }
 
+// True while what has the focus lies in the code editor of a cell of the notebook: edit mode, where VS Code puts the focus when a cell is
+// edited — on a native edit context in 1.149.0, on a hidden textarea in 1.74.0, each inside the cell's editor container [executed
+// 2026-12-03, macOS, right after Enter]. The edit mode state's `focus` as well: its reach leaves the focus there by Enter, a key of VS
+// Code's own, and this gives it to nothing — it reads where it is.
+const NOTEBOOK_CELL_EDITOR = FOCUS_IS_INSIDE('.notebookOverlay .cell-editor-container .monaco-editor');
+/** Whether `key` — what `resolve` reports of an Enter — ran VS Code's own way into edit mode: `notebook.cell.edit`, which gives the editor of the focused cell the focus. The command alone, where joinedBelow asks for the key too: the clauses differ between the versions, and from whichever state it applies in, the command does the same. */
+const enteredEdit = (key) => key?.command === 'notebook.cell.edit';
+/**
+ * Opens NOTEBOOK as reachNotebook does — its list of cells focused, a cell of it: command mode — and enters edit mode by a key of VS Code's
+ * own, Enter, which runs `notebook.cell.edit` there and gives the editor of the focused cell the focus. Gives { proof, tried } as
+ * reachNotebook does: what the log says of Enter is the proof. [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0] Enter ran
+ * `notebook.cell.edit, when: notebookCellListFocused && notebookEditable && !inputFocus` on 1.74.0, and `notebook.cell.edit, when:
+ * notebookCellListFocused && !editorHoverFocused && !inputFocus && !notebookOutputInputFocused` on 1.149.0. The focus is left where Enter put
+ * it, and the first key is pressed there. Where Quick Open opened the notebook with a cell's editor focused — so once on 1.149.0, reopened
+ * after it was closed in edit mode: the focus was read after Quick Open in nine opens there, on the list in eight, and in four on 1.74.0,
+ * all on the list —, FOCUS_NOTEBOOK gives the list the focus first: how Quick Open opened the notebook is not held, the state pressed in is.
+ */
+async function reachNotebookEdit(app, wait) {
+  const opened = await reachNotebook(app, wait);
+  if (!opened.proof) {
+    return opened;
+  }
+  const key = await app.resolve(['enter'], { focus: FOCUS_NOTEBOOK, stay: true });
+  return { proof: enteredEdit(key) ? `${key.label} ran ${key.command}, when: ${key.when}` : null, tried: [...opened.tried, key.command ?? 'nothing'] };
+}
+
+/**
+ * Leaves a notebook as its reach found it on disk — reverted, for the key that proved command mode joined its cells — and closed: the active
+ * file is probe.txt again, as the states before it and the chords after it need. Only with the notebook the active tab: a reach that did
+ * not open it leaves another file there, which is not to be reverted.
+ */
+const closeNotebook = async (app) => {
+  if (await app.inPage(ACTIVE_TAB(NOTEBOOK))) {
+    await app.runCommand('View: Revert and Close Editor');
+  }
+};
+
 /**
  * States of an editor in which VS Code binds keys it binds nowhere else: a default binding's `when` clause is at its
  * narrowest there. Without the extension each chord's first key is pressed in each and must be bound to nothing; with it, each first key
@@ -548,7 +586,7 @@ async function reachNotebook(app, wait = 5000) {
  * `reach(app)` brings the state about, once for every distinct first key, and `undo(app)` leaves it after each key (`reachAndPress`);
  * `focus` is the expression run before the key, as in `resolve`. The state is seen by `leftThrough`, the context key in the `when` clause
  * of the binding Escape resolves to right after the key — one that leaves the state —, by `at`, an expression of the page that is true
- * there, read right after the key, with `atIs`, that in words, or by both.
+ * there, read right after the key, with `atIs`, that in words, or by both; a state may name the command Escape runs too (`leftTo`).
  *
  * [executed 2026-11-30, macOS, VS Code 1.74.0 and 1.148.0, without the extension] Escape after a key pressed in each state:
  * `closeFindWidget, when: editorFocus && findWidgetVisible` (1.74.0 adds `&& !isComposing`), `hideSuggestWidget, when:
@@ -561,10 +599,16 @@ async function reachNotebook(app, wait = 5000) {
  * Its list of cells focused is the notebook's command mode (INFRA-68b) [executed 2026-12-02, macOS, 1.148.0, without the extension]: opened
  * by Quick Open, the notebook's list had the focus with a cell focused and no editor of it; alt+cmd+j was bound to nothing, and Escape ran
  * `list.clear, when: listFocus && listHasSelectionOrFocus && !inputFocus && !treestickyScrollFocused`. With the focus given to the editor of
- * a cell — edit mode, a state no instance presses a key in —, the key was bound to nothing as well and Escape ran `notebook.cell.quitEdit,
- * when: inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection && !editorHoverVisible &&
- * !inlineChatFocused` (BACKLOG INFRA-126). So since INFRA-68b the page says command mode of the notebook — the list focused, a cell focused
+ * a cell — edit mode — [executed 2026-12-02, macOS, 1.148.0, without the extension, a throwaway], the key was bound to nothing as well and
+ * Escape ran `notebook.cell.quitEdit, when: inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection &&
+ * !editorHoverVisible && !inlineChatFocused`. So since INFRA-68b the page says command mode of the notebook — the list focused, a cell focused
  * and no editor —, where it said the focus was in the notebook, which edit mode satisfies too; and Escape is read there.
+ * Since INFRA-126 edit mode is a state of its own, after command mode (reachNotebookEdit): reached from it by Enter, a key of VS Code's own;
+ * the page says the editor of a cell has the focus, and Escape is held to its command as well as to the key — `leftTo` beside `leftThrough`,
+ * for `notebookEditorFocused` alone would pass for any binding of a focused notebook. [executed 2026-12-03, macOS, VS Code 1.74.0 and
+ * 1.149.0, without the extension and with it] Enter ran `notebook.cell.edit`; alt+cmd+j was bound to nothing there and with the extension
+ * started a chord; Escape ran `notebook.cell.quitEdit` under the clause above, which 1.74.0 words without `!inlineChatFocused`. An editor
+ * has the focus there, so every chord applies in it, as in a plain editor (applyingIn).
  */
 const CONTEXTS = [
   {
@@ -610,14 +654,7 @@ const CONTEXTS = [
   {
     is: 'a notebook open in command mode, a cell focused and its editor not',
     reach: reachNotebook,
-    // Leaves the notebook as it was on disk — the key that proved the state joined its cells — and closes it: the active file is
-    // probe.txt again, as the states before it and the chords after it need.
-    // Only with the notebook the active tab: a reach that did not open it leaves another file there, which is not to be reverted.
-    undo: async (app) => {
-      if (await app.inPage(ACTIVE_TAB(NOTEBOOK))) {
-        await app.runCommand('View: Revert and Close Editor');
-      }
-    },
+    undo: closeNotebook,
     focus: FOCUS_NOTEBOOK,
     proves: 'a notebook editor has the focus',
     // Command mode (INFRA-68b), by the page right after the key — the list of cells has the focus, a cell of it is focused and no editor in
@@ -629,6 +666,24 @@ const CONTEXTS = [
     atIs: "the list of the notebook's cells has the focus, a cell is focused and no editor in the notebook has the focus",
     // Command mode has the focus in no editor, as `at` says: a chord that asks for an editor's focus does not apply here (applyingIn, INFRA-122).
     noEditor: true,
+  },
+  {
+    is: 'a notebook open in edit mode, the editor of a cell focused',
+    reach: reachNotebookEdit,
+    // Closed as the state before it, which reverts what its reach changed: nothing was typed into the cell, for no chord's first key is
+    // a character.
+    undo: closeNotebook,
+    // The reach leaves the focus in the editor of a cell, by Enter — a key of VS Code's own —: the expression gives it to nothing, it reads
+    // where it is.
+    focus: NOTEBOOK_CELL_EDITOR,
+    // What reach proved: VS Code's log said Enter ran notebook.cell.edit (enteredEdit).
+    proves: 'the editor of a cell has the focus',
+    // By the log: Escape runs notebook.cell.quitEdit under notebookEditorFocused — the command held too (`leftTo`), for the key alone
+    // is every binding of a focused notebook —, and by the page: the focus is in the editor of a cell.
+    leftThrough: 'notebookEditorFocused',
+    leftTo: 'notebook.cell.quitEdit',
+    at: NOTEBOOK_CELL_EDITOR,
+    atIs: 'the editor of a cell of the notebook has the focus',
   },
 ];
 
@@ -883,7 +938,8 @@ function seenIn(context, first) {
       return { there: false, said: ' — the probe did not get there: VS Code logged no resolution of Escape within 2 s' };
     }
     const { command, when } = first.leftBy;
-    if (!namesKey(when, context.leftThrough)) {
+    // A state may name the command Escape runs too (`leftTo`): the key alone is every binding of the state's kind.
+    if (!namesKey(when, context.leftThrough) || (context.leftTo && command !== context.leftTo)) {
       return { there: false, said: ` — the probe did not get there: Escape ${outcome(first.leftBy)}` };
     }
     said.push(`; Escape then left through "${command}, when: ${when}"`);
@@ -1944,5 +2000,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
 }

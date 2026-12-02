@@ -6971,6 +6971,18 @@ under whichever comes last, and a reader looking for the section finds two. No s
 refuses a second heading of one name under a version — or the record says why none is written.
 **Notes:** every lane adds a bullet there: the integrator folds them at an integration, when no lane has the file open.
 
+### [ ] INFRA-167 · A key of a notebook's reach that the log does not resolve ends the run, where the suggest widget's is one more try `S`
+**Why:** The review of INFRA-126. `reachFocusedSuggestion` presses ctrl+space through a `resolve` whose rejection is caught — a ctrl+space the
+log has no resolution of is one more try, named, not the end of the run —, but `reachNotebook` awaits `app.resolve(notebookKey(…))` and
+`reachNotebookEdit` `app.resolve(['enter'])` with nothing caught: a version whose log names the key and no resolution the probe reads ends the
+whole run in `resolve`'s error (`unresolvedKeyError`), where the state would be "not got to" and its key pressed again (INFRA-111). Read, not
+run: both keys were resolved in every run so far [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0].
+**Done when:** a key of either reach that `resolve` rejects for is named in `tried` and is no proof, as ctrl+space is, and the run goes on to
+its next state; a spec holds it for each reach with a stand-in whose `resolve` rejects; or the record says why an unreadable log is to end
+the run there.
+**Notes:** the script's header promises a failed run for a log that changed, and both ways keep that: the question is whether one key's
+unreadable line is to end the run or the state's attempt. Not in `scripts/lanes.conf` until the integrator lists it.
+
 ### [ ] INFRA-155 · With the extension, a first key left out of a state of CONTEXTS is said not pressed and held to nothing: that it starts no chord where no editor has the focus is measured, not checked `S`
 **Why:** The review of INFRA-122. In the find widget's and the notebook's states the first key of chords that all hold `editorTextFocus` is not
 pressed with the extension, and a line of the run says so. [executed 2026-12-02, macOS, 1.149.0] Pressed there before INFRA-122, `alt+cmd+u`
@@ -7118,7 +7130,7 @@ and restored. An occurrence for INFRA-141's record: one floor run of the session
 the QuickPick of New Problem File not seen —, the place's ten checks PASS in it; the run after it passed whole. Not run: Linux and Windows —
 CI's next run is for a human to read. (2026-12-03)
 
-### [ ] INFRA-126 · A notebook cell's editor focused — edit mode — is nowhere the first key is pressed in `S`
+### [x] INFRA-126 · A notebook cell's editor focused — edit mode — is nowhere the first key is pressed in `S`
 **Why:** Found in INFRA-68b: the notebook of `CONTEXTS` is command mode, and edit mode, the state a notebook is typed in, is pressed in by no
 instance. Measured once [executed 2026-12-02, macOS arm64, VS Code 1.148.0, without the extension, a throwaway]: with the focus given to a cell's
 editor (`.notebookOverlay .cell-editor-container .monaco-editor .native-edit-context`), alt+cmd+j was bound to nothing, and Escape ran
@@ -7134,6 +7146,26 @@ that takes a cell editor's focus is to be read. `reachNotebook` waits for the fo
 `CONTEXTS`' notebook had —: where Quick Open lands in edit mode, `FOCUS_NOTEBOOK` still gives the list the focus and the notebook's checks
 pass, which says nothing of how the notebook opened; to be thought of here (the review of INFRA-68b). Not in `scripts/lanes.conf` until the
 integrator lists it.
+**Done:** this commit — edit mode is the sixth state of `CONTEXTS`, `a notebook open in edit mode, the editor of a cell focused`
+(`reachNotebookEdit`): the notebook is opened and proven as command mode is (`reachNotebook`), then Enter is pressed in the list of cells and
+runs `notebook.cell.edit`, which gives the editor of the focused cell the focus — the proof, as the log says of it. The reach leaves the
+focus there: the state's `focus` expression gives it to nothing (`NOTEBOOK_CELL_EDITOR`, the page's reading too, `at`: the focus inside
+`.notebookOverlay .cell-editor-container .monaco-editor`). Escape is held to its command, `notebook.cell.quitEdit`, as well as to
+`notebookEditorFocused` — `leftTo`, new in `seenIn`: a state may name the command —. The notebook is left as command mode leaves it
+(`closeNotebook`, both states' undo). An editor has the focus there, so no `noEditor`: every chord applies and with the extension each first
+key is pressed there. [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, with and without the extension] eleven runs, all checks
+passed; Enter ran `notebook.cell.edit, when: notebookCellListFocused && !editorHoverFocused && !inputFocus &&
+!notebookOutputInputFocused` on 1.149.0 and `… notebookCellListFocused && notebookEditable && !inputFocus` on 1.74.0; the focus after it on a
+native edit context on 1.149.0 and on a hidden textarea on 1.74.0, each inside the cell's editor container; alt+cmd+j bound to nothing there,
+with the extension a chord started; on 1.149.0 with a throwaway second first key (`showHints` moved to `alt+cmd+u cmd+i`) the state reached
+twice in each pass, both PASS. With a line of the probe's own, since removed, reading the focus right after Quick Open — in two runs on
+1.149.0 and in one on 1.74.0 —: nine opens on 1.149.0, the focus on the list in eight and once on a cell's editor, reopened after it was
+closed in edit mode; four opens on 1.74.0, all on the list. There `FOCUS_NOTEBOOK` gives the list the focus first: how Quick Open opened the
+notebook is not held, for the state pressed in is, by the page and by Escape; nothing is changed there. In five of the eleven runs a toast was
+up at the state's first attempt in the pass without the extension and the Escape read for the state ran `notifications.hideToasts`: the key
+passed at the second attempt four times and at the third once (INFRA-111) — INFRA-127's, whose Notes now name it. A unit spec holds the
+state — the page's reading, the reach's order and its proof, `seenIn` with both of Escape's holds, `startedIn`, the undo shared with command
+mode, `applyingIn` —; seven mutants, each red and restored. Not run: Linux and Windows — CI's next run is for a human to read. (2026-12-03)
 
 ### [ ] INFRA-127 · A toast up while a list has the focus makes Escape run `notifications.hideToasts`: the Explorer's check since INFRA-51 and the notebook's since INFRA-68b go red for what is no keybinding `S`
 **Why:** The review of INFRA-68b. `list.clear` under `listFocus && listHasSelectionOrFocus && !inputFocus` is what Escape runs with the
@@ -7143,14 +7175,20 @@ not get there: Escape runs notifications.hideToasts`; INFRA-51's mutant of the E
 the two wins when both `when` clauses hold, were not measured. With the extension the refresh command's error toast stays until an Escape
 pressed where no widget takes it hides it — in the Python file's state, before the notebook's, in today's order (read, not measured). So a
 toast that comes up while the probe runs turns a check red for what is not the key: it fails safe, never a wrong pass, and asks for another run.
-**Done when:** before the key of each list state — the Explorer's and the notebook's —, no toast is up: hidden by a command of VS Code's own
-("Notifications: Hide Notification Toasts", its title to read), or the state judged not got to when the page sees one; a spec holds the step.
-Seen on macOS; a human reads Linux in CI.
+**Done when:** before the key of each list state — the Explorer's and the notebook's — and of the notebook's edit mode (INFRA-126), no toast
+is up: hidden by a command of VS Code's own ("Notifications: Hide Notification Toasts", its title to read), or the state judged not got to
+when the page sees one; a spec holds the step. Seen on macOS; a human reads Linux in CI.
 **Notes:** `CLEAR_ALERTS` empties what VS Code announced to assistive technology, not toasts (`.notification-list-item`). Two commits of
 `autonomy` this lane lacks bear on it, read there, not run here: INFRA-140 runs "Notifications: Clear All Notifications" before the state
 with no editor (`clear` of `noEditorState`) — the same step before a list state is the candidate —, and INFRA-111 presses a key again, three
 attempts at most, in a state it did not get to, so a toast hidden by the first attempt's Escape may be survived by the second: to measure after
-the sync. Not in `scripts/lanes.conf` until the integrator lists it.
+the sync. [executed 2026-12-03, macOS, 1.149.0 and 1.74.0, in INFRA-126's state, without the extension] the toast is the one that recommends
+the Python extension — "Do you want to install the recommended 'Python' extension from Microsoft for the Python language?" on 1.149.0, "Do you
+want to install the recommended extensions for Python?" on 1.74.0 —, up from the state of the Python file to the notebook's, the window having
+the desktop's focus. With a cell's editor focused and the toast up, Escape ran `notifications.hideToasts`: in five of eleven runs the state was
+passed at the second attempt four times and at the third once. On each version, once, the toast was up after the key in command mode's list
+too, and that check passed — at which attempt, and which command Escape ran, was not read. Not in `scripts/lanes.conf` until the integrator
+lists it.
 
 ### [ ] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
 **Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human
@@ -7177,14 +7215,16 @@ one); the others can only fail their step.
 to a step and green with it gone; whether `env:` and `timeout-minutes` are refused with them is decided in the item.
 **Notes:** not in `scripts/lanes.conf` until the integrator lists it.
 
-### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
+### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
 2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
-Shortcut" and the row of the probe in CLAUDE.md say of Linux that a terminal, the five states with the extension and six of the nine chords are not measured there.
+Shortcut" and the row of the probe in CLAUDE.md say of Linux that a terminal, the states with the extension — five when this was written, six since
+INFRA-126 — and six of the nine chords are not measured there.
 **Done when:** INFRA-130 is done and a human has read on Linux a run of the probe that gets past the terminal and has written its lines into INFRA-130's record; README
-and CLAUDE.md then say of Linux what it holds — the terminal, the first key starting each chord in the five states with the extension, and the chords that ran —, each line
-the record's, as INFRA-63 wrote the Windows lines from INFRA-114's. Until then they stay as they are. With the same reading two records on `autonomy` are a human's to
+and CLAUDE.md then say of Linux what it holds — the terminal, the first key starting each chord in the six states with the extension, and the
+chords that ran —, each line the record's, as INFRA-63 wrote the Windows lines from INFRA-114's. Until then they stay as they are. With the same
+reading two records on `autonomy` are a human's to
 reconcile: INFRA-114's ends "Linux is still unmeasured", and INFRA-130's Why calls run 46779746558 "its first run on Linux past the controls", against INFRA-9b's "all
 checks passed" of run 46397000907. Needs a human to push and read CI.
 

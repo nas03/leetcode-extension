@@ -41,6 +41,8 @@ interface ProbeState {
   undo?(app: unknown): Promise<unknown>;
   focus: string;
   leftThrough?: string;
+  /** For a state that names the command Escape runs too: no other binding under `leftThrough` is the state's (INFRA-126). */
+  leftTo?: string;
   at?: string;
   atIs?: string;
   /** For a state whose reach proves itself: what is proved, in words; reach then gives what proved it, or null. */
@@ -100,7 +102,7 @@ interface Probe {
   unstartedDetail(unstarted: string, unpressed: string[], stray?: string[]): string;
   /** With the extension, whether a chord's first key pressed in a context started the chord there — log, status bar and state —, and the detail. */
   startedIn(
-    context: { leftThrough?: string; atIs?: string; proves?: string },
+    context: { leftThrough?: string; leftTo?: string; atIs?: string; proves?: string },
     first: { label: string; chord: boolean; command: string | null; chordMessage: boolean; leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null; reached?: unknown; chordEnd?: { chord: boolean; command: string | null } | null },
   ): { ok: boolean; detail: string };
   /** Whether a ctrl+space, as `resolve` reports it, says the suggest widget lists a focused suggestion. */
@@ -116,6 +118,9 @@ interface Probe {
   notebookKey(platform: string): string[];
   /** Whether a key, as `resolve` reports it, ran VS Code's binding of a focused notebook editor. */
   joinedBelow(key: { command: string | null; when: string | null } | undefined): boolean;
+  /** Opens the notebook as its command mode is reached and enters edit mode by Enter: what proved it — the log's line of Enter —, or null
+   * with what each key ran; nothing of Enter when the notebook was not opened. */
+  reachNotebookEdit(app: unknown, timeout?: number): Promise<{ proof: string | null; tried: string[] }>;
   /** The keys in the log's lines that the probe did not press, as the log names them. */
   strayKeys(lines: string[], pressed: string[][], options?: { soft?: boolean }): string[];
   notReadyDetail(state: { reach: string; readyIs: string }, whyNot: string | null): string;
@@ -190,7 +195,7 @@ interface Probe {
   attemptsSaid(first: { attempts?: number; missed?: string[] }): string;
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
-    context: { leftThrough?: string; atIs?: string; proves?: string },
+    context: { leftThrough?: string; leftTo?: string; atIs?: string; proves?: string },
     first: { leftBy?: { command: string | null; when: string | null } | null; at?: boolean | null; reached?: unknown },
   ): { there: boolean; said: string };
   /** Starts an instance of VS Code at `executable`: refused before anything starts while a signal, or a failed write of the output, is ending the run. */
@@ -454,21 +459,26 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(last).toEqual([]);
   });
 
-  it('CONTEXTS: the first keys are pressed with the suggest widget and the find widget open, in snippet mode and in a Python file — and a state the probe did not get to is no pass', () => {
-    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open', 'a notebook open in command mode, a cell focused and its editor not']);
+  it('CONTEXTS: the first keys are pressed with the suggest widget and the find widget open, in snippet mode, in a Python file and in a notebook in command mode and in edit mode — and a state the probe did not get to is no pass', () => {
+    expect(probe.CONTEXTS.map(({ is }) => is)).toEqual(['the suggest widget open with a suggestion focused', 'the find widget open', 'snippet mode', 'a Python file open', 'a notebook open in command mode, a cell focused and its editor not', 'a notebook open in edit mode, the editor of a cell focused']);
     for (const context of probe.CONTEXTS) {
       expect(typeof context.reach).toBe('function');
-      // The key is pressed where that state has the focus: an expression of the page.
-      expect(context.focus).toContain('focus()');
       // The state is seen by what VS Code logged of Escape, by the page right after the key, or by both.
       expect(typeof context.leftThrough === 'string' || typeof context.at === 'string').toBe(true);
       // Escape logged nothing and the page said no: not there, whatever the key did.
       expect(probe.seenIn(context, { leftBy: null, at: null }).there).toBe(false);
     }
+    const [suggest, find, snippet, python, notebook, edit] = probe.CONTEXTS;
+    // The key is pressed where that state has the focus: an expression of the page. Edit mode alone is reached with the focus in
+    // place — by Enter, a key of VS Code's own —, and its expression gives the focus to nothing (INFRA-126).
+    for (const context of [suggest, find, snippet, python, notebook]) {
+      expect(context.focus).toContain('focus()');
+    }
+    expect(edit.focus).not.toContain('focus()');
     // Each key is the state's own: a clause with only `editorFocus` in it proves no widget, and a context key of another
-    // state would pass this one whenever both were open — or the other one alone.
-    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined, 'listFocus']);
-    const [suggest, find, snippet, python] = probe.CONTEXTS;
+    // state would pass this one whenever both were open — or the other one alone. One state names the command Escape runs too.
+    expect(probe.CONTEXTS.map(({ leftThrough }) => leftThrough)).toEqual(['suggestWidgetVisible', 'findWidgetVisible', 'inSnippetMode', undefined, 'listFocus', 'notebookEditorFocused']);
+    expect(probe.CONTEXTS.map(({ leftTo }) => leftTo)).toEqual([undefined, undefined, undefined, undefined, undefined, 'notebook.cell.quitEdit']);
     if (!find.at || !python.at) {
       throw new Error('the find widget and the Python file are seen by the page too: without that, the key is pressed anywhere');
     }
@@ -730,6 +740,108 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A reach that did not open it left another file active: nothing is reverted.
     await notebook.undo?.(window('probe.txt'));
     expect(titles).toEqual(['View: Revert and Close Editor']);
+  });
+
+  it('the notebook in edit mode: opened as command mode is and entered by Enter — a key of VS Code\'s own, which the log says ran notebook.cell.edit —, the key pressed in the editor of a cell, said by the page and by Escape running notebook.cell.quitEdit under notebookEditorFocused, and left as it was (INFRA-126)', async () => {
+    const notebook = probe.CONTEXTS[4];
+    const edit = probe.CONTEXTS[5];
+    expect(edit.is).toBe('a notebook open in edit mode, the editor of a cell focused');
+    expect(edit.proves).toBe('the editor of a cell has the focus');
+    // An editor has the focus there: every chord applies, as in a plain editor, and no first key is left out (applyingIn).
+    expect(edit.noEditor).toBeUndefined();
+    if (!edit.at) {
+      throw new Error('edit mode is seen by the page: without that, the key is pressed anywhere');
+    }
+    // The reach leaves the focus in the editor of a cell, so `focus` gives it to nothing: it reads where the focus is, by the expression
+    // the page answers right after the key. [executed 2026-12-03, macOS, 1.74.0 and 1.149.0] After Enter the focus is on a native edit
+    // context in 1.149.0 and on a hidden textarea in 1.74.0, each inside the code editor of the cell.
+    expect(edit.focus).toBe(edit.at);
+    const cellEditor = '.notebookOverlay .cell-editor-container .monaco-editor';
+    const at = (focusIn: string[]) => new Function('document', `return (${edit.at});`)({ activeElement: { closest: (selector: string) => (focusIn.includes(selector) ? {} : null) } });
+    expect(at([cellEditor])).toBe(true);
+    // Command mode: the list of the cells has the focus. Another code editor of the workbench: the probe's own file. Nothing has it.
+    expect(at(['.notebookOverlay .monaco-list'])).toBe(false);
+    expect(at(['.editor-group-container.active .editor-instance .monaco-editor'])).toBe(false);
+    expect(at([])).toBe(false);
+    // The reach, in its order: opened and proven as command mode is, then Enter pressed in the list of cells, which stays — it starts
+    // no chord to complete. A stand-in for the probe's app: what the page answers, what each key resolves to; what is pressed, typed
+    // and resolved is recorded.
+    const joined = { command: 'notebook.cell.joinBelow', when: 'notebookEditorFocused' };
+    // [executed 2026-12-03, macOS] Enter in command mode: 1.74.0's clause names notebookEditable, 1.149.0's two keys more.
+    const editing = { command: 'notebook.cell.edit', when: 'notebookCellListFocused && !inputFocus' };
+    const app = (page: { open?: boolean; listed?: boolean }, { join = joined, enter = editing }: { join?: object; enter?: object } = {}) => {
+      const done: string[] = [];
+      return {
+        done,
+        press: async (parts: string[]) => { done.push(parts.join('+')); },
+        text: async (text: string) => { done.push(`text ${text}`); },
+        inPage: async (expression: string) => (expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
+          : expression.includes('.notebookOverlay') ? true
+            : page.open ?? true),
+        resolve: async (parts: string[], options: { focus?: string; stay?: boolean }) => {
+          done.push(`resolve ${parts.join('+')} ${options.stay ? 'stay' : 'kept'} ${options.focus === notebook.focus ? 'in the list' : 'elsewhere'}`);
+          return { label: parts.join('+'), chord: false, ...(parts[0] === 'enter' ? enter : join) };
+        },
+      };
+    };
+    const quickOpen = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
+    const keyOf = probe.notebookKey(process.platform).join('+');
+    const ok = app({});
+    expect(await edit.reach(ok)).toEqual({ proof: 'enter ran notebook.cell.edit, when: notebookCellListFocused && !inputFocus', tried: ['notebook.cell.joinBelow', 'notebook.cell.edit'] });
+    expect(ok.done).toEqual([quickOpen, 'text probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`, 'resolve enter stay in the list']);
+    // The notebook not opened, or not listed first by Quick Open: said as the reach of command mode says it, and Enter is not pressed.
+    const unopened = app({ open: false });
+    expect(await edit.reach(unopened, 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
+    expect(unopened.done).not.toContain('resolve enter');
+    expect(await edit.reach(app({ listed: false }), 50)).toEqual({ proof: null, tried: ['Quick Open did not list probe.ipynb first'] });
+    // The key that proves command mode proved nothing: no proof, and Enter is not pressed on a state that may be no notebook.
+    const unproven = app({}, { join: { command: null, when: null } });
+    expect(await edit.reach(unproven)).toEqual({ proof: null, tried: ['nothing'] });
+    expect(unproven.done).not.toContain('resolve enter');
+    // Enter ran something else — in a text editor of the notebook's JSON it breaks a line —, or was bound to nothing: no proof of
+    // edit mode, and what it ran is said.
+    const line = { command: 'editor.action.insertLineAfter', when: 'editorTextFocus && !suggestWidgetVisible' };
+    expect(await edit.reach(app({}, { enter: line }))).toEqual({ proof: null, tried: ['notebook.cell.joinBelow', 'editor.action.insertLineAfter'] });
+    // Another command of the notebook's — Enter in the list running the cell, or inserting one —: no proof either.
+    expect(await edit.reach(app({}, { enter: { command: 'notebook.cell.execute', when: 'notebookCellListFocused' } }))).toEqual({ proof: null, tried: ['notebook.cell.joinBelow', 'notebook.cell.execute'] });
+    expect(await edit.reach(app({}, { enter: { command: null, when: null } }))).toEqual({ proof: null, tried: ['notebook.cell.joinBelow', 'nothing'] });
+    // The state is there only with the proof, with Escape running notebook.cell.quitEdit — 1.74.0's clause, and 1.149.0's, which
+    // adds !inlineChatFocused — and with the page saying the editor of a cell has the focus.
+    const quit = 'inputFocus && notebookEditorFocused && !editorHasMultipleSelections && !editorHasSelection && !editorHoverVisible';
+    const proven = (leftBy: { command: string | null; when: string | null }, at = true) => ({ leftBy, at, reached: { proof: 'p', tried: [] } });
+    expect(probe.seenIn(edit, proven({ command: 'notebook.cell.quitEdit', when: quit }))).toEqual({
+      there: true,
+      said: `; the editor of a cell has the focus (p); Escape then left through "notebook.cell.quitEdit, when: ${quit}"; the editor of a cell of the notebook has the focus`,
+    });
+    expect(probe.seenIn(edit, proven({ command: 'notebook.cell.quitEdit', when: `${quit} && !inlineChatFocused` })).there).toBe(true);
+    // Command mode's Escape, clearing the list; Escape bound to nothing, or logged not at all; the page seeing another focus.
+    expect(probe.seenIn(edit, proven({ command: 'list.clear', when: 'listFocus && listHasSelectionOrFocus && !inputFocus' }))).toEqual({
+      there: false,
+      said: ' — the probe did not get there: Escape runs list.clear',
+    });
+    // The key is right and the command is not: the state names both, for notebookEditorFocused alone is every binding of a focused notebook.
+    expect(probe.seenIn(edit, proven({ command: 'notebook.cell.hideOutput', when: 'notebookEditorFocused' }))).toEqual({
+      there: false,
+      said: ' — the probe did not get there: Escape runs notebook.cell.hideOutput',
+    });
+    expect(probe.seenIn(edit, proven({ command: 'notebook.cell.quitEdit', when: 'inputFocus && !notebookEditorFocused' })).there).toBe(false);
+    expect(probe.seenIn(edit, proven({ command: null, when: null })).there).toBe(false);
+    expect(probe.seenIn(edit, proven({ command: 'notebook.cell.quitEdit', when: quit }, false))).toEqual({ there: false, said: ' — the probe did not get there' });
+    expect(probe.seenIn(edit, { ...proven({ command: 'notebook.cell.quitEdit', when: quit }), leftBy: null })).toEqual({ there: false, said: ' — the probe did not get there: VS Code logged no resolution of Escape within 2 s' });
+    expect(probe.seenIn(edit, { ...proven({ command: 'notebook.cell.quitEdit', when: quit }), reached: { proof: null, tried: ['notebook.cell.joinBelow', 'nothing'] } })).toEqual({
+      there: false,
+      said: " — the probe did not get there: VS Code's log never said that the editor of a cell has the focus (it ran notebook.cell.joinBelow, nothing)",
+    });
+    // With the extension: the chord seen by the log and the status bar, the proof, and the Escape after the one that ended the chord.
+    const key = { label: 'alt+cmd+j', chord: true, command: null, chordMessage: true };
+    expect(probe.startedIn(edit, { ...key, ...proven({ command: 'notebook.cell.quitEdit', when: quit }) })).toEqual({
+      ok: true,
+      detail: `alt+cmd+j waits for the rest of the chord, and the status bar says so; the editor of a cell has the focus (p); Escape then left through "notebook.cell.quitEdit, when: ${quit}"; the editor of a cell of the notebook has the focus`,
+    });
+    expect(probe.startedIn(edit, { ...key, ...proven({ command: 'list.clear', when: 'listFocus' }) }).ok).toBe(false);
+    expect(probe.startedIn(edit, { ...key, ...proven({ command: 'notebook.cell.quitEdit', when: quit }), at: false }).ok).toBe(false);
+    // Left as command mode leaves the notebook: reverted and closed by one command, only with the notebook the active tab.
+    expect(edit.undo).toBe(notebook.undo);
   });
 
   it('a key from the desktop: found among the lines a check reads, and a check that failed with one is DISTURBED, not FAIL — the run asks to be repeated (INFRA-30)', () => {
@@ -1224,7 +1336,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
 
   it('applyingIn: in a state of CONTEXTS with the focus in no editor — the find widget open, a notebook in command mode — the chords that apply are those that ask for no editor\'s focus, as in VIEWS, and in every other state all of them; with the extension the first keys of those alone are pressed there, each first key left out said in a line (INFRA-122)', () => {
     const chord = (command: string, when?: string, first = 'alt+cmd+j') => ({ command, when, keys: [first.split('+'), ['cmd', 'l']] });
-    const [suggest, find, snippet, python, notebook] = probe.CONTEXTS;
+    const [suggest, find, snippet, python, notebook, edit] = probe.CONTEXTS;
     // The states with the focus in no editor are two, and the page says of each that no editor has it: the find input has the focus; the
     // list of a notebook's cells has it and no editor of the notebook. [executed 2026-12-02, macOS, 1.148.0, a manifest with one more chord
     // on alt+cmd+u, with the extension] There alt+cmd+u — `when: editorTextFocus` — was bound to nothing, where alt+cmd+j started a chord.
@@ -1241,8 +1353,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       expect(probe.applyingIn(chords, context)).toEqual([chords[0]]);
       expect(probe.applyingIn(chords, context)).toEqual(probe.outsideEditors(chords));
     }
-    // Where an editor has it — the suggest widget up, a snippet, a Python file —, all of them, as in a plain editor.
-    for (const context of [suggest, snippet, python]) {
+    // Where an editor has it — the suggest widget up, a snippet, a Python file, a notebook's cell in edit mode (INFRA-126) —, all of them,
+    // as in a plain editor.
+    for (const context of [suggest, snippet, python, edit]) {
       expect(probe.applyingIn(chords, context)).toBe(chords);
     }
     expect(probe.applyingIn([], find)).toEqual([]);
@@ -1254,6 +1367,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       expect(probe.applyingIn(clauses, context)).toEqual(probe.outsideEditors(clauses));
     }
     expect(probe.applyingIn(clauses, python)).toEqual(clauses);
+    // The editor of a notebook's cell is one: so the chords of editorTextFocus apply in edit mode too, and their first key is pressed there.
+    expect(probe.applyingIn(clauses, edit)).toEqual(clauses);
+    expect(probe.leftOut(chords, probe.applyingIn(chords, edit))).toEqual([]);
     // The first keys left out of a state are those that no chord applying there starts with.
     expect(probe.leftOut(chords, probe.applyingIn(chords, find))).toEqual([['alt', 'cmd', 'u']]);
     expect(probe.leftOut(chords, probe.applyingIn(chords, notebook))).toEqual([['alt', 'cmd', 'u']]);
