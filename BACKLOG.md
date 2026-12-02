@@ -4643,7 +4643,7 @@ on its way and takes its first row.
 the test's list and on VS Code's own QuickPick, and README says so.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** as now. Enter takes the row the list shows; the case where VS Code hides every row is rare and harmless, since the list closes and nothing is fetched. Losing the key, or waiting on LeetCode, would be worse. Closed with no code.
 
-### [!] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
+### [ ] P2-298 · The difficulties of the other hand-written lists are in no capture — the README's search tables among them `S`
 **Why:** Found in the review of P2-85, which held one hand-written list to a captured page. The other lists that claim LeetCode's difficulties
 are held to none for the rest of their problems: `questionListFixture` (`src/test/unit/fixtures.ts`: 4, 8, 80, 85, 86, 800), `sumProblems`
 (15, 16, 39, 653), `withDifficulties` (`src/test/unit/search/local.test.ts`: 4, 8, 85, 841, 653), the catalogue of `src/test/unit/readme.test.ts`
@@ -4656,7 +4656,7 @@ list's one captured page (`live-list-page-skip100.json`) holds, of the problems 
 `skip: 700` and `skip: 800` [read: every problem named above lies on them, if what holds of the captured page — `skip: 100` holds 101 to
 200 — holds of the others] —; then a line of each list's spec holds every difficulty the pages hold to them, as the spec of P2-85 does, and
 each list's doc says which difficulties are LeetCode's own.
-**Blocked:** a human's capture — unblocked when the four pages are in the folder. **Attempts:** 0
+**Capture (human, 2026-12-02):** `capture6.mjs` wrote the four pages; they are copied byte for byte as `src/test/unit/responses/live-list-page-skip0.json`, `-skip600`, `-skip700` and `-skip800.json` (`git diff --no-index` empty for each). They hold 1–100, 601–700, 701–800 and 801–900, `total` 4129. Read from them: 2, 8, 15, 16, 17, 18, 39, 80, 81, 82, 86, 840, 841 and 842 Medium; 4, 84 and 85 Hard; 653 Easy. The item is Ready.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -8292,6 +8292,7 @@ together. A problem that states two outputs in one `Output:` line (Remove Duplic
 **Done when:** a human captures `fetchExamples`' answer for such a problem under `src/test/unit/responses/`, and this item says what its `metaData` and its examples hold; from the capture, `exampleCases` refuses such a
 `metaData` on purpose or compares what LeetCode compares, with a spec on the capture and README put right.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the integrator writes a capture script for a human to run (`.claude/loop/live-capture/capture5.mjs`: Remove Duplicates from Sorted Array and Remove Element). Until the capture is in `src/test/unit/responses/`, the lane passes this item over.
+**Capture (human, 2026-12-02):** `capture5.mjs` wrote Remove Duplicates from Sorted Array (26) and Remove Element (27), copied byte for byte as `src/test/unit/responses/live-examples-remove-duplicates-from-sorted-array.json` and `live-examples-remove-element.json`. Both `metaData` hold a return of type `integer` beside `"output": { "paramindex": 0, "size": "ret" }`: what LeetCode compares is the first `ret` elements of the argument at index 0, after the call. `exampleTestcases` are `[1,1,2]` / `[0,0,1,1,1,2,2,3,3,4]` and `[3,2,2,3]`, `3` / `[0,1,2,2,3,0,4,2]`, `2`. **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** compare what LeetCode compares: the return, and the first `ret` elements of that argument (its `Output:` line states both), with a spec on each capture. The item is Ready.
 
 ### [ ] P2-195 · Three files of the suite read a captured answer each with a helper of its own `S`
 **Why:** Found by the review of P2-182: `capturedCrawler(slug)` is in `runExamples.test.ts` and in `debugExamples.test.ts`, and `captured(name)` in `acceptance.test.ts`; a spec file cannot import another's (P2-44).
