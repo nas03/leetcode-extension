@@ -3993,7 +3993,7 @@ is written through a top-level const" of `src/test/unit/suiteImports.test.ts` tu
 too is the lane's, and the comment above them ("Sticky and indifferent to the case of a tag") tells of cursors kept at the module's level: it is
 re-read with a change. A pattern made per call is a new `RegExp` each time.
 
-### [ ] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter — needs human `S`
+### [ ] P2-382 · What the reading counts of a top-level `const` falls short of "written": a method that changes what it holds, a destructuring assignment's target, a `for` head's, a write through a parameter `S`
 **Why:** Found while P2-321b was built. The reading counts what is written *through* a top-level `const` — an assignment to its property or
 element, `++`/`--` of one, a `delete` of one (`writtenThrough`, `src/test/unit/suiteImports.test.ts`) — and tells no call from a read: a function
 that changes what such an object holds by a method, or by `Object.assign(kept, value)`, is no accessor, and a suite import of it is flagged by
@@ -4005,7 +4005,8 @@ every method called on a top-level `const` would make `LANGUAGES` of `src/text/l
 **Done when:** a human decides, and the decision is written here: the forms are counted — a list of names that change what an object holds, the
 two statement forms in `writtenThrough` — and the rows flipped; the type checker is asked; or the gaps stand, the row and `writtenThrough`'s
 comment saying so.
-**Notes:** needs human. Not measured: how many top-level `const`s of `src/` have a method called on them in a function a suite file imports.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the gaps stand: counting every method call would make `LANGUAGES` state, and the type checker is more than the reading is for. The KNOWN QUIRK row stays pinned, and `writtenThrough`'s comment names the forms not counted — a method that changes what the object holds, `Object.assign`, a destructuring assignment's target, a `for` head's, a write through a parameter. Ready: that comment is the loop's.
+**Notes:** Not measured: how many top-level `const`s of `src/` have a method called on them in a function a suite file imports.
 Nor read, none in the tree [executed 2026-12-02, `git grep`]: state a class's static keeps, a namespace's `let`, a `declare global`. Read the
 other way: a write at a module's top level is counted, run alike in every copy.
 
@@ -7298,7 +7299,7 @@ on the spec's dated quote of "2 packages" — the next spec names the three, and
 besides: the two decisions word for word, esbuild a devDependency and `node_modules/**` ignored, the two `expect` lines untouched, no lane's
 pending hunk near this change's. It could not run `npm run test:ext`, nor say whether the Marketplace has 1.0.5.
 
-### [!] INFRA-67b · CHANGELOG's bullet on the `allow-scripts` warning calls the scripts' running "open still" and names two packages: it stands in `## 1.0.5`, where rule 3 leaves a session no bullet to edit — needs human `S`
+### [x] INFRA-67b · CHANGELOG's bullet on the `allow-scripts` warning calls the scripts' running "open still" and names two packages: it stands in `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
 **Why:** INFRA-67's third place, cut from INFRA-67a at its build (2026-12-02). INFRA-67's Done when asked that the bullet "stays under
 `[Unreleased]`", as it did when the item was written and when a human decided it (`7ad88bd`, 01:49: "the item is built as its Done when
 says"). It does not: `27cf6ed` (2026-12-02, 02:20, "chore(release): update version to 1.0.5 and update changelog") changed `-## [Unreleased]`
@@ -7322,6 +7323,7 @@ the decisions — "no `allowScripts` entry; the script runs" (INFRA-32, as INFRA
 the human says where the correction goes, or closes this with a sentence. `readme.test.ts` reads CHANGELOG.md for command titles and setting
 names alone, so nothing is seen red: the evidence is the diff.
 **Blocked:** the bullet stands in `## 1.0.5`, on `main` since `bb87dc8` — unblocked when a human answers P2-305.
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** 1.0.5 is published (P2-305), so its bullet stays as released (rule 3). No correction is written into `[Unreleased]`: the warning is a development detail, and CLAUDE.md's `npm ci` row is the current record of the three packages and the decisions. Closed with this sentence.
 **Attempts:** 0 — nothing for the loop to try; no WIP branch, for nothing was written.
 
 ### [x] INFRA-60 · The 150 ms pause before each move of the focus may rest on the lost window focus of INFRA-43 `S`
@@ -10295,7 +10297,7 @@ three specs of the focus, which skip themselves in a window without the desktop'
 a string is no longer read as nothing — a row each.
 **Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the three decisions of the commit stand: `_` is whatever stands there and nothing past the first `ret` elements is read; the runner sorts both sides where a line of the description starts `sort(<arg>,` (Remove Element's judge), else compares in order; a FAIL line shows both sides as compared. Merged and gated on `autonomy`: check 2290, test:ext 292 + 1, floor 292 + 1.
 
-### [!] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
+### [x] P2-350 · Other problems whose `output` has the size `ret` state their output in another shape: refused by `mismatch` `S`
 **Why:** Found by the review of P2-194. Since P2-194 an `Output:` beside `"size": "ret"` is read as `2, nums = [1,2,_]`, as both captures state it; String Compression (443) states
 `Output: Return 6, and the first 6 characters of the input array should be: ["a","2","b","2","c","3"]`, as remembered, and is refused by `mismatch` where it was by `literal`. Remove Duplicates
 from Sorted Array II (80) is remembered in the shape read. No capture holds either.
@@ -10307,6 +10309,7 @@ the other shape is read; a spec on each capture.
 the Done when's first asks, and neither is the loop's. Unblocked when the two captures are there — as P2-194's came, by a script of
 `.claude/loop/live-capture/` — and a **Decision** line here says whether the other shape is read; then the spec on each capture is the loop's, or the
 record that the shape is refused on purpose. **Attempts:** 0 (not built; no WIP branch).
+**Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** no captures are taken; the other shape (String Compression's `Output: Return 6, and the first 6 characters …`) stays refused by `mismatch`, on purpose: the refusal is a message, not a wrong PASS, and Run Examples reads the shape both captures of P2-194 state. Closed with this record.
 
 ### [x] P2-351 · A sized method that returns no whole number has every element compared `S`
 **Why:** Found by the review of P2-194. The runner's `SIZED` loop compares all the argument's elements when the method returns no whole number (`2.0`, `None`): where the list is exactly as
