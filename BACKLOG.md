@@ -8198,6 +8198,8 @@ Size: 59 raw lines — BACKLOG.md 57 (56 added, 1 removed), CLAUDE.md 2 (1 added
 deadline messages to what it stages. `.github/dependabot.yml` ignores none of the library, so its minor and patch updates come in the weekly group
 of the devDependencies, and one that recompiles `unzipVSCode` fails `npm run check` until the reading is made again. The file's own rule: "a
 dependency that `npm run check` refuses to move must be ignored here: a pull request that bumps one is red until a human closes it."
+INFRA-12a reads the same file twice more — the address of the update service and the library's timeout, in `src/test/unit/stableReleases.test.ts` —,
+so a bump that only moves or reformats those turns the gate red as well.
 **Done when:** a human has said which it is: the library stays in the groups, the rule gets its exception written in `dependabot.yml`'s comment,
 and the reading's red stands as the signal to read the library again (INFRA-38a's Decision (1)); or the library is ignored, as `mocha`'s majors
 are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are the infra lane's: route this item there.
@@ -9161,7 +9163,7 @@ and the how-to covers it. The keybinding probe writes through `console`, whose e
 Review: approved; applied — a spec with a real pipe closed under a Node writing to it (the interrupt runs; its control dies of
 `EPIPE`), and the status during the download is 130 (INFRA-21's handler re-raises the emitted SIGINT, read). Follow-up INFRA-146.
 
-### [ ] INFRA-146 · The interrupt of a broken output: what it does not cover `S`
+### [x] INFRA-146 · The interrupt of a broken output: what it does not cover `S`
 **Why:** Review of INFRA-10, each read from @vscode/test-electron 3.1.0's `innerRunTests` and not run. (1) A pipe closed during
 `runInFolder`: when its VS Code exits 0 after the SIGINT, `innerRunTests` calls `process.exit(1)` and `runInFolder`'s `finally` does not
 run, leaving its `leetcode-ws-*` folder and `vscode-ws-*` profile in the temporary folder. (2) One SIGINT is emitted, so only the
@@ -9171,6 +9173,103 @@ probe piped into `head` was not tried.
 **Done when:** each is seen or ruled out: (1) by a run whose pipe is closed while the second launch runs, the temporary folder listed
 after it, (2) by a second emit after a deadline if a stalled SIGINT is seen, (3) on the Windows job once it runs the suite (INFRA-64),
 (4) by `node scripts/test/keybinding.test.js | head -3` followed by `ps` for its profiles; what is found is fixed or recorded.
+**Done:** this commit — (1) seen and fixed. [executed 2026-12-02, macOS arm64, VS Code 1.149.0, Node v24.22.3; a throwaway under vitest
+spawning `out/test/runTest.js` and destroying its stderr pipe once the second launch's suite had passed — `2>&1 | head` closes both]
+`Closing VS Code gracefully. Press Ctrl+C to force close.`, `Exit code:   0`, status 1 after 1.1 s, and the launch's folder
+(`leetcode-ws-*`) and its profile (`vscode-ws-*`) stayed in the temporary folder, in two runs; the helper processes of that VS Code
+were gone 4 s later and none of its main ones stayed. At two other moments the same driver leaves nothing: the pipe closed at the
+launch's first line, the signal ends VS Code before it handles it (`Exit code: SIGINT`, 64 ms); closed once its suite runs, `Exit
+code: 1` after 1.3 s — both reject in `innerRunTests`, and the `finally` runs. So the leak needs VS Code to take the signal and to
+close with 0: there the library calls `process.exit(1)` past the launch's `finally`. Fix: `removedOnExit(paths)` in
+`src/test/brokenOutput.ts` binds a listener of `exit`, which Node runs in `process.exit()`: at exit each path is tried on its own
+and one that cannot go is named, for a throw there would come out of the library's `process.exit` (the review's). It answers what
+removes at once and unbinds after, so a removal that fails keeps the listener for the exit that follows; `runInFolder` binds it
+for its folder and its profile, before its line is written, and its `finally` calls what it answered. The same driver with the
+fix: two runs, then two more on the final tree: nothing left in any. Specs in `src/test/unit/brokenOutput.test.ts`: the compiled
+module in a Node of its own, its control a `finally` that `process.exit` skips; a path that cannot go at exit; and the launcher's
+call, read as TypeScript. Seven mutants red: no listener bound; the answer not unbinding; the answer not removing; the `finally`
+removing by itself; the profile left out; the listener without its guard on each path; the answer unbinding before it removes.
+(2) Not seen, so no second emit. [executed, the same driver] With the pipe closed at the 80th test of the first launch, VS Code
+closed 1.3 s after the signal (with stderr alone closed the interrupt waits for VS Code's next line there: 5.9 s); in the three
+states of the second launch above, at once, 1.3 s and 1.1 s. A run built to provoke a stall — `files.hotExit` set to `off` in the
+second launch's own profile and an untitled document edited — did not reach its state: the document read `isDirty === false` after
+its edit, so a window that asks before it closes is not measured. [read] `SIGINT` is in none of the main scripts of 1.149.0
+(`out/main.js`, `bootstrap-fork.js`, `cli.js`). Not measured: a main process that hangs, the floor, other platforms; a window
+that asks before it closes is INFRA-151's to reach. (3) Handed to INFRA-149, which waits for INFRA-64: the split was the loop's,
+**to ratify**. (4) Seen, and recorded as INFRA-150 for the lane that owns the probe: [executed, the same day] `node
+scripts/test/keybinding.test.js 2>&1 | head -3` — `head` left at 5.5 s and the probe ended at 7.6 s with 0.16 s of processor
+time; `ps` found no process of its profile, and the profile `vsc-kb-*` stayed (this session's is removed; the one the infra lane
+left at 13:12, `vsc-kb-vh41Mx`, is a human's to remove). So INFRA-10's "the keybinding probe writes through `console`, whose
+errors Node drops" was read and is wrong [executed, a Node of its own: a write through `console` on a closed pipe fails with
+`EPIPE`, which ends the process as an unhandled `'error'`]. The probe's own end was not read — its stderr was the closed pipe —;
+that it is this is an inference from the 2 s it lived after `head`.
+Review: APPROVE, in the foreground (10 min); no must-fix; five should-fix, all taken — the guard on each path, with the removal
+before the unbinding and their spec; `writeSync` before an exit; an assertion that the call is bound to a `const`; the probe's
+cause marked as read on a Node of its own; "the second launch's folder" in INFRA-149. Its follow-ups are INFRA-151 and INFRA-152.
+
+### [!] INFRA-149 · On Windows the launcher's SIGINT ends the main process alone and `Code.exe`'s children may outlive it `S`
+**Why:** INFRA-146's third part, handed on: in @vscode/test-electron 3.1.0's `innerRunTests` the handler sends `cmd.kill('SIGINT')` —
+to what a failed output makes the launcher emit too (`interruptRun`, `src/test/brokenOutput.ts`) —, and on Windows that ends
+`Code.exe`'s main process alone; its children may outlive it, holding the profile. Read, not run: the suite has never run on
+Windows (INFRA-64), and there `innerRunTests` spawns under a shell when the executable ends in `.cmd`.
+**Done when:** on the Windows job, once it runs the suite (INFRA-64): a run of `npm run test:ext` whose output fails, and one ended
+by Ctrl+C, leave no process of the test's profiles and not the second launch's folder; what is found is fixed or recorded.
+**Blocked:** no Windows run of the suite to see it in — unblocked when INFRA-64 lands a job that runs the suite.
+**Attempts:** 0
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it under INFRA-64, or in the infra
+lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers still hold is where a removal fails: `removedOnExit`
+names it at the exit instead of throwing (INFRA-146) — read what the run prints.
+
+### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+**Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
+2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
+sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
+write through `console` on a closed pipe fails with `EPIPE`, and Node does not drop it — the process ends of the unhandled `'error'`.
+INFRA-10's record says the probe "writes through `console`, whose errors Node drops": read, not run, and wrong; the profile the
+infra lane found left that day at 13:12 (`vsc-kb-vh41Mx`) came of a run behind `| head -1`, by its record.
+**Done when:** a failed write of the probe's stdout or of its stderr is an interrupt, as `SIGINT` is: nothing more is started, the
+instances are closed and their profiles removed, and the script ends with 130; `src/test/unit/keybindingProbe.test.ts` holds it;
+CLAUDE.md's row of the probe and INFRA-10's sentence in its Gotchas say so; `node scripts/test/keybinding.test.js | head -3`,
+followed by `ps`, finds no process and no profile.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the probe is the infra lane's file. Its block at the end
+of the script (`require.main === module`) can take `endRunWhenOutputFails` from `out/test/brokenOutput.js` — it already reads
+`out/test/vscodeVersion.js` for `--floor` —, as the launcher does (`src/test/runTest.ts`).
+
+### [ ] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
+**Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
+an untitled document edited through the API read `isDirty === false` in the second launch. A VS Code that stays up on its save
+prompt — `files.hotExit` `off` and a dirty file — would hold the launcher until someone answers, and the library's `ctrlc2`
+(`killTree`) runs on a second SIGINT alone, which a failed output never emits [read: `innerRunTests`, `interruptRun`].
+**Done when:** in the second launch, with `files.hotExit` set to `off` in its own profile and an untitled document made dirty
+through `executeCommand('type', …)`, the launcher's output is closed once that state is read (`dirty === true`); what happens is
+recorded — how long the launcher waited and what it left —; if the launcher is held, a second emit after a deadline is built,
+with its spec, and the same run shows it end.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it in that lane's line of
+`scripts/lanes.conf`, or closes it as not worth a run.
+
+### [ ] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
+**Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
+(`src/test/brokenOutput.ts`) emits it. SIGTERM — `kill <pid of the launcher>` — or SIGHUP — a terminal closed — ends the launcher
+by Node's default, with no event of `exit`: the listener of INFRA-146 removes nothing, and the VS Code it started stays, holding
+its profile (the class of INFRA-10). Read, not run.
+**Done when:** decided and built, or recorded as left: SIGTERM and SIGHUP during a launch end its VS Code and remove the second
+launch's folder and profile, as SIGINT does; a spec of `src/test/unit/brokenOutput.test.ts` holds it. The keybinding probe's
+`ENDING_SIGNALS` (SIGINT, SIGTERM, SIGHUP) is what it can be modelled on.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox. Before building: is a signal other than Ctrl+C one the
+launcher meets? A job that times out sends one.
+
+### [ ] INFRA-154 · Three untyped routes pass the compile against Node 16's types: `require()`, `@ts-ignore`, a module augmented in a `.d.ts` `S`
+**Why:** Review of INFRA-148. That compile refuses a typed call of what Node 16 lacks, and only that: `require('util').parseArgs(…)` is `any` to the
+compiler under either set of Node types, `// @ts-ignore` and `// @ts-expect-error` silence the diagnostic in both compiles, and a `.d.ts` under
+`src/` outside `src/test` that augments a module of Node (`declare module 'util' {…}`) gives the compile the member the floor's host lacks. ESLint
+asks for none of the three (`no-require-imports` and `ban-ts-comment` are no rules of `eslint.config.mjs`), and nothing counts the `.d.ts` files
+of `src/`. None of the three is in the tree [read 2026-12-02: no `require(`, no `/// <reference`, no `@ts-ignore` and no import from outside
+`src/` in `src/` outside `src/test`].
+**Done when:** decided and built: either a rule of ESLint for each of the first two — on `src/` outside `src/test` alone, where the specs of
+`src/test` keep what they need — and a unit spec that holds every `.d.ts` of `src/` outside `src/test` to augment nothing, or a recorded decision
+that a deliberate circumvention needs no guard; whichever is built, one mutant per route turns it red.
+**Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox; the infra lane owns `eslint.config.mjs`, so the integrator routes it.
+For the `.d.ts` route, `src/test/unit/node16.test.ts` already walks the files that compile holds.
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
@@ -9216,8 +9315,12 @@ suppresses security updates and `allow` covers version updates —, with `src/te
 after the next push is read; the pull request that bumps `@types/node` 22 → 26 is closed (the config ignores that major since INFRA-11).
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the config stays as INFRA-11 wrote it: `allow: dependency-type: development` on the npm entry, and the `axios` ignore rule beside it, since `axios` is the one runtime dependency and its bumps are a human's (rule 5). Left for a human: GitHub's check of the config after `autonomy` first reaches `main`, and closing the `@types/node` 26 pull request (#4), which is GitHub's.
 **Read 2026-12-02:** Dependabot reads `.github/dependabot.yml` from the default branch, `main`, which still holds the old file: its last runs (2026-12-01, `npm_and_yarn` and `github_actions`) succeeded on it. The new file's check comes with the first push of `autonomy` into `main` — the release of 1.0.6 does not carry it (`release-1.0.6` predates INFRA-11).
+**Since INFRA-148 (2026-12-02), a third question for the reference:** what Dependabot makes of a dependency installed under an alias — here
+`node16-types`, `npm:@types/node@^16.18.126` in package.json: whether it proposes updates inside the alias's target, and whether the rule
+`dependency-name: node16-types` — which ignores that alias's majors, as the gate pins them — matches it. Written without the reference: if the
+rule matches nothing, it skips nothing, and a pull request for a newer major of the alias is red on `manifest.test.ts` until a human closes it.
 
-### [ ] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
+### [x] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
 **Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
 itself runs in the floor's extension host, Node v16.14.2 (VS Code 1.74.0). The compiler accepts a Node 17–22 API in `src/` outside
 `src/test`, and esbuild's `--target=node16` lowers syntax, not APIs: such a call would fail on the floor alone, where only
@@ -9225,23 +9328,157 @@ itself runs in the floor's extension host, Node v16.14.2 (VS Code 1.74.0). The c
 **Done when:** decided and built: a compile of the extension's own sources against Node 16's types (a second tsconfig with
 `@types/node@16` under an alias, say) in `npm run check`, or a recorded decision that the floor run is enough; one API newer than
 Node 16 put in `src/` turns it red.
+**Done:** this commit — decided: the compile, since the floor run shows such a call only where a spec reaches it. The Done when's last clause
+holds of a typed call; three untyped routes pass both compiles and are INFRA-154's. `tsconfig.node16.json` (new; `.vscodeignore`'s `tsconfig*.json`
+keeps it out of the package) extends `tsconfig.json` and changes three things: `files` names one file,
+`node_modules/node16-types/index.d.ts`; `include: ["src"]` without `src/test`; `noEmit` with `types: []`. `npm run compile:node16` runs it, in
+`npm run check` after `npm run compile`. The types are `@types/node@16.18.126` under the alias `node16-types` (`npm:@types/node@^16.18.126`, a
+devDependency; nine lines in the lockfile, `resolved` and `integrity` written; no install script). **The alias is not `@types/node16`, as the
+Done when offered** [executed 2026-12-02, in a program of the spec]: `tsconfig.json` loads every package of `node_modules/@types` whole, imported
+or not (eight today), and with `skipLibCheck` it reports nothing of a second copy of the Node types — 375 diagnostics with library checks on,
+none without. There the compile is hollow with the gate green: a mutant that dropped `types: []` left `tsc -p ./tsconfig.node16.json` at exit 0
+with a Node 18 export accepted. So the alias lives outside that folder, and the spec holds what the program reads.
+**Evidence** [executed 2026-12-02, macOS arm64, TypeScript 5.9.3]: (1) the sources as they stood compiled clean against Node 16's types.
+(2) The mutant of the Done when: `import { parseArgs } from 'util'` put in `src/problemFileDisk.ts` — in Node from 16.17 and 18.3, so in neither
+the floor's v16.14.2 nor the types of 16.18.126 — left `npm run compile` green and ended `npm run check` at `tsc -p ./tsconfig.node16.json`:
+`src/problemFileDisk.ts(8,10): error TS2305: Module '"util"' has no exported member 'parseArgs'`. (3) `src/test/unit/node16.test.ts`, eight specs
+in about a second: the file's fields; the compile run in-process — clean, and of `node_modules/@types` only the types of VS Code in it; a source
+of the spec's own that calls `availableParallelism` (2305), `structuredClone` (2304) and `process.getBuiltinModule` (2339) — Node 18.14's, 17.0's
+and 20.16's, in no Node 16 — refused, one diagnostic on each name and none on the line of Node 16 calls beside them; the same source accepted
+under `tsconfig.json`'s options. (4) `manifest.test.ts` pins the alias to `@types/node@^16`; `dependabot.test.ts` reads a third form of a pin,
+`npm:<package>@^<major>.`, and `.github/dependabot.yml` ignores the alias's majors.
+**Mutants, each red, each restored:** `compile:node16` out of `check` (one spec); `exclude: ["src/test/unit"]` (one); `types` dropped (three,
+the compile green); `files` naming `@types/node`'s entry (four); the alias at `^22` (the pin, two of Dependabot's); no Dependabot rule for the
+alias (two); `/// <reference types="mocha" />` in `src/statusBar.ts` (one, the compile green). After the review a `.json` file left the walk of
+the files (the compiler takes one from `include` only where the pattern ends in `.json`), and the spec's exemplar of a module's export became
+one no Node 16 has. **Not looked at:** what Dependabot makes of an alias (went to INFRA-147); an API added to Node 16 after v16.14.2 passes — the
+types are 16.18's, the floor's host 16.14.2; the editor shows no such error, as its language service reads `tsconfig.json`; the floor run, the
+probe and CI were not run for the item (nothing of the extension changed), and the spec ran on macOS alone.
+Review: loop-reviewer, foreground: APPROVE, no must-fix, three should-fix (all taken: the `.json` of the walk, the qualifier of the Done when, the
+label of `parseArgs`), five follow-ups (INFRA-154 filed; the count of one mutant's red specs corrected; Windows left to the first run there).
+Gate on the final tree: `npm run check` 2693 in 49; `npm run test:ext` on VS Code 1.149.0 304 passing, 4 pending, 1 passing; `npx vsce ls` the six.
 
-### [ ] INFRA-12 · CI's VS Code cache: a snapshot per run `M`
-**Why:** The optional part of P2-7, left out of it. The cache step of `.github/workflows/ci.yml` has a key that ends in
+### [x] INFRA-12a · CI's VS Code cache: which VS Code a run will download, asked and read as the library does `M`
+**Why:** INFRA-12 — the optional part of P2-7 — was `M` and is about 600 changed lines with its specs and records, so it is cut in place into
+four slices, in the order its parts build on one another. The cache key of `.github/workflows/ci.yml` has to name the VS Code build before
+the build is there, and @vscode/test-electron resolves `stable` only inside its download: so the update service is asked first, as the
+library asks it, and its list is read as the library reads it.
+**Done when:** `getJson` (`src/test/stableReleases.ts`) asks the update service where @vscode/test-electron asks — its address as its
+out/download.js spells it, `released=true`, 15 s — and rejects with what came: no answer in time, a status other than 200, a body that is not
+JSON. `newestStable(listed, range)` (`src/test/vscodeVersion.ts`, pure) is what `npm run test:ext` resolves to: the first release of the list
+— newest first — that `engines.vscode` admits (`admits`: semver's rule for `^x.y.z` and `~x.y.z`), and the newest listed when it admits none,
+as the library falls back; a list that is not one of releases is refused. A request of this repository's own, not a deep import of the
+library's private module. Unit specs hold each rule, offline, the address and the timeout against the library's module; README's tree and
+CLAUDE.md's Layout list the new file. Not here: the step that asks (INFRA-12b), the workflow and its spec (INFRA-12c).
+**Notes:** How the library resolves is read from its `out/download.js` (`fetchTargetInferredVersion`: `semver.satisfies` over the stable
+releases, then the insiders, then a warning and the newest stable); no spec holds this rule to that, for semver is no dependency of this
+repository's. The service's answer was not captured: that it is an array of versions, newest first, is the library's reading of it.
+**Done:** this commit — `getJson` (`src/test/stableReleases.ts`) and `newestStable` over `admits` (`src/test/vscodeVersion.ts`), with their
+specs: 22 more in `vscodeVersion.test.ts`, 10 in the new `stableReleases.test.ts`, the address and the timeout held to the library's module;
+README's tree and CLAUDE.md's Layout list the file; a bullet under `### Development`. 439 raw lines over 8 files — over the ~300 of an
+`M`, said here. Built whole with INFRA-12b's part (489 lines before any record), and cut after its gate: the step and its four specs are on
+`wip/INFRA-12` (`2bc5872`), as INFRA-12b's Notes say. Twelve mutants, each red by its rows: the fallback, the tilde read from the caret, the
+major and the floor dropped from `admits`, an empty list and its entries not read, a release of any shape, a status under 400 let through,
+a request not ended after its time, `released=false`, another timeout, a body that is not JSON resolving; and, after the review gave the
+request a clock of its own — `request.setTimeout` is the socket's silence, and a lookup that never ends has no socket —, three more: the
+clock not ending the request, it outliving the answer, and a silent answer not ended. 439 is over the ~400 of a limit too — 381 before
+the review, 58 added by its four should-fixes and by the lint one of them met, all taken; its three follow-ups are in INFRA-12b's Notes,
+in INFRA-116 and in two doc comments (2026-12-02).
+
+### [x] INFRA-12b · CI's VS Code cache: the step that asks — `node out/test/ciVersions.js` `M`
+**Why:** The second slice of INFRA-12: a workflow calls a command, and INFRA-12a's pieces are modules.
+**Done when:** `node out/test/ciVersions.js` — plain Node, after `npm run compile` — prints `stable=<version>` and `floor=<version>` and appends
+both to the file `$GITHUB_OUTPUT` names, one `name=value` a line, both found before either is written (`ciVersionLines`); an answer it cannot
+read ends the process with 1 and writes no line. Unit specs load the step with `https` mocked and read what it printed, wrote and ended with;
+README's tree and CLAUDE.md's Layout list the file. Not here: the workflow (INFRA-12c).
+**Done:** this commit — `src/test/ciVersions.ts`, the step: as it is loaded it asks the update service once (`getJson`, INFRA-12a's address
+and time), reads `engines.vscode` from the repository's `package.json`, and prints and appends the two lines of `ciVersionLines`
+(`src/test/vscodeVersion.ts`, pure: `stable=<version>`, then `floor=<version>`, neither made before both were found). An answer it cannot
+read ends the process with 1, and no line is printed or written. A file it cannot write to ends it with 1 too, the lines printed and the
+cause named — the review's should-fix: one lead said "were not found" of a failure to write. Specs: seven of the step at the end of
+`src/test/unit/stableReleases.test.ts` (one with two rows) and two of `ciVersionLines` in `vscodeVersion.test.ts`; README's tree, CLAUDE.md's
+Layout and INFRA-12a's bullet in the CHANGELOG. Its parts came from `wip/INFRA-12` (`2bc5872`) as its Notes said; nothing on that branch is
+not on this one now.
+**Decision (a human's to ratify):** where the update service's answer cannot be read, the step is a failure — exit 1, no line — not "no
+line and no restore". (a) With nothing restored the library's own fallback finds no build and throws what it got [read: its out/download.js,
+`fetchTargetStableVersion` → `fallbackToLocalEntries` → `throw fromError`]: in an outage that other is red as well, at the step of the
+tests, with the library's message. (b) The one run it lets pass and this does not: a transient failure of the step's one request where the
+tests' own request answers — the build is then downloaded anew; neither asks twice for the list [read: `onceWithoutRejections`, and `download`
+resolving the version once, before its retries]. (c) What CI does today in an outage — green on a stale cached build, by that fallback, the
+cache restoring the run before's entry — is a run on a build nobody asked for, which `floorOf`'s comment refuses for the floor. If
+availability in an outage is wanted after all, INFRA-12c's workflow can set `continue-on-error: true` on the step and restore by the prefix
+of its key: the exit code keeps the fact (`steps.<id>.outcome`). Left as it was, from the review: the range is read from the manifest only
+after the request — one request, under a second, in a case `manifest.test.ts` turns red in the same run. The floor job is the one that
+loses by the decision: INFRA-124.
+**Evidence:** fourteen mutants, each red by its rows and reverted — `git diff HEAD --stat` back at its reference after every batch —: the exit
+code 0; a range written into the step; an overwrite in place of the append; no report on a failure; a floor written into the rule; an
+unguarded append; another timeout; the lines in the other order; a line printed on a failure; another address (the insider list); printing
+only under the guard; a rule that swallows a refusal; the inner exit taken out; the inner report given the outer one's lead. A manifest of
+the spec's own (`~1.80.2`, through `vi.doMock('fs')`) is what makes the two written-in mutants show.
+**Not run:** the compiled `out/test/ciVersions.js` in plain Node — `node` is not on the loop's allowlist, and the step asks the network; the
+unit specs, which load the TypeScript through vitest, are its only execution evidence. So not seen: that the process ends by itself on the
+success path (the clock is cleared once the answer is in, and an idle keep-alive socket is Node's to unref — read, not run), and that
+`process.exit(1)` right after `console.error` keeps the line on every platform's pipes. Nor the floor, the probe and CI.
+**Gate:** `npm run check` 2610 tests in 47 files (the baseline: 2601); `npm run test:ext` on VS Code 1.148.0 — `305 passing (24s)`, `3
+pending`, exit 0, and `1 passing` in the run with a folder; before the review's fix `306 passing, 2 pending`; the baseline `308 passing`: the
+pending count moves with the window's focus. `npx vsce ls`: the six files.
+Size: 299 added + 27 removed over nine files — BACKLOG.md 57 + 8, `src/test/unit/stableReleases.test.ts` 139 + 6, `src/test/ciVersions.ts`
+50, `vscodeVersion.test.ts` 21 + 1, `src/test/vscodeVersion.ts` 13 + 3, CLAUDE.md 9 + 3, CHANGELOG.md 6 + 4, README.md 2 + 1,
+`src/test/stableReleases.ts` 2 + 1 — an `M`'s (2026-12-02).
+
+### [!] INFRA-12d · CI's VS Code cache: the jobs' durations before and after the key by build — needs human `S`
+**Why:** The last slice of INFRA-12. Whether the key by build saves time is read from GitHub's runs, and only a human can push and read one.
+It stands above INFRA-12c, not under it: INFRA-13's heading follows INFRA-12's block, and `autonomy` turned that line — a block under it
+would cut a hunk of the integration's; `[!]` keeps the lane's choice by file order on INFRA-12b and INFRA-12c.
+**Done when:** the duration of each of the three jobs is recorded here from the Actions tab: before INFRA-12c — of a run that restored the run
+before it, and of the first run after a release — and after it — of a run that hit its key, and of the first run of a new build.
+**Notes:** A hit on the key leaves the download out of a job: about 370 MB for the newest build on Ubuntu, 118 MB for 1.74.0. What that is in
+the job's minutes is what this records; until then the gain is an inference from the workflow's log lines.
+**Blocked:** only a human can read a run, and INFRA-12c has been pushed by none — unblocked when its first runs are on the Actions tab.
+**Attempts:** 0 — nothing is the loop's to build.
+
+### [!] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes — needs human `S`
+**Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
+answer cannot be read. The floor job needs none of that: its build is `engines.vscode`'s floor, and @vscode/test-electron asks the service
+nothing for a named version whose folder is in its cache [read: its out/download.js, `download` — `isValidVersion` only where
+`vscode-<platform>-<version>` is not there]. So today the floor job passes an outage of the service on its restored build, and with the step
+before its restore — INFRA-12c's plan: "the key of each job names the VS Code build that INFRA-12b's step finds out … `floor` for the floor
+job" — it fails first.
+**Done when:** a human chooses one, and it is written here: (1) the floor job fails with the others — INFRA-12c runs the step there as in
+every job, and this item closes with the reason; (2) a step asked for the floor alone asks nothing — `node out/test/ciVersions.js floor`
+prints and appends `floor=<version>` and never ends with 1 for the service's sake —, with its specs, before INFRA-12c wires the floor job;
+(3) that job's step gets `continue-on-error: true` — it then writes no `floor` line in an outage, so the floor's key cannot come from it:
+INFRA-12c's to build. The recommendation of INFRA-12b's session: (1) for INFRA-12c as planned, unless a human wants CI green in an outage.
+**Blocked:** a decision is a human's — unblocked when one of the three is chosen here.
+**Attempts:** 0 — nothing is built; the step's contract is INFRA-12b's as committed.
+
+### [ ] INFRA-12c · CI's VS Code cache: a key that names the build, and a save in a step of its own `M`
+**Why:** The third slice of INFRA-12, after INFRA-12b's step, whose answer its keys name.
+The cache step of `.github/workflows/ci.yml` has a key that ends in
 `${{ github.run_id }}`, so its primary key never hits and every job that reaches its end uploads the whole build again (the second matrix
 job's save is skipped with a warning); and a run restores the build of the run before it, which `npm run test:ext` downloads again whenever
 a newer VS Code was released. Since INFRA-9a the folder holds a second build, the floor's: an entry is the larger for it, and a key by
 build has to name that version too. And a red floor step — the first run on Linux may be one (INFRA-9b) — keeps every entry from
 being saved, the newest build's with it: a save in a step of its own, before the floor step, would keep that one (review of INFRA-9a).
-**Done when:** the key names the VS Code build, so that one is saved once and restored by every later run until the next release:
-`actions/cache/restore` before the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach —
-P2-7 made cancelled runs routine — keyed on the version the run resolves (`stable` was 1.148.0 on 2026-11-28), which a step has to find out
-before the restore; `src/test/unit/ciWorkflow.test.ts` follows; the job's duration before and after is recorded here (a human reads the runs
-on GitHub). Whether a job whose tests failed should still save the download is for that change to decide.
+**Done when:** the key of each job names the VS Code build that INFRA-12b's step finds out — `stable` for the matrix jobs and the Windows one,
+`floor` for the floor job —, so that one is saved once and restored by every later run until the next release: `actions/cache/restore` before
+the tests and `actions/cache/save` after them as a step of its own, which a cancelled job does not reach (P2-7 made cancelled runs routine).
+A build is saved whatever the tests said, and only where @vscode/test-electron marked it complete (`is-complete`): saved under the version's
+key, a download that failed would be restored in the build's place, and never replaced, until the next release. So the question the item
+left open — whether a job whose tests failed still saves — is decided here, by the slice that builds it. `src/test/unit/ciWorkflow.test.ts`
+follows; CLAUDE.md's CI row, README's section "Automated Tests and CI" and the CHANGELOG say it. The durations are INFRA-12d's.
 **Notes:** Written from memory of the actions' documentation, offline (rule 9); nothing of it has run. `@vscode/test-electron` resolves
-`stable` inside `runTests`, so a version known before the tests needs either its download code called ahead of time or a request of its own;
+`stable` inside its download. INFRA-12a's request and INFRA-12b's step are the request of its own that finds it out first; the other way
+it named — the library's download code called ahead of time — was not taken: the tests and the probe resolve `stable` again on their own;
 a pinned `version` in `src/test/runTest.ts` (P2-5; the other option P2-7 named) stops tracking the newest release. If a cancelled run ever
 saves a partial build (P2-7's "Needs human"), this is the fix.
+**Notes (INFRA-12b, 2026-12-02):** the step exists: `node out/test/ciVersions.js` outputs `stable` and `floor`, and fails — exit 1, no
+line — where the update service's answer cannot be read (INFRA-12b's decision, to ratify). After a failed step no step of the job runs,
+so a restore keyed on `steps.<id>.outputs.stable` is never reached with an empty version — unless the step is given
+`continue-on-error: true`: then nothing is restored unless the restore goes by the prefix of its key, which hands the library's fallback a
+build to run on, as today's cache does. Whether a job is to go on after a failed step is this slice's to decide with a human
+(INFRA-12b's record, its Decision); the floor job's case is INFRA-124. For a human, before the step runs anywhere: `npm run compile && node
+out/test/ciVersions.js`, with `GITHUB_OUTPUT` naming a file and without it — the compiled step has not run in plain Node.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities

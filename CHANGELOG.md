@@ -56,6 +56,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- CI finds out which VS Code a run will download before the download does, as `@vscode/test-electron` resolves it:
+  `getJson` asks the update service at the library's address and for as long as the library waits, and `newestStable` reads
+  the answer as the library does — the first stable release the extension's `engines.vscode` admits. The step
+  `node out/test/ciVersions.js` outputs that release (`stable=<version>`) and the oldest version the extension supports
+  (`floor=<version>`); where it cannot read the service's answer it fails and outputs nothing. No workflow calls the step
+  yet: the next change keys the VS Code cache on the two, so that a build is downloaded once per release (BACKLOG INFRA-12a,
+  INFRA-12b). No change to the extension's behaviour.
 - The README's "Daily Challenge" section said the daily problem came as "a Python docstring with Python3's starter code
   by default" — as if a `.java` file got Python at the default, the reading the diagram of "How It Works" gave until 1.0.5. The
   sentence says what the default does, as the diagram does: by default a docstring or comments in the language of the file, with
@@ -92,6 +99,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   removes it beside its instances' profiles (INFRA-21).
 - The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
   the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+- A closed output during the second launch of `npm run test:ext` no longer leaves that launch's folder and its profile in the
+  temporary folder: once that VS Code has closed with status 0 after the interrupt, the test library ends the launcher itself past
+  the launch's cleanup; both are removed on the launcher's exit as well (INFRA-146).
+- `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
+  extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
+  tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the
+  gate, naming file and line. The sources as they stood compiled clean. No change to the extension's behaviour (INFRA-148).
 - The development tree's `cross-spawn` (eslint's) moved from 7.0.6 to 7.1.2, out of a critical advisory (GHSA-ghv9-86vm-4v8m); the two
   findings `npm audit` still names — `minimatch` under vsce, `serialize-javascript` under mocha 10 — are dev-only and recorded as
   accepted; the runtime tree has none (INFRA-13).

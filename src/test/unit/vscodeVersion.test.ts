@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { floorOf, floorSwitch, profileDir, vscodeVersion } from '../vscodeVersion';
+import { admits, ciVersionLines, floorOf, floorSwitch, newestStable, profileDir, vscodeVersion } from '../vscodeVersion';
 
 /**
  * `npm run test:ext:floor` (P2-5). `npm run test:ext` always runs the newest stable VS Code, so the oldest
@@ -75,4 +75,107 @@ describe('npm run test:ext:floor', () => {
         expect(scripts['test:ext']).not.toContain(floorSwitch);
         expect(scripts.check).not.toMatch(/test:ext/);
     });
+});
+
+/**
+ * The VS Code `stable` resolves to for an extension, read by `newestStable` from the update service's list. CI's step before it restores
+ * the VS Code build asks for that list, to key the cache on the build (src/test/ciVersions.ts, BACKLOG INFRA-12a); @vscode/test-electron
+ * resolves the same for `npm run test:ext`, inside its download. That the two agree is read from the library's module: no spec asks the
+ * service, and semver, which the library asks, is no dependency of this repository's.
+ */
+describe('the VS Code stable resolves to for an extension (newestStable)', () => {
+  // The stable releases as the update service lists them: newest first.
+  const listed = ['1.148.0', '1.147.2', '1.147.1', '1.100.3', '1.80.2', '1.80.1', '1.75.0', '1.74.0', '1.73.1'];
+
+  it('is the first release of the list, newest first, that engines.vscode admits', () => {
+    expect(newestStable(listed, '^1.74.0')).toBe('1.148.0');
+    // The list is gone through in its order, as the library goes through it, not sorted again: what stands first is taken first.
+    expect(newestStable(['1.80.2', '1.148.0'], '^1.74.0')).toBe('1.80.2');
+    // Under ~ the minor is the range's: the list's first is passed over for the first of that minor.
+    expect(newestStable(['1.148.0', '1.80.2', '1.80.1'], '~1.80.1')).toBe('1.80.2');
+  });
+
+  it('is the newest listed when the range admits none, as the library falls back to it with a warning', () => {
+    // A major of its own: no release of the list is of the range's major.
+    expect(newestStable(['2.0.0', '1.73.0'], '^1.74.0')).toBe('2.0.0');
+    expect(newestStable(['2.1.0', '1.73.1', '1.73.0'], '^1.74.0')).toBe('2.1.0');
+    // Control: 1.99.0 is admitted by ^1.74.0 — it is not a fallback that names it.
+    expect(newestStable(['1.99.0', '1.73.0'], '^1.74.0')).toBe('1.99.0');
+    expect(newestStable(['1.148.0', '1.81.0'], '~1.80.2')).toBe('1.148.0');
+  });
+
+  it('names a version for package.json as it is', () => {
+    expect(newestStable(listed, engines.vscode)).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it('refuses what is not a list, saying what was answered in its place', () => {
+    for (const other of [undefined, null, '1.148.0', { versions: listed }, [], '']) {
+      expect(() => newestStable(other, '^1.74.0'), String(other)).toThrow('not a list of the stable releases');
+    }
+    expect(() => newestStable('<html>maintenance</html>', '^1.74.0')).toThrow('"<html>maintenance</html>", not a list');
+  });
+
+  it('refuses a list that holds what is not a release, naming it and where it stands', () => {
+    for (const other of [147, '1.148', '1.148.0-insider', 'latest', '', null, undefined, ['1.147.0'], {}]) {
+      expect(() => newestStable(['1.148.0', other, '1.146.0'], '^1.74.0'), String(other)).toThrow(' at 1: every entry is a release, x.y.z');
+    }
+    // The last one is read too: a list is not let through on its first entries.
+    expect(() => newestStable(['1.148.0', '1.147.0', false], '^1.74.0')).toThrow(' at 2: ');
+  });
+
+  it('refuses a range that names no version, with the range in the refusal', () => {
+    expect(() => newestStable(listed, '>=1.74.0')).toThrow('engines.vscode of package.json is ">=1.74.0"');
+    expect(() => newestStable(listed, undefined)).toThrow('engines.vscode of package.json is');
+  });
+});
+
+describe('admits: whether a range of engines.vscode admits a release', () => {
+  // [range, release, admitted]. Not below the floor, of the major the range names, and under ~ of its minor too.
+  const cases: [string, string, boolean][] = [
+    ['^1.74.0', '1.74.0', true],
+    ['^1.74.0', '1.74.1', true],
+    ['^1.74.0', '1.148.0', true],
+    ['^1.74.0', '1.73.9', false],
+    ['^1.74.0', '1.9.0', false],
+    ['^1.74.0', '2.0.0', false],
+    ['~1.74.0', '1.74.0', true],
+    ['~1.74.0', '1.74.9', true],
+    ['~1.74.0', '1.75.0', false],
+    ['~1.74.0', '1.73.9', false],
+    ['~1.80.2', '1.80.1', false],
+    ['~1.80.2', '1.80.2', true],
+    ['~1.80.2', '1.80.9', true],
+    ['~1.80.2', '1.81.0', false],
+    // Not semver's: a major of 0 has the caret keep the minor there, and no VS Code range ever had it.
+    ['^0.2.3', '0.9.0', true],
+  ];
+
+  it.each(cases)('%s admits %s: %s', (range, release, admitted) => {
+    expect(admits(range, release)).toBe(admitted);
+  });
+
+  it('refuses a range that names no version, as the floor does', () => {
+    expect(() => admits('>=1.74.0', '1.148.0')).toThrow('engines.vscode of package.json is');
+    expect(() => admits(undefined, '1.148.0')).toThrow('engines.vscode of package.json is');
+  });
+});
+
+/**
+ * The two lines CI's step outputs before it restores the VS Code build (src/test/ciVersions.ts; BACKLOG INFRA-12a): both found before either
+ * is written, so that an answer half read leaves no line. What the step does with them is its own spec's (stableReleases.test.ts).
+ */
+describe('the lines CI outputs before it restores the VS Code build (ciVersionLines)', () => {
+  it('are stable and floor, each a name=value line, in that order', () => {
+    expect(ciVersionLines(['1.148.0', '1.74.0'], '^1.74.0')).toEqual(['stable=1.148.0', 'floor=1.74.0']);
+    // The floor follows the range.
+    expect(ciVersionLines(['1.148.0', '1.80.2'], '^1.80.2')).toEqual(['stable=1.148.0', 'floor=1.80.2']);
+    // And the stable release follows it too: under ~ the newest of the range's minor, not the newest listed.
+    expect(ciVersionLines(['1.148.0', '1.80.2'], '~1.80.2')).toEqual(['stable=1.80.2', 'floor=1.80.2']);
+  });
+
+  it('are refused, as the rules refuse, when the list or the range names no version: a half-read answer is no line', () => {
+    expect(() => ciVersionLines(['1.148.0', 147], '^1.74.0')).toThrow(' at 1: ');
+    expect(() => ciVersionLines([], '^1.74.0')).toThrow('not a list of the stable releases');
+    expect(() => ciVersionLines(['1.148.0'], '>=1.74.0')).toThrow('engines.vscode of package.json is');
+  });
 });

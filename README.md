@@ -640,12 +640,15 @@ leetcode-extension/
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code
 │   ├── test/runTest.ts         # Downloads VS Code and runs the extension tests in it
+│   ├── test/ciVersions.ts      # CI's step before it restores the VS Code build: which versions the run will download
+│   ├── test/stableReleases.ts  # The request that step makes: which releases of VS Code are stable
 │   ├── test/vscodeVersion.ts   # Which VS Code a test run asks for, and where its profile lives
 │   ├── test/vscodeDownload.ts  # The download of VS Code behind npm run test:ext, under a deadline
 │   └── test/brokenOutput.ts    # A test run whose output fails is interrupted, which ends the VS Code it started
 ├── out/                    # Compiled JavaScript
 ├── package.json            # Extension manifest
 ├── tsconfig.json           # TypeScript configuration
+├── tsconfig.node16.json    # The extension's own sources compiled against the types of Node 16 (npm run compile:node16)
 ├── CHANGELOG.md            # Version history
 ├── BACKLOG.md              # What to do next
 ├── LICENSE                 # MIT License
@@ -680,7 +683,8 @@ npm run package
 npm test                 # Unit tests (Vitest), no network
 npm run test:ext         # Extension tests inside a downloaded VS Code (~370 MB on first run)
 npm run test:ext:floor   # The same tests on the oldest VS Code version the extension supports (a second download)
-npm run check            # Compile + lint + unit tests
+npm run compile:node16   # The extension's own sources compiled against the types of Node 16, the Node of the oldest VS Code it supports
+npm run check            # Compile, compile:node16, lint + unit tests
 ```
 
 A download of VS Code that has not finished after ten minutes fails the run — `npm run test:ext`, the floor run and the

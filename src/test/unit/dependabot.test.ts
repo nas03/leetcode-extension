@@ -76,9 +76,10 @@ const ignored = (entry: Update | undefined, name: string): string[][] =>
 /** What one `expect(manifest.devDependencies…)` line of the gate pins: `every` version (`~<floor>`), or the `major` it names. */
 type Pin = { name: string; every: true } | { name: string; major: number };
 
-// A pin of manifest.test.ts, as it is written: `expect(manifest.devDependencies.mocha).toMatch(/^\^10\./)` or
-// `expect(manifest.devDependencies['@types/vscode']).toBe(`~${floor}`)`.
-const PIN = /expect\(manifest\.devDependencies(?:\.(\w+)|\['([^']+)'\])\)\.(?:toMatch\(\/\^\\\^(\d+)\\\.\/\)|toBe\(`~\$\{floor\}`\))/g;
+// A pin of manifest.test.ts, as it is written: `expect(manifest.devDependencies.mocha).toMatch(/^\^10\./)`,
+// `expect(manifest.devDependencies['@types/vscode']).toBe(`~${floor}`)`, or — for a dependency installed under an alias —
+// `expect(manifest.devDependencies['node16-types']).toMatch(/^npm:@types\/node@\^16\./)`.
+const PIN = /expect\(manifest\.devDependencies(?:\.(\w+)|\['([^']+)'\])\)\.(?:toMatch\(\/\^(?:npm:[\w@-]+(?:\\\/[\w@-]+)*@)?\\\^(\d+)\\\.\/\)|toBe\(`~\$\{floor\}`\))/g;
 
 /**
  * The pins of the gate, read from the source of `src/test/unit/manifest.test.ts` (INFRA-11). Every line that names
@@ -112,7 +113,8 @@ function pinsIn(source: string): Pin[] {
 function rulesFor(pins: Pin[], devDependencies: Record<string, string>, floor: string): Record<string, string[][]> {
     const rules: Record<string, string[][]> = {};
     for (const pin of pins) {
-        const range = devDependencies[pin.name] ?? '';
+        // An alias names its package before its range: `npm:@types/node@^16.18.126` is `@types/node`, at `^16.18.126`.
+        const range = (devDependencies[pin.name] ?? '').replace(/^npm:(?:@[^/]+\/)?[^@]+@/, '');
         if ('every' in pin ? range === `~${floor}` : range.startsWith(`^${pin.major}.`)) {
             rules[pin.name] = 'every' in pin ? [[]] : [['version-update:semver-major']];
         }
@@ -195,16 +197,19 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         const source = [
             "expect(manifest.devDependencies['@types/vscode']).toBe(`~${floor}`);",
             'expect(manifest.devDependencies.mocha).toMatch(/^\\^10\\./);',
+            "expect(manifest.devDependencies['node16-types']).toMatch(/^npm:@types\\/node@\\^16\\./);",
             'expect(manifest.devDependencies.esbuild).toBeDefined();'
         ].join('\n');
         const pins = pinsIn(source);
-        expect(pins).toEqual([{ name: '@types/vscode', every: true }, { name: 'mocha', major: 10 }]);
-        expect(rulesFor(pins, { '@types/vscode': '~1.74.0', mocha: '^10.8.2' }, '1.74.0')).toEqual({
+        expect(pins).toEqual([{ name: '@types/vscode', every: true }, { name: 'mocha', major: 10 }, { name: 'node16-types', major: 16 }]);
+        const major = [['version-update:semver-major']];
+        expect(rulesFor(pins, { '@types/vscode': '~1.74.0', mocha: '^10.8.2', 'node16-types': 'npm:@types/node@^16.18.126' }, '1.74.0')).toEqual({
             '@types/vscode': [[]],
-            mocha: [['version-update:semver-major']]
+            mocha: major,
+            'node16-types': major
         });
         // The floor moved, or the runner let another major in: the pin is gone from package.json, and so is the rule's reason.
-        expect(rulesFor(pins, { '@types/vscode': '~1.80.0', mocha: '^11.0.0' }, '1.74.0')).toEqual({});
+        expect(rulesFor(pins, { '@types/vscode': '~1.80.0', mocha: '^11.0.0', 'node16-types': 'npm:@types/node@^22.1.0' }, '1.74.0')).toEqual({});
         // A pin in a form the reader does not know is refused, not read as no pin.
         expect(() => pinsIn(`${source}\nexpect(manifest.devDependencies.vitest).toMatch(/^\\^5/);`)).toThrow('teach pinsIn the new form');
         expect(() => pinsIn('')).toThrow('teach pinsIn the new form');
@@ -215,8 +220,8 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         ]) {
             expect(() => pinsIn(`${source}\n${other}`), other).toThrow('teach pinsIn the new form');
         }
-        // What manifest.test.ts pins today, read so: the four the gate holds on purpose.
-        expect(Object.keys(pinned).sort()).toEqual(['@types/node', '@types/vscode', 'mocha', 'typescript']);
+        // What manifest.test.ts pins today, read so: the five the gate holds on purpose.
+        expect(Object.keys(pinned).sort()).toEqual(['@types/node', '@types/vscode', 'mocha', 'node16-types', 'typescript']);
     });
 
     it('ignores the devDependencies the gate pins, as far as the gate pins them, and nothing else', () => {
@@ -267,6 +272,7 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
             '@types/node': [['dependency-name', 'update-types']],
             '@types/vscode': [['dependency-name']],
             mocha: [['dependency-name', 'update-types']],
+            'node16-types': [['dependency-name', 'update-types']],
             typescript: [['dependency-name', 'update-types']]
         });
     });
