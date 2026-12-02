@@ -85,6 +85,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- Extension tests close the editors of the `leetcode.showHeader` suite before they put the setting back and check it, as the
+  `leetcode.makeRunnable` suite does. A failed check used to throw out of that teardown first, and the next suite found the dirty untitled
+  editor the one before had typed into (measured on VS Code 1.149.0). A unit spec, `src/test/unit/suiteTeardown.test.ts`, reads the spec file as
+  TypeScript and is red where a teardown that closes the editors and checks a setting closes them after a statement that writes a setting or
+  checks one or makes the closing under a condition, and where a suite of its table has no such teardown left or has a second hook that writes
+  or checks without closing. No change to the extension's behaviour (BACKLOG P2-65).
 - The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit counts a `continue` put between
   the two in a waiting loop around them (BACKLOG P2-371): the step is called in one iteration and the edit in the next, after the loop's
   wait, where the reading said that nothing is awaited. Read are the loops the `continue` passes — those it leaves, and the one it goes on

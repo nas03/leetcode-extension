@@ -404,13 +404,15 @@ suite('the setting leetcode.makeRunnable', () => {
 // transport never leaves the machine.
 suite('the setting leetcode.showHeader', () => {
     // A test writes the setting into the user settings of this test's profile. It is put back afterwards, whatever
-    // the test came to, and no dirty editor is left open.
+    // the test came to — checked, as in the suite above —, and no dirty editor is left open. The editors are closed first,
+    // as that suite closes them (BACKLOG P2-65): a failed check would else throw out of the teardown before the editors were
+    // closed, and leave a dirty untitled editor to the next suite.
     teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         await vscode.workspace.getConfiguration('leetcode').update('showHeader', undefined, vscode.ConfigurationTarget.Global);
         // "Put back" is checked — the default again, read from an object obtained now (CLAUDE.md, Gotchas) — because a value
         // left behind would take the header from every document the other specs state line by line
         assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('showHeader'), true, 'the setting leetcode.showHeader is back at its default');
-        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
 
     /** A transport that answers like LeetCode: today's challenge is Two Sum. */
