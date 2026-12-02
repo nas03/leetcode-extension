@@ -5917,6 +5917,26 @@ hints for` name such a file among their causes (the review of P2-77). Best built
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the five states with the extension, six chords `S`
+**Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
+Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
+2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
+Shortcut" and the row of the probe in CLAUDE.md say of Linux that a terminal, the five states with the extension and six of the nine chords are not measured there.
+**Done when:** INFRA-130 is done and a human has read on Linux a run of the probe that gets past the terminal and has written its lines into INFRA-130's record; README
+and CLAUDE.md then say of Linux what it holds — the terminal, the first key starting each chord in the five states with the extension, and the chords that ran —, each line
+the record's, as INFRA-63 wrote the Windows lines from INFRA-114's. Until then they stay as they are. With the same reading two records on `autonomy` are a human's to
+reconcile: INFRA-114's ends "Linux is still unmeasured", and INFRA-130's Why calls run 46779746558 "its first run on Linux past the controls", against INFRA-9b's "all
+checks passed" of run 46397000907. Needs a human to push and read CI.
+
+### [ ] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+**Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
+changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
+-- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
+human's.
+**Done when:** a human says which: the line names the version, and a spec — `src/test/unit/manifest.test.ts` reads the manifest already — holds it
+to `package.json`'s `version`, seen red on the manifest alone and on CLAUDE.md alone; or it names none and points to `package.json` for it, and it
+does. "Up to 1.0.4" in CLAUDE.md's Gotchas is history and stays.
+
 ### [ ] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
 after half a second to a second, then after one to two seconds" — `MAX_RETRIES` and `BACKOFF_BASE_MS`, `src/leetcodeApi.ts` —, and of a request
@@ -6273,7 +6293,7 @@ Size: 325 raw lines — BACKLOG.md 86, CHANGELOG.md 6, CLAUDE.md 12, README.md 9
 `git diff HEAD --numstat` after the record's last edit.
 Follow-ups: INFRA-117.
 
-### [ ] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 `S`
+### [x] INFRA-69 · README's "Daily Challenge" says the daily problem is "a Python docstring with Python3's starter code by default", as the diagram said until INFRA-44 `S`
 **Why:** The review of INFRA-44. The section "Daily Challenge" ends its third sentence "It is written in the language the setting
 `leetcode.language` and that file choose (see "Settings"), so a Python docstring with Python3's starter code by default." — the reading INFRA-44
 took out of the diagram, Python3 by default for what a `.java` file gets at the default, where the extension writes Java comments and Java's
@@ -6286,7 +6306,32 @@ tables, its numbers and the "8" of two places alone.
 docstring or comments in the language of the file, with its starter code; Python3 otherwise" —, and then it does; or that it stays, and this closes
 with that sentence. It may be taken with P2-76, if the human widens that item to this section.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the sentence says what the default does, in INFRA-44's words: "so, by default, a docstring or comments in the language of the file, with its starter code; Python3 otherwise". A lane takes it once its id is in `scripts/lanes.conf` (infra).
-**Attempts:** 0 — nothing for the loop to try.
+**Attempts:** 1 — done at the first, on the decision above.
+**Done:** this commit — the sentence of README's "Daily Challenge" says what the setting's default does, in the decision's words: "so, by default, a
+docstring or comments in the language of the file, with its starter code; Python3 otherwise" where "so a Python docstring with Python3's starter code
+by default" stood; the paragraph is wrapped again around it, and nothing else of the section changed. No source. `readme.test.ts` holds the section's
+sentence — read as one line, wherever the paragraph is wrapped — and what it says to the code, in the pieces the daily command uses: today's challenge
+is asked for in the language the default of `leetcode.language` and the active file's choose, and it is written as that language writes it — a block
+comment above Java's starter for a `.java` file, a docstring above Python3's for a file in none of the languages the extension writes in. The command
+itself (`src/daily.ts`) is not run there: its choice is the extension suite's (`src/test/suite/daily.test.ts`). A bullet of the CHANGELOG, under a
+`## [Unreleased]` made anew above `## 1.0.5`, under `### Development` as INFRA-44's is: the release renamed the one section there was. For the human,
+two things the loop leaves: 1.0.5's entry of `LeetCode: Fetch Daily Problem` says "a docstring and Python3's starter code by default" still, the same
+loose reading in a published section; and "with its starter code" is not so where P2-60 writes another language's starter for the file's — Pandas' for
+a `.py` file, a SQL dialect's for a `.sql` one, a problem LeetCode offers in that one alone —, which README's Settings says: the words are the
+decision's (2026-12-02).
+Review (the `loop-reviewer`, foreground: APPROVE, no must-fix, three should-fix, all taken; three follow-ups): the spec's comment and title, the
+bullet and this record said "the daily command writes" of pieces the command uses — by its reading, no run: a mutation of `src/daily.ts` would leave
+the spec green; the bullet goes under `### Development`, 1.0.5's sort of INFRA-44's, not under `### Fixed`; a missing full stop and the bullet's
+wrap. Of the follow-ups two are the human's, the lines above; the third is filed as INFRA-119.
+[executed 2026-12-02, macOS arm64, vitest 5.1.2] Red when written, on the README as it was: `expected '### Daily Challenge  No search is nee…' to contain
+'the setting `leetcode.language` and t…'`, 2256 green. Red on each mutant, one at a time and each restored by its inverse Edit, the restores proved by the
+`git diff --numstat` taken before them: the same three files after each. In the code alone: `problemLanguage` Python3 at the default whatever the file
+(`src/text/languages.ts`) — `expected 'r"""\nTwo Sum\nLeetCode 1 - Difficult…' to match /^\/\*\nTwo S…/`, the challenge of a `.java` file come as a
+docstring, 11 red in all, this spec among them; `fetchDailyProblem` handing `PYTHON.slug` on whatever it was asked for (`src/leetcodeCrawler.ts`) —
+the same row of this spec and two of `daily.test.ts`'s, 3 red in all. In the README alone nothing was run beyond the red of the sentence as it was:
+one assertion reads it. The gate on the final tree, before the review's fixes and after them: `npm run check` 2257 tests in 44 files; `npm run test:ext`
+on 1.148.0 exit 0, `288 passing, 2 pending` (the window without the desktop's focus: the baseline's run, with it, printed `290 passing`), the folder run
+1 passing. The floor was not run.
 
 ### [ ] INFRA-68 · With the extension, no chord is pressed outside an editor but in a terminal: that the six start in the Explorer and in a panel is not measured, nor is the first key in a notebook or the Command Palette `M`
 **Why:** Found in INFRA-51, in the gap between its Why and its Done when. README's "Keyboard Shortcut" says the six chords with
@@ -6530,7 +6575,7 @@ green, `Extension tests on VS Code 1.74.0 (v16.14.2).` and `163 passing`.
 Size: 12 raw lines — BACKLOG.md 8, CLAUDE.md 4. Follow-ups: none of its own; INFRA-67 was filed from the same session after this commit, on a second look at the `npm ci` row.
 **For the integrator:** the infra lane's list in `scripts/lanes.conf` ends at INFRA-62. INFRA-63, INFRA-65, INFRA-66 and INFRA-67 are in this inbox and in no lane's list, so the lane's next Ready item by its list is INFRA-50 until a human adds them (the file is a guardrail, rule 7).
 
-### [ ] INFRA-63 · README's "Keyboard Shortcuts" still say the Windows/Linux chords, `Ctrl+D` there and `Ctrl+Alt+J` were not measured; CI measured them on Linux `S`
+### [x] INFRA-63 · README's "Keyboard Shortcuts" still say the Windows/Linux chords, `Ctrl+D` there and `Ctrl+Alt+J` were not measured; CI measured them on Linux `S`
 **Why:** Found in INFRA-61, in the job it adds for Windows. README says "the Windows/Linux chords were not measured", of `Ctrl+D` "there this was not measured" and of
 `Ctrl+Alt+J` "that key has not been measured yet" (Keyboard Shortcuts). INFRA-9b's record has them from CI run 46393184545 on `ubuntu-latest` (read 2026-11-30): every
 probe line passed there but the control `alt+l`, among them `ctrl+alt+j` bound to nothing in the editor and in its four states, `ctrl+d` still Add Selection To Next Find
@@ -6541,6 +6586,50 @@ on macOS only": the same. On Windows the keys are unmeasured until the job `wind
 **Done when:** README and CLAUDE.md say where each was measured — macOS by hand, Linux in those two CI runs — and say of Windows that nothing has measured it there until the
 job `windows` has run; INFRA-9b's record is the source of each line, and nothing is written as measured that no record holds. The Windows lines follow when a human has
 written that job's result into INFRA-61's record.
+**Done (this commit, 2026-12-02):** README's "Keyboard Shortcut" and CLAUDE.md say, for macOS, Linux and Windows each, where the first key, `Ctrl+D` and the
+chords were measured and what was not, and every line is a record's:
+- **macOS, by hand** — as README said; the notebook with it, since INFRA-26 (1.74.0 and 1.148.0), of which README still said "A notebook was not measured".
+- **Linux, in CI on 1.148.0** — INFRA-9b's record: run 46393184545 (`autonomy` @ ef018dd: one chord; `ctrl+alt+j` bound to nothing in the editor and its four
+  states; `ctrl+d` still Add Selection To Next Find Match with the extension; `ctrl+alt+j ctrl+l` runs `leetcode.fetchProblem`; the control `alt+l` failed) and run
+  46397000907 (@ e165ef6: `all checks passed; 4 chord(s) not pressed to the end`, read with the probe at that commit: seven chords, `SHOWN` naming three — Fetch Problem,
+  New Problem File and Fetch Daily Problem are the three that ran —, four states, no `VIEWS`, no terminal; the daily chord pressed with no editor focused, by
+  its state). And INFRA-130's record on `autonomy` (`65ece92`; not in
+  this branch, read with `git show`): run 46779746558 passed every check without the extension up to the Output panel — the five states, the Explorer's file tree, the
+  Output panel —, then ended in `resolve`'s error at the terminal, before the pass with the extension. So README and CLAUDE.md say of Linux: bound to nothing without
+  the extension in every place and state but a terminal; with it a chord started for each of seven chords — six in an editor, the daily one with no editor
+  focused —, three of which ran, and `Ctrl+D` left alone; a
+  terminal, the five states with the extension and six of the nine chords not measured there.
+- **Windows, in CI on 1.148.0** — INFRA-114's record on `autonomy` (`ac993a3`): run 46778249713 passed — 104 PASS, `all checks passed; 2 chord(s) not pressed to the
+  end`. 104 is every check the probe makes at `712a901`, the commit the run was of [counted in `main` of `scripts/test/keybinding.test.js`, the file unchanged since]:
+  76 without the extension (3 controls, 9 in a plain editor, 7 places and states × 9 commands, 1 in a terminal) and 28 with it (1 for `ctrl+d`, 5 states, 1 for at
+  least one chord pressed to the end, 9 that start with a chord, 7 that run, 4 that the file is open again, 1 in a terminal).
+**Decision (the loop's; a human's to ratify):** the Done when said of Windows "nothing has measured it there until the job `windows` has run", its lines to follow
+"when a human has written that job's result into INFRA-61's record". A human wrote that job's result on 2026-12-02 — into INFRA-114's record, not INFRA-61's. A record
+holds each Windows line — the notebook's and the three controls' by its lines, the rest by its count of 104, which is every check —, which is what the Done when is for,
+so the lines are written now from it: "not measured on Windows" would have been false on `autonomy` from the integration on. That INFRA-61's own record has none of the
+job's lines is left to the human.
+**Built beyond the Done when:** a spec (`src/test/unit/readme.test.ts`) holds the section's two lists — the chords that run their commands and those whose second key
+was not pressed — to the probe's `SHOWN` and to the rest of the manifest's chords; each phrase is read once, in the section as a reader sees it (a line break inside a
+paragraph is a space). [executed 2026-12-02, `npx vitest run src/test/unit/readme.test.ts`] Red as first written, twice: the section held "the chords of " a second
+time ("With the chords of today", now "With today's chords"), and a line break split "the second keys of" from the key it names (the section is read with a
+paragraph's line breaks as spaces since). With the README as it stands, 44 of 44. Two mutants in README alone, each red by its own list and undone (`git diff --stat`
+the same after): `LeetCode: Copy Problem Link` left out of the list that runs ("expected [ …(6) ] to deeply equal [ 'LeetCode: Copy Problem Link', …(6) ]", 1 failed
+| 43 passed); `LeetCode: Debug Examples` left out of the list not pressed ("expected [ 'LeetCode: Run Examples' ] to deeply equal [ 'LeetCode: Debug Examples', …(1) ]").
+**Verified:** the baseline on the clean tree green (`npm run check` 2257 tests in 44 files; `npm run test:ext` 290 passing, exit 0); after the change `npm run check` exit
+0 (44 files, 2258 tests) and `npm run test:ext` green on 1.148.0 (288 passing, 2 pending — the window unfocused —, exit 0; the folder run 1 passing); after the review's
+fixes the same (`npm run check` 2258 tests, exit 0; 287 passing, 3 pending, exit 0). No source of the extension changed; the floor was not run.
+**Review (loop-reviewer): CHANGES_REQUIRED, one must-fix — taken.** At `e165ef6` the daily chord was pressed with no editor focused, by its state in `SHOWN`, so "started each
+of the seven chords in an editor" — CLAUDE.md's row, and this record — said more than the source holds: six in an editor, the daily one with no editor focused, since. Its
+three should-fix, all taken: README said "with VS Code 1.148.0 on each" and then "with VS Code 1.74.0 and 1.148.0" of macOS (now "— by hand, and with VS Code 1.74.0 as
+well"); a Linux reader was not told which chords were never started there (README names the two now, and says that four more started without being pressed to the end);
+INFRA-121's Why gave both runs of 2026-11-30 seven chords, and this record said a record "holds each Windows line" where the Explorer, the Output panel and the terminal are
+held by the count (both since as they should be). It confirmed the count of 104, the reading of run 46397000907 against the probe at `e165ef6`, the spec's refusals, and that
+the fold leaves `readme` as the other specs of the file read it. Its follow-ups: INFRA-61's record reads as if no Windows run existed (the human's, above); INFRA-114's and
+INFRA-130's records on `autonomy` disagree with each other and with INFRA-9b's on Linux (a human's; in INFRA-121 now); INFRA-68 — the chords starting in the Explorer and the
+Output panel with the extension — is unmeasured on every platform, and README's Windows sentence says no more than its paragraph claims (filed already, in this inbox).
+The reviewer ran `npm run check` (exit 0, 44 files, 2258 tests) and the spec (44 of 44).
+Size: 133 raw lines — BACKLOG.md 57, CHANGELOG.md 5, CLAUDE.md 11, README.md 25, `readme.test.ts` 35: `S` was the estimate.
+Follow-ups: INFRA-121; INFRA-61's record without the job's lines, and the ratifying of the Decision above (human).
 
 ### [ ] INFRA-64 · Neither the gate nor the extension tests have run on Windows: whether CI asks them to is not decided `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** yes — the job `windows` of `ci.yml` also runs `npm run check` and `npm run test:ext` (no xvfb), before the probe; the specs that skip themselves on `win32` stay as they are. `ciWorkflow.test.ts` and CLAUDE.md's CI row say so. Its first result is read by the human after a push.
