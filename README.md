@@ -172,6 +172,9 @@ them at once to the ones whose line matches, as for any search without the prefi
 new rows are in, and Enter there closes it. Only when you delete all you typed does the list change at once: it shows your
 favourites again.
 
+The first search of a day waits for LeetCode's problem list, which it downloads before it can answer, and the list says so: one row,
+`Downloading LeetCode's problem list`, is on the list from the moment the search starts until it answers (see "Autocomplete is slow").
+
 ### Favourites
 
 Every problem in the list of `LeetCode: Fetch Problem` and `LeetCode: New Problem File` has a star at the right of its row.
@@ -741,7 +744,8 @@ failed search left the list empty, as if nothing matched:
 
 - A search starts 300 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
   exception is the first search of a day, and any typed while it is still on its way: they wait for the list to download first
-  (about 42 requests in a row)
+  (about 42 requests in a row), and the list says so in one row, `Downloading LeetCode's problem list`, until they answer (see
+  "Search Examples")
 - The problem list is kept for 24 hours, in the window and in VS Code's storage for the extension. A problem you fetched is kept for
   5 minutes, so fetching it again asks LeetCode for nothing
 - An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last

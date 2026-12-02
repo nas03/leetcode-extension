@@ -5284,7 +5284,7 @@ the searches' half; CLAUDE.md's crawler entry says what every search does in one
 5 minutes (by default: see the setting `leetcode.cacheTtlMinutes` …)" and says nothing of searches; CLAUDE.md's crawler entry names "one 5-minute
 cache, of fetched problems" and says once that every search takes the kept list, through `searchProblemList` (2026-12-02).
 
-### [ ] P2-49 · While the problem list downloads, the list shows neither a problem nor a word `S`
+### [x] P2-49a · While the problem list downloads, the list shows neither a problem nor a word: the row that says so `S`
 **Why:** Found in the review of P0-10d. The first search by number of a day downloads the problem list — about 42 requests, one after the other
 (`fetchProblemList`, BACKLOG P0-10c) — before it can answer. All that time the list is busy: for the first number typed it holds no row, and it says
 nothing about why it waits (`src/pickProblem.ts` sets `busy` and leaves the rows as they were until the search answers). How long the download takes was
@@ -5297,7 +5297,40 @@ README says so.
 number waiting. P1-7 (retry): a 429 on page *n* rejects every search waiting for the list, and each later pause in typing starts the download again
 from the first page — P2-47 asks a human whether 42 requests in a row draw one. P2-86 (done): the rows of the search before stay on the
 list while a newer one waits, so the row that says the list is downloading takes their place, as the row of a failed search does, or
-stands among them: this item's to say.
+stands among them: this item's to say. Decided: it stands under them (P2-49b's specs hold it).
+**Done:** this commit — the crawler says whether it keeps a list (`keepsProblemList()`, false while none is kept, a download on its way or not),
+and from the moment a search is asked until it answers the list shows one row, `Downloading LeetCode's problem list`, under the rows it
+shows; a suite spec drives it on VS Code's own list with a search answered by hand, a unit spec joins the list to the real crawler, and README
+names the row. For a human to ratify: (1) a row, not the placeholder — whether VS Code shows the placeholder under typed text was not
+measured; (2) the row is asked of an optional method of the crawler, read once `searchProblems` is called, and a crawler without the method
+gets no row — `keptProblemList()` copies the whole list at each search, and could not tell "no method" from "no list"; (3) the row comes
+when the search is asked (300 ms after the keystroke, by default), not at the keystroke; (4) the CHANGELOG bullet under `### Fixed`.
+**Split after its review (2026-12-02, the loop's decision):** the whole change came to 622 lines against the limit of about 400 — counted
+after the review, not before —, so the specs of the row among the rows the list shows, and of the crawler's word during a refresh and after
+a day, are P2-49b's. The code is this slice's whole: the favourites stay above the row and pickable, a failed search's row gives way to it,
+and Enter on it closes the list — built here, and held by P2-49b's specs alone. Gate on this tree: `npm run check` 2268 tests; `npm run
+test:ext` 292 passing, 1 pending, exit 0 on 1.148.0; the floor was run on the whole change only (295 passing on 1.74.0). Review: APPROVE,
+no must-fix; three should-fix taken (the size, by the split; a clause of CLAUDE.md that read inverted; this record); five follow-ups in
+P2-49b's Notes (2026-12-02).
+
+### [ ] P2-49b · The row under the favourites, a failed search's row, a newer search, a star, a refresh, a day: the specs that hold it `S`
+**Why:** P2-49a's code does more than its specs hold. The specs were written, run green and mutants run before the split; they are on the
+branch `wip/P2-49` (the whole change of 622 lines as reviewed), with the README and CLAUDE.md sentences that go with them.
+**Done when:** those specs are on the lane and green: the row under the favourites listed before anything was typed, and Enter on one of them
+picks it (the unit spec, and on VS Code's own list with the focus on the favourite); a failed search's row gives way to it; it goes when the
+input is cleared, stays through a click on a star and while a newer search waits, and goes with the next search asked once the crawler keeps
+the list; Enter on it resolves with nothing; `keepsProblemList()` while a refresh is on its way, and for a list a day old, in memory and in
+the store; a suite spec on the test's own list. README (the paragraph of "Search Examples", the sentence on the failure row) and CLAUDE.md
+say what they hold. The review's follow-ups below are items of their own.
+**Notes:** `git restore --source=wip/P2-49 --worktree -- <path>` gives each of the three spec files (`src/test/unit/pickProblem.test.ts`,
+`src/test/unit/leetcodeCrawler.network.test.ts`, `src/test/suite/pickProblem.test.ts`) as reviewed, where P2-49a's part is unchanged since;
+the README and CHANGELOG too. Follow-ups of P2-49a's review, to file as items when this is taken (ids to be read on every branch then:
+`autonomy` holds P2-365): (a) the row's arrival re-makes the rows, and on VS Code's own list the focus goes back to the first row and the
+scroll is lost — measured by nothing; a click on a star preserves both; (b) at a stale search's ask the crawler's word is not read and the
+list answers "not waiting", and a `keepsProblemList()` that throws would leave the search un-awaited — both unreachable with the real
+crawler; (c) the row's place under typed text that matches its own label (`list`, `problem`, `download`) is not measured — VS Code may sort
+it first; (d) the row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale while the list
+was open, is the cause.
 
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.

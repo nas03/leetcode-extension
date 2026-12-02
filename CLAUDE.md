@@ -37,7 +37,10 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         Enter before that fetches the focused row (P2-86, the loop's decision) —; before anything is typed the
                         favourites are listed with the title and the difficulty the kept problem list holds for each slug
                         (`favouritesAsListed`, `src/favourites.ts`; the crawler's `keptProblemList()`, P2-122), as they were kept
-                        where it does not hold it;
+                        where it does not hold it; while a search waits for LeetCode's problem list — the crawler keeps none
+                        (`keepsProblemList()`): the first search of a day downloads it —, one row under the rows shown,
+                        `Downloading LeetCode's problem list`, says so from the moment the search is asked until it answers (P2-49; the
+                        row among the favourites, a failed search's row and a newer search: P2-49b);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
                         which asks for the problem in that language (P1-1d)
@@ -126,6 +129,9 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
                         `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
                         LeetCode asked for nothing, no download started (P2-122);
+                        `keepsProblemList()`: whether such a list is kept — what `keptProblemList()` hands out, asked without copying it —;
+                        a search answers at once while it is true, and while it is false — nothing kept, a download on its way or not —,
+                        the search downloads the list first, and the list says it waits (P2-49);
                         `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e);
                         `fetchExamples(slug)` asks for a problem's `content`, `exampleTestcases` and `metaData`, in a request of their own that keeps
                         nothing (P1-11b: nothing calls it until P1-11e)

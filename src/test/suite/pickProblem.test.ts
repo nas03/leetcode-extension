@@ -38,6 +38,10 @@ const pascalsTriangleRow = { label: "0118. Pascal's Triangle", description: 'Dif
 const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
 const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow: true };
 
+// BACKLOG P2-49. The row the command makes to say a search waits for LeetCode's problem list: the first search of a day downloads it
+// before it can answer
+const downloadingRow = { label: "Downloading LeetCode's problem list", detail: 'The first search of the day downloads it, before the search can answer', alwaysShow: true };
+
 // BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles, slugs and difficulties as known on
 // 2026-11-30 — the loop is offline —, except 167, which the captured page `src/test/unit/responses/live-list-page-skip100.json` sends
 // as Medium. With Two Sum (Easy) they make a list of five: three of its four "sum" titles are Medium, and Two Sum III is Easy
@@ -105,6 +109,14 @@ function crawlerAskedBy(asked: Asked[], fetched: Fetched[] = []): PickCrawler {
             return pascalsTriangleProblem;
         },
     };
+}
+
+/**
+ * `crawlerAskedBy`, for a crawler that keeps no problem list (BACKLOG P2-49): each search waits for the test, as a search of the real
+ * crawler's then waits for the list to download, and the crawler says it keeps none.
+ */
+function crawlerKeepingNoList(asked: Asked[], fetched: Fetched[] = []): PickCrawler {
+    return { ...crawlerAskedBy(asked, fetched), keepsProblemList: () => false };
 }
 
 /**
@@ -1016,6 +1028,38 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.strictEqual(rejected, false, 'the command did not reject');
         assert.deepStrictEqual(fetched, []);
         assert.deepStrictEqual(shown, []);
+    });
+
+    // BACKLOG P2-49. The first search of a day downloads LeetCode's problem list before it can answer, and until then the list was busy with
+    // no row and no word. While such a search waits — the crawler says it keeps no problem list —, the list says so in one row, from the
+    // moment the search is asked until it answers: here on VS Code's own list, with the search answered by hand. 'zzzz' is in no line of
+    // the row, and it is listed all the same, as the row of a failed search is. The rest of what the row does is in src/test/unit/pickProblem.test.ts
+    test('while a search waits for LeetCode\'s problem list, the list says so in one row whatever is typed, and the answer replaces it', async () => {
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const run = pickAndFetchProblem(crawlerKeepingNoList(asked), onList(pick, []));
+        pick.value = 'zzzz';
+        await until(() => asked.length === 1, 'the search is asked');
+        assert.strictEqual(pick.busy, true, 'the list waits for the problem list');
+
+        await until(() => pick.activeItems.length === 1, 'the row is listed');
+        assert.deepStrictEqual(pick.activeItems, [downloadingRow]);
+
+        // The control: the same row without the mark that keeps a row listed whatever is typed. VS Code hides it, as any row whose line does
+        // not match what is typed
+        pick.items = [{ ...downloadingRow, alwaysShow: undefined }];
+        await pause(200);
+        assert.deepStrictEqual(pick.activeItems, [], 'the control: VS Code hides the row without the mark');
+        pick.items = [downloadingRow];
+        await until(() => pick.activeItems.length === 1, 'the row is listed again');
+
+        // The search is answered by hand: the row goes with the answer
+        asked[0].resolve([pascalsTriangle]);
+        await until(() => !pick.busy, 'the search is answered');
+        assert.deepStrictEqual(pick.items, [pascalsTriangleRow], 'the answer replaces the row');
+
+        pick.hide();
+        await run;
     });
 
     // BACKLOG P1-3. No line of a problem contains "m:", so on the real list a search typed with that prefix would list nothing: its

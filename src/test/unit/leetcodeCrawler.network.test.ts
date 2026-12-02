@@ -1539,6 +1539,54 @@ describe('fetchProblemList', () => {
       });
     });
 
+    // BACKLOG P2-49. Whether the crawler keeps LeetCode's problem list, asked without the list: a search answers from a kept list at once, and
+    // with none kept it downloads the list first, as the first search of a day does. The list of "LeetCode: Fetch Problem" asks this as a search
+    // is asked, and says that it waits for the download while this is false (src/test/unit/pickProblem.test.ts)
+    describe('keepsProblemList', () => {
+      it('is false while nothing is kept, and starts no download', () => {
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport });
+
+        expect(crawler.keepsProblemList()).toBe(false);
+        expect(transport).not.toHaveBeenCalled();
+      });
+
+      /** A page of LeetCode's that waits for the spec: `wait()` is what it waits on, and `answer()` lets it go. */
+      function heldPage(): { wait(): Promise<void>; answer(): void } {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        return { wait: () => gate, answer: release };
+      }
+
+      /** Lets what was started reach LeetCode's transport. The clock alone is faked here, so this is a real turn of the event loop. */
+      function asked(): Promise<void> {
+        return new Promise((resolve) => setImmediate(resolve));
+      }
+
+      it('is false while a search waits for the download it started, and true once the list is kept', async () => {
+        const page = heldPage();
+        const leetCode = leetCodeListing(150);
+        const transport = vi.fn<Transport>(async (query, variables) => {
+          if ((variables as { skip: number }).skip === 0) {
+            await page.wait();
+          }
+          return leetCode(query, variables);
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+
+        const search = crawler.searchProblems('1', 1);
+        await asked();
+        expect(transport).toHaveBeenCalledTimes(1);
+        expect(crawler.keepsProblemList()).toBe(false);
+
+        page.answer();
+        expect((await search).map((problem) => problem.title)).toEqual(['Problem 1']);
+        expect(crawler.keepsProblemList()).toBe(true);
+        // The download's two pages, and no request more for the search
+        expect(transport).toHaveBeenCalledTimes(2);
+      });
+    });
+
     // BACKLOG P0-10f. `refreshProblemList()` asks LeetCode for the list again, whatever the crawler keeps in memory and
     // the store hold: a list younger than a day is served until it is a day old, and lacks a problem published since.
     // The command that runs it is in src/refreshList.ts

@@ -809,6 +809,18 @@ export class LeetCodeCrawler {
   }
 
   /**
+   * Whether the crawler keeps LeetCode's problem list — what `keptProblemList()` hands out, asked without copying it. A search
+   * answers from a kept list at once; with none kept, `searchProblems` downloads the list first, as the first search of a day
+   * does. So the list of "LeetCode: Fetch Problem" asks this as a search is asked, and says that it waits for the download while
+   * this is false (BACKLOG P2-49). False while nothing is kept, a download on its way or not; true while a list fetched less than a
+   * day ago is kept, from memory or from the store (`keptListToServe`), a refresh on its way or not. LeetCode is asked for
+   * nothing, and no download starts.
+   */
+  keepsProblemList(): boolean {
+    return this.keptListToServe() !== undefined;
+  }
+
+  /**
    * The kept problem list itself, for `fetchProblemList` alone to copy: the one fetched less than a day ago — from
    * memory, or from the store —, else the one every call fetches until it has arrived.
    */

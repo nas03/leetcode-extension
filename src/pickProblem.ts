@@ -14,11 +14,12 @@ import type { LeetCodeCrawler, LeetCodeProblemInfo } from './leetcodeCrawler';
 import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
 /**
- * What the command needs of the crawler: the search, the fetch of a picked problem and the problem list it keeps, for the rows of
- * the favourites (BACKLOG P2-122). The last is optional: a crawler a test makes may lack it, and the favourites are then listed
- * as they were kept.
+ * What the command needs of the crawler: the search, the fetch of a picked problem, the problem list it keeps for the rows of
+ * the favourites (BACKLOG P2-122), and whether it keeps one — for the row that says a search waits for its download (BACKLOG
+ * P2-49). The last two are optional: a crawler a test makes may lack them; the favourites are then listed as they were kept, and
+ * the list says nothing of a wait for the problem list.
  */
-export type PickCrawler = Pick<LeetCodeCrawler, 'searchProblems' | 'fetchProblem'> & Partial<Pick<LeetCodeCrawler, 'keptProblemList'>>;
+export type PickCrawler = Pick<LeetCodeCrawler, 'searchProblems' | 'fetchProblem'> & Partial<Pick<LeetCodeCrawler, 'keptProblemList' | 'keepsProblemList'>>;
 
 /**
  * The part of a QuickPick that the command uses. VS Code's own is one — `quickPickOfVSCode` below is declared to
@@ -113,6 +114,21 @@ function failureRow(cause: string): vscode.QuickPickItem {
 }
 
 /**
+ * The row that says a search waits for LeetCode's problem list (BACKLOG P2-49): the crawler keeps none, so the search downloads
+ * it — the first search of a day does — before it can answer. On the list from the moment such a search is asked until it answers,
+ * under the rows the list shows: the favourites listed before anything was typed stay above it and stay pickable, for they are no
+ * answer of the search; a row of a failed search gives way to it, as the rows are made again from the problems alone. Like that
+ * row it stays listed whatever is typed (`alwaysShow`) and is no `ProblemRow`: Enter on it closes the list and fetches nothing.
+ */
+function downloadingRow(): vscode.QuickPickItem {
+  return {
+    label: "Downloading LeetCode's problem list",
+    detail: 'The first search of the day downloads it, before the search can answer',
+    alwaysShow: true,
+  };
+}
+
+/**
  * A problem as a row of the list. The number is padded with zeros so that an alphabetical sort is a numerical
  * sort too: "0001. Two Sum", "0010. Regular Expression Matching".
  *
@@ -190,8 +206,10 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * Shows the list with `crawler` and resolves with the problem picked — LeetCode's number, the title and LeetCode's own
  * slug, as the search returned them (`pickedProblem`) — or with undefined when the list is closed without a pick: with
  * Escape, on an empty list or on the row of a failed search, which is no problem. A search that fails leaves that one
- * row, which says the cause (`failureRow`); nothing pops up. Resolves once the list is closed, and an answer still on
- * its way then reaches nothing.
+ * row, which says the cause (`failureRow`); nothing pops up. A search that waits for LeetCode's problem list — the crawler keeps
+ * none (`keepsProblemList`), so the search downloads it, as the first search of a day does — is said by one row under the rows
+ * the list shows, from the moment it is asked until it answers (`downloadingRow`). Resolves once the list is closed, and an answer
+ * still on its way then reaches nothing.
  *
  * Typed with a difficulty prefix ("e:", "m:", "h:"), a search runs over the problems of that difficulty alone — read by the
  * search (`searchProblemList`), as the rest of the query is —, and its rows stay listed whatever is typed (`toRow`) until the next
@@ -214,10 +232,14 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
   const favourites = (): Favourite[] | undefined => store === undefined ? undefined : favouritesOf(store.get(FAVOURITES_STORE_KEY));
   // The problems the rows show, and whether they stay listed whatever is typed: a click on a star makes the rows again from them
   let shown: { problems: readonly LeetCodeProblemInfo[]; alwaysShow: boolean } = { problems: [], alwaysShow: false };
+  // Whether the search asked last waits for LeetCode's problem list (BACKLOG P2-49): the list says so in a row under those it shows
+  // (`downloadingRow`), which a click on a star makes again with them
+  let waitingForList = false;
   const showProblems = (problems: readonly LeetCodeProblemInfo[], alwaysShow: boolean): void => {
     shown = { problems, alwaysShow };
     const starred = favourites();
-    quickPick.items = problems.map(problem => toRow(problem, alwaysShow, starred));
+    const rows = problems.map(problem => toRow(problem, alwaysShow, starred));
+    quickPick.items = waitingForList ? [...rows, downloadingRow()] : rows;
   };
   // Before anything is typed, and once the text is cleared: the favourites, in the order they were starred — each with the title and
   // the difficulty the kept problem list holds for its slug (BACKLOG P2-122), as it was kept where the list does not hold it. LeetCode
@@ -232,6 +254,7 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
     const search = ++latestSearch;
 
     if (!value || value.trim().length === 0) {
+      waitingForList = false;
       showFavourites();
       quickPick.busy = false;
       return;
@@ -251,8 +274,20 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
         // The favourites that match come first before the search's limit of 10, not only among its 10 rows (BACKLOG P2-120). Read once,
         // so that the search and the order of its rows go by the same favourites
         const starred = favourites() ?? [];
-        const problems = await crawler.searchProblems(value, 10, new Set(starred.map((favourite) => favourite.titleSlug)));
+        const answer = crawler.searchProblems(value, 10, new Set(starred.map((favourite) => favourite.titleSlug)));
+        // A search waits for LeetCode's problem list when the crawler keeps none: it downloads the list before it can answer, as the first
+        // search of a day does. The list says so meanwhile (`downloadingRow`), from here — read as the search is asked — until the answer
+        // (BACKLOG P2-49); a crawler that says nothing of the list gets no such row. The rows stay under it, as they do while any search
+        // waits (BACKLOG P2-86). Read anew at each search asked, and the rows made again when the answer changed: a row left by a search
+        // whose answer was dropped for a newer one goes with that newer search
+        const waits = search === latestSearch && crawler.keepsProblemList !== undefined && !crawler.keepsProblemList();
+        if (waits !== waitingForList) {
+          waitingForList = waits;
+          showProblems(shown.problems, shown.alwaysShow);
+        }
+        const problems = await answer;
         if (search === latestSearch) {
+          waitingForList = false;
           // The rows of a search typed with a difficulty prefix are shown whatever is typed: the search has filtered by it,
           // and VS Code's own filter would hide them all, as no line contains the prefix (`toRow`)
           // The favourites among them first, each part in the search's order (BACKLOG P1-6)
@@ -260,6 +295,7 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
         }
       } catch (error) {
         if (search === latestSearch) {
+          waitingForList = false;
           shown = { problems: [], alwaysShow: false };
           quickPick.items = [failureRow(error instanceof Error ? error.message : String(error))];
         }

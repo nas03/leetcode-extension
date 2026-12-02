@@ -9,6 +9,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   "Two Sum" problems with "Input" in their titles — every word you type somewhere in the title, whatever the case and however much space
   you leave between the words, as LeetCode's own search matched them, here in the order you type them. Since the search runs over the
   problem list the extension keeps, a title had to contain the text as typed, its words next to each other (BACKLOG P2-56).
+- **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
+  and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
+  the search starts until it answers (BACKLOG P2-49).
 
 ## 1.0.5
 
