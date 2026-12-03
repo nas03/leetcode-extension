@@ -290,8 +290,10 @@ written before that day — is this list.
   active row. The filter tells no case apart — "TWO SUM" typed lists `0001. Two Sum` as "Two Sum" does — and a row the
   search lists in the fallback of "number. title" is hidden unless its line matches what was typed: "41. Keys" listed
   `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34a) [executed 2026-11-30, macOS; 1.148.0 for all of it,
-  1.74.0 for the fallback]. With the words apart but in the line's order the filter lists the row: `tree sum` lists
-  `0124. Binary Tree Maximum Path Sum`; the other way round, `sum tree`, it hides it [executed 2026-12-02, macOS, VS Code 1.74.0 and
+  1.74.0 for the fallback]; since INFRA-39 four specs of that file ask VS Code for "4. Keys", "7. Keys", "41. Keys" and `Keys` — "41. Keys"
+  is the fallback's too — and read the row hidden, hidden, listed, listed [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0],
+  a unit spec holding README's examples to their table. With the words apart but in the line's order the filter lists the row: `tree sum`
+  lists `0124. Binary Tree Maximum Path Sum`; the other way round, `sum tree`, it hides it [executed 2026-12-02, macOS, VS Code 1.74.0 and
   1.148.0; two specs of that file, BACKLOG P2-56]. Of that row and those two inputs alone it is measured; of any other it is read from
   the filter's rule — and it is why a title is matched by its words in the order typed. A space typed needs a space of the line — a need, and
   not the whole rule: `str str` hides a row whose line has a space between its two "str" —, whatever the search finds without a difficulty

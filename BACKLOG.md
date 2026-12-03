@@ -10042,7 +10042,7 @@ the first from the mutant it asked to see again. Beyond the Done when, to ratify
 reads nothing of the row's "No list was kept"; `downloadDeadline` leaves the probe's constant to `vscodeDownload.test.ts`, as its Done
 when names `downloadVSCode` alone. Not run: the floor suite (no file the suite loads changed), CI.
 
-### [ ] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
+### [x] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
 **Why:** Found in the review of INFRA-34a. README's row for "841. Keys" says that VS Code hides a line of the fallback unless it matches what was
 typed: "4. Keys" and "7. Keys" show nothing. `src/test/unit/readme.test.ts` holds the row to those two inputs, named in the spec as the ones
 measured — on 2026-11-30, by a throwaway spec of the suite that was removed again (INFRA-7's record), on 1.148.0 and 1.74.0. So nothing in the
@@ -10052,6 +10052,53 @@ Code, and it asks the search alone, which answers "41. Keys" by the fallback too
 and the real `searchProblemList` — types each of "4. Keys", "7. Keys", "41. Keys" and "Keys" and reads whether `0841. Keys and Rooms` is listed:
 not for the first two, for the others; seen red on a typed text changed in its table; `src/test/suite/index.ts` lists it; it passes on the newest
 VS Code and on the floor (`npm run test:ext:floor`). The unit spec's pinned pair then names it as where an input is measured before it is written.
+**Done:** this commit — four specs after P2-399's in the suite "LeetCode: Fetch Problem, on VS Code's own QuickPick"
+(`src/test/suite/pickProblem.test.ts`), one per row of a table `fallbackInputs`: "4. Keys" hidden, "7. Keys" hidden, "41. Keys" listed and
+`Keys` listed. Each runs the command on a real QuickPick over `crawlerOver([twoSum, keysAndRooms])` — the real `searchProblemList` over a list
+of the test's own —, and reads the row listed first under `Rooms`, a text no input of the table is: the premise, since a list just answered
+reads empty before VS Code has listed anything, which would pass for hidden (BACKLOG P2-56). Then it types its input and reads three things:
+`asked` is `['Rooms', <input>]`; `pick.items` is the row alone — the search lists 0841 for all four: by the fallback for its three "number.
+title" inputs, 4, 7 and 41 being no prefix of 841, and by the title for `Keys` —; and `activeItems` is the row or nothing.
+`src/test/suite/index.ts` listed the file already; nothing changed there. The unit spec's pinned pair (BACKLOG INFRA-34a,
+`src/test/unit/readme.test.ts`) does more than name the suite's spec, which is all the Done when asked. It reads the table as TypeScript
+(`fallbackInputsIn`) and holds README's inputs that show nothing to the table's hidden rows of the fallback — its rows with the row's title
+and a number that is not 841's —, in its order; holds that one of those rows is listed, the row's "unless it matches what was typed"; and
+holds the title the row says to type alone to a listed row. So a third example is red until the suite's table has measured it, and so is a
+table without the "41. Keys" row. A spec of its own runs the reading on text of its own: a table named in a comment alone is none, and so is
+one declared with anything but an array literal; one is read under `as const` and without it; a row that is no array literal is `undefined` in
+its place; and two declarations are two tables.
+[executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0] Each spec takes about 420 ms. Red on two mutants of the suite's table in
+real extension runs, each restored: "41. Keys" made "4. Keys" with its `true` kept — 1 failing, `VS Code's list shows the row`, the list
+empty —; "7. Keys" made "41. Keys" with its `false` kept — 1 failing, `VS Code's list shows nothing`, the row listed. Red on eight mutants
+of the unit spec, each restored: README's "4. Keys" made "40. Keys" — `expected [ '40. Keys', '7. Keys' ] to deeply equal [ '4. Keys',
+'7. Keys' ]`; the suite's "7. Keys" made "41. Keys" — the same check against `[ '4. Keys', '41. Keys' ]`; its "41. Keys" made `false` — the
+same, against three rows; its "41. Keys" row removed — `the suite measures a fallback input whose line matches what was typed … expected
+false to be true`; its `Keys` row removed — `the title typed alone: … to deep equally contain [ 'Keys', true ]`; the table renamed —
+`declared once: expected [] to have a length of 1 but got +0`; its `Keys` row written `['Keys', !0]` — `each row of … is a text typed and
+whether the row is listed: expected true to be false`; and the reading's unwrap of `as const` removed — 2 red, INFRA-34a's spec and the
+control's. Green under one mutant of the suite's, by design: "41. Keys" made "4. Keys" with its `true` kept — a listed row's text, and
+README names "41. Keys" nowhere —; that one is the suite's red alone.
+**Review (loop-reviewer, foreground: 8.1 min / 117.2k tokens / 32 tool uses; it ran `npm run check` and the README spec, no mutant and no
+extension run): CHANGES_REQUIRED — two must-fix and two should-fix, all taken.** Must-fix: the record and the suite's comment said the first
+two inputs alone were the fallback's — three are, "41. Keys" among them, as INFRA-34a's record says —, and the `Keys` row's title called it
+a "number. title" input: the titles name the input alone now. And the Gotcha's new clause sat inside the bracket of the 2026-11-30 reading,
+naming 1.148.0 and 1.74.0 where the four specs ran on 1.149.0 and 1.74.0: the bracket is closed first and the clause has its own. Should-fix:
+INFRA-34b's clause sent two rows with the fallback, where "41. Keys" goes too — three now —; and P2-399's comment still called "841. Keys"'s
+inputs pinned by hand. Its three follow-ups: the first is built here — nothing held the "41. Keys" row, which README names nowhere; the
+spec's "unless" check does —; the second half built — two probes more for the control: a declaration with no array literal, and a row that
+is none —, and what is left is under Not held; the third is CI's to read (Not run). No second pass.
+Gate on the committed tree: `npm run check` 3654 in 56; `npm run test:ext` on 1.149.0 353 passing, 5 pending, then 1 passing, exit 0;
+`npm run test:ext:floor` on 1.74.0 355 passing, 3 pending, then 1 passing, exit 0 — the four specs pass on both, 421 to 431 ms each —;
+`npx vsce ls` the six files. The two mutants of the suite's table were run again after its titles changed: each 1 failing, exit 1. This
+record's gate and size lines alone were written after the last gate.
+**Not run:** Linux and Windows, and CI's job `windows`: the suite's 200 ms pause after an answer (`answered`) is unmeasured on their
+runners — a slow one turns the two listed rows red, never the hidden ones green. **Not held:** a suite file that does not parse, which
+`npm run check` refuses to compile; a row of three elements, read as its first two, as the suite's own destructuring reads it. Beyond the
+Done when: the reading, where it asked that the pinned pair name the suite's spec. With INFRA-34b's decision — the fallback goes — three of
+the table's rows go too; written into its Done when.
+Size: 180 raw lines over five files — the suite 37, the unit spec 70 and 6, this record and INFRA-34b's clause 52 and 3, the Gotcha 4 and 2,
+the CHANGELOG 6 — for an `S`.
+Follow-ups: none filed.
 
 ### [x] INFRA-38a · On Linux the download stages no archive, and the deadline's message says it removed one `S`
 **Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
@@ -10379,8 +10426,10 @@ and VS Code then hides each unless it matches what was typed (INFRA-34a's Why), 
 problem's own line, as "41. Keys" is in `0841. Keys and Rooms`.
 **Done when:** a human decides. If it goes: `searchProblemList` (`src/search/local.ts`) lists nothing when no title match has the typed
 number, P0-10a's spec on the fallback goes with it (`src/test/unit/search/local.test.ts`), README's row for "841. Keys" ends at "0841, Keys and
-Rooms", and the sentence INFRA-34a wrote goes with it, and its spec. If it stays: this closes with that sentence — the README has said since
-INFRA-34a what VS Code shows of the fallback.
+Rooms", and the sentence INFRA-34a wrote goes with it, and its spec — which since INFRA-39 reads the suite's table `fallbackInputs`
+(`src/test/suite/pickProblem.test.ts`): its three "number. title" rows, "4. Keys", "7. Keys" and "41. Keys", go with the fallback, for the
+search then lists nothing for them, and `Keys`, a search by the title, with the specs' subject. If it stays: this closes with that
+sentence — the README has said since INFRA-34a what VS Code shows of the fallback.
 **Blocked:** a human's decision — unblocked when a human has written here whether the fallback goes or stays.
 **Attempts:** 0 — nothing for the loop to try.
 

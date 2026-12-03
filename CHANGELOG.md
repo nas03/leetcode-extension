@@ -115,6 +115,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- Four extension tests ask VS Code's own list what it shows of the search's fallback of "number. title": the search lists 0841 Keys and
+  Rooms for "4. Keys", "7. Keys", "41. Keys" and `Keys`, and VS Code hides the row for the first two — its line does not match what was
+  typed — and lists it for the others. README's row for `841. Keys` said so of its two examples on the strength of a throwaway test of
+  2026-11-30, and nothing in the tree would have noticed VS Code's filter changing. A unit spec now holds README's examples to the tests'
+  table, so an example is measured — on the newest VS Code and on the oldest one the extension declares — before it is written. Measured
+  on macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-39).
 - A unit spec reads three numbers more of the README and holds each to the code: the most problems this version reads — a list of
   exactly that many comes back whole, and one LeetCode counts above is refused at its first page —, the width of a row of a hint and
   how long the download of VS Code may take — a row of a cut word and a download that ends one millisecond short included. Before, two
