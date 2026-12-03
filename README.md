@@ -631,9 +631,10 @@ Perfect for:
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
 4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text, and makes
    the starter code runnable when `leetcode.makeRunnable` is on
-5. **Insert**: Places the docstring and the starter code at the top of the file that was active when the command ran, before its
-   first line — or where the cursor is, when `leetcode.insertPosition` is `cursor`. Where the file already holds the description
-   of that problem, the description is replaced and the starter code is not written again
+5. **Insert**: Places the comments — a Python docstring, or the comments of another language — and the starter code at the top
+   of the file that was active when the command ran, before its first line — or where the cursor is, when
+   `leetcode.insertPosition` is `cursor`. Where the file already holds the description of that problem, the description is
+   replaced and the starter code is not written again
 
 ## 🛠️ Development
 

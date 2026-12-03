@@ -6899,7 +6899,7 @@ Raw lines: 123 for an `S` — BACKLOG 39, the spec 74, README 6, CHANGELOG 4.
 settings in `package.json`, which the Settings UI shows, and step 5 of README's "How It Works". Nothing to ratify: README's words,
 held to the code.
 
-### [ ] P2-408 · `package.json`'s two setting descriptions and README's step "Insert" say "docstring" of what every language's comments carry `S`
+### [x] P2-408 · `package.json`'s two setting descriptions and README's step "Insert" say "docstring" of what every language's comments carry `S`
 **Why:** From the build of P2-308, which changed README's three places; these three are the same words elsewhere, beyond its Done when.
 `package.json` describes `leetcode.keepExamples` as "Keep the Examples section of a problem in the inserted docstring. By default the
 examples are removed." and `leetcode.showHeader` as "Start the docstring with the problem's header: …" — what VS Code's Settings UI
@@ -6909,6 +6909,18 @@ shows a user with a Java file, whose examples and header are in a block comment.
 P2-308, in words that fit a setting's description (one line, in the manifest's tabs); `src/test/unit/settings.test.ts` holds each
 description to it, and a spec of the README holds the step to it. An orphan in no lane's line, as P2-308 was: the integrator routes
 it — by its files, if the manifest is another lane's.
+**Done:** this commit — `leetcode.keepExamples`: "Keep the Examples section of a problem in the comments the problem is written in: a
+Python docstring, or the comments of another language. By default the examples are removed."; `leetcode.showHeader`: "Start the comments a
+problem is written in (a Python docstring, or the comments of another language) with the problem's header: …" — each one line, the tabs
+kept. README's step 5: "Places the comments — a Python docstring, or the comments of another language — and the starter code …",
+rewrapped. Specs: the describe "the descriptions of leetcode.keepExamples and leetcode.showHeader (BACKLOG P2-408)" in
+`src/test/unit/settings.test.ts`, a row per setting — the phrase, no other "docstring", the setting's claims, no line break —, and the
+spec of step 5 in `src/test/unit/readme.test.ts`, after P2-308's, the step read as one line wherever it is wrapped. Mutants [executed]:
+package.json as it was — both rows red; README as it was — the step's spec red; "removed from the docstring." in keepExamples' description
+— its row red. What the comments hold in each kind of comment is P2-308's spec, which reads the crawler on the capture. Not filed: README's
+demo lines "Clean docstring" and "follows the docstring" (574, 576), which speak of the Python demo and name Java's comments beside it.
+Gate: `npm run check` exit 0 (3702 unit tests); `npm run test:ext` exit 0, 362 passing and 2 pending on VS Code 1.149.0, 1 passing in the
+folder launch. Review: approved, no must-fix; the wording of keepExamples' "it" taken (2026-12-03).
 
 ### [x] P2-68 · What can end a line comment early: a line separator in a description, a line break in a header field — the references: P2-387 `M`
 **Why:** From the review of P1-1b. A line comment runs to the end of its line, and `formatProblemContent` splits on `\n` alone (a bare `\r` is

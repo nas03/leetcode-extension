@@ -23,6 +23,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   file you ran the command in to a view that is no text editor in its group — the Settings, a Markdown or an image preview, a notebook —
   with the focus on it, the file was shown again with the problem but without the focus, and what you typed next went into no file. It
   takes the focus there too, as over a file of its group; with the focus in another group it still does not (BACKLOG P2-191).
+- **The descriptions of `leetcode.keepExamples` and `leetcode.showHeader` say "the comments", not "the docstring"**: the Settings UI said
+  the examples were kept in, and the header started, "the docstring", which a Java or a Go file does not have. Both now name the comments a
+  problem is written in — a Python docstring, or the comments of another language —, and so does step 5 of README's "How It Works"
+  (BACKLOG P2-408).
 - **`LeetCode: New Problem File` no longer fills an empty problem file under unsaved edits when its folder is spelled another way**: the file
   open in VS Code with unsaved edits was found by the exact spelling of its path, and was filled as a closed one when its folder was named
   through a symbolic link to it — in the setting `leetcode.workspaceFolder` or by the workspace — or in another letter case on a disk that
