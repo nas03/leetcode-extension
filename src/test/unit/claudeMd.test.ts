@@ -55,8 +55,9 @@ describe('the Gotchas of CLAUDE.md are a file of their own, which CLAUDE.md impo
         // 43 as the list stands since BACKLOG P2-22 added three bullets (2026-12-03): 38 once the move was merged that day — the 37 it was
         // moved with, and the bullet `autonomy` had added to CLAUDE.md's old section meanwhile, carried into this file at its place; 40 with
         // the stand-in's ready line (INFRA-191) and the bullet of a document of each spelling of a file's path (P2-331), added the same day.
-        // Fewer is a bullet lost — by an edit, or by a merge that takes the old section's end.
-        expect(bulletsOf(file).length, 'bullets at the left margin, 43 as the list stands').toBeGreaterThanOrEqual(43);
+        // Fewer is a bullet lost — by an edit, or by a merge that takes the old section's end. 45 with what Windows read otherwise and its
+        // `os.tmpdir()` (INFRA-185, INFRA-195, 2026-12-03).
+        expect(bulletsOf(file).length, 'bullets at the left margin, 45 as the list stands').toBeGreaterThanOrEqual(45);
     });
 
     it('the heading in CLAUDE.md is the pointer alone: no bullet of the list is under it', () => {

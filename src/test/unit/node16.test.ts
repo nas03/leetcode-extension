@@ -52,20 +52,17 @@ function readConfig(file: string): { raw: Record<string, unknown>; parsed: ts.Pa
  * What the compiler reports, and the files it read.
  */
 function compile(config: ts.ParsedCommandLine, rootNames: string[], extra: Record<string, string> = {}): { diagnostics: readonly ts.Diagnostic[]; sources: string[] } {
-    // A path is looked up as it is given and in lower case: the compiler's own keys are lower-cased where the file system is.
-    const served = new Map(Object.entries(extra).flatMap(([path, content]) => {
-        const full = resolve(root, path);
-        return [[full, content], [full.toLowerCase(), content]] as const;
-    }));
+    // A path is looked up as it is given and in lower case: the compiler's own keys are lower-cased where the file system is. On
+    // Windows it asks with `/` where `resolve` writes `\` (CI run 47090259084: `File 'D:/a/…/src/node16-mutant.ts' not found`), so
+    // each path is served with `/` too (INFRA-185).
+    const forms = (full: string): string[] => [full, full.split('\\').join('/')].flatMap((path) => [path, path.toLowerCase()]);
+    const served = new Map(Object.entries(extra).flatMap(([path, content]) => forms(resolve(root, path)).map((form) => [form, content] as const)));
     const content = (path: string): string | undefined => served.get(path) ?? served.get(path.toLowerCase());
     const host = ts.createCompilerHost(config.options);
     const { fileExists, readFile, getSourceFile, directoryExists } = host;
     // The folders of those files are told of as existing too, in either form: a package served from memory is imported, and a
     // triple-slash reference in one of its files resolved, as one on disk would be (INFRA-154).
-    const servedFolders = new Set(Object.keys(extra).flatMap((path) => {
-        const folder = resolve(root, path, '..');
-        return [folder, folder.toLowerCase()];
-    }));
+    const servedFolders = new Set(Object.keys(extra).flatMap((path) => forms(resolve(root, path, '..'))));
     host.getCurrentDirectory = () => root;
     host.fileExists = (path) => content(path) !== undefined || fileExists(path);
     host.directoryExists = (path) => servedFolders.has(path) || (directoryExists?.(path) ?? false);

@@ -585,6 +585,14 @@ describe('the library stages its archive in a temporary folder of the run\'s own
     return join(...path);
   }
 
+  /**
+   * The folder the library stages in while the call runs, as it reads it: `os.tmpdir()`. On Windows that reads `TEMP`, then `TMP`, never
+   * `TMPDIR` (INFRA-195; CI run 47090259084: the machine's own temporary folder came back), and the library stages no file there — a zip it
+   * reads into memory (INFRA-38) —: there the folder the helper names in `TMPDIR` is read instead, so that what can hold does — the folder
+   * of the run's own made under `tmp`, named with the pid, and removed —, and that the library stages in it is held on macOS and Linux alone.
+   */
+  const stagedIn = (): string => (process.platform === 'win32' ? process.env.TMPDIR ?? '' : tmpdir());
+
   /** Puts `TMPDIR` back as `had`: unset where it was not set. */
   function putBack(had: string | undefined): void {
     if (had === undefined) {
@@ -617,7 +625,7 @@ describe('the library stages its archive in a temporary folder of the run\'s own
       const shared = tmpdir();
       let own = '';
       const executable = await underDeadline(async () => {
-        own = tmpdir(); // read as the library reads it when it stages
+        own = stagedIn(); // read as the library reads it when it stages
         writeFileSync(archive(own), 'the archive, staged while it comes');
         return '/cache/vscode-darwin-arm64-1.148.0/Visual Studio Code.app';
       }, { tmp });
@@ -638,7 +646,7 @@ describe('the library stages its archive in a temporary folder of the run\'s own
       const shared = tmpdir();
       let own = '';
       const run = underDeadline(async () => {
-        own = tmpdir();
+        own = stagedIn();
         writeFileSync(archive(own), 'half the archive');
         // Another run stages its archive in the folder the runs share while this one downloads: it appeared since this call began —
         // the archive the sweep of INFRA-18 met.
@@ -662,7 +670,7 @@ describe('the library stages its archive in a temporary folder of the run\'s own
           const before = tmpdir();
           let own = '';
           await underDeadline(async () => {
-            own = tmpdir();
+            own = stagedIn();
             return 'the executable';
           }, { tmp });
           expect(dirname(own), String(asFound)).toBe(tmp);
@@ -703,7 +711,7 @@ describe('the library stages its archive in a temporary folder of the run\'s own
         for (const firstEndsFirst of [true, false]) {
           const own: string[] = [];
           const call = (wait: Promise<void>): Promise<string> => underDeadline(async () => {
-            own.push(tmpdir());
+            own.push(stagedIn());
             await wait;
             return 'the executable';
           }, { tmp });

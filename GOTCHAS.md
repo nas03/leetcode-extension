@@ -558,3 +558,18 @@ written before that day — is this list.
   does not read them was not looked for. So a spec hands the command an error of its own, and none sets a proxy in the host. Under vitest,
   Node v24.18.0 and axios 1.21.1, the same four variables made a search reject with the network error, its detail
   `connect ECONNREFUSED 127.0.0.1:<port>` [executed the same day].
+- What the first run of the gate on Windows read otherwise than macOS and Linux [read: CI run 47090259084, `windows-latest`, Node 22, its log;
+  not run on a Windows machine — the user has none, INFRA-185]. The runner's git checked the tree out with CRLF (`core.autocrlf`): every spec
+  that reads a source or a doc line by line, or a line with its `\n`, was red, so `.gitattributes` has `* text=auto eol=lf` first
+  (`manifest.test.ts` holds it). `path.join` writes `\`: `'/ws' + 'leetcode'` came back `\ws\leetcode`, so a spec writes a joined path it
+  expects as the platform writes it (`native`, `problemFile.test.ts`), and the TypeScript compiler asks a host for `D:/a/…` with `/` where
+  `resolve` wrote `\` (`node16.test.ts` serves both). Python's text mode ends a line with `\r\n`, in a report's file and on its output; the
+  extension reads either (`/\r?\n/`, `src/runExamples.ts`), and a spec takes `\r\n` as `\n` on Windows alone. Node's report of a write to a
+  closed pipe reads `Error: EPIPE: broken pipe, write`, not `Error: write EPIPE`. `realpath` with a regular file on the way answered `ENOENT`,
+  not `ENOTDIR`; `stat` of a name of 300 characters `ENOENT`, not `ENAMETOOLONG`; and the create-only flag `wx` did not refuse a link whose
+  target is missing, which `writeNewFile` refuses itself since (`src/problemFileDisk.ts`).
+- `os.tmpdir()` on Windows reads `TEMP`, then `TMP`, then `%SystemRoot%\temp` — never `TMPDIR` [read in Node's own `lib/os.js`, v24.18.0;
+  seen in CI run 47090259084, where the machine's own temporary folder came back] (INFRA-195). So the launcher's `TMPDIR` for the call
+  (INFRA-20b) changes nothing there — where the library stages no file either, a zip it reads into memory (INFRA-38) —, and a spec that
+  reads `tmpdir()` as the library's folder holds that on macOS and Linux alone: on Windows `vscodeDownload.test.ts` reads the folder the
+  helper names in `TMPDIR` (`stagedIn`), and the spec of the premise skips itself there.

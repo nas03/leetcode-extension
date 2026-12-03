@@ -68,7 +68,11 @@ function runRunner(cases: RunnableCases, solution: string, pythonPath: string | 
     const run = spawnSync('python3', [join(folder, 'runner.py'), report], {
       cwd: folder, encoding: 'utf8', timeout: 20_000, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...(pythonPath === undefined ? {} : { PYTHONPATH: pythonPath }) },
     });
-    return { status: run.status, stderr: run.stderr, file, lines: existsSync(report) ? readFileSync(report, 'utf8').split('\n').slice(0, -1) : [] };
+    // The report's lines as on macOS and Linux: Python's text mode ends a line with `\r\n` on Windows (INFRA-185, CI run 47090259084), and the extension reads
+    // either (`/\r?\n/`, src/runExamples.ts); elsewhere a `\r` stays in its line, and red.
+    const reported = existsSync(report) ? readFileSync(report, 'utf8') : '';
+    const text = process.platform === 'win32' ? reported.split('\r\n').join('\n') : reported;
+    return { status: run.status, stderr: run.stderr, file, lines: existsSync(report) ? text.split('\n').slice(0, -1) : [] };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

@@ -4,7 +4,7 @@
 // only — so that a unit spec runs it against a real folder. Of the seam's module it takes the type `PathKind` and `hasCode`, which reads
 // the code of Node's errors (BACKLOG P2-34).
 import { constants } from 'fs';
-import { mkdir, open, realpath, stat, writeFile } from 'fs/promises';
+import { lstat, mkdir, open, realpath, stat, writeFile } from 'fs/promises';
 import { hasCode } from './problemFile';
 import type { PathKind } from './problemFile';
 import { dirname } from 'path';
@@ -67,7 +67,9 @@ export async function realPath(path: string): Promise<string> {
  * `EEXIST` — which the seam takes as "the file is there now" and answers by opening it. That code must come
  * from the write alone, so an error of the folder creation — Node gives `EEXIST` there too, when a regular
  * file is where the folder should go — is thrown on as a new error without a code, which keeps the first as
- * its `cause`.
+ * its `cause`. On Windows the flag does not refuse a link whose target is missing — the write resolved there, and a spec's
+ * `EEXIST` did not come (BACKLOG INFRA-185, CI run 47090259084) —, so a link at `path` is refused with `EEXIST` before the write,
+ * on every system: elsewhere the flag would refuse it all the same.
  */
 export async function writeNewFile(path: string, content: string): Promise<void> {
   try {
@@ -75,5 +77,17 @@ export async function writeNewFile(path: string, content: string): Promise<void>
   } catch (error) {
     throw new Error(error instanceof Error ? error.message : String(error), { cause: error });
   }
+  if (await isLink(path)) {
+    throw Object.assign(new Error(`EEXIST: a link is at the path, '${path}'`), { code: 'EEXIST' });
+  }
   await writeFile(path, content, { flag: 'wx' });
+}
+
+/** Whether a link is at `path`, its target there or not. Nothing at the path, or any failure to look, is no link: the write then answers. */
+async function isLink(path: string): Promise<boolean> {
+  try {
+    return (await lstat(path)).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
