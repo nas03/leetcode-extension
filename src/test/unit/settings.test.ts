@@ -336,8 +336,10 @@ describe('the commands LeetCode: Open Problem in Browser and LeetCode: Copy Prob
 });
 
 // BACKLOG P1-10h. The command that shows a problem's hints. It runs inside VS Code (src/test/suite/showHints.test.ts), as
-// src/showHints.ts imports `vscode`, which no unit spec loads. What a unit spec can hold is what the Command Palette runs: the
-// contribution and the registration, which VS Code ties together outside the extension — as above for the commands of a link.
+// src/showHints.ts imports `vscode`. The contribution — the command and its chord — and the registration are VS Code's to tie
+// together, which is what this spec holds — as above for the commands of a link. Unit specs load the module with `vscode` mocked,
+// and hold what they read there: the message with no editor (src/test/unit/keybindingProbe.test.ts); the slug the command asks
+// LeetCode for, and that a `URL:` line naming no problem is reported without asking (src/test/unit/readme.test.ts).
 describe('the command LeetCode: Show Hints', () => {
   // Both matched as statements, so that a commented-out line cannot stand in for them. The command runs `showHintsCommand` with the
   // one crawler `activate` made: it is what remembers the problem fetched last, and a crawler of its own would remember none

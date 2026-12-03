@@ -8001,7 +8001,7 @@ at 287 and its row at 718, CLAUDE.md's 27 and 167, the probe's (INFRA-130: none 
 clean — and rewrites `showDocument`, which is left as it was: `showDocumentIn` stands before the `suite(` line, two unchanged lines from that hunk, and its call gives the language
 first, as P2-201b's reading of every call asks. In `defaultMessages.test.ts` this change is line 53 alone; core's are its import and line 85.
 
-### [ ] P2-309 · `src/test/unit/settings.test.ts` says of `src/showHints.ts` that "no unit spec loads" it: two do `S`
+### [x] P2-309 · `src/test/unit/settings.test.ts` says of `src/showHints.ts` that "no unit spec loads" it: two do `S`
 **Why:** From the build of P2-290. The comment above `describe('the command LeetCode: Show Hints')` — "It runs inside VS Code (src/test/suite/showHints.test.ts), as
 src/showHints.ts imports `vscode`, which no unit spec loads. What a unit spec can hold is what the Command Palette runs" — says why that spec holds the contribution and the
 registration alone. The spec of the keybinding probe (`src/test/unit/keybindingProbe.test.ts`) imports `showHintsCommand` with `vscode` mocked, to read the message the command
@@ -8009,6 +8009,20 @@ shows with no editor; since P2-290 `src/test/unit/readme.test.ts` imports `showH
 command is more than the comment says.
 **Done when:** the comment says what is so — that the contribution and the registration are VS Code's to tie together, which is what that spec holds — without the claim about
 the import; no spec changes. An orphan beside P2-290, as the text lane has no inbox: the integrator routes it.
+**Done:** this commit — the comment above `describe('the command LeetCode: Show Hints')` says what this spec holds — the contribution, the
+command and its chord, and the registration, VS Code's to tie together — and, for the module, where unit specs load it and what they hold there:
+with `vscode` mocked, `keybindingProbe.test.ts` for the message with no editor, `readme.test.ts` for the slug the command asks LeetCode for and
+for a `URL:` line that names no problem being reported without asking. The claim about the import is gone. [read 2026-12-03, macOS arm64] Both
+as the Why says, by `git grep` on `src/test/unit`: the first imports `showHintsCommand` under `vi.mock('vscode', …)` and calls it in
+`messagesWithNoEditor`; the second imports `showHints` under its own mock, in its specs of P2-290 and P2-67 and of P2-381. No assertion changed:
+no CHANGELOG entry, and README and CLAUDE.md name none of it. The spec's diff is 6 raw lines (4 added, 2 removed), for an `S`. Gate on the tree
+committed: `npm run check` 3654 in 56; ext on VS Code 1.149.0 349 passing, 5 pending, then 1 passing, exit 0.
+**Notes:** The same claim in two comments more of that file — of `src/pickProblem.ts` and of `src/problemLink.ts` — and a Gotcha's naming a spec
+that holds no `pickProblem` are P2-422, filed below.
+**Review:** loop-reviewer, foreground (5.7 min / 86.1k tokens / 50 tool uses; it ran check itself): APPROVE, no must-fix; one should-fix, taken —
+P2-422's Done when asked of its (1) a registration, which the describe there, a setting's, does not hold; one follow-up taken into the comment —
+the describe holds the chord too, which "what this spec holds" now names —; the Gotcha's line, already P2-422's (3), is to be routed first, the
+reviewer says: CLAUDE.md imports that file into every session. No second pass.
 
 ### [ ] P2-312 · Two comments of the text modules describe the `URL:` line as a docstring's alone: `problemSlug`'s doc and `URL_LINE`'s `S`
 **Why:** From the review of P2-290. `problemSlug`'s doc (`src/text/hints.ts`) says the host is the user's "when it is the `URL:` line of a docstring written by hand", and `URL_LINE`'s
@@ -8017,6 +8031,21 @@ every language, and the link commands and — since P2-290 — the hints command
 misleads the next loop, as README's three places did (P2-308).
 **Done when:** both comments say what is so — the line `formatProblemContent` writes in the comments of any language, read back by `docstringUrl` from a Python docstring and by
 `problemUrl` from every syntax —; no code changes. An orphan beside P2-290, as the text lane has no inbox: the integrator routes it.
+
+### [ ] P2-422 · The claim of P2-309 in two comments more of `settings.test.ts`, and a Gotcha names a spec that imports no `pickProblem` `S`
+**Why:** Filed by P2-309, which found the same claim in three more places. [read 2026-12-03, macOS arm64, by `git grep` on `src/test/unit`] (1) Above
+`describe('leetcode.language (BACKLOG P1-1d)')`: "What a command does with it is in the suite (src/test/suite/pickProblem.test.ts), as
+src/pickProblem.ts imports `vscode`, which no unit spec loads" — `src/test/unit/pickProblem.test.ts` and `src/test/unit/readme.test.ts` import
+`pickProblem` under a mock of `vscode`. (2) Above the describe of the two link commands: "src/problemLink.ts imports `vscode`, which no unit spec
+loads" — `src/test/unit/keybindingProbe.test.ts` imports `openProblemInBrowser` and `copyProblemLink` under its mock, and calls both in
+`messagesWithNoEditor`. (3) GOTCHAS.md, the bullet that holds README to the code: "A unit spec imports `pickProblem` with `vscode` mocked, as
+`src/test/unit/keybindingProbe.test.ts` does" — that spec holds no `pickProblem`, and `git log -S` on it names no commit that held the import. Left
+alone: the header of `refreshList.test.ts` says the same of `src/refreshList.ts`, and it is so — that spec reads the source as text, and no other
+unit spec imports it.
+**Done when:** (1) drops the claim about the import and says what is so — what a command does with the setting is in the suite and in the two unit
+specs that load `pickProblem` with `vscode` mocked, both named; (2) says what its describe holds — the contribution and the registration, VS Code's
+to tie together — without the claim, as P2-309's comment does, and names `keybindingProbe.test.ts`; (3) names the specs that import `pickProblem`
+with `vscode` mocked; no assertion changes. An orphan beside P2-309, as the text lane has no inbox: the integrator routes it.
 
 ---
 
