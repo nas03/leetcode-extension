@@ -313,11 +313,16 @@ written before that day — is this list.
   write its `value` to type (that fires `onDidChangeValue`), read whether a row is listed from `activeItems` (the focused
   row) after a pause, and press Enter with `workbench.action.acceptSelectedQuickOpenItem`: `selectedItems` is then the
   active row. The filter tells no case apart — "TWO SUM" typed lists `0001. Two Sum` as "Two Sum" does — and a row the
-  search lists in the fallback of "number. title" is hidden unless its line matches what was typed: "41. Keys" listed
+  search listed in the fallback of "number. title" was hidden unless its line matches what was typed: "41. Keys" listed
   `0841. Keys and Rooms`, "4. Keys" and "7. Keys" hid it (INFRA-34a) [executed 2026-11-30, macOS; 1.148.0 for all of it,
-  1.74.0 for the fallback]; since INFRA-39 four specs of that file ask VS Code for "4. Keys", "7. Keys", "41. Keys" and `Keys` — "41. Keys"
-  is the fallback's too — and read the row hidden, hidden, listed, listed [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0],
-  a unit spec holding README's examples to their table. With the words apart but in the line's order the filter lists the row: `tree sum`
+  1.74.0 for the fallback]. The fallback is gone since INFRA-34b (a human's decision of 2026-11-30): "number. title" lists the title
+  matches whose number starts with the number and nothing when none does. From INFRA-39 to INFRA-34b four specs of that file asked VS Code
+  for "4. Keys", "7. Keys", "41. Keys" and `Keys` — "41. Keys" is the fallback's too — and read the row hidden, hidden, listed, listed
+  [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0], a unit spec holding README's examples to their table; since INFRA-34b
+  three specs of it type "4. Keys", "7. Keys" and "41. Keys" and read the list empty — the search lists nothing for them — [executed
+  2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0; with the fallback put back in the search, each red at its rows]. That a row the
+  search lists and VS Code hides is measured still, by P2-399's three.
+  With the words apart but in the line's order the filter lists the row: `tree sum`
   lists `0124. Binary Tree Maximum Path Sum`; the other way round, `sum tree`, it hides it [executed 2026-12-02, macOS, VS Code 1.74.0 and
   1.148.0; two specs of that file, BACKLOG P2-56]. Of that row and those two inputs alone it is measured; of any other it is read from
   the filter's rule — and it is why a title is matched by its words in the order typed. A space typed needs a space of the line — a need, and

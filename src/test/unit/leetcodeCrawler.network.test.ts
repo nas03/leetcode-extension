@@ -730,7 +730,7 @@ describe('searchProblems', () => {
     expect(reversed).toEqual([]);
   });
 
-  it('"number. title": the title matches whose number starts with the number, and all the title matches when none does', async () => {
+  it('"number. title": the title matches whose number starts with the number, and nothing when none does', async () => {
     post.mockResolvedValue(questionListResponse(sumProblems));
 
     const numbered = await new LeetCodeCrawler().searchProblems('16. sum', 10);
@@ -738,8 +738,9 @@ describe('searchProblems', () => {
 
     // Of the eight title matches, two — not 170, whose number starts with 17
     expect(numbered.map(r => r.questionId)).toEqual(['16', '167']);
-    // No title match has a number that starts with 7: the four title matches are listed anyway
-    expect(others.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
+    // No title match has a number that starts with 7: nothing is listed — until BACKLOG INFRA-34b (a human's decision of 2026-11-30)
+    // the four title matches were, by the fallback
+    expect(others).toEqual([]);
   });
 
   // The title used to be LeetCode's to match, and the number only a filter on what LeetCode answered for it
