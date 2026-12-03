@@ -10912,7 +10912,7 @@ Review: loop-reviewer, foreground: APPROVE, no must-fix; six should-fix, all tak
 says the Done when's own state was not reached, "no prompt shown" marked as read from the exit and not seen, the floor's run named
 as the signal alone, the library's message of the quit run, INFRA-146's wording. Its follow-up is INFRA-159.
 
-### [!] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
+### [ ] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
 **Why:** INFRA-146's second part, what INFRA-151 left. The interrupt of a failed output emits SIGINT once (`interruptRun`,
 `src/test/brokenOutput.ts`), and the library's `killTree` runs on a second alone. A window with a dirty file does not hold the
 launcher (INFRA-151); a main process that hangs, or is stopped, would — read, not run: the signal is not taken, VS Code does not
@@ -10927,6 +10927,8 @@ closes the item.
 **Notes:** Filed by the tooling lane, which has no inbox: the integrator lists it in that lane's line of `scripts/lanes.conf`, or
 closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what VS Code took when it closed (INFRA-146, INFRA-151).
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the run is the integrator's: its shell may run `ps` and `kill -STOP`. It stays `[!]` until the integrator records the run here; nothing for a lane to build.
+**Run (integrator, 2026-12-03) [executed, macOS arm64, VS Code 1.149.0, `autonomy` @ `a04ef10` in a throwaway worktree]:** the launcher (`node out/test/runTest.js`) started under a Python driver whose pipe was its stdout and stderr; 12.5 s in, the main process of its VS Code (the one of its profile's eight with no `--type=`, named by `ps`) was given `SIGSTOP`, and the pipe closed. The launcher was still running 90 s later, and all eight processes of the profile were left (the main one in state `T`). After `SIGCONT` and two `SIGINT`s to the launcher, the eight ended and the launcher exited 1 within 6 s — but the profile folder `vscode-test-*` under the temporary folder was left behind. So the read was right: a main process that does not take the signal holds the launcher indefinitely.
+**Decision (integrator, 2026-12-03, on the run):** build the second emit: `interruptRun` emits SIGINT a second time after a deadline (the build picks it, above VS Code's 1.0 to 1.6 s), so the library's `killTree` runs, with a spec of `src/test/unit/brokenOutput.test.ts`; and the profile folder left by such an end is looked at (removed, or named in the message). The integrator repeats the run above once it lands. Ready, for the tooling lane.
 
 ### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
