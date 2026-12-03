@@ -1017,7 +1017,9 @@ two comments say which search proves what, and the branch comment names the limi
 P2-48's "a spec states it" for as long as its decision is open. From its follow-ups: P2-49 is filed, and P0-10e's Notes carry what it inherits. No second
 pass: after the review one pinned spec and comments changed, no product code beyond a comment. `M` by the count: raw 389 changed lines, code and tests
 302 — the crawler 87, the specs 211, 41 of them the three helpers moved —; the rest is documentation and this record (2026-11-30).
-
+[2026-12-04, P2-48 — a human's decision of 2026-11-30, built: the second Done-when bullet holds unless a list fetched before is kept, however old;
+then a search is answered from that list once the refresh has failed, and asks LeetCode again at the next search. The pin above is flipped
+on purpose.]
 ### [x] P0-10e · A title search runs over the list too; `searchKeywords` and the search cache go `M`
 **Why:** Fifth slice. The other two branches of `searchProblems` still ask LeetCode's `searchKeywords`, which matches
 the words of a title one at a time, ranked by relevance, slowly (the former item's Why).
@@ -1094,6 +1096,8 @@ Size: raw 569 changed lines — 335 added, 234 removed, 90 of the removed the tw
 code 152 (the crawler 129), the specs 245, README, CHANGELOG and CLAUDE.md 75, this file 97 (the record 56, the inbox items 39, the
 status line). Over rule 8's ~400 on raw lines, as P0-10b and P0-10c were; `M` was the estimate, and by what was added — 335 lines, 166 of
 them specs — it holds. The measure of rule 8 is the human's (see P0-1) (2026-11-30).
+[2026-12-04, P2-48: the KNOWN QUIRK pin that this record says stays is gone — flipped on purpose when the decision was built; a search with a
+list kept from before, however old, is answered from it once the refresh has failed, and asks LeetCode again at the next search.]
 
 ### [x] P0-10f · The command `LeetCode: Refresh Problem List` `M`
 **Why:** Last slice. A list may be a day old: a problem published since then is not found until the next refresh.
@@ -3991,6 +3995,40 @@ refuses such a page (`total <= skip`).
 saying why; `npm run check` and `npm run test:ext` exit 0 after either.
 **Notes:** needs human, the decision alone. The lane core's file, the crawler's. A live reading would say whether LeetCode ever answers a
 `skip` past its `total` with entries; none is needed to decide.
+
+### [ ] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
+**Why:** Found while building P2-48, by reading the code against the decision; not run. The decision has the refresh tried again at the next
+search, and a network failure is sent again twice (BACKLOG P1-7): a search whose LeetCode refuses the connection waits 1.5 to 3 seconds for
+it, its three requests apart, before the saved list answers; one whose LeetCode never answers waits for three timeouts of a request —
+"reported after 46 to 48 seconds", README says of one —. So it goes at every search, and each keystroke's is one. The list says it waits
+meanwhile (`Awaiting LeetCode's catalogue`, BACKLOG P2-49) and the rows of the search before stay pickable under that row (BACKLOG P2-86),
+so the list is usable; a user offline for a morning pays that wait at every keystroke all the same.
+**Done when:** a human decides between the wait as it is; a wait before the next try — no download started within a minute of the last
+failure, the saved list answering at once —; and the saved list answering at once with the refresh in the background, its answer replacing
+the rows; the decision built with a spec, whichever it is.
+**Notes:** needs human, the decision alone. The lane core's file, the crawler's. What the list shows meanwhile is the command's (P2-49).
+
+### [ ] P2-451 · The favourites are listed as kept, without the list's difficulty and Premium mark, once the list is a day old `S`
+**Why:** Found while building P2-48, by reading; not run. Since P2-48 a search is answered from the list saved the day before once LeetCode
+has failed to answer, but `keptProblemList()` (`src/leetcodeCrawler.ts`) answers `undefined` for a list older than a day, as it did before
+P2-48 (P2-122), and the list of "LeetCode: Fetch Problem" shows the favourites before anything is typed as that method lists them
+(`showFavourites`, `src/pickProblem.ts`). So from the day after until a search has a new list — offline, for as long as LeetCode is
+unreachable — a favourite is shown as it was starred: no difficulty from the list and no "(Premium)", although the list that holds it has just
+answered a search and shows the same problem with both once its number is typed. P2-48 did not cause it; it makes it last, offline.
+**Done when:** a human decides whether `keptProblemList()` answers the list a failed refresh served — `keepsProblemList()` unchanged, so that
+the list still says the next search waits (P2-49) — or stays as it is; if it does, a spec states it and README's "Favourites" bullet says so.
+**Notes:** needs human, the decision alone. The lane core's file, the crawler's; the list's reading of it is `pickProblem`'s.
+
+### [ ] P2-452 · The list does not say that a search was answered from the list saved, the day after while LeetCode cannot be reached `S`
+**Why:** Found in the review of P2-48, by reading; not run. Since P2-48 a search typed once the kept list is a day old is answered from the list
+saved once the refresh has failed: the row `Awaiting LeetCode's catalogue` goes when the answer replaces the rows (BACKLOG P2-49), and nothing
+says that those rows are a day old or more — a problem published since is not among them, and only `LeetCode: Refresh Problem List` reports
+why. The user who is offline may take the list for LeetCode's.
+**Done when:** a human decides between nothing; a detail on the rows of such a search, or one row under them, saying that the list is the one
+kept from before because LeetCode could not be reached; and a message once a session; the decision built with a spec of the command seam and a
+sentence in README, whichever it is.
+**Notes:** needs human, the decision alone. The lane core's files, the command's (`src/pickProblem.ts`) and the crawler's: the crawler would
+have to say that the list it answered with was the saved one — `searchProblems` resolves with problems alone today.
 
 ### [x] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
 **Why:** The review of P2-415, by reading; not run. Since P2-415 an editor of no column is shown again in the group of the file's text tab
@@ -7951,7 +7989,7 @@ committed tree; `npm run test:ext` on 1.149.0
 363 passing, 8 pending — the specs that need the desktop's focus —, then 1 passing, exit 0; `npx vsce ls` the six. Not run: the floor, the
 probe, CI, Linux, Windows.
 
-### [ ] P2-48 · A list older than a day is not served while LeetCode cannot refresh it `S`
+### [x] P2-48 · A list older than a day is not served while LeetCode cannot refresh it `S`
 **Decision (human, 2026-11-30):** serve the saved list, however old, when a refresh fails; try the refresh again at the next search. Build it with a spec.
 **Why:** Found in the review of P0-10c. A list is served for 24 hours; an older one is fetched again, and when that fails the call rejects
 (`Could not reach LeetCode …`) although the day-old list is still in the store. Once P0-10d and P0-10e make the search run over the list,
@@ -7959,7 +7997,61 @@ a user who is offline the next morning finds no problem, by number or by title, 
 **Done when:** a human decides: the older list is served while it is refreshed, or on a failed refresh (for how long?), or the error stands
 as it does now; either way the decision is a line in the Done-when of the slice that makes a search run over the list (P0-10d,
 P0-10e), and a spec states it.
-
+**Done:** this commit (2026-12-04) — the decision built, in `currentProblemList` (`src/leetcodeCrawler.ts`), the road of `searchProblems` and
+`fetchProblemList`: when the download of a list younger than a day fails, the list saved is served — `savedList()`, the list in memory or in
+the store, whichever LeetCode answered later, as `keptListToServe` takes the fresh one (the two through one `listTakenFrom` now, by a
+predicate on the time fetched: `isFresh` for the list served without a request, any age for the list saved) —, of any age: a day, forty days,
+or dated in the future, which a clock put back. Nothing of the failure is kept: the list stays dated as it was, in memory and in the store,
+so `keepsProblemList()` stays `false` and the next search asks LeetCode again, as the decision says. **The loop's reading of "when a refresh
+fails", a human's to ratify: no failure is told apart** — a request that fails, after its two retries, and an answer of another shape
+(`blocked`) among them; by the one `catch`, a 429 and a GraphQL error too, neither run; the cap's timeout since the review, run. A rejection
+that is no `LeetCodeError` — a defect of the crawler's, which only an injected transport can make — is thrown on, as before: the saved list
+covers LeetCode's failures alone. A `cancelled` error cannot reach the road, the call waiting for no token. `refreshProblemList()` rejects as
+before, and the command reports the failure; with no list saved, a search rejects as before. README ("Refresh Problem List", its Cancel
+paragraph, "Network errors"), CLAUDE.md's row of the crawler and its rule of the `LeetCodeError`s, CHANGELOG, and a dated pointer at the end
+of the Done records of P0-10d and P0-10e — the Done when's "a line in the Done-when" — say so.
+[executed 2026-12-03, macOS arm64, vitest 5.1.2; tests first — thirteen red on the unfixed tree, the command's among them] In
+`src/test/unit/leetcodeCrawler.network.test.ts`, `fetchProblemList` → "kept from one call to the next": a describe of seventeen specs stands
+where the KNOWN QUIRK row of two did, flipped on purpose. (1) Its two rows, a number and a title — every title of the list is "Problem n", so
+"Problem 8" is a title search —: a later activation, two days on, is answered from the store's list, three tries of the first page first,
+the store's list the same value and written by the day before's fetch alone. (2) The list in memory, a crawler with no store. (3) Four ages
+from the store: a day, three days, forty days, dated in the future. (4) The refresh tried first and again at the next search,
+`keepsProblemList()` `false` and `keptProblemList()` `undefined` between; once LeetCode answers, its list kept, dated now, the problem
+published since found. (5) The later of two saved lists taken, the store's over the memory's, as P2-57 takes a fresh one. (6) Two failures,
+each stated first to fail a search with nothing saved: no connection, and an answer without the list (`blocked`). (7) A stored value of
+another shape is no saved list: the search rejects with the error of the refresh. (8) `fetchProblemList()` resolves with the saved list,
+whole and a copy each call. (9) Two searches that shared one failed download, both answered from it, three tries in all. (10) A rejection
+that is no `LeetCodeError` — a body whose list cannot be read, thrown past `request` — thrown on with a list saved, and with none: the
+control's row. (11) On the fake timers of a describe of its own, a LeetCode that never answers: the download ends at its cap of 2 minutes and
+the search is answered from the store's day-old list, nothing kept, no timer left. The spec "a refresh that fails leaves the store's list as
+it was" calls `refreshProblemList()` now, two days on.
+One spec of the command seam (`src/test/unit/pickProblem.test.ts`, the describe of P2-49), a real crawler under the list of the spec's own:
+the day after, LeetCode unreachable, the row `Awaiting LeetCode's catalogue` from the keystroke until the refresh has failed, then the saved
+list's row and no row of a failed search, the list no longer busy; the next search asks LeetCode again, and is answered from the saved list
+again. Ten mutants of the crawler before the review, one a message, each restored from the index and `git status --short` read after: the
+fallback gone (13 red: the describe's twelve and the command's; 15 on the final tree, (9) and (11) with them); the refresh falling back too
+(3: the spec that calls it and P0-10f's two rows); the saved list dated now in memory (2: (4) and the command's) and written so to the store
+(3: (1)'s two rows and (4)); memory alone (11); the store alone (2: (2) and the command's, which has no store); memory's winning over a later
+store's (1: (5)); a list dated in the future refused (1: (3)'s fourth row); only a network failure falling back (1: (6)'s second row); the
+store's value served unchecked (1: (7)); and the control, a list of any age served without a request (22 red in three files: the day's rule
+in the older specs of the crawler, of the command and of README's hours). After the review one more: the guard of the `LeetCodeError` gone
+(1: (10)'s row with a list saved). (9) and (11) were under the fallback's mutant alone: the other mutants were not run again after they came.
+Gate on the final tree: `npm run check` 3912 tests in 62 files; `npm run test:ext` on 1.149.0 369 passing, 3 pending — the specs that need the
+desktop's focus —, then 1 passing, exit 0, before the review's fixes as after (the baseline's: exit 0, its first launch's counts outside the
+tail that run kept); `npx vsce ls` the six. Not run: the floor, the probe, CI, Linux, Windows, a live request. Filed in the inbox: P2-450
+(each search waits for the refresh to fail while offline), P2-451 (the favourites as kept once the list is a day old) and P2-452 (the list
+does not say its rows are a saved list's).
+**Review:** loop-reviewer, foreground (9.5 min / 166.3k tokens / 64 tool uses; it ran `npm run check` itself, 3908 in 62, and `npm run
+test:ext` — 364 passing, 8 pending, then 1 passing, exit 0, a window without the desktop's focus —; no mutant, read-only): APPROVE WITH
+FIXES, no must-fix. Three should-fix, all taken: README's Cancel paragraph ended at the cap's message with no word of a search answered from
+the saved list; `clearCache()`'s doc comment was stale; the decision is a line in the Done records of P0-10d and P0-10e now, each a dated
+pointer appended. Of its follow-ups, taken: the `catch` answers a `LeetCodeError` alone, a defect thrown on, with (10)'s two rows; two rows
+more, a failed download shared and the cap's timeout; README's "Network errors" bullet said "cannot be reached" for "the refresh fails";
+P2-451's Why says the favourites were listed so before P2-48. Filed: P2-452. Not taken: a guard by code of a `cancelled` error, which cannot
+reach the road — the doc comment says why; and the reading to ratify stands as it was.
+Size: raw 487 changed lines — 448 added, 39 removed — in seven files for an `S`: the crawler's spec 242, this file 98, the crawler 76,
+README 12, CLAUDE.md 6, CHANGELOG 5, the command's spec 48; over rule 8's ~400 — 358 before the review, the review's four specs and two
+inbox items past it. The measure of rule 8 is the human's (see P0-1).
 ### [x] P2-45 · The problem list query asks for fields nothing reads, and every page of the full list carries them `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the query asks for the fields the crawler reads alone (and `total`); a subset of the captured query's fields, so LeetCode accepts it — a live capture of the shorter query is welcome but does not block the change.
 **Why:** Found while building P0-10b. `PROBLEM_LIST_QUERY` (`src/leetcodeCrawler.ts`) is the query the search has always sent: beside the

@@ -1512,6 +1512,8 @@ describe('fetchProblemList', () => {
       expect(values.get(KEY)).toMatchObject({ fetchedAt: NOW });
     });
 
+    // Two days on, through `refreshProblemList()` — the road of "LeetCode: Refresh Problem List", which reports the failure
+    // (src/refreshList.ts). A search is answered from the saved list instead (BACKLOG P2-48, the describe below)
     it('a refresh that fails leaves the store\'s list as it was', async () => {
       const { store, values } = fakeStore();
       await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
@@ -1523,26 +1525,240 @@ describe('fetchProblemList', () => {
       expect((before as { problems: unknown[] }).problems).toHaveLength(150);
 
       const failing = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
-      const error = await rejectionOf(new LeetCodeCrawler({ transport: failing, listStore: store, wait: noWait }).fetchProblemList());
+      const error = await rejectionOf(new LeetCodeCrawler({ transport: failing, listStore: store, wait: noWait }).refreshProblemList());
 
       expect(error).toBeInstanceOf(LeetCodeError);
       expect(values.get(KEY)).toBe(before);
     });
 
-    // KNOWN QUIRK (pinned, not endorsed) — whether it is one is for a human to decide (BACKLOG P2-48). Every search takes the list
-    // (P0-10d, P0-10e), so offline with a day-old list in the store it finds nothing, although the list is there. Pinned as it is
-    // today: a decision to serve the old list, or to keep this error, flips this spec on purpose
-    it.each(['8', 'Problem 8'])('so does a search, "%s": offline with a day-old list in the store, it rejects with the error of the refresh', async (query) => {
-      const { store, values } = fakeStore();
-      await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
-      vi.setSystemTime(NOW + 2 * DAY);
-      const offline = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
+    // BACKLOG P2-48, a human's decision of 2026-11-30: a list older than a day is served when the refresh fails, however old it is, and the
+    // refresh is tried again at the next search. Until then a search rejected with the error of the refresh although the list was in the
+    // store — pinned here as a KNOWN QUIRK, and flipped on purpose. What the list of "LeetCode: Fetch Problem" shows then is the
+    // command's (src/test/unit/pickProblem.test.ts). The clock is the spec's, as above
+    describe('a list older than a day, when LeetCode cannot refresh it', () => {
+      /** A LeetCode that cannot be reached: every request fails before an answer, and the first page is sent three times (BACKLOG P1-7). */
+      const offline = () => vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
 
-      const error = await rejectionOf(new LeetCodeCrawler({ transport: offline, listStore: store, wait: noWait }).searchProblems(query, 10));
+      // The quirk's own two rows, flipped: a later activation — its memory holds nothing —, two days on. A number alone, and a title: every
+      // title of the list is "Problem <n>", so the second asks for the titles holding `Problem` and then `8`. Ten are asked for, lowest
+      // number first: eleven ids start with 8, and eight problems under 80 hold the digit in their title
+      it.each([
+        ['8', ['8', '80', '81', '82', '83', '84', '85', '86', '87', '88']],
+        ['Problem 8', ['8', '18', '28', '38', '48', '58', '68', '78', '80', '81']],
+      ] as const)('a search, "%s", is answered from the list in the store, which stays as it was', async (query, ids) => {
+        const { store, values, update } = fakeStore();
+        await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
+        vi.setSystemTime(NOW + 2 * DAY);
+        // Stated first, so that the lines below compare the store's list to one
+        const before = values.get(KEY);
+        expect(before).toMatchObject({ fetchedAt: NOW, problems: expect.arrayContaining([expect.objectContaining({ questionId: '8' })]) });
+        const leetCode = offline();
 
-      expect(error).toMatchObject({ kind: 'network' });
-      // The old list is still in the store
-      expect(values.get(KEY)).toMatchObject({ fetchedAt: NOW });
+        const found = await new LeetCodeCrawler({ transport: leetCode, listStore: store, wait: noWait }).searchProblems(query, 10);
+
+        // The refresh was tried first — its first page three times —, and nothing of its failure was kept: the list is the one from the
+        // day before, dated as it was, and written by that day's fetch alone
+        expect(skipsOf(leetCode)).toEqual([0, 0, 0]);
+        expect(found.map((problem) => problem.questionId)).toEqual(ids);
+        expect(values.get(KEY)).toBe(before);
+        expect(update).toHaveBeenCalledTimes(1);
+      });
+
+      it('is the list in memory too: a crawler with no store answers from the list it fetched two days before', async () => {
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const crawler = new LeetCodeCrawler({ transport, wait: noWait });
+        await crawler.fetchProblemList();
+        vi.setSystemTime(NOW + 2 * DAY);
+        transport.mockRejectedValue(new Error('Network Error'));
+
+        expect((await crawler.searchProblems('8', 3)).map((problem) => problem.questionId)).toEqual(['8', '80', '81']);
+        // The fetch of the day before, two pages; then the refresh that failed, its first page three times
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 0, 0]);
+      });
+
+      it.each([
+        ['a day old', DAY],
+        ['three days old', 3 * DAY],
+        ['forty days old', 40 * DAY],
+        ['dated in the future: the clock was put back', -60_000],
+      ])('is served however old it is, %s', async (_, age) => {
+        const { store, values } = fakeStore();
+        values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+        vi.setSystemTime(NOW + age);
+        const leetCode = offline();
+
+        const found = await new LeetCodeCrawler({ transport: leetCode, listStore: store, wait: noWait }).searchProblems('1');
+
+        expect(found).toEqual([entry]);
+        expect(leetCode).toHaveBeenCalledTimes(3);
+      });
+
+      it('tries the refresh first, and again at the next search: once LeetCode answers, its list is kept and its new problem found', async () => {
+        const { store, values } = fakeStore();
+        await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
+        vi.setSystemTime(NOW + 2 * DAY);
+        let leetCode: Transport = offline();
+        const transport = vi.fn<Transport>((query, variables) => leetCode(query, variables));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store, wait: noWait });
+
+        // Two searches, each waiting for a download of its own that fails
+        expect(await crawler.searchProblems('151')).toEqual([]);
+        expect(await crawler.searchProblems('151')).toEqual([]);
+        expect(skipsOf(transport)).toEqual([0, 0, 0, 0, 0, 0]);
+        // The list served is not kept as a young one: the list of the command says it waits at the next search (BACKLOG P2-49)
+        expect(crawler.keepsProblemList()).toBe(false);
+        expect(crawler.keptProblemList()).toBeUndefined();
+
+        // LeetCode answers again
+        leetCode = leetCodeListing(151);
+
+        expect((await crawler.searchProblems('151')).map((problem) => problem.questionId)).toEqual(['151']);
+        // Two pages more, and the store holds the new list, dated now
+        expect(skipsOf(transport)).toEqual([0, 0, 0, 0, 0, 0, 0, 100]);
+        expect(values.get(KEY)).toMatchObject({ fetchedAt: NOW + 2 * DAY });
+        expect(crawler.keepsProblemList()).toBe(true);
+      });
+
+      it('is the one fetched later when memory and the store each keep one, as for a list younger than a day (BACKLOG P2-57)', async () => {
+        const { store, values } = fakeStore();
+        const transport = vi.fn<Transport>(leetCodeListing(150));
+        const mine = new LeetCodeCrawler({ transport, listStore: store, wait: noWait });
+        await mine.fetchProblemList();
+        // Another window refreshed a minute on: the store holds its list, with a problem published since; this memory does not
+        vi.setSystemTime(NOW + 60_000);
+        await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(151)), listStore: store }).refreshProblemList();
+        const newer = values.get(KEY);
+        expect(newer).toMatchObject({ fetchedAt: NOW + 60_000 });
+        expect((newer as { problems: unknown[] }).problems).toHaveLength(151);
+
+        // Two days on from the crawler's own list, LeetCode cannot be reached
+        vi.setSystemTime(NOW + 2 * DAY);
+        transport.mockRejectedValue(new Error('Network Error'));
+
+        expect((await mine.searchProblems('151')).map((problem) => problem.questionId)).toEqual(['151']);
+        expect(skipsOf(transport)).toEqual([0, 100, 0, 0, 0]);
+      });
+
+      // The loop's reading of the decision — "when a refresh fails" —: no failure is told apart, an answer of another shape not either.
+      // A human may decide otherwise. Each LeetCode is stated first to fail a search that has no list saved
+      it.each([
+        ['no connection', 'network', () => offline()],
+        ['an answer without the list', 'blocked', () => answeringOnePage(null)],
+      ] as const)('is served whatever failed the refresh: %s', async (_, kind, leetCodeOf) => {
+        const leetCode = leetCodeOf();
+        const nothing = new LeetCodeCrawler({ transport: leetCode, listStore: fakeStore().store, wait: noWait });
+        expect(await rejectionOf(nothing.searchProblems('1'))).toMatchObject({ kind });
+
+        const { store, values } = fakeStore();
+        values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+        vi.setSystemTime(NOW + DAY);
+        const saved = new LeetCodeCrawler({ transport: leetCode, listStore: store, wait: noWait });
+
+        expect(await saved.searchProblems('1')).toEqual([entry]);
+      });
+
+      it('is none when the store holds a value of another shape: the search rejects with the error of the refresh', async () => {
+        const { store, values } = fakeStore();
+        values.set(KEY, { fetchedAt: NOW, problems: { 0: entry } });
+        vi.setSystemTime(NOW + DAY);
+
+        const error = await rejectionOf(new LeetCodeCrawler({ transport: offline(), listStore: store, wait: noWait }).searchProblems('1'));
+
+        expect(error).toMatchObject({ kind: 'network' });
+      });
+
+      it('is what fetchProblemList() resolves with, whole and a list of its own', async () => {
+        const { store } = fakeStore();
+        await new LeetCodeCrawler({ transport: vi.fn<Transport>(leetCodeListing(150)), listStore: store }).fetchProblemList();
+        vi.setSystemTime(NOW + 2 * DAY);
+        const crawler = new LeetCodeCrawler({ transport: offline(), listStore: store, wait: noWait });
+
+        const mine = await crawler.fetchProblemList();
+        mine[0].title = 'Changed';
+
+        expect(mine).toHaveLength(150);
+        expect(mine.at(-1)?.questionId).toBe('150');
+        expect((await crawler.fetchProblemList())[0].title).toBe('Problem 1');
+        expect((await crawler.searchProblems('1'))[0].title).toBe('Problem 1');
+      });
+
+      it('answers every search that shared the one failed download from the saved list', async () => {
+        const { store, values } = fakeStore();
+        values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+        vi.setSystemTime(NOW + DAY);
+        const leetCode = offline();
+        const crawler = new LeetCodeCrawler({ transport: leetCode, listStore: store, wait: noWait });
+
+        const found = await Promise.all([crawler.searchProblems('1'), crawler.searchProblems('Two')]);
+
+        expect(found).toEqual([[entry], [entry]]);
+        // One download for both searches, its first page three times
+        expect(skipsOf(leetCode)).toEqual([0, 0, 0]);
+      });
+
+      // A rejection that is no LeetCodeError is a defect of the crawler's — here an answer that cannot be read past its request, which only
+      // an injected transport can give —: it is thrown on as it was, and the saved list does not hide it. With no list saved too, for the
+      // control: the same answer fails a search the same way
+      it.each([
+        ['with no list saved', false],
+        ['with a list saved', true],
+      ] as const)('is not served for a rejection that is no LeetCodeError, %s', async (_, saved) => {
+        const { store, values } = fakeStore();
+        if (saved) {
+          values.set(KEY, { fetchedAt: NOW, problems: [entry] });
+        }
+        vi.setSystemTime(NOW + DAY);
+        const broken = vi.fn<Transport>(async () => ({
+          data: {
+            get problemsetQuestionList(): never {
+              throw new Error('The answer cannot be read.');
+            },
+          },
+        }));
+
+        const error = await rejectionOf(new LeetCodeCrawler({ transport: broken, listStore: store, wait: noWait }).searchProblems('1'));
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(LeetCodeError);
+        expect(error).toMatchObject({ message: 'The answer cannot be read.' });
+        // Asked once: an answer read past its request is not one a retry is for
+        expect(broken).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    // BACKLOG P2-98's clock — every timer faked —, for the one failure that needs it: the download's cap
+    describe('on fake timers', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('is served when the download ends at the cap of 2 minutes: nothing is kept, no timer is left, and the next search asks again', async () => {
+        const kept = { fetchedAt: Date.now() - DAY, problems: [entry] };
+        const update = vi.fn<ProblemListStore['update']>(async () => undefined);
+        // The store hands the list back as JSON keeps it, as `globalState` does
+        const store: ProblemListStore = { get: () => JSON.parse(JSON.stringify(kept)), update };
+        const transport = vi.fn<Transport>(() => new Promise(() => undefined));
+        const crawler = new LeetCodeCrawler({ transport, listStore: store, requestTimeoutSeconds: () => 600 });
+        const search = crawler.searchProblems('1');
+        search.catch(() => undefined);
+        let settled = false;
+        search.then(() => { settled = true; }, () => { settled = true; });
+
+        await vi.advanceTimersByTimeAsync(PROBLEM_LIST_DEADLINE_MS - 1);
+        expect(settled).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(1);
+        await expect(search).resolves.toEqual([entry]);
+        // The request on its way was asked for once and aborted at the cap
+        expect(transport).toHaveBeenCalledTimes(1);
+        expect(update).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
+        expect(crawler.keepsProblemList()).toBe(false);
+      });
     });
 
     it('gives every caller a list of its own: what a caller changes is in no later list, and not in the store', async () => {

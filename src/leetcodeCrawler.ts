@@ -536,7 +536,8 @@ export class LeetCodeCrawler {
 
   /**
    * Clear all caches. The problem list is forgotten in memory alone (BACKLOG P0-10c): the store keeps it, and the
-   * next call takes it from there while it is younger than a day. A list fetched again on purpose is `refreshProblemList()`.
+   * next call takes it from there while it is younger than a day — or, older, when LeetCode cannot be asked for a new one
+   * (BACKLOG P2-48). A list fetched again on purpose is `refreshProblemList()`.
    */
   public clearCache(): void {
     this.problemCache.clear();
@@ -787,10 +788,11 @@ export class LeetCodeCrawler {
    * order typed and whatever the case (BACKLOG P2-56).
    * So a search makes no request of its own and keeps no results: another one runs over the same list. The matches whose slug is
    * among `first` (the favourites, BACKLOG P2-120) come first, before the limit. When the list cannot be fetched, the search
-   * rejects with that LeetCodeError.
+   * rejects with that LeetCodeError — unless a list fetched before is kept, however old: then the search runs over that one
+   * (BACKLOG P2-48; `fetchProblemList`).
    * @throws LeetCodeError For every failure (network, timeout, rate-limited, blocked, graphql): a failed
    *   search rejects instead of resolving without matches, and nothing is kept — with the error of the list that
-   *   could not be fetched
+   *   could not be fetched, unless a list fetched before is kept, which is served then (BACKLOG P2-48)
    */
   async searchProblems(query: string, limit: number = 10, first?: ReadonlySet<string>): Promise<ListedProblem[]> {
     // The list through `fetchProblemList()`, whose entries are copies: `searchProblemList` hands out the entries it is given,
@@ -805,15 +807,17 @@ export class LeetCodeCrawler {
    * it from one activation to the next (P0-10c) — the store's when it was fetched later than the one in memory, as
    * another window's refresh is (BACKLOG P2-57). None, an older one or one of another shape is fetched again and
    * stored, and calls made while that fetch is on its way share it, its failure included. Nothing of a failed fetch
-   * is kept. Each call resolves with a list of its own: changing it changes nothing the crawler keeps. `clearCache()`
-   * forgets the list in memory alone.
+   * is kept. When the fetch fails and a list fetched before is kept — in memory or in the store, however old —, the
+   * call resolves with that one instead, and the next call fetches again (BACKLOG P2-48, a human's decision of
+   * 2026-11-30); with none kept it rejects, and `refreshProblemList()` rejects as before. Each call resolves with a
+   * list of its own: changing it changes nothing the crawler keeps. `clearCache()` forgets the list in memory alone.
    *
    * The list is whole or there is none: an empty one is refused like one LeetCode did not return, no page comes back
    * empty or short of what `total` leaves it, and a `total` above `PROBLEM_LIST_MAX` is refused at the first page. A
    * fetched list is kept for a day, and one that silently lacked problems would hide them for that long.
    * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an
    *   answer without a list, with an empty one or in another shape, and one that lists fewer problems than it counts
-   *   (blocked)
+   *   (blocked) — unless a list fetched before is kept, which is served then (BACKLOG P2-48)
    */
   async fetchProblemList(): Promise<ListedProblem[]> {
     return (await this.currentProblemList()).map(problem => ({ ...problem }));
@@ -867,7 +871,13 @@ export class LeetCodeCrawler {
 
   /**
    * The kept problem list itself, for `fetchProblemList` alone to copy: the one fetched less than a day ago — from
-   * memory, or from the store —, else the one every call fetches until it has arrived.
+   * memory, or from the store —, else the one every call fetches until it has arrived. When that fetch fails and a list
+   * fetched before is kept, however old, that one is served instead (BACKLOG P2-48, a human's decision of 2026-11-30):
+   * nothing is kept of the failure, and the next call fetches again. With no list kept, the failure is the call's.
+   *
+   * LeetCode's failures alone are answered so: a rejection that is no `LeetCodeError` is a defect of the crawler's own —
+   * only an injected transport or wait can make one —, and is thrown on as it was, for a saved list must not hide it. A
+   * `cancelled` error cannot reach here: this call waits for no token, and a download is cancelled by its last waiter alone.
    */
   private async currentProblemList(): Promise<ListedProblem[]> {
     const kept = this.keptListToServe();
@@ -875,7 +885,18 @@ export class LeetCodeCrawler {
       return kept.problems;
     }
     // Nothing younger than a day: the list as a fetch downloads it now
-    return this.downloadedProblemList();
+    try {
+      return await this.downloadedProblemList();
+    } catch (error) {
+      if (!(error instanceof LeetCodeError)) {
+        throw error;
+      }
+      const saved = this.savedList();
+      if (saved === undefined) {
+        throw error;
+      }
+      return saved.problems;
+    }
   }
 
   /**
@@ -944,11 +965,6 @@ export class LeetCodeCrawler {
     });
   }
 
-  /** `list` when it was fetched less than a day ago, else `undefined`. */
-  private freshList(list: StoredProblemList | undefined): StoredProblemList | undefined {
-    return list !== undefined && isFresh(list.fetchedAt) ? list : undefined;
-  }
-
   /**
    * The list served without a request, for `fetchProblemList` and `keptProblemList`: the one in memory when it was fetched
    * less than a day ago — unless the store holds one that LeetCode answered later, and that is as young (BACKLOG P2-57) —,
@@ -959,11 +975,31 @@ export class LeetCodeCrawler {
    * own list without asking again searched over the list from before the refresh until that was a day old. A store's list
    * is taken for being the later one, never for being the store's: one fetched before the list in memory leaves that list
    * as it is — a store that could not be written after a refresh still holds the list from before it —, and so does one
-   * dated in the future or of another shape. The list taken is kept in memory in place of the crawler's own.
+   * dated in the future or of another shape.
    */
   private keptListToServe(): StoredProblemList | undefined {
-    const kept = this.freshList(this.keptList);
-    const stored = this.storedList();
+    return this.listTakenFrom(isFresh);
+  }
+
+  /**
+   * The list saved, for a search to run over when LeetCode cannot be asked for a younger one (BACKLOG P2-48): the list in
+   * memory or in the store, whichever LeetCode answered later, as `keptListToServe` takes it — and of any age. One older
+   * than a day is saved, and one dated in the future, which a clock put back: it is the list LeetCode answered last.
+   * `undefined` when neither holds one of the list's shape. It is served by `currentProblemList` once the fetch of a list
+   * failed, and dated as it was: the next call fetches again.
+   */
+  private savedList(): StoredProblemList | undefined {
+    return this.listTakenFrom(() => true);
+  }
+
+  /**
+   * The list in memory or in the store, whichever LeetCode answered later (BACKLOG P2-57), among those `take` says yes of,
+   * by the time each was fetched: `isFresh` for the list served without a request, any age for the list saved. The list
+   * taken from the store is kept in memory in place of the crawler's own.
+   */
+  private listTakenFrom(take: (fetchedAt: number) => boolean): StoredProblemList | undefined {
+    const kept = this.keptList !== undefined && take(this.keptList.fetchedAt) ? this.keptList : undefined;
+    const stored = this.storedList(take);
     if (stored === undefined || (kept !== undefined && stored.fetchedAt <= kept.fetchedAt)) {
       return kept;
     }
@@ -972,12 +1008,12 @@ export class LeetCodeCrawler {
   }
 
   /**
-   * The store's list when it was fetched less than a day ago, else `undefined`: no store, nothing stored, a value of
-   * another shape, or one older than a day. It is kept in memory by `keptListToServe` alone, when it is the list served.
+   * The store's list when `take` says yes of the time it was fetched, else `undefined`: no store, nothing stored, or a
+   * value of another shape. It is kept in memory by `listTakenFrom` alone, when it is the list taken.
    */
-  private storedList(): StoredProblemList | undefined {
+  private storedList(take: (fetchedAt: number) => boolean): StoredProblemList | undefined {
     const stored: unknown = this.listStore?.get(PROBLEM_LIST_STORE_KEY);
-    return isStoredList(stored) && isFresh(stored.fetchedAt) ? stored : undefined;
+    return isStoredList(stored) && take(stored.fetchedAt) ? stored : undefined;
   }
 
   /**

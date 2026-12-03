@@ -268,14 +268,18 @@ Every search runs over LeetCode's problem list, which the extension keeps for 24
 since the list was downloaded is not found until the list is a day old; run `LeetCode: Refresh Problem List` from the
 Command Palette to download the list again then and there (about 42 requests) and to be told how many problems it
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
-extension had is left as it was. Every window is meant to take the refreshed list: when another VS Code window searches
+extension had is left as it was. A search asks LeetCode for the list again once the list is a day old, and when LeetCode
+does not deliver it then, the search runs over the list kept from before, however old it is: offline, you still find
+every problem that list held, and the next search asks LeetCode again.
+Every window is meant to take the refreshed list: when another VS Code window searches
 next, it takes the list this command stored, which is newer than the one it kept in memory. Whether one window sees what
 another stored has not been measured, the extension's tests opening one window, so that is a check to run by hand; until it
 is made, run the command in that window as well. No file needs to be open. Its shortcut is `Option+Cmd+J Cmd+R` /
 `Ctrl+Alt+J Ctrl+R`.
 **Cancel** on its progress notification stops the download: no message, and the list the extension had stays. The download of
 the list — by this command, or by a search once a day — is given 2 minutes in all, its pages and their retries together; past
-them it ends with `The problem list could not be downloaded in time` and keeps nothing. The 2 minutes count from the start of the download:
+them it ends with `The problem list could not be downloaded in time` and keeps nothing; a search with a list kept from before is then
+answered from that list, as above. The 2 minutes count from the start of the download:
 a command that joins one already on its way waits for what is left of them. With `leetcode.requestTimeoutSeconds` above `120`,
 a page that is not answered ends with that message, not with `LeetCode did not answer in time`.
 
@@ -865,7 +869,9 @@ error notification, which stays in the notification centre. Before, a failed sea
 - LeetCode API may be temporarily unavailable
 - Try again in a few minutes
 - A search that fails reports the cause as a row in the list (`Search error — press Enter to show the whole cause`, with
-  `Could not reach LeetCode …` under it) instead of only showing no problems. Enter on the row shows the cause as an error notification
+  `Could not reach LeetCode …` under it) instead of only showing no problems. Enter on the row shows the cause as an error
+  notification. A search fails only while the extension keeps no problem list: with one kept from before, the search runs
+  over that list when the refresh fails (see "Refresh Problem List")
 
 </details>
 
