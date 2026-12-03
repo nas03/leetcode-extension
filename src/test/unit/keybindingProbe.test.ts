@@ -653,14 +653,43 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // A Quick Open that does not list the file is an error that says so; Escape closes it.
     steps.length = 0;
     const unlisted = { ...app, inPage: vi.fn(async (expression: string) => !expression.includes('monaco-list-row')) };
-    await expect(probe.builtInsRegistered(unlisted, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not list probe.md first');
+    await expect(probe.builtInsRegistered(unlisted, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not list probe.md first within 50 ms');
     expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press escape']);
+    // A Quick Open that does not open, and a file that does not become the active tab, are errors naming the wait too.
+    const unopened = { ...app, inPage: vi.fn(async () => false) };
+    await expect(probe.builtInsRegistered(unopened, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not open within 50 ms: VS Code 1.74.0 cannot open probe.md');
+    const unshown = { ...app, inPage: vi.fn(async (expression: string) => !expression.includes('aria-label')) };
+    await expect(probe.builtInsRegistered(unshown, { version: '1.74.0', wait: 50 })).rejects.toThrow('probe.md did not become the active tab within 50 ms after Enter in Quick Open');
+    // Each wait for the page is the probe's deadline, 30 s, unless another is given (INFRA-214): this is the first Quick Open of its
+    // instance, and with 5 s it ended a run on Windows in CI at "did not list probe.md first". A listing that comes 20 s on is waited for;
+    // one that never comes is an error at 30 s, and not sooner, naming the wait.
+    vi.useFakeTimers();
+    try {
+      const listedAt = Date.now() + 20_000;
+      const late = { ...app, inPage: vi.fn(async (expression: string) => (expression.includes('monaco-list-row') ? Date.now() >= listedAt : app.inPage(expression))) };
+      active = 'probe.txt';
+      sources.length = 0;
+      sources.push('built-in extension vscode.git');
+      const reached = probe.builtInsRegistered(late, { version: '1.149.0', interval: 10 }).then((done) => done.presses, (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(await reached).toBe(1);
+      steps.length = 0;
+      let settled = '';
+      void probe.builtInsRegistered(unlisted, { version: '1.149.0' }).then(() => { settled = 'reached'; }, (error: Error) => { settled = error.message; });
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(settled).toBe('');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(settled).toBe('Quick Open did not list probe.md first within 30000 ms: VS Code 1.149.0 cannot open it, where the probe sees the keybindings of its built-in extensions registered');
+      expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press escape']);
+    } finally {
+      vi.useRealTimers();
+    }
     // The file did not close back onto the probe's: an error, for the checks after read the probe's file.
     const stuck = { ...app, runCommand: vi.fn(async () => {}) };
     sources.length = 0;
     sources.push('built-in extension vscode.git');
     active = 'probe.txt';
-    await expect(probe.builtInsRegistered(stuck, { version: '1.74.0', wait: 50 })).rejects.toThrow('probe.txt is not the active tab after "View: Revert and Close Editor"');
+    await expect(probe.builtInsRegistered(stuck, { version: '1.74.0', wait: 50 })).rejects.toThrow('probe.txt is not the active tab within 50 ms after "View: Revert and Close Editor"');
 
     // The instance without the extension waits so, and sleeps no more: read from the probe's text.
     const text = readFileSync(script, 'utf8');
