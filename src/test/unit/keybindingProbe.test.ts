@@ -2520,7 +2520,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         const run = spawnSync(process.execPath, [join(repo, 'scripts', 'test', 'keybinding.test.js')], { encoding: 'utf8', timeout: 20_000 });
         expect(run.error).toBeUndefined();
         expect(run.status).toBe(1);
-        expect(run.stderr).toContain('out/extension.js is missing');
+        // The path as the platform writes it: `out\extension.js` on Windows (INFRA-185, CI run 47090259084).
+        expect(run.stderr).toContain(`${join('out', 'extension.js')} is missing`);
         // It said so before it asked for a VS Code: the download would have gone into the repository.
         expect(run.stdout).toBe('');
         expect(existsSync(join(repo, '.vscode-test'))).toBe(false);

@@ -8,7 +8,8 @@ import { fillEmptyFile, realPath, whatIsAt, writeNewFile } from '../../problemFi
 // BACKLOG P1-9c: the disk behind three of the seam's deps (`whatIsAt`, `writeFile` and, since P2-33, `fillEmptyFile`, src/problemFile.ts) — and, since BACKLOG
 // P2-331, a file's real path (`realPath`), by which the command tells the document open with unsaved edits from the file it looks for (src/newFile.ts).
 // The seam's own specs prove how it answers what its deps report, on fakes; these run Node's file system in a folder of their own
-// under the system's temporary directory, removed after each spec. POSIX paths: the specs run on macOS and Linux.
+// under the system's temporary directory, removed after each spec. Paths are joined as the platform writes them; a spec that holds what
+// Windows does otherwise says so at it (INFRA-185).
 
 describe('the disk behind a problem file', () => {
   let root: string;
@@ -59,7 +60,8 @@ describe('the disk behind a problem file', () => {
     // Any failure of Node's, not the missing file alone
     it('gives the path back as spelled where a folder on the way is a regular file', async () => {
       await writeFile(join(root, 'leetcode'), 'not a folder');
-      await expect(realpath(file())).rejects.toMatchObject({ code: 'ENOTDIR' });
+      // Node's error is ENOTDIR on macOS and Linux, and ENOENT on Windows (INFRA-185, CI run 47090259084): there it is the missing file's
+      await expect(realpath(file())).rejects.toMatchObject({ code: process.platform === 'win32' ? 'ENOENT' : 'ENOTDIR' });
 
       expect(await realPath(file())).toBe(file());
     });
@@ -77,7 +79,9 @@ describe('the disk behind a problem file', () => {
     });
 
     // Zero bytes, and no regular file: filled, a device would be written to and a pipe with no reader would block the open
-    it('is a file, not an empty one, for a link to a device of zero bytes', async () => {
+    // POSIX alone: Windows has no `/dev/null` — the link made there points at nothing, which is nothing at the path (INFRA-185, CI run
+    // 47090259084) —, and its device of zero bytes, `NUL`, is not a file a link reaches
+    it.skipIf(process.platform === 'win32')('is a file, not an empty one, for a link to a device of zero bytes', async () => {
       await mkdir(join(root, 'leetcode'));
       await symlink('/dev/null', file());
 
@@ -99,9 +103,15 @@ describe('the disk behind a problem file', () => {
       expect(await whatIsAt(file())).toBe('nothing');
     });
 
-    it('rejects with the error for any other failure', async () => {
+    // POSIX alone: on Windows such a name is answered with ENOENT, the missing file's (INFRA-185, CI run 47090259084); the spec after it
+    // holds the rule there
+    it.skipIf(process.platform === 'win32')('rejects with the error for any other failure', async () => {
       // A name of 300 characters is longer than a file system takes: ENAMETOOLONG, neither ENOENT nor ENOTDIR
       await expect(whatIsAt(join(root, 'a'.repeat(300)))).rejects.toMatchObject({ code: 'ENAMETOOLONG' });
+    });
+
+    it('rejects with the error for any other failure, on every system: a path holding a null byte, which Node refuses before it asks the disk', async () => {
+      await expect(whatIsAt(join(root, 'a\0b'))).rejects.toMatchObject({ code: 'ERR_INVALID_ARG_VALUE' });
     });
   });
 

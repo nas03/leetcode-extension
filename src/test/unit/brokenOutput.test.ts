@@ -28,7 +28,10 @@ const epipe = () => Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
  * of CI on Linux has read each time; the gate of the Windows job has not been read (INFRA-128).
  */
 function writeErrorOf(report: string): string | undefined {
-    return /^Error: write (E[A-Z]+)\r?$/m.exec(report)?.[1];
+    // On Windows Node words the line otherwise — `Error: EPIPE: broken pipe, write` (INFRA-185, CI run 47090259084, Node v22.23.5) —,
+    // the same errno before the description libuv gives it.
+    const found = /^Error: (?:write (E[A-Z]+)|(E[A-Z]+): [^,\n]*, write)\r?$/m.exec(report);
+    return found?.[1] ?? found?.[2];
 }
 
 /**
@@ -88,6 +91,40 @@ Node.js v24.18.0
         expect(writeErrorOf(report)).toBe(code);
         // Each report says the same of itself in the lines Node prints after the stack
         expect(report).toContain(`  code: '${code}',\n  syscall: 'write'`);
+    });
+
+    // INFRA-185. As Node v22.23.5 printed it on windows-latest (CI run 47090259084, the control below): the whole of the child's stderr,
+    // as the job's log shows it — its lines' ends not shown there, `\n` here; the reader takes `\r\n` too.
+    const DIED_OF_EPIPE_ON_WINDOWS = `node:events:497
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: EPIPE: broken pipe, write
+    at Socket._write (node:internal/net:63:18)
+    at writeOrBuffer (node:internal/streams/writable:572:12)
+    at _write (node:internal/streams/writable:501:10)
+    at Writable.write (node:internal/streams/writable:510:10)
+    at Timeout._onTimeout ([eval]:3:34)
+    at listOnTimeout (node:internal/timers:585:17)
+    at process.processTimers (node:internal/timers:521:7)
+Emitted 'error' event on Socket instance at:
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  errno: -4047,
+  syscall: 'write',
+  code: 'EPIPE'
+}
+
+Node.js v22.23.5
+`;
+
+    it("names EPIPE in the report Windows's Node writes of the write's error, whose line names the errno first, with its lines' ends either way", () => {
+        expect(writeErrorOf(DIED_OF_EPIPE_ON_WINDOWS)).toBe('EPIPE');
+        expect(writeErrorOf(DIED_OF_EPIPE_ON_WINDOWS.split('\n').join('\r\n'))).toBe('EPIPE');
+        expect(DIED_OF_EPIPE_ON_WINDOWS).toContain("  syscall: 'write',\n  code: 'EPIPE'");
+        // An error of that wording on no write is none
+        expect(writeErrorOf(DIED_OF_EPIPE_ON_WINDOWS.replace('broken pipe, write', 'broken pipe, read'))).toBeUndefined();
     });
 
     it("names nothing where the report is of another death, or where EPIPE is a word of a line that is no write error", () => {
@@ -293,7 +330,7 @@ describe('a launcher whose output fails (src/test/brokenOutput.ts)', () => {
         const fixed = await run(true);
         expect(fixed).toEqual({ status: 7, stderr: 'interrupted' });
         // The control: without it the write's error ends the process, as it ended the launcher. Which errno the kernel answers is not
-        // asked (INFRA-153): EPIPE, or on macOS ENOTCONN too (`writeErrorOf`, above).
+        // asked (INFRA-153): EPIPE, or on macOS ENOTCONN too, in Windows's wording too (`writeErrorOf`, above).
         const control = await run(false);
         expect(writeErrorOf(control.stderr), control.stderr).toBeDefined();
         expect(control.status, control.stderr).toBe(1);

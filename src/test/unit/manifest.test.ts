@@ -400,3 +400,20 @@ describe('ignore files', () => {
         expect(negations('.gitignore')).toEqual([]);
     });
 });
+
+// INFRA-185. The first run of the gate on Windows read sources and docs with CRLF — the runner's git checks out with `core.autocrlf` —, and
+// the specs that read them line by line, or a line with its `\n`, were red for it (CI run 47090259084). `.gitattributes` has every text
+// file checked out with LF on every system; git's own answer for a source, a doc and the binary icon says the rule is the one in force.
+describe('.gitattributes', () => {
+    it('checks every text file out with LF, whatever the system: its first rule, which git applies to a source and a doc and not to the icon', () => {
+        const rules = read('.gitattributes').split('\n').map((line) => line.trim()).filter((line) => line !== '' && !line.startsWith('#'));
+        expect(rules[0]).toBe('* text=auto eol=lf');
+        const attributes = execFileSync('git', ['check-attr', 'text', 'eol', '--', 'src/extension.ts', 'GOTCHAS.md'], { cwd: root, encoding: 'utf8' });
+        expect(attributes.split('\n').filter((line) => line !== '')).toEqual([
+            'src/extension.ts: text: auto', 'src/extension.ts: eol: lf', 'GOTCHAS.md: text: auto', 'GOTCHAS.md: eol: lf',
+        ]);
+        // `text=auto` leaves a file git finds binary as it is
+        const icon = execFileSync('git', ['ls-files', '--eol', '--', 'leetcode.png'], { cwd: root, encoding: 'utf8' });
+        expect(icon).toMatch(/^i\/-text\s+w\/-text\s/);
+    });
+});

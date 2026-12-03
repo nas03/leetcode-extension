@@ -12664,7 +12664,7 @@ library), the fourth in words (INFRA-116's family: decision (3)); its Windows re
 **Size:** 161 raw lines over four files — the spec 107, BACKLOG 45, the two documents 9 —, for an `S` whose Done when is four
 sentences: the record is more than a quarter of it.
 
-### [ ] INFRA-185 · The unit specs on Windows: about 88 red in ten files at the first run of the gate there (CI run 47013268234) `M`
+### [x] INFRA-185 · The unit specs on Windows: about 88 red in ten files at the first run of the gate there (CI run 47013268234) `M`
 **Why:** INFRA-64 added `npm run check` to CI's `windows` job; its first run (2026-12-03, `windows-latest`, Node 22, on the user's push of
 `autonomy` @ `a04ef10`) failed at that step, so the job's suite and probe did not run. The red specs by file [read: the job's log]:
 `problemFile.test.ts` 32, `node16.test.ts` 31, `runnerPrelude.test.ts` 8, `pythonReads.test.ts` 5, `problemFileDisk.test.ts` 3,
@@ -12678,6 +12678,31 @@ fixed there with it, and CHANGELOG says so. Evidence is CI's `windows` job green
 lane works from the log's titles, and the integrator reads the next run.
 **Notes:** the user has no Windows machine (2026-12-03): no human run is asked; CI is the only Windows evidence.
 **Attempts:** 0
+**Done:** this commit, read from the log of CI run 47090259084 (`autonomy` @ `a79f7e9`, the newest Windows job): 97 red in eleven files
+there — the ten above, `claudeMd.test.ts` 3 and `dependabot.test.ts` 1 besides, `python.test.ts` green, `vscodeDownload.test.ts` 5 with
+INFRA-195's four. Four causes, each held on macOS as before and on Windows as the log read it; nothing of it run on Windows:
+- CRLF: the runner's git checked out with `core.autocrlf`, and a spec reading a source or a doc by its `\n` was red — `claudeMd` 3,
+  `dependabot` 1, `untitled` 2, `brokenOutput` 1 (the call's line in `runTest.ts`), `keybindingProbe` 1 (`ENDING_SIGNALS`),
+  `vscodeDownload` 1 (`runInFolder`'s two lines). `.gitattributes` has `* text=auto eol=lf` first; `manifest.test.ts` holds the rule
+  and git's own `check-attr` of a source and a doc, and the icon left binary. No file of the index changes (none held CRLF).
+- `\` in paths: `problemFile` 32 — expected joined paths written as the platform writes them (`native`), an absolute setting compared
+  as given; `node16` 31 — the compiler asked its host for `D:/a/…/src/node16-mutant.ts` with `/`, and the spec served it under
+  `resolve`'s `\` alone: each served file and folder is served under both; `keybindingProbe` 1 — `out\extension.js is missing`, read
+  through `join`.
+- Python's text mode writes `\r\n` on Windows (`python3` was there and ran): `pythonReads` 7, `runnerPrelude` 8 — the report, the output
+  and the error output taken `\r\n` as `\n` on Windows alone (`fromPython`); the extension reads either already (`/\r?\n/`,
+  `src/runExamples.ts`), so no code change. Node's report of the closed pipe reads `Error: EPIPE: broken pipe, write` there:
+  `writeErrorOf` (`brokenOutput`) reads that wording too, a row of the report as the log printed it.
+- The disk (`problemFileDisk` 4): `realpath` through a regular file answered `ENOENT`, held per platform; the link to `/dev/null` and the
+  name of 300 characters (`ENOENT` there) skip themselves on Windows, their reasons at them, and a spec of a null byte
+  (`ERR_INVALID_ARG_VALUE`) holds "any other failure rejects" on every system. **A bug of the extension's:** `writeFile`'s `wx` resolved
+  over a link whose target is missing, where the spec wants `EEXIST` — `writeNewFile` refuses a link at the path itself now, by
+  `lstat`, on every system (mutant: with `w` for `wx` the link's spec stays green on macOS by that guard alone, the file's goes red;
+  CHANGELOG says so).
+GOTCHAS.md has a bullet of all of it, and `claudeMd.test.ts`'s floor is 45. Gate on macOS: `npm run check` exit 0 (3702 passing),
+`npm run test:ext` 361 passing and 3 pending, then 1 in its folder run. Evidence on Windows is the integrator's read of the next run
+after a human's push; Python's default
+`python3` on Windows is INFRA-210.
 
 ### [x] INFRA-200 · Dependabot's three pull requests for the actions' majors: `checkout` 4 → 7, `setup-node` 4 → 6, `cache` 4 → 6 `S`
 **Why:** with the config on `main` (INFRA-147), Dependabot holds three pull requests open: #1 `actions/cache` 4 → 6, #2 `actions/checkout`
@@ -13120,7 +13145,7 @@ rename by `EPERM` or `EBUSY` — a bounded retry of the rename and of the remova
 what is left.
 **Blocked:** a human's push and reading of that run — unblocked when its log is in this record. **Attempts:** 0 — nothing was built.
 
-### [ ] INFRA-195 · The launcher's three staging specs read `os.tmpdir()` as the library does: on Windows that is the machine's temporary folder, not the run's own `S`
+### [x] INFRA-195 · The launcher's three staging specs read `os.tmpdir()` as the library does: on Windows that is the machine's temporary folder, not the run's own `S`
 **Why:** INFRA-20b's specs in `src/test/unit/vscodeDownload.test.ts` — `the library stages its archive in a temporary folder of the run's
 own while the call runs`, `leaves another run's archive in the folder the runs share alone`, `leaves TMPDIR as it found it` — read
 `tmpdir()` inside their stand-in and hold it to be the folder of the run's own under `tmp`. The helper sets `TMPDIR` alone, and on
@@ -13133,6 +13158,23 @@ probe's download, for this reason (`keybindingProbe.test.ts`).
 itself there for what cannot, its reason written at it; GOTCHAS.md has the bullet — `os.tmpdir()` on Windows and `TMPDIR` — and
 `src/test/unit/claudeMd.test.ts`'s floor with it; a run on macOS and Linux is as green as before. Evidence on Windows is CI's `windows`
 job once INFRA-185 lets it past the gate (INFRA-12d's record): the lane works from the titles, and the integrator reads the next run.
+**Done:** this commit, with INFRA-185. CI run 47090259084 had four red, not three: `two calls of one process, whichever ends first` too,
+each with the machine's `…\AppData\Local\Temp` where the folder of the run's own was asked for. The four read the folder through
+`stagedIn` (`vscodeDownload.test.ts`): `os.tmpdir()` on macOS and Linux, as before; on Windows the folder the helper names in `TMPDIR`,
+so that there they hold the folder of the run's own made under `tmp`, named with the pid, shared by two calls and removed, and `TMPDIR`
+put back — not that the library stages in it, which it does not there (a zip read into memory, INFRA-38); the reason is at `stagedIn`.
+None skips: what cannot hold is not asked there. The Windows branch was run on macOS once, forced (`|| true`): the four green. GOTCHAS.md
+has the bullet; `claudeMd.test.ts`'s floor is 45.
+
+### [ ] INFRA-210 · Run Examples and Debug Examples start `python3` by default, a name a Windows install of Python may not have `S`
+**Why:** Found while doing INFRA-185. `interpreterOf` (`src/runExamples.ts`) falls back on `python3` on every system when
+`python.defaultInterpreterPath` is unset; its comment says `python` is refused as Python 2 or nothing on many machines. On Windows the
+installer of python.org puts `python.exe` and the launcher `py.exe` on the path, and `python3` is at most the Store's alias, which opens
+the Store [read, not run: no Windows machine]. CI's `windows-latest` had a `python3` (the specs of the runner ran there, run 47090259084),
+so no spec turned red for it. The message names the setting when Python cannot be started, so a user is told what to do.
+**Done when:** a human decides whether `interpreterOf` falls back on `python` (or `py -3`) on Windows; if so, the specs of `interpreterOf`
+hold it by `process.platform`, README says so, and CHANGELOG has the line.
+**Notes:** needs a human's decision; nothing to build before it.
 
 ### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read `S`
 **Why:** INFRA-116's comment on `autonomy` names the test files whose code reads the library's transpiled folder, and its spec

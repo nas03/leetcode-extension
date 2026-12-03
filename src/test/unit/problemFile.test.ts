@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'fs';
-import { join, resolve } from 'path';
+import { join, resolve, sep } from 'path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { LeetCodeError } from '../../leetcodeApi';
@@ -87,19 +87,26 @@ describe('solutionFileName', () => {
   });
 });
 
+/**
+ * A path the specs write with `/`, as the platform writes it: itself on macOS and Linux, with `\` on Windows, where the code's
+ * `join` writes that (INFRA-185, CI run 47090259084: `expected '\ws\leetcode' to be '/ws/leetcode'`). Only a path the code joins
+ * is so written; one it hands back as given (an absolute setting) is compared as given.
+ */
+const native = (path: string): string => path.split('/').join(sep);
+
 describe('solutionFolder', () => {
-  // [the folder it gives, the setting, its value, the workspace folders]. POSIX paths: the specs run on macOS and Linux
+  // [the folder it gives, the setting, its value, the workspace folders]. POSIX paths, a joined one as the platform writes it (`native`)
   const cases: [string | undefined, string, string, string[]][] = [
-    ['/ws/leetcode', 'unset', '', ['/ws', '/other']],
-    ['/ws/leetcode', 'blank', '  ', ['/ws']],
+    [native('/ws/leetcode'), 'unset', '', ['/ws', '/other']],
+    [native('/ws/leetcode'), 'blank', '  ', ['/ws']],
     [undefined, 'unset, and no folder is open', '', []],
     ['/elsewhere/solutions', 'an absolute path', '/elsewhere/solutions', ['/ws']],
     ['/elsewhere/solutions', 'an absolute path, and no folder is open', '/elsewhere/solutions', []],
     ['/elsewhere/solutions', 'an absolute path with blanks around it', '  /elsewhere/solutions  ', ['/ws']],
-    ['/ws/solutions', 'a relative path', 'solutions', ['/ws', '/other']],
+    [native('/ws/solutions'), 'a relative path', 'solutions', ['/ws', '/other']],
     // What the README says the setting accepts (P1-9f): `~` is a folder name like any other, and `..` leaves the first folder
-    ['/ws/~/leetcode', "a relative path that starts with `~`, which is not expanded", '~/leetcode', ['/ws']],
-    ['/x', 'a relative path with `..`, which leaves the first workspace folder', '../x', ['/ws', '/other']],
+    [native('/ws/~/leetcode'), "a relative path that starts with `~`, which is not expanded", '~/leetcode', ['/ws']],
+    [native('/x'), 'a relative path with `..`, which leaves the first workspace folder', '../x', ['/ws', '/other']],
     [undefined, 'a relative path, and no folder is open', 'solutions', []],
   ];
 
@@ -113,14 +120,14 @@ describe('solutionFolder', () => {
 describe('solutionFolderOfSetting', () => {
   // [the folder it gives, the setting's value, the workspace folders]. POSIX paths, as above
   const notStrings: [string | undefined, unknown, string[]][] = [
-    ['/ws/leetcode', undefined, ['/ws', '/other']],
-    ['/ws/leetcode', 7, ['/ws']],
-    ['/ws/leetcode', true, ['/ws']],
-    ['/ws/leetcode', null, ['/ws']],
-    ['/ws/leetcode', { folder: '/elsewhere/solutions' }, ['/ws']],
+    [native('/ws/leetcode'), undefined, ['/ws', '/other']],
+    [native('/ws/leetcode'), 7, ['/ws']],
+    [native('/ws/leetcode'), true, ['/ws']],
+    [native('/ws/leetcode'), null, ['/ws']],
+    [native('/ws/leetcode'), { folder: '/elsewhere/solutions' }, ['/ws']],
     // A value whose text would be an absolute path: a command that turned the value into a string would put the files
     // there, and no other row of this table would notice
-    ['/ws/leetcode', ['/elsewhere/solutions'], ['/ws']],
+    [native('/ws/leetcode'), ['/elsewhere/solutions'], ['/ws']],
     [undefined, ['/elsewhere/solutions'], []],
   ];
 
@@ -130,8 +137,8 @@ describe('solutionFolderOfSetting', () => {
 
   it('gives the folder of a string as `solutionFolder` does', () => {
     expect(solutionFolderOfSetting('/elsewhere/solutions', [])).toBe('/elsewhere/solutions');
-    expect(solutionFolderOfSetting('solutions', ['/ws', '/other'])).toBe('/ws/solutions');
-    expect(solutionFolderOfSetting('  ', ['/ws'])).toBe('/ws/leetcode');
+    expect(solutionFolderOfSetting('solutions', ['/ws', '/other'])).toBe(native('/ws/solutions'));
+    expect(solutionFolderOfSetting('  ', ['/ws'])).toBe(native('/ws/leetcode'));
   });
 });
 
@@ -160,9 +167,9 @@ const problem: LeetCodeProblem = {
   language: 'python3',
 };
 
-/** POSIX paths: the specs run on macOS and Linux. */
+/** POSIX paths; the file's, which the seam joins, as the platform writes it (`native`). */
 const folder = '/ws/leetcode';
-const file = `${folder}/${name}`;
+const file = native(`${folder}/${name}`);
 
 /** What a new file holds: the problem as `formatProblemContent` writes it (src/test/unit/text/python.test.ts). */
 const content = [
@@ -327,7 +334,7 @@ describe('createProblemFile', () => {
   it('names the file by the ending the deps give, and leaves a file of the same problem in another language as it is', async () => {
     const calls: Call[] = [];
     const shown = nothingShown();
-    const javaFile = `${folder}/118-pascals-triangle.java`;
+    const javaFile = native(`${folder}/118-pascals-triangle.java`);
     const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, solution]]) });
 
     await createProblemFile(pick, { ...deps, fileEnding: 'java' });
@@ -345,7 +352,7 @@ describe('createProblemFile', () => {
   it('names the file of a language told apart by what the deps give, and does not look for the file of the language that keeps the extension', async () => {
     const calls: Call[] = [];
     const shown = nothingShown();
-    const pandasFile = `${folder}/118-pascals-triangle.pythondata.py`;
+    const pandasFile = native(`${folder}/118-pascals-triangle.pythondata.py`);
     const { deps, files } = fakeDeps(calls, shown, { files: new Map([[file, solution]]) });
 
     await createProblemFile(pick, { ...deps, fileEnding: 'pythondata.py' });
@@ -361,8 +368,8 @@ describe('createProblemFile', () => {
     const calls: Call[] = [];
     const shown = nothingShown();
     // MySQL keeps `sql`: its file is the one named by the extension alone, whatever file of another dialect is there
-    const mysqlFile = `${folder}/118-pascals-triangle.sql`;
-    const postgresqlFile = `${folder}/118-pascals-triangle.postgresql.sql`;
+    const mysqlFile = native(`${folder}/118-pascals-triangle.sql`);
+    const postgresqlFile = native(`${folder}/118-pascals-triangle.postgresql.sql`);
     const { deps, files } = fakeDeps(calls, shown, { files: new Map([[postgresqlFile, solution]]) });
 
     await createProblemFile(pick, { ...deps, fileEnding: 'sql' });

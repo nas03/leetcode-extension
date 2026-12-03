@@ -5,6 +5,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: New Problem File` no longer writes over a symbolic link on Windows**: where a link whose target is missing stood at the
+  problem file's path, the create-only write was accepted on Windows, where macOS and Linux refuse it. A link at the path is now refused on
+  every system, and the command opens what is there as for any file it finds (BACKLOG INFRA-185).
 - **`LeetCode: New Problem File` no longer fills an empty problem file under unsaved edits when its folder is spelled another way**: the file
   open in VS Code with unsaved edits was found by the exact spelling of its path, and was filled as a closed one when its folder was named
   through a symbolic link to it — in the setting `leetcode.workspaceFolder` or by the workspace — or in another letter case on a disk that

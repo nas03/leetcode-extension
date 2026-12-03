@@ -41,6 +41,13 @@ function readWithPython(texts: readonly string[]): unknown {
   return JSON.parse(run.stdout);
 }
 
+/**
+ * What Python wrote in text mode, its line breaks as on macOS and Linux: on Windows Python's text mode ends a line with `\r\n`, in the report's file and on
+ * its output alike (INFRA-185, CI run 47090259084: `'PASS example 1\r'`), and the extension reads either (`/\r?\n/`, src/runExamples.ts). Elsewhere the text
+ * as it came, so that a `\r` there stays red.
+ */
+const fromPython = (text: string): string => (process.platform === 'win32' ? text.split('\r\n').join('\n') : text);
+
 /** The code points of the characters of `value`. */
 const points = (value: string): number[] => Array.from(value, char => char.codePointAt(0) ?? 0);
 const string = (value: string): Literal => ({ kind: 'string', value });
@@ -121,8 +128,8 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
       const env = { ...process.env, PYTHONIOENCODING: encoding };
       const run = spawnSync('python3', [join(folder, 'runner.py'), ...(debugged ? [] : [report])], { cwd: folder, encoding: 'utf8', timeout: 20_000, env });
       return debugged
-        ? { status: run.status, stderr: '', stdout: run.stdout, reported: run.stderr }
-        : { status: run.status, stderr: run.stderr, stdout: run.stdout, reported: readFileSync(report, 'utf8') };
+        ? { status: run.status, stderr: '', stdout: fromPython(run.stdout), reported: fromPython(run.stderr) }
+        : { status: run.status, stderr: fromPython(run.stderr), stdout: fromPython(run.stdout), reported: fromPython(readFileSync(report, 'utf8')) };
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
@@ -236,7 +243,7 @@ describe.skipIf(!hasPython3)('the runner writes nothing beside the solution, sta
       const { command, cwd, env: added, reportIsFile } = start(folder, report);
       const run = spawnSync('python3', command, { cwd, encoding: 'utf8', timeout: 20_000, env: { ...env, ...added } });
       expect([run.status, reportIsFile ? run.stderr : run.stdout], reportIsFile ? run.stdout : run.stderr).toEqual([0, '']);
-      const reported = reportIsFile ? readFileSync(report, 'utf8') : run.stderr;
+      const reported = fromPython(reportIsFile ? readFileSync(report, 'utf8') : run.stderr);
       expect(reported.split('\n')).toEqual(['PASS example 1', '1/1 examples passed', '']);
       // The folder holds the solution and the runner alone: no __pycache__, and the report's file only where the start gives one
       expect(readdirSync(folder).sort()).toEqual(reportIsFile ? ['report.txt', 'runner.py', 'solution.py'] : ['runner.py', 'solution.py']);

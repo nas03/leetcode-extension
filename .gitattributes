@@ -1,2 +1,6 @@
+# Every text file is checked out with LF on every system: specs read sources and docs line by line, and a Windows checkout
+# (core.autocrlf) gave them CRLF (INFRA-185, CI run 47090259084). Binary files are left as they are.
+* text=auto eol=lf
+
 # Parallel lanes both append to [Unreleased]; keep both sides.
 CHANGELOG.md merge=union
