@@ -47,8 +47,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   you leave between the words, as LeetCode's own search matched them, here in the order you type them. Since the search runs over the
   problem list the extension keeps, a title had to contain the text as typed, its words next to each other (BACKLOG P2-56).
 - **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
-  and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
-  the search starts until it answers. The favourites listed before you typed stay above it and can be picked meanwhile (BACKLOG P2-49).
+  and the list used to sit busy with no row and no word. It now shows one row, `Awaiting LeetCode's catalogue`, whose detail says that
+  `LeetCode's problem list is being downloaded, before the search can answer`, from the moment the search starts until it answers. The
+  favourites listed before you typed stay above it — the label holds no word a search is likely to type, such as `problem` or `list` — and
+  can be picked meanwhile (BACKLOG P2-49, P2-368, P2-369).
 - **The row you moved the focus to keeps it while the list waits for LeetCode's problem list**: the row that says the list is downloading
   comes with the search and goes with the answer, and each time it did VS Code put the focus back on the first row and scrolled the list to
   the top — while the first search of a day downloaded the list, a user who had walked down the favourites found the focus elsewhere as

@@ -7203,7 +7203,7 @@ the older search's timer, and nothing runs between the callback and that line. B
 search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
 answer and one for the failure.
 
-### [ ] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
+### [x] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
 **Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text
 that its own label matches is measured by nothing: P2-49b's suite spec typed `pasc`, which is in no line of the row, and found the row under
 the favourite. With `problem` typed, and a favourite whose line holds the word too, VS Code may sort the row first. The command sets the
@@ -7252,8 +7252,31 @@ it is, and the doc comment of `downloadingRow` (`src/pickProblem.ts`), which tel
 **Attempts:** 0
 About 159 raw lines over four files for an `S` — the spec's 92, BACKLOG's 54, `src/pickProblem.ts`'s comment 8, CLAUDE.md's 5 (2026-12-03).
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the label is reworded so that it holds no word a search is likely to type (not `list`, `problem`, `download`); the suite spec of the Done when holds the order with the new label. Built with P2-369. Ready.
+**Done:** this commit — the label is `Awaiting LeetCode's catalogue`, built with P2-369 (2026-12-03); the row's constants in both
+`pickProblem.test.ts` follow. A unit spec holds the label to the decision — none of `list`, `problem`, `download` — and further: no digit,
+no word of a captured title, and a first word that begins with two letters no captured title's word begins with. The suite's table, on VS
+Code's own list, has seven rows [executed 2026-12-03, macOS arm64, 1.149.0 and 1.74.0]: the three words and `sum`, the row under every
+favourite that matches with the focus on the first, and `le` and `cat` — the start of a word of the label that titles' words begin with
+too —, the row under `Letter Combinations of a Phone Number` and under `Cat and Mouse`. Why the first word [executed, 1.149.0 alone, by a
+throwaway since removed: the row on the list, typed on a letter at a time, fifteen favourites kept]: with a first word `Fetching…`, `fe`
+typed listed the row above `Best Time to Buy and Sell Stock with Transaction Fee` — the one captured title whose word begins so — and put
+the focus on it, as `download` did with the old label; under `f`, `a`, `l`, `c`, `le`, `ca`, `cat`, `co` and `li` the row was last, a
+favourite focused. With `Awaiting…`: the same under `a`, `le`, `ca`, `cat`, `co` and `li`; under `aw` the row first over a weak match, under
+`awa` alone — no title's word begins so [read, `git grep -o` over the five pages: `aw` and `ob` begin no title's word, `up` one
+(`Binary Tree Upside Down`), `fe` one (`Transaction Fee`)]. Not read, the order being VS Code's (P2-410, P2-417): why a word of the label's that a
+title shares leaves the row under the favourite while a first word's start takes it above; under one letter typed the favourites came by
+label, under `le` `0141. Linked List Cycle` first of five. Mutants [run again at the commit, after a session was cut off]: the unit spec's
+constant — `Fetching…` red by `fee`, a label holding `list` red by its word, a digit red by the digit. In the suite [1.149.0], the old label
+in the code and in the suite's constant, the table as committed: five of the seven red by the table's own claim of the word — `list` (both
+rows), `problem` and `download` held to be in no part of the label, `cat` held to be in it —, `sum`'s and `le`'s green; with the table's
+claims turned with that label: the specs of `list` and `download` red — `list` with five kept by the order, the other two by the focus on
+the row —, `problem`'s, `sum`'s, `le`'s and `cat`'s green, the row having stood under `Problem Solver` with the old label too.
+README's two lines name the label, and its sentence of the favourites says that the label holds no word a search is likely to type.
+Review of the build (loop-reviewer, foreground: 8.2 min; it ran `npm run check`): APPROVE, no must-fix; taken — the doc comment's `aw` now
+names the five captured pages, the suite's constant names each case (P2-369's review had it an optional not), a comment of the suite gave
+two reasons for the focus on a favourite where one is (a nit), README's colon (a nit); filed P2-420: the label's spec reads the constant.
 
-### [ ] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
+### [x] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
 **Why:** Found in the review of P2-49. The detail of the row (`downloadingRow`, `src/pickProblem.ts`) is `The first search of the day
 downloads it, before the search can answer`. A search waits for a download too while `LeetCode: Refresh Problem List` downloads into a crawler
 that kept nothing, and after a list went stale while the list was open; in the first of those it is the refresh that downloads, not the
@@ -7292,6 +7315,24 @@ Review (loop-reviewer, foreground: 8.1 min): APPROVE, no must-fix; three should-
 lines that go stale under "it stands as it is", and a CHANGELOG bullet that follows from the new wording —, one optional not (the suite's
 comment over its constant names the first case alone); the mutants it read, not having one to run with: their counts are the runs' above.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the Done when's wording for the detail — `LeetCode's problem list is being downloaded, before the search can answer` —, the row's constants in both `pickProblem.test.ts` following; built with P2-368. Ready.
+**Done:** this commit — the detail is `LeetCode's problem list is being downloaded, before the search can answer`, built with P2-368
+(2026-12-03). The constants of both `pickProblem.test.ts` follow and the specs read them; CHANGELOG `[Unreleased]`'s bullet of P2-49 quotes
+the detail, for the row is new since the last release; the doc comment of `downloadingRow` and the comment over the unit spec's three cases
+say the decision. Nothing in README, which quotes the label alone.
+
+### [ ] P2-420 · The label's unit spec reads the spec's constant, not the row the command makes, and knows 500 of LeetCode's titles `S`
+**Why:** Found in the review of P2-368 (loop-reviewer, APPROVE). The spec "holds no word a search is likely to type"
+(`src/test/unit/pickProblem.test.ts`) reads the label of the file's constant `downloadingRow`, which is held to the row the command
+makes by other specs alone — the P2-369 specs' `toEqual(downloadingRow)` and the suite's `pick.items.at(-1)`. And the words it holds
+the label against are those of the five captured pages' titles (`capturedTitles`, `src/test/unit/capturedList.ts`): 500 of LeetCode's
+problems, so a label holding a word of a title past them passes.
+**Done when:** the spec reads the row from the list — a crawler that keeps no list, a search typed, `list.items.at(-1)` — and holds
+that row's label, with the spec's constant no longer read there; and a failure says that the titles read are the five pages' 500.
+Widening them needs a human's capture of the rest of the list (rule 9: the loop is offline): a `Captured (human, …)` line here once
+there is one.
+**Notes:** Nothing is unchecked today — the two constants are held to the code by the specs named —; this makes the label's spec stand
+on its own. [read, not run] A label in `downloadingRow` (`src/pickProblem.ts`) changed alone turns the specs named red and the label's
+spec green, for it reads the constant.
 
 ### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
 **Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,

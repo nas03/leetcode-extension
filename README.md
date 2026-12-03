@@ -200,11 +200,12 @@ new rows are in, and Enter there closes it. Only when you delete all you typed d
 favourites again.
 
 The first search of a day waits for LeetCode's problem list, which it downloads before it can answer, and the list says so: one row,
-`Downloading LeetCode's problem list`, is on the list from the moment the search starts until it answers (see "Autocomplete is
-slow"). The favourites listed before you typed stay above it — those that match what you typed, for VS Code hides the others — and can
-be picked meanwhile; the row of a failed search gives way to it. That row is no problem either: Enter on it closes the list and
-fetches nothing. The row you have moved the focus to keeps it, and the list keeps its place, while that row comes and goes: when
-the answer replaces the rows, the focus stays on the problem you had it on, as long as the answer holds it.
+`Awaiting LeetCode's catalogue`, is on the list from the moment the search starts until it answers (see "Autocomplete is
+slow"). The favourites listed before you typed stay above it — those that match what you typed, for VS Code hides the others; the
+row's label holds no word a search is likely to type, such as `problem` or `list` — and can be picked meanwhile. The row of a failed
+search gives way to it. That row is no problem either: Enter on it closes the list and fetches nothing. The row you have moved the
+focus to keeps it, and the list keeps its place, while that row comes and goes: when the answer replaces the rows, the focus stays on
+the problem you had it on, as long as the answer holds it.
 
 ### Favourites
 
@@ -822,7 +823,7 @@ it closes the list and fetches nothing. Before, a failed search left the list em
 
 - A search starts 50 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
   exception is the first search of a day, and any typed while it is still on its way: they wait for the list to download first
-  (about 42 requests in a row), and the list says so in one row, `Downloading LeetCode's problem list`, until they answer (see
+  (about 42 requests in a row), and the list says so in one row, `Awaiting LeetCode's catalogue`, until they answer (see
   "Search Examples")
 - The problem list is kept for 24 hours, in the window and in VS Code's storage for the extension. A problem you fetched is kept for
   5 minutes, so fetching it again asks LeetCode for nothing

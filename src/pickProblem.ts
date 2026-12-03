@@ -121,18 +121,26 @@ function failureRow(cause: string): vscode.QuickPickItem {
  * before the search can answer. The same row in each case that is so (BACKLOG P2-369): the first search of a day, which downloads the
  * list itself; a search asked once the kept list is a day old, which downloads it again; and a search asked while "LeetCode: Refresh
  * Problem List" downloads the list into a crawler that kept nothing — the refresh's download, which the search shares. The detail
- * describes the first alone; whether it is worded for each is a human's to decide. On the list from the moment such a search is
- * asked until it answers, under the rows the list shows: the favourites listed before anything was typed stay above it — as the
- * command sets the rows; under typed text that this row's label holds VS Code lists the rows that match in an order of its own,
- * this row among them (BACKLOG P2-368) — and
+ * says each case (BACKLOG P2-369, a human's decision). On the list from the moment such a search is asked until it answers, under the
+ * rows the list shows: the favourites listed before anything was typed stay above it — as the command sets the rows; once text is
+ * typed VS Code lists the rows that match in an order of its own (BACKLOG P2-410) — and
  * stay pickable, for they are no answer of the search; a row of a failed search gives way to it, as the rows are made again from the
  * problems alone. Like that row it stays listed whatever is typed (`alwaysShow`) and is no `ProblemRow`: Enter on it closes the list and
  * fetches nothing.
+ *
+ * The label holds no word a search is likely to type — not `list`, `problem` or `download` — (BACKLOG P2-368, a human's decision).
+ * Under text that a label holds, VS Code lists the row by its own match among the favourites that match, above one whose line
+ * matches worse, and the keystroke after puts the focus on the first row listed: Enter there closed the list on the row, which is
+ * no problem. So what the list is and what is waited for is the detail's to say. The first word begins with two letters — `aw` — that no
+ * word of the five captured pages' titles begins with, 500 of LeetCode's problems: read on VS Code's own list, letters typed that match a
+ * label from its first letter put it above a favourite whose word begins with them (`fe` over `Transaction Fee`, with a label
+ * `Fetching…`), where a word of the label's that begins so stays under it (`le`, `ca`, `co`). A label can only be less likely to match,
+ * never unable to: VS Code matches the letters typed, a space for a space (BACKLOG P2-306).
  */
 function downloadingRow(): vscode.QuickPickItem {
   return {
-    label: "Downloading LeetCode's problem list",
-    detail: 'The first search of the day downloads it, before the search can answer',
+    label: "Awaiting LeetCode's catalogue",
+    detail: "LeetCode's problem list is being downloaded, before the search can answer",
     alwaysShow: true,
   };
 }

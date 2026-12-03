@@ -7,7 +7,7 @@ import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem } from '../../search/local';
-import { capturedDifficulties, capturedPaidOnly } from './capturedList';
+import { capturedDifficulties, capturedPaidOnly, capturedTitles } from './capturedList';
 
 /**
  * The row that says a search waits for LeetCode's problem list (BACKLOG P2-49): the first search of a day downloads the list before it can
@@ -41,7 +41,7 @@ const twoSum: ListedProblem = { questionId: '1', title: 'Two Sum', titleSlug: 't
 const pascalsTriangle: ListedProblem = { questionId: '118', title: "Pascal's Triangle", titleSlug: 'pascals-triangle', difficulty: 'Easy', paidOnly: false };
 
 /** The row that says a search waits for LeetCode's problem list, as the command makes it. */
-const downloadingRow = { label: "Downloading LeetCode's problem list", detail: 'The first search of the day downloads it, before the search can answer', alwaysShow: true };
+const downloadingRow = { label: "Awaiting LeetCode's catalogue", detail: "LeetCode's problem list is being downloaded, before the search can answer", alwaysShow: true };
 
 /** What the user does with the list of the spec's own — and where the focus is, which the test sets as the arrow keys move it (BACKLOG P2-366). */
 interface Use {
@@ -381,8 +381,8 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
 
     // BACKLOG P2-369. The row's detail says "the first search of the day", and the list shows the row in two other cases too. They are told apart
     // by the crawler alone, `keepsProblemList()` being false in each (src/test/unit/leetcodeCrawler.network.test.ts); nothing in it is VS Code's,
-    // for the command makes the same row of that answer. Whether the detail is worded for each is a human's to decide; the row as it is, in each
-    // case, is held here.
+    // for the command makes the same row of that answer. The detail said the first case alone; worded for each since a human's decision of
+    // 2026-12-03, it is held here in each case.
     /** LeetCode's page of the problem list as `fetchProblemList` reads it: Two Sum alone, the id as `frontendQuestionId`. */
     const pageOfTwoSum = () => ({
         data: {
@@ -480,6 +480,36 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
 
         list.escape();
         await run;
+    });
+
+    // BACKLOG P2-368, a human's decision of 2026-12-03: the label is reworded so that it holds no word a search is likely to type — not
+    // `list`, `problem` or `download`. The row is marked `alwaysShow`, and on VS Code's own list, once text is typed, VS Code lists the rows
+    // that match it in an order of its own (BACKLOG P2-410): with `problem` and `list` in the label it listed the row above a favourite whose
+    // line matched worse, and the keystroke after put the focus on it, where Enter closes the list on a row that is no problem. A label can
+    // only be less likely to match, never unable to. What a search types is a problem's number or a title's words: no digit is in the label,
+    // and no word of it is a word of a title of the five captured pages — the 500 problems of LeetCode's list the loop has offline. The
+    // first word's two first letters are held too: read on VS Code's own list [2026-12-03, 1.149.0, the record of P2-368 in BACKLOG], the
+    // letters typed matching a label from its first letter went above a favourite whose word began with them — `fe` over `Transaction
+    // Fee` with a label `Fetching…` — where a word of the label's that began so stayed under it (`le`, `ca`, `co`). So no word of a
+    // captured title begins with them. Where VS Code lists the row under the three words is the suite's reading (src/test/suite/pickProblem.test.ts)
+    it("holds no word a search is likely to type: not `list`, `problem` or `download`, no digit, and no word or word's start of a captured title", () => {
+        const label = downloadingRow.label.toLowerCase();
+        for (const word of ['list', 'problem', 'download']) {
+            expect(label.includes(word), `"${word}" in the label`).toBe(false);
+        }
+        expect(label, 'the label holds no digit: a number typed does not match it').not.toMatch(/[0-9]/);
+
+        const titleWords = new Set(capturedTitles.flatMap((title) => title.toLowerCase().split(/[^a-z0-9']+/)));
+        for (const word of label.split(' ')) {
+            expect(titleWords.has(word), `"${word}" of the label is a word of a captured title`).toBe(false);
+        }
+        const start = label.split(' ')[0].slice(0, 2);
+        expect([...titleWords].filter((word) => word.startsWith(start)), `a word of a captured title begins with "${start}"`).toEqual([]);
+        // The controls: the reading knows a title's word where there is one, and a word beginning with two letters where there is one —
+        // `fetching` for a first word would have found `fee`
+        expect(titleWords.has('list')).toBe(true);
+        expect(titleWords.has('sum')).toBe(true);
+        expect([...titleWords].filter((word) => word.startsWith('fe'))).toContain('fee');
     });
 });
 
