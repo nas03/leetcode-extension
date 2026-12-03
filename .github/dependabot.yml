@@ -1,7 +1,13 @@
 # Dependabot, once a week: newer versions of the GitHub Actions the CI workflow uses and of package.json's
 # devDependencies. src/test/unit/dependabot.test.ts parses this file, so it must stay valid YAML, and a
 # dependency that `npm run check` refuses to move must be ignored here: a pull request that bumps one is red
-# until a human closes it. Dependabot itself runs on GitHub only; a human reviews and merges what it opens.
+# until a human closes it. One exception, by a human's decision (BACKLOG.md, INFRA-116): `@vscode/test-electron`
+# gets no rule. The test files whose code names a file of the library by a path read its transpiled out/ folder, to hold this
+# repository's tooling to what the library does, and a bump that recompiles that folder turns `npm run check` red
+# for the reading's sake alone. That red is the signal to read the library again and remake the reading; it is not
+# a reason to add a rule for the library here. The readings, under src/test: unit/brokenOutput.test.ts,
+# unit/ciWorkflow.test.ts, unit/keybindingProbe.test.ts, unit/stableReleases.test.ts, unit/vscodeDownload.test.ts.
+# Dependabot itself runs on GitHub only; a human reviews and merges what it opens.
 version: 2
 updates:
   - package-ecosystem: github-actions

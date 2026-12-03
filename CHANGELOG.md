@@ -115,6 +115,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- `.github/dependabot.yml`'s comment names the one exception to its rule — that a dependency the gate refuses to move is ignored —, by a
+  maintainer's decision: `@vscode/test-electron` stays in the weekly groups and gets no rule. The test files whose code names a file of the
+  library by a path read its transpiled `out/` folder, to hold the repository's tooling to what the library does, so a bump that recompiles
+  that folder turns `npm run check` red for the reading's sake alone; that red is the signal to read the library again and remake the
+  reading, not to ignore the library. A unit spec holds the library to no pin and no rule, and the comment to naming the library and
+  exactly those test files, found from their code (BACKLOG INFRA-116). No change to the extension's behaviour.
 - Four extension tests ask VS Code's own list what it shows of the search's fallback of "number. title": the search lists 0841 Keys and
   Rooms for "4. Keys", "7. Keys", "41. Keys" and `Keys`, and VS Code hides the row for the first two — its line does not match what was
   typed — and lists it for the others. README's row for `841. Keys` said so of its two examples on the strength of a throwaway test of

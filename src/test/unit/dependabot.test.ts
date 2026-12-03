@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { load } from 'js-yaml';
-import { resolve } from 'path';
+import { resolve, sep } from 'path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { floorOf } from '../vscodeVersion';
 
@@ -8,7 +9,9 @@ import { floorOf } from '../vscodeVersion';
  * `.github/dependabot.yml` (P2-6). Dependabot runs on GitHub only, so this is the local check that the file stays
  * valid YAML, covers what the repository has that has a version, holds no key these specs do not read, and never
  * asks for an update `npm run check` refuses: a pull request that bumps a dependency the gate pins is red until a
- * human closes it. What Dependabot makes of the file on GitHub is not checked from here.
+ * human closes it. One exception, by a human's decision (INFRA-116): `@vscode/test-electron` gets no rule, and a bump of
+ * it that turns the gate red is the signal to read the library again. What Dependabot makes of the file on GitHub is
+ * not checked from here.
  */
 
 interface Group {
@@ -124,6 +127,39 @@ function rulesFor(pins: Pin[], devDependencies: Record<string, string>, floor: s
 
 const pinned = rulesFor(pinsIn(read('src/test/unit/manifest.test.ts')), devDependencies, floorOf(manifest.engines.vscode));
 
+// INFRA-116, a human's decision: the one dependency the rule in the file's comment does not hold. Test files read the transpiled `out/`
+// folder of `@vscode/test-electron` to hold this repository's tooling to what the library does, and a bump that recompiles that folder
+// turns the gate red for the reading's sake alone. That red is the signal to read the library again and remake the reading: the library
+// is neither pinned nor ignored. The comment names the library and each of those files, which are found from the tree by their code
+// naming a file of the library by a path — in their strings, not in their comments —, so that a path joined from its parts, or one that
+// goes on in a variable, is seen as well as one written whole. This file is left out of them: its code names the library to hold the
+// others to it.
+const LIBRARY = '@vscode/test-electron';
+
+/** Whether the code of a TypeScript source names a file under the library's folder by a path: one written whole, or joined from its two path parts. An import of the package names none. */
+function namesTheLibrary(source: string): boolean {
+    const pieces: string[] = [];
+    const visit = (node: ts.Node): void => {
+        if (ts.isStringLiteralLike(node)) {
+            pieces.push(node.text);
+        } else if (ts.isTemplateExpression(node)) {
+            pieces.push(node.head.text, ...node.templateSpans.map((span) => span.literal.text));
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile('spec.ts', source, ts.ScriptTarget.Latest, true));
+    return pieces.some((piece) => piece.includes(`${LIBRARY}/`)) || (pieces.includes('@vscode') && pieces.includes('test-electron'));
+}
+
+/** Every TypeScript file under src/test, by its path from that folder; this file alone left out. */
+const testFiles = (): string[] =>
+    readdirSync(resolve(root, 'src/test'), { recursive: true, encoding: 'utf8' })
+        .filter((file) => file.endsWith('.ts') && resolve(root, 'src/test', file) !== __filename)
+        .map((file) => file.split(sep).join('/'));
+
+/** Those of them whose code names a file of the library by a path: the readings of its transpiled out/ folder. */
+const readersOfTheLibrary = (): string[] => testFiles().filter((file) => namesTheLibrary(readFileSync(resolve(root, 'src/test', file), 'utf8')));
+
 describe('Dependabot configuration (.github/dependabot.yml)', () => {
     it('updates the GitHub Actions and the npm dependencies once a week, from the repository root', () => {
         expect(config.version).toBe(2);
@@ -233,6 +269,29 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         const names = (npm?.ignore ?? []).map((rule) => rule['dependency-name']);
         const unknown = names.filter((name) => !(name in devDependencies) && !(name in dependencies));
         expect(unknown, 'rules that name no dependency of package.json').toEqual([]);
+    });
+
+    // INFRA-116, a human's decision: the one exception to the rule the file's comment states.
+    it('keeps @vscode/test-electron out of every rule, and the comment names the library and exactly the test files whose code names a file of it', () => {
+        // A development dependency, so its updates are allowed and grouped; pinned by no line of the gate and ignored by no rule: every
+        // version Dependabot finds comes in a pull request, and one that turns the gate red is the signal to read the library again.
+        expect(devDependencies[LIBRARY], 'a development dependency of package.json').toBeDefined();
+        expect(pinsIn(read('src/test/unit/manifest.test.ts')).map((pin) => pin.name), 'the pins of the gate').not.toContain(LIBRARY);
+        expect(ignored(npm, LIBRARY)).toEqual([]);
+        // The exception is written where the rule is: in the comment above the file's first key, from the line that names the library on.
+        const lines = read('.github/dependabot.yml').split('\n');
+        const firstKey = lines.findIndex((line) => line.trim() !== '' && !line.startsWith('#'));
+        const opens = lines.slice(0, Math.max(0, firstKey)).findIndex((line) => line.includes('`' + LIBRARY + '`'));
+        expect(opens, 'the line that names the library, in the comment above the file\'s first key').toBeGreaterThan(-1);
+        const exception = lines.slice(Math.max(0, opens), Math.max(0, firstKey)).map((line) => line.replace(/^# ?/, '')).join(' ');
+        // What it says is the decision, as worded: the library gets no rule, and a red after a bump of it is the signal.
+        expect(exception).toContain('`@vscode/test-electron` gets no rule');
+        expect(exception).toContain('the signal to read the library again and remake the reading');
+        // It names each test file whose code names a file of the library by a path, and no other: whole names of files, and only from the
+        // line that names the library on. A reading added is red until it is named there, and a name is red once its file names none.
+        const readers = readersOfTheLibrary();
+        expect(readers.length, 'the test files whose code names a file of the library by a path').toBeGreaterThan(0);
+        expect([...exception.matchAll(/[\w./-]+\.ts\b/g)].map(([name]) => name).sort()).toEqual([...readers].sort());
     });
 
     // A key these specs do not read could undo what the ones above check, so the file holds none.
