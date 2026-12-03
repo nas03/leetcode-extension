@@ -138,14 +138,58 @@ written before that day — is this list.
 - An untitled document no editor shows gets a tab of its own — by its text where the API opened it [executed 2026-12-03, macOS arm64, VS Code
   1.74.0 and 1.149.0; the same on both; BACKLOG P2-304's record has the runs]: one opened by the API with text — python, plaintext, markdown
   and java — gets a tab 0.26 to 0.88 s after its making, with no diff editor open and nothing else done, and an empty one opened by the API
-  gets none in 6.5 s. In a group left empty the tab is the group's active one and `activeTextEditor` names it; in a group with an editor the
-  tab is inactive and `activeTextEditor` goes on naming the shown one until it is closed alone — then the last of them is the group's active
-  tab at once on 1.74.0 and `activeTextEditor` names it, where 1.149.0 read `undefined` at once and named it 1.5 s later —; in a window of
-  two groups, one empty and active, the tab went to the group with the editor (1.74.0 alone). What opens the tab was not looked for: so the
-  tabs seen with a diff open (the diff editor's Gotcha below) need no diff. `closeAllEditors` closes such a tab and the document is gone. The
-  leftover `openUntitled` gives up gets its tab too, though it read empty as the helper gave it up — by what it was opened, and whether it was
-  empty still when the tab came, were not looked for —: on 1.74.0, two give-ups in 15000 openings of a loop, the tab 811 and 818 ms after the
-  helper resolved, the group left empty, and the active editor from then on. So the helper closes its editor instead (`showAndClose`): shown
+  gets none in 6.5 s. What opens it is VS Code's own `TextFileEditorTracker` (its id `workbench.contrib.textFileEditorTracker`), and no diff
+  [read 2026-12-03 in each version's `workbench.desktop.main.js`; BACKLOG P2-199]: an untitled working copy made with text is dirty from its
+  making — the untitled service fires `onDidChangeDirty` as it registers it, when it `isDirty()` —, the tracker hands each such resource to a
+  `RunOnceWorker`, which runs once 800 ms after the first of them with every one handed to it by then, and each that is dirty still and that
+  no text editor holds is opened by the editor service's `openEditors`, inactive, pinned and without the focus. [executed the same day, macOS
+  arm64, both versions; BACKLOG P2-199's record has the runs; a hook in the page — read through DevTools as the bullet on reading it says —
+  on `appendChild` of a tab and on `setTimeout(…, 800)`, each keeping the stack of its moment] The timer is asked for by the tracker's
+  listener from the message of the extension host's `$tryCreateDocument`, and the stack at the tab's insertion ends in that `openEditors`. So:
+  made with text, the tab 806 to 829 ms after `openTextDocument` was asked, in six readings on the two versions, an edit 400 ms after the
+  making moving nothing; made empty, none in 5 s; made with text and emptied 100 ms after, none in 3 s, the worker reading `isDirty` when it
+  runs; made empty and given text by an edit, a tab 0.8 s after the edit (806 to 811 ms on 1.149.0, 830 and 854 ms on 1.74.0); two made 357
+  and 383 ms apart (1.149.0 and 1.74.0) had their tabs at one moment, the second 518 and 524 ms after its own making — which is the 0.26 to
+  0.88 s above. [executed 2026-12-03, macOS arm64, both versions, by the session that committed the item — the same throwaway with the page
+  asked its `document.visibilityState`, kept on the branch `wip/P2-199-probe2` with the loop off; the loop of `wip/P2-199-probe`, 12000 openings
+  on 1.74.0, ran in one floor run] How soon the tab comes is the page's state's, and the readings above asked for none. A page that reads
+  `hidden` — by what, not read: another window over it may be one way — fires its timers late, by what rule not read: three asked at one
+  moment, for 800, 1050 and 1300 ms, fired at 1012, 2011 and 2011 ms on 1.149.0 and at 1008, 1933 and 1934 ms on 1.74.0, none within the
+  delay asked and the two longer ones at one tick; a page that reads `visible`, with the desktop's focus in the window, at 803, 1052 and
+  1302 ms and at 801, 1055 and 1301. So in a visible page — one run on each version — the tab of one made with text came 812 and 835 ms
+  after its making, and of two made 413 and 416 ms apart, within 11 ms of one another, 921 and 942 ms after the first's, the second's 520
+  and 526 ms after its own; on 1.74.0 an edit 400 ms after the making was followed by the tab 351 ms after, and an edit that put text
+  into an empty one by its tab 829 ms after. In a hidden page — two runs on 1.149.0 and two on 1.74.0, the window without the desktop's
+  focus in each, and a third on 1.149.0 whose state was not asked; on 1.74.0 one run's lines were cut from its kept output save its
+  last steps', so the tab of one made with text, of two made and the timers are the other run's readings alone (BACKLOG P2-199's record
+  names each) — the tab of one made with text came 894 to 1716 ms after its making, of two made 377 to 476 ms apart the second's 531 to
+  1290 ms after its own, and an edit that put text into an empty one was followed by its tab 1255 to 1697 ms after: the same timer of
+  800 ms, fired late as the page's timers are. So "about 0.8 s" and a wait of 1.5 s hold for a page that is shown; a hidden page's tab
+  came 1.7 s after the making, and a leftover's 2.2 s after its give-up (below). In a group left empty the tab is the group's active one
+  and `activeTextEditor` names it, at once to 11 ms after the tab; in a group with an editor the tab is inactive and `activeTextEditor`
+  goes on naming the shown one until it is closed alone — then the last of them is the group's active tab at once on 1.74.0 and
+  `activeTextEditor` names it, where 1.149.0 read `undefined` at once and named it 1.5 s later —; in a window of two groups, one with
+  an editor and one empty and active — made by a split, the editors of the new group then closed with `workbench.editor.closeEmptyGroups`
+  off —, the tab went to the empty active group, where it is the active tab, on both [executed 2026-12-03, both versions; BACKLOG
+  P2-199's record: P2-304's record says the group with the editor, for groups it made another way and does not name] — in the seven
+  later runs the active tab at its arrival, save in one, where it was not at the arrival and was not read later —: on 1.149.0
+  `activeTextEditor` named it at once, on 1.74.0 it went on naming the editor of the other group for the 3 s read — in those two runs
+  the window's state was not asked [executed the same day, both versions, the session that committed the item]: with the page `visible`
+  and the desktop's focus in the window, `activeTextEditor` named the tab at once on both (one run on each); in a hidden window without
+  the focus, it went on naming the editor of the other group for the 3 s read on both — two runs on each version with the state read,
+  and one on 1.149.0 not asked —, as it named that editor after the editors of the active group were closed, where the focused window
+  named none: the version decides nothing here, and the window's state told the readings apart as far as it was read; that those two runs
+  were of the two states is a deduction. So the tabs seen with a diff open (the diff editor's Gotcha below) need no diff: each document
+  opens its own as it turns dirty.
+  `closeAllEditors` closes such a tab and the document is gone. The leftover `openUntitled` gives up gets its tab too, though it read
+  empty as the helper gave it up — by the same rule: on 1.74.0, two give-ups in 15000 openings of a loop (P2-304), the tab 811 and 818
+  ms after the helper resolved, the group left empty, and the active editor from then on; [executed 2026-12-03, 1.74.0; BACKLOG P2-199]
+  in one give-up of 12000 openings, the loop standing still, the leftover — `untitled:Untitled-4`, empty, in `plaintext`, not closed —
+  read so for 801 ms and had the tab of its own resource between 801 and 900 ms after the opening, inserted by the same stack; [executed
+  the same day, 1.74.0, a hidden window; the session that committed the item] in four give-ups of one loop of 12000 openings, each leftover —
+  the same, `dirty` at its first reading — had its tab, its group's active tab and the active editor, between 1.0 and 1.5 s after the give-up
+  in three and between 1.8 and 2.2 s in the fourth, each inserted by the same stack after one timer of 800 ms. What the working copy
+  VS Code made from that opening holds, the asked text or nothing, was not read. So the helper closes its editor instead (`showAndClose`): shown
   pinned and without the focus, then `workbench.action.closeActiveEditor`. Shown and closed alone a document is gone — with text on both
   versions, empty on 1.74.0; on 1.149.0 an empty one opened by the API stays open and gets no tab —; in a group with an editor shown that one
   is the active editor again at once, its tab the only one, and a key typed after goes into it, on both versions; and with the helper's closing
@@ -301,9 +345,9 @@ written before that day — is this list.
   modified, title)`) in the group that is active, and a spec waits for `diffInFront` after it, not on the command's answer alone; and untitled
   documents left open and never shown — the diff's original side among them when a spec makes it so — get a text tab each, inactive, in the
   active group: none right after the diff opened, all within a wait of 1.5 s [executed 2026-12-01, both versions, in a scenario that calls nothing
-  of the seam; what starts them was not looked for (BACKLOG P2-199), though a tab comes to such a document with no diff open, by its text —
-  the Gotcha on `openUntitled`, BACKLOG P2-304]. So a spec that leaves such documents about does not read a group's tab list
-  for what it holds.
+  of the seam]. The diff opens none of them: each opens its own, as an untitled working copy made with text does with or without a diff — by
+  VS Code's `TextFileEditorTracker`, 800 ms after the first of them turned dirty, later in a page that reads `hidden` — (the Gotcha on
+  `openUntitled`, BACKLOG P2-304 and P2-199). So a spec that leaves such documents about does not read a group's tab list for what it holds.
 - VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
   `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing
   stays listed regardless of what is typed only with `alwaysShow: true` (`failureRow` in `src/pickProblem.ts`) [executed

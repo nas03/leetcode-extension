@@ -5562,7 +5562,7 @@ stale comment of P2-186's second spec, an assert that the active editor stays th
 CLAUDE.md's wrap. Not filed: the original side over the file's own group has no spec (decision (2): as built), and a read-only original
 side cannot be the file's document in a git diff (its original is a `git:` document).
 
-### [ ] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
+### [x] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
 **Why:** Found building P2-186, with a throwaway spec of the suite. With untitled documents about that `openTextDocument` made and no editor ever
 showed — the original side of a diff among them —, none had a tab right after a diff editor opened; after a wait of 1500 ms each had a text tab,
 inactive, in the active group, the diff's tab staying the active one of its group [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; the same in a
@@ -5580,6 +5580,64 @@ away with such a document: shown and closed alone it is gone (with text, on both
 it gone too. Left to this item: the Gotcha's paragraph on the diff editor, rewritten on that fact; what in VS Code opens the tab, and what
 makes the leftover's tab come; and where the tab goes in a window of two groups on 1.149.0 — P2-304's record says `1.74.0 alone` and does
 not say whether 1.149.0 was read.
+**Done:** this commit — measured, read in the bundle and written into the Gotchas (2026-12-03). [executed 2026-12-03, macOS arm64, VS Code 1.74.0
+and 1.149.0, a throwaway spec of the suite since removed from the tree — kept on the branch `wip/P2-199-probe` —, the page of each workbench
+read through DevTools as the Gotcha on reading it says: a hook on `appendChild` and its kind for the insertion of a tab and on `setTimeout`
+for a delay of 800 ms, each keeping the stack of its moment] What opens the tab is VS Code's own `TextFileEditorTracker`
+(`workbench.contrib.textFileEditorTracker`), on both versions, and no diff [read in each version's `workbench.desktop.main.js`]: an untitled
+working copy made with text is dirty from its making — the untitled service fires `onDidChangeDirty` as it registers it, when it `isDirty()`
+—, the tracker hands each such resource to a `RunOnceWorker`, which runs once 800 ms after the first of them with every one handed to it by
+then, and each that is dirty still and that no text editor holds is opened by the editor service's `openEditors`, inactive, pinned and without
+the focus. Seen by the hooks: the timer is asked for by the tracker's listener from the message of the extension host's `$tryCreateDocument`
+— the whole way down, read at its frames —, and the stack at the tab's insertion ends in that `openEditors`, of which the bundle has one such
+call. Measured, both versions unless said: made with text, the tab 806 to 829 ms after `openTextDocument` was asked (six readings), an edit
+400 ms after the making moving nothing — the worker is not rescheduled —; made empty, with no content or an empty one, none in 5 s; made
+with text and emptied 100 ms after, none in 3 s, the worker reading `isDirty` when it runs; made empty and given text by an edit, a tab 0.8 s
+after the edit (806 to 811 ms on 1.149.0, 830 and 854 ms on 1.74.0); two made 357 and 383 ms apart had their tabs at one moment, the second
+518 and 524 ms after its own making — which is P2-304's 0.26 to 0.88 s —; the tab pinned (`isPreview` false). In a group left empty it is the
+group's active tab and `activeTextEditor` names it, at once on 1.74.0, 11 ms after the tab on 1.149.0. Two groups, one with an editor and one
+empty and active — a split, the new group's editors closed with `workbench.editor.closeEmptyGroups` off —: the tab went to the empty active
+group, its active tab, on both, where P2-304's record says the group with the editor (for groups made another way, not named there); on
+1.149.0 `activeTextEditor` named it at once, on 1.74.0 it went on naming the editor of the other group for the 3 s read. The leftover of a
+give-up, on 1.74.0: one give-up in 12000 openings of a loop (151 s), the loop standing still 2.6 s; the leftover — `untitled:Untitled-4`, empty,
+in `plaintext`, not closed — read so for 801 ms and had the tab of its own resource between 801 and 900 ms after the opening, inserted by the
+same stack: the same rule, the opening's working copy dirty from its making. Not read: what that working copy holds, the asked text or
+nothing — the tab's label was cut from the run's line —; what in VS Code closes the asked-for document (`src/test/suite/untitled.ts` says so
+still). Seen by the way and not looked for, on both: after `closeAllEditors` closed the tab of an untitled document, `tabGroups.all` went on
+listing a tab of an empty label in the group until the next tab opened (P2-442, with the cause of a document made by the API reading dirty
+whatever it holds). The three branches of the Done when are so: the first by these runs, the second in the two Gotchas above, the third by
+P2-304's (`showAndClose`, its record has its runs). No code changed: the helper's comment names the tracker.
+[run again 2026-12-03, macOS arm64, both versions, by the session that committed the item — the one above left the tree dirty after its record
+and before its review —; the same throwaway with the page asked its `document.visibilityState` before each opening and three timers of the
+page asked at one moment, kept on the branch `wip/P2-199-probe2` with the loop off — the loop of `wip/P2-199-probe`, 12000 openings on 1.74.0,
+on in its first floor run alone] What opens the tab is as above on both: in each case on a version the insertion's stack is the same by its
+frames' addresses — the leftovers' too —, and one timer of 800 ms is asked as the work runs; the bundle was not read again. How long it
+takes is the window's state's, which the runs above did not ask. Seven runs. The page `visible` and the desktop's focus in the window — one
+run on each version: the three timers, for 800, 1050 and 1300 ms, fired at 803, 1052 and 1302 ms on 1.149.0 and at 801, 1055 and 1301 on
+1.74.0; the tab of one made with text 812 and 835 ms after its making; of two made 413 and 416 ms apart, 921 and 942 ms after the first's
+making, the second's 520 and 526 ms after its own; on 1.74.0 an edit 400 ms after the making followed by the tab 351 ms after, and an edit
+that put text into an empty one by its tab 829 ms after; in two groups `activeTextEditor` named the tab at once on both. The page `hidden`
+and the window without the desktop's focus — two runs on 1.149.0 and two on 1.74.0, and a third on 1.149.0 whose state the throwaway did
+not ask until its second run; by what a page is hidden was not read —: in a run on each version the three timers fired at 1012, 2011 and
+2011 ms on 1.149.0 and at 1008, 1933 and 1934 ms on 1.74.0 — none within the delay asked, the two longer ones at one tick, by what rule not
+read. On 1.74.0 the first of the two runs kept the lines of its last steps alone, the rest cut from its output by a filter of mine: the
+readings named below of a tab of one made with text, of two made and of the timers are the other run's, and 1255 ms after an edit put text
+in, the two groups' step and the loop are the first's. With the state read, the tab of one made with text came 1007 and 1716 ms after its
+making on 1.149.0 and 894 ms after on 1.74.0, and 1312 ms after in the run not asked; of two made 414 and 418 ms apart on 1.149.0 the
+second's tab 1068 and 1181 ms after its own making, 1290 ms after in the run not asked (377 ms apart), and of two 476 ms apart on 1.74.0
+at 531 ms; an edit that put text into an empty one was followed by its tab 1598 ms after on 1.149.0 — 1697 ms after in the run not asked
+— and at 1255 ms on 1.74.0; an edit 400 ms after the making by the tab 362 ms after, and 409 ms after in the run not asked. In two groups
+there, `activeTextEditor` went on naming the editor of the other group for the 3 s read in each of the five runs, as it named that editor
+after the editors of the active group were closed, where a focused window named none: the version told nothing apart — each did both — and
+the window's state told the readings apart as far as it was read; that the two runs above, which read the versions apart, were of the two
+states is a deduction. The leftover, on 1.74.0 in a hidden window: four give-ups in one loop of 12000 openings (156 s), each `untitled:
+Untitled-4`, empty, in `plaintext`, `dirty` at its first reading 47 to 187 ms after the give-up, and each with its tab — the group's active
+tab and the active editor — between 1.0 and 1.5 s after the give-up in three and between 1.8 and 2.2 s in the fourth. So "how long it
+takes at least" is 800 ms by the timer's delay and 806 ms by the earliest tab seen — the first session's reading, its window's state not
+asked; 812 and 835 ms in the runs that read `visible` —; in a hidden page, up to 1.7 s after the making and 2.2 s after a give-up. Not read:
+what makes a page `hidden` and the focus apart from the visibility (P2-443); what the suite waits for from the workbench under such a page
+(P2-444); a shown page beyond one run on each version; a leftover on 1.149.0 (P2-201a is the floor's). The gate on the committed tree:
+`npm run check` and `npm run test:ext` exit 0, their counts in this commit's body.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
@@ -13806,6 +13864,42 @@ whether that or this item's refusal is the road for the three commands is for th
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-442 · An untitled document made by the API reads `isDirty` true whatever it holds: reported so by fiat as it is made `S`
+**Why:** Found by P2-199. The Gotcha on a document opened empty reading `isDirty === true` while it is empty has its cause [read 2026-12-03, in each
+version's `workbench.desktop.main.js`]: `$tryCreateDocument` ends with `$acceptDirtyStateChanged(resource, true)`, whatever it was asked for,
+while an untitled working copy made empty is not dirty in the workbench — the untitled service fires `onDidChangeDirty` as it registers one made
+with text, when it `isDirty()`. That the extension host reads `isDirty` false once an edit put text in is the Gotcha's reading of 2026-12-02; in
+P2-199's throwaways the loop's samples alone printed it, on 1.74.0, each leftover — empty — reading `dirty` true. Not read: what turns it false,
+and on 1.74.0. Of a kind, seen in the first session's throwaway on both versions and not looked for: after `closeAllEditors` closed the tab of
+an untitled document, `tabGroups.all` went on listing a tab of an empty label in the group until the next tab opened; its input was not read.
+**Done when:** the first Gotcha names the cause as read; a throwaway spec says what turns `isDirty` false after an edit and whose input the
+tab of the empty label has, on both versions, and the Gotchas say so — or the record says why it does not; `npm run check` exits 0.
+
+### [ ] P2-443 · The suite's window read `hidden` as a page in four of six runs that asked: by what, and the focus apart from the visibility `S`
+**Why:** Found by P2-199. The tab of an untitled working copy made with text — VS Code's `TextFileEditorTracker` asks a timer of 800 ms — came
+0.8 to 0.9 s after the making in two runs whose page read `visible`, with the desktop's focus in the window, and 0.9 to 1.7 s after in five
+others — four whose page read `hidden`, without the focus, and one not asked: three timers of the page asked at one moment, for 800, 1050 and
+1300 ms, fired at 1012, 2011 and 2011 ms on 1.149.0 and at 1008, 1933 and 1934 ms on 1.74.0, none within the delay asked (GOTCHAS.md, the Gotcha
+on unshown documents; P2-199's record has the runs). By what the page was hidden was not read — another window over it may be one way —; nor
+whether the desktop's focus alone changes a timer, the two being read together alone; nor what the page reads in CI, under Xvfb and on Windows.
+The extension host's own timers — the suite's waits, the search's pause (P2-54) — are another process's; whether they keep their time there was
+not measured.
+**Done when:** a throwaway says what makes the page of the suite's window read `hidden` — a window over it, the display asleep, another — and
+reads three timers of the page with the window visible and without the desktop's focus, apart from hidden with it; says whether a timer of the
+extension host keeps its time under a hidden page; and says what the page reads in CI, or names that reading a human's; the Gotcha names the
+cause as read; `npm run check` exits 0 — or the record says why a run under CI is a human's to read.
+
+### [ ] P2-444 · What the suite waits for from the workbench — a tab, a timer of the page — was never listed nor read under a hidden page `M`
+**Why:** Found by P2-199 (P2-443). A page that reads `hidden` fires its timers late — three asked for 800, 1050 and 1300 ms fired at 1012, 2011
+and 2011 ms on 1.149.0 —, and the tab of an untitled document made with text came up to 1.7 s after its making and a leftover's 2.2 s after its
+give-up, where 0.8 s is the rule's delay. The suite's window read `hidden` in four of six runs that asked. What the suite waits for from the
+workbench, and for how long, was never listed; a wait of 1.5 s for such a tab is written in a Gotcha. Whether any spec is red or flaky under a
+hidden page was not read: in P2-199's seven runs the suite was green in each, 366 to 374 passing.
+**Done when:** every wait of `src/test/suite` on the workbench — a tab, a view's state, a timer of the page — is listed in a table of a spec's
+comment or of the Gotchas, with its length; each is read under a page that reads `hidden` by a throwaway, and where one is short there the
+wait is lengthened or the spec skips itself naming the state — no spec weakened; a spec that reads the list holds it to the suite's waits, so a
+wait added later without its row is red; `npm run check` and `npm run test:ext` exit 0.
 
 ### [ ] P2-423 · A file with content, open with unsaved edits through another spelling of its folder: the command opens a second, clean document `S`
 **Why:** Found by P2-331. For an empty file the command finds the document open with unsaved edits by the file's real path and shows that
