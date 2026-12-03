@@ -521,12 +521,23 @@ written before that day — is this list.
   `window.resizeTo(500, 600)` in the page resizes the real window (read 1.2 s after; put back after), and
   `Emulation.setDeviceMetricsOverride` lays the page out as a window of the width given, which the workbench follows. A fact comes out through
   `console.log`, one line a call: a string with line breaks is printed as inspected, with `\n`. Not measured: another display's scale (both
-  windows read `devicePixelRatio` 1), another zoom level, Linux, Windows.
+  windows read `devicePixelRatio` 1), another zoom level, Linux, Windows. The row of a failed search since BACKLOG P2-424 (a human's decision
+  of 2026-12-03): labelled `Search error — press Enter to show the whole cause`, the cause under it as before; Enter on it — the workbench's
+  accept, run as `workbench.action.acceptSelectedQuickOpenItem`; a click on a row, which should be the same, was not pressed — closes the
+  list and shows the cause through `showErrorMessage`, once the list is disposed, through the default that is `pickProblem`'s own [executed
+  2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, the specs of `pickProblem.test.ts` and the case of `defaultMessages.test.ts` in the
+  suite, which reads that the call gives the message alone: no options, so no modal dialog, and no button]. What the call shows a user — VS
+  Code's error notification, which stays in the notification centre — is the API's own and was not read here: no spec sees a notification, and
+  the notification itself was not looked at, how a long cause wraps in it and its place in the centre. A spec reads the call alone, through the
+  recorder of `defaultMessages.test.ts`, as the decision chose that road for. At a hide of VS Code's own QuickPick with the row listed
+  [read 2026-12-03, both versions, by a line since removed] `activeItems` holds the row and `selectedItems` is empty; the workbench's accept
+  finds the row in `selectedItems`.
 - VS Code shows no dialog in a test host [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; a throwaway spec of the
   suite, since removed, the page read as the bullet on reading it from the suite says]: `vscode.window.showInformationMessage(text, { modal:
   true })` rejects with `DialogService: refused to show dialog in tests. Contents: <text>` on 1.149.0 and with `DialogService: refused to show
   dialog in tests.` on 1.74.0, and no `.monaco-dialog-box` is in the page. So how a modal message lays out a long text cannot be read from the
-  suite (BACKLOG P2-424), and a spec of a command that shows one hands it fake messages, as every spec here does; on 1.149.0, in an earlier run,
+  suite — for which P2-424 took a notification (BACKLOG P2-22, P2-424) —, and a spec of a command that shows one hands it fake messages, as
+  every spec here does; on 1.149.0, in an earlier run,
   a call the spec did not settle at once had VS Code log `rejected promise not handled within 1 second` of it. Not measured: a notification, an
   untitled document, a host that is no test host.
 - A proxy written into the extension host's `process.env` while it runs does not make LeetCode unreachable [executed 2026-12-03, macOS arm64,

@@ -36,9 +36,9 @@ const pascalsTriangle: ListedProblem = { questionId: '118', title: "Pascal's Tri
 const twoSumRow = { label: '0001. Two Sum', description: 'Difficulty: Easy', detail: 'two-sum', problemNumber: 1, problemName: 'Two Sum', titleSlug: 'two-sum' };
 const pascalsTriangleRow = { label: "0118. Pascal's Triangle", description: 'Difficulty: Easy', detail: 'pascals-triangle', problemNumber: 118, problemName: "Pascal's Triangle", titleSlug: 'pascals-triangle' };
 
-/** What a search rejects with when LeetCode cannot be reached: the message, and the row the command makes of it. */
+/** What a search rejects with when LeetCode cannot be reached: the message, and the row the command makes of it — its label names Enter, which shows the cause whole (BACKLOG P2-424). */
 const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
-const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow: true };
+const unreachableRow = { label: 'Search error — press Enter to show the whole cause', detail: unreachable, alwaysShow: true, cause: unreachable };
 
 // BACKLOG P2-49. The row the command makes to say a search waits for LeetCode's problem list — the crawler keeps none: the first search
 // of a day downloads it before it can answer, and a refresh with nothing kept on its way, or a list gone stale, has the search wait too
@@ -599,8 +599,8 @@ suite('LeetCode: Fetch Problem', () => {
     });
 
     // How the latest search reports a failure (P0-9b): the rows that were on screen make way for one row that says
-    // the cause, and no message is shown. The list starts empty, so a row is put on screen first: that it goes can
-    // then be seen
+    // the cause, and no message is shown as it fails — Enter on the row shows the cause whole (BACKLOG P2-424, below). The list
+    // starts empty, so a row is put on screen first: that it goes can then be seen
     for (const [rejection, cause] of [
         [new LeetCodeError('network', unreachable), unreachable],
         // A rejection that is not an Error: the crawler never makes one
@@ -621,7 +621,7 @@ suite('LeetCode: Fetch Problem', () => {
             asked[1].reject(rejection);
             await until(() => !list.busy, 'the list stops waiting');
 
-            assert.deepStrictEqual(list.items, [{ label: 'Search error', detail: cause, alwaysShow: true }]);
+            assert.deepStrictEqual(list.items, [{ ...unreachableRow, detail: cause, cause }]);
             assert.deepStrictEqual(shown, []);
             list.escape();
             await run;
@@ -669,7 +669,7 @@ suite('LeetCode: Fetch Problem', () => {
         asked[1].reject(new LeetCodeError('rate-limited', rateLimited));
         await until(() => !list.busy, 'the list stops waiting');
 
-        assert.deepStrictEqual(list.items, [{ label: 'Search error', detail: rateLimited, alwaysShow: true }]);
+        assert.deepStrictEqual(list.items, [{ ...unreachableRow, detail: rateLimited, cause: rateLimited }]);
         assert.deepStrictEqual(shown, []);
         list.escape();
         await run;
@@ -688,7 +688,9 @@ suite('LeetCode: Fetch Problem', () => {
         await run;
     });
 
-    test('the row is never picked: Enter on it fetches nothing and closes the list', async () => {
+    // BACKLOG P2-424, a human's decision of 2026-12-03. The row is no problem still, and Enter on it shows the cause whole: the row's one line cuts a cause that
+    // is long (P2-22's record). Which of VS Code's functions shows it is the case of the default in src/test/suite/defaultMessages.test.ts
+    test('Enter on the row fetches nothing, closes the list and shows the cause', async () => {
         const fetched: Fetched[] = [];
         const { list, shown, run } = await failedSearchOnList(fetched);
 
@@ -696,8 +698,82 @@ suite('LeetCode: Fetch Problem', () => {
         await run;
 
         assert.deepStrictEqual(fetched, []);
+        assert.deepStrictEqual(shown, [unreachable]);
+        assert.strictEqual(list.disposed, 1);
+    });
+
+    // The spec above reads both message functions through one recorder: here the cause is read to go through the error one alone, and once the list is
+    // closed — the command is done with the list when it asks for the message
+    test('the cause goes through the error messages alone, once the list is disposed', async () => {
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        const errors: [number, string][] = [];
+        const informations: string[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), {
+            ...onList(list, []),
+            showErrorMessage: (message) => { errors.push([list.disposed, message]); },
+            showInformationMessage: (message) => { informations.push(message); },
+        });
+        list.type('pasc');
+        await until(() => asked.length === 1, 'the search is asked');
+        asked[0].reject(new LeetCodeError('network', unreachable));
+        await until(() => !list.busy, 'the list stops waiting');
+
+        list.pick(list.items[0]);
+        await run;
+
+        assert.deepStrictEqual(errors, [[1, unreachable]]);
+        assert.deepStrictEqual(informations, []);
+    });
+
+    // With the row selected when Escape is pressed: the test's list selects nothing until a pick, and the cause is to be Enter's alone whatever the list holds
+    // when it closes. VS Code's own list at a hide — the row focused, none selected — is the spec of that below, on its own QuickPick
+    test('Escape on the row closes the list and shows nothing: the cause is shown by Enter alone', async () => {
+        const { list, shown, run } = await failedSearchOnList();
+
+        list.selectedItems = list.items;
+        list.escape();
+        await run;
+
         assert.deepStrictEqual(shown, []);
         assert.strictEqual(list.disposed, 1);
+    });
+
+    // The row gone, a newer search having answered: a pick then fetches the problem, and nothing of the cause is shown
+    test('after a newer search replaced the row, a pick of a problem row fetches it and shows no cause', async () => {
+        const fetched: Fetched[] = [];
+        const { list, asked, shown, run } = await failedSearchOnList(fetched);
+
+        list.type('two');
+        await until(() => asked.length === 2, 'the second search is asked');
+        asked[1].resolve([twoSum]);
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(list.items, [twoSumRow]);
+
+        list.pick(list.items[0]);
+        await run;
+
+        assert.deepStrictEqual(fetched, [[1, 'Two Sum', 'two-sum', 'python3']]);
+        assert.deepStrictEqual(shown, ["Successfully fetched problem: Pascal's Triangle (Easy)"]);
+    });
+
+    // One list for both commands (`pickProblem`): the list of "LeetCode: New Problem File" shows the cause the same way, and no file is made — had the pick
+    // gone on to `newProblemFile`, its message that no folder is open would be shown too: no folder is, and no reader of the setting is given
+    test('the list of LeetCode: New Problem File shows the cause on Enter the same way, and no file is made', async () => {
+        const list = new FakeList();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        const run = pickAndNewProblemFile(crawlerAskedBy(asked), onList(list, shown));
+        list.type('pasc');
+        await until(() => asked.length === 1, 'the search is asked');
+        asked[0].reject(new LeetCodeError('network', unreachable));
+        await until(() => !list.busy, 'the list stops waiting');
+        assert.deepStrictEqual(list.items, [unreachableRow]);
+
+        list.pick(list.items[0]);
+        await run;
+
+        assert.deepStrictEqual(shown, [unreachable]);
     });
 
     // BACKLOG P2-49. The first search of a day downloads LeetCode's problem list before it can answer, and until then the list was busy with
@@ -1152,11 +1228,16 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.deepStrictEqual(pick.activeItems, [unreachableRow], 'the row is still listed');
         assert.deepStrictEqual(shown, []);
 
+        // Hidden with the row still focused: no message then either — the cause is shown by Enter alone (BACKLOG P2-424). [read 2026-12-03, VS Code 1.149.0 and
+        // 1.74.0, by a line since removed: at the hide `activeItems` held the row and `selectedItems` was empty. A mutant that resolved with the focused row — so
+        // showed the cause on Escape — is red here by this assertion alone, the test's own list having no focus to give]
         pick.hide();
         await run;
+        assert.deepStrictEqual(shown, []);
     });
 
-    test('Enter on the row fetches nothing and closes the list', async () => {
+    // BACKLOG P2-424: Enter shows the cause, as on the test's list (the suite above); here that the real list's accept reaches it
+    test('Enter on the row fetches nothing, closes the list and shows the cause', async () => {
         const fetched: Fetched[] = [];
         const { pick, shown, run } = await failedSearchOnQuickPick(fetched);
         // What the list was accepted with: read in the event, before the command disposes the list
@@ -1174,7 +1255,7 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.deepStrictEqual(accepted, [unreachableRow], 'the list was accepted on the row, not closed');
         assert.strictEqual(rejected, false, 'the command did not reject');
         assert.deepStrictEqual(fetched, []);
-        assert.deepStrictEqual(shown, []);
+        assert.deepStrictEqual(shown, [unreachable]);
     });
 
     // BACKLOG P2-49. The first search of a day downloads LeetCode's problem list before it can answer, and until then the list was busy with
@@ -1209,12 +1290,14 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         await run;
     });
 
-    // BACKLOG P2-49. The row is no problem: Enter on it closes the list and fetches nothing, as on the row of a failed search
+    // BACKLOG P2-49. The row is no problem: Enter on it closes the list and fetches nothing, as on the row of a failed search — and shows no message,
+    // that row's cause being no cause (BACKLOG P2-424)
     test('Enter on the row that says a search waits for the problem list closes the list and fetches nothing', async () => {
         const pick = ownQuickPick();
         const asked: Asked[] = [];
         const fetched: Fetched[] = [];
-        const run = pickAndFetchProblem(crawlerKeepingNoList(asked, fetched), onList(pick, []));
+        const shown: string[] = [];
+        const run = pickAndFetchProblem(crawlerKeepingNoList(asked, fetched), onList(pick, shown));
         pick.value = 'zzzz';
         await until(() => asked.length === 1, 'the search is asked');
         await until(() => pick.activeItems.length === 1, 'the row is listed and has the focus');
@@ -1222,11 +1305,12 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         let accepted: readonly vscode.QuickPickItem[] = [];
         pick.onDidAccept(() => { accepted = pick.selectedItems; });
 
-        // The workbench's own Enter, as in 'Enter on the row fetches nothing and closes the list'
+        // The workbench's own Enter, as in 'Enter on the row fetches nothing, closes the list and shows the cause'
         await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
         await run;
         assert.deepStrictEqual(accepted, [downloadingRow], 'the list was accepted on the row, not closed');
         assert.deepStrictEqual(fetched, []);
+        assert.deepStrictEqual(shown, []);
     });
 
     // BACKLOG P2-49. The favourite listed before stays above the row, with the focus on it, so Enter fetches it while the search still waits

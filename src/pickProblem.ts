@@ -70,8 +70,8 @@ export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem' | 'beforeE
   favourites?: FavouritesStore;
 };
 
-/** What the list itself needs: the list, the delay and the favourites. `pickProblem` takes no more than this. */
-export type PickListDeps = Pick<PickProblemDeps, 'createQuickPick' | 'searchDelay' | 'favourites'>;
+/** What the list itself needs: the list, the delay, the favourites and the message Enter on a failed search's row shows (`failureRow`). `pickProblem` takes no more than this. */
+export type PickListDeps = Pick<PickProblemDeps, 'createQuickPick' | 'searchDelay' | 'favourites' | 'showErrorMessage'>;
 
 // The store the registered commands keep the favourites in: this extension's `globalState`, which `activate` hands over
 let favouritesOfActivation: FavouritesStore | undefined;
@@ -108,12 +108,26 @@ function isProblemRow(item: vscode.QuickPickItem | undefined): item is ProblemRo
 }
 
 /**
- * The row a failed search leaves in the list: its label says that this is no problem, and under it stands the
- * cause. One failure is one row, not one toast per search. `alwaysShow` keeps the row listed whatever is typed
- * (VS Code hides the rows that do not match what is typed), and as it is no `ProblemRow`, Enter on it fetches nothing.
+ * The row a failed search leaves in the list: its label says that this is no problem and names Enter, and under it stands
+ * the cause — on one line, which VS Code ends with an ellipsis where the cause is longer than the row is wide (BACKLOG P2-22). One failure is
+ * one row, not one toast per search. `alwaysShow` keeps the row listed whatever is typed (VS Code hides the rows that do not match
+ * what is typed), and as it is no `ProblemRow`, Enter on it fetches nothing: it closes the list and shows the cause whole
+ * (`pickProblem`). The cause is on the row itself, for the row is what Enter hands over.
  */
-function failureRow(cause: string): vscode.QuickPickItem {
-  return { label: 'Search error', detail: cause, alwaysShow: true };
+interface FailureRow extends vscode.QuickPickItem {
+  /** The cause, as the row's `detail` shows it: what Enter shows. */
+  cause: string;
+}
+
+/** The label of the row of a failed search: it names the key that shows the cause. */
+const FAILURE_ROW_LABEL = 'Search error — press Enter to show the whole cause';
+
+function failureRow(cause: string): FailureRow {
+  return { label: FAILURE_ROW_LABEL, detail: cause, alwaysShow: true, cause };
+}
+
+function isFailureRow(item: vscode.QuickPickItem | ProblemSelection | undefined): item is FailureRow {
+  return item !== undefined && 'cause' in item;
 }
 
 /**
@@ -229,9 +243,12 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * Shows the list with `crawler` and resolves with the problem picked — LeetCode's number, the title and LeetCode's own
  * slug, as the search returned them (`pickedProblem`) — or with undefined when the list is closed without a pick: with
  * Escape, on an empty list or on the row of a failed search, which is no problem. A search that fails leaves that one
- * row, which says the cause (`failureRow`); nothing pops up. A search that waits for LeetCode's problem list — the crawler keeps
- * none (`keepsProblemList`), so the list is downloaded first, by the search as the first search of a day does or by a refresh the
- * search shares — is said by one row under the rows the list shows, from the moment it is asked until it answers (`downloadingRow`).
+ * row, which says the cause (`failureRow`); nothing pops up while the list is open. Enter on that row closes the list and
+ * shows the cause whole, once the list is closed, through `deps.showErrorMessage` — VS Code's error notification by default,
+ * which stays in its notification centre (BACKLOG P2-424, a human's decision). A search that waits for LeetCode's problem
+ * list — the crawler keeps none (`keepsProblemList`), so the list is downloaded first, by the search as the first search of a day
+ * does or by a refresh the search shares — is said by one row under the rows the list shows, from the moment it is asked until it
+ * answers (`downloadingRow`).
  * Resolves once the list is closed, and an answer still on its way then reaches nothing.
  *
  * Typed with a difficulty prefix ("e:", "m:", "h:"), a search runs over the problems of that difficulty alone — read by the
@@ -240,6 +257,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  */
 export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {}): Promise<ProblemSelection | undefined> {
   const { createQuickPick = quickPickOfVSCode, searchDelay = 50, favourites: store } = deps;
+  const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
 
   const quickPick = createQuickPick();
   quickPick.placeholder = 'Number, title or "number. title"; e:, m: or h: first for a difficulty';
@@ -386,13 +404,14 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
   showFavourites();
   quickPick.show();
 
-  const selected = await new Promise<ProblemSelection | undefined>((resolve) => {
+  // What the list ended with: a problem picked, the row of a failed search accepted — its cause is to be shown once the list is closed —, or nothing
+  const selected = await new Promise<ProblemSelection | FailureRow | undefined>((resolve) => {
     quickPick.onDidAccept(() => {
       const item = quickPick.selectedItems[0];
       if (isProblemRow(item)) {
         resolve({ problemNumber: item.problemNumber, problemName: item.problemName, titleSlug: item.titleSlug });
       } else {
-        resolve(undefined);
+        resolve(isFailureRow(item) ? item : undefined);
       }
     });
 
@@ -407,6 +426,12 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
   closed = true;
   quickPick.dispose();
 
+  // Enter on the row of a failed search (`failureRow`): the whole cause, shown once the list is closed. Not awaited: the command
+  // ends when its message is up, as a command's does that reports an error
+  if (isFailureRow(selected)) {
+    showErrorMessage(selected.cause);
+    return undefined;
+  }
   return selected;
 }
 

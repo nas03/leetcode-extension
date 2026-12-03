@@ -7518,8 +7518,11 @@ Gotchas) —.
 once the list is closed, and which of P2-424's ways the row changes by, or none; unblocked when a human's Decision stands here or under P2-424.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the measured record stands in place of a human's look: (1) to (3) were read from the page itself on both versions, and nothing a look adds would change P2-424's choice. The two decisions: yes, a failed search leaves something to read once the list is closed — by P2-424's way (b) as a notification, which stays in the notification centre —; and the way is P2-424's (b), with (a)'s sentence. Closed; the build is P2-424's.
+**Since P2-424 (2026-12-03):** the row is labelled `Search error — press Enter to show the whole cause`, and Enter on it closes the list and shows
+the cause as an error notification, once the list is disposed — its record is below. (4)'s "nothing remains" and "no message is shown" were so until
+then; the clip's widths in (1) and (2) and the characters of (3) are the cause's line still.
 
-### [ ] P2-424 · A failed search's cause is cut off in the list: the row changes, and a human picks the way `M`
+### [x] P2-424 · A failed search's cause is cut off in the list: the row changes, and a human picks the way `M`
 **Why:** P2-22's record: the cause's line in the list is one line about 575 px wide — of its seven causes, 85 to 94 characters are seen in a
 window 970 px wide or wider and 40 to 45 in one 500 px wide; the network one 39 there —, so five of the seven end in an ellipsis, and the
 network one too, as an extension host makes it; and once the list is closed nothing of a failure remains.
@@ -7547,6 +7550,54 @@ that is the one it could not look at. An `M` for (b) alone; (c) and (d) are item
 **Blocked:** a human's decision — the way, or "as now"; unblocked when a human decides here or under P2-22.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** (b), as a notification — `vscode.window.showErrorMessage(cause)`, not modal: it stays in the notification centre once the list is closed, which answers P2-22's "must something remain" without (d), and a suite spec can read it through the recorder of `defaultMessages.test.ts`, where a modal dialog would be a human's look —; Enter on the failed row shows it, and the row's label says so (in place of `Search error`, a wording that names Enter). (a)'s sentence in README's Troubleshooting as well. (c) and (d) are not taken. Ready, an `M`.
+**Done:** this commit — the Decision's (b), as a notification (2026-12-03). `failureRow` makes a `FailureRow`: the label above, the cause under it
+and on the row (`cause`); `pickProblem` resolves with that row when Enter takes it, and once the list is disposed the cause is shown through the
+list's own default, `deps.showErrorMessage ?? vscode.window.showErrorMessage`, and the command resolves with nothing. Specs through the seam: nine in
+`src/test/unit/pickProblem.test.ts`; in the suite's four added and two Enter specs turned to the cause — on the test's list, on VS Code's own
+QuickPick and on New Problem File's list —; the waiting row's Enter shows no message; the default, by a case of `defaultMessages.test.ts`.
+README's Troubleshooting, "Network errors" and the line of "Search Examples" say what a user reads, (a)'s sentence with them; CHANGELOG; CLAUDE.md's
+row of the file and GOTCHAS.md's bullet on a `detail`; P2-22's record, a line. [executed 2026-12-03, macOS arm64] Red before the build: 6 specs.
+Gate: check 3691 in 56; ext 362 passing, 5 pending, then 1 passing; the floor 364 passing, 3 pending, then 1 passing. Mutants of `pickProblem.ts`,
+each restored, red: Enter showing nothing — 3 of the unit, 5 of the suite —; the message before the disposal, 3; a row with a `detail` taken for the
+failure row, 2, and in the suite the waiting row's Enter, 1; the label without Enter, 5; Escape showing the cause, 1; shown twice, 3; straight to
+`vscode.window`, past the default of `deps`, 5. Not run: a click on the row, Enter having been pressed by the workbench's command alone; the
+notification itself — how a long cause wraps in it, and its place in the centre —, which a spec reads as a call. Review (loop-reviewer, foreground:
+14.6 min; it ran `npm run check`, no extension run, no mutant): APPROVE, no defect. Its must-fix was this record and P2-22's pointer, not yet
+written. Should-fix, taken: a click on the row was written as measured in README, CHANGELOG and GOTCHAS.md, and was not run: dropped from the first
+two, named not run in the third. Follow-up, taken into P2-23's Notes: the notification is a third place where LeetCode's text is shown as it came.
+Not taken: `**Attempts:** 1`, the reviewer's — a decided item's record keeps 0 (P2-368, P2-369). That session counted about 401 raw lines
+in nine files; the count at the commit closes the next paragraph.
+**Finished by a second session (2026-12-03 — the first was cut off after its review, nine files staged and nothing committed):** the work was
+read off `git diff --cached` and nothing of the build was redone. Gate on the tree as left: check 3691 in 56; ext 362 passing, 5 pending,
+then 1 passing. The first session's last change was the wait of the default's case — for the row listed and focused, after an Enter that
+was accepted with no row once in four runs, as its comment says. That case was green in each of the ten runs since that no mutant reddens by
+design: eight on 1.149.0, the floor's two.
+**The record's mutants were re-run, each by a form of this session's and restored — red in the unit, red in the suite.**
+Enter showing nothing, 3 and 5; the message before the disposal, 3 and 1; a row with a `detail` taken for the failure row, 2 and 1 (the waiting
+row's Enter, as the record says); the label without Enter, 5 and 8; shown twice, 3 and 5; straight to `vscode.window`, 4 and 4. The unit's
+fourth there is the spec that reads a message of `vscode.window` outside a default of `deps` as none; the record's 5 for that mutant is 8 by these
+forms, and its 3, 5 and 1 for three others the unit's or the suite's alone.
+**A hole, closed.** That Escape on the row shows nothing was held on the lists of the tests alone, where nothing is focused or selected until a
+pick, and VS Code's own list was not read after a hide. [executed 2026-12-03] A mutant resolving with the row selected at the hide — the cause
+shown on Escape — was green in the unit's Escape spec with nothing selected and red once the row was, red in the suite's once its list selects
+the row, and green in both before, by trace. One resolving with the row focused at the hide: green wherever a spec of Escape ran, by trace — no
+list of a test was given a focus, and VS Code's own list was not read after its hide. [read 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0,
+by a line since removed] At a hide of VS Code's own QuickPick with the row listed, `activeItems` holds the row and `selectedItems` is empty. So
+three specs hold more: the unit's Escape spec focuses and selects the row before Escape (the focused mutant 1 red, the selected 1), the suite's
+selects it (the selected 1), and on VS Code's own QuickPick the spec of the row that ends "no message is shown" reads `shown` after `pick.hide()`
+too (the focused mutant red there, 1, alone). The floor with the three: 367 passing and none pending — the window had the desktop's focus this
+time —, then 1 passing. Review (loop-reviewer, foreground, a second time, on the tree with the three specs: 8.1 min, 146.8k tokens, 36 tool
+uses; it ran `npm run check`, no extension run, no mutant): CHANGES_REQUIRED. Its must-fix, run first and found right: the Decision's "not
+modal" was held by nothing — [executed 2026-12-03, VS Code 1.149.0] a default passing `{ modal: true }` was green in the unit suite and in the
+suite, every recorder taking the message alone. The case of `defaultMessages.test.ts` now reads that the call gives the message alone (`after`,
+`alone`), and that mutant is red there, 1, alone. Three should-fix, all taken: GOTCHAS.md's executed bracket covered a notification no spec
+sees — it ends at the call now, and what the call shows a user is named the API's own, not read; README's tooltip sentence hedged by the
+platform alone, where 1.74.0 gave a `title` attribute and no seen tooltip — it says both now; this record was unstaged and its numbers open —
+staged and filled. Its follow-up is filed as P2-429 beside P2-25: a click on the row, never pressed. A human's look at the notification
+with a long cause stays not run. Gate on the tree as committed: check 3691 in 56; ext 367 passing, then 1 passing; the floor 367 passing,
+then 1 passing — in both runs the window had the desktop's focus —; `npx vsce ls` the six. About 488 raw lines in nine files for an `M` by
+the numstat — over the ~400 of rule 8, by the record and the specs that closed the two holes: the unit spec's 149, the suite's 108,
+`defaultMessages`' 74, `src/pickProblem.ts` 49, README 16, BACKLOG 67, GOTCHAS 15, CLAUDE.md 6, CHANGELOG 4.
 
 ### [ ] P2-23 · Text from LeetCode's answer is shown as it came, where VS Code may read `$(name)` as an icon `S`
 **Why:** The row of a failed search (`detail`, P0-9b) carries text that LeetCode's answer or the HTTP client supplied
@@ -7564,6 +7615,8 @@ title of the list of hints, a hint's row, the message of a problem with no hints
 a `URL:` line's address or slug as it came, and `src/test/suite/problemLink.test.ts` (for each link command) and `showHints.test.ts` pin
 it as KNOWN QUIRK — six places, each by a mutant —, to be flipped (BACKLOG P2-70a). Not pinned: the `Error: …` of a failed request for
 hints, whose messages in `src/leetcodeCrawler.ts` name the slug as it came (the review of P2-70a).
+A third place since BACKLOG P2-424 (the review of its build): the notification that Enter on the row of a failed search asks for —
+`showErrorMessage(cause)`, `src/pickProblem.ts`. Name it with the row and the toast above.
 
 ### [ ] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
@@ -7577,6 +7630,18 @@ P0-9a's "Not verified" says what remains.
 Since P1-3 one such spec is there, for a search typed with a difficulty prefix: 'Enter on a row of such a search fetches that problem'
 (`src/test/suite/pickProblem.test.ts`), on 1.148.0 and 1.74.0. Left for this item: the same for a search without the prefix, whose rows
 VS Code filters itself, and P0-9a's "Not verified".
+
+### [ ] P2-429 · A click on the row of a failed search, on VS Code's own QuickPick `S`
+**Why:** Since BACKLOG P2-424 Enter on that row closes the list and shows the cause, and the row's label names Enter. Every spec presses Enter
+through the workbench's command (`workbench.action.acceptSelectedQuickOpenItem`); a click on the row, which should be the workbench's accept
+too, was not pressed — P2-424's record, README, CHANGELOG and CLAUDE.md, Gotchas, say so. Should a click close the list without the accept
+reaching the command first, the cause is not shown, and the label's promise fails for a user with the pointer.
+**Done when:** a spec on VS Code's own QuickPick clicks the row of a failed search — a click dispatched on the row's element of the page, as
+P2-22's record reads the page (the launcher's debugging port for that run alone; CLAUDE.md, Gotchas) — and reads that the list was accepted
+on the row and the cause shown, on the newest VS Code and on the floor; if a click is not the accept, the row's label or README says what a
+click does, and "a click … was not pressed" is gone from the four places.
+**Notes:** From the review of P2-424's build (2026-12-03, lane search). Filed beside P2-25, whose Enter on a problem row is this click's twin;
+the lane has no inbox, so the integrator adds the id to the search line of `scripts/lanes.conf`.
 
 ### [x] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** a wording that claims nothing: "Try again later." for both messages; specs and README Troubleshooting follow.

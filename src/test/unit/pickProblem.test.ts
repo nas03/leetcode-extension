@@ -43,6 +43,11 @@ const pascalsTriangle: ListedProblem = { questionId: '118', title: "Pascal's Tri
 /** The row that says a search waits for LeetCode's problem list, as the command makes it. */
 const downloadingRow = { label: "Awaiting LeetCode's catalogue", detail: "LeetCode's problem list is being downloaded, before the search can answer", alwaysShow: true };
 
+// BACKLOG P2-424. The row of a failed search as the command makes it: its label names Enter, which shows the cause whole — the row's one line cuts a
+// cause that is long (P2-22's record) —, and the cause is on the row itself (`cause`), for it is what Enter shows
+const failureLabel = 'Search error — press Enter to show the whole cause';
+const failureRowOf = (cause: string) => ({ label: failureLabel, detail: cause, alwaysShow: true, cause });
+
 /** What the user does with the list of the spec's own — and where the focus is, which the test sets as the arrow keys move it (BACKLOG P2-366). */
 interface Use {
     /** Types `value`. */
@@ -51,6 +56,8 @@ interface Use {
     pick(row?: vscode.QuickPickItem): void;
     /** Escape. */
     escape(): void;
+    /** How many times the command disposed of the list. */
+    disposed: number;
     /** Clicks the star of the row labelled `label`. */
     star(label: string): void;
     /** The focused row: the test sets it as the arrow keys move the focus; the command sets it where it gives the focus back. */
@@ -84,7 +91,6 @@ function ownList(): ProblemList & Use {
             list.scrollKept.push(keep);
         },
         show: () => undefined,
-        dispose: () => undefined,
         onDidChangeValue: (listener) => { typed.push(listener); return nothing; },
         onDidAccept: (listener) => { accepted.push(listener); return nothing; },
         onDidHide: (listener) => { hidden.push(listener); return nothing; },
@@ -92,6 +98,8 @@ function ownList(): ProblemList & Use {
         type: (value) => { typed.forEach((listener) => listener(value)); },
         pick: (row = list.items[0]) => { list.selectedItems = [row]; accepted.forEach((listener) => listener()); },
         escape: () => { hidden.forEach((listener) => listener()); },
+        disposed: 0,
+        dispose: () => { list.disposed += 1; },
         star: (label) => {
             const item = list.items.find((row) => row.label === label);
             const button = item?.buttons?.[0];
@@ -264,7 +272,7 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
         asked[0].reject(new LeetCodeError('network', unreachable));
         await settled();
-        expect(list.items).toEqual([{ label: 'Search error', detail: unreachable, alwaysShow: true }]);
+        expect(list.items).toEqual([failureRowOf(unreachable)]);
         expect(list.busy).toBe(false);
 
         // Typed on: the next search waits for the list, and the row that told of the failure gives way — to the row alone: the favourites
@@ -790,6 +798,143 @@ describe('the pause after a keystroke (BACKLOG P2-54)', () => {
         // At it: one search, for what was typed last
         await vi.advanceTimersByTimeAsync(1);
         expect(asked.map((search) => search.text)).toEqual(['two']);
+
+        list.escape();
+        await run;
+    });
+});
+
+// BACKLOG P2-424, a human's decision of 2026-12-03. The row of a failed search shows its cause on one line, which VS Code ends with an ellipsis where the cause is
+// long — P2-22's record —, and once the list was closed nothing of the failure remained. So the label names Enter, and Enter on the row closes the list and shows
+// the cause whole, through `showErrorMessage`: an error notification. VS Code's own list is the suite's; the default — VS Code's own — a case of defaultMessages.test.ts
+describe('the row of a failed search (BACKLOG P2-424)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
+
+    /** Each message the command was asked for through `showErrorMessage`, with how many times the list was disposed by then. */
+    type Shown = [disposed: number, message: string];
+
+    /** A list of the spec's own with its error messages recorded, for a crawler that keeps the problem list as `keeps` says: each search waits for the test. */
+    function openedRecording(keeps: () => boolean = () => true): { list: ProblemList & Use; asked: Asked[]; errors: Shown[]; run: Promise<unknown> } {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const errors: Shown[] = [];
+        const run = pickProblem(crawlerAskedBy(asked, keeps), {
+            createQuickPick: () => list,
+            showErrorMessage: (message) => { errors.push([list.disposed, message]); },
+        });
+        return { list, asked, errors, run };
+    }
+
+    /** `openedRecording`, a search typed and failed with `rejection`: the row of the failure is on the list. */
+    async function failed(rejection: unknown): Promise<ReturnType<typeof openedRecording>> {
+        const opened = openedRecording();
+        await typed(opened.list, 'tw');
+        opened.asked[0].reject(rejection);
+        await settled();
+        return opened;
+    }
+
+    // A search the crawler fails with a typed error, and one it fails with a value that is no Error — the crawler never makes one, and the row reads either
+    const failures = [
+        ['a LeetCodeError', new LeetCodeError('network', unreachable), unreachable],
+        ['a string that is no Error', 'LeetCode is down', 'LeetCode is down'],
+    ] as const;
+
+    it.each(failures)('names Enter in its label, with the cause under it: the search failed with %s', async (_, rejection, cause) => {
+        const { list, errors, run } = await failed(rejection);
+        expect(list.items).toEqual([failureRowOf(cause)]);
+        expect(list.busy).toBe(false);
+        // Nothing is shown as the search fails: the row alone says it (P0-9b)
+        expect(errors).toEqual([]);
+
+        list.escape();
+        await run;
+    });
+
+    it.each(failures)('Enter on the row closes the list and shows the cause once, through `showErrorMessage`, the list disposed first: %s', async (_, rejection, cause) => {
+        const { list, errors, run } = await failed(rejection);
+
+        list.pick();
+        await expect(run).resolves.toBeUndefined();
+        expect(errors).toEqual([[1, cause]]);
+        expect(list.disposed).toBe(1);
+    });
+
+    it('Enter on the row while a newer search is on its way shows the cause, and that search\'s answer reaches nothing', async () => {
+        const { list, asked, errors, run } = await failed(new LeetCodeError('network', unreachable));
+
+        // The crawler keeps the list, so no row of a wait comes: the row stays while the newer search is on its way (P0-9b), and Enter takes it
+        await typed(list, 'two');
+        expect(asked).toHaveLength(2);
+        expect(list.busy).toBe(true);
+        expect(list.items).toEqual([failureRowOf(unreachable)]);
+        list.pick();
+        await expect(run).resolves.toBeUndefined();
+        expect(errors).toEqual([[1, unreachable]]);
+
+        // The answer comes to a list that is gone
+        asked[1].resolve([twoSum]);
+        await settled();
+        expect(list.items).toEqual([failureRowOf(unreachable)]);
+        expect(errors).toEqual([[1, unreachable]]);
+        expect(list.disposed).toBe(1);
+    });
+
+    // With the row focused and selected when Escape is pressed: this list focuses nothing and selects nothing until the test moves the focus or picks, and
+    // [executed 2026-12-03] a mutant that resolved with the failure row selected at the hide — so the cause shown on Escape — was green in this spec while
+    // nothing was. What VS Code's own list holds when it is hidden is the suite's to read, on its own QuickPick (`src/test/suite/pickProblem.test.ts`)
+    it('Escape on the row closes the list and shows nothing', async () => {
+        const { list, errors, run } = await failed(new LeetCodeError('network', unreachable));
+
+        list.activeItems = list.items;
+        list.selectedItems = list.items;
+        list.escape();
+        await expect(run).resolves.toBeUndefined();
+        expect(errors).toEqual([]);
+        expect(list.disposed).toBe(1);
+    });
+
+    // Not every row that is no problem: the row that says a search waits for the problem list (BACKLOG P2-49), Enter on which closes the list as this row does
+    it('Enter on the row that says a search waits for the problem list closes the list and shows nothing', async () => {
+        const { list, errors, run } = openedRecording(() => false);
+
+        await typed(list, '8');
+        expect(list.items).toEqual([downloadingRow]);
+        list.pick();
+        await expect(run).resolves.toBeUndefined();
+        expect(errors).toEqual([]);
+        expect(list.disposed).toBe(1);
+    });
+
+    // The row gone, a newer search having answered: nothing of its cause is left to show
+    it('after a newer search replaced the row, Enter on a problem row picks it and shows nothing', async () => {
+        const { list, asked, errors, run } = await failed(new LeetCodeError('network', unreachable));
+
+        await typed(list, 'two');
+        expect(asked).toHaveLength(2);
+        asked[1].resolve([twoSum]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+
+        list.pick();
+        await expect(run).resolves.toEqual({ problemNumber: 1, problemName: 'Two Sum', titleSlug: 'two-sum' });
+        expect(errors).toEqual([]);
+    });
+
+    // What a user reads: the label as README names it (its Troubleshooting)
+    it('is named in README as the list shows it', async () => {
+        const { list, run } = await failed(new LeetCodeError('network', unreachable));
+
+        const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+        expect(readme).toContain(`\`${list.items[0]?.label}\``);
 
         list.escape();
         await run;

@@ -35,7 +35,11 @@ src/extension.ts        activate(): one crawler for every command; keepExamples(
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch Problem", which New Problem File shows too — the rows of a search
                         typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3), until the next search answers
                         or the prefix is typed away, which leaves them to VS Code's filter at once (P2-295) —
-                        Enter before that fetches the focused row (P2-86, the loop's decision) —; before anything is typed the
+                        Enter before that fetches the focused row (P2-86, the loop's decision) —; a failed search leaves one row
+                        (`failureRow`), labelled `Search error — press Enter to show the whole cause` with the cause under it, that
+                        stays listed whatever is typed and is no problem: Enter on it closes the list and shows the cause through
+                        `showErrorMessage` — the list's own default, VS Code's error notification —, once the list is disposed
+                        (P2-424, a human's decision; CLAUDE.md, Gotchas); before anything is typed the
                         favourites are listed with the title, the difficulty and whether LeetCode makes the problem Premium-only that
                         the kept problem list holds for each slug (`favouritesAsListed`, `src/favourites.ts`; the crawler's
                         `keptProblemList()`, P2-122, P2-55), as they were kept where it does not hold it; a row's `description` says
