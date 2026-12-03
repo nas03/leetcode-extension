@@ -4134,7 +4134,7 @@ assertion's message is the child's report —, and this record says what ended t
 of an uncaught exception); or ten clean gates of lanes and CI later this record says so and the item is closed as not seen again.
 **Notes:** free to take. Nothing starts such a run on purpose: a red gate is the only road.
 
-### [ ] P2-391 · Nothing standing holds the cancel error to one builder: its literal written again in a product source turns no spec red `S`
+### [x] P2-391 · Nothing standing holds the cancel error to one builder: its literal written again in a product source turns no spec red `S`
 **Why:** The review of P2-384. `cancelledError` (`src/leetcodeApi.ts`) is what `giveUp` of `sendWithTimeout` and the crawler's `waitFor` reject
 with, and three mutants of it, each restored, turned red the specs of both callers. But those specs compare each caller's rejection with
 literals of their own, as they should; so a third copy of `Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })`, written in a
@@ -4146,6 +4146,12 @@ in three doc comments; the rest is under `src/test`.
 put back into `waitFor` by hand turns it red and the tree as it stands is green, both shown once; `npm run check` is green.
 **Notes:** to route: the lane core's files. Free to take. A reading counts what is written: a copy with a message or a code of its own is not
 seen, and the callers' specs catch that only where they compare.
+**Done:** this commit — `src/test/unit/cancelledError.source.test.ts` reads every source of `src/` outside `src/test` as TypeScript and
+fails on a string literal `ERR_CANCELED` (plain or a template without substitutions) or `Error('canceled')`, with `new` or without, outside
+the body of the function declaration `cancelledError`; a guard holds that declaration to one, in `src/leetcodeApi.ts`, building both, and two
+rows hold the reading on text of the spec's own (a comment is not read). [executed 2026-12-03, macOS arm64] The tree as it stands: 4 of 4
+green. A copy put back into `giveUp` of `waitFor` by hand: red, `src/leetcodeCrawler.ts:454: new Error('canceled')` and its `'ERR_CANCELED'`;
+the builder's code put in a constant: the guard red (`code: false`); each restored. `npm run check` green, 3703 tests (2026-12-03)
 
 ### [ ] P2-388 · `httpError` is one copy by spec file, in five, and `tooManyRequests` in two: one of each in `fixtures.ts`? `S`
 **Why:** The review of P2-385. [read 2026-12-02, `git grep`] `httpError` — `Object.assign(new Error(…), { response: { status, data } })` — is
