@@ -13193,6 +13193,21 @@ put back — not that the library stages in it, which it does not there (a zip r
 None skips: what cannot hold is not asked there. The Windows branch was run on macOS once, forced (`|| true`): the four green. GOTCHAS.md
 has the bullet; `claudeMd.test.ts`'s floor is 45.
 
+### [ ] INFRA-211 · The extension suite on Windows: 13 of 333 red at the first run past the gate (CI run 47095637443) `M`
+**Why:** INFRA-185 got the `windows` job past `npm run check` (2026-12-03, `autonomy` @ `229eaeb`, the user's push); its next step,
+`npm run test:ext` on VS Code 1.149.0, ended `320 passing`, `13 failing`. Read from the job's log by the integrator, every one is the suite's
+reading, none the extension's: (1) a drive letter VS Code writes lower-case (`d:\…`, `c:\…`) where `path`/`os.tmpdir()` give it upper-case —
+the bundle spec of `extension.test.ts` (1), the acceptance spec of New Problem File (12), and the four New Problem File specs that find the
+editor by `uri.fsPath === file` and so read `[]` (5, 7, 8, 9), and likely Debug Examples' "the runner imports the file of the editor" (13);
+(2) `EBUSY` from `rmdir` of a temporary folder a file of which VS Code still holds open — `leetcode-diff-*` (2, 3), `leetcode-new-file-*` (6),
+`leetcode-default-messages-*` (11); (3) CRLF — the daily command's spec at `cursor` (4) reads `\r\n` from a document VS Code opened with CRLF,
+and Run Examples' 100000-character spec (10) likely reads Python's `\r\n`.
+**Done when:** each of the 13 holds its claim on Windows: paths compared by `vscode.Uri.file(...).fsPath` or case-folded drive letters, a
+temporary folder removed after its editors are closed (or retried, or left with a warning where Windows holds it), line endings read by
+`/\r?\n/` — never loosened on macOS or Linux; a real bug in the extension, if one is found, is fixed with a CHANGELOG bullet. `npm run check`,
+`npm run test:ext` and `npm run test:ext:floor` green on macOS; the Windows proof is the next CI run after a human's push, the integrator's.
+**Attempts:** 0
+
 ### [ ] INFRA-210 · Run Examples and Debug Examples start `python3` by default, a name a Windows install of Python may not have `S`
 **Why:** Found while doing INFRA-185. `interpreterOf` (`src/runExamples.ts`) falls back on `python3` on every system when
 `python.defaultInterpreterPath` is unset; its comment says `python` is refused as Python 2 or nothing on many machines. On Windows the
