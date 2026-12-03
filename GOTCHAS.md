@@ -562,6 +562,48 @@ written before that day — is this list.
   recorder of `defaultMessages.test.ts`, as the decision chose that road for. At a hide of VS Code's own QuickPick with the row listed
   [read 2026-12-03, both versions, by a line since removed] `activeItems` holds the row and `selectedItems` is empty; the workbench's accept
   finds the row in `selectedItems`.
+- VS Code reads `$(name)` in the three lines of a row of a QuickPick — the label, the description, the detail — as a theme icon, and the name is
+  gone from the text [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0; BACKLOG P2-23a; the page read through the launcher's debugging port as
+  the bullet above says, by a throwaway spec since removed: `--remote-debugging-port=<port>` among the launcher's `launchArgs` for those runs alone and the
+  port in `extensionTestsEnv`; on both versions the suite started `node -e <script>` with `execFile` — the Node of the ext host's `PATH`, v24 here —, which
+  took the target whose `type` is `page` and whose `url` holds `workbench`, and sent `Runtime.evaluate` with `returnByValue`]. A `detail` of `$(error) x` drew an
+  empty `span.codicon.codicon-error` and ` x`; of `$(no-such-icon) x`, an empty `span.codicon.codicon-no-such-icon` and ` x`; of `cost $(a) and (b) end`, the
+  icon `a` and ` and (b) end`: the name runs from the `$(` to the first `)` after it. The label is read so on both (`$(error) L1` drew the icon and ` L1`,
+  `$(no-such-icon) L2` the empty element and ` L2`), and so the description, on both (`$(error) one` drew the icon and ` one`; `$(no-such-icon) two` the
+  empty element and ` two`). A `$(` with no `)` after it is shown as it came — `$(x` — in the label, in the description and in the
+  detail, on both, and nothing is dropped of it. What else the page says of a row: on 1.74.0 the detail's and description's element has
+  a `title` with what is drawn, ` x` and ` one`; on 1.149.0 the detail's has an `aria-label` with the text as it came; the row's `aria-label` is `D1, error  x` on
+  1.149.0 and `D1, error  one, error  x` on 1.74.0 — the name with a space on either side and no parentheses. Not read as an icon: the title of a list,
+  which stands as it came — `Hints for $(error)`, `Hints for $(no-such-icon) x` and `Hints for $(x`, in its `div.quick-input-title` —; and the message of a
+  notification: the test host shows toasts, and `showErrorMessage('LeetCode said: $(error) x')` made a `span` holding `LeetCode said: $(error) x`, with
+  `$(no-such-icon)` and with `$(x` the same, and `showInformationMessage('Info said: $(error) x')`, shown alone, the same —, on 1.149.0 and on 1.74.0
+  alike; a fourth call, an information message beside three error ones, was not among the toasts read, and why was not read. The toasts are hidden and
+  cleared by `notifications.hideToasts` and `notifications.clearAll`, commands of both. A zero-width space (U+200B) between the `$` and the `(` gives the
+  text back as it came, to the eye: with it there — written `$`, the space, `(` here — a `detail` of `$(error) x` drew no icon and read `$(error) x`, on
+  both, as one with a word joiner (U+2060) in that place did; on 1.74.0 the `title` holds the character, and the row's `aria-label` on both. So text from
+  without goes into a row through `noIcons` (`src/text/icons.ts`), and into the title of a list or a notification as it came. With that built, the row of a
+  failed search on VS Code's own list, for a search failed with a cause holding `$(error) x`: its `detail` held the space between the `$` and the `(`, the
+  row drew the cause as it came and no `codicon`, and Enter's message was the cause as it came [executed, the same day and versions, by the throwaway
+  running the command]. The space in a label and in a description — the reading above is of a detail — [executed 2026-12-03, macOS arm64, VS Code
+  1.149.0 and 1.74.0; BACKLOG P2-23b; a throwaway since removed: the port and the env as above, the page read by a child `node -e <script>` through
+  `execFile`, the Node of the ext host's `PATH`, v24 here — the floor's host read `ReferenceError: fetch is not defined` of its own]. The list of hints
+  with the fix built, its file's `URL:` line naming `pascals-triangle$(error)`: the title stood as it came, with no `codicon`; the row of `Keep $(error)
+  in mind.` held the space between the `$` and the `(` in the label's element (`a.label-name`, inside `.monaco-icon-name-container` on 1.149.0) and
+  drew no `codicon`, as wide as its text as it came — 132.78 px, where a `span` of the label's font is 132.78 px for the text as it came, the same
+  with the space and 141.53 px with one character more —; the row of `Cost $(no-such-icon) and $(x.` held two, drew none, 184.5 px as its text as it
+  came; the row's `aria-label` holds the character, as a detail's does. In the same page, a list of the spec's own as the control: the label `Keep
+  $(error) in mind.` as it came drew `span.codicon.codicon-error` and lost its name — `Keep <codicon> in mind.`, 101.52 px, on 1.74.0; one `codicon` in
+  the row and `Keep  error  in mind.` in the `aria-label` on both —; the description `Difficulty: Easy $(error)` as it came drew one and read
+  `Difficulty: Easy  error`, and with the space drew none and read `Difficulty: Easy $(error)` — 140.95 px each way on 1.74.0, measured in the font
+  of the label, the description's element being no `a` there. The font was `13px / 22px -apple-system, "system-ui", sans-serif`, at a device pixel
+  ratio of 1. The list of hints was read in two runs on 1.149.0 and one on 1.74.0, the control once on each. A first attempt read `ECONNREFUSED` at
+  the port from the extension host's own `fetch`, its cause unread: the three runs after printed `DevTools listening on
+  ws://127.0.0.1:9377/devtools/browser/…`, and on 1.149.0 the host's own `fetch` was answered 200. Two more of the page for a spec that
+  reads rows: the list draws the rows that fit its height — of 12 rows 9 were in the page on
+  1.149.0, of 9 rows 6 on 1.74.0, in the suite's window —, so a row past them is not there to read; and a row of one line keeps the element of the
+  detail of a row its element stood for before — on 1.149.0 hidden (`display: none`, its `aria-label` that of the old row, `two-sum` under `$(error) L1`);
+  on 1.74.0 in the row's `innerText` as a second line (` L1`, a line break, `cat-and-mouse`), whether drawn or not not read —, so what a row shows is read
+  from the text of its label and of its detail, not from a row's `aria-label` or its `innerText` whole.
 - VS Code shows no dialog in a test host [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; a throwaway spec of the
   suite, since removed, the page read as the bullet on reading it from the suite says]: `vscode.window.showInformationMessage(text, { modal:
   true })` rejects with `DialogService: refused to show dialog in tests. Contents: <text>` on 1.149.0 and with `DialogService: refused to show

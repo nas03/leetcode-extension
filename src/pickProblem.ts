@@ -11,6 +11,7 @@ import { languageSetting } from './languageSetting';
 import { pickedProblem } from './pickedProblem';
 import { parseSearchQuery } from './search/query';
 import type { LeetCodeCrawler, LeetCodeProblemInfo } from './leetcodeCrawler';
+import { noIcons } from './text/icons';
 import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
 /**
@@ -109,13 +110,16 @@ function isProblemRow(item: vscode.QuickPickItem | undefined): item is ProblemRo
 
 /**
  * The row a failed search leaves in the list: its label says that this is no problem and names Enter, and under it stands
- * the cause — on one line, which VS Code ends with an ellipsis where the cause is longer than the row is wide (BACKLOG P2-22). One failure is
+ * the cause — on one line, which VS Code ends with an ellipsis where the cause is longer than the row is wide (BACKLOG P2-22), and with
+ * its `$(` made harmless, for VS Code reads `$(name)` in a detail as an icon and drops the name from the text (BACKLOG P2-23a;
+ * `noIcons`, src/text/icons.ts). One failure is
  * one row, not one toast per search. `alwaysShow` keeps the row listed whatever is typed (VS Code hides the rows that do not match
  * what is typed), and as it is no `ProblemRow`, Enter on it fetches nothing: it closes the list and shows the cause whole
- * (`pickProblem`). The cause is on the row itself, for the row is what Enter hands over.
+ * (`pickProblem`). The cause is on the row itself as it came — a notification shows it so, reading no icon of it —, for the row is
+ * what Enter hands over.
  */
 interface FailureRow extends vscode.QuickPickItem {
-  /** The cause, as the row's `detail` shows it: what Enter shows. */
+  /** The cause, as it came: what Enter shows. */
   cause: string;
 }
 
@@ -123,7 +127,7 @@ interface FailureRow extends vscode.QuickPickItem {
 const FAILURE_ROW_LABEL = 'Search error — press Enter to show the whole cause';
 
 function failureRow(cause: string): FailureRow {
-  return { label: FAILURE_ROW_LABEL, detail: cause, alwaysShow: true, cause };
+  return { label: FAILURE_ROW_LABEL, detail: noIcons(cause), alwaysShow: true, cause };
 }
 
 function isFailureRow(item: vscode.QuickPickItem | ProblemSelection | undefined): item is FailureRow {
@@ -171,16 +175,18 @@ function downloadingRow(): vscode.QuickPickItem {
  * The row says the problem's difficulty, and of a Premium-only problem — LeetCode gives its description to subscribers only, so
  * a pick of it ends in a message — it says so beside it, "Difficulty: Easy (Premium)": before the pick (BACKLOG P2-55, a human's
  * decision). Plain text, for VS Code may read `$(name)` in a row as an icon (BACKLOG P2-23). The problem list alone says it of a
- * problem (`ListedProblem`): a favourite as it was kept does not, and its row says the difficulty alone.
+ * problem (`ListedProblem`): a favourite as it was kept does not, and its row says the difficulty alone. LeetCode's title, difficulty
+ * and slug go into the three lines of the row with their `$(` made harmless (`noIcons`; BACKLOG P2-23a), for VS Code reads `$(name)`
+ * in each of the three as an icon; what a pick hands over — the number, the title and the slug — is as the search returned it.
  */
 function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean, favourites?: readonly Favourite[]): ProblemRow {
   // What a pick hands over is on the row (`pickedProblem`): the list resolves with it when the row is picked
   const premiumOnly = 'paidOnly' in problem && problem.paidOnly === true;
   const row: ProblemRow = {
     ...pickedProblem(problem),
-    label: `${problem.questionId.padStart(4, '0')}. ${problem.title}`,
-    description: `Difficulty: ${problem.difficulty}${premiumOnly ? ' (Premium)' : ''}`,
-    detail: problem.titleSlug,
+    label: noIcons(`${problem.questionId.padStart(4, '0')}. ${problem.title}`),
+    description: noIcons(`Difficulty: ${problem.difficulty}${premiumOnly ? ' (Premium)' : ''}`),
+    detail: noIcons(problem.titleSlug),
   };
   if (alwaysShow) {
     row.alwaysShow = true;

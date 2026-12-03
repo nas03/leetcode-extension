@@ -7893,24 +7893,100 @@ For (3) [executed 2026-12-03, macOS arm64] a mutant showing the cause's first li
 spec, alone. Gate on the merged tree: check 3716 in 57; ext 371 passing, none pending, then 1 passing, on 1.149.0; the floor was not run
 on it.
 
-### [ ] P2-23 · Text from LeetCode's answer is shown as it came, where VS Code may read `$(name)` as an icon `S`
+### [x] P2-23a · `$(name)` in the rows of the search's list, read by VS Code as an icon: measured, and the rows made harmless `S`
 **Why:** The row of a failed search (`detail`, P0-9b) carries text that LeetCode's answer or the HTTP client supplied
 verbatim: `LeetCode said: …` (`src/leetcodeApi.ts`, a GraphQL error message) and the detail of a network failure (axios).
 A QuickPick reads `$(name)` in an item's label as a theme icon; whether it does the same in a `detail` is not measured. The
-same text went into a toast before P0-9b, which may read it the same way.
-**Done when:** measured on a real QuickPick, on 1.74.0 and on the newest, what a `detail` of `$(error) x`, `$(no-such-icon) x`
-and `$(x` shows; if an icon is read or text is dropped, the row shows the text with `$(` made harmless, and a spec states it
-for the messages that interpolate foreign text.
-**Notes:** From the review of P0-9b. Text without `$(` must come out as it is.
+same text went into a toast before P0-9b, which may read it the same way. The problem rows carry LeetCode's title, difficulty and slug
+as they came, the same way (`toRow`, `src/pickProblem.ts`).
+**Done when:** measured on VS Code's own QuickPick, on 1.74.0 and on the newest, what a `detail` of `$(error) x`, `$(no-such-icon) x`
+and `$(x` shows, and what a row's `label`, its `description`, a list's `title` and — where the test host shows one — a notification's
+message show of them, each read from the page through the launcher's debugging port for that run alone (a throwaway, since removed);
+the reading is in CLAUDE.md, Gotchas, with how it was read; where an icon is read or text is dropped, the row of a failed search shows its
+cause with `$(` made harmless — its `detail`; the message Enter asks for (BACKLOG P2-424) too, where a notification reads them — and,
+where a label reads them too, the problem rows their label, description and detail, by one pure function that leaves text without `$(` as
+it is and changes nothing more in what it made harmless; a unit spec states each through the command's seam, a mutant per claim; `npm run
+check` and `npm run test:ext` exit 0; README and CHANGELOG say what a user sees now. As claimed, the clause read "its `detail` and the message
+Enter asks for", both made harmless; no notification reads an icon, the measurement said, so the message is left as it came.
+**Notes:** From the review of P0-9b. Text without `$(` must come out as it is. P2-23 as filed asked for all of it in one Done when; split
+in place on 2026-12-03 (the lane search), for it names more files than one iteration may change: this slice the search's list, P2-23b the
+two link commands and `LeetCode: Show Hints`. A third slice the split first named — every `LeetCodeError` message, made harmless where
+the error is made — was dropped the same day, on the reading: no notification reads an icon, so the `Error: …` a failed command shows, and
+the messages of other commands that name a title, a slug or a file's name, want nothing.
 A spec of the suite can read the row in the page — the launcher's debugging port for that run alone, and how, in P2-22's record and CLAUDE.md,
 Gotchas —, so the measuring wants no human's eye (2026-12-03, the lane search).
-When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): their messages, the
-title of the list of hints, a hint's row, the message of a problem with no hints and the message that reports a line naming no problem carry
-a `URL:` line's address or slug as it came, and `src/test/suite/problemLink.test.ts` (for each link command) and `showHints.test.ts` pin
-it as KNOWN QUIRK — six places, each by a mutant —, to be flipped (BACKLOG P2-70a). Not pinned: the `Error: …` of a failed request for
-hints, whose messages in `src/leetcodeCrawler.ts` name the slug as it came (the review of P2-70a).
-A third place since BACKLOG P2-424 (the review of its build): the notification that Enter on the row of a failed search asks for —
-`showErrorMessage(cause)`, `src/pickProblem.ts`. Name it with the row and the toast above.
+The third place since BACKLOG P2-424 (the review of its build): the notification that Enter on the row of a failed search asks for —
+`showErrorMessage(cause)`, `src/pickProblem.ts`.
+**Done:** this commit — `noIcons(text)` (`src/text/icons.ts`, pure): a zero-width space (U+200B) between the `$` and the `(` of every `$(`,
+and nothing else changed. `failureRow` puts the cause through it into its `detail`; the cause on the row, which Enter shows in a notification, is as
+it came, for no notification reads an icon. `toRow` puts LeetCode's title, difficulty and slug through it into the label, the description and the
+detail, and a pick hands over the three as the search returned them. The reading, with how it was read, is CLAUDE.md, Gotchas: the label, the
+description and the detail of a row read `$(name)` as an icon on 1.149.0 and on 1.74.0; a `$(` with no `)` after it is shown as it came; the title
+of a list and a notification's message are not read; with the fix built, the row of a failed search on VS Code's own list drew a cause holding
+`$(error) x` as it came and no icon, on both. Specs: `src/test/unit/text/icons.test.ts` — text without `$(` as it came (ten rows), each `$(` parted
+and nothing else changed (seven), what it returned made the same again —; two describes of `src/test/unit/pickProblem.test.ts`: the cause under the
+row of a failed search (the item's three, and two `$(` in one; Enter's message as it came), and the three lines of a problem row with what the pick
+hands over. Mutants [executed 2026-12-03, vitest on the two files, each restored after]: the function returning its text as it came, 12 red; parting
+the first `$(` alone, 4 (two of the function's, its making the same again, and a cause with two); the cause's `detail` raw and a row's label raw at
+once, 5, each by its own spec; the description raw, 1; the detail raw, 1; what a pick hands over made harmless too, 1. Gate on the final tree: check
+3741 in 58 files; ext on VS Code 1.149.0: 363 passing, 8 pending, then 1 passing, exit 0 for both launches; the floor on the final tree
+(`npm run test:ext:floor`): 368 passing, 3 pending, then 1 passing, exit 0 for both — and with the throwaway and the fix, 369 passing before
+it. Review: APPROVE, no must-fix; should-fix taken — the index's copy of the function's spec, which still held its first reading of a text
+with two `$(`, staged with its fix; the Done when's closing sentence; the record's count of rows; README and CHANGELOG saying "from LeetCode"
+where the cause is the network's as often — "or from the network" now —; and the cells the first throwaway left out, read by a second on both
+versions: the description with `$(no-such-icon) two` and `$(x`, the title with both, an information message alone. The reviewer's follow-ups: a
+screen reader's reading of the space, which is in a row's `aria-label`, is a human's look, filed; that no spec holds `src/text/` free of `vscode`
+is left as it is. (2026-12-03)
+
+### [x] P2-23b · `LeetCode: Show Hints` and the link commands by P2-23a's reading: a hint's row made harmless, P2-70a's five other pins un-pinned `S`
+**Why:** P2-23's Why named three commands more, whose six places BACKLOG P2-70a pins as they stand. P2-23a's reading (CLAUDE.md,
+Gotchas) sorts them: a hint's text goes into the label of a row, which VS Code reads `$(name)` in as an icon — the one place to make
+harmless —; the address the two link commands name and the slug the list is titled with and two messages name go into messages and into
+a title, which VS Code shows as they came.
+**Done when:** `hintRows` (`src/text/hints.ts`) puts each row of a hint through `noIcons`, and a unit spec states it; the KNOWN QUIRK
+specs of P2-70a are flipped — in `src/test/suite/showHints.test.ts` the row's to the harmless text, red under a mutant that leaves the
+function out, and the five that pin a message or the title no longer say KNOWN QUIRK: each states that the text goes to VS Code as it
+came, a notification and a title reading no icon (P2-23a's reading) —, in `src/test/suite/problemLink.test.ts` for each link command;
+README and CHANGELOG say what a user sees; `npm run check` and `npm run test:ext` exit 0.
+**Notes:** The six places, each pinned by P2-70a with a mutant: the address as it came in Copy Problem Link's message and in Open
+Problem in Browser's when VS Code did not open the link; the slug as it came into the title of the list, into the message of a problem
+with no hints and into the message that reports a line naming no problem; a hint's `$(…)` as it came into its row. The function after
+the wrap, on each row: the space draws nothing, so a row stays within what is drawn of its text, where before the wrap a `$(` would
+count a character more.
+**Done:** this commit — `hintRows` (`src/text/hints.ts`) puts each row through `noIcons` (`src/text/icons.ts`) once the wrap is over: the wrap
+counts the hint as it came, and a row holds at most its 50 characters, the space drawing nothing. In `src/test/suite/showHints.test.ts` the row's
+spec is flipped — its label `Keep $(error) in mind.` with the space between the `$` and the `(` —, and the two that pin the title and the two
+messages no longer say KNOWN QUIRK: each states that the text goes to VS Code as it came, which a title and a notification show as it came, reading
+no icon (P2-23a's reading). In `src/test/suite/problemLink.test.ts` the same for each link command. No source changed but `hintRows`; the comments
+of the five specs and their titles say since when and why. README's "Show Hints" says a hint is shown as it came; CHANGELOG has its bullet.
+Specs: three of `hintRows` and one of `hintList` in `src/test/unit/text/hints.test.ts` — every `$(` of a row parted and nothing else changed; the
+space put in after the wrap: a row of 50 characters of the hint holds a word ending in `$(` where one character more before it sends the word to a
+row of its own; a cut word's rows made harmless each, and a `$(` the cut parts left as it is, for no row holds one. The page read as well
+(GOTCHAS.md, the bullet on `$(name)` in a row; a throwaway since removed, on 1.149.0 and 1.74.0): with the fix built, the row of a hint held the
+space, drew no `codicon` and was as wide as its text as it came, 132.78 px and 184.5 px; in the same page a raw label and a raw description of a
+list of the spec's own drew `codicon-error` and lost the name; the title stood as it came. Two cells P2-23a left to inference — the space in a
+label, and in a description, which its problem rows rely on — are read. LeetCode has not been seen to send `$(` in a hint: the tree keeps three
+hints, Two Sum's (`live-hints-two-sum.json`; two other captures hold none and one `null`), and none holds one. Mutants [executed 2026-12-03, each
+restored]: the function left out — 4 red of the unit spec, and in the suite 362 passing, 8 pending, 1 failing, the row's spec by its label —; the
+text made harmless before the wrap — 2 red, the order's two. Review (loop-reviewer): APPROVE, no must-fix; four should-fix taken — the lead-in
+comment of a unit spec, which miscounted the units of a row holding the space; CHANGELOG's P2-70a bullet, which said the pins were still to flip;
+the titles of the five specs un-pinned, which said a notification shows the text as it came where their assertions end at what goes to VS Code —
+each names P2-23a's reading now —; README's tree, the row of `text/hints.ts`. Its follow-up is filed as P2-431. Gate on the final tree: check
+3745 in 58 files; ext on VS Code 1.149.0: 368 passing, 3 pending, then 1 passing, exit 0 for both launches; the floor (`npm run test:ext:floor`)
+on 1.74.0: 368 passing, 3 pending, then 1 passing, exit 0 for both. Not run: the probe, CI. (2026-12-03)
+
+### [ ] P2-431 · Text typed into the list of hints against a label that holds the zero-width space: measured by nobody `S`
+**Why:** From the review of P2-23b. Since P2-23b the label of a hint's row holds a zero-width space between the `$` and the `(` of each `$(` of
+the hint, for VS Code reads `$(name)` in a label as an icon. VS Code filters the rows of a QuickPick by their label against the text typed:
+whether `$(error)`, a part of it, or `error` typed lists and orders a row whose label holds the space as it did the hint as it came was not
+measured. No row is hidden by it — every row of the list always shows (BACKLOG P2-81) — and Enter reveals the next hint whatever row has the
+focus, so no user is held up; what may differ is the order of the rows under text typed, which is VS Code's own.
+**Done when:** measured on VS Code's own list, on 1.74.0 and on the newest, by the page (CLAUDE.md, Gotchas: the launcher's debugging port for
+that run alone, read by a child Node): a hint holding `$(error)` revealed, then `$(error)`, `(error)` and `error` typed, each giving which rows
+are listed and in what order; the same typed into a list of the spec's own whose label is the hint as it came; the reading is in CLAUDE.md,
+Gotchas; a difference between the two is filed for a human's decision with its reading, and none is recorded as none.
+**Notes:** LeetCode has not been seen to send `$(` in a hint (three captured, P2-23b's record), so no user is known to meet it. For the
+integrator to route: the list of hints is `src/showHints.ts`, its spec `src/test/suite/showHints.test.ts`.
 
 ### [ ] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
