@@ -12679,6 +12679,13 @@ the change reaches `main`, Dependabot closes the three pull requests itself; the
 checkout, setup and the cache steps).
 **Notes:** the release notes are on GitHub, outside rule 9's network: the integrator reads them and writes what they say here before the
 lane builds, or the lane builds on the versions alone and CI's run is the evidence.
+**Read (integrator, 2026-12-03, the actions' release notes on GitHub):** every major since v4 moves the action's runtime to Node 24 (checkout
+v5, setup-node v5, cache v5; cache v5 asks for runner 2.327.1 or newer, which `ubuntu-latest` and `windows-latest` are) and later to ESM
+modules (checkout v7, setup-node v7, cache v6) — nothing the workflow passes. checkout v6 keeps its credentials in a file of their own, and v7
+refuses to check out a fork's pull request under `pull_request_target` or `workflow_run`, which `ci.yml` uses neither of. setup-node v6:
+"Limit automatic caching to npm" — the workflow names `cache: npm` already. setup-node is at v7.2.0 (2026-12-02, not a prerelease), past
+Dependabot's 6: take v7, and Dependabot's #5 closes with it as its range is passed. So: `actions/checkout@v7`, `actions/setup-node@v7`,
+`actions/cache/restore@v6` and `actions/cache/save@v6`.
 **Attempts:** 0
 
 ### [x] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
