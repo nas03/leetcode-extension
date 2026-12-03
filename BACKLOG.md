@@ -4109,7 +4109,7 @@ names the blocks and the `try` statements it leaves. A plain `for` whose head de
 of P2-371; read, not run]. Nothing is asked of `break`, `return` or `throw` [read, not run]: the code a `break` goes on with stands after
 all it passes, in the text as in the evaluation, and `return` and `throw` end the flow.
 
-### [ ] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
+### [x] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
 **Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`
 alone — the hazard's second way on 1.74.0, where a closed document keeps its text (CLAUDE.md, Gotchas) —, but no row of
 `src/test/unit/untitled.test.ts` hands a third such document and reads the message: the two rows of `thirdTime` whose document is closed
@@ -4119,6 +4119,14 @@ the reading narrowed to `isClosed && !textDocuments.includes(document)` the spec
 that mutant is red; `npm run check` is green.
 **Notes:** free to take; the lane core's file, beside P2-404. About five lines: a `close` that sets `isClosed` and takes nothing from the
 documents, three documents handed over, `state.settles` set to it three times.
+**Done:** this commit. `thirdTime` (`src/test/unit/untitled.test.ts`) has the row `closed as it opened and left among the documents`: each
+of the three openings settles closed, its text as asked, and stays in `textDocuments`; it expects `closed as it opened`. The row's
+assertions on the editors closed now read the documents less those the row closed and left (`closedAndLeft`, cleared per row): the fake's
+close sets `isClosed` too, so a filter by it afterwards would name every document; for every other row the set is empty and the
+assertions are as they were. [executed 2026-12-03, vitest] `whatBecame` narrowed to `isClosed && !textDocuments.includes(document)`: the new
+row alone red; `showAndClose`'s guard without `document.isClosed ||`: the new row and two others red; the file 34 of 34 green, restored.
+`npm run check` green (3700 passed); `npm run test:ext` green on 1.149.0 (364 passing, then 1). Reviewed by loop-reviewer: the set cleared
+per row from its should-fix; its other, an explicit `shown` of `[]` for the row, left — the filtered assertions read `[]` already.
 
 ### [ ] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
 **Why:** P2-383's record [executed 2026-12-02, lane text] names line 87 of `src/test/unit/brokenOutput.test.ts`, `expect(control.status).toBe(1)`,
