@@ -7597,13 +7597,41 @@ written. [executed] Five mutants, each red: expired entries evicted before a set
 tests), `npm run test:ext` exit 0 (292 passing, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer): CHANGES_REQUIRED for this record alone;
 its should-fix taken — the name, not `.clearCache(` alone, is looked for —, and the exact text of `deactivate` is deliberate, said in the spec.
 
-### [ ] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
+### [x] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
 **Why:** Found by a mutation while building P1-1c. `uncomments class definitions in the returned snippet`
 (`src/test/unit/leetcodeCrawler.network.test.ts`) asserts `toContain('class TreeNode:')`, which the commented line `# class TreeNode:` of
 LeetCode's starter satisfies. With `uncommentClassDefinitions` never called, that spec passed; two others went red — the runnable code of a tree
 problem, and since P1-1c the spec over every row of the table.
 **Done when:** the spec asserts what only the uncommented starter meets — `toContain('\nclass TreeNode:')`, or the text of
 `uncommentClassDefinitions(treeSnippet)` — and a run with the call left out turns it red.
+**Done:** this commit — the spec `uncomments class definitions in the returned snippet` (`src/test/unit/leetcodeCrawler.network.test.ts`)
+holds the starter to nine lines written out: the definition comment kept, `class TreeNode:` uncommented with its five lines, the rest as
+LeetCode sent it; the two `toContain`s are gone. The fixture's claim is an assertion of its own: the second line of `treeSnippet` is
+`# class TreeNode:`, so the nine are not LeetCode's. [executed 2026-12-03, macOS arm64] The Why, once more before the change: with the
+crawler's call left out (`processedCode` the starter as sent, in `src/leetcodeCrawler.ts`) the old spec passed and the two the Why names
+went red. After it, on the final spec, the same mutant turns it red with them, 3 of the file's 328, the table's diff starting at `class
+TreeNode:`. [executed, a second mutant] the fixture's class uncommented whole beside the call left out: the nine lines are then the
+starter's own, read by a throwaway `it` that passed, so the table would pass; the fixture's assertion alone is red, `expected
+'class TreeNode:' to be '# class TreeNode:'`. [read, the review's] `toBe(uncommentClassDefinitions(treeSnippet))` in place of the nine
+lines would be green under the first mutant whenever the function is the identity too: the two defects mask each other at this seam.
+No source changed: no CHANGELOG entry, and README and CLAUDE.md name none of it. Gate on the committed tree: check 3590 in 55; ext on
+VS Code 1.149.0 342 passing, 4 pending, then 1 passing, exit 0. 52 raw lines over two files (the spec's 22, BACKLOG's 30), for an `S`.
+**Notes:** The same defect in the function's own second spec is P2-414, filed below.
+**Review:** loop-reviewer, foreground (3.7 min / 86.8k tokens / 40 tool uses): CHANGES_REQUIRED on the record's placeholders alone, filled
+once the final gate had run; three should-fix, all taken: the gate in the record; the comment on the fixture's assertion, worded to the
+claim it makes; the nine lines kept against `toBe(uncommentClassDefinitions(treeSnippet))`, the reason above. Its follow-ups: P2-414's
+Done when asks for its fixture's claim too; the item is named in the lane's handoff for the integrator. No second pass.
+
+### [ ] P2-414 · The second spec of `uncommentClassDefinitions` stays green while the ListNode's lines are still comments `S`
+**Why:** Found while doing P2-71, the same defect one file over: `uncomments the ListNode block and stops at the first non-comment line`
+(`src/test/unit/text/python.test.ts`) asserts `toContain('class ListNode:')` and `toContain('        self.next = next')`, and LeetCode's
+commented starter satisfies both — `# class ListNode:` holds the first, and `#         self.next = next` the second, its nine spaces
+holding the eight. [executed 2026-12-03, macOS arm64] With the function's step for a class's indented lines made never to match
+(`/^# {4}/` read as `/^NEVER/`), that spec passed with `#     def __init__…` and `#         self.next = next` still comments, while 36
+other specs of the file went red. [read] The first is caught by the spec's own `not.toMatch(/^#\s*class/m)`, the second by nothing in it.
+**Done when:** the spec asserts what only the uncommented starter meets — the lines of `uncommentClassDefinitions(listSnippet)` by
+`toEqual`, as the spec above it does for the tree, with the fixture's claim asserted too, the second line of `listSnippet` being
+`# class ListNode:` (the review of P2-71) —, and a run with that step left out turns it red.
 
 ### [ ] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
 **Why:** Decision left by P1-1c. `isPython` (`src/text/languages.ts`) is true for Pandas, so with `leetcode.makeRunnable` on, a Pandas starter
