@@ -3906,7 +3906,7 @@ order, sorted. Not taken, in P2-382: a destructuring assignment's and a `for` he
 entry: nothing a user sees.
 Size: 277 added + 79 removed in the spec, 10 + 5 in `CLAUDE.md`, 76 + 3 in `BACKLOG.md` — about 450 raw lines, past the loop's about 400.
 
-### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human — needs human `S`
+### [x] P2-322 · `npm run watch` under F5 and on Windows, seen by a human `S`
 **Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
 `$tsc-watch` matcher (`.vscode/tasks.json`, F5's `preLaunchTask`) should end on "Found N errors. Watching for file changes." as it did on
 `tsc -watch` — read in TypeScript 5.9's source and seen in a run outside VS Code, never in a task's terminal. The bundle is run through
@@ -3915,6 +3915,7 @@ Size: 277 added + 79 removed in the spec, 10 + 5 in `CLAUDE.md`, 76 + 3 in `BACK
 preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save under it — and `npm run watch` has run once on Windows (the
 job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
 **F5, seen by a human (2026-12-02, macOS arm64):** F5 in this repo's window ran the watch task (`node ./scripts/watch.js`), the Extension Development Host opened with no preLaunchTask left spinning, and `out/extension.js` was the bundle afterwards (691344 bytes, axios inside, written 07:26). Left: one run of `npm run watch` on Windows, which no machine here can give — the item stays open for it alone.
+**Decision (human, 2026-12-03):** set aside — the user has no Windows machine. The Windows half is not run; the F5 half stands as recorded. Closed.
 
 ### [x] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
@@ -8103,7 +8104,7 @@ that the four states name the command; and that every state whose Escape is read
 command after the key, on the first attempt alone, not awaited, a state's `clear` removed, and a list state without it. Not measured: Linux
 and Windows — a human reads CI.
 
-### [!] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
+### [x] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
 **Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human
 after a push. Neither has ever run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone —, although the extension writes files
 and folders (`src/problemFileDisk.ts`) and starts a debugger (`src/debugExamples.ts`) for users on Windows too. Three unit specs skip themselves
@@ -8137,6 +8138,7 @@ each spec red on Windows alone is filed by its lane or fixed, the runner's `core
 the reading says whether those runs listed five jobs. The human sets the item back to `[ ]` with the reading here; the loop then
 makes the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
 **Attempts:** 0 — nothing was built: the blocker is a human's reading.
+**Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No one reads the Windows job as a task of its own; closed. CI's `windows` job still runs on every push, and the integrator looks at its result with the others when a push lands; a red result is filed then.
 
 ### [x] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
 **Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
@@ -10821,7 +10823,7 @@ Review: APPROVE, in the foreground (10 min); no must-fix; five should-fix, all t
 before the unbinding and their spec; `writeSync` before an exit; an assertion that the call is bound to a `const`; the probe's
 cause marked as read on a Node of its own; "the second launch's folder" in INFRA-149. Its follow-ups are INFRA-151 and INFRA-152.
 
-### [!] INFRA-149 · On Windows the launcher's SIGINT ends the main process alone and `Code.exe`'s children may outlive it `S`
+### [x] INFRA-149 · On Windows the launcher's SIGINT ends the main process alone and `Code.exe`'s children may outlive it `S`
 **Why:** INFRA-146's third part, handed on: in @vscode/test-electron 3.1.0's `innerRunTests` the handler sends `cmd.kill('SIGINT')` —
 to what a failed output makes the launcher emit too (`interruptRun`, `src/test/brokenOutput.ts`) —, and on Windows that ends
 `Code.exe`'s main process alone; its children may outlive it, holding the profile. Read, not run: the suite has never run on
@@ -10833,6 +10835,7 @@ by Ctrl+C, leave no process of the test's profiles and not the second launch's f
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it under INFRA-64, or in the infra
 lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers still hold is where a removal fails: `removedOnExit`
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
+**Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No Windows run of the launcher's interrupt is made; closed unmeasured. CI's `windows` job still runs the suite on every push, and a failure there reopens it.
 
 ### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
