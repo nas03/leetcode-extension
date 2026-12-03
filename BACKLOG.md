@@ -3967,6 +3967,39 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
+**Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
+`src/test/suite/fetchAndInsert.test.ts`), and its Done when asked red by the seam's two mutants of the focus in `diffShownAgain` (`src/fetchAndInsert.ts`).
+[executed 2026-12-03, macOS arm64, windows without the desktop's focus] By the loop's runs one cell of four is red: on 1.149.0 the mutant that always asks
+for the focus turns the second spec red at the active editor's answer. The other three are pending. On 1.149.0 no key reaches such a window, and with the diff
+shown again in the group that is active `activeTextEditor` is its side whether or not the focus was asked for. On 1.74.0 keys reach, but under the mutant that
+never asks the key typed after the re-show reached no file, and under the one that always asks it went into the diff's side while `activeTextEditor` stayed
+the other group's file: in both P2-377's skip takes a key that missed the file it was to go into for the window's. By keys in a window with the focus each
+mutant is red — the first spec's key in the other file or in none, the second's in the side — (read, not run).
+**Done when:** with the desktop's focus on the VS Code the suite starts — either version —, a run under `preserveFocus: true` in `diffShownAgain` shows the
+first spec red, at "the file that had the focus got nothing more" or at "the key typed after the problem went into the file's side", and a run under `false`
+the second spec red, at the active editor's answer (1.149.0) or at the key's; the two specs pass by keys on the clean tree; the runs are named under P2-197b,
+and this item is closed.
+**Notes:** needs human: the focus is a person's to give (INFRA-113b), and the loop's runs of 2026-12-03 had none. One mutant, one run: change the line,
+`npm run test:ext`, then `git restore src/fetchAndInsert.ts`. The loop's own road — P2-377's skip by the cause of a key that reaches no file — is P2-428's;
+were it taken, three of the four cells would be the floor's by keys.
+
+### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
+**Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
+skip themselves when the key typed after the problem reaches no file and VS Code then says the window has not the desktop's focus: P2-377 read that as a
+focus lost since the first key, as another VS Code starting takes it. [executed 2026-12-03, macOS arm64, 1.74.0, a window that had not the focus throughout]
+The first key reaches a focused editor there all the same, and after the problem a key reaches no file under the mutant that never asks for the focus and goes
+into the diff's side under the one that always asks, `activeTextEditor` staying the other group's file: both mutants left the specs pending, not red (BACKLOG
+P2-197c). A skip that asks whether the window had the focus when the first key arrived — lost since, pending; never had, and the first key arrived, red —
+would make each mutant red on the floor by the loop's own run.
+**Done when:** read first why the spec of P2-180 is pending on the floor in such a window (its cause was not read: the first key not arrived, or the second
+lost after a re-show that keeps the focus); then a human decides whether the four specs skip by that cause or P2-377's rule stands; if by that cause: the two
+of P2-197b red under each mutant on 1.74.0, the floor run green on the clean tree, and CI's floor job read after a push for the two (a human's: passing or
+pending).
+**Notes:** refused in P2-197b for that item's size and for platforms not measured: under xvfb or on Windows the window may have not the focus while keys
+reach, and a key that VS Code itself drops after a re-show — the pending of P2-180's spec on the floor may be that — would be red there. The four specs' file,
+the suite's; P2-197c is the human's road to the same readings.
+
 ### [ ] P2-427 · A diff in front of the file's own group, its side the active editor, of no column: the file shown again takes no focus `S`
 **Why:** From the review of P2-191's record, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) asks for the focus when VS Code's
 `activeTextEditor` has the file's `viewColumn`. The side of a diff editor has none [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; GOTCHAS.md,
@@ -5435,7 +5468,7 @@ CLAUDE.md's bracket, wider than the record —; the fourth, the side read at the
 of re-shows first. P2-419 filed too: the tab of a side-by-side diff. About 410 raw lines in 7 files by `git diff --numstat`: 386 before the
 review's two follow-up items were filed.
 
-### [ ] P2-197b · The focus on a diff shown again, stated on VS Code by keys: P2-185's rule and P2-180's, two suite specs `S`
+### [x] P2-197b · The focus on a diff shown again, stated on VS Code by keys: P2-185's rule and P2-180's, two suite specs `S`
 **Why:** The seam of P2-197a shows a hidden diff again by VS Code's command `vscode.diff`, asking for the focus by P2-185's rule with the diff's
 group standing for the file's. The unit describe of P2-197a states the options the seam hands the command; what VS Code does with them was measured
 by a throwaway probe alone [executed 2026-12-03, a file on disk]: with `preserveFocus: false` the diff took the focus, and on 1.74.0 the key typed
@@ -5450,6 +5483,36 @@ its parent `74b5bea`), green on 1.74.0 — 350 passing, 3 pending — and pendin
 pending. `git diff <P2-197a's commit> wip/P2-197b -- src/test/suite/fetchAndInsert.test.ts` is theirs: take them by hand onto the file as it stands.
 Not measured either, from the review of P2-197a: with the file as the diff's original side, which side has the focus once the diff is shown again
 with it — README's "the focus as just said" was read on the file as the side with the changes alone.
+**Split (2026-12-03):** the last clause of Done when, red by the seam's two mutants of the focus in its command, has a run behind it for one of the four — the focus
+always asked for, on 1.149.0 —; the other three are red only in a window with the desktop's focus, a run the loop cannot make: P2-197c, a human's.
+**Done:** this commit — the two specs of `wip/P2-197b` taken by hand onto the file as it stands (`src/test/suite/fetchAndInsert.test.ts`, on `openDiffAlone`;
+the parked branch is consumed and may go). Over the focused file of the diff's group, the diff shown again takes the focus and the key typed after the problem
+goes into the file's side, alone; with the focus in a second group, the diff is shown again in its own group without the focus — one diff tab, no text tab of the
+file's own, VS Code's active editor still that group's file — and both keys go into the file that has it. Each skips itself where keys do not reach the window
+(P2-377); what needs no key — the file's text, the diff in front of its group again, its tabs, the messages — is read before the skips, so a fetch that failed
+on the way is red, not pending. Changes to the specs as parked, three the session's and two the review's: the first spec's asserts on the diff's tabs moved
+before its first skip; it reads the file that had the focus before the side, as its text says where a key that went elsewhere went; the second's assert on the
+active editor says what it reads; both assert the premise that the side read is hidden; the first reads the file's text before its skip too. The seam is unchanged.
+[executed 2026-12-03, macOS arm64, windows without the desktop's focus] On 1.74.0 both pass by keys: 361 passing, 3 pending, then 1 passing, exit 0. On 1.149.0
+both are pending, no key reaching such a window: 357 passing, 7 pending, then 1 passing, exit 0. Mutants of `diffShownAgain` (`src/fetchAndInsert.ts`), each
+by itself: the focus always asked for — `preserveFocus: false` — the second spec red on 1.149.0 at the active editor's answer, the diff's side where it looks
+for the other group's file (357 passing, 6 pending, 1 failing), and pending on 1.74.0 (360 passing, 4 pending), where `activeTextEditor` stayed that group's
+file although the key typed after the problem went into the diff's side (read by a throwaway line, since removed); the focus never asked for — `true` — the
+first spec pending on both versions (1.74.0: 360 passing, 4 pending; 1.149.0: 357 passing, 7 pending, as the clean tree). Why: on 1.149.0 no key reaches the
+window, and with the diff shown again in the group that is active `activeTextEditor` is its side whether or not the focus was asked for (under the mutant: 1.149.0
+by an assert of the spec since removed, which held; 1.74.0 by a throwaway line, since removed); on 1.74.0 the first key reached the other file, and the key typed
+after the re-show that kept the focus reached no file. On 1.74.0, under each mutant, the key typed after the problem missed the file its spec looks for, and
+P2-377's skip takes that for the window's; on 1.149.0 under the first no key was typed at all. By keys in a window with the desktop's focus each mutant is red
+(read, not run; P2-197c), and P2-428 asks whether that skip may read the cause. That the seam's two mutants turn `npm run check` red stands on the unit describe
+(P2-197a's record), not on these two specs. GOTCHAS.md (the diff editor's bullet); the comment of the unit describe (`src/test/unit/fetchAndInsert.test.ts`).
+Gate: `npm run check` 3682 unit tests in 56 files; `npm run test:ext` and `npm run test:ext:floor` as above, their last runs on the committed tree. Not measured:
+by keys on 1.149.0 with the focus, and on Linux and Windows — CI's first run after a push reads the two, passing or pending; the file as the diff's original
+side (the Notes above). Review (loop-reviewer, foreground: 8.3 min, 128.7k tokens, 22 tool uses; it ran `npm run check` itself, 3682 in 56, and read the rest):
+CHANGES_REQUIRED, two must-fix, both taken — brackets wider than their runs: the reading of `activeTextEditor` under the mutant had named both versions where
+one was read by a line and one by an assert since removed; and "red in any window" for the second mutant, whose run was 1.149.0's alone — the floor run taken
+on the reviewer's word showed the spec pending there, so the claim was false on 1.74.0. Six should-fix, five taken — the count of the changes to the parked
+specs, the hidden side as an asserted premise, the file's text before the first skip, a message that said more than its assert reads, a comment rewrapped —;
+the sixth, a skip by version so that the floor's own run shows the mutants red, refused for this item's size and for platforms not measured, and filed as P2-428.
 
 ### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the

@@ -281,7 +281,16 @@ written before that day — is this list.
   side; the diff's one tab is shown in front of its group again, no second one opens, the side was among `visibleTextEditors` at the command's answer in every run so far and is an
   editor of its own, not the one the command read; the focus follows P2-185's rule by that group — by keys on 1.74.0, by the API's answers on both —
   [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]; a
-  suite spec states it (`openDiffAlone`, that file; two of where keys go are BACKLOG P2-197b's), and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
+  suite spec states it (`openDiffAlone`, that file), and since BACKLOG P2-197b two more where a key typed afterwards goes — each skipping itself where keys do not
+  reach the window (P2-377) —, and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
+  Of those two, under the seam's two mutants of the focus in its command [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0, windows without the desktop's focus, the
+  seam changed by hand]: with the diff shown again in the group that is active, `activeTextEditor` is its side whether or not the focus was asked for — 1.74.0 by a
+  throwaway line under the mutant that never asks, since removed; 1.149.0 by an assert of the spec since removed, which held under the same mutant —, so there the API
+  does not tell the focus. With the focus in another group: kept, `activeTextEditor` stays that group's file (the clean tree, both versions); asked for under the mutant
+  that always asks, on 1.149.0 the diff's side is the active editor — the second spec red by that answer —, and on 1.74.0 `activeTextEditor` stayed the other group's
+  file while the key typed after the problem went into the diff's side (a throwaway line, since removed): there the API does not tell either. And on 1.74.0 the key
+  typed after a re-show that kept the focus reached no file, the one typed before it having reached the other file. So under each mutant a key missed the file it was
+  to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run; the skip's cause, P2-428).
   The file is one on disk: an untitled document's text tab keeps it alive, and closing that tab with its diff open closes the document, the diff's tab left
   [executed the same day, both versions]. For a spec: whether a diff is in front is read from
   `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the

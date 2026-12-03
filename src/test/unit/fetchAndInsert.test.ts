@@ -516,10 +516,11 @@ describe('fetchAndInsert, of a problem that came in another language than the on
 // BACKLOG P2-197 (decided by a human, 2026-12-02). Which focus the seam asks for when it shows a diff editor again: a file open in a diff editor alone — no text tab
 // of its own — and hidden behind another file meanwhile counts as open, and the seam shows that diff again through VS Code's own command `vscode.diff` and puts the
 // problem into the file's side. A suite spec states the diff shown again on VS Code (`src/test/suite/fetchAndInsert.test.ts`, its spec of the file open in a diff editor
-// alone); where a key typed afterwards goes is BACKLOG P2-197b's. Here the options the seam hands the command are read: the diff's group, and `preserveFocus`
-// by P2-185's rule with the diff's group standing for the file's. [executed 2026-12-03, this file alone run] Red by each mutant: the focus never taken in the diff's
-// command — `preserveFocus: true` always — the first, the third and the fourth; always taken the second; the first group named for the diff's — `viewColumn: 1` in the
-// options, `1` in the comparison — the third, by each alone; the original side not held by a diff's tab — `diffTabOf` asking for the modified side alone — the fourth
+// alone), and since BACKLOG P2-197b two more where a key typed afterwards goes, each skipping itself where keys do not reach the window (P2-377). Here the options the
+// seam hands the command are read: the diff's group, and `preserveFocus` by P2-185's rule with the diff's group standing for the file's. [executed 2026-12-03, this
+// file alone run] Red by each mutant: the focus never taken in the diff's command — `preserveFocus: true` always — the first, the third and the fourth; always taken
+// the second; the first group named for the diff's — `viewColumn: 1` in the options, `1` in the comparison — the third, by each alone; the original side not held by
+// a diff's tab — `diffTabOf` asking for the modified side alone — the fourth
 describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mocked)', () => {
     beforeEach(() => {
         state.visible = [];
