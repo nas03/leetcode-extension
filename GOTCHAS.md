@@ -205,8 +205,13 @@ written before that day — is this list.
   whose head declares `await using`, left — its resource given up — [executed 2026-12-03, Node v24.18.0: the edit of the next
   iteration comes after the step's microtask — before it in a plain loop, in a `for` with `await using` in its head
   under an unlabeled `continue`, and under a `continue` before the step]; a plain loop among them, a `continue` before the step
-  and one after the edit count nothing. Not counted: a `continue` that closes a block holding `await using` on its way out, or passes
-  `finally` that awaits (BACKLOG P2-404). A source that does not parse is refused since
+  and one after the edit count nothing. Since P2-404 it counts what such a `continue` passes on its way out besides loops: each `await
+  using` declared before it in a scope it closes — a block, a `switch`, the body of the loop it goes on with —, and what waits in the
+  `finally` of each `try` it leaves from its `try` block or its `catch` clause, save where the edit is called in that `finally`
+  [executed 2026-12-03, Node v24.18.0: step, disposal start, the step's microtask, disposal end, edit; step, finally, the step's
+  microtask, edit — and the edit before the microtask with a `finally` that awaits nothing, or the `await using` after the
+  `continue`]. Not counted: a wait the next iteration evaluates before the edit that stands before the step in the text, a `finally`'s
+  among them (BACKLOG P2-432). A source that does not parse is refused since
   P2-372: the parser still gives nodes of such a source, and [executed 2026-12-03, TypeScript 5.9.3] a brace too many and a keyword misplaced
   were each read as `{ awaited: [] }` before. The reading names the parser's first diagnostic by its line and its message —
   `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in

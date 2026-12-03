@@ -117,10 +117,16 @@ function nodesIn<T extends ts.Node>(flow: ts.Node, is: (node: ts.Node) => node i
   return found;
 }
 
-/** What a `continue` statement passes on its way: the loops it leaves, and the one it goes on with. */
+/**
+ * What a `continue` statement passes on its way: the loops it leaves, and the one it goes on with; the scopes it closes — each block, and the
+ * case block of each `switch`, from the innermost around it up to the body of the loop it goes on with —; and the `finally` of each `try` it
+ * leaves from its `try` block or its `catch` clause (BACKLOG P2-404).
+ */
 interface LoopsPassed {
   left: ts.IterationStatement[];
   goneOnWith: ts.IterationStatement | undefined;
+  closed: (ts.Block | ts.CaseBlock)[];
+  finallies: ts.Block[];
 }
 
 /**
@@ -130,20 +136,36 @@ interface LoopsPassed {
  * its resource while the loop goes on and gives it up as the loop is left. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to
  * ES2022: a step that queues a microtask, then the edit in a later entry of the loop — after the microtask under each of those that wait, before
  * it in a plain loop and under an unlabeled `continue` in a plain `for` with such a head] Nothing where no loop is gone on with inside the flow
- * — the label names none, or a function's edge stands between —: a source the checker refuses.
+ * — the label names none, or a function's edge stands between —: a source the checker refuses. The same walk names the scopes it closes and the
+ * `finally` blocks it runs (BACKLOG P2-404): a scope closed gives up, awaited, each `await using` declared in it before the `continue`, and a
+ * `finally` run waits for what waits in it, both before the loop goes on [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022:
+ * a step that queues a microtask, then `continue`, the edit in the next iteration — a block closed: step, disposal start, the step's microtask,
+ * disposal end, edit; the loop's body closed, the same; a `finally` that awaits: step, finally, the step's microtask, edit; one that awaits
+ * nothing, and an `await using` declared after the `continue` in the block it closes: the edit before the step's microtask]. A `continue` in
+ * a `finally` leaves it and runs it no more on that way out; the next iteration runs it again from the top, which is the reading's gap of a
+ * wait standing before the step (BACKLOG P2-432), not a wait left out on purpose.
  */
 function loopsPassedBy(statement: ts.ContinueStatement): LoopsPassed {
   const left: ts.IterationStatement[] = [];
-  for (let at = statement.parent; at !== undefined && !ts.isFunctionLike(at); at = at.parent) {
+  const closed: (ts.Block | ts.CaseBlock)[] = [];
+  const finallies: ts.Block[] = [];
+  for (let from: ts.Node = statement, at = statement.parent; at !== undefined && !ts.isFunctionLike(at); from = at, at = at.parent) {
     if (ts.isIterationStatement(at, false)) {
       if (statement.label === undefined || (ts.isLabeledStatement(at.parent) && at.parent.label.text === statement.label.text)) {
-        return { left, goneOnWith: at };
+        return { left, goneOnWith: at, closed, finallies };
       }
       left.push(at);
     }
+    if (ts.isBlock(at) || ts.isCaseBlock(at)) {
+      closed.push(at);
+    }
+    // Left from its `try` block or its `catch` clause, a `try` runs its `finally`; from the `finally`, it is that block that is left
+    if (ts.isTryStatement(at) && at.finallyBlock !== undefined && from !== at.finallyBlock) {
+      finallies.push(at.finallyBlock);
+    }
   }
   // No loop gone on with: nothing is passed, whatever loops stand around the `continue`
-  return { left: [], goneOnWith: undefined };
+  return { left: [], goneOnWith: undefined, closed: [], finallies: [] };
 }
 
 /**
@@ -182,8 +204,11 @@ function parseDiagnosticsOf(source: ts.SourceFile): ts.DiagnosticWithLocation[] 
  * loop and the edit is called in a later iteration, after what the loops it passes await (`loopsPassedBy`) — those it leaves and the one it
  * goes on with, a `for await` that a `continue outer` leaves for a plain loop around it too. In a plain loop around the two a `continue`
  * awaits nowhere — in a `for` with `await using` in its head too, which holds its resource while it goes on —, and one before the step or
- * after the edit is not between. A source is not read that does not hold one call of each, in one function and the step first: its reading
- * says so, for a reading of nothing would be green and say nothing. Nor is one that does not parse (BACKLOG P2-372): the parser gives nodes
+ * after the edit is not between. Such a `continue` gives up, awaited, each `await using` declared before it in a scope it closes — a block, the
+ * case block of a `switch`, the body of the loop it goes on with —, and runs the `finally` of each `try` it leaves from its `try` block or its
+ * `catch` clause: those are counted, and what waits in such a `finally`, save where the edit is called in it (BACKLOG P2-404). Not counted:
+ * a wait the next iteration evaluates before the edit that stands before the step in the text (BACKLOG P2-432). A source is not read that
+ * does not hold one call of each, in one function and the step first: its reading says so, for a reading of nothing would be green and say nothing. Nor is one that does not parse (BACKLOG P2-372): the parser gives nodes
  * of a source it cannot read — [executed 2026-12-03, TypeScript 5.9.3] a seam in little with a brace too many and one with a keyword
  * misplaced were each read as `{ awaited: [] }`, the two calls found —, so the parser's first diagnostic is read before the calls, and the
  * reading names it by its line and its message.
@@ -237,9 +262,23 @@ function readSeam(text: string, file: string): Reading {
   const passes = continuesBetween.map(loopsPassedBy);
   const leftBy = (loop: ts.ForOfStatement | ts.ForStatement): boolean => passes.some(({ left }) => left.includes(loop));
   const goneOnWithBy = (loop: ts.ForOfStatement | ts.ForStatement): boolean => passes.some(({ goneOnWith }) => goneOnWith === loop);
+  // An `await using` declared before a `continue` between in a scope it closes — a block, or the case block of a `switch` for one in a
+  // `case` clause —: given up, awaited, before the loop goes on (BACKLOG P2-404)
+  const closedBy = (declaration: ts.VariableStatement): boolean => continuesBetween.some((each, at) => {
+    const scope = ts.isCaseOrDefaultClause(declaration.parent) ? declaration.parent.parent : declaration.parent;
+    return startOf(declaration) < startOf(each) && passes[at].closed.some((closed) => closed === scope);
+  });
+  // What waits in a `finally` a `continue` between runs on its way out, the edit not in it: it waits before the loop goes on (BACKLOG P2-404).
+  // With the edit in that `finally`, the edit is called on the way, and what stands there is read by where it stands
+  const inFinallyRunBy = (wait: ts.Node): boolean => passes.some(({ finallies }) => finallies.some((block) =>
+    startOf(block) <= startOf(wait) && wait.getEnd() <= block.getEnd()
+      && !(startOf(block) <= startOf(edit) && edit.getEnd() <= block.getEnd())));
   const awaited = awaitsEvaluatedIn(flowOf(step, source)).filter((each) => {
+    if (inFinallyRunBy(each)) {
+      return true;
+    }
     if (isAwaitUsing(each)) {
-      return disposedBetween(each);
+      return disposedBetween(each) || closedBy(each);
     }
     // A plain `for` whose head declares `await using` waits where it ends, and as a `continue` between leaves it: its resource is given up then,
     // and held while the loop goes on
@@ -267,6 +306,8 @@ function readSeam(text: string, file: string): Reading {
 }
 
 const STEP = 'deps.beforeEdit?.();';
+/** The head of a plain loop around the two, which waits for nothing as it goes on (BACKLOG P2-404). */
+const PLAIN = 'for (let attempt = 0; attempt < 2; attempt++)';
 const EDIT = 'await target.edit(builder).then((applied) => applied, () => false);';
 
 /**
@@ -513,6 +554,59 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
     name: 'counts a `for await` around the two that a `continue outer` leaves for a plain loop around it: it is asked for its `return`, and awaits it',
     source: loopingInLittle('outer: for (let attempt = 0; attempt < 2; attempt++)', ['for await (const each of eachs(editor)) {', '  if (first) { deps.beforeEdit?.(); continue outer; }', '  target.edit(builder);', '}'], []),
     reading: { awaited: [{ line: 3, text: 'for await (const each of eachs(editor)) { if (first) { deps.beforeEdit?.(); continue outer; } target.edit(builder); }' }] },
+  },
+  // BACKLOG P2-404. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022] In a plain loop around the two, a step that queues
+  // a microtask, `continue`, then the edit in the next iteration: a block the `continue` closes, holding `await using held = resource()` before
+  // it — step, disposal start, the step's microtask, disposal end, edit —, and the loop's body so; a `try` it leaves, with a `finally` that
+  // awaits — step, finally, the step's microtask, edit. With a `finally` that awaits nothing, and with the `await using` declared after the
+  // `continue`, the edit comes before the step's microtask.
+  {
+    name: 'counts an `await using` in a block a `continue` between closes, declared before it: given up — awaited — before the edit of the next iteration',
+    source: loopingInLittle(PLAIN, ['{', '  await using held = resource();', '  if (first) { deps.beforeEdit?.(); continue; }', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 4, text: 'await using held = resource()' }] },
+  },
+  {
+    name: 'counts an `await using` in the body of the loop a `continue` between goes on with: the body is closed before the edit of the next iteration',
+    source: loopingInLittle(PLAIN, ['await using held = resource();', 'if (first) { deps.beforeEdit?.(); continue; }', 'target.edit(builder);'], []),
+    reading: { awaited: [{ line: 3, text: 'await using held = resource()' }] },
+  },
+  {
+    name: 'counts an `await using` in a `case` clause of a `switch` a `continue` between leaves: the switch is the scope closed',
+    source: loopingInLittle(PLAIN, ['switch (kind) {', '  case 0:', '    await using held = resource();', '    if (first) { deps.beforeEdit?.(); continue; }', '    target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 5, text: 'await using held = resource()' }] },
+  },
+  {
+    name: 'counts nothing of an `await using` declared after the `continue` between, in the block it closes: nothing is held yet to give up',
+    source: loopingInLittle(PLAIN, ['{', '  if (first) { deps.beforeEdit?.(); continue; }', '  await using held = resource();', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts an await in the `finally` of a `try` a `continue` between leaves: the `finally` runs, and waits, before the edit of the next iteration',
+    source: loopingInLittle(PLAIN, ['try {', '  if (first) { deps.beforeEdit?.(); continue; }', '  target.edit(builder);', '} finally {', '  await settle();', '}'], []),
+    reading: { awaited: [{ line: 7, text: 'await settle()' }] },
+  },
+  {
+    name: 'counts an `await using` in the `finally` of a `try` a `continue` between leaves from its `catch` clause',
+    source: loopingInLittle(PLAIN, ['try {', '  work();', '} catch {', '  if (first) { deps.beforeEdit?.(); continue; }', '  target.edit(builder);', '} finally {', '  await using held = resource();', '}'], []),
+    reading: { awaited: [{ line: 9, text: 'await using held = resource()' }] },
+  },
+  {
+    name: 'counts nothing of a `finally` that awaits nothing, left by a `continue` between',
+    source: loopingInLittle(PLAIN, ['try {', '  if (first) { deps.beforeEdit?.(); continue; }', '  target.edit(builder);', '} finally {', '  settle();', '}'], []),
+    reading: { awaited: [] },
+  },
+  {
+    // KNOWN QUIRK (pinned, not endorsed): the `continue` leaves its own `finally` without running it again — the mutant that runs it turns
+    // this row red —, but the next iteration runs the `try` from the top, and `await settle()` waits after the step and before the edit; a
+    // wait standing before the step is counted nowhere yet (BACKLOG P2-432)
+    name: 'counts nothing of an await in a `finally` that a `continue` between leaves, before the step: the way out runs that `finally` no more, and the next iteration\'s run of it is not read',
+    source: loopingInLittle(PLAIN, ['try {', '  work();', '} finally {', '  await settle();', '  if (first) { deps.beforeEdit?.(); continue; }', '}', 'target.edit(builder);'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing of an await after the edit in a `finally` a `continue` between runs: the edit is called there, in the step\'s turn',
+    source: loopingInLittle(PLAIN, ['try {', '  if (first) { deps.beforeEdit?.(); continue; }', '} finally {', '  target.edit(builder);', '  await settle();', '}'], []),
+    reading: { awaited: [] },
   },
   {
     name: 'counts the step awaited: the seam drops its result, and the edit follows in its turn',

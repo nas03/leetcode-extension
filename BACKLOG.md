@@ -4129,7 +4129,7 @@ why it does not.
 **Notes:** free to take; the core lane, the helper's file. The decisions P2-304 left to a human — a refusal said and not thrown, the closing
 after the last opening, shown pinned and without the focus — stand until one is made.
 
-### [ ] P2-404 · A `continue` between the two that closes an `await using` block, or passes a `finally` that awaits, waits uncounted `S`
+### [x] P2-404 · A `continue` between the two that closes an `await using` block, or passes a `finally` that awaits, waits uncounted `S`
 **Why:** Found while P2-371 was built: by reading first, then run. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`)
 counts what a `continue` between the step and the edit passes of loops — the waiting ones it leaves and the one it goes on with, and a
 plain `for` whose head declares `await using`, left (P2-371) —; an `await using` declaration by where its block ends in the text; an
@@ -4147,6 +4147,33 @@ names the blocks and the `try` statements it leaves. A plain `for` whose head de
 `continue` leaves it: not this item's. In a `finally` more than an `await` waits — a `for await` there, an `await using` block [the review
 of P2-371; read, not run]. Nothing is asked of `break`, `return` or `throw` [read, not run]: the code a `break` goes on with stands after
 all it passes, in the text as in the evaluation, and `return` and `throw` end the flow.
+**Done:** this commit — `loopsPassedBy` (`src/test/unit/fetchAndInsert.source.test.ts`) names, on the same walk up from the `continue`, the
+scopes it closes — each block and the case block of each `switch`, up to the body of the loop it goes on with — and the `finally` of each `try`
+it leaves from its `try` block or its `catch` clause; `readSeam` counts an `await using` declared before the `continue` in a scope it closes
+(`closedBy`), and what waits in such a `finally` (`inFinallyRunBy`) — an `await`, a `for await`, an `await using` there —, save where the edit
+is called in it, where the rules of where a wait stands read it. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a
+throwaway under the system's temporary folder, since dropped: a step that queues a microtask, `continue`, the edit in the next iteration] A
+block closed: step, disposal start, the step's microtask, disposal end, edit; the loop's body closed: the same; a `finally` that awaits: step,
+finally, the step's microtask, edit; a `finally` that awaits nothing, and an `await using` declared after the `continue`: the edit before the
+microtask. Nine rows; eight mutants, each restored: the closed scopes dropped — the three rows of a block, the loop's body and a `switch`; the
+`finally` blocks dropped — the two that count; a `finally` left from itself still run — its row; a declaration after the `continue` counted —
+its row; the edit in a `finally` not excluded — its row; the case block not mapped — the `switch` row; the reading of an `await using` as it
+was — three rows; of a `finally` as it was — two. The review (CHANGES_REQUIRED): the row of a `continue` in a `finally` whose wait stands
+before the step read `{ awaited: [] }` as right, but the next iteration runs that `finally` again before the edit [executed, the same
+throwaway: try, finally, step, try, finally, the step's microtask, edit]; the row is a KNOWN QUIRK now, the comment of `loopsPassedBy` says
+so, and the gap — older than this item: any wait the next iteration evaluates before the edit that stands before the step — is P2-432. The
+doc line of `readSeam` rewrapped, the record written. `npm run check` exit 0. (2026-12-03)
+
+### [ ] P2-432 · A `continue` between the two: a wait the next iteration evaluates before the edit, standing before the step, is counted nowhere `S`
+**Why:** The review of P2-404. With a `continue` between the step and the edit, the edit is called in a later iteration, which evaluates the
+loop's body from the top: a wait standing in the text before the step — `for (…) { await x; if (first) { deps.beforeEdit?.(); continue; }
+target.edit(builder); }`, or an `await` in a `finally` before the step — waits between the two, and the reading (`readSeam`,
+`src/test/unit/fetchAndInsert.source.test.ts`) gives `{ awaited: [] }`. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022,
+the `finally` shape: try, finally, step, try, finally, the step's microtask, edit] The `finally` row is pinned as a KNOWN QUIRK.
+**Done when:** with a `continue` between the two, every wait of the bodies of the loop it goes on with and of the loops it leaves that may be
+evaluated before the edit in a later iteration is counted — the loop heads' own waits by the rules P2-371 has —, each shape run on Node first;
+the KNOWN QUIRK row flipped; a row of the plain `await x` shape; each turned red once by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file, beside P2-404. Not asked: which branch runs, as for `break` and `continue` before.
 
 ### [x] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
 **Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`
