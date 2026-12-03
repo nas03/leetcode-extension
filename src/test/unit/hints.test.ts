@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
-import { graphqlResponse, noWait, twoSumQuestion } from './fixtures';
+import { graphqlResponse, httpError, noWait, twoSumQuestion } from './fixtures';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r10-daily.json (HTTP 400): LeetCode's refusal of a query that asked for a field
 //   it does not serve on that query. Read here as what a refusal of `hints` would come back as.
@@ -56,11 +56,6 @@ function leetCode(requests: Request[], body: unknown = hintsAnswer(hints)): Tran
     requests.push({ query, variables });
     return body;
   };
-}
-
-/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
-function httpError(status: number, data?: unknown): Error {
-  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
 }
 
 describe('fetchHints', () => {

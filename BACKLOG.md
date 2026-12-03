@@ -4153,7 +4153,7 @@ rows hold the reading on text of the spec's own (a comment is not read). [execut
 green. A copy put back into `giveUp` of `waitFor` by hand: red, `src/leetcodeCrawler.ts:454: new Error('canceled')` and its `'ERR_CANCELED'`;
 the builder's code put in a constant: the guard red (`code: false`); each restored. `npm run check` green, 3703 tests (2026-12-03)
 
-### [ ] P2-388 · `httpError` is one copy by spec file, in five, and `tooManyRequests` in two: one of each in `fixtures.ts`? `S`
+### [x] P2-388 · `httpError` is one copy by spec file, in five, and `tooManyRequests` in two: one of each in `fixtures.ts`? `S`
 **Why:** The review of P2-385. [read 2026-12-02, `git grep`] `httpError` — `Object.assign(new Error(…), { response: { status, data } })` — is
 declared at the file's level of `daily.test.ts`, `examples.test.ts`, `hints.test.ts`, `leetcodeApi.test.ts` and `leetcodeCrawler.network.test.ts`;
 P2-385 made `tooManyRequests` one helper in the last, and `readme.test.ts` keeps a copy of its own, a `const`. `fixtures.ts` holds data alone
@@ -4162,6 +4162,15 @@ an error of a status, is made in one and not the others.
 **Done when:** one `httpError` and one `tooManyRequests` are exported from `src/test/unit/fixtures.ts`, each of the six spec files imports them
 and its own copy is gone, their specs are green and so is `npm run check`; or the copies stand and this record says why.
 **Notes:** to route: `fixtures.ts` and five of the six files are the core lane's, `readme.test.ts` is lane infra's. Free to take.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** one of each in `fixtures.ts`, the first road of the Done
+when.
+**Done:** this commit — `fixtures.ts` exports `httpError` and `tooManyRequests`, the network spec's two as they were; the five copies of the
+first and the two of the second are gone, each file importing what it used. The copy of `readme.test.ts`, an arrow `const` with its headers
+inline, built the same error: the same message, status 429, `data: ''`, and `{}` or `{ 'retry-after': … }` on the same test. No call site
+changed. [executed 2026-12-03, macOS arm64] Mutants of the shared helpers, each restored: `httpError` reporting 503 for 429 — 14 red, in each
+of the five files; the header named `retry-afterx` in `tooManyRequests` — 8 red, in both of its files. Review (loop-reviewer, foreground):
+APPROVE, no must-fix; one should-fix, this record. Gate: `npm run check` exit 0, 3699 in 57; `npm run test:ext` not run — no suite or product
+source changed, the suite's imports of `fixtures.ts` (`noWait`, `twoSumQuestion`) untouched. No user-visible change: no CHANGELOG bullet.
 
 ### [x] INFRA-191 · A stand-in of VS Code in INFRA-159's specs printed its pid before it bound its listener of SIGINT: one red gate in a baseline `S`
 **Why:** The baseline gate of a lane's session on a clean tree — `autonomy` at `f83fe2d`, the integration of lane features — was red: `npm run check`

@@ -18,7 +18,7 @@ import { LANGUAGES, ProblemLanguage, problemLanguage } from '../../text/language
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
 import { underDeadline } from '../vscodeDownload';
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
-import { treeSnippet, twoSumQuestion } from './fixtures';
+import { tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures';
 // Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte (BACKLOG P2-59)
 import twoSumCapture from './responses/live-two-sum.json';
 
@@ -550,10 +550,6 @@ const NOW = Date.parse('2026-11-30T12:00:00Z');
 
 /** A LeetCode that answers nothing, each try of a request. */
 const neverAnswers: Transport = () => new Promise(() => undefined);
-
-/** What axios rejects with for an HTTP 429, with the answer's `Retry-After` in its headers as Node gives them: in lower case. */
-const tooManyRequests = (retryAfter?: string): Error =>
-  Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } } });
 
 /** A LeetCode that answers each try of a request with an HTTP 429 — with the `Retry-After` given, or without one. */
 const answers429 = (retryAfter?: string): Transport => async () => {

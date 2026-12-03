@@ -3,7 +3,7 @@ import { resolve } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
-import { graphqlResponse, noWait, twoSumQuestion } from './fixtures';
+import { graphqlResponse, httpError, noWait, twoSumQuestion } from './fixtures';
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r07-details-paid-missing-ranges.json (HTTP 200)
 //   handoff/repro/api-probe/responses/r10-daily.json (HTTP 400)
@@ -51,11 +51,6 @@ function leetCode(
     requests.push({ query, variables });
     return query.includes('activeDailyCodingChallengeQuestion') ? challenge : problem;
   };
-}
-
-/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
-function httpError(status: number, data?: unknown): Error {
-  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
 }
 
 /** Awaits a promise that must reject and returns what it was rejected with. */

@@ -6,7 +6,7 @@ import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, tr
 import { cacheTtlMinutesOf, LeetCodeCrawler, ListCancellation, PROBLEM_LIST_DEADLINE_MS, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
 import { htmlToText } from '../../text/html';
 import { LANGUAGES } from '../../text/languages';
-import { graphqlResponse, noWait, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
+import { graphqlResponse, httpError, noWait, questionListFixture, RawQuestion, tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures';
 
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r07-details-paid-missing-ranges.json (HTTP 200)
@@ -36,17 +36,6 @@ vi.mock('axios', () => ({
 
 const post = vi.mocked(axios.post);
 const GRAPHQL_URL = 'https://leetcode.com/graphql/';
-
-/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
-function httpError(status: number, data?: unknown): Error {
-  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
-}
-
-/** What axios rejects with for an HTTP 429, with the answer's headers as Node gives them: in lower case. */
-function tooManyRequests(retryAfter?: string): Error {
-  const headers = retryAfter === undefined ? {} : { 'retry-after': retryAfter };
-  return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers } });
-}
 
 /**
  * Opening of the 83 KB HTML page LeetCode sent for a malformed query, as HTTP 499
