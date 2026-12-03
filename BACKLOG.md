@@ -3967,6 +3967,34 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
+**Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
+`activeTextEditor` and the editor the command read have one `viewColumn`. Both are `undefined` where no group is named: a side of a diff
+editor's [executed 2026-12-01, both versions: CLAUDE.md, Gotchas] and, as the typings of 1.74.0 say, an editor's of a column larger than
+three; the active editor's where none is active, the corner of P2-191. So, `undefined` being equal to itself, the focus is taken: a command
+run in a side of a diff editor, the diff closed meanwhile, the file still shown by a tab and by no editor — a file shown in another group
+takes the problem there, P2-180 —, and no text editor active afterwards: the file is shown again asked for the focus, where from an editor
+of the first group it is not. The same line hands `viewColumn: undefined` to `showTextDocument`, whose default is the active column and not
+the group the file was in. Whether a file whose diff was closed still has a tab for `hasTab` is P2-197's, a human's.
+**Done when:** a throwaway spec measures it on both versions — the command run in a side of a diff editor, the diff closed meanwhile, the
+file's tab kept —; then the comparison names no focus where either `viewColumn` is `undefined` (a row of the spec P2-192 built, with an
+editor of no column), or the record says why it stands; `npm run check` is green.
+**Notes:** free to take; the lane core's file, the seam's. Read P2-197 first: whether such a file is reported as closed makes the corner
+one or none. The fake of the spec P2-192 built cannot give an editor of no column — `FakeEditor`'s column is the first where none is
+passed, and its `showTextDocument` reads `viewColumn: undefined` so too —: a value of its own for "no column" comes before that row
+(the review of P2-192).
+
+### [ ] P2-416 · The fake's `showTextDocument` leaves the active editor as it was, where VS Code names the editor shown again `S`
+**Why:** The review of P2-192, by reading; not run. In `src/test/unit/fetchAndInsert.test.ts` the mocked `showTextDocument` puts the editor
+it resolves with among the visible editors and leaves `state.active` — what the seam reads as VS Code's active editor — as it was. By
+VS Code, after a show that took the focus the active editor is the file shown again, and after one that took it not it is that file too,
+save where the focus is in a file of another group [executed 2026-11-30, both versions: P2-180's record]. Nothing reads it today: the seam
+reads the active editor before the show alone, and a second attempt finds the editor shown again among the visible ones before it asks
+(P2-204's spec). A row with typing at the step and a second show would read the fake's answer.
+**Done when:** asked for the focus, the fake's `state.active` is the editor shown again; asked without it, it is too, and it stays where the
+focus is in a file of another group; the specs of P2-192 state it, each red once by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file. About eight lines: two in the fake, a column of the four rows' expectations.
+
 ### [ ] P2-413 · `showAndClose` where no editor is the active one after the show leaves the document given up shown: not measured `S`
 **Why:** The review of P2-304, by reading; not run. `showAndClose` (`src/test/suite/untitled.ts`) shows a document `openUntitled` gave up and
 closes an editor only where `vscode.window.activeTextEditor` names that document's after the show — the one `workbench.action.closeActiveEditor`
@@ -5100,7 +5128,7 @@ line of `editorShowing` would cover it; the decision's letter was kept for its s
 **Notes:** needs human. Measured with the Settings UI alone; the Welcome page, an image preview and a Markdown preview are to be expected
 to behave the same, and were not shown.
 
-### [ ] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
+### [x] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
 **Why:** From the review of P2-185. Its spec and the P2-180 spec of another group read where a key typed goes through VS Code's `type` command,
 and skip themselves where keys do not reach the window: in the reviewer's first of two runs on 1.148.0 three specs were pending, in its second
 none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a run both mutants of P2-185's record pass: nothing states the focus.
@@ -5108,6 +5136,29 @@ none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a ru
 the document among `textDocuments` and with a tab —, and asserts that `showTextDocument` is asked for `preserveFocus: false` when
 `activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
 of P2-185's record.
+**Done:** this commit — the spec; the seam is not changed. `src/test/unit/fetchAndInsert.test.ts`, the file P2-204 started with `vscode`
+mocked — not there when the Done when was written, which names `readme.test.ts`'s way —, has a describe of its own, "a file shown again:
+which focus it asks for". A file switched away from before the seam runs — not shown, another file in front of its group, its document
+among the documents and with a tab —, and four specs, each reading the whole options of the one `showTextDocument` the seam asked for: with
+VS Code's active editor a file of the document's group, `{ viewColumn: 1, preserveFocus: false }` (P2-185); the same with the document in
+the second group, `{ viewColumn: 2, preserveFocus: false }` — the review's spec: the relation is to the document's group, not to the
+first —; a file of another group, `{ viewColumn: 1, preserveFocus: true }` (P2-180); none, the corner of P2-191, the same. Each holds too
+that the problem went in through the editor shown again and through no other, above the first line, and that the information message
+came and no error did. For the second group the fake's editor takes a column (`FakeEditor(document, viewColumn)`, the first by default)
+and its `showTextDocument` leaves what another group shows; its tabs are listed under the first group, `hasTab` asking no column.
+Mutants [executed 2026-12-03], each on one of the two lines of `editorShowing`, this file alone run: the focus never taken —
+`preserveFocus: true` always, the code of P2-180 — two red, the first and the fourth; always taken, `false` always: two red, the second
+and the third; the first group named for the document's, `=== 1`: one red, the fourth; `viewColumn: 1` in the show: one red, the fourth.
+Before the fourth spec the last two left the file green, 7 of 7 each, as the review said, and the first two counted 1 and 2 red; P2-204's
+two specs are green under all four. Gate: `npm run check` 3603 unit tests in 55 files; `npm run test:ext` on 1.149.0 345 passing, 5
+pending, then 1 passing, exit 0 — the specs that need the desktop's focus pending in that run, the window without it; the baseline on the
+clean tree, with the focus, read 350 passing, none pending. CLAUDE.md (Testing, Gotchas). No CHANGELOG entry and no README line: nothing a
+user sees changed. 183 raw lines in 3 files by `git diff --numstat`. Review (loop-reviewer, foreground: 3.8 min, 92.0k tokens, 21 tool
+uses; no mutant and no extension run of its own): APPROVE, no must-fix; two should-fix, both taken — the fourth spec, with the two
+mutants it is red by, and two phrases of this record, "the two messages" for the one asserted and "the specs of keys" for three pending of
+which those were two. Follow-ups, both filed in the core inbox: P2-415 — two `viewColumn`s that are both `undefined` compare equal in the
+seam, by reading —, whose Notes say the fake cannot give an editor of no column; P2-416, the fake's `showTextDocument` leaves the active
+editor as it was, where VS Code names the editor shown again.
 
 ### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
 **Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its

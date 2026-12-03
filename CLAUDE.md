@@ -740,7 +740,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in
   `src/test/suite/fetchAndInsert.test.ts`, whose two specs of the focus skip themselves when a key typed into the file in front does not
   arrive — and since P2-377 when the key typed after the problem is in no file and `vscode.window.state.focused` reads `false` 100 ms after
-  it; with the focus the window's that key is red —; `this.skip()` after an `await` is a pending spec to mocha 10). Not measured: the terminal
+  it; with the focus the window's that key is red —; `this.skip()` after an `await` is a pending spec to mocha 10). Which focus the seam asks
+  for is stated without keys by the unit spec with `vscode` mocked (P2-192, Testing). Not measured: the terminal
   and a QuickPick, where the seam's `preserveFocus` (P2-180) is the API's promise alone.
 - A diff editor's sides are editors too [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: with a diff open, both are among `visibleTextEditors`,
   the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
@@ -895,7 +896,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   space; so a box retitled, reordered or moved out from under its text is red until the spec is changed with it. A unit spec imports
   `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own. Another
   mocks `vscode` for `fetchAndInsert` (`src/test/unit/fetchAndInsert.test.ts`, P2-204), so that a state the suite can reach by timing
-  alone — a file switched away from between the seam's two attempts — is the spec's to set (Gotchas).
+  alone — a file switched away from between the seam's two attempts — is the spec's to set (Gotchas); since P2-192 the same spec states,
+  by the `preserveFocus` of the `showTextDocument` the seam asks for, which focus a re-show asks for — with VS Code's active editor a file
+  of the document's group, a file of another group, and none —, what the suite's two specs of keys state only in a window keys reach.
 - A spec that reads how long the extension host waited reads `performance.now()`, never `Date.now()` (P2-54): the timers' clock, a global
   since Node 16.0.0 by its types, where the wall clock's granularity — not measured on Windows — could read a wait short. A timer's clock
   starts when the timer is made, not with the turn of the loop it is made in [executed 2026-12-03, Node v24.18.0 under vitest, a throwaway
