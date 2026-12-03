@@ -77,8 +77,13 @@ function notation(chord: string, mac: boolean): string {
 // that is not found, opened or copied (`src/problemLink.ts`), of hints that are not shown (`src/showHints.ts`) — and of a
 // language the table names (`src/text/languages.ts`) — and of examples that are not run (`src/runExamples.ts`), with the lines of the
 // runner's report (`src/text/runnerScript.ts`) — and of examples that are not debugged (`src/debugExamples.ts`) —, and the label of a failed search's row (`src/pickProblem.ts`).
-const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/showHints.ts', 'src/text/languages.ts',
-  'src/runExamples.ts', 'src/text/runnerScript.ts', 'src/debugExamples.ts', 'src/pickProblem.ts'].map(read);
+// Their names are kept beside their texts: GOTCHAS.md's bullet on this file gives its reader the same list, and is held to it (INFRA-15).
+const sourceNames = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/showHints.ts', 'src/text/languages.ts',
+  'src/runExamples.ts', 'src/text/runnerScript.ts', 'src/debugExamples.ts', 'src/pickProblem.ts'];
+const sources = sourceNames.map(read);
+// CLAUDE.md and GOTCHAS.md as a reader sees them: the line endings of the checkout and an editor's trimming of a line's end are not read (INFRA-15).
+const claude = lines(read('CLAUDE.md'));
+const gotchas = lines(read('GOTCHAS.md'));
 
 /** The lines of the table whose first line is `header`: from it to the first line after it that is no row of a table. */
 function table(header: string): string[] {
@@ -1062,6 +1067,66 @@ const READERS: Record<string, Reader> = {
   },
 };
 
+/**
+ * What the README's project structure lists under `src/`, each with the path the tree gives it under `src/`: `extension.ts`, `search/query.ts`,
+ * `test/unit/`. An entry is a line after the `src/` line that starts with its `│` and carries `├── `; a comment that runs on to a second line
+ * carries none, and is not an entry. Read so, `src/` must not be the last entry of the tree: the children of that one start with spaces, and
+ * end the reading at once. A tree without its heading, or without a `src/` line, is refused by name (INFRA-15: the reading was the spec's own).
+ */
+function srcTreeEntries(markdown: string): string[] {
+  const start = markdown.indexOf('### Project Structure');
+  expect(start, '### Project Structure in README.md').toBeGreaterThan(-1);
+  const end = markdown.indexOf('### Building', start);
+  expect(end, '### Building after it').toBeGreaterThan(start);
+  const block = markdown.slice(start, end).split('\n');
+  const srcLine = block.findIndex((line) => /^[├└]── src\//.test(line));
+  expect(srcLine, 'the `src/` line of the tree').toBeGreaterThan(-1);
+  const listed: string[] = [];
+  for (const line of block.slice(srcLine + 1)) {
+    if (!line.startsWith('│')) break;
+    const entry = /[├└]── (\S+)/.exec(line)?.[1];
+    if (entry) {
+      listed.push(entry);
+    }
+  }
+  return listed;
+}
+
+/**
+ * The paths the Layout of CLAUDE.md lists under `src/`, in its order: `src/extension.ts`, `src/search/query.ts`, `src/test/unit/`. An entry
+ * is a line of the fenced block under the heading "## Layout" — a line of its own — that starts, at the block's left margin, with a path under
+ * `src/`, and its path is the line's first word; a line that goes on from an entry's is indented, so is no entry — and one so begun at the margin
+ * is read as an entry, were it meant to go on, red then by the path it names. What the Layout lists outside `src/` is read by nothing:
+ * those entries name what a human keeps or lets go. A CLAUDE.md without the heading, or without a block under it, is refused by name.
+ */
+function layoutSrcEntries(markdown: string): string[] {
+  const start = markdown.indexOf('\n## Layout\n');
+  expect(start, 'the heading "## Layout" of CLAUDE.md, a line of its own').toBeGreaterThan(-1);
+  const end = markdown.indexOf('\n## ', start + 1);
+  const block = /```[^\n]*\n([\s\S]*?)```/.exec(markdown.slice(start + 1, end === -1 ? undefined : end))?.[1];
+  expect(block, 'a fenced block under "## Layout" of CLAUDE.md').toBeDefined();
+  const listed: string[] = [];
+  for (const line of (block ?? '').split('\n')) {
+    const path = /^src\/\S+/.exec(line)?.[0];
+    if (path) {
+      listed.push(path);
+    }
+  }
+  return listed;
+}
+
+/**
+ * The modules GOTCHAS.md's bullet on the README names as those behind the Troubleshooting table's messages: the backticked spans in the
+ * brackets after "the module that raises or shows it", whatever lies between them. The brackets run to their own closer — a bracket of one
+ * level deeper within them does not close them —, and every backticked span in them is read, so a backticked word that is no module is red by
+ * its name. A bullet without the brackets is refused by name.
+ */
+function gotchasSources(markdown: string): string[] {
+  const listed = /the module that raises or shows it \(([^()]*(?:\([^()]*\)[^()]*)*)\)/.exec(markdown)?.[1];
+  expect(listed, 'GOTCHAS.md: in its bullet on the README, the modules in the brackets after "the module that raises or shows it"').toBeDefined();
+  return [...(listed ?? '').matchAll(/`([^`\n]+)`/g)].map((match) => match[1]);
+}
+
 describe('README.md', () => {
   it('only calls npm scripts that exist in package.json', () => {
     // `npm test` runs the script `test`; `npm ci` is a command of npm's own, not a script.
@@ -1276,24 +1341,7 @@ describe('README.md', () => {
   it('lists under src/ in its project structure every file outside the folders of specs, those folders, and nothing else', () => {
     // Up to 1.0.4 the tree named two source files, and every module added since went unlisted: nothing noticed.
     // An entry is read with the path the tree gives it under `src/`: `extension.ts`, `search/query.ts`.
-    const start = readme.indexOf('### Project Structure');
-    const end = readme.indexOf('### Building', start);
-    expect(start, '### Project Structure in README.md').toBeGreaterThan(-1);
-    expect(end, '### Building after it').toBeGreaterThan(start);
-    const block = readme.slice(start, end).split('\n');
-    const srcLine = block.findIndex((line) => /^[├└]── src\//.test(line));
-    expect(srcLine, 'the `src/` line of the tree').toBeGreaterThan(-1);
-    const listed: string[] = [];
-    // The lines after the `src/` line that start with its `│` are what the tree puts under `src/`; an entry of them
-    // carries `├── `. A comment that runs on to a second line carries none, and is not an entry. Read so, `src/` must
-    // not be the last entry of the tree: the children of that one start with spaces, and end the reading at once.
-    for (const line of block.slice(srcLine + 1)) {
-      if (!line.startsWith('│')) break;
-      const entry = /[├└]── (\S+)/.exec(line)?.[1];
-      if (entry) {
-        listed.push(entry);
-      }
-    }
+    const listed = srcTreeEntries(readme);
 
     // What is under `src/`: every TypeScript file outside the two folders of specs, and those two folders. A spec
     // itself is not listed by name, nor is a file of another type.
@@ -1305,6 +1353,56 @@ describe('README.md', () => {
       .concat(specFolders);
 
     expect(listed.sort()).toEqual(present.sort());
+  });
+
+  describe('lists in the Layout of CLAUDE.md what the project structure lists under src/, and gives in GOTCHAS.md the modules behind the table (INFRA-15)', () => {
+    // Up to INFRA-15 the Layout was what told an iteration which file does what, and nothing noticed a file it lacked: written, this
+    // spec was red at once on `src/favourites.ts`, of P1-6, which the tree listed and the Layout did not.
+    it('the Layout: no entry under src/ is stale, none is missing and none is listed twice', () => {
+      // The two lists are compared with each other, not each with the folder again: the tree is held to the folder by the spec above, one
+      // rule of what is listed, and the Layout to the tree. The Layout's order is its own. What one lists and the other does not is named:
+      // a diff of two lists of forty paths is read with difficulty.
+      const tree = srcTreeEntries(readme).map((entry) => `src/${entry}`);
+      const layout = layoutSrcEntries(claude);
+      expect({
+        stale: layout.filter((entry) => !tree.includes(entry)),
+        missing: tree.filter((entry) => !layout.includes(entry)),
+        twice: layout.filter((entry, at) => layout.indexOf(entry) !== at),
+      }, 'the Layout of CLAUDE.md against the README\'s tree: stale there, missing there, listed twice').toEqual({ stale: [], missing: [], twice: [] });
+    });
+
+    it('GOTCHAS.md names, as the modules behind the Troubleshooting table\'s messages, those of `sourceNames` — and no other', () => {
+      expect(gotchasSources(gotchas).sort(), 'the list of GOTCHAS.md, as `sourceNames` has it').toEqual([...sourceNames].sort());
+    });
+
+    describe('the readings, on text of the spec itself', () => {
+      it('a tree: the entries under src/ are those of the lines after its line that start with its bar, up to the first that does not', () => {
+        const tree = '### Project Structure\n\n```\nleetcode-extension/\n├── src/                # TypeScript\n│   ├── extension.ts        # one\n│   │   goes on\n│   ├── search/query.ts     # two\n│   └── test/unit/          # three\n├── out/                # four\n└── README.md\n```\n\n### Building\n';
+        expect(srcTreeEntries(tree)).toEqual(['extension.ts', 'search/query.ts', 'test/unit/']);
+        expect(() => srcTreeEntries('### Project Structure\n\n```\n└── README.md\n```\n\n### Building\n')).toThrow('the `src/` line of the tree');
+        expect(() => srcTreeEntries('# README\n')).toThrow('### Project Structure in README.md');
+      });
+
+      it('a Layout: an entry is a line that starts with a path under src/ and its path is the first word; an indented line is none, and so is a line of another block', () => {
+        const layout = '# CLAUDE.md\n\n## Layout\n\n```\nsrc/extension.ts        activate(): one crawler; keepExamples() reads\n                        the setting\nsrc/search/query.ts     parseSearchQuery\nsrc/test/unit/          specs\n.github/workflows/      CI\n\nscripts/loop.sh         driver\n```\n\n## Data flow\n\n```\nsrc/inAnotherBlock.ts\n```\n';
+        expect(layoutSrcEntries(layout)).toEqual(['src/extension.ts', 'src/search/query.ts', 'src/test/unit/']);
+      });
+
+      it('a CLAUDE.md without the heading, or with no block under it, is refused by name', () => {
+        expect(() => layoutSrcEntries('# CLAUDE.md\n\n## Layout and data flow\n\n```\nsrc/extension.ts\n```\n')).toThrow('the heading "## Layout" of CLAUDE.md, a line of its own');
+        expect(() => layoutSrcEntries('# CLAUDE.md\n\n## Layout\n\nNo block.\n\n## Data flow\n')).toThrow('a fenced block under "## Layout" of CLAUDE.md');
+      });
+
+      it('GOTCHAS.md: the modules are the backticked paths in the brackets, whatever lies between them; a bullet without the brackets is refused by name', () => {
+        const bullet = '- `README.md` is held to the code by `src/test/unit/readme.test.ts`: every piece of an error message its\n  Troubleshooting table names must occur in the module that raises or shows it (`src/leetcodeApi.ts`,\n  `src/pickProblem.ts` — extend that list), and more.\n';
+        expect(gotchasSources(bullet)).toEqual(['src/leetcodeApi.ts', 'src/pickProblem.ts']);
+        // A bracket of one level deeper does not close the list; a backticked word in it is read as a module, and red by its name.
+        const nested = bullet.replace('(`src/leetcodeApi.ts`,', '(`src/leetcodeApi.ts` (since P2-1),').replace('— extend that list),', '— extend),');
+        expect(gotchasSources(nested)).toEqual(['src/leetcodeApi.ts', 'src/pickProblem.ts']);
+        expect(gotchasSources(nested.replace('since P2-1', 'since `P2-1`'))).toEqual(['src/leetcodeApi.ts', 'P2-1', 'src/pickProblem.ts']);
+        expect(() => gotchasSources('- `README.md` is held to the code by `src/test/unit/readme.test.ts`: no list here.\n')).toThrow('GOTCHAS.md: in its bullet on the README');
+      });
+    });
   });
 
   it('names the error messages of its Troubleshooting table the way the code spells them', () => {

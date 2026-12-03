@@ -13538,7 +13538,7 @@ taken, as decision (3) says; twins for the lines that name the root's folder alo
 outside them would ship, that one among them; an item would add lines no spec of its own needs.
 **Size:** 107 raw lines over five files — the spec 43, BACKLOG 36, `.vscodeignore` 16, the two documents 12 —, for an `S`.
 
-### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
+### [x] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it
 must list is missing; the Layout can fall behind the same way, one entry at a time, and it is what tells an iteration which file does what. On
 2026-11-29 its 16 entries under `src/` are the 16 the README's tree lists (read, not run).
@@ -13550,6 +13550,36 @@ whether a spec should hold those is for that change to decide. A comment at the 
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
 (needs human). INFRA-36 (2026-12-03): a list of the same kind is GOTCHAS.md's — the modules behind the Troubleshooting table's messages, by
 hand beside `sources` of `src/test/unit/readme.test.ts`, three behind that day and nothing red; whether it is read too is for this to decide.
+**Done:** this commit — a describe of `src/test/unit/readme.test.ts` reads the fenced block under `## Layout` of `CLAUDE.md` and the project
+structure of the README, and holds the two lists under `src/` to each other. An entry of the Layout is a line that starts with a path under
+`src/`, its path the line's first word; an indented line that goes on from an entry's is none. The tree is read as its own spec read it — that
+reading is `srcTreeEntries` now, the one rule of what is listed: the tree is held to the folder by that spec and the Layout to the tree, not to
+the folder again. One assertion names three lists: what the Layout lists and the tree does not (`stale`), what the tree lists and the Layout
+does not (`missing`), and what the Layout lists twice; the Layout's order is its own. Four specs hold the readings on text of the spec's own:
+a tree, a Layout — an indented line and a line of another block are no entry —, a CLAUDE.md without the heading or without a block under it, and
+GOTCHAS.md's brackets. With the spec the Layout gains the entry it lacked, `src/favourites.ts` of P1-6, after `src/pickedProblem.ts` as in the
+tree. GOTCHAS.md's bullet on the README says of both readings; the CHANGELOG a Development bullet.
+Decisions, the three the Notes left open. What the Layout lists outside `src/` is read by nothing: the Done when names `src/` alone, and those
+entries name what a human keeps or lets go, `handoff/` first among them. GOTCHAS.md's list is read too: the modules in the brackets after "the
+module that raises or shows it", in its bullet on the README, are held to the spec's own — `sourceNames`, the names `sources` reads, kept beside
+the texts since this —, the two sorted. The Notes found that list three behind that day; INFRA-36's commit then added four names to it,
+`src/pickProblem.ts` among them, and nothing held it there. And the lane's line of `scripts/lanes.conf` lists the item, as its Note says it does
+not.
+[executed 2026-12-03, macOS arm64, a unit spec alone: VS Code is run nowhere in this] Written, before the fix: red at once, `missing:
+["src/favourites.ts"]` — the tree listed it and the Layout did not —, the other five of the describe green. In `CLAUDE.md` itself, staged with
+the fix and restored from the index after each: the entry line of `src/daily.ts` taken out — red, `missing: ["src/daily.ts"]`; a line
+`src/gone.ts` put in — red, `stale: ["src/gone.ts"]`; a second line for `src/daily.ts` — red, `twice: ["src/daily.ts"]`. In `GOTCHAS.md`
+itself: `src/pickProblem.ts` taken out of the list — red, the two lists sorted and apart at that name. `npm run check`: 3832 passing, 3826
+before. `npm run test:ext`: green before the change, with it, and again after the review's two — 363 passing and 8 pending, then 1 passing,
+exit 0 each time.
+Review: loop-reviewer, APPROVE, no must-fix. Should-fix taken: the brackets of GOTCHAS.md's list are read to their own closer, a bracket of
+one level deeper within them not closing them — the first reading cut the list at the first `)`, as the row added for it showed: red under
+it, one name read of two; in `GOTCHAS.md` itself, `(since P0-4)` put after the first name: green, the eleven read —. And the Layout's
+convention is said in GOTCHAS.md's bullet, where the editing happens: an entry is a line that starts at the left margin with its path, a line
+that goes on from an entry's is indented. Not read, and no item filed: a second fenced block under the heading `## Layout`, which the reading
+does not look at — the heading holds one block. For the integrator: from this merge on, a lane that adds a file under `src/` outside the two
+folders of specs adds it to the Layout as well as to the README's tree, or its gate is red by name.
+Raw lines: 188 by `git diff HEAD --numstat`, 118 the spec: past the ~100 of an `S`.
 
 ### [x] INFRA-20a · The launcher's download goes into a folder of the run's own and is moved into place once it is complete `M`
 **Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.

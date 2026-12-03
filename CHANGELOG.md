@@ -173,6 +173,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec holds the Layout of `CLAUDE.md` — the list that tells a session which file does what — to the project structure of the README, which another spec holds
+  to the files under `src/`: an entry the Layout lacks, one it lists and the tree does not, and one listed twice are each red by name. Written, the spec was red at
+  once: the Layout lacked `src/favourites.ts`, and it is listed now. The same spec holds the list `GOTCHAS.md` gives of the modules behind the Troubleshooting table's
+  messages to the spec's own list, so the two are changed together. No change to the extension's behaviour (BACKLOG INFRA-15).
 - A unit spec holds every entry of `package-lock.json` but the root's to the address of its tarball on the npm registry, derived from the
   entry's name and version, and not merely to a non-empty `resolved`: an alias's address is its real package's, as `node16-types` is
   `@types/node`.

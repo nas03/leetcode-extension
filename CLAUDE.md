@@ -64,6 +64,11 @@ src/languageSetting.ts   languageSetting(): the value VS Code holds for `leetcod
                         (`deps.languageSetting`); the crawler reads no setting of the language: a command chooses and asks (P1-1d)
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
                         LeetCode's own slug, as the search returned it (pure; P1-9e)
+src/favourites.ts        the problems starred in the list (P1-6), kept in the activation's `globalState` under `FAVOURITES_STORE_KEY` and
+                        carried to the user's other machines by Settings Sync (`syncFavourites`, P2-121): favouritesOf (what the store holds,
+                        read back), isStarred, toggledFavourites (starred or unstarred), favouritesFirst (a list's rows with the favourites among
+                        them first), favouritesAsListed (the favourites before anything is typed, as the kept problem list lists them now;
+                        P2-122, P2-55) (pure: no `vscode` import — the store is the list's, `src/pickProblem.ts`)
 src/insertPosition.ts    insertPosition(setting): the position the setting `leetcode.insertPosition` names — `top` (the default) or `cursor`;
                         documentLines(text): a document's text as VS Code counts its lines (CRLF, CR and LF end one);
                         insertion(position, lines, cursor): where the text goes in a document of `lines` — above the first line, or by

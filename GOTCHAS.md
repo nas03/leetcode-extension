@@ -436,10 +436,15 @@ written before that day — is this list.
   keybinding probe presses to the end and as chords whose second key it does not press, exactly the commands of the probe's
   `SHOWN` and the rest of the manifest's chords (INFRA-63) —, its VS Code floor must be `engines.vscode`'s, its
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
-  two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
+  two folders of specs and those two folders — each by its path, and nothing else; since INFRA-15 the same reading of the tree holds
+  CLAUDE.md's Layout to it, entry under `src/` by entry: one the tree lists and the Layout does not, one the Layout lists and the tree
+  does not, and one listed twice are each red by name — an entry of the Layout is a line that starts at the left margin with its path, a
+  line that goes on from an entry's is indented, and one so begun at the margin is read as an entry, were it meant to go on; the Layout's
+  order is its own, and what it lists outside `src/` is read by nothing —, every piece of an error message its
   Troubleshooting table names must occur in the module that raises or shows it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
   `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts`, `src/showHints.ts`, `src/text/languages.ts`, `src/runExamples.ts`,
-  `src/text/runnerScript.ts`, `src/debugExamples.ts`, `src/pickProblem.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  `src/text/runnerScript.ts`, `src/debugExamples.ts`, `src/pickProblem.ts` — extend that list when messages move; the spec holds this
+  list to its own, so the two are changed together), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
   file the tree lists, or to what `searchProblemList` lists first for an input of "Search Examples" or for the "8" of the
