@@ -11210,7 +11210,7 @@ lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers 
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
 **Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No Windows run of the launcher's interrupt is made; closed unmeasured. CI's `windows` job still runs the suite on every push, and a failure there reopens it.
 
-### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -11249,6 +11249,11 @@ is left behind either way.
 process, records it here and marks the item `[x]`.
 **Attempts:** 0 (the build is this commit's; nothing is parked)
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** build it: a failed write of the probe's stdout or stderr is an interrupt, with its unit specs; the `ps` reading of "no process left" is the integrator's after the build lands (its shell may run `ps`). Ready.
+**Status (lane tooling, 2026-12-03, INFRA-159's commit):** `[!]` again, the Decision above standing: the build it asks for was in the tree
+before it — `**Done:**` above is the build's, and `endWhenOutputFails` is in the script with its four specs —, so nothing is left to a
+lane. What is left is the `ps` reading, the integrator's, and `ps` is in no allowlist of the loop; the lane's rule of file order took the
+item as Ready before INFRA-159 and found nothing to build, and left it so for the next lane's session. **Blocked:** as above — unblocked
+when the integrator's `ps` is recorded here and the item is marked `[x]`. **Attempts:** 0.
 
 ### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
@@ -11285,7 +11290,7 @@ Review: loop-reviewer, foreground: APPROVE, no must-fix; six should-fix, all tak
 says the Done when's own state was not reached, "no prompt shown" marked as read from the exit and not seen, the floor's run named
 as the signal alone, the library's message of the quit run, INFRA-146's wording. Its follow-up is INFRA-159.
 
-### [ ] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
+### [x] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `M`
 **Why:** INFRA-146's second part, what INFRA-151 left. The interrupt of a failed output emits SIGINT once (`interruptRun`,
 `src/test/brokenOutput.ts`), and the library's `killTree` runs on a second alone. A window with a dirty file does not hold the
 launcher (INFRA-151); a main process that hangs, or is stopped, would — read, not run: the signal is not taken, VS Code does not
@@ -11302,6 +11307,81 @@ closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what 
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the run is the integrator's: its shell may run `ps` and `kill -STOP`. It stays `[!]` until the integrator records the run here; nothing for a lane to build.
 **Run (integrator, 2026-12-03) [executed, macOS arm64, VS Code 1.149.0, `autonomy` @ `a04ef10` in a throwaway worktree]:** the launcher (`node out/test/runTest.js`) started under a Python driver whose pipe was its stdout and stderr; 12.5 s in, the main process of its VS Code (the one of its profile's eight with no `--type=`, named by `ps`) was given `SIGSTOP`, and the pipe closed. The launcher was still running 90 s later, and all eight processes of the profile were left (the main one in state `T`). After `SIGCONT` and two `SIGINT`s to the launcher, the eight ended and the launcher exited 1 within 6 s — but the profile folder `vscode-test-*` under the temporary folder was left behind. So the read was right: a main process that does not take the signal holds the launcher indefinitely.
 **Decision (integrator, 2026-12-03, on the run):** build the second emit: `interruptRun` emits SIGINT a second time after a deadline (the build picks it, above VS Code's 1.0 to 1.6 s), so the library's `killTree` runs, with a spec of `src/test/unit/brokenOutput.test.ts`; and the profile folder left by such an end is looked at (removed, or named in the message). The integrator repeats the run above once it lands. Ready, for the tooling lane.
+**Done:** this commit — built as decided. `interruptRun` (`src/test/brokenOutput.ts`) emits SIGINT again `forcefulCloseMs` after its
+interrupt where the launcher still runs, and says so on stderr; 5 s, three times the longest close measured on the first signal (1.6 s,
+INFRA-146). It is a second Ctrl+C: the library's `ctrlc2` runs `killTree` with 9, and once VS Code has closed the launcher's status is 1,
+as after the first. Emitted once: a third would find the library's second handler gone, which removes itself. Where nothing listens by
+then, the launcher ends with status 1, as at the first. The timer is `unref`'s: it keeps no process up by itself. A second SIGTERM or
+SIGHUP while VS Code closes is still the library's forceful close at once (INFRA-162). `interruptRun` takes the launcher's time where what
+it is given is none: it is handed on as a callback, and a listener of a signal is called with the signal's name. Specs in
+`src/test/unit/brokenOutput.test.ts`: nine new, and the two older ones of its first group under a fake clock now — a real timer would run
+in the spec's own process —, saying besides that no second signal is due where nothing listened at the first. Under that clock: the two
+signals at the stated time and once, with the line on stderr; after the time it is given; the launcher's time where what it is given is
+none (the review's); the launcher ended with 1 where nothing listens by then; the time above the close measured. In a Node of the spec's
+own — the compiled module, the library's two handlers as its `innerRunTests` binds them, a Node with a helper for VS Code, each ended by
+its stdin's end where the one that started it is gone, the library's own `killTree.sh` —: a VS Code that takes no notice is asked again
+once the time is past and its tree is killed, the launcher ending by itself with status 1 and what its exit removes gone, with the
+control the integrator's run (the second not due for long: the launcher is held, and a watchdog, counted from the signal, ends it); a
+VS Code that closes on the first is asked nothing more; the timer alone keeps no launcher up; and what the second stands on, read in the
+library's source. Red before the build, the spec as it stood then against the source as it stood: 4. [executed 2026-12-03, macOS, Node
+v24.22.3] Eight mutants on the final spec, each restored by `git restore` in the command that ran the file: no second signal (5 red, the
+four of the clock and the Node's; 4 on the spec before the review's row); the timer not `unref`'s (1); one that arms itself again (2); a
+second that ends nothing where nothing listens (1); nothing said on stderr (4, and 3 before that row); a timer after the exit path (1);
+the time at 1.6 s (1); no guard on the time (1, the review's).
+[executed 2026-12-03, macOS arm64, VS Code 1.149.0, a throwaway under vitest since removed: the compiled module around the library's
+own `runTests`, both launches as `src/test/runTest.ts` makes them, each in a profile of the throwaway's own; the real VS Code started
+through a wrapper that named its main process — `$$`, then `exec` —, which the throwaway stopped with SIGSTOP, as `ps` is not the
+loop's; then SIGTERM to the launcher, for with the main process stopped nothing is written that could fail] (A) The first launch, the
+suite 3 s under way: `Closing VS Code gracefully. Press Ctrl+C to force close.`, this module's line on stderr 5.0 s on, `Closing VS Code
+forcefully.`, `Exit code: SIGKILL`; the launcher status 1 5.16 s after the signal, the main process gone. Twice, 5165 and 5163 ms. (B)
+The second launch, its main process stopped 600 ms after it started, before its suite's end: the same three lines, status 1 at 5077 ms;
+that launch's folder and its profile gone, the first launch's profile kept, as every run keeps it. (C) The second launch, its main
+process stopped at its birth: it died of the first SIGINT — `Exit code: SIGINT`, status 1 in 4 ms —, no handler being installed yet: no
+stall. Left by the forceful close, VS Code's own: five `vscode-git-*.sock` in the temporary folder after (A) and (B), none after the
+graceful run between them; and each of the three starts left a folder `vscode-ah-*` there (INFRA-181). The profile folder of the
+integrator's run, `vscode-test-*`, is the first launch's (`profileDir`, kept after every run for the next): left because that run's was a
+throwaway worktree's. Neither removed nor named: it is no leftover of the interrupt. Not read: the helpers of a killed VS Code (`ps`; the
+library's script kills each child first), the launcher's output closed as the integrator had it, Linux, Windows and VS Code 1.74.0. Gate
+on the committed tree: check 3615 in 55; ext on 1.149.0 342 passing, 4 pending, then 1 passing, exit 0; the floor on 1.74.0 343 passing,
+3 pending, then 1 passing, exit 0.
+Not built, and not filed: a real Ctrl+C with the main process stopped holds the launcher still — the library's own road, on which it says
+to press again —; the timer is not cancelled when the launch it was for ends, harmless while the library ends the launcher on every path
+a listener was on, which the last spec pins; a launch in the profile of one killed before it — the two (A) were each in a profile of
+their own. Not measured: the close on Linux, where one slower than 5 s is killed, not asked, with the same status.
+472 raw lines for an `M`, past its ~300 and at rule 8's ~400: the stand-ins, this record and CLAUDE.md's rows, said here for a human.
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (12.9 min, 139.2k tokens, 36 tool uses; it ran the file's spec four times and
+`npm run check`, no mutant and no extension run): APPROVE, no must-fix. Four should-fix, all taken: the control's watchdog counted from
+the signal, and each stand-in ended by its stdin's end where the one that started it is gone — a run cut off before its ready line left
+two Nodes behind; the count of the specs, nine new and two rewritten, where the record said eight; CLAUDE.md's "a second signal" of
+INFRA-152's clause, which is a SIGTERM or SIGHUP; the size, said here. Of its follow-ups one was built in the same commit, the guard on
+the time — were `interruptRun` bound as a listener of a signal, a timer asked for the signal's name would not wait —, with its row and
+its mutant; INFRA-162 got a note on reading what is left without `ps`, and INFRA-181 the sockets of a killed instance. No second pass:
+the fixes are the session's own, with the mutants above run again on the final spec.
+
+### [ ] INFRA-181 · Each VS Code the extension tests start leaves a folder `vscode-ah-*` in the temporary folder `S`
+**Why:** Found doing INFRA-159: [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the throwaway of its record, the temporary folder listed
+before and after] three starts of VS Code, two killed and one closed by itself, left three folders `vscode-ah-<12 hex>`; 1066 stood before.
+None of the launcher's names (`vscode-test-*`, `vscode-ws-*`, `leetcode-ws-*`): the agent host's, by its name, which the log of each
+launch shows starting (`AgentHostStarter`, `agent-host-copilotcli`). Not read: what is in them, and whether a VS Code of the user's own
+leaves them as well. Of a killed instance alone VS Code left sockets too, `vscode-git-*.sock`, five after two (INFRA-159's record).
+**Done when:** what starts the agent host in the test host's window is read, and whether the launcher can keep it from starting — an
+argument, or a setting of the profile it hands VS Code —; if so, it does, with a spec; if not, the item is closed as VS Code's own, with a
+line for a human on the folders standing.
+**Notes:** Filed beside INFRA-159 by the tooling lane, which has no inbox; the integrator routes it.
+
+### [ ] INFRA-190 · Two calls of the download helper in one process share the first one's temporary folder, which that one removes at its end `S`
+**Why:** Review of INFRA-20b. `underDeadline` (`src/test/vscodeDownload.ts`) sets `TMPDIR` to a temporary folder of the run's own for
+the call's duration, and a call that finds `TMPDIR` naming a folder of this process's own (`held`) stages there and manages nothing:
+the launcher makes one call, and the spec of INFRA-20a starts two together. So the holder's end removes the folder with the other
+call's archive in it, and that call stages from there in the folder the runs share — a spec's case alone —; and a `TMPDIR` of the
+user's that happens to be named `download-<this pid>-<six>` makes the first call skip the staging. The review's design: the root read
+once when the outermost call begins, a sibling folder for each call, and `TMPDIR` put back to what the call found where that stands
+and to what the outermost found otherwise — a count kept by the module.
+**Done when:** each call of one process has a temporary folder of its own and removes that alone, whatever order they end in; a spec
+starts three and ends them in each order, and holds `TMPDIR` to what stood before the first; the `held` rule is gone, with its spec;
+no folder of the spec's is left in the machine's temporary folder.
+**Notes:** Filed beside INFRA-181 by the tooling lane, which has no inbox; the integrator routes it. INFRA-20c ports to the probe what
+the launcher's helper is: read this with it.
 
 ### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
@@ -11437,6 +11517,10 @@ INFRA-152's session: leave it at 1.
 library prints, what is left and the launcher's status are recorded here and in CLAUDE.md's row of `npm run test:ext`.
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. SIGHUP on Windows, where a console's
 closing generates it and the new listener runs [read, not run], is the Windows job's to read once it runs the suite (INFRA-128).
+**Notes (INFRA-159's session, 2026-12-03):** the forceful close has run with the real VS Code since, by the second SIGINT of INFRA-159
+(its record: `Closing VS Code forcefully.`, `Exit code: SIGKILL`, status 1, the second launch's folder and profile gone). What is left
+can be read without `ps`: a wrapper for the executable — `echo $$`, then `exec` — names the main process, and `process.kill(pid, 0)`
+says whether it lives; the helpers alone need `ps`.
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
@@ -11950,7 +12034,7 @@ whether a spec should hold those is for that change to decide. A comment at the 
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
 (needs human).
 
-### [ ] INFRA-20 · Two runs that download the same VS Code extract into one folder of the shared `.vscode-test` `M`
+### [x] INFRA-20a · The launcher's download goes into a folder of the run's own and is moved into place once it is complete `M`
 **Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.
 @vscode/test-electron extracts into `cachePath/vscode-<platform>-<version>`, starts every attempt by removing that folder, and writes
 `is-complete` when its own extraction ends [read, its `download.js`]. The lanes share `.vscode-test` through a symlink
@@ -11959,13 +12043,187 @@ it into that one folder: each removes what the other wrote, and the first to fin
 still extracting into it, or removing it. The temporary folder has the same gap, smaller: the sweep of INFRA-18 removes every
 `vscode-test-<ms>.zip` that appeared in it since its own call began, another run's archive in progress among them, whose unzip then
 fails and is tried again.
-**Done when:** decided and built: the launcher and the probe hold a lock in the cache folder while one of them downloads and the
-others wait for it within their own deadline, or a download goes into a folder of the run's own and is moved into place once it is
-complete; two runs started together against an empty folder end with one complete install and neither fails; a spec tries the rule
-without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and tell their own archive from another run's.
-**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. A lock that a killed run
-leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
-`scripts/lanes.conf`.
+**Decision (the loop's, 2026-12-03 — INFRA-20's Done when left the road open, "decided and built"; to ratify):** the second road, a folder
+of the run's own. A lock has to be broken once its holder is killed, and two runs that break one stale lock together can each take it:
+no way of files that is exact was found inside an `M` — reading a lock's pid and removing it are two steps, and between them another run's
+lock can be the one removed; every way round it that was read keeps a holder on a grace period. A lock held through a local port is exact,
+the system letting it go with the process, and is not "in the cache folder". A folder of the run's own needs none: the cache's folder of an
+install is put there by one rename, so it exists whole or not at all, and no run waits on another. The cost: runs that start together on one
+build download it twice — the library's retries aside, as many times as there are runs. INFRA-20 was one item and is split here, in place:
+its four ends are 20a's — the rule, the two runs, a spec without a VS Code, an unmarked folder removed —, the archive of one run told from
+another's is 20b's, with what a run that is gone leaves, and the probe's copy is 20c's, which has the same gap.
+**Done when:** `downloadVSCode` (`src/test/vscodeDownload.ts`) asks the library first for the version it resolved — stopped by a reporter of
+its own before the library looks in the cache, removes anything or downloads — and hands it the cache itself only where the cache holds
+that install complete; else the library downloads into a folder of the run's own under the cache and the install is moved into place by
+one rename — another run's install found there complete is kept, and this run's removed with its folder —; two runs started together
+against an empty folder end with one complete install and neither fails; a spec tries the rule without a VS Code, and what the rule
+reads of the library is pinned to the library's source; the folder of the run's own is removed when the call did not finish and on a
+signal, and a folder of that version in the cache that holds no mark — left by the code before this, which extracted into the cache
+— is removed before the install is moved into place; the launcher hands the helper the cache; CLAUDE.md's row and the README say so.
+**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. `INFRA-20` in `scripts/lanes.conf`
+covers the three slices.
+**Done:** this commit — `downloadVSCode` (`src/test/vscodeDownload.ts`) hands the library a cache path. Asked first with a reporter of the
+helper's (`stopping`), which throws at the library's first report — `ResolvedVersion`, read in its `out/download.js` to come once the version
+is resolved and before the library looks in the cache, removes anything or downloads —; asked again with the cache itself where the cache
+holds a folder named for that version with the library's `is-complete` (`installHeld`: by the suffix alone, no platform named), else with
+`mkdtemp`'s `download-<pid>-…` under the cache, from which `intoPlace` moves the install by one rename. A folder of that name found complete
+is another run's and stays, this run's going with its folder; one without the mark, left by the code before this, is removed first; an answer
+from outside the folder given is refused. The deadline, the signals and the staged archive are `underDeadline` now, around the rule, with one
+option more — `unmarked`, folders removed with the archive when the call did not finish or a signal came: the folder of the run's own. The
+launcher (`src/test/runTest.ts`) names the cache, `<repo>/.vscode-test`, where the library's default is the working directory's. The deadline's
+message says the folder is removed — and that where the library is still writing into it the removal can fail and is named. On the road of the
+cache the library resolves the version anew, its answer being its own (INFRA-179). `src/test/unit/vscodeDownload.test.ts`: the specs of INFRA-18
+and INFRA-21 try `underDeadline`, as before; 16 more try the rule without a VS Code, on a stand-in for the library — an install held complete:
+the cache itself, twice, the first call stopped; none held: stopped at the version, a folder of the run's own under the cache, the install
+moved and the folder gone; the cache folder made where there was none; two runs started together against an empty folder: one install, both
+answered, neither failing; another run's install kept and this run's gone; a folder without the mark removed; the folder of the run's own
+removed past the deadline, by the library's own failure and on each of the three signals; an answer from outside refused; the folder the run
+gave refused as the answer, the cache keeping what it holds; a folder that ends in the version and holds the mark, but is not named as the
+library names an install, ignored; a removal of the folder of the run's own that fails, named, and the deadline's error thrown all the same; a
+library naming no version answered as before; the library's own failure thrown, asked once — and one reads in the library what the rule stands
+on: the first report and what precedes it, in `download` and in the functions it asks for the version; the version as `Version.toString()`
+beside the folder's name by `version.id`; the mark's name and when it is written; the removal before each download; the folder's name; the
+executable under it. Red before the rule was built: 23 of 28 [the cut-off session, on its spec]; red first on the final spec, the two sources
+as committed: 26 of 32 [executed 2026-12-03, the session that finished the item]. [executed, the same session, on the final spec] 18 mutants,
+each red: no stopping reporter handed (11 red) and none thrown (11); no version read from the report (10); the folder of the run's own whatever
+the cache holds (1); an install held without the mark (1); an install known by the suffix of the version alone (1 — the review's); no rename
+(5); a failed rename thrown though another run's install is there (2) — the rename does fail on macOS against a folder that is not empty —;
+the unmarked folder left (1); the empty name alone not refused (1 — the review's, which read it green on the spec before); no refusal of an
+answer from outside (2); the folder not among `unmarked` (6); `underDeadline` removing nothing of `unmarked` (6); the library's own failure
+swallowed (1); the first call's answer not taken (1); the folder left after the move (5); the cache folder not made (2); the library's answer
+returned for the cache's path (6 — the review's control). Before the review's three specs and two pins the cut-off session counted, for the
+like mutants, 8, 8, 1, 1, 4, 2, 1, 4, 4, 7, 1, 1, 4, 1 and 1.
+[executed 2026-12-03, macOS arm64, @vscode/test-electron 3.1.0, by a throwaway spec since the shared cache was not to be emptied] The library
+itself, through the rule: two `downloadVSCode` calls started together for 1.74.0 against an empty cache under the temporary folder — each
+asked twice, the cache itself first and a `download-<pid>-…` folder then — answered in 64 s with the same executable in the cache, the cache
+holding `vscode-darwin-arm64-1.74.0` alone, 1086 files, whose `bin/code --version` printed `1.74.0 / 5235c6bb189b60b01b1f49062f4ffa42384f8c91 /
+arm64`; asked again, both were answered from the cache in 4 ms, four calls, each with the cache itself. `npm run test:ext` on the shared
+cache as it was: `Validated version: 1.149.0`, `Found existing install in …/.vscode-test/vscode-darwin-arm64-1.149.0`, no download, 336
+passing, 4 pending, then 1 passing, exit 0; the floor the same on 1.74.0: 337 passing, 3 pending, then 1 passing, exit 0. [executed
+2026-12-03, macOS arm64, the session that finished the item] On the tree as the cut-off left it: check 3384 in 54; ext 340 passing, then
+1 passing, exit 0. On the final tree: check 3387 in 54; ext on the shared cache 340 passing, none pending, then 1 passing, exit 0; the floor
+on 1.74.0 340 passing, then 1 passing, exit 0; `npx vsce ls` the six.
+Not run: the launcher itself on a cold cache (the folder is the lanes'); Linux and Windows — a rename over a folder that is not empty is
+refused there too, as read (INFRA-180); a run of the code before this beside one after it, in the window in which a folder without the mark
+is removed from the cache — the probe's copy of the helper is that code until INFRA-20c.
+[executed 2026-12-03, macOS arm64, a throwaway spec since removed, a stand-in for the library's `unzip` — the review's reading, run] The
+removal of the folder of the run's own is not sure while the library writes into it: a zip of 3000 files in 50 folders, `unzip -q <zip> -d
+<folder>/vscode-…` spawned as the library spawns it, with `stdio: 'pipe'`; once 21 of the 50 folders were there, `rmSync(folder, { recursive:
+true, force: true })` — and it failed `ENOTEMPTY`, unzip having written into the folder again between its emptying and its removal. unzip went
+on, warning that it could not set the times of folders gone, exited 1, and left 29 folders there, without the mark. So it is on the deadline —
+the launcher exits after its report —, on `kill -TERM` of the launcher alone and on a failed output: the folder is named (`left …: remove it
+by hand`) and the child writes on until it ends; a Ctrl+C at a terminal takes the child too, it being the group's signal [read, not run].
+INFRA-20b's sweep is what removes what is left. Read, not run: a version the library reports with a suffix — `x.y.z-unreleased`,
+`insiders` — names no folder for `installHeld`, the folder being named by `version.id`, so it is downloaded into the folder of the run's own
+at every run and kept or lost by the rename; the launcher asks for neither. An install is known by the suffix of the version alone, no
+platform named: a complete folder of another platform would hand the library the cache, which then downloads this platform's build into it,
+as before INFRA-20a. The stage test of the reporter is pinned by no spec: a first report of another stage carries no `version` in the library
+read.
+**Left to a hand:** a VS Code 1.74.0 may be left running from a folder of the system's temporary folder — a first throwaway asked the app's
+own binary for `--version`, which on macOS shows a window instead of printing, and blocked; the task was stopped by the harness, and `ps` and
+`pkill` are denied to the loop. The throwaway removed two folders `vscode-download-*` of the temporary folder older than ten minutes: one of
+that run, the other's run not known.
+676 raw lines for an `M` — the cut-off session's count was about 540 —, past the ~400: the helper's comments, the spec's stand-in for the
+library and this record, said here for a human to read.
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (8.4 min, 138.6k tokens, 27 tool uses; it ran the file's spec and `npm run check`, no
+mutant and no extension run): APPROVE, no must-fix. Eight should-fix: seven taken — a spec for the refusal of an empty name (the folder given as
+the answer, under whose mutant the cache itself was removed); one for the name of an install; the two pins of the library, `toString()` beside
+`version.id` and the functions `download` asks for the version; "answers at once" out of the helper's doc comment, the road of the cache as it
+is; "a folder under `.vscode-test`" for the cache's own folder of the install; the message of the deadline and CLAUDE.md's row qualified by the
+run above, and INFRA-20b's Why given that road; the size counted again —, and one not built, filed INFRA-180: a retry of the rename and of the
+removal for Windows. Its last, mutants green and harmless: one taken, the name of an install; the stage test of the reporter left as said
+above. No second pass: the fixes are the session's own, with the mutants above.
+
+### [x] INFRA-20b · The download's helpers tell their own archive from another run's, and remove what a run that is gone left `M`
+**Why:** INFRA-20a lets two runs download at once by design, so the sweep of INFRA-18 — every `vscode-test-<n>.zip` that appeared in the
+temporary folder since its own call began — now meets another run's archive in progress more often than before: it removes it, that run's unzip
+fails, and the library tries again. The library names the archive by the time of its making alone, so a run cannot tell its own by the name.
+And a run killed with SIGKILL leaves its folder under the cache for ever: before INFRA-20a the library removed the unmarked folder of the cache
+before its next download of that version, and now nothing removes the folder of the run's own. Not by SIGKILL alone [executed 2026-12-03,
+macOS, INFRA-20a's record]: the library's `unzip`, a child, goes on writing into the folder of the run while the helper removes it, the removal
+fails `ENOTEMPTY`, and the folder stays with a part of the install in it — after the deadline, a `kill -TERM` of the launcher alone and a
+failed output alike; a spec of INFRA-20a pins that the failure is named. CI's save of the cache would keep such a folder beside the build.
+**Done when:** the library stages its archive in a temporary folder of the run's own — `TMPDIR`, for the call's duration, which
+`os.tmpdir()` reads as the library calls it; not run on Windows, where it stages none —, removed whole, so that another run's archive in the
+temporary folder the runs share is not touched; the folders a run that is gone left — the pid is in the folder's name — are removed from the
+cache and from the temporary folder by the next run; a spec tries each without a VS Code; the message of the deadline says what is removed.
+**Done:** this commit — the library stages its archive in a temporary folder of the run's own. `underDeadline` (`src/test/vscodeDownload.ts`)
+makes one under `tmp` — the system's temporary folder by default —, `mkdtemp`'s `download-<pid>-…`, and for the call's duration `TMPDIR`
+names it, which `os.tmpdir()` reads at each call [executed 2026-12-03, Node v24.18.0, macOS: set twice and read twice, and `/tmp` once
+deleted]. The folder goes whole when the call is over — after a download that finished, by the library's own failure, past the deadline
+and on each of the three signals —, and `TMPDIR` is what it was: as it was written, and unset where it was not. INFRA-18's sweep by name
+is gone: nothing of the launcher looks in the folder the runs share. The folders of the runs that are gone — `download-<pid>-` and six
+letters and digits, under the cache and under the temporary folder — are removed before each call where no process has the number
+(`process.kill(pid, 0)`; `EPERM` is a process there, not this one's to signal): from the cache by `downloadVSCode`, from the temporary
+folder by `underDeadline`. The message of the deadline says what is removed: the archive with the folder of the run's own, that folder
+empty where the library stages none, the folder under `.vscode-test`, and what is left of it by the next run. README and two rows of
+CLAUDE.md say so. The probe's copy of the helper is INFRA-20c's, and sweeps by name until then.
+**Specs** (`src/test/unit/vscodeDownload.test.ts`): eight new; INFRA-18's and INFRA-21's stand-ins stage where the library does, in
+`tmpdir()` as it is read then, and the message's two pinned sentences are changed with it; four of them read `TMPDIR` after a call that
+did not finish, at their own line. INFRA-20a's group gives the launcher's call, which names no temporary folder, a machine's of the
+spec's own (`beforeEach` sets `TMPDIR`): without it each of its fifteen calls staged in this machine's temporary folder and swept it —
+the review's. The helper was written before its specs this time, so the red is the mutants', each restored after: INFRA-18's sweep by
+name back in `tmp` — 5 red, another run's archive among them; the code as it was —; `TMPDIR` not set — 5 —; not put back when the
+call is over — 32, the worker's temporary folder gone after the first call —; not put back when the call did not finish alone — the
+four, each at its line —; not put back before the end on a signal — 28 —; the folder kept after a download that finished — 4 —; kept
+when the call did not finish — 10 —; a second call of one process given a folder of its own — 18, from the two runs INFRA-20a starts
+together —; `removeGone` not called on the temporary folder — 2 — and on the cache — 1 —; the living taken for the gone — 2 —; the name
+read by its prefix alone — 1 —; `EPERM` read as gone — 1 —; the folder under the cache not named with the pid — 1 —; `TMPDIR` put back
+over what another set it to — 1.
+[executed 2026-12-03, macOS arm64, @vscode/test-electron 3.1.0, a throwaway spec since removed, its cache a folder of its own under the
+temporary folder, removed after] The library itself through the helper, 1.74.0 asked for, four runs: in the last the archive was first
+seen 1255 ms after the start in `<the temporary folder>/download-<pid>-…/vscode-test-<ms>.zip` and grew to 123,893,025 bytes; the call
+answered in 18.7 s with the executable under the cache, which held `vscode-darwin-arm64-1.74.0` alone; the folder the runs share held
+no archive of the library's naming and no folder of a run after the call, and `TMPDIR` was what it had been. The three before said the
+same of the path (16.8 s, 17.1 s, and a first of 32.5 s whole). Unlooked, the sweep once: the mutant that kept the folder after a
+download that finished left one per call of INFRA-20a's specs in this machine's temporary folder, and the throwaway's last two runs
+found none; a `vscode-test-1.zip` of 16 bytes that the mutant which set no `TMPDIR` left in the shared folder was read and removed.
+Not run: Windows — the library stages none there and `os.tmpdir()` reads `TEMP`; `process.kill(pid, 0)` is Node's as read, and the
+review reads libuv's `uv_kill` there as answering `ESRCH` where it may not open the process, so a process of another account's would
+read as gone; the six of `mkdtemp` are libuv's on every platform as read —; Linux's Node 22, where the spec reads `os.tmpdir()` in CI;
+the launcher itself on a cold cache, as INFRA-20a's; a run that is gone by a real kill. **Left open:** past the deadline `TMPDIR` is
+what it was at once, and the library's call goes on until the launcher exits at its report: an archive the library stages from there,
+asked again, is in the folder the runs share, under its own name, and nothing removes it — not seen; the review's way is not to put
+`TMPDIR` back on that road, so that a library asked again stages nowhere and fails at once — a human's call. Two calls of one process
+— a spec's; the launcher makes one — stage in the first one's folder, which the holder removes when it ends (INFRA-190). A number the
+system gives to a new process keeps a gone run's folder until that process ends, and a folder of another program's so named would go.
+578 raw lines for an `M` — the heading said `S` —: the spec's 348 among them, and BACKLOG's 64.
+Gate on the committed tree: check 3623 in 55; ext 342 passing, 4 pending, then 1 passing, exit 0; the floor not run (no suite source
+changed).
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (6.9 min, 125.9k tokens, 25 tool uses; it ran the file's spec and
+`npm run check`, no mutant and no extension run): APPROVE, no must-fix. Three should-fix, all taken — INFRA-20a's group staging in the
+machine's temporary folder; `TMPDIR` read after a call that did not finish by the cascade alone, four specs given the reading at their
+own line, and the mutant of that road run; the heading's `S` for an `M`. Three follow-ups: INFRA-190 filed (two calls of one process);
+the Windows reading of `uv_kill`, in Not run; `TMPDIR` on the road of the deadline, a human's call in Left open.
+
+### [ ] INFRA-20c · The probe's copy of the download gets INFRA-20a's rule and INFRA-20b's `M`
+**Why:** `downloadVSCode` in `scripts/test/keybinding.test.js` is a second copy of the launcher's helper, written before INFRA-20a: the probe
+extracts into the cache the lanes share, beside the launcher, and its sweep of INFRA-18 is the one INFRA-20b names.
+**Done when:** the probe's `downloadVSCode` does what the launcher's does since INFRA-20a and INFRA-20b, its specs in
+`src/test/unit/keybindingProbe.test.ts` with them; the message of its deadline says what is removed; CLAUDE.md's row of the probe says so.
+Needs INFRA-20a and INFRA-20b.
+
+### [ ] INFRA-179 · On the road of the cache the library resolves the version anew: the version the first call resolved is not handed on `S`
+**Why:** INFRA-20a asks the library first for the version it resolved and, where the cache holds that install complete, asks it again with the
+cache itself — and no version. On that second call the library resolves the version again (`fetchTargetInferredVersion`, its `out/download.js`):
+by the update service's answer, kept from the first call where it answered (`onceWithoutRejections`, `out/util.js`), or asked for again where it
+did not — a second wait of 15 s where the service stays unreachable —, and else by the newest folder of the cache, marked or not
+(`fallbackToLocalEntries`). So a run that may answer from the cache waits for the service twice; and one that resolved by the fallback while the
+cache holds a newer folder without the mark downloads into the cache itself, the road before INFRA-20a with its race. INFRA-20a's review read
+it; not run. The floor run gives its version and is not on this road.
+**Done when:** `DownloadWhere` carries the version the first call resolved, and the second call is asked with it and the cache: the library
+looks for the folder of that version alone and asks the service for nothing where it is there (its `else if (inputVersion)`); a spec tries it
+without a VS Code, and that branch is pinned to the library's source; INFRA-20a's record and the helper's doc comment say the road is closed.
+
+### [!] INFRA-180 · The rename into place on a cold cache of the `windows` job: its first result is a human's to read `S`
+**Why:** INFRA-20a moves an install into place by one rename and removes a folder without the mark before it, one try each (`intoPlace`,
+`src/test/vscodeDownload.ts`). On Windows the rename of a folder just written can fail for a moment — `EPERM` or `EBUSY` while another program
+holds a file of it open, as an antivirus does [as remembered, not run] —; nothing was run on Windows (the user has no machine, and CI's job
+`windows` covers it), and a failure there ends the run after the build's download.
+**Done when:** the `windows` job's first run on a cold cache after INFRA-20a is read: green — the item closes with the run's number; red at the
+rename by `EPERM` or `EBUSY` — a bounded retry of the rename and of the removal is built, a spec for each, and the launcher's message names
+what is left.
+**Blocked:** a human's push and reading of that run — unblocked when its log is in this record. **Attempts:** 0 — nothing was built.
 
 ### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.

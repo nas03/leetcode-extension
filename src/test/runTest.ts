@@ -54,8 +54,12 @@ async function main(): Promise<void> {
             extensionTestsEnv: version === undefined ? undefined : { [expectedVersionEnv]: version },
             launchArgs: [`--user-data-dir=${userDataDir}`],
         };
-        // runTests downloads VS Code itself when it is given no executable, with no deadline for that.
-        const vscodeExecutablePath = await downloadVSCode(() => downloadAndUnzipVSCode(options));
+        // runTests downloads VS Code itself when it is given no executable, with no deadline for that. The library keeps what it
+        // downloads in ./.vscode-test of the working directory — the repository's root under npm; the cache is named for it, as the
+        // keybinding probe names it —, and a download goes into a folder of this run's own there, moved into place once it is
+        // complete (INFRA-20a).
+        const cache = path.join(extensionDevelopmentPath, '.vscode-test');
+        const vscodeExecutablePath = await downloadVSCode((where) => downloadAndUnzipVSCode({ ...options, ...where }), { cache });
         await interruptWhenSignalled(process, interruptRun, () => runTests({ ...options, vscodeExecutablePath }));
         await runInFolder({ ...options, vscodeExecutablePath });
         process.exit(0);

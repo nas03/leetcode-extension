@@ -126,6 +126,20 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   import had just written bytecode for, and holds that the folder is left there too. The test profile has no Python extension, so no real
   debugpy session runs in the suite: what one leaves beside the solution is still not measured (BACKLOG INFRA-74). No change to the
   extension's behaviour.
+- The launcher of `npm run test:ext` has `@vscode/test-electron` stage the archive it downloads in a temporary folder of the run's
+  own, removed whole once the call is over. The archive used to go into the temporary folder every run shares, and the launcher
+  removed from it every archive of the library's naming that appeared while its own download ran — another run's in progress, since
+  two runs may download together, whose unzip then failed. The folders a run leaves behind — under `.vscode-test` and in the
+  temporary folder, named with the run's process id — are removed by the next run where no process has that number: a run killed
+  with `SIGKILL`, or one whose last removal failed, used to leave them for ever. Measured on macOS with the library's own download
+  of 1.74.0 (BACKLOG INFRA-20b). The keybinding probe's copy of the helper still stages in the shared folder (INFRA-20c). No change
+  to the extension's behaviour.
+- The launcher's download of VS Code goes into a folder of the run's own under `.vscode-test` and is moved into place by one rename
+  once it is complete. The lanes share that folder, and `@vscode/test-electron` removes the folder of an install at the start of every
+  attempt: two runs that downloaded one build into it together each removed what the other wrote, and the first to finish marked the
+  folder complete while the other was still extracting into it. The library is now asked for the cache itself only where the cache holds
+  that install complete; runs that start together on one build download it each. Measured on macOS with the library's own download of
+  1.74.0, two started together into an empty cache (BACKLOG INFRA-20a). No change to the extension's behaviour.
 - The unit spec that lists every number the README states with a unit runs a reader's spec itself when the runner has not run it
   before: run alone by its title, under `.only`, in a shuffled order or with a reader's spec declared after it, it was red on every
   number it lists, each with its reader named. A reader with no spec in the file is named. No change to the extension's behaviour
@@ -310,6 +324,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   closes its VS Code, the second launch's folder and profile are removed, and the launcher exits 1. Before, the launcher ended on the spot with
   the signal, VS Code went on with nobody reading it, and that folder and profile stayed in the temporary folder (INFRA-152). Measured on
   macOS with each signal sent to the launcher by itself; a terminal's closing, which sends SIGHUP as it takes the output away, was not run.
+- The launcher of `npm run test:ext` no longer waits for ever for a VS Code whose main process does not take the interrupt's signal —
+  stopped, or hung: SIGINT is emitted again 5 s after the interrupt, which makes the test library kill that VS Code and the processes it
+  started, and the launcher exits 1. Before, it ran on until Ctrl+C was pressed a second time; measured on macOS with the main process
+  stopped, in both launches: the second launch's folder and profile are removed on that exit, as after a graceful close. No change to
+  the extension's behaviour (BACKLOG INFRA-159).
 - `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
   extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
   tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the
