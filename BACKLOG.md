@@ -4065,6 +4065,9 @@ one or none. The fake of the spec P2-192 built cannot give an editor of no colum
 passed, and its `showTextDocument` reads `viewColumn: undefined` so too —: a value of its own for "no column" comes before that row
 (the review of P2-192). Since 2026-12-03 a third active editor of no column is read: a notebook cell's, a document of the scheme
 `vscode-notebook-cell`, among `visibleTextEditors` [executed 2026-12-03, VS Code 1.149.0 and 1.74.0; P2-191's record].
+**Notes (P2-191's build, 2026-12-03):** the comparison is now `tabGroups.activeTabGroup.viewColumn` — always a column — against the editor's
+(`isActiveGroup`): an editor of no column gets no focus, so the focus taken by two `undefined`s is gone, by reading; `viewColumn: undefined`
+handed to `showTextDocument` (the active column, not the file's group) stands.
 
 ### [ ] P2-416 · The fake's `showTextDocument` leaves the active editor as it was, where VS Code names the editor shown again `S`
 **Why:** The review of P2-192, by reading; not run. In `src/test/unit/fetchAndInsert.test.ts` the mocked `showTextDocument` puts the editor
@@ -5310,7 +5313,7 @@ is no text editor: one decision may answer both.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation: no answer of the API tells this corner from the case P2-185 decided, and the other way gives that case up. Closed with this record.
 
-### [ ] P2-191 · Shown over the Settings UI, focused, in front of its own group, the file shown again takes no focus: no editor has it afterwards `S`
+### [x] P2-191 · Shown over the Settings UI, focused, in front of its own group, the file shown again takes no focus: no editor has it afterwards `S`
 **Why:** Found building P2-185, measured after it. With a view that is no text editor in front of the document's own group — the Settings UI
 — and the focus on it, `activeTextEditor` is `undefined` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0], so the seam takes no focus, as
 P2-185's decision reads ("everywhere else P2-180 stands"). Shown over it without the focus, no editor has the focus afterwards: a key typed
@@ -5390,6 +5393,20 @@ P2-190, above, asks the same of the terminal and a QuickPick: decided both as th
 build — so P2-190 is decided first.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the file shown again takes the focus there too, the loop's recommendation — one rule with P2-185 and P2-190: a file shown again in front of its own group takes the focus whatever had it. Built with its suite spec; README and CHANGELOG `[Unreleased]` if a user sees it. Ready.
+**Built (2026-12-03):** `isActiveGroup` (`src/fetchAndInsert.ts`): the focus is taken on a re-show when `tabGroups.activeTabGroup` is the
+group shown into — instead of the `activeTextEditor` test —, in `editorShowing` and in `diffShownAgain`; no `await` added (the source spec
+green). Unit (`src/test/unit/fetchAndInsert.test.ts`, the fake gains `activeTabGroup`): the row "no active editor" flips to the focus taken;
+added "no active editor, another group the active one" (not taken), the same in the second group (taken), and both for a diff. Mutants
+[executed, that file alone]: the old condition (the group read from `activeTextEditor`) red in 3 — the three with no active editor and the
+focus —; `=== 1` for the document's group red in 3, those of the second group. Suite (`src/test/suite/fetchAndInsert.test.ts`): the Settings
+UI opened in the fetch's meanwhile (`workbench.action.openSettings`) over the focused file, the premise read from the API — no active editor,
+the file not shown, its group the active one —, and a key typed after the problem going into the file. Its late skip reads a control, not
+P2-377's `state.focused`: on 1.149.0 a window reading `false` took keys, and under the old seam the spec went pending (P2-435). Under the old
+condition red on 1.149.0 (361 passing, 3 pending, 1 failing) and on 1.74.0 (362 passing, 2 pending, 1 failing). A notebook's cell (an active
+editor of no column) is told by the group too: taken. README Quick Start 6, CHANGELOG `[Unreleased]` (and P2-197's bullet: "its group"),
+CLAUDE.md (Data flow), GOTCHAS.md (the focus). Gate: `npm run check` exit 0; `npm run test:ext` on 1.149.0 362 passing, 3 pending, then 1
+passing, exit 0; `npm run test:ext:floor` on 1.74.0 365 passing, none pending, then 1 passing, exit 0. Not run: Linux; Windows; a Markdown
+preview, an image preview and a notebook by keys under the new seam.
 
 ### [x] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
 **Why:** From the review of P2-185. Its spec and the P2-180 spec of another group read where a key typed goes through VS Code's `type` command,
@@ -8496,6 +8513,16 @@ integrator routes it and adds its id to `scripts/lanes.conf`, or the core lane t
 **Notes:** Filed by P2-312. No product code. No spec or script holds either comment's wording [read: `git grep -n -E "Whether the docstring|the
 docstring starts with" -- src scripts README.md GOTCHAS.md CLAUDE.md` names the two comments alone]. The id: 425 is the features lane's on its own
 branch, not yet on `autonomy`.
+
+### [ ] P2-435 · The suite's specs of the focus skip on `state.focused` `false`, where keys may reach the window: a mutant can pass as pending `S`
+**Why:** Found building P2-191 [executed 2026-12-03, macOS arm64, VS Code 1.149.0]: in a run where `vscode.window.state.focused` read
+`false` 100 ms after a key, keys typed reached the focused text editor all the same, so P2-377's late skip — a key typed after the problem
+in no file and the window said unfocused — made P2-191's new spec pending under the old seam, where it is red. The specs of P2-180 and
+P2-185 (`src/test/suite/fetchAndInsert.test.ts`) and P2-197b's two read the same skip; under their mutants they may pass as pending too
+(not run).
+**Done when:** each of those specs reads a control as P2-191's does — the file given the focus by the spec and a key typed; the skip only
+when that key does not arrive — or the record says why `state.focused` stands; each is run under its mutant on 1.149.0 and 1.74.0.
+**Notes:** the lane core's file; to route by the integrator. GOTCHAS.md's bullet of the focus states the reading.
 
 ---
 

@@ -249,9 +249,9 @@ written before that day — is this list.
   the file shown again, exactly as when the focus is taken. Nor does any answer of the API tell a file that has the focus from one that had
   it: with the focus in the terminal or in a QuickPick, `activeTextEditor` still names a file of the own group and `tabGroups.activeTabGroup`
   that group; with the focus on a view that is no text editor (the Settings UI), `activeTextEditor` is `undefined` and `tabGroups.activeTabGroup`
-  still that group [executed 2026-12-01, both versions]. So `editorShowing` takes the focus when `activeTextEditor` is a file of the document's
-  own group (P2-185) — from the terminal and from a QuickPick too (P2-190) — and never over such a view, after which no editor has the focus
-  (P2-191). So a spec reads where keys go from VS Code's `type` command
+  still that group [executed 2026-12-01, both versions]. So `editorShowing` takes the focus when `tabGroups.activeTabGroup` is the document's
+  own group (`isActiveGroup`; P2-185) — from the terminal and from a QuickPick too (P2-190), and over such a view or a notebook since P2-191, a
+  human's decision; up to it, read from `activeTextEditor`, it took none there, and no editor had the focus afterwards. So a spec reads where keys go from VS Code's `type` command
   (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in
   `src/test/suite/fetchAndInsert.test.ts`, whose two specs of the focus skip themselves when a key typed into the file in front does not
   arrive — and since P2-377 when the key typed after the problem is in no file and `vscode.window.state.focused` reads `false` 100 ms after
@@ -270,7 +270,10 @@ written before that day — is this list.
   view as the seam stands, and into the file over the Settings UI and a Markdown preview with `editorShowing` changed by hand to read
   `tabGroups.activeTabGroup` beside `activeTextEditor` where that is `undefined`. A QuickPick of the suite's own and the terminal
   (`workbench.action.terminal.focus`) took the keys from no file in front in that window, so the corner of P2-190 is by keys
-  unmeasured on every version: it needs a window with the desktop's focus.
+  unmeasured on every version: it needs a window with the desktop's focus. [executed 2026-12-03, macOS arm64, VS Code 1.149.0; P2-191's
+  build] In a window that read `state.focused` `false`, a key typed into the file in front reached it on 1.149.0 too, so P2-377's skip on
+  that reading made P2-191's suite spec pending under the old seam: that spec reads a control instead — the file given the focus by the
+  spec, a key typed, the skip only when that key does not arrive —, and was red under the old seam on 1.149.0 and on 1.74.0.
 - A diff editor's sides are editors too [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: with a diff open, both are among `visibleTextEditors`,
   the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
   `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a

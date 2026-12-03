@@ -138,11 +138,11 @@ add the line for your platform (only the Mac line was measured):
    meanwhile, it takes it there, and the focus stays where it is. Shown as either side of a diff editor meanwhile —
    in another group or over the file's own —, it takes it there too: the problem goes into that file, and the diff's other
    side is left alone. Shown nowhere, it is shown again in front of its own group,
-   over the file you switched to when that is the one in front there — and it takes the focus when that file had it, so what
-   you type next goes into the problem's file; with the focus in another group, it does not. A file open in a diff editor alone —
+   over what you switched to there — and it takes the focus when that group had it, whatever had it in the group: a file, the
+   Settings, a preview or a notebook; so what you type next goes into the problem's file. With the focus in another group, it does not. A file open in a diff editor alone —
    no tab of its own, as a changed file opened from Source Control has — counts as open too: the diff is shown again in front of
    its group, and the problem goes into the file's side; the focus as just said. A focus that moved on from that
-   file to the terminal or a QuickPick meanwhile is not told apart: the file shown again takes it there too. A file you closed
+   group to the terminal or a QuickPick meanwhile is not told apart: the file shown again takes it there too. A file you closed
    meanwhile is not opened again, and that is reported. Something typed into the file as the problem goes in is no
    obstacle by itself: the problem is put in once more, by the file as it is by then — above what you typed, or by the
    cursor as it is by then

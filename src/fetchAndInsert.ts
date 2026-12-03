@@ -111,15 +111,27 @@ function diffTabOf(document: vscode.TextDocument): DiffTab | undefined {
 }
 
 /**
+ * Whether the group of `viewColumn` is VS Code's active one (`tabGroups.activeTabGroup`): what tells the seam to take the focus when it shows
+ * a file again there (BACKLOG P2-191, a human's decision — one rule with P2-185 and P2-190: a file shown again in front of its own group takes
+ * the focus whatever had it). VS Code's active editor does not tell it: with a view that is no text editor in front of the group — the Settings
+ * UI, a Markdown preview, an image preview — `activeTextEditor` is `undefined`, and with a notebook a cell's editor of no column, while the
+ * active group is the file's [executed 2026-12-03, VS Code 1.74.0 and 1.149.0; P2-191's record]. With the focus in a file of another group,
+ * that group is the active one (P2-180). Not told apart: the focus moved on to the terminal or a QuickPick, where the group stays the active
+ * one — the focus is taken there as well (P2-190, a human's decision).
+ */
+function isActiveGroup(viewColumn: vscode.ViewColumn | undefined): boolean {
+  return vscode.window.tabGroups.activeTabGroup.viewColumn === viewColumn;
+}
+
+/**
  * The editor of the file's side once the diff editor it is open in alone is shown again (BACKLOG P2-197, a human's decision: a diff's tab
  * that holds the file counts as the file being open, and the seam shows that diff again and inserts into the file's side). Shown again by
  * VS Code's own command `vscode.diff`, with the diff's two URIs and its label, in the group its tab is in — read from the tab, as a side's
  * `viewColumn` is `undefined` —: [executed 2026-12-03, VS Code 1.74.0 and 1.149.0, a file on disk] the diff's one tab is shown in front of
  * that group, no second one opens, and the side is among the visible editors when the command answers — as an editor of its own, not the
- * one the command read. The focus as for a text editor shown again, the diff's group standing for the file's (P2-185, P2-180): taken when
- * VS Code's active editor is a file of that group, else not. The rule's limits carry over (BACKLOG P2-190, P2-191), and a side of another
- * diff that is the active editor has no column, so it is no file of any group. `undefined` when no diff editor holds the document, when VS
- * Code does not show it again, and when the command is refused.
+ * one the command read. The focus as for a text editor shown again, the diff's group standing for the file's (`isActiveGroup`): taken when
+ * that group is VS Code's active one, whatever had the focus in it, else not (P2-185, P2-180, P2-190, P2-191). `undefined` when no diff
+ * editor holds the document, when VS Code does not show it again, and when the command is refused.
  */
 async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEditor | undefined> {
   const diff = diffTabOf(editor.document);
@@ -129,7 +141,7 @@ async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEdi
   // `Thenable` has no `catch`
   return vscode.commands.executeCommand('vscode.diff', diff.original, diff.modified, diff.label, {
     viewColumn: diff.viewColumn,
-    preserveFocus: vscode.window.activeTextEditor?.viewColumn !== diff.viewColumn,
+    preserveFocus: !isActiveGroup(diff.viewColumn),
   }).then(() => vscode.window.visibleTextEditors.find((visible) => visible.document === editor.document), () => undefined);
 }
 
@@ -139,7 +151,7 @@ async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEdi
  * editor that shows that document elsewhere — in another group, or as a side of a diff editor in front of its own: either side, by a
  * human's decision (P2-186 the modified side, P2-198 the original side as well) —; else the editor that shows it again, in front,
  * in the group it was
- * in — with the focus when VS Code's active editor is a file of that group, else without taking the focus (P2-185, P2-180) —;
+ * in — with the focus when that group is VS Code's active one, whatever had the focus in it, else without taking it (P2-185, P2-180, P2-191) —;
  * undefined when the document was closed, or when VS Code does not show it again. Still open is both:
  * `vscode.workspace.textDocuments` holds the document — it holds a hidden one and no
  * longer a closed untitled one [executed 2026-11-29, VS Code 1.74.0 and 1.148.0] — and a tab shows it: a text editor's, or a
@@ -165,16 +177,12 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
     // its side takes the problem, or no diff editor holds the document and nothing does
     return diffShownAgain(editor);
   }
-  // Shown again in front of its own group, over what is in front there. Over the file of that group that has the focus, the file shown again
-  // takes the focus: a key typed afterwards goes into the file with the problem, as before P2-180 (P2-185, a human's decision). That file
-  // is VS Code's active editor, which tells this case from the focus in a file of another group — there the focus is not taken, and keys
-  // typed go on going where they were going (P2-180). Not told apart [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: a focus moved on
-  // from that file to the terminal or a QuickPick, for `activeTextEditor` still names that file — there the focus is taken as well
-  // (BACKLOG P2-190). The focus on a view that is no text editor in front of that group, the Settings UI say: `activeTextEditor` is
-  // `undefined`, the focus is not taken, and no editor has it afterwards (BACKLOG P2-191)
+  // Shown again in front of its own group, over what is in front there, with the focus when that group is VS Code's active one, whatever
+  // had the focus in it (`isActiveGroup`): a key typed afterwards goes into the file with the problem, as before P2-180 (P2-185, P2-190 and
+  // P2-191, a human's decisions) — over a file of the group, a view that is no text editor (the Settings UI, a Markdown preview, an image
+  // preview) and a notebook alike. With the focus in another group it is not taken, and keys typed go on going where they were going (P2-180)
   // `Thenable` has no `catch`
-  const overFocusedFile = vscode.window.activeTextEditor?.viewColumn === editor.viewColumn;
-  return vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: !overFocusedFile })
+  return vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: !isActiveGroup(editor.viewColumn) })
     .then((shown) => shown, () => undefined);
 }
 
@@ -191,8 +199,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there — as either side of a diff editor too, in
  * that group or in the file's own (P2-186, P2-198) —, else the one that shows it again in its
- * own group, in front — the diff editor it is open in alone, where that is so (P2-197) —: with the focus when VS Code's active editor is a file of that group, otherwise without taking it (`editorShowing`;
- * BACKLOG P2-41, P2-180, P2-185). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
+ * own group, in front — the diff editor it is open in alone, where that is so (P2-197) —: with the focus when that group is VS Code's active one, otherwise without taking it (`editorShowing`;
+ * BACKLOG P2-41, P2-180, P2-185, P2-191). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
  * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188) — unless the first would have replaced the comments
  * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,
  * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then.
@@ -237,8 +245,8 @@ export async function fetchAndInsert<TProblem>(
       let firstReplaces = false;
       for (let attempt = 0; attempt < 2 && outcome === 'refused'; attempt++) {
         // The document read when the command ran, in front again if another file was shown in its place meanwhile (P2-41): with the focus
-        // when VS Code's active editor is a file of its own group — from the terminal and a QuickPick too, then (P2-190) —, else without
-        // taking it (P2-180, P2-185)
+        // when its own group is VS Code's active one — from the terminal, a QuickPick and a view that is no text editor too (P2-190,
+        // P2-191) —, else without taking it (P2-180, P2-185)
         const target = await editorShowing(editor);
         if (target === undefined) {
           break;

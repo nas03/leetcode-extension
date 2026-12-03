@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
     visible: [] as FakeEditor[],
     /** `vscode.window.activeTextEditor`. */
     active: undefined as FakeEditor | undefined,
+    /** The column of `vscode.window.tabGroups.activeTabGroup`: the group the seam takes the focus in when it shows a file again there (BACKLOG P2-191). */
+    activeGroup: 1,
     /** `vscode.workspace.textDocuments`. */
     documents: [] as FakeDocument[],
     /** The documents a text tab shows, by the text of their URI: `hasTab` asks for one and reads no column, so the fake lists them all under the first group. */
@@ -73,13 +75,14 @@ vi.mock('vscode', () => {
                     input: new TabInputTextDiff({ toString: () => diff.original }, { toString: () => diff.modified }),
                 })),
             ];
-            const groups = [...new Set([1, ...state.diffTabs.map((diff) => diff.viewColumn)])].map((viewColumn) => ({ viewColumn, tabs: tabsOf(viewColumn) }));
+            const groups = [...new Set([1, state.activeGroup, ...state.diffTabs.map((diff) => diff.viewColumn)])]
+                .map((viewColumn) => ({ viewColumn, tabs: tabsOf(viewColumn) }));
             for (const group of groups) {
                 for (const tab of group.tabs) {
                     tab.group = group;
                 }
             }
-            return { all: groups };
+            return { all: groups, activeTabGroup: groups.find((group) => group.viewColumn === state.activeGroup) };
         },
         showTextDocument(document: FakeDocument, options: { viewColumn?: number }) {
             // In front of the group the options name, over what is in front there, and as an editor of its own: how VS Code shows a
@@ -286,6 +289,7 @@ describe('fetchAndInsert, the file switched away from between the seam\'s two at
     beforeEach(() => {
         state.visible = [];
         state.active = undefined;
+        state.activeGroup = 1;
         state.documents = [];
         state.tabbed = [];
         state.shown = [];
@@ -364,9 +368,12 @@ describe('fetchAndInsert, the file switched away from between the seam\'s two at
     });
 });
 
-// BACKLOG P2-192. Which focus the seam asks for when it shows a file again (P2-180 and P2-185, a human's decisions): with VS Code's active editor a
-// file of the document's own group the file shown again takes the focus; with it a file of another group, or with none — the focus on a view
-// that is no text editor in front of the document's group, the Settings UI say (P2-191) —, no focus is taken. The suite states it by where a
+// BACKLOG P2-192. Which focus the seam asks for when it shows a file again (P2-180, P2-185 and P2-191, a human's decisions): with the document's
+// own group VS Code's active one (`tabGroups.activeTabGroup`) the file shown again takes the focus — over a file of that group, and since P2-191
+// with no active editor too, the focus on a view that is no text editor in front of it, the Settings UI say —; with another group the active
+// one, no focus is taken. [executed 2026-12-03] Red by P2-191's mutant, the group read from VS Code's active editor as up to it: the three
+// specs of no active editor with the focus, the diff's among them; by the first group named for the document's in `isActiveGroup`: the three
+// of the second group. The suite states it by where a
 // key typed afterwards goes (`src/test/suite/fetchAndInsert.test.ts`, its two specs of the focus), and each of them skips itself where keys
 // do not reach the window (P2-377): in such a run both mutants of P2-185's record pass. Here VS Code's state is the spec's to set, and
 // what the seam asked of `showTextDocument` is read: its `preserveFocus`. [executed 2026-12-03] Red by each mutant of P2-185's record:
@@ -379,6 +386,7 @@ describe('fetchAndInsert, a file shown again: which focus it asks for (vscode mo
     beforeEach(() => {
         state.visible = [];
         state.active = undefined;
+        state.activeGroup = 1;
         state.documents = [];
         state.tabbed = [];
         state.shown = [];
@@ -436,20 +444,46 @@ describe('fetchAndInsert, a file shown again: which focus it asks for (vscode mo
         const beside = new FakeEditor(new FakeDocument('beside\n'), 2);
         state.visible = [...state.visible, beside];
         state.active = beside;
+        state.activeGroup = 2;
 
         const shown = await insertWith(editor, () => undefined);
 
         expectShownAgainWith({ viewColumn: 1, preserveFocus: true }, document, editor, shown);
     });
 
-    // P2-180, in the corner of P2-191: no active editor, the focus being on a view that is no text editor in front of the document's group
-    it('no active editor: shown again in front of the document\'s group, without the focus', async () => {
+    // P2-191 (a human's decision): no active editor, the focus being on a view that is no text editor in front of the document's group — the
+    // Settings UI, a Markdown preview, an image preview —, that group the active one: the file shown again takes the focus there too. Up to
+    // P2-191 the seam asked for none here, by VS Code's active editor alone
+    it('no active editor, the document\'s group the active one: shown again in front of that group, with the focus', async () => {
         const { document, editor } = switchedAway();
         state.active = undefined;
 
         const shown = await insertWith(editor, () => undefined);
 
+        expectShownAgainWith({ viewColumn: 1, preserveFocus: false }, document, editor, shown);
+    });
+
+    // P2-191 and P2-180: no active editor, the view that is no text editor in front of another group — the focus is not taken from that group
+    it('no active editor, another group the active one: shown again in front of the document\'s group, without the focus', async () => {
+        const { document, editor } = switchedAway();
+        state.active = undefined;
+        state.activeGroup = 2;
+
+        const shown = await insertWith(editor, () => undefined);
+
         expectShownAgainWith({ viewColumn: 1, preserveFocus: true }, document, editor, shown);
+    });
+
+    // P2-191 in the second group: the active group is compared with the document's, not with the first
+    it('the document in a second group, no active editor, that group the active one: shown again in front of it, with the focus', async () => {
+        const { document, editor } = switchedAway(2);
+        state.visible = [...state.visible, new FakeEditor(new FakeDocument('beside\n'))];
+        state.active = undefined;
+        state.activeGroup = 2;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectShownAgainWith({ viewColumn: 2, preserveFocus: false }, document, editor, shown);
     });
 
     // P2-185 in the second group: the relation is to the document's group, not to the first. Red too by a seam that names the first group
@@ -458,6 +492,7 @@ describe('fetchAndInsert, a file shown again: which focus it asks for (vscode mo
         const { document, editor, other } = switchedAway(2);
         state.visible = [...state.visible, new FakeEditor(new FakeDocument('beside\n'))];
         state.active = other;
+        state.activeGroup = 2;
 
         const shown = await insertWith(editor, () => undefined);
 
@@ -473,6 +508,7 @@ describe('fetchAndInsert, of a problem that came in another language than the on
     beforeEach(() => {
         state.visible = [];
         state.active = undefined;
+        state.activeGroup = 1;
         state.documents = [];
         state.tabbed = [];
         state.shown = [];
@@ -525,6 +561,7 @@ describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mo
     beforeEach(() => {
         state.visible = [];
         state.active = undefined;
+        state.activeGroup = 1;
         state.documents = [];
         state.tabbed = [];
         state.shown = [];
@@ -595,6 +632,7 @@ describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mo
         const beside = new FakeEditor(new FakeDocument('beside\n'), 2);
         state.visible = [...state.visible, beside];
         state.active = beside;
+        state.activeGroup = 2;
 
         const shown = await insertWith(editor, () => undefined);
 
@@ -607,10 +645,33 @@ describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mo
         const { document, editor, other, before } = hiddenDiff(2);
         state.visible = [...state.visible, new FakeEditor(new FakeDocument('beside\n'))];
         state.active = other;
+        state.activeGroup = 2;
 
         const shown = await insertWith(editor, () => undefined);
 
         expectDiffShownAgainWith({ viewColumn: 2, preserveFocus: false }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // P2-191 (a human's decision): no active editor, a view that is no text editor in front of the diff's group, that group the active one — the
+    // focus is taken, as for a file
+    it('no active editor, the diff\'s group the active one: shown again in front of that group, with the focus', async () => {
+        const { document, editor, before } = hiddenDiff();
+        state.active = undefined;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // P2-191 and P2-180: no active editor, another group the active one — not taken
+    it('no active editor, another group the active one: shown again in front of the diff\'s group, without the focus', async () => {
+        const { document, editor, before } = hiddenDiff();
+        state.active = undefined;
+        state.activeGroup = 2;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: true }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
     });
 
     // P2-198's decision, which P2-197's counts with it: the file as the original side counts as much, and the diff is asked for as its tab holds it, the file first
