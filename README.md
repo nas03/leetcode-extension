@@ -168,6 +168,11 @@ A title is searched for by its words: every word you type is found somewhere in 
 be next to each other in the title, and it does not matter how much space you leave between them. They are looked for in the order
 you type them: `tree sum` finds Binary Tree Maximum Path Sum, and a problem whose title has "sum" before "tree" by `sum tree` alone.
 
+That is how the search reads what you type. The list is narrower, for a search without `e:`, `m:` or `h:` at its start: VS Code
+shows only the lines that match what you typed, and it matches the spaces too. Two spaces between the words, or a space where the
+title has none, show nothing: `two  sum` finds its problems and lists none of them, and `n queens` (N-Queens) lists nothing
+either, though it finds its problem. Leave one space between the words, and type a word as the title has it: `queens` lists N-Queens.
+
 Start what you type with `e:`, `m:` or `h:` and the search runs over the Easy, Medium or Hard problems alone. The prefix
 goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a title (`e: sum`) or "number. title"
 (`m: 1. sum`). The letter may be typed in either case.

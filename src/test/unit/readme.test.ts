@@ -257,10 +257,11 @@ function listed(questionId: string, title: string, difficulty: 'Easy' | 'Medium'
  * search's rules: a problem between Two Sum and 3Sum, numbers that share a first digit, two more titled "Two Sum", and — for a
  * difficulty prefix (BACKLOG P1-3) — a Hard problem and a Medium one under the first digit 8. The list is in no order of its
  * own, so that lowest-number-first is the search's doing.
- * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline —; their difficulties are LeetCode's own for
- * the seventeen that the captured pages of the list hold, which the spec 'the catalogue's difficulties are LeetCode's own' reads back (BACKLOG
- * P2-298), and as known the same day for 508 alone, which no page holds. Their flags of Premium-only are LeetCode's for the same seventeen —
- * 170 Premium-only, as the page of the problems 101 to 200 says —, which the spec after it reads back (BACKLOG P2-379); 508's is free by default.
+ * LeetCode's numbers and titles as known on 2026-11-30 — not a capture, the loop being offline —, and as the captured page gives 51
+ * (BACKLOG P2-399); their difficulties are LeetCode's own for the eighteen that the captured pages of the list hold, which the spec 'the
+ * catalogue's difficulties are LeetCode's own' reads back (BACKLOG P2-298), and as known the same day for 508 alone, which no page holds. Their
+ * flags of Premium-only are LeetCode's for the same eighteen — 170 Premium-only, as the page of the problems 101 to 200 says —, which the spec
+ * after it reads back (BACKLOG P2-379); 508's is free by default.
  */
 const catalogue: ListedProblem[] = [
   listed('841', 'Keys and Rooms', 'Medium'),
@@ -283,6 +284,8 @@ const catalogue: ListedProblem[] = [
   // "tree" is the end of "Subtree"
   listed('124', 'Binary Tree Maximum Path Sum', 'Hard'),
   listed('508', 'Most Frequent Subtree Sum', 'Medium'),
+  // For a space typed where the title has none (BACKLOG P2-399): "n" and "queens" are one word of 51, about a hyphen
+  listed('51', 'N-Queens', 'Hard'),
 ];
 
 /** The limit the command gives a search (`src/pickProblem.ts`): at most 10 problems. */
@@ -493,7 +496,7 @@ async function typedFor(text: string, elapsed: number): Promise<{ asked: Search[
   return { asked: askedByThen, rows };
 }
 
-/** LeetCode's answer to the problem list query: the catalogue on one page, which its 16 problems fit. */
+/** LeetCode's answer to the problem list query: the catalogue on one page — all of its problems fit on one. */
 const catalogueList: Transport = async () => ({
   data: { problemsetQuestionList: { total: catalogue.length, questions: catalogue.map(({ questionId, ...problem }) => ({ frontendQuestionId: questionId, ...problem })) } },
 });
@@ -1189,14 +1192,14 @@ describe('README.md', () => {
   });
 
   // BACKLOG P2-298. The catalogue is written by hand, and README's search text is held to what the search lists over it: so its difficulties
-  // are held to LeetCode's for every problem of it that the captured pages of the list hold — seventeen of the eighteen, 1, 2, 8 and the
-  // rest up to 170 on the pages of the problems 1 to 100 and 101 to 200, 840 to 842 on that of 801 to 900 —, as
+  // are held to LeetCode's for every problem of it that the captured pages of the list hold — eighteen of the nineteen: 1, 2, 8 and the
+  // rest up to 170 on the pages of the problems 1 to 100 and 101 to 200, 51 on the first of them, 840 to 842 on that of 801 to 900 —, as
   // `src/test/unit/leetcodeCrawler.network.test.ts` holds its lists. Which they are is stated first, so that a reading that found none
   // could not pass (sorted: the catalogue is in no order of its own), and so is the one problem no page holds
   it("the catalogue's difficulties are LeetCode's own: every problem the captured pages hold has the difficulty they give it (BACKLOG P2-298)", () => {
     const onThePages = catalogue.filter(problem => capturedDifficulties.has(problem.questionId));
     expect(onThePages.map(problem => problem.questionId).sort()).toEqual(
-      ['1', '124', '15', '16', '167', '17', '170', '18', '2', '8', '80', '81', '82', '84', '840', '841', '842']);
+      ['1', '124', '15', '16', '167', '17', '170', '18', '2', '51', '8', '80', '81', '82', '84', '840', '841', '842']);
     for (const problem of onThePages) {
       expect(problem.difficulty, problem.questionId).toBe(capturedDifficulties.get(problem.questionId));
     }
@@ -1204,13 +1207,13 @@ describe('README.md', () => {
     expect(catalogue.filter(problem => !capturedDifficulties.has(problem.questionId)).map(problem => problem.questionId)).toEqual(['508']);
   });
 
-  // BACKLOG P2-379. The catalogue's flags of Premium-only are LeetCode's for the same seventeen, held to the captured pages as its difficulties are
+  // BACKLOG P2-379. The catalogue's flags of Premium-only are LeetCode's for the same eighteen, held to the captured pages as its difficulties are
   // in the spec above: 170 Premium-only, as the page of the problems 101 to 200 says — the catalogue had it free until that item. Which the pages
   // give Premium-only is stated first, so that the reading is of some and not of none, and so is the one problem no page holds, its flag read nowhere
   it("the catalogue's flags of Premium-only are LeetCode's own: every problem the captured pages hold has the flag they give it (BACKLOG P2-379)", () => {
     const onThePages = catalogue.filter(problem => capturedPaidOnly.has(problem.questionId));
     expect(onThePages.map(problem => problem.questionId).sort()).toEqual(
-      ['1', '124', '15', '16', '167', '17', '170', '18', '2', '8', '80', '81', '82', '84', '840', '841', '842']);
+      ['1', '124', '15', '16', '167', '17', '170', '18', '2', '51', '8', '80', '81', '82', '84', '840', '841', '842']);
     expect(onThePages.filter(problem => capturedPaidOnly.get(problem.questionId)).map(problem => problem.questionId)).toEqual(['170']);
     for (const problem of onThePages) {
       expect(problem.paidOnly, problem.questionId).toBe(capturedPaidOnly.get(problem.questionId));
@@ -1277,6 +1280,35 @@ describe('README.md', () => {
     const alone = /type the title alone \(`([^`]+)`\)/.exec(row)?.[1];
     expect(alone, 'the title the row says to type alone').toBe(title);
     expect(listedAs(alone ?? '')).toEqual(['0841']);
+  });
+
+  // BACKLOG P2-399 (a human's decision of 2026-12-03). The search finds a title by its words whatever whitespace separates them, and VS Code's own
+  // list then shows only the lines that match what was typed, spaces among them, so that — of a search without a difficulty prefix, whose rows
+  // stay whatever is typed — two spaces between the words, or a space where the title has none, leave the list empty [executed 2026-12-03, macOS
+  // arm64, VS Code 1.149.0 and 1.74.0: three specs of src/test/suite/pickProblem.test.ts, on `two  sum`, `n queens` and `str str`; README names
+  // the first two]. Which lines VS Code hides cannot be asked here: the paragraph is held to saying so, to the prefix's exempting a search, its
+  // examples to being ones measured — pinned by hand, as "841. Keys"'s are: another is measured before it is written —, and to the search's
+  // finding what it says of each
+  it('says that two spaces, or a space where the title has none, show nothing, naming the inputs measured on VS Code\'s own list (BACKLOG P2-399)', () => {
+    // Read as a reader sees it: a line break inside a paragraph is a space
+    const flat = readme.replace(/(?<!\n)\n(?!\n)/g, ' ');
+    const start = flat.indexOf('Two spaces between the words, or a space where the title has none, show nothing');
+    expect(start, 'the sentence of BACKLOG P2-399').toBeGreaterThan(-1);
+    const end = flat.indexOf('. ', start);
+    expect(end, 'the sentence ends').toBeGreaterThan(start);
+    const sentence = flat.slice(start, end);
+
+    // Of a search without a difficulty prefix alone: the rows of one typed with it stay listed whatever is typed (BACKLOG P1-3)
+    const leadIn = flat.slice(flat.lastIndexOf('\n\n', start), start);
+    expect(leadIn, 'the paragraph says the sentence is of a search without a difficulty prefix').toContain('for a search without `e:`, `m:` or `h:`');
+
+    const typed = [...sentence.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+    expect(typed, 'the inputs the sentence says show nothing: the ones measured').toEqual(['two  sum', 'n queens']);
+
+    // What it says each finds is the search's: problems for the first, and for the other the problem named beside it
+    expect(listedAs('two  sum').length, '`two  sum`: the search finds problems').toBeGreaterThan(0);
+    expect(searchProblemList(catalogue, 'n queens', SEARCH_LIMIT).map((problem) => problem.title), '`n queens`: what the search lists').toEqual(['N-Queens']);
+    expect(sentence, '`n queens`: the sentence names what it finds').toContain('`n queens` (N-Queens)');
   });
 
   // BACKLOG INFRA-35. A number is read from the README, and the code is held to it: another number in the README alone is red, and so is

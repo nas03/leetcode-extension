@@ -45,9 +45,9 @@ const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow:
 const downloadingRow = { label: "Downloading LeetCode's problem list", detail: 'The first search of the day downloads it, before the search can answer', alwaysShow: true };
 
 // BACKLOG P1-3. Four more problems, for a difficulty prefix: LeetCode's numbers, titles and slugs as known on 2026-11-30 — the loop is
-// offline —. The difficulties of the seven problems of this file are LeetCode's own since BACKLOG P2-298: the first spec holds each to the
+// offline —. The difficulties of the nine problems of this file are LeetCode's own since BACKLOG P2-298: the first spec holds each to the
 // captured pages of the list for the page that holds it. So are their flags of Premium-only since BACKLOG P2-379, held by the spec after it:
-// 170 Premium-only and the six others free, as the pages say them [read 2026-12-02, one entry a command line]. With Two Sum (Easy) they make a
+// 170 Premium-only and the eight others free, as the pages say them [read 2026-12-02, one entry a command line]. With Two Sum (Easy) they make a
 // list of five: three of its four "sum" titles are Medium, and Two Sum III is Easy
 const threeSum: ListedProblem = { questionId: '15', title: '3Sum', titleSlug: '3sum', difficulty: 'Medium', paidOnly: false };
 const twoSumII: ListedProblem = { questionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false };
@@ -64,6 +64,17 @@ const keysAndRoomsRow = { label: '0841. Keys and Rooms', description: 'Difficult
 // 2026-12-02 — the loop is offline —; Hard, as the captured page of the problems 101 to 200 says (BACKLOG P2-298), and not Premium-only
 const maximumPathSum: ListedProblem = { questionId: '124', title: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum', difficulty: 'Hard', paidOnly: false };
 const maximumPathSumRow = { label: '0124. Binary Tree Maximum Path Sum', description: 'Difficulty: Hard', detail: 'binary-tree-maximum-path-sum', problemNumber: 124, problemName: 'Binary Tree Maximum Path Sum', titleSlug: 'binary-tree-maximum-path-sum' };
+
+// BACKLOG P2-399. Two problems for a space typed where the line has none: LeetCode's number, title and slug as the captured pages of the list give
+// them [read 2026-12-03, one entry a command line] — 51 on the page of the problems 1 to 100, Hard and free; 606 on that of 601 to 700, Medium
+// and free —. The two specs after the suite opens hold each to its page, as they do the seven above. N-Queens: "n" and "queens" are one word
+// of the title, about a hyphen. Construct String from Binary Tree: "str" is in its title twice, in "Construct" and in "String"
+const nQueens: ListedProblem = { questionId: '51', title: 'N-Queens', titleSlug: 'n-queens', difficulty: 'Hard', paidOnly: false };
+const constructString: ListedProblem = { questionId: '606', title: 'Construct String from Binary Tree', titleSlug: 'construct-string-from-binary-tree', difficulty: 'Medium', paidOnly: false };
+
+/** The rows the command makes of them: unmarked, as every row of a search without a difficulty prefix is. */
+const nQueensRow = { label: '0051. N-Queens', description: 'Difficulty: Hard', detail: 'n-queens', problemNumber: 51, problemName: 'N-Queens', titleSlug: 'n-queens' };
+const constructStringRow = { label: '0606. Construct String from Binary Tree', description: 'Difficulty: Medium', detail: 'construct-string-from-binary-tree', problemNumber: 606, problemName: 'Construct String from Binary Tree', titleSlug: 'construct-string-from-binary-tree' };
 
 /** The same row with the mark of one that stays listed whatever is typed: the rows of a search typed with a difficulty prefix. */
 function alwaysShown(row: vscode.QuickPickItem): vscode.QuickPickItem {
@@ -263,26 +274,26 @@ suite('LeetCode: Fetch Problem', () => {
     });
 
     // BACKLOG P2-298. The problems of this file are written by hand, so their difficulties are held to LeetCode's for every one that the
-    // captured pages of the list hold — all seven: 1 and 15 on the page of the problems 1 to 100, 118, 124, 167 and 170 on that of 101 to
-    // 200, 841 on that of 801 to 900 —, as `src/test/unit/leetcodeCrawler.network.test.ts` holds its lists. Which they are is stated first,
-    // so that the reading is of seven and not of none (sorted: the problems are declared in no order of their own). The seven are named here
-    // by hand: a problem declared in this file joins the reading when it is added to this list
+    // captured pages of the list hold — all nine: 1, 15 and 51 on the page of the problems 1 to 100, 118, 124, 167 and 170 on that of 101 to
+    // 200, 606 on that of 601 to 700, 841 on that of 801 to 900 —, as `src/test/unit/leetcodeCrawler.network.test.ts` holds its lists. Which
+    // they are is stated first, so that the reading is of nine and not of none (sorted: the problems are declared in no order of their own).
+    // The nine are named here by hand: a problem declared in this file joins the reading when it is added to this list
     test('the difficulties of the problems of this file are LeetCode\'s own: each is what the captured pages of the list give it', () => {
-        const onThePages = [twoSum, pascalsTriangle, threeSum, twoSumII, twoSumIII, keysAndRooms, maximumPathSum]
+        const onThePages = [twoSum, pascalsTriangle, threeSum, twoSumII, twoSumIII, keysAndRooms, maximumPathSum, nQueens, constructString]
             .filter(problem => capturedDifficulties.has(problem.questionId));
-        assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '841']);
+        assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '51', '606', '841']);
         for (const problem of onThePages) {
             assert.strictEqual(problem.difficulty, capturedDifficulties.get(problem.questionId), problem.questionId);
         }
     });
 
-    // BACKLOG P2-379. The same seven for whether LeetCode makes the problem Premium-only, held to the captured pages as the spec above holds the
+    // BACKLOG P2-379. The same nine for whether LeetCode makes the problem Premium-only, held to the captured pages as the spec above holds the
     // difficulties. Which the pages give Premium-only is stated first, so that the reading is of some and not of none. The two pages written by
     // hand further down — the spec of P2-122's and that of P2-55 — are read the same way, in place
     test('the flags of Premium-only of the problems of this file are LeetCode\'s own: each is what the captured pages of the list give it', () => {
-        const onThePages = [twoSum, pascalsTriangle, threeSum, twoSumII, twoSumIII, keysAndRooms, maximumPathSum]
+        const onThePages = [twoSum, pascalsTriangle, threeSum, twoSumII, twoSumIII, keysAndRooms, maximumPathSum, nQueens, constructString]
             .filter(problem => capturedPaidOnly.has(problem.questionId));
-        assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '841']);
+        assert.deepStrictEqual(onThePages.map(problem => problem.questionId).sort(), ['1', '118', '124', '15', '167', '170', '51', '606', '841']);
         assert.deepStrictEqual(onThePages.filter(problem => capturedPaidOnly.get(problem.questionId)).map(problem => problem.questionId), ['170']);
         for (const problem of onThePages) {
             assert.strictEqual(problem.paidOnly, capturedPaidOnly.get(problem.questionId), problem.questionId);
@@ -1315,6 +1326,92 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         pick.dispose();
     });
 
+    /**
+     * BACKLOG P2-399. Resolves once the `search`-th search of a QuickPick the command runs over `crawlerOver` is answered — `asked` is that
+     * crawler's —: the list has stopped waiting with its rows, and VS Code's filter has had its time over them.
+     */
+    async function answered(pick: vscode.QuickPick<vscode.QuickPickItem>, asked: string[], search: number): Promise<void> {
+        await until(() => asked.length >= search && !pick.busy && pick.items.length > 0, `search ${search} is answered`);
+        // VS Code filters on its own time
+        await pause(200);
+    }
+
+    // BACKLOG P2-399 (a human's decision of 2026-12-03: as now, and the README says so). The search takes the words of a title however much
+    // whitespace separates them, a word ending anywhere in the title — at a hyphen, inside a word —, and VS Code's own filter needs a space typed
+    // to find a space of the line [five readings on 1.149.0, its source unread; BACKLOG P2-306] — a need and not the whole rule: the third spec
+    // reads a row hidden whose line has a space between its two "str". So for such a text the search finds its problems and the list shows none
+    // of them: an empty list, as for a text that matches nothing — of a search without a difficulty prefix, whose rows stay whatever is typed
+    // (BACKLOG P1-3). The rows are read listed first, under a text their lines hold — a list just shown, or just answered, reads empty before VS
+    // Code has listed anything, which would pass for hidden (BACKLOG P2-56) —, and then gone under the text: a list that had them and has them no more
+    test('two spaces between the words: the search finds its problems, and VS Code\'s own list shows none of them', async () => {
+        const pick = ownQuickPick();
+        const asked: string[] = [];
+        const run = pickAndFetchProblem(crawlerOver([twoSum, threeSum, twoSumIII, twoSumII, keysAndRooms], asked), onList(pick, []));
+
+        // One space: the three problems are listed — in an order of VS Code's own, which is not in question here
+        pick.value = 'two sum';
+        await answered(pick, asked, 1);
+        assert.deepStrictEqual((await listedLabels(pick)).sort(), [twoSumRow.label, twoSumIIRow.label, twoSumIIIRow.label].sort());
+
+        // Two spaces: the command asks for the text as typed, the search finds the same three problems, and VS Code lists none of them
+        pick.value = 'two  sum';
+        await answered(pick, asked, 2);
+        assert.deepStrictEqual(asked, ['two sum', 'two  sum'], 'the command asked for the text as typed');
+        assert.deepStrictEqual(pick.items, [twoSumRow, twoSumIIRow, twoSumIIIRow], 'the search finds the same three problems');
+        assert.deepStrictEqual(pick.activeItems, [], "VS Code's list shows none of them");
+
+        // A difficulty prefix exempts the rows (BACKLOG P1-3): marked to stay listed whatever is typed, two spaces or none
+        pick.value = 'm: two  sum';
+        await answered(pick, asked, 3);
+        assert.deepStrictEqual(pick.items, [alwaysShown(twoSumIIRow)], 'the search finds the Medium problem alone, its row marked to stay listed');
+        assert.deepStrictEqual(pick.activeItems, [alwaysShown(twoSumIIRow)], "VS Code's list shows the row, two spaces and all");
+
+        pick.hide();
+        await run;
+    });
+
+    // The same for one space where the title has none. N-Queens: the line has a hyphen where the text typed has the space
+    test('a space where the title has a hyphen: `n queens` finds N-Queens, and VS Code\'s own list shows nothing', async () => {
+        const pick = ownQuickPick();
+        const asked: string[] = [];
+        const run = pickAndFetchProblem(crawlerOver([twoSum, nQueens, keysAndRooms], asked), onList(pick, []));
+
+        // The word as the title has it: the row is listed
+        pick.value = 'queens';
+        await answered(pick, asked, 1);
+        assert.deepStrictEqual(pick.activeItems, [nQueensRow], "VS Code's list shows the row");
+
+        // "n" and, after it, "queens": the search finds the problem, and VS Code hides its row
+        pick.value = 'n queens';
+        await answered(pick, asked, 2);
+        assert.deepStrictEqual(pick.items, [nQueensRow], 'the search finds the problem');
+        assert.deepStrictEqual(pick.activeItems, [], "VS Code's list shows nothing");
+
+        pick.hide();
+        await run;
+    });
+
+    // And the same word typed twice, once for each of the two the title holds — in "Construct" and in "String": no line holds "str str"
+    test('a space where the title has none: `str str` finds the problem whose title holds "str" twice, and VS Code\'s own list shows nothing', async () => {
+        const pick = ownQuickPick();
+        const asked: string[] = [];
+        const run = pickAndFetchProblem(crawlerOver([twoSum, constructString, keysAndRooms], asked), onList(pick, []));
+
+        // A word of the title: the row is listed
+        pick.value = 'string';
+        await answered(pick, asked, 1);
+        assert.deepStrictEqual(pick.activeItems, [constructStringRow], "VS Code's list shows the row");
+
+        // "str", then "str" again after it: the search finds the problem, and VS Code hides its row
+        pick.value = 'str str';
+        await answered(pick, asked, 2);
+        assert.deepStrictEqual(pick.items, [constructStringRow], 'the search finds the problem');
+        assert.deepStrictEqual(pick.activeItems, [], "VS Code's list shows nothing");
+
+        pick.hide();
+        await run;
+    });
+
     // BACKLOG P2-86. What the real list holds after a keystroke, until the search it starts answers. That search is asked at once here —
     // no delay of the test's — and left unanswered, so what is read is the list while the answer is on its way, which is what the
     // pause after the keystroke leaves it too (the suite above reads the turn of the keystroke). The control comes first — a row of a
@@ -1933,7 +2030,7 @@ suite('LeetCode: Fetch Problem, its favourites', () => {
             { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
         ] } } };
         // BACKLOG P2-298. The page is written by hand and spells three difficulties: each is LeetCode's, held to the captured pages of the
-        // list — they hold all three —, as the first spec of this file holds the seven problems of it; and since BACKLOG P2-379 each flag of
+        // list — they hold all three —, as the first spec of this file holds the nine problems of it; and since BACKLOG P2-379 each flag of
         // Premium-only too, as the spec after it holds them — the pages give the three free
         const onTheCapturedPages = page.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
         assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId).sort(), ['118', '15', '167']);

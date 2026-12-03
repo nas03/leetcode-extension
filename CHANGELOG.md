@@ -68,6 +68,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   rows of `leetcode.keepExamples` and `leetcode.showHeader` said "the docstring" of them, which a `.java` file carries in a block comment
   and a `.go` file in line comments. The three say "a Python docstring, or the comments of another language" now, as "Problem Link"
   does (P2-308).
+- **The README says that two spaces between the words, or a space where the title has none, show nothing**: its "Search Examples" said
+  that it does not matter how much space you leave between the words — true of the search, which finds the problems, and not of the
+  list, where VS Code shows only the lines that match what you typed. Without a difficulty prefix, `two  sum` and `n queens` leave the
+  list empty (BACKLOG P2-399).
 
 ### Added
 

@@ -6765,7 +6765,7 @@ what LeetCode's search makes of `twosum`.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** it does not — as now, the loop's recommendation: a title is not matched with the typed spaces done away with. Closed with this record.
 
-### [ ] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
+### [x] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
 **Why:** P2-306's measurements of 2026-12-03 (VS Code 1.149.0, through the command on VS Code's own QuickPick). The search matches by words, the
 whitespace typed collapsed, and each typed word may end where the title has a hyphen — `n queens` finds `N-Queens` by "n" and by "queens" (P2-56).
 As five readings have VS Code's filter, unread in its source, a space typed matches a space of the line, one for one. So `two  sum` has the
@@ -6785,6 +6785,34 @@ Not measured: how a tab typed between two words is filtered; how often a user ty
 before that.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** (b): as now, and README says that two spaces, or a space where the title has none, show nothing; built with specs on VS Code's own QuickPick for `two  sum`, `n queens` and `str str`, README's sentence with it. Ready.
+**Done:** this commit — (b), built as decided. Three specs on VS Code's own QuickPick (`src/test/suite/pickProblem.test.ts`, after those of
+P2-56): `two  sum` finds 0001, 0167 and 0170, `n queens` finds 0051 and `str str` finds 0606, and VS Code's own list shows none of the rows —
+each read listed first, under a text its line holds —; and `m: two  sum` lists 0167, the rows of a prefixed search staying whatever is typed
+(P1-3). README's "Search Examples" says that two spaces between the words, or a space where the title has none, show nothing — of a search
+without `e:`, `m:` or `h:` —, naming `two  sum` and `n queens`; `src/test/unit/readme.test.ts` holds its sentence to the prefix's exempting a
+search, to those two inputs being ones measured — another is measured before it is written — and to the search's finding what it names, over
+the catalogue, which holds 51 since. For `str str` the row is 606 Construct String from Binary Tree — LeetCode's title with "str" twice, as the
+captured page gives it —: the row measured on 2026-12-03 was 28 "Implement strStr()", a title LeetCode no longer lists (P2-306, note 3), so
+that reading is no spec's. [executed 2026-12-03, macOS arm64: the three specs green on VS Code 1.149.0 and on 1.74.0 (`npm run test:ext:floor`:
+346 passing, 3 pending) and red under a mutant that expects the rows listed, each by its own message; the prefixed search's red under a mutant
+expecting no row; the README's red under a mutant renaming what `n queens` finds and under one dropping the prefix's exemption; `npm run check`:
+3591 unit tests; `npm run test:ext` on 1.149.0: 345 passing, 4 pending — three of them the specs that need the desktop's focus, which skipped
+themselves in every run after the baseline, and the fourth `suiteRun`'s own.] Review (loop-reviewer): approve, no must-fix; its should-fix are
+in — the prefix's exemption in README and in the first spec, "a need and not the whole rule" of a space (P2-417 filed), README without `str str`,
+and two stale counts in comments. Not measured: a tab typed between two words, Linux, Windows, CI (2026-12-03).
+
+### [ ] P2-417 · A space of the line is what the filter needs for one typed, and not all it asks: `str str` hides a row whose line has one `S`
+**Why:** Found in the review of P2-399. P2-306's five readings were summed up as "a space typed matches a space of the line, one for one". P2-399's
+spec reads `str str` hiding `0606. Construct String from Binary Tree`, whose line has a space between its two "str", four characters after the
+first: by that rule alone the row would be listed. So a space of the line is something the filter needs, and not all it asks. VS Code's source is
+unread — the loop reaches the app under `.vscode-test/`, whose `out/` is minified —; a reading of it (its `fuzzyScore`, and which first matches it
+takes as weak) is a reviewer's guess, run by no one. README says now only that VS Code "matches the spaces too", and CLAUDE.md's Gotchas the need.
+**Done when:** a human reads the filter's rule for a space typed in VS Code's source, and the inputs are measured on VS Code's own list, the floor
+run too — the two words of 606 as its title has them (`construct string`), `str string`, a tab between two words, and `two  sum` against a line
+long enough for a weak first match —; then README's "Search Examples" and CLAUDE.md's Gotchas say the rule as read, each input measured pinned by a
+spec on VS Code's own QuickPick; or the sum stays "a need" and the item closes with that decision.
+**Notes:** needs human (the source). The loop's part can go first: the measurements above, in throwaway specs on VS Code's own list, on 1.149.0
+and on the floor, their record here.
 
 ### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
