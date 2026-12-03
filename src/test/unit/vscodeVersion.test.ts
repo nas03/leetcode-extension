@@ -126,12 +126,21 @@ describe('the VS Code stable resolves to for an extension (newestStable)', () =>
     expect(() => newestStable('<html>maintenance</html>', '^1.74.0')).toThrow('"<html>maintenance</html>", not a list');
   });
 
-  it('refuses a list that holds what is not a release, naming it and where it stands', () => {
+  // Since CI run 47046266281 (2026-12-03): the live list holds "0.10.6-release" at 367, which the library's `semver.satisfies` passes over
+  it('refuses a list whose first entry, the newest, is not a release, naming it', () => {
     for (const other of [147, '1.148', '1.148.0-insider', 'latest', '', null, undefined, ['1.147.0'], {}]) {
-      expect(() => newestStable(['1.148.0', other, '1.146.0'], '^1.74.0'), String(other)).toThrow(' at 1: every entry is a release, x.y.z');
+      expect(() => newestStable([other, '1.148.0', '1.146.0'], '^1.74.0'), String(other)).toThrow(' at 0: its newest entry is a release, x.y.z');
     }
-    // The last one is read too: a list is not let through on its first entries.
-    expect(() => newestStable(['1.148.0', '1.147.0', false], '^1.74.0')).toThrow(' at 2: ');
+  });
+
+  it('passes over an entry after the first that is not a release, as the library does: it is never the version named', () => {
+    for (const other of [147, '1.148', '1.149.0-insider', '0.10.6-release', 'latest', '', null, undefined, ['1.147.0'], {}]) {
+      expect(newestStable(['1.148.0', other, '1.146.0'], '^1.74.0'), String(other)).toBe('1.148.0');
+      // Where it stands before the first the range admits, the next release is named
+      expect(newestStable(['2.0.0', other, '1.146.0'], '^1.74.0'), String(other)).toBe('1.146.0');
+    }
+    // The shape of the live list: hundreds of releases, an old entry of another form far down
+    expect(newestStable(['1.149.0', '1.148.1', '0.10.6-release', '0.10.5'], '^1.74.0')).toBe('1.149.0');
   });
 
   it('refuses a range that names no version, with the range in the refusal', () => {
@@ -185,7 +194,7 @@ describe('the lines CI outputs before it restores the VS Code build (ciVersionLi
   });
 
   it('are refused, as the rules refuse, when the list or the range names no version: a half-read answer is no line', () => {
-    expect(() => ciVersionLines(['1.148.0', 147], '^1.74.0')).toThrow(' at 1: ');
+    expect(() => ciVersionLines([147, '1.148.0'], '^1.74.0')).toThrow(' at 0: ');
     expect(() => ciVersionLines([], '^1.74.0')).toThrow('not a list of the stable releases');
     expect(() => ciVersionLines(['1.148.0'], '>=1.74.0')).toThrow('engines.vscode of package.json is');
   });

@@ -207,6 +207,16 @@ export interface DeadlineOptions {
 
 /** Removes `path` — a file, or a folder with all that is in it —, naming it when that fails: what is left is for a hand. */
 function removed(path: string): void {
+    // What a folder holds is removed first, each on its own: Node 22's `rmSync` gives up on a folder that cannot leave its parent before it
+    // removes what is inside, where Node 24's removes the contents first [read in CI run 47046266281, 2026-12-03: an archive left inside a
+    // folder held so, on Node 22 alone]. So what can go goes, whichever Node runs the launcher
+    try {
+        for (const entry of readdirSync(path)) {
+            rmSync(join(path, entry), { recursive: true, force: true });
+        }
+    } catch {
+        // Not a folder, gone already, or not readable: the removal below says what is left
+    }
     try {
         rmSync(path, { recursive: true, force: true });
     } catch {

@@ -106,17 +106,18 @@ export function admits(range: unknown, version: string): boolean {
  * build (BACKLOG INFRA-12a; the step that asks is `src/test/ciVersions.ts`), so this is the library's rule as its module spells it. Asked of a list
  * that is not one, it refuses: a build named that is not the one the run downloads.
  *
- * @throws when `listed` is not a list of releases, and when `range` names no version (`floorOf`).
+ * @throws when `listed` is not a list, or its first entry is not a release (one after it that is not is passed over, as the library passes
+ * it over), and when `range` names no version (`floorOf`).
  */
 export function newestStable(listed: unknown, range: unknown): string {
     if (!Array.isArray(listed) || listed.length === 0) {
         throw new Error(`the update service answered ${shown(listed)}, not a list of the stable releases`);
     }
-    const other = listed.findIndex((entry) => !isRelease(entry));
-    if (other !== -1) {
-        throw new Error(
-            `the update service's list of the stable releases holds ${shown(listed[other])} at ${other}: every entry is a release, x.y.z`,
-        );
+    // The first entry is the newest, which the library falls back on: it must be a release. An entry after it that is not one is passed
+    // over, as the library's `semver.satisfies` answers false for it — the live list holds "0.10.6-release" at 367 [read in CI run
+    // 47046266281, 2026-12-03], which refused every run up to then
+    if (!isRelease(listed[0])) {
+        throw new Error(`the update service's list of the stable releases holds ${shown(listed[0])} at 0: its newest entry is a release, x.y.z`);
     }
     const releases: string[] = listed.filter(isRelease);
     const admitted = releases.find((version) => admits(range, version));
