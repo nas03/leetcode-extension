@@ -13,6 +13,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
 import { cacheTtlMinutes, keepExamples, makeRunnable, requestTimeoutSeconds, showHeader, statusBarItem } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
+import { asVSCodeWritesIt } from './everyOS';
 import { openUntitled, showAndClose } from './untitled';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
@@ -125,7 +126,8 @@ suite('LeetCode Problem Fetcher', () => {
         // `npm run compile` writes esbuild's bundle over tsc's out/extension.js. The suite imports '../../extension' for
         // globalState() and statusBarItem(), which hold what activate() of the running extension stored: one file, so one module.
         const main = path.resolve(ext.extensionPath, ext.packageJSON.main as string);
-        assert.strictEqual(require.resolve('../../extension'), main);
+        // Through `asVSCodeWritesIt` both: on Windows `require.resolve` gave `d:\\…` and `extensionPath` `D:\\…` (INFRA-211)
+        assert.strictEqual(asVSCodeWritesIt(require.resolve('../../extension')), asVSCodeWritesIt(main));
         // The VSIX holds no node_modules (package.json "vsce": { "dependencies": false }), so axios must be inside the bundle:
         // what it still requires is VS Code's API and Node's own modules. `supports-color` is the one exception, an optional
         // require of `debug` (in axios's tree) inside a try/catch, which falls back to no colours.

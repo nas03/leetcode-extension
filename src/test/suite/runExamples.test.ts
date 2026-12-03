@@ -752,6 +752,26 @@ suite('runExamples (P1-11e)', () => {
     assert.strictEqual(output.lines[output.lines.length - 1], '(cut: only the first 100000 characters are shown)');
   });
 
+  // INFRA-211. Python's text mode ends a line with `\r\n` on Windows, which read 39998 there for the 39999 above (CI run 47095637443): a line break
+  // counts one character on every system. Written as bytes, so that macOS and Linux get the `\r\n` too — its `\r` flushed alone, then 0.2 s before
+  // its `\n`, so that the two come in chunks of their own where the pipe gives them so
+  test('a real python3 whose solution prints lines ended by \\r\\n: each line break counts one character of the 100000', async function (this: Mocha.Context) {
+    if (!hasPython3) {
+      this.skip();
+    }
+    this.timeout(20_000);
+    const write = '        sys.stdout.buffer.write(b"x" * 60000 + b"\\r")\n        sys.stdout.buffer.flush()\n        time.sleep(0.2)\n'
+      + '        sys.stdout.buffer.write(b"\\n")\n        sys.stdout.buffer.flush()\n';
+    fs.writeFileSync(solution(), `${twoSumHeader}import sys\nimport time\nclass Solution:\n    def twoSum(self, nums, target):\n${write}        return [0, 1]\n`);
+    await runExamples(fakeCrawler(twoSumExamples, asked), {
+      activeEditor: () => editorOf(fs.readFileSync(solution(), 'utf8'), solution()), withProgress: (_title, task) => task(),
+      showErrorMessage: (message) => { messages.push(message); }, folder: () => parent, interpreter: () => 'python3', output: () => output,
+    });
+    const at = output.lines.indexOf('--- printed by the solution ---');
+    assert.deepStrictEqual(output.lines.slice(at + 1).map((line) => line.length), [60000, 39999, 49]);
+    assert.ok(output.lines.every((line) => !line.includes('\r')), 'no line holds a \\r');
+  });
+
   test('a real python3 stopped at the time limit', async function (this: Mocha.Context) {
     if (!hasPython3) {
       this.skip();

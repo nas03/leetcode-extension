@@ -12,6 +12,7 @@ import { FetchAndInsertDeps, fetchAndInsert, ProblemSelection } from '../../fetc
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
+import { asVSCodeWritesIt, removeFolder } from './everyOS';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-4a. The first suite gives no reader of `leetcode.insertPosition` in its specs, so the seam's own reads VS Code, where the
@@ -252,7 +253,7 @@ async function openDiffAlone(): Promise<DiffAlone> {
 /** Closes what `openDiffAlone` left open and removes its folder. */
 async function closeDiffAlone(folder: string): Promise<void> {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-    await rm(folder, { recursive: true, force: true });
+    await removeFolder(folder);
 }
 
 function pause(ms: number): Promise<void> {
@@ -949,7 +950,7 @@ suite('fetchAndInsert', () => {
 
             assert.deepStrictEqual(shown.errors, [editRejected]);
             assert.deepStrictEqual(shown.information, []);
-            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document.uri.fsPath === file), 'the file is not shown');
+            assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document.uri.fsPath === asVSCodeWritesIt(file)), 'the file is not shown');
             assert.strictEqual(document.getText(), 'x = 1\n');
             assert.strictEqual(await readFile(file, 'utf8'), 'x = 1\n');
         } finally {

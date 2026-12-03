@@ -14,6 +14,7 @@ import type { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { newProblemFile } from '../../newFile';
 import { formatProblemContent } from '../../text/python';
 import { workspaceFolderEnv } from '../vscodeVersion';
+import { asVSCodeWritesIt } from './everyOS';
 
 /** The pick, and the problem the test's crawler resolves with: "Pascal's Triangle", as src/test/suite/newFile.test.ts has them. */
 const pick: ProblemSelection = { problemNumber: 118, problemName: "Pascal's Triangle", titleSlug: 'pascals-triangle' };
@@ -38,7 +39,7 @@ suite('newProblemFile in a window with a folder open', () => {
         // The window the launcher opened: one folder, the one it names. The launcher removes it after the run
         const folder = process.env[workspaceFolderEnv];
         assert.ok(folder, `${workspaceFolderEnv} names the folder the window was opened on`);
-        assert.deepStrictEqual((vscode.workspace.workspaceFolders ?? []).map((open) => open.uri.fsPath), [folder]);
+        assert.deepStrictEqual((vscode.workspace.workspaceFolders ?? []).map((open) => open.uri.fsPath), [asVSCodeWritesIt(folder)]);
         // Empty, and the setting at its default: what "unset" means here, read from an object obtained now (CLAUDE.md, Gotchas)
         assert.deepStrictEqual(await readdir(folder), []);
         assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
@@ -60,7 +61,7 @@ suite('newProblemFile in a window with a folder open', () => {
         assert.strictEqual(await readFile(file, 'utf8'), formatProblemContent(resolved));
         // Shown in an editor, as it is on disk
         assert.deepStrictEqual(
-            vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === file).map((editor) => editor.document.getText()),
+            vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === asVSCodeWritesIt(file)).map((editor) => editor.document.getText()),
             [formatProblemContent(resolved)],
         );
     });

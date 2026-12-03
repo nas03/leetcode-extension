@@ -24,8 +24,10 @@ import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
 import { refreshProblemList } from '../../refreshList';
 import { runExamples, RunOutput } from '../../runExamples';
 import { HintList, showHints } from '../../showHints';
+import { pythonLiteral } from '../../text/literal';
 import { captured } from './captured';
 import { capturedDifficulties, capturedPaidOnly } from '../unit/capturedList';
+import { asVSCodeWritesIt } from './everyOS';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 
@@ -220,7 +222,7 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
     const file = path.join(problems, '1-two-sum.py');
     const text = fs.readFileSync(file, 'utf8');
     assert.ok(text.includes(`URL: ${twoSumUrl}`) && text.includes('def twoSum(self, nums'), text);
-    assert.strictEqual(vscode.window.activeTextEditor?.document.fileName, file);
+    assert.strictEqual(vscode.window.activeTextEditor?.document.fileName, asVSCodeWritesIt(file));
   });
 
   test('Refresh Problem List: the list is downloaded again, though one is kept, and its count reported', async () => {
@@ -305,7 +307,9 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
     });
     assert.deepStrictEqual([outcome, errors], ['started', []]);
     assert.strictEqual(started.length, 1);
-    assert.ok(fs.readFileSync(started[0].program, 'utf8').includes(editor.document.fileName), 'the runner imports the file of the editor');
+    // As the runner writes it, a Python string: on Windows its backslashes doubled, so the plain path is no part of it (INFRA-211)
+    const solutionPath = `SOLUTION_PATH = ${pythonLiteral({ kind: 'string', value: editor.document.fileName })}`;
+    assert.ok(fs.readFileSync(started[0].program, 'utf8').includes(solutionPath), 'the runner imports the file of the editor');
     assert.strictEqual(asked[asked.length - 1], 'questionExamples');
   });
 });

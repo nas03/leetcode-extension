@@ -12,6 +12,7 @@ import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
 import { noWait } from '../unit/fixtures';
+import { inLineEndingsOf } from './everyOS';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-1e. The first suite and the last give no reader of `leetcode.language` in their specs, so the command's own reads VS
@@ -377,7 +378,8 @@ suite("where LeetCode: Fetch Daily Problem puts today's challenge", () => {
 
         await fetchDailyProblem(crawlerAskedIn([]), { ...recording(nothingShown()), insertPositionSetting: () => 'cursor' });
 
-        assert.strictEqual(document.getText(), 'x = 1\n' + formatProblemContent(resolved));
+        // In the document's line endings: CRLF on Windows, where an untitled document of one line takes the platform's (INFRA-211)
+        assert.strictEqual(document.getText(), inLineEndingsOf(document, 'x = 1\n' + formatProblemContent(resolved)));
     });
 });
 

@@ -7,7 +7,7 @@
  * `newProblemFile`, and in the last three specs of the last suite, through the command — the last of them with the setting as VS Code holds it.
  */
 import * as assert from 'assert';
-import { mkdtemp, mkdir, readdir, readFile, realpath, rm, symlink, writeFile } from 'fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, realpath, symlink, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -18,6 +18,7 @@ import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
 import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler } from '../../pickProblem';
 import { realPath } from '../../problemFileDisk';
+import { asVSCodeWritesIt, removeFolder } from './everyOS';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
@@ -242,7 +243,7 @@ suite('newProblemFile', () => {
     // The editors first: they show the files that the next line deletes
     teardown(async () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-        await rm(root, { recursive: true, force: true });
+        await removeFolder(root);
     });
 
     /** The folder of the problem files for a spec, created: `leetcode` in the test's folder, as the command's default names it. */
@@ -263,7 +264,7 @@ suite('newProblemFile', () => {
      * ever reads none, wait for `onDidChangeVisibleTextEditors` here.
      */
     function showing(file: string): string[] {
-        return vscode.window.visibleTextEditors.filter(editor => editor.document.uri.fsPath === file).map(editor => editor.document.getText());
+        return vscode.window.visibleTextEditors.filter(editor => editor.document.uri.fsPath === asVSCodeWritesIt(file)).map(editor => editor.document.getText());
     }
 
     test("puts the picked problem into a new file — named after LeetCode's own slug — and shows the file", async () => {
@@ -353,7 +354,7 @@ suite('newProblemFile', () => {
         assert.deepStrictEqual(requests, []);
         assert.strictEqual(await readFile(file, 'utf8'), '');
         assert.deepStrictEqual(showing(file), [solution]);
-        assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, file);
+        assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, asVSCodeWritesIt(file));
         assert.deepStrictEqual(shown.information, [`${name} already exists: it was opened, not changed.`]);
         assert.deepStrictEqual(shown.errors, []);
     });
@@ -371,7 +372,7 @@ suite('newProblemFile', () => {
 
         assert.strictEqual(requests.length, 1);
         assert.strictEqual(await readFile(file, 'utf8'), content);
-        assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, file);
+        assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, asVSCodeWritesIt(file));
         assert.deepStrictEqual(shown.information, [`Filled the empty ${name} with Pascal's Triangle (Easy).`]);
         assert.deepStrictEqual(shown.errors, []);
     });
@@ -714,7 +715,7 @@ suite('the setting leetcode.workspaceFolder', () => {
         // object obtained now (CLAUDE.md, Gotchas)
         assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-        await rm(root, { recursive: true, force: true });
+        await removeFolder(root);
     });
 
     test('set to an absolute folder, that is where the command puts the file', async () => {
@@ -781,7 +782,7 @@ suite('LeetCode: New Problem File', () => {
         // object obtained now (CLAUDE.md, Gotchas)
         assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
         assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('language'), 'auto', 'the setting leetcode.language is back at its default');
-        await rm(root, { recursive: true, force: true });
+        await removeFolder(root);
     });
 
     /**
@@ -849,7 +850,7 @@ suite('LeetCode: New Problem File', () => {
         const file = path.join(folder, name);
         assert.strictEqual(await readFile(file, 'utf8'), content);
         // An editor shows the file, as it is on disk
-        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === file).map((editor) => editor.document.getText()), [content]);
+        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === asVSCodeWritesIt(file)).map((editor) => editor.document.getText()), [content]);
         assert.deepStrictEqual(shown.information, [`Created ${name} with Pascal's Triangle (Easy).`]);
         assert.deepStrictEqual(shown.errors, []);
         // Under the progress given here: the command handed it on
@@ -930,7 +931,7 @@ suite('LeetCode: New Problem File', () => {
 
         const file = path.join(folder, name);
         assert.strictEqual(await readFile(file, 'utf8'), content);
-        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === file).map((editor) => editor.document.getText()), [content]);
+        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === asVSCodeWritesIt(file)).map((editor) => editor.document.getText()), [content]);
         assert.deepStrictEqual(shown.errors, []);
     });
 
@@ -991,7 +992,7 @@ suite('LeetCode: New Problem File', () => {
         // No folder of the test's own: the command read the setting itself. An editor shows the file, as it is on disk
         const file = path.join(folder, javaName);
         assert.strictEqual(await readFile(file, 'utf8'), javaContent);
-        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === file).map((editor) => editor.document.getText()), [javaContent]);
+        assert.deepStrictEqual(vscode.window.visibleTextEditors.filter((editor) => editor.document.uri.fsPath === asVSCodeWritesIt(file)).map((editor) => editor.document.getText()), [javaContent]);
         assert.deepStrictEqual(shown.information, [`Created ${javaName} with Pascal's Triangle (Easy).`]);
         assert.deepStrictEqual(shown.errors, []);
     });

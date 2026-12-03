@@ -118,18 +118,26 @@ function outputChannel(): RunOutput {
   return outputOfVSCode;
 }
 
-/** What a process prints on one stream, kept up to `PRINTED_LIMIT` characters, and a line that says so when more was cut. */
+/**
+ * What a process prints on one stream, kept up to `PRINTED_LIMIT` characters, and a line that says so when more was cut. A line break counts one
+ * character on every system, as the lines are shown: Python's text mode writes `\r\n` on Windows, which is kept as `\n` — a `\r` that ends a
+ * chunk is held until the next one says whether a `\n` follows it (INFRA-211).
+ */
 function printedText(): { add(chunk: string): void; text(): string } {
   let text = '';
   let cut = false;
+  let carriage = false;
   return {
     add(chunk: string): void {
       if (!cut) {
-        cut = text.length + chunk.length > PRINTED_LIMIT;
-        text += cut ? chunk.slice(0, PRINTED_LIMIT - text.length) : chunk;
+        let piece = (carriage ? '\r' : '') + chunk;
+        carriage = piece.endsWith('\r');
+        piece = (carriage ? piece.slice(0, -1) : piece).replace(/\r\n/g, '\n');
+        cut = text.length + piece.length > PRINTED_LIMIT;
+        text += cut ? piece.slice(0, PRINTED_LIMIT - text.length) : piece;
       }
     },
-    text: () => (cut ? `${text}\n(cut: only the first ${PRINTED_LIMIT} characters are shown)` : text),
+    text: () => (cut ? `${text}\n(cut: only the first ${PRINTED_LIMIT} characters are shown)` : carriage && text.length < PRINTED_LIMIT ? `${text}\r` : text),
   };
 }
 

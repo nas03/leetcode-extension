@@ -5,6 +5,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: Run Examples` keeps 100000 characters of what a solution prints on Windows too**: Python ends a printed line with `\r\n`
+  there, and the line break was counted as two characters, so fewer were shown than the line under them said. A line break now counts as
+  one on every system (BACKLOG INFRA-211).
 - **`LeetCode: New Problem File` no longer writes over a symbolic link on Windows**: where a link whose target is missing stood at the
   problem file's path, the create-only write was accepted on Windows, where macOS and Linux refuse it. A link at the path is now refused on
   every system, and the command opens what is there as for any file it finds (BACKLOG INFRA-185).

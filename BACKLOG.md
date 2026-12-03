@@ -13193,7 +13193,7 @@ put back — not that the library stages in it, which it does not there (a zip r
 None skips: what cannot hold is not asked there. The Windows branch was run on macOS once, forced (`|| true`): the four green. GOTCHAS.md
 has the bullet; `claudeMd.test.ts`'s floor is 45.
 
-### [ ] INFRA-211 · The extension suite on Windows: 13 of 333 red at the first run past the gate (CI run 47095637443) `M`
+### [x] INFRA-211 · The extension suite on Windows: 13 of 333 red at the first run past the gate (CI run 47095637443) `M`
 **Why:** INFRA-185 got the `windows` job past `npm run check` (2026-12-03, `autonomy` @ `229eaeb`, the user's push); its next step,
 `npm run test:ext` on VS Code 1.149.0, ended `320 passing`, `13 failing`. Read from the job's log by the integrator, every one is the suite's
 reading, none the extension's: (1) a drive letter VS Code writes lower-case (`d:\…`, `c:\…`) where `path`/`os.tmpdir()` give it upper-case —
@@ -13206,7 +13206,24 @@ and Run Examples' 100000-character spec (10) likely reads Python's `\r\n`.
 temporary folder removed after its editors are closed (or retried, or left with a warning where Windows holds it), line endings read by
 `/\r?\n/` — never loosened on macOS or Linux; a real bug in the extension, if one is found, is fixed with a CHANGELOG bullet. `npm run check`,
 `npm run test:ext` and `npm run test:ext:floor` green on macOS; the Windows proof is the next CI run after a human's push, the integrator's.
-**Attempts:** 0
+**Attempts:** 1
+**Done:** this commit — each cause confirmed from the job's log first; helpers in `src/test/suite/everyOS.ts`, a module and no spec file:
+`asVSCodeWritesIt` (`vscode.Uri.file(p).fsPath`), `removeFolder` (`rm` with `maxRetries: 10`, `retryDelay: 100`: up to 5.5 s, then it
+rejects), `inLineEndingsOf(document, text)`. Per spec: (1) bundle spec — `require.resolve` gave `d:\…`, `extensionPath` `D:\…`: both
+through `asVSCodeWritesIt`. (2, 3) the diff specs — `EBUSY` in `closeDiffAlone`, which closed the editors first already: `removeFolder`.
+(4) daily at `cursor` — the untitled `x = 1` took CRLF: the expected text in the document's line endings. (5, 7, 8, 9) New Problem File —
+`showing`/the filters by `fsPath === file`: `asVSCodeWritesIt(file)`, and the two `activeTextEditor` checks of the file too. (6) its
+teardowns (three suites): `removeFolder`. (10) Run Examples — a real defect, not the spec's: the 100000 counted Python's `\r\n` as two
+characters, so Windows showed 99998 under a line saying 100000; `printedText` (`src/runExamples.ts`) keeps a line break as `\n`, a `\r`
+ending a chunk held for the next; a new suite spec writes `\r\n` as bytes on every system, its `\r` flushed 0.2 s before its `\n` —
+red with the old code (39998, as on Windows) and with the held `\r` dropped [executed 2026-12-03, macOS, 1.149.0]; CHANGELOG has the
+line. (11) default messages' teardown: `removeFolder`. (12) acceptance, New Problem File: `asVSCodeWritesIt(file)`. (13) Debug
+Examples — not the drive letter: the runner writes the path as a Python string, its backslashes doubled; the spec looks for
+`SOLUTION_PATH = ` and `pythonLiteral` of `fileName`. Also through the helper, not red in the run: the "not shown" check of the closed
+editor's spec (`fetchAndInsert.test.ts`, vacuous on Windows by `fsPath === file`) and `workspaceFolder.test.ts`'s two comparisons
+(the folder run, which the red run never reached). GOTCHAS.md has the bullet. On macOS each helper is the identity or `rm` as before.
+Not read: whether Windows passes now — the next CI run after a human's push, the integrator's to read; whether 5.5 s is enough for
+`EBUSY`, and whether VS Code keeps `RUNNER~1` in a workspace folder's path.
 
 ### [ ] INFRA-210 · Run Examples and Debug Examples start `python3` by default, a name a Windows install of Python may not have `S`
 **Why:** Found while doing INFRA-185. `interpreterOf` (`src/runExamples.ts`) falls back on `python3` on every system when

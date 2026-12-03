@@ -11,7 +11,7 @@
  * stopped allowing it fails loudly instead of passing on nothing. Nothing reaches LeetCode or waits for user input.
  */
 import * as assert from 'assert';
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdtemp, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -27,6 +27,7 @@ import { runExamplesCommand } from '../../runExamples';
 import { showHintsCommand } from '../../showHints';
 import { unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
+import { removeFolder } from './everyOS';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 
@@ -79,7 +80,7 @@ suite("the commands' default messages", () => {
         assert.strictEqual(vscode.window.showErrorMessage, originals.showErrorMessage);
         assert.strictEqual(vscode.window.showInformationMessage, originals.showInformationMessage);
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-        await rm(root, { recursive: true, force: true });
+        await removeFolder(root);
     });
 
     /** An untitled Python document in an editor, for a command that inserts into one. */

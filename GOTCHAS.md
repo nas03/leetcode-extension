@@ -576,3 +576,13 @@ written before that day — is this list.
   (INFRA-20b) changes nothing there — where the library stages no file either, a zip it reads into memory (INFRA-38) —, and a spec that
   reads `tmpdir()` as the library's folder holds that on macOS and Linux alone: on Windows `vscodeDownload.test.ts` reads the folder the
   helper names in `TMPDIR` (`stagedIn`), and the spec of the premise skips itself there.
+- What Windows reads differently in the extension suite [read from CI's first run there, run 47095637443, `windows-latest`, VS Code
+  1.149.0: 13 of 333 red; not run on a Windows machine] (INFRA-211). VS Code writes a path's drive letter lower-case — `uri.fsPath`,
+  `document.fileName`, a workspace folder, the suite's own `require.resolve` (`d:\…`) — where `path`, `os.tmpdir()` and `extensionPath`
+  write it upper-case (`D:\…`), and keeps an 8.3 short name as given (`RUNNER~1`): a spec compares a path of its own with VS Code's
+  through `asVSCodeWritesIt` (`src/test/suite/everyOS.ts`, `vscode.Uri.file(p).fsPath`) — a filter `fsPath === file` read `[]` there, and
+  a "not shown" check by it is vacuous. A temporary folder whose files VS Code had open answered `EBUSY` to `rm` right after
+  `closeAllEditors`: `removeFolder` retries it, up to 5.5 s, and rejects when it never could. An untitled document of one line with no
+  line break takes the platform's CRLF, so a spec's expected text goes through `inLineEndingsOf(document, …)`. Python's text mode writes
+  `\r\n`; Run Examples counts a line break as one character since INFRA-211. The runner names the solution as a Python string, with
+  its backslashes doubled on Windows: a spec looks for `pythonLiteral` of the path, not the path.
