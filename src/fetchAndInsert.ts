@@ -96,8 +96,10 @@ interface DiffTab {
 }
 
 /**
- * The tab that holds `document` as a side of a diff editor — either side, as P2-198's decision counts them —, for a file no text editor's
- * tab shows: one the user has open in a diff editor alone. `undefined` when none does.
+ * The tab that holds `document` as a side of a diff editor — either side, as P2-198's decision counts them —: for a file no text editor's
+ * tab shows, one the user has open in a diff editor alone (P2-197); and for a side of no column a command ran in, whatever text tab holds
+ * the file too (P2-433). The first such tab of any group: of two diffs of one file, the one the command ran in is not told apart.
+ * `undefined` when none does.
  */
 function diffTabOf(document: vscode.TextDocument): DiffTab | undefined {
   const uri = document.uri.toString();
@@ -175,9 +177,12 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
     return undefined;
   }
   const tabColumn = textTabColumn(editor.document);
-  if (tabColumn === undefined) {
-    // Open in a diff editor alone, hidden behind another file of its group (BACKLOG P2-197, a human's decision): the diff is shown again and
-    // its side takes the problem, or no diff editor holds the document and nothing does
+  // Open in a diff editor alone, hidden behind another file of its group (BACKLOG P2-197, a human's decision): the diff is shown again and
+  // its side takes the problem, or no diff editor holds the document and nothing does. So too where the command ran in a side of a diff —
+  // an editor of no column — that is open still, whether or not a text tab holds the file as well (BACKLOG P2-433, a human's decision: the
+  // user left the file there): up to it the text tab was shown again, in front of its group, and the diff stayed hidden [executed
+  // 2026-12-03, VS Code 1.74.0 and 1.149.0, the diff and the text tab in one group]
+  if (tabColumn === undefined || (editor.viewColumn === undefined && diffTabOf(editor.document) !== undefined)) {
     return diffShownAgain(editor);
   }
   // Shown again in front of its own group, over what is in front there, with the focus when that group is VS Code's active one, whatever
@@ -207,7 +212,7 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there — as either side of a diff editor too, in
  * that group or in the file's own (P2-186, P2-198) —, else the one that shows it again in its
- * own group, in front — the diff editor it is open in alone, where that is so (P2-197) —: with the focus when that group is VS Code's active one, otherwise without taking it (`editorShowing`;
+ * own group, in front — the diff editor it is open in alone, where that is so (P2-197), and the diff the command ran in, open still (P2-433) —: with the focus when that group is VS Code's active one, otherwise without taking it (`editorShowing`;
  * BACKLOG P2-41, P2-180, P2-185, P2-191). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
  * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188) — unless the first would have replaced the comments
  * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,

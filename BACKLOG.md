@@ -3967,7 +3967,7 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
+### [x] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
 **Why:** The review of P2-415, by reading; not run. Since P2-415 an editor of no column is shown again in the group of the file's text tab
 (`textTabColumn`, `src/fetchAndInsert.ts`), and `diffShownAgain` is reached only where no text tab holds the file. So a command run in a
 diff's side whose diff and the file's own text tab are both hidden behind other files when LeetCode answers has the text tab shown again,
@@ -3979,6 +3979,16 @@ not the diff it ran in. Before P2-415 the file went in front of the active colum
 `vscode.diff` as P2-197 shows one, wherever a text tab of the file is hidden too: the editor the command was handed was that diff's side,
 and the user left the file there. A file whose editor had a column — a text tab — keeps P2-415's rule. Ready: the record reads both
 versions in a throwaway run, as the Done when asks.
+**Done:** this commit — `editorShowing` (`src/fetchAndInsert.ts`) shows the diff again through `diffShownAgain` where the editor the
+command read has no column and a diff's tab holds the file, whatever text tab holds it too; an editor of a column keeps P2-415's rule.
+[executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, a throwaway spec of the suite since removed: the file in a diff alone
+(`openDiffAlone`), its text tab opened in the diff's group meanwhile and another file shown over both] Before: the text tab came in front,
+the diff hidden, the problem in, no error. After: the diff in front, the problem in its side, the text tab behind it, one diff tab, no
+error; the group's `activeTab` named the diff on 1.149.0 and the text tab still on 1.74.0 (GOTCHAS.md, the diff-sides bullet). Three
+unit rows (`src/test/unit/fetchAndInsert.test.ts`): red by the seam before it (two) and by one that asks no column (the control). Not
+measured, left as the review named them: two diffs of one file — the first diff tab is shown, not told apart from the one the command
+ran in —, and a refused `vscode.diff` with a text tab open, reported as a file closed. `npm run check` 3787 tests in 59 files;
+`npm run test:ext` on 1.149.0 371 passing, then 1, exit 0 (2026-12-03)
 
 ### [ ] P2-434 · A notebook cell's editor switched away from is reported as a closed file: no row states it `S`
 **Why:** The review of P2-415, by reading; not run. A notebook cell's editor has no column and its document (`vscode-notebook-cell`) has

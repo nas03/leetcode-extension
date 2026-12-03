@@ -780,6 +780,60 @@ describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mo
 
         expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [document.uri.toString(), before.uri.toString(), 'the file'], document, editor, shown);
     });
+
+    // BACKLOG P2-433 (a human's decision, 2026-12-03). The command ran in the diff's side — an editor of no column — and a text tab holds the file as well, both
+    // hidden behind another file: the diff the command ran in is shown again, not the text tab. Up to it the text tab was shown again, in front of its group, and the
+    // diff stayed hidden [executed 2026-12-03, VS Code 1.74.0 and 1.149.0, a throwaway spec of the suite: the diff and the text tab in one group]. A file whose editor
+    // had a column — a text tab's — keeps P2-415's rule: that tab is shown again, though a diff holds the file too. [executed 2026-12-03, this file alone run] Red by
+    // the seam before P2-433 (the first two); by one that shows the diff wherever a diff's tab holds the file, the editor's column not asked (the third)
+    it('the side of no column, a text tab of the file in the diff\'s group too: the diff is shown again, not the text tab, with the focus', async () => {
+        const { document, before } = hiddenDiff();
+        const editor = new FakeEditor(document, noColumn);
+        // The fixture's claim: the editor the command read has no column, as a diff's side has none
+        expect(editor.viewColumn).toBeUndefined();
+        state.tabbed = [{ uri: document.uri.toString(), viewColumn: 1 }];
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // The text tab in a second group, the active one: the diff is still what is shown again, in its own group, and the focus is not taken there
+    it('the side of no column, a text tab of the file in another group, the active one: the diff is shown again in its group, without the focus', async () => {
+        const { document, before } = hiddenDiff();
+        const editor = new FakeEditor(document, noColumn);
+        const beside = new FakeEditor(new FakeDocument('beside\n'), 2);
+        state.visible = [...state.visible, beside];
+        state.documents = [...state.documents, beside.document];
+        state.tabbed = [{ uri: document.uri.toString(), viewColumn: 2 }];
+        state.active = beside;
+        state.activeGroup = 2;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: true }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // The control: the command ran in the file's text tab — an editor of a column —, and a diff holds the file too: the text tab is shown again, and VS Code's command
+    // is not asked for
+    it('an editor of a column, a diff holding the file too: its text tab is shown again, not the diff', async () => {
+        const { document, editor } = hiddenDiff();
+        expect(editor.viewColumn).toBe(1);
+        state.tabbed = [{ uri: document.uri.toString(), viewColumn: 1 }];
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expect(state.commands).toEqual([]);
+        expect(state.shown).toHaveLength(1);
+        expect(state.shown[0].document).toBe(document);
+        expect(state.shown[0].options).toStrictEqual({ viewColumn: 1, preserveFocus: false });
+        expect(state.shown[0].editor.applied).toEqual([{ line: 0, character: 0, text: inserted }]);
+        expect(document.text).toBe([...problemLines, 'x = 1', ''].join('\n'));
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([insertedMessage]);
+    });
 });
 
 // BACKLOG P2-90 (a human's decision, 2026-11-30). Once the problem is in, the cursor stands on the line after it, at the line's start, on the editor

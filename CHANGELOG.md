@@ -17,6 +17,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   closed the diff while LeetCode answered, the file was shown again in the group you were in, without the focus — what you typed next went
   into no file — and, where its tab was in another group, as a second tab. It is now shown again where its tab is, with the focus when that
   group is the one you are in (BACKLOG P2-415).
+- **A problem fetched from a diff goes back to that diff, though the file has a tab of its own too**: when you ran a command in a side of a
+  diff editor and both the diff and the file's own tab were hidden behind other files while LeetCode answered, the file's own tab was shown
+  again and the diff stayed hidden. The diff you ran the command in is now shown again, and the problem goes into its side (BACKLOG P2-433).
 - **`LeetCode: Run Examples` keeps 100000 characters of what a solution prints on Windows too**: Python ends a printed line with `\r\n`
   there, and the line break was counted as two characters, so fewer were shown than the line under them said. A line break now counts as
   one on every system (BACKLOG INFRA-211).

@@ -288,7 +288,10 @@ written before that day — is this list.
   through VS Code's command `vscode.diff` — the two URIs of its tab's input, the tab's label, `viewColumn` the tab's group's — and inserts into the file's
   side; the diff's one tab is shown in front of its group again, no second one opens, the side was among `visibleTextEditors` at the command's answer in every run so far and is an
   editor of its own, not the one the command read; the focus follows P2-185's rule by that group — by keys on 1.74.0, by the API's answers on both —
-  [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]; a
+  [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]. So with a text tab of the file in the diff's group too, both hidden behind another file
+  (BACKLOG P2-433, a human's decision: the diff a command ran in is shown again): the diff came in front, the text tab kept behind it and no
+  second diff tab, and `activeTab` of the group named the diff on 1.149.0 and still the text tab on 1.74.0, the visible editors the diff's
+  sides [executed 2026-12-03, both versions, a throwaway spec since removed; before the change the text tab came in front]; a
   suite spec states it (`openDiffAlone`, that file), and since BACKLOG P2-197b two more where a key typed afterwards goes — each skipping itself where keys do not
   reach the window (P2-377) —, and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
   Of those two, under the seam's two mutants of the focus in its command [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0, windows without the desktop's focus, the
