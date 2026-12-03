@@ -530,7 +530,10 @@ written before that day — is this list.
   one run. The two lines swapped: the rows green in one run — the window is between two lines of a script —, and the spec that holds the order, by
   whole lines, red. So a stand-in that is sent a signal prints what the other process waits for only once its listener is bound — as the launcher's
   stand-in there prints its `ready` last —; the real one has the corner and cannot close it (the row of `npm run test:ext`: a VS Code stopped at its
-  birth died of the first SIGINT alone, no handler installed yet) (BACKLOG INFRA-191).
+  birth died of the first SIGINT alone, no handler installed yet) (BACKLOG INFRA-191). The two stand-ins of the launcher there are held so by
+  whole lines too since INFRA-192 [executed 2026-12-03, macOS arm64, Node v24.18.0, three runs of the file each]: INFRA-152's, its `ready`
+  moved above its listeners, had its SIGTERM and SIGHUP rows red in five of six, dead of the signal; INFRA-159's writes its `ready` from a
+  `data` callback, a later turn than its script's lines, and its rows stayed green with the line moved up — only the order spec was red.
 - A QuickPick's `detail` is one line, cut with an ellipsis at the list's edge, and a line break in it makes no second row [executed 2026-12-03,
   macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; the page read as the bullet on reading it from the suite says, by a child Node since
   removed]: the row of an item with a label and a detail is two lines, 44 px — the label, then the detail in `.quick-input-list-label-meta`,

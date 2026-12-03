@@ -435,6 +435,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   of SIGINT, so the launcher's first SIGINT could end it in the window between the two lines: one run in seven on one machine was red
   by it, `Exit code: SIGINT` where `Exit code: 0` is expected. The stand-in binds its listener before it prints the line, and a unit
   test holds it to that order. No change to the extension's behaviour (BACKLOG INFRA-191).
+- The two stand-ins of the launcher in the same unit tests print the line their test waits for once their listeners are bound, by a
+  comment alone until now; a unit test holds each to that order by whole lines. For the stand-in of the SIGTERM and SIGHUP rows the line
+  moved first turned those rows red in five of six, on one machine. No change to the extension's behaviour (BACKLOG INFRA-192).
 - `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
   extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
   tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the
