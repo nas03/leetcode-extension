@@ -1,9 +1,10 @@
+import { spawn, spawnSync } from 'child_process';
 import { EventEmitter } from 'events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, join, resolve } from 'path';
+import { basename, dirname, join, resolve, sep } from 'path';
 import type { ProgressReport } from '@vscode/test-electron';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadDeadlineMs, downloadVSCode, endAsSignalled, underDeadline } from '../vscodeDownload';
 import type { DownloadWhere } from '../vscodeDownload';
 
@@ -11,7 +12,8 @@ import type { DownloadWhere } from '../vscodeDownload';
  * The deadline on the download of VS Code behind `npm run test:ext` (INFRA-18). `src/test/runTest.ts` starts VS Code as
  * soon as it is loaded, so what it does to the download is in `src/test/vscodeDownload.ts`, pure, and is tried here. The
  * launcher itself is read as text, for the statements that hand the download to that module. The first group tries the
- * deadline, the signals and the staged archive (`underDeadline`); the second the rule of the cache around it (INFRA-20a).
+ * deadline, the signals and the staged archive (`underDeadline`); the second the rule of the cache around it (INFRA-20a);
+ * the third where the library stages its archive and what a run that is gone leaves (INFRA-20b).
  */
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
@@ -27,8 +29,12 @@ async function withTempDir(body: (dir: string) => void | Promise<void>): Promise
   }
 }
 
-// An archive as @vscode/test-electron stages one in the temporary folder while it downloads: by this name.
+// An archive as @vscode/test-electron stages one while it downloads a zip off Windows: by this name.
 const archive = (dir: string, name = 'vscode-test-1.zip') => join(dir, name);
+
+// Where the library stages it while a call of the helper's runs: the folder `os.tmpdir()` names then, which the helper makes the
+// temporary folder of the run's own (INFRA-20b). A download that stages one here does to the folders what the library does.
+const libraryArchive = (): string => archive(tmpdir());
 
 // @vscode/test-electron's module of the download: where alone it is written what the library stages while it downloads (INFRA-38).
 const librarySource = () => readFileSync(resolve(root, 'node_modules', '@vscode', 'test-electron', 'out', 'download.js'), 'utf8');
@@ -46,18 +52,20 @@ function failureMessage(download: () => Promise<string>, tmp: string): Promise<s
 }
 
 describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownload.ts)', () => {
-  // Each download stands in for @vscode/test-electron's and does to the folder what that does. The deadline is the spec's:
-  // the launcher's is ten minutes. It is given no cache: what the rule of the cache adds is the next group's.
+  // Each download stands in for @vscode/test-electron's and does to the folders what that does: it stages its archive where `os.tmpdir()`
+  // points while it runs (`staged`). `tmp` stands for the temporary folder the runs share. The deadline is the spec's: the launcher's is ten
+  // minutes. It is given no cache: what the rule of the cache adds is the next group's.
 
   it('gives the executable path of a download that finishes in time', async () =>
     withTempDir(async (tmp) => {
       const executable = await underDeadline(async () => {
-        writeFileSync(archive(tmp), 'the archive, staged while it comes');
+        writeFileSync(libraryArchive(), 'the archive, staged while it comes');
         return '/cache/vscode-darwin-arm64-1.148.0/Visual Studio Code.app';
       }, { tmp });
       expect(executable).toBe('/cache/vscode-darwin-arm64-1.148.0/Visual Studio Code.app');
-      // After a download that finished the folder is the library's: it removes its archive itself.
-      expect(readdirSync(tmp)).toEqual(['vscode-test-1.zip']);
+      // After a download that finished nothing of the run is in the folder the runs share: the library removes its archive itself, and
+      // the temporary folder of the run's own it was staged in goes with it (INFRA-20b).
+      expect(readdirSync(tmp)).toEqual([]);
     }));
 
   it('fails after the stated time when the download has not finished, saying so, and removes the archive it staged and nothing else', async () =>
@@ -66,7 +74,7 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
       writeFileSync(join(tmp, 'vscode-test-abc'), 'a profile of the extension tests, no archive');
       const started = Date.now();
       const run = underDeadline(async () => {
-        writeFileSync(archive(tmp), 'half the archive');
+        writeFileSync(libraryArchive(), 'half the archive');
         writeFileSync(join(tmp, 'notes-1.zip'), "another program's zip, made while the download ran");
         return new Promise<never>(() => {}); // one that keeps coming slowly, or an extraction that hangs
       }, { tmp, deadline: 200 });
@@ -87,48 +95,57 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
 
   it('removes the archive of a download that fails by itself too, and is that failure which is thrown', async () =>
     withTempDir(async (tmp) => {
+      const shared = tmpdir();
       const run = underDeadline(async () => {
-        writeFileSync(archive(tmp), 'half the archive');
+        writeFileSync(libraryArchive(), 'half the archive');
         throw new Error('Failed to download and unzip VS Code 1.148.0');
       }, { tmp });
       await expect(run).rejects.toThrow('Failed to download and unzip VS Code 1.148.0');
       expect(readdirSync(tmp)).toEqual([]);
+      expect(tmpdir(), 'TMPDIR what it was').toBe(shared);
     }));
 
   // INFRA-38. What becomes of the archive is @vscode/test-electron's doing, and the message says it for each of its ways, as the
-  // last spec here reads them in the library's own out/download.js: a zip off Windows is staged in the temporary folder, and is
-  // removed; a .tar.gz — streamed into tar as it comes — and a zip on Windows — read into memory — are never staged, and there is
-  // nothing to remove. Each download here does to the folder what the library does. The message's two sentences are pinned as
-  // written, platforms named: a message reworded turns its spec red, and the sentence here is changed with it.
-  it('says that the archive is removed where the library stages one — a zip off Windows, under the name the library gives it — and removes it', async () =>
+  // last spec here reads them in the library's own out/download.js: a zip off Windows is staged in a temporary folder of the run's own
+  // (INFRA-20b), and is removed with it; a .tar.gz — streamed into tar as it comes — and a zip on Windows — read into memory — are never
+  // staged, and the folder is removed empty. Each download here does to the folders what the library does. The message's sentences are
+  // pinned as written, platforms named: a message reworded turns its spec red, and the sentence here is changed with it.
+  it('says that the archive is removed with the temporary folder of the run\'s own where the library stages one — a zip off Windows, under the name the library gives it — and removes both', async () =>
     withTempDir(async (tmp) => {
-      // Read before the download begins: a library that stages under another name fails here, by its own message.
-      const staged = join(tmp, stagedArchiveName());
+      const shared = tmpdir();
       const message = await failureMessage(async () => {
-        writeFileSync(staged, 'half the archive');
+        // By the name the library gives it, read from its own module before the download begins.
+        writeFileSync(archive(tmpdir(), stagedArchiveName()), 'half the archive');
         return new Promise<never>(() => {});
       }, tmp);
-      expect(message).toContain('Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed;');
+      expect(message).toContain('Where the library stages the archive — a zip, on macOS —, it is in a temporary folder of this run\'s own, which is removed whole with it;');
+      // And what else the deadline removes: the folder under the cache that the library extracts into (`downloadVSCode`), and what is left of it.
+      expect(message).toContain('The folder of the run\'s own under .vscode-test that the library was extracting into is removed; where the library is still writing into it, that can fail — it is named —, the writing goes on until it ends, and the next run removes what is left.');
       expect(readdirSync(tmp)).toEqual([]);
+      expect(tmpdir(), 'TMPDIR what it was').toBe(shared);
     }));
 
   it('says that none is staged where the library streams a .tar.gz into tar, or reads a zip into memory', async () =>
     withTempDir(async (tmp) => {
-      // As the library streams a .tar.gz, this writes nothing to the temporary folder: tar fills a folder of the cache.
+      const shared = tmpdir();
+      // As the library streams a .tar.gz, this writes nothing: tar fills a folder of the cache.
       const message = await failureMessage(async () => new Promise<never>(() => {}), tmp);
-      expect(message).toContain('where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none.');
-      expect(readdirSync(tmp)).toEqual([]); // the stand-in staged nothing, as the library stages nothing
+      expect(message).toContain('where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it stages none, and that folder is removed empty.');
+      expect(readdirSync(tmp)).toEqual([]); // the stand-in staged nothing, as the library stages nothing, and the empty folder is gone
+      expect(tmpdir(), 'TMPDIR what it was').toBe(shared);
     }));
 
   // INFRA-38. Read in @vscode/test-electron itself: the transpiled text of 3.1.0's out/download.js, the only place where it is written
-  // what the library stages. Red after a bump of the library means read its unzipVSCode again — a library that stages elsewhere, or
-  // under another name, changes the message of both modules and what their patterns look for (`stagedArchive`, `STAGED_ARCHIVE`).
+  // what the library stages. Red after a bump of the library means read its unzipVSCode again — a library that stages elsewhere leaves the
+  // launcher's archive in the folder the runs share, where nothing of it looks (INFRA-20b), and one that stages under another name changes
+  // the message of both modules and what the probe's pattern looks for (`STAGED_ARCHIVE`).
   it('reads in the library where an archive is staged: a zip off Windows, under the name that is removed; a .tar.gz is piped into tar', () => {
     const library = librarySource();
     // Two ways with an archive, told by its name: a zip, and everything else — the .tar.gz of a Linux build.
     expect(library).toMatch(/const isZip = fileName\?\.endsWith\('zip'\) \?\? url\.endsWith\('\.zip'\);/);
     expect(library).toMatch(/format: isZip \? 'zip' : 'tgz'/);
-    // The staged file is in the temporary folder, by the name `stagedArchiveName` reads.
+    // The staged file is where `os.tmpdir()` points — which `TMPDIR` turns to a folder of the run's own for the call (INFRA-20b) —, by
+    // the name `stagedArchiveName` reads.
     expect(library).toMatch(/path\.join\(\(0, os_1\.tmpdir\)\(\), `vscode-test-\$\{Date\.now\(\)\}\.zip`\)/);
     // It is written once, in the else of the library's own test for Windows — its comment above names the way —: in the zip way,
     // and off Windows. The tar.gz way stages none.
@@ -146,22 +163,23 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
     it(`removes the archive it staged when ${signal} comes during the download, and then ends as the signal would have`, async () =>
       withTempDir(async (tmp) => {
         writeFileSync(archive(tmp, 'vscode-test-0.zip'), 'an archive a run that was killed left');
+        const shared = tmpdir();
         const signals = new EventEmitter();
-        const ended: { signal: string; left: string[] }[] = [];
-        const end = (by: NodeJS.Signals) => ended.push({ signal: by, left: readdirSync(tmp).sort() });
+        const ended: { signal: string; left: string[]; tmpdir: string }[] = [];
+        const end = (by: NodeJS.Signals) => ended.push({ signal: by, left: readdirSync(tmp).sort(), tmpdir: tmpdir() });
         let staged!: () => void;
         const arrived = new Promise<void>((resolve) => (staged = resolve));
         void underDeadline(async () => {
-          writeFileSync(archive(tmp), 'half the archive');
+          writeFileSync(libraryArchive(), 'half the archive');
           staged();
           return new Promise<never>(() => {});
         }, { tmp, signals, end });
         await arrived;
         expect(signals.listenerCount(signal), 'a listener while it downloads').toBe(1);
         signals.emit(signal);
-        // Removed before the end, and only the archive of this download; its listeners are gone, so the signal sent again is
-        // the default's, which ends the process.
-        expect(ended).toEqual([{ signal, left: ['vscode-test-0.zip'] }]);
+        // Removed before the end — the archive with the temporary folder of the run's own it was staged in (INFRA-20b) —, and only
+        // the archive of this download; its listeners are gone, so the signal sent again is the default's, which ends the process.
+        expect(ended).toEqual([{ signal, left: ['vscode-test-0.zip'], tmpdir: shared }]);
         for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
           expect(signals.listenerCount(each), each).toBe(0);
         }
@@ -190,7 +208,7 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
         let staged!: () => void;
         const arrived = new Promise<void>((resolve) => (staged = resolve));
         void underDeadline(async () => {
-          writeFileSync(archive(tmp), 'half the archive');
+          writeFileSync(libraryArchive(), 'half the archive');
           staged();
           return new Promise<never>(() => {});
         }, { tmp, signals });
@@ -218,17 +236,22 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
     }
   });
 
-  // Permissions hold nobody back as root, and on Windows they do not stop a file from being removed.
-  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names an archive it cannot remove, and fails with the download all the same', async () =>
+  // Permissions hold nobody back as root, and on Windows they do not stop a folder from being removed.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names the temporary folder of the run\'s own it cannot remove, and fails with the download all the same', async () =>
     withTempDir(async (tmp) => {
       const named = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let own = '';
       try {
         await expect(underDeadline(async () => {
-          writeFileSync(archive(tmp), 'half the archive');
-          chmodSync(tmp, 0o500); // as if the archive were held: nothing inside the folder can be removed any more
+          writeFileSync(libraryArchive(), 'half the archive');
+          own = tmpdir();
+          chmodSync(tmp, 0o500); // as if the folder were held: nothing inside `tmp` can be removed from it any more
           return new Promise<never>(() => {});
         }, { tmp, deadline: 100 })).rejects.toThrow('the download of VS Code did not finish within 100 ms');
-        expect(named).toHaveBeenCalledWith(`left ${archive(tmp)}: remove it by hand`);
+        // The archive in it went; the folder itself could not leave the folder the runs share. Named once: it is the folder that is removed, not the archive apart.
+        expect(named).toHaveBeenCalledTimes(1);
+        expect(named).toHaveBeenCalledWith(`left ${own}: remove it by hand`);
+        expect(readdirSync(own)).toEqual([]);
       } finally {
         named.mockRestore();
         chmodSync(tmp, 0o700);
@@ -244,6 +267,24 @@ describe('a download goes into a folder of the run\'s own and is moved into plac
   const install = 'vscode-testplatform-1.148.0'; // as the library names the folder of an install: vscode-<platform>-<version>
   const mark = join(install, 'is-complete');
   const executable = (folder: string): string => join(folder, install, 'Visual Studio Code.app', 'Contents', 'MacOS', 'Code');
+
+  // The launcher gives no temporary folder, and the helper's own is the machine's: each download here would stage in it, and sweep it
+  // (INFRA-20b). For this group the machine's is a folder of the spec's own — `os.tmpdir()` reads `TMPDIR` —, gone after each spec.
+  let machine: string;
+  let had: string | undefined;
+  beforeEach(() => {
+    had = process.env.TMPDIR;
+    machine = mkdtempSync(join(tmpdir(), 'vscode-download-'));
+    process.env.TMPDIR = machine;
+  });
+  afterEach(() => {
+    if (had === undefined) {
+      delete process.env.TMPDIR;
+    } else {
+      process.env.TMPDIR = had;
+    }
+    rmSync(machine, { recursive: true, force: true });
+  });
 
   /** An install complete in `folder`, as the library leaves one; `code` is what its executable holds. */
   function held(folder: string, code = 'the executable'): void {
@@ -300,8 +341,10 @@ describe('a download goes into a folder of the run\'s own and is moved into plac
       const given = download.mock.calls.map(([where]) => where.cachePath);
       expect(given).toHaveLength(2);
       expect(given[0]).toBe(cache);
-      // Under the cache — one volume, which the rename needs —, and gone once the install is out of it.
+      // Under the cache — one volume, which the rename needs —, gone once the install is out of it, and named with the run's pid, by
+      // which the next run removes it where this one is gone before the end (INFRA-20b).
       expect(dirname(given[1] ?? '')).toBe(cache);
+      expect(basename(given[1] ?? '').startsWith(`download-${process.pid}-`)).toBe(true);
       expect(existsSync(given[1] ?? '')).toBe(false);
       expect(readdirSync(cache)).toEqual([install]);
       expect(readdirSync(join(cache, install)).sort()).toEqual(['Visual Studio Code.app', 'is-complete']);
@@ -502,6 +545,233 @@ describe('a download goes into a folder of the run\'s own and is moved into plac
       expect(util).toMatch(branch);
     }
   });
+});
+
+// INFRA-20b. Where the library stages its archive, and what a run that is gone leaves: tried without a VS Code. The library stages its
+// archive where `os.tmpdir()` points — the temporary folder the runs share —, and names it by the time of its making alone. The sweep of
+// INFRA-18, every archive that appeared in that folder since the call began, met another run's in progress ever since INFRA-20a lets two
+// runs download together: it removed it, and that run's unzip failed. And a run killed with SIGKILL, or one whose last removal failed,
+// leaves its folders under the cache and under the temporary folder: each is named with the run's pid, by which the next run removes them.
+describe('the library stages its archive in a temporary folder of the run\'s own, and what a run that is gone left is removed by the next run (INFRA-20b)', () => {
+  // The name of the folder of the run's own, as the helper gives it: the claim the sweep stands on [executed 2026-12-03, Node v24.18.0,
+  // macOS: `mkdtemp` ends it with six letters and digits].
+  const ownName = /^download-(\d+)-[A-Za-z0-9]{6}$/;
+
+  /** The pid of a child that has ended: that of a run that is gone. */
+  function gone(): number {
+    const child = spawnSync(process.execPath, ['-e', '']);
+    expect(child.status).toBe(0);
+    expect(child.pid).toBeDefined();
+    return child.pid ?? 0;
+  }
+
+  /** A folder of a run's own with half an install in it, as a run that is gone left it. */
+  function left(...path: string[]): string {
+    mkdirSync(join(...path, 'half'), { recursive: true });
+    writeFileSync(join(...path, 'half', 'install'), '');
+    return join(...path);
+  }
+
+  /** Puts `TMPDIR` back as `had`: unset where it was not set. */
+  function putBack(had: string | undefined): void {
+    if (had === undefined) {
+      delete process.env.TMPDIR;
+    } else {
+      process.env.TMPDIR = had;
+    }
+  }
+
+  // What the rule stands on, read of Node itself: `os.tmpdir()` is not a value held from its first call. On Windows it reads TEMP.
+  it.skipIf(process.platform === 'win32')('stands on os.tmpdir() reading TMPDIR at each call', async () =>
+    withTempDir(async (dir) => {
+      const had = process.env.TMPDIR;
+      try {
+        delete process.env.TMPDIR;
+        const before = tmpdir();
+        process.env.TMPDIR = join(dir, 'one');
+        expect(tmpdir()).toBe(join(dir, 'one'));
+        process.env.TMPDIR = join(dir, 'two');
+        expect(tmpdir()).toBe(join(dir, 'two'));
+        delete process.env.TMPDIR;
+        expect(tmpdir()).toBe(before);
+      } finally {
+        putBack(had);
+      }
+    }));
+
+  it('the library stages its archive in a temporary folder of the run\'s own while the call runs — under the folder the runs share, named with the run\'s pid —, gone with the archive once the call is over', async () =>
+    withTempDir(async (tmp) => {
+      const shared = tmpdir();
+      let own = '';
+      const executable = await underDeadline(async () => {
+        own = tmpdir(); // read as the library reads it when it stages
+        writeFileSync(archive(own), 'the archive, staged while it comes');
+        return '/cache/vscode-darwin-arm64-1.148.0/Visual Studio Code.app';
+      }, { tmp });
+      expect(executable).toBe('/cache/vscode-darwin-arm64-1.148.0/Visual Studio Code.app');
+      // Not the folder the runs share: a folder of the run's own under it.
+      expect(dirname(own)).toBe(tmp);
+      expect(own.startsWith(join(tmp, `download-${process.pid}-`))).toBe(true);
+      expect(ownName.test(basename(own))).toBe(true);
+      // Gone with what was in it, and `TMPDIR` what it was.
+      expect(existsSync(own)).toBe(false);
+      expect(tmpdir()).toBe(shared);
+      expect(readdirSync(tmp)).toEqual([]);
+    }));
+
+  it('leaves another run\'s archive in the folder the runs share alone, and removes its own with its folder, when the call does not finish', async () =>
+    withTempDir(async (tmp) => {
+      const other = archive(tmp, 'vscode-test-1700000000000.zip');
+      const shared = tmpdir();
+      let own = '';
+      const run = underDeadline(async () => {
+        own = tmpdir();
+        writeFileSync(archive(own), 'half the archive');
+        // Another run stages its archive in the folder the runs share while this one downloads: it appeared since this call began —
+        // the archive the sweep of INFRA-18 met.
+        writeFileSync(other, "another run's archive, half of it");
+        return new Promise<never>(() => {}); // one that keeps coming slowly, or an extraction that hangs
+      }, { tmp, deadline: 100 });
+      await expect(run).rejects.toThrow('the download of VS Code did not finish within 100 ms');
+      expect(readFileSync(other, 'utf8')).toBe("another run's archive, half of it");
+      expect(existsSync(own)).toBe(false);
+      expect(readdirSync(tmp)).toEqual(['vscode-test-1700000000000.zip']);
+      expect(tmpdir(), 'TMPDIR what it was').toBe(shared);
+    }));
+
+  it('leaves TMPDIR as it found it — as it was written, and unset where it was not set —, the archive staged in a folder of the run\'s own either way', async () =>
+    withTempDir(async (tmp) => {
+      const had = process.env.TMPDIR;
+      try {
+        // As Linux's runner leaves it, and as a shell hands it over — with a trailing slash, which `os.tmpdir()` drops.
+        for (const asFound of [undefined, `${tmpdir()}${sep}`] as const) {
+          putBack(asFound);
+          const before = tmpdir();
+          let own = '';
+          await underDeadline(async () => {
+            own = tmpdir();
+            return 'the executable';
+          }, { tmp });
+          expect(dirname(own), String(asFound)).toBe(tmp);
+          expect(process.env.TMPDIR).toBe(asFound);
+          expect(tmpdir()).toBe(before);
+        }
+        expect(readdirSync(tmp)).toEqual([]);
+      } finally {
+        putBack(had);
+      }
+    }));
+
+  it('puts TMPDIR back only where it still names the folder of the run\'s own: what another set it to during the call stands', async () =>
+    withTempDir(async (tmp) => {
+      const had = process.env.TMPDIR;
+      try {
+        const elsewhere = join(tmp, 'elsewhere');
+        mkdirSync(elsewhere);
+        await underDeadline(async () => {
+          process.env.TMPDIR = elsewhere; // as another might, while the call runs
+          return 'the executable';
+        }, { tmp });
+        expect(process.env.TMPDIR).toBe(elsewhere);
+        // The folder of the run's own went all the same.
+        expect(readdirSync(tmp)).toEqual(['elsewhere']);
+      } finally {
+        putBack(had);
+      }
+    }));
+
+  // Two calls of one process are two runs started together, as the spec of INFRA-20a tries them: the launcher makes one. The second
+  // stages in the first one's folder; neither may leave `TMPDIR` naming a folder that is gone, whichever ends first.
+  it('two calls of one process, whichever ends first: both stage in the first one\'s folder, and TMPDIR is what it was when both are over', async () =>
+    withTempDir(async (tmp) => {
+      const had = process.env.TMPDIR;
+      try {
+        const shared = tmpdir();
+        for (const firstEndsFirst of [true, false]) {
+          const own: string[] = [];
+          const call = (wait: Promise<void>): Promise<string> => underDeadline(async () => {
+            own.push(tmpdir());
+            await wait;
+            return 'the executable';
+          }, { tmp });
+          let release!: () => void;
+          const gate = new Promise<void>((resolve) => (release = resolve));
+          const starts = firstEndsFirst ? [call(Promise.resolve()), call(gate)] : [call(gate), call(Promise.resolve())];
+          // The one that ends first waits for nothing.
+          expect(await starts[firstEndsFirst ? 0 : 1]).toBe('the executable');
+          release();
+          expect(await Promise.all(starts)).toEqual(['the executable', 'the executable']);
+          expect(own).toHaveLength(2);
+          expect(own[1]).toBe(own[0]);
+          expect(dirname(own[0])).toBe(tmp);
+          expect(existsSync(own[0])).toBe(false);
+          expect(process.env.TMPDIR).toBe(had);
+          expect(tmpdir()).toBe(shared);
+          expect(readdirSync(tmp)).toEqual([]);
+        }
+      } finally {
+        putBack(had);
+      }
+    }));
+
+  it('removes the folders of a run that is gone from the cache and from the folder the runs share, and keeps those of a run that lives and what is not so named', async () =>
+    withTempDir(async (tmp) => {
+      const cache = join(tmp, 'cache');
+      mkdirSync(cache);
+      const living = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)']);
+      try {
+        // After the other process started, so that the number is neither its nor — no process being started until the call — one taken again.
+        const dead = String(gone());
+        const ofGone = [left(cache, `download-${dead}-AbC123`), left(tmp, `download-${dead}-Zy9876`)];
+        // A run that lives: this one — a call removes nothing of its own while it runs —, and another process's.
+        const alivePid = String(living.pid);
+        const ofLiving = [left(cache, `download-${process.pid}-AbC123`), left(tmp, `download-${process.pid}-Zy9876`), left(cache, `download-${alivePid}-AbC123`)];
+        // And one that is there and not this one's to signal: the system's first process, where there is one — Windows has none.
+        const notOurs = process.platform === 'win32' ? [] : [left(cache, 'download-1-AbC123')];
+        // Not the name of the folder of a run, whatever number is in it: another's folders stay.
+        const ofOthers = [left(tmp, `download-${dead}-AbC12`), left(tmp, `download-${dead}-AbC1234`), left(tmp, `downloads-${dead}-AbC123`), left(tmp, `download-${dead}_AbC123`)];
+        const kept = archive(tmp, 'vscode-test-1700000000000.zip');
+        writeFileSync(kept, "an archive in the folder the runs share, no folder of a run's");
+        const download = vi.fn(async (): Promise<string> => '/cache/vscode-testplatform-1.148.0/Code'); // names no version first: its answer stands, and nothing is downloaded
+        expect(await downloadVSCode(download, { cache, tmp })).toBe('/cache/vscode-testplatform-1.148.0/Code');
+        for (const folder of ofGone) {
+          expect(existsSync(folder), folder).toBe(false);
+        }
+        for (const folder of [...ofLiving, ...notOurs, ...ofOthers]) {
+          expect(existsSync(join(folder, 'half', 'install')), folder).toBe(true);
+        }
+        expect(existsSync(kept)).toBe(true);
+      } finally {
+        living.kill();
+      }
+    }));
+
+  // Permissions hold nobody back as root, and on Windows they do not stop a folder from being removed.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names a folder of a run that is gone it cannot remove, downloads all the same, and removes it on the next call', async () =>
+    withTempDir(async (tmp) => {
+      const named = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const folder = left(tmp, `download-${gone()}-AbC123`);
+      const held = join(folder, 'half');
+      const cache = join(tmp, 'cache');
+      const download = vi.fn(async (): Promise<string> => '/cache/vscode-testplatform-1.148.0/Code');
+      try {
+        chmodSync(held, 0o500); // as if the install were held: nothing inside that folder can be removed any more
+        expect(await downloadVSCode(download, { cache, tmp })).toBe('/cache/vscode-testplatform-1.148.0/Code');
+        expect(named).toHaveBeenCalledTimes(1);
+        expect(named).toHaveBeenCalledWith(`left ${folder}: remove it by hand`);
+        expect(existsSync(join(held, 'install'))).toBe(true);
+        // What is left stays for the next run, which tries again.
+        chmodSync(held, 0o700);
+        expect(await downloadVSCode(download, { cache, tmp })).toBe('/cache/vscode-testplatform-1.148.0/Code');
+        expect(existsSync(folder)).toBe(false);
+        expect(named).toHaveBeenCalledTimes(1);
+      } finally {
+        named.mockRestore();
+        if (existsSync(held)) {
+          chmodSync(held, 0o700);
+        }
+      }
+    }));
 });
 
 describe('src/test/runTest.ts', () => {

@@ -107,6 +107,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The launcher of `npm run test:ext` has `@vscode/test-electron` stage the archive it downloads in a temporary folder of the run's
+  own, removed whole once the call is over. The archive used to go into the temporary folder every run shares, and the launcher
+  removed from it every archive of the library's naming that appeared while its own download ran — another run's in progress, since
+  two runs may download together, whose unzip then failed. The folders a run leaves behind — under `.vscode-test` and in the
+  temporary folder, named with the run's process id — are removed by the next run where no process has that number: a run killed
+  with `SIGKILL`, or one whose last removal failed, used to leave them for ever. Measured on macOS with the library's own download
+  of 1.74.0 (BACKLOG INFRA-20b). The keybinding probe's copy of the helper still stages in the shared folder (INFRA-20c). No change
+  to the extension's behaviour.
 - The launcher's download of VS Code goes into a folder of the run's own under `.vscode-test` and is moved into place by one rename
   once it is complete. The lanes share that folder, and `@vscode/test-electron` removes the folder of an install at the start of every
   attempt: two runs that downloaded one build into it together each removed what the other wrote, and the first to finish marked the

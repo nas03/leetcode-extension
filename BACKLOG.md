@@ -10996,6 +10996,20 @@ argument, or a setting of the profile it hands VS Code —; if so, it does, with
 line for a human on the folders standing.
 **Notes:** Filed beside INFRA-159 by the tooling lane, which has no inbox; the integrator routes it.
 
+### [ ] INFRA-190 · Two calls of the download helper in one process share the first one's temporary folder, which that one removes at its end `S`
+**Why:** Review of INFRA-20b. `underDeadline` (`src/test/vscodeDownload.ts`) sets `TMPDIR` to a temporary folder of the run's own for
+the call's duration, and a call that finds `TMPDIR` naming a folder of this process's own (`held`) stages there and manages nothing:
+the launcher makes one call, and the spec of INFRA-20a starts two together. So the holder's end removes the folder with the other
+call's archive in it, and that call stages from there in the folder the runs share — a spec's case alone —; and a `TMPDIR` of the
+user's that happens to be named `download-<this pid>-<six>` makes the first call skip the staging. The review's design: the root read
+once when the outermost call begins, a sibling folder for each call, and `TMPDIR` put back to what the call found where that stands
+and to what the outermost found otherwise — a count kept by the module.
+**Done when:** each call of one process has a temporary folder of its own and removes that alone, whatever order they end in; a spec
+starts three and ends them in each order, and holds `TMPDIR` to what stood before the first; the `held` rule is gone, with its spec;
+no folder of the spec's is left in the machine's temporary folder.
+**Notes:** Filed beside INFRA-181 by the tooling lane, which has no inbox; the integrator routes it. INFRA-20c ports to the probe what
+the launcher's helper is: read this with it.
+
 ### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
 (`src/test/brokenOutput.ts`) emits it. SIGTERM — `kill <pid of the launcher>` — or SIGHUP — a terminal closed — ends the launcher
@@ -11747,7 +11761,7 @@ run above, and INFRA-20b's Why given that road; the size counted again —, and 
 removal for Windows. Its last, mutants green and harmless: one taken, the name of an install; the stage test of the reporter left as said
 above. No second pass: the fixes are the session's own, with the mutants above.
 
-### [ ] INFRA-20b · The download's helpers tell their own archive from another run's, and remove what a run that is gone left `S`
+### [x] INFRA-20b · The download's helpers tell their own archive from another run's, and remove what a run that is gone left `M`
 **Why:** INFRA-20a lets two runs download at once by design, so the sweep of INFRA-18 — every `vscode-test-<n>.zip` that appeared in the
 temporary folder since its own call began — now meets another run's archive in progress more often than before: it removes it, that run's unzip
 fails, and the library tries again. The library names the archive by the time of its making alone, so a run cannot tell its own by the name.
@@ -11760,6 +11774,54 @@ failed output alike; a spec of INFRA-20a pins that the failure is named. CI's sa
 `os.tmpdir()` reads as the library calls it; not run on Windows, where it stages none —, removed whole, so that another run's archive in the
 temporary folder the runs share is not touched; the folders a run that is gone left — the pid is in the folder's name — are removed from the
 cache and from the temporary folder by the next run; a spec tries each without a VS Code; the message of the deadline says what is removed.
+**Done:** this commit — the library stages its archive in a temporary folder of the run's own. `underDeadline` (`src/test/vscodeDownload.ts`)
+makes one under `tmp` — the system's temporary folder by default —, `mkdtemp`'s `download-<pid>-…`, and for the call's duration `TMPDIR`
+names it, which `os.tmpdir()` reads at each call [executed 2026-12-03, Node v24.18.0, macOS: set twice and read twice, and `/tmp` once
+deleted]. The folder goes whole when the call is over — after a download that finished, by the library's own failure, past the deadline
+and on each of the three signals —, and `TMPDIR` is what it was: as it was written, and unset where it was not. INFRA-18's sweep by name
+is gone: nothing of the launcher looks in the folder the runs share. The folders of the runs that are gone — `download-<pid>-` and six
+letters and digits, under the cache and under the temporary folder — are removed before each call where no process has the number
+(`process.kill(pid, 0)`; `EPERM` is a process there, not this one's to signal): from the cache by `downloadVSCode`, from the temporary
+folder by `underDeadline`. The message of the deadline says what is removed: the archive with the folder of the run's own, that folder
+empty where the library stages none, the folder under `.vscode-test`, and what is left of it by the next run. README and two rows of
+CLAUDE.md say so. The probe's copy of the helper is INFRA-20c's, and sweeps by name until then.
+**Specs** (`src/test/unit/vscodeDownload.test.ts`): eight new; INFRA-18's and INFRA-21's stand-ins stage where the library does, in
+`tmpdir()` as it is read then, and the message's two pinned sentences are changed with it; four of them read `TMPDIR` after a call that
+did not finish, at their own line. INFRA-20a's group gives the launcher's call, which names no temporary folder, a machine's of the
+spec's own (`beforeEach` sets `TMPDIR`): without it each of its fifteen calls staged in this machine's temporary folder and swept it —
+the review's. The helper was written before its specs this time, so the red is the mutants', each restored after: INFRA-18's sweep by
+name back in `tmp` — 5 red, another run's archive among them; the code as it was —; `TMPDIR` not set — 5 —; not put back when the
+call is over — 32, the worker's temporary folder gone after the first call —; not put back when the call did not finish alone — the
+four, each at its line —; not put back before the end on a signal — 28 —; the folder kept after a download that finished — 4 —; kept
+when the call did not finish — 10 —; a second call of one process given a folder of its own — 18, from the two runs INFRA-20a starts
+together —; `removeGone` not called on the temporary folder — 2 — and on the cache — 1 —; the living taken for the gone — 2 —; the name
+read by its prefix alone — 1 —; `EPERM` read as gone — 1 —; the folder under the cache not named with the pid — 1 —; `TMPDIR` put back
+over what another set it to — 1.
+[executed 2026-12-03, macOS arm64, @vscode/test-electron 3.1.0, a throwaway spec since removed, its cache a folder of its own under the
+temporary folder, removed after] The library itself through the helper, 1.74.0 asked for, four runs: in the last the archive was first
+seen 1255 ms after the start in `<the temporary folder>/download-<pid>-…/vscode-test-<ms>.zip` and grew to 123,893,025 bytes; the call
+answered in 18.7 s with the executable under the cache, which held `vscode-darwin-arm64-1.74.0` alone; the folder the runs share held
+no archive of the library's naming and no folder of a run after the call, and `TMPDIR` was what it had been. The three before said the
+same of the path (16.8 s, 17.1 s, and a first of 32.5 s whole). Unlooked, the sweep once: the mutant that kept the folder after a
+download that finished left one per call of INFRA-20a's specs in this machine's temporary folder, and the throwaway's last two runs
+found none; a `vscode-test-1.zip` of 16 bytes that the mutant which set no `TMPDIR` left in the shared folder was read and removed.
+Not run: Windows — the library stages none there and `os.tmpdir()` reads `TEMP`; `process.kill(pid, 0)` is Node's as read, and the
+review reads libuv's `uv_kill` there as answering `ESRCH` where it may not open the process, so a process of another account's would
+read as gone; the six of `mkdtemp` are libuv's on every platform as read —; Linux's Node 22, where the spec reads `os.tmpdir()` in CI;
+the launcher itself on a cold cache, as INFRA-20a's; a run that is gone by a real kill. **Left open:** past the deadline `TMPDIR` is
+what it was at once, and the library's call goes on until the launcher exits at its report: an archive the library stages from there,
+asked again, is in the folder the runs share, under its own name, and nothing removes it — not seen; the review's way is not to put
+`TMPDIR` back on that road, so that a library asked again stages nowhere and fails at once — a human's call. Two calls of one process
+— a spec's; the launcher makes one — stage in the first one's folder, which the holder removes when it ends (INFRA-190). A number the
+system gives to a new process keeps a gone run's folder until that process ends, and a folder of another program's so named would go.
+578 raw lines for an `M` — the heading said `S` —: the spec's 348 among them, and BACKLOG's 64.
+Gate on the committed tree: check 3623 in 55; ext 342 passing, 4 pending, then 1 passing, exit 0; the floor not run (no suite source
+changed).
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (6.9 min, 125.9k tokens, 25 tool uses; it ran the file's spec and
+`npm run check`, no mutant and no extension run): APPROVE, no must-fix. Three should-fix, all taken — INFRA-20a's group staging in the
+machine's temporary folder; `TMPDIR` read after a call that did not finish by the cascade alone, four specs given the reading at their
+own line, and the mutant of that road run; the heading's `S` for an `M`. Three follow-ups: INFRA-190 filed (two calls of one process);
+the Windows reading of `uv_kill`, in Not run; `TMPDIR` on the road of the deadline, a human's call in Left open.
 
 ### [ ] INFRA-20c · The probe's copy of the download gets INFRA-20a's rule and INFRA-20b's `M`
 **Why:** `downloadVSCode` in `scripts/test/keybinding.test.js` is a second copy of the launcher's helper, written before INFRA-20a: the probe
