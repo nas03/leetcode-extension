@@ -13,7 +13,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { fetchDailyProblem } from '../../daily';
 import { cacheTtlMinutes, keepExamples, makeRunnable, requestTimeoutSeconds, showHeader, statusBarItem } from '../../extension';
 import { twoSumQuestion } from '../unit/fixtures';
-import { openUntitled } from './untitled';
+import { openUntitled, showAndClose } from './untitled';
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 const COMMAND_ID = 'leetcode.fetchProblem';
@@ -646,5 +646,115 @@ suite('waitingForItsList', () => {
             return true;
         });
         assert.deepStrictEqual(lines, []);
+    });
+});
+
+// BACKLOG P2-304. A document `openUntitled` gives up gets a tab of its own within a second, and in a group left empty it is the active editor
+// (CLAUDE.md, Gotchas). VS Code hands another document than the one asked for in about one opening of several thousand, on 1.74.0 alone, so
+// an unshown document is the spec's stand-in: one with text, which gets its tab as a document given up does — an empty one opened by the API
+// gets none. The first spec reads that there is a tab to forestall; the others what `showAndClose` does on VS Code to such a document
+suite('a document openUntitled gave up', () => {
+    const closeAll = (): Thenable<unknown> => vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    // A failed spec leaves an editor shown — the fourth one dirty; the suites after start from a clean window
+    teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    /** Whether `document` has a tab of its own. */
+    function hasTab(document: vscode.TextDocument): boolean {
+        return vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) => tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === document.uri.toString()));
+    }
+
+    test('an unshown document with text gets a tab of its own within 3 s, and in a group left empty is the active editor', async function (this: Mocha.Context) {
+        await closeAll();
+        await sleep(200);
+        const document = await openUntitled('python', 'x = 1\n');
+        assert.strictEqual(hasTab(document), false);
+
+        const until = performance.now() + 3000;
+        while (!hasTab(document) && performance.now() < until) {
+            await sleep(25);
+        }
+        // The editor of a tab just come is the active one a moment after the tab (read on 1.149.0)
+        const activeUntil = performance.now() + 1000;
+        while (hasTab(document) && vscode.window.activeTextEditor?.document !== document && performance.now() < activeUntil) {
+            await sleep(25);
+        }
+        // Read before the skip, so that another editor in the group is red, not pending
+        const came = hasTab(document);
+        const active = vscode.window.activeTextEditor?.document;
+        assert.strictEqual(vscode.window.visibleTextEditors.length, came ? 1 : 0);
+        if (!came) {
+            this.skip();
+        }
+
+        assert.strictEqual(active, document);
+    });
+
+    test('shown and closed by showAndClose before its tab comes, the document is gone: no tab of its own comes, and no editor is active', async () => {
+        await closeAll();
+        await sleep(200);
+        const document = await openUntitled('python', 'x = 1\n');
+        assert.strictEqual(hasTab(document), false);
+        assert.ok(vscode.workspace.textDocuments.includes(document));
+
+        await showAndClose(document);
+
+        assert.strictEqual(hasTab(document), false);
+        assert.strictEqual(vscode.window.activeTextEditor, undefined);
+        assert.strictEqual(vscode.window.visibleTextEditors.length, 0);
+        // Longer than a tab of its own takes to come
+        await sleep(1500);
+
+        assert.ok(document.isClosed, 'the document is closed');
+        assert.ok(!vscode.workspace.textDocuments.includes(document), 'and gone from the open documents');
+        assert.strictEqual(hasTab(document), false);
+        assert.strictEqual(vscode.window.activeTextEditor, undefined);
+    });
+
+    // The review's case (BACKLOG P2-304): the case every `openDocument` helper meets where a spec opens a second document
+    test('in a group with an editor shown, that one is the active editor again at once, its tab the only one, and the document closed and gone', async () => {
+        await closeAll();
+        await sleep(200);
+        const shown = await openUntitled('python', 'y = 1\n');
+        const editor = await vscode.window.showTextDocument(shown);
+        const document = await openUntitled('python', 'x = 1\n');
+
+        await showAndClose(document);
+
+        assert.strictEqual(vscode.window.activeTextEditor?.document, shown);
+        assert.strictEqual(vscode.window.activeTextEditor?.viewColumn, editor.viewColumn);
+        assert.deepStrictEqual(vscode.window.visibleTextEditors.map((visible) => visible.document), [shown]);
+        assert.strictEqual(vscode.window.tabGroups.all.reduce((count, group) => count + group.tabs.length, 0), 1);
+        assert.ok(document.isClosed, 'the document is closed');
+        assert.ok(!vscode.workspace.textDocuments.includes(document), 'and gone from the open documents');
+        assert.strictEqual(shown.getText(), 'y = 1\n');
+        // Longer than a tab of its own takes to come
+        await sleep(1500);
+        assert.strictEqual(hasTab(document), false);
+        assert.strictEqual(vscode.window.activeTextEditor?.document, shown);
+    });
+
+    // The focus with it, where keys reach the window at all
+    test('in a group with an editor shown, a key typed after goes into the editor shown before', async function (this: Mocha.Context) {
+        await closeAll();
+        await sleep(200);
+        const shown = await openUntitled('python', 'y = 1\n');
+        await vscode.window.showTextDocument(shown);
+        await vscode.commands.executeCommand('type', { text: '#' });
+        const document = await openUntitled('python', 'x = 1\n');
+
+        await showAndClose(document);
+        await vscode.commands.executeCommand('type', { text: '*' });
+        // Read before the skip, so that a document not closed, or another editor active, is red, not pending
+        const text = shown.getText();
+        assert.ok(document.isClosed, 'the document is closed');
+        assert.strictEqual(vscode.window.activeTextEditor?.document, shown);
+        if (!text.startsWith('#')) {
+            this.skip();
+        }
+
+        assert.strictEqual(text, '#*y = 1\n');
     });
 });

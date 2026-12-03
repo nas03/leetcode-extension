@@ -599,8 +599,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   the one asked for, read back with the text since P2-342: asked for an empty content, as `acceptance.test.ts` and `defaultMessages.test.ts`
   ask, the text alone takes any open empty document for the one asked for, and the empty `Untitled-1` is in `plaintext` [executed
   2026-12-03, 1.74.0: 4 of 4 where a document with content was asked; asked for an empty document, none of 28,071 openings was taken] —, it
-  opens again, twice at most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); a document
-  it gave up stays open (BACKLOG P2-304). Since P2-201b six more spec files open their untitled documents through the helper as well —
+  opens again, twice at most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); and the editor
+  of a document it gave up that is open is closed first, after the last opening (`showAndClose`, BACKLOG P2-304; the Gotcha below). Since P2-201b six more spec files open their untitled documents through the helper as well —
   `fetchAndInsert.test.ts`, `pickProblem.test.ts`, `problemLink.test.ts`, `showHints.test.ts`, `defaultMessages.test.ts` and
   `daily.test.ts` —, and since P2-201c the last three, `extension.test.ts`, `newFile.test.ts` and `acceptance.test.ts`: no spec file
   opens an untitled document with `openTextDocument`; a file on disk is still opened by `openTextDocument(vscode.Uri.file(…))`.
@@ -610,6 +610,25 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   argument names no language — a literal of `LANGUAGES`, or a name starting with `language`; `plaintext`, which `LANGUAGES` does not
   hold, goes by such a name — or whose second does: so no call passes with its arguments swapped. A spec that fails on a document
   that is empty or as it was, right after editors were closed, may have met this and not a cursor.
+- An untitled document no editor shows gets a tab of its own — by its text where the API opened it [executed 2026-12-03, macOS arm64, VS Code
+  1.74.0 and 1.149.0; the same on both; BACKLOG P2-304's record has the runs]: one opened by the API with text — python, plaintext, markdown
+  and java — gets a tab 0.26 to 0.88 s after its making, with no diff editor open and nothing else done, and an empty one opened by the API
+  gets none in 6.5 s. In a group left empty the tab is the group's active one and `activeTextEditor` names it; in a group with an editor the
+  tab is inactive and `activeTextEditor` goes on naming the shown one until it is closed alone — then the last of them is the group's active
+  tab at once on 1.74.0 and `activeTextEditor` names it, where 1.149.0 read `undefined` at once and named it 1.5 s later —; in a window of
+  two groups, one empty and active, the tab went to the group with the editor (1.74.0 alone). What opens the tab was not looked for: so the
+  tabs seen with a diff open (the diff editor's Gotcha below) need no diff. `closeAllEditors` closes such a tab and the document is gone. The
+  leftover `openUntitled` gives up gets its tab too, though it read empty as the helper gave it up — by what it was opened, and whether it was
+  empty still when the tab came, were not looked for —: on 1.74.0, two give-ups in 15000 openings of a loop, the tab 811 and 818 ms after the
+  helper resolved, the group left empty, and the active editor from then on. So the helper closes its editor instead (`showAndClose`): shown
+  pinned and without the focus, then `workbench.action.closeActiveEditor`. Shown and closed alone a document is gone — with text on both
+  versions, empty on 1.74.0; on 1.149.0 an empty one opened by the API stays open and gets no tab —; in a group with an editor shown that one
+  is the active editor again at once, its tab the only one, and a key typed after goes into it, on both versions; and with the helper's closing
+  three give-ups of a loop left no tab and no active editor 1.5 s on [executed 2026-12-03, 1.74.0, 9053 openings]. A show VS Code refuses, a
+  close VS Code refuses, and another editor's being the active one after the show — then no editor is closed —, is said on a line of the run
+  (`[UNTITLED] …`) and not thrown: the document is then left shown where the show was done, and the active editor where the close was
+  refused. A spec's stand-in for a document given up is an unshown one with text (`src/test/suite/extension.test.ts`). Not run on Linux or
+  Windows.
 - Text inserted through `TextEditor.edit` takes the document's line ending [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]: a document opened
   from content with CRLF (`openTextDocument({ content: 'a\r\nb\r\nc\r\n' })`) has `eol` CRLF and `getText()` gives its text with `\r\n`;
   the seam's text, which ends its lines with `\n`, came back with `\r\n` (`src/test/suite/fetchAndInsert.test.ts`, its CRLF rows). So the
@@ -724,7 +743,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   modified, title)`) in the group that is active, and a spec waits for `diffInFront` after it, not on the command's answer alone; and untitled
   documents left open and never shown — the diff's original side among them when a spec makes it so — get a text tab each, inactive, in the
   active group: none right after the diff opened, all within a wait of 1.5 s [executed 2026-12-01, both versions, in a scenario that calls nothing
-  of the seam; what starts them was not looked for (BACKLOG P2-199)]. So a spec that leaves such documents about does not read a group's tab list
+  of the seam; what starts them was not looked for (BACKLOG P2-199), though a tab comes to such a document with no diff open, by its text —
+  the Gotcha on `openUntitled`, BACKLOG P2-304]. So a spec that leaves such documents about does not read a group's tab list
   for what it holds.
 - VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
   `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing

@@ -3966,6 +3966,19 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-413 · `showAndClose` where no editor is the active one after the show leaves the document given up shown: not measured `S`
+**Why:** The review of P2-304, by reading; not run. `showAndClose` (`src/test/suite/untitled.ts`) shows a document `openUntitled` gave up and
+closes an editor only where `vscode.window.activeTextEditor` names that document's after the show — the one `workbench.action.closeActiveEditor`
+closes —; where VS Code names none — the focus on a view that is no text editor, as the Settings UI, where `activeTextEditor` reads
+`undefined` (CLAUDE.md, Gotchas) — or another, no editor is closed, a line `[UNTITLED] …` says so, and the document stays shown in its group,
+with a tab. Before P2-304 it stayed unshown and got a tab about 0.8 s later: there the remedy is no worse, and no better. On 1.74.0 a give-up is
+one opening in about 3000; whether a spec of the suite calls the helper with the focus in such a view was not looked for.
+**Done when:** a throwaway spec measures, on both versions, what `activeTextEditor` names after the show with the focus in a view that is no
+editor, and where the document is shown then; and where another road closes that editor, the helper takes it, with a spec; or the record says
+why it does not.
+**Notes:** free to take; the core lane, the helper's file. The decisions P2-304 left to a human — a refusal said and not thrown, the closing
+after the last opening, shown pinned and without the focus — stand until one is made.
+
 ### [ ] P2-404 · A `continue` between the two that closes an `await using` block, or passes a `finally` that awaits, waits uncounted `S`
 **Why:** Found while P2-371 was built: by reading first, then run. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`)
 counts what a `continue` between the step and the edit passes of loops — the waiting ones it leaves and the one it goes on with, and a
@@ -4339,7 +4352,7 @@ other shapes not seen stay so by the review's reading too — an honest limit, o
 belong, `callsOf` serving both readings. The reviewer ran `npm run check` (3290 in 53) and the spec (47); the mutants it read.
 About 50 raw lines over two files — BACKLOG.md 26, the unit spec 24 —: an `S` by its lines.
 
-### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
+### [x] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
 and an empty `Untitled-1` opens in its place; `openUntitled` reads that and opens again, and the empty one is left open — nothing in the API
 closes an untitled document that no editor shows. Untitled documents left open and never shown got a text tab within 1.5 s where a diff editor
@@ -4352,6 +4365,47 @@ which failed its own spec every time.
 `activeTextEditor` names then, in an empty group and in one with editors —; and where that can take a spec's reading of no editor, the helper
 shows what it gave up and closes that editor (`workbench.action.closeActiveEditor`), with a spec for it; or the record says why it does not.
 **Notes:** free to take. The helper's module comment (`src/test/suite/untitled.ts`) says the same.
+**Done:** this commit — measured, and built (2026-12-03). [executed 2026-12-03, macOS arm64, throwaway specs of the suite since
+removed, both versions] An unshown untitled document gets a tab, with no diff editor open and nothing else done: one opened by the API with text
+(python, plaintext, markdown, java) gets one 0.26 to 0.88 s after its making, and an empty one opened by the API none in 6.5 s. In a group left
+empty the tab is the group's active one and `activeTextEditor` names it; in a group with an editor it is inactive and `activeTextEditor` names
+the shown one until that is closed alone — then 1.74.0 names the last tab at once, where 1.149.0 reads `undefined` at once and names it 1.5 s
+later —; with a second group, empty and active, the tab went to the group with the editor (1.74.0 alone). The leftover the helper gives up gets
+its tab too, though it read empty as the helper gave it up — by what it was opened, and whether it was empty still when the tab came, were not
+looked for: on 1.74.0, two give-ups in 15000 openings of a loop — the helper, its document shown, all editors closed —, and in each the
+leftover, in `plaintext` and named as the document closed before it, got its tab 811 and 818 ms after the helper resolved, in the group left
+empty, and was the active editor 2.5 s on. So the first branch of the Done when. `showAndClose(document)` (`src/test/suite/untitled.ts`) shows
+a given-up document that is open — pinned, the focus left where it is — and closes that editor (`workbench.action.closeActiveEditor`);
+`openUntitled` calls it for each document given up after its last opening, before it resolves and before it rejects, so that no closing of the
+helper's comes right before an opening of its own. A document closed, or gone, is left alone; the rejection names the third as VS Code gave it,
+read before its editor is closed. A show VS Code refuses, a close VS Code refuses, and another editor's being the active one after the show —
+then no editor is closed, for the command would close that one —, are said on a line of the run (`[UNTITLED] …`) and not thrown: the document is
+left shown where the show was done, and the active editor where the close was refused. Three decisions for a human: the not throwing, the
+closing after the last opening, and shown pinned and without the focus. [executed, 1.74.0, the helper's loop under the change: three give-ups in
+9053 openings, each leftover closed and gone once the helper had resolved, no tab and no active editor 1.5 s after] On 1.149.0 no give-up was
+seen (1500 openings; none in the loops of P2-201a). Specs: 31 in the helper's `describe` of `src/test/unit/untitled.test.ts` and four of the
+suite in `extension.test.ts`: an unshown document with text gets its tab within 3 s and in a group left empty is the active editor, and skips
+itself where none comes; `showAndClose` before the tab comes leaves no tab, no editor and the document closed and gone; in a group with an
+editor shown, that one is the active editor again at once, its tab the only one, and the document closed and gone; and a key typed after goes
+into the editor shown before, pending where no key reaches the window — in both runs of the final tree it passed. The suite closes the editors
+in its `teardown`, as the others of the file do. Mutants of the helper under the unit spec on the final tree, each restored from the index: the
+cleanup never run — the helper as it was —, 15 red; the third named after its editor was closed, 5; shown as a preview that takes the focus,
+11; closed after each give-up, before the opening that follows, 11; `closeAllEditors` for `closeActiveEditor`, 10; closed before shown, 8; a
+closed document not left alone, 2; the editors closed in the reverse order, 1; no reading of the active editor after the show, 1. On VS Code
+1.149.0, `closeAllEditors` for `closeActiveEditor`: the suite's third and fourth specs red, no active editor where the one shown before was
+expected, the first two and the suites after green — 339 passing, 3 pending, 2 failing. The gate on the final tree: check 3380 in 54; on
+1.149.0 341 passing, 3 pending, then 1 passing; the floor 344 passing, none pending, then 1 passing. Not run: Linux and Windows; a show
+refused and a close refused on VS Code; the other mutants on VS Code; a give-up where the focus is in a view that is no editor (P2-413). Not
+looked for: what opens the tab — P2-199's Done when is answered in its Notes; a guard against closing the document the helper resolves with,
+which no opening was seen to hand back. A given-up document is dirty with text by no road seen — nothing shows it before the closing —, and
+the leftover, which reads dirty as an empty untitled document does (CLAUDE.md, Gotchas), was closed without a prompt in the three give-ups.
+Review: the iteration cut off had one, its findings lost but for the two suite specs they prompted; a second on the tree it left
+(loop-reviewer, foreground: 9.9 min, 138.7k tokens, 23 tool uses): one must-fix taken — the rejection named the third after its editor was
+closed, `closed as it opened` whatever VS Code gave, on the one version where give-ups were seen —; five should-fix taken (the suite's
+`teardown`; the comment and the record on what a refused close leaves; the stale counts; `by its text`, which the leftover contradicts; the
+size); of five follow-ups one is held by a spec now (the order of the closing), one filed (P2-413), three in this record and P2-199's
+Notes. The fixes were not reviewed a second time. 544 raw lines over five files — over the ~400, said plainly: an `S` by its heading, an
+`M` by its lines (the unit spec 286, the suite 112, BACKLOG 64, the helper 56, CLAUDE.md 26).
 
 ### [ ] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
 **Why:** The review of P2-372, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) refuses a source with a
@@ -5117,6 +5171,14 @@ nothing is red today.
 **Done when:** a throwaway spec says what starts the tabs — a timer after the document's making, a diff editor's opening, a group's, something
 else — and how long it takes at least, on both versions; the fact replaces the guess in CLAUDE.md's Gotchas; and whether a spec can do away with
 such a document is stated, with its run.
+**Notes:** [executed 2026-12-03, macOS arm64, both versions; P2-304's record and the Gotcha on unshown documents in CLAUDE.md] What starts
+the tabs is the document's text where the API opened it, and no diff: an unshown untitled document opened by the API with text gets a tab
+0.26 to 0.88 s after its making, with nothing else done, and an empty one opened by the API none — the empty leftover `openUntitled` gives up
+gets one too (P2-304's record); in a group left empty the tab is the active editor, in a group with an editor it is inactive. A spec can do
+away with such a document: shown and closed alone it is gone (with text, on both versions), and `closeAllEditors` after its tab came makes
+it gone too. Left to this item: the Gotcha's paragraph on the diff editor, rewritten on that fact; what in VS Code opens the tab, and what
+makes the leftover's tab come; and where the tab goes in a window of two groups on 1.149.0 — P2-304's record says `1.74.0 alone` and does
+not say whether 1.149.0 was read.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
