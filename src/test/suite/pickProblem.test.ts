@@ -1498,23 +1498,16 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         await run;
     });
 
-    // BACKLOG INFRA-39. What VS Code's own list shows of the search's fallback of "number. title" — the problems whose title contains the
-    // text typed, whatever their number, when none of them has the typed number (src/search/local.ts) —, asked of VS Code for each input of
-    // the table: the search lists 0841 Keys and Rooms for all four — by the fallback for its three "number. title" inputs, 4, 7 and 41 being
-    // no prefix of 841, and by the title for `Keys` —, and VS Code's filter hides the row unless its line matches what was typed [measured
-    // 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0, by a throwaway spec; CLAUDE.md, Gotchas]. README's row for "841. Keys" says so of
-    // its two hidden inputs and of the title alone, and a unit spec holds them to this table (src/test/unit/readme.test.ts, BACKLOG
-    // INFRA-34a): an example is measured here before it is written there. Each spec reads the row listed first, under a text no input of
-    // the table is — a list just answered reads empty before VS Code has listed anything, which would pass for hidden (BACKLOG P2-56) —,
-    // and then under the input: listed, or a list that had it and has it no more
-    const fallbackInputs = [
-        ['4. Keys', false],
-        ['7. Keys', false],
-        ['41. Keys', true],
-        ['Keys', true],
-    ] as const;
-    for (const [typed, listed] of fallbackInputs) {
-        test(`"${typed}": the search lists Keys and Rooms, and VS Code's own list ${listed ? 'lists' : 'hides'} its row`, async () => {
+    // BACKLOG INFRA-34b (a human's decision of 2026-11-30). The fallback of "number. title" is gone (src/search/local.ts): "number. title" lists
+    // the title matches whose number starts with the number and nothing when none does, where it listed every title match. So "4. Keys",
+    // "7. Keys" and "41. Keys" — 841 starts with none of them — list nothing, and VS Code's own list shows nothing. Until INFRA-34b the search
+    // listed 0841 Keys and Rooms for all three, by the fallback, and VS Code's filter hid the row for the first two — their texts are in no line
+    // of it — and listed it for "41. Keys", whose text is in `0841. Keys and Rooms` [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0,
+    // by a throwaway spec; CLAUDE.md, Gotchas]. Each spec reads the row listed first, under a text the search finds: the list can show that
+    // row, so the empty list read under the input is the search's doing — a list that shows nothing from the start would pass for it
+    // (BACKLOG P2-56). The unit specs ask the search alone for the same (src/test/unit/search/local.test.ts)
+    for (const typed of ['4. Keys', '7. Keys', '41. Keys']) {
+        test(`"${typed}": the search lists nothing, and VS Code's own list shows nothing`, async () => {
             const pick = ownQuickPick();
             const asked: string[] = [];
             const run = pickAndFetchProblem(crawlerOver([twoSum, keysAndRooms], asked), onList(pick, []));
@@ -1525,10 +1518,12 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
             assert.deepStrictEqual(pick.activeItems, [keysAndRoomsRow], 'the premise: the row is listed');
 
             pick.value = typed;
-            await answered(pick, asked, 2);
+            // Not `answered`, which waits for rows: this search has none. The list stops being busy once its answer is in
+            await until(() => asked.length >= 2 && !pick.busy, 'search 2 is answered');
             assert.deepStrictEqual(asked, ['Rooms', typed], 'the command asked for the text as typed');
-            assert.deepStrictEqual(pick.items, [keysAndRoomsRow], 'the search lists the problem');
-            assert.deepStrictEqual(pick.activeItems, listed ? [keysAndRoomsRow] : [], listed ? "VS Code's list shows the row" : "VS Code's list shows nothing");
+            assert.deepStrictEqual(pick.items, [], 'the search lists nothing: no fallback to the title matches');
+            // VS Code's list follows on its own time, waited for as the rows going are above: no pause of a fixed length on a slow runner
+            await until(() => pick.activeItems.length === 0, "VS Code's list is empty");
 
             pick.hide();
             await run;

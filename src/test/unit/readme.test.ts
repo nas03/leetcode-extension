@@ -11,14 +11,13 @@ import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { TIME_LIMIT_MS } from '../../runExamples';
 import { ListedProblem, searchProblemList } from '../../search/local';
-import { parseSearchQuery } from '../../search/query';
 import { showHints } from '../../showHints';
 import { hintRows } from '../../text/hints';
 import { LANGUAGES, ProblemLanguage, problemLanguage } from '../../text/languages';
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
 import { underDeadline } from '../vscodeDownload';
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
-import { treeSnippet, twoSumQuestion } from './fixtures';
+import { tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures';
 // Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte (BACKLOG P2-59)
 import twoSumCapture from './responses/live-two-sum.json';
 
@@ -178,35 +177,6 @@ function raisedIn(file: string, text: string): Raised[] {
   });
 }
 
-// BACKLOG INFRA-39. What VS Code's own list shows of the search's fallback of "number. title" is asked of VS Code by the suite
-// (src/test/suite/pickProblem.test.ts), for each row of a table of inputs. That table is read here as TypeScript, and README's row for
-// "841. Keys" is held to it below: an input is measured there before it is written here.
-
-/**
- * Every table `fallbackInputs` a TypeScript source declares — `const fallbackInputs = [[text, listed], …]`, under `as const` or not —,
- * each as its rows as typed: the text typed and whether the row is listed; `undefined` for a row written in another way.
- */
-function fallbackInputsIn(file: string, text: string): ([string, boolean] | undefined)[][] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
-  const tables: ([string, boolean] | undefined)[][] = [];
-  const visit = (node: ts.Node): void => {
-    const declared = ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'fallbackInputs' ? node.initializer : undefined;
-    const table = declared !== undefined && ts.isAsExpression(declared) ? declared.expression : declared;
-    if (table !== undefined && ts.isArrayLiteralExpression(table)) {
-      tables.push(table.elements.map((row) => {
-        // Both are there where the row is a pair; of fewer elements, one is left undefined
-        const [typed, listed] = ts.isArrayLiteralExpression(row) ? row.elements : [];
-        const read = typed !== undefined && listed !== undefined && ts.isStringLiteralLike(typed)
-          && (listed.kind === ts.SyntaxKind.TrueKeyword || listed.kind === ts.SyntaxKind.FalseKeyword);
-        return read ? [typed.text, listed.kind === ts.SyntaxKind.TrueKeyword] : undefined;
-      }));
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return tables;
-}
-
 /** Every TypeScript file under `src/` outside `src/test/`: the extension's sources, the specs left out. */
 const modules: string[] = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
   .map((entry) => entry.split(sep).join('/'))
@@ -264,8 +234,8 @@ describe('what a source raises', () => {
 
 // The search text of the README (BACKLOG INFRA-7). P0-9 and P0-10 changed what the search does — one kept list, searched
 // in memory — and no spec saw the README fall behind. Each input of "Search Examples" and the "8" the README shows
-// elsewhere are held here to the search over a list of the problems the text names. The rules themselves — the fallback
-// of "number. title" among them — are `src/test/unit/search/local.test.ts`'s to pin.
+// elsewhere are held here to the search over a list of the problems the text names. The rules themselves are
+// `src/test/unit/search/local.test.ts`'s to pin.
 
 /**
  * A problem of that list. No search reads the slug, so the slug is made of the id and the title; the difficulty is LeetCode's, and so is
@@ -550,10 +520,6 @@ const NOW = Date.parse('2026-11-30T12:00:00Z');
 
 /** A LeetCode that answers nothing, each try of a request. */
 const neverAnswers: Transport = () => new Promise(() => undefined);
-
-/** What axios rejects with for an HTTP 429, with the answer's `Retry-After` in its headers as Node gives them: in lower case. */
-const tooManyRequests = (retryAfter?: string): Error =>
-  Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } } });
 
 /** A LeetCode that answers each try of a request with an HTTP 429 — with the `Retry-After` given, or without one. */
 const answers429 = (retryAfter?: string): Transport => async () => {
@@ -1268,6 +1234,17 @@ describe('README.md', () => {
     }
   });
 
+  // BACKLOG INFRA-34b (a human's decision of 2026-11-30). The fallback of "number. title" is gone: "number. title" lists the title matches whose
+  // number starts with the number and nothing when none does, where it listed every title match. The row says what the search lists for its input and
+  // nothing of a fallback — INFRA-34a's sentence went with the fallback —, held to its text here
+  it('says of "841. Keys" what the search lists, and nothing of a fallback (BACKLOG INFRA-34b)', () => {
+    expect(searchExamples().get('841. Keys')).toBe('The problems whose title contains "Keys" and whose number starts with 841 — 0841, Keys and Rooms');
+    // Which is the search's: 0841 alone for the row's input, and nothing for a number that is not 841's
+    expect(listedAs('841. Keys')).toEqual(['0841']);
+    expect(listedAs('7. Keys')).toEqual([]);
+    expect(listedAs('41. Keys')).toEqual([]);
+  });
+
   it('shows 8 finding 8, 80, 81 and 82 first, in its features row and in Quick Start (BACKLOG INFRA-7)', () => {
     // `(e.g., "8" → 8, 80, 81, 82, ...)` and "By number prefix: `8` (8, 80, 81, 82, ..., the lowest numbers first)"
     const shown = [...readme.matchAll(/"8" → (\d+(?:, \d+)*)|`8` \((\d+(?:, \d+)*)/g)].map(match => match[1] ?? match[2]);
@@ -1281,77 +1258,13 @@ describe('README.md', () => {
     }
   });
 
-  it('says of the fallback of "841. Keys" what VS Code shows of it, with inputs the search answers by that fallback (BACKLOG INFRA-34a)', () => {
-    // The search lists the fallback for "7. Keys" — 0841 — and VS Code's own list then hides that line, which does not match
-    // what was typed [executed 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0; CLAUDE.md, Gotchas]. A row that stops at
-    // "whatever their number" promises a list that is not shown. Which lines VS Code hides cannot be asked here: the row is
-    // held to saying so, and its examples to being the fallback's — for each, the search lists the row's problem although
-    // its number does not start with the typed one.
-    const row = searchExamples().get('841. Keys') ?? '';
-    expect(row).toContain('VS Code hides such a line unless it matches what was typed');
-
-    // The inputs the row says show nothing. The loop below asks the search alone, and the search answers "41. Keys" by the fallback too —
-    // VS Code shows that line —, so which inputs VS Code hides cannot be read here. Until BACKLOG INFRA-39 the two were pinned by hand, as
-    // the ones measured; the suite measures them now, on VS Code's own QuickPick, for each row of its table, and the row's inputs are that
-    // table's and no others: an input is measured there before it is written here
-    const showingNothing = /([^:]+) show nothing/.exec(row)?.[1] ?? '';
-    const hidden = [...showingNothing.matchAll(/"([^"]+)"/g)].map(match => match[1]);
-    const suiteFile = 'src/test/suite/pickProblem.test.ts';
-    const tables = fallbackInputsIn(suiteFile, read(suiteFile));
-    expect(tables, `${suiteFile}: its table of the fallback's inputs, \`fallbackInputs\`, declared once`).toHaveLength(1);
-    const measured = tables[0] ?? [];
-    expect(measured.includes(undefined), `${suiteFile}: each row of \`fallbackInputs\` is a text typed and whether the row is listed`).toBe(false);
-    const measuredRows = measured.filter((tableRow): tableRow is [string, boolean] => tableRow !== undefined);
-    const { searchQuery: title } = parseSearchQuery('841. Keys');
-    // The table's rows that are the fallback's, as the row's hidden inputs are: the row's title, and a number that is not the problem's
-    const byTheFallback = ([typed]: [string, boolean]): boolean => {
-      const { numberPrefix, searchQuery } = parseSearchQuery(typed);
-      return numberPrefix !== null && searchQuery === title && !'841'.startsWith(numberPrefix);
-    };
-    const fallbackRows = measuredRows.filter(byTheFallback);
-    expect(hidden, "the inputs the row says show nothing: the suite's hidden rows of the fallback, measured on VS Code's own list (BACKLOG INFRA-39)")
-      .toEqual(fallbackRows.filter(([, listed]) => !listed).map(([typed]) => typed));
-    // The row's "unless it matches what was typed": among the table's rows of the fallback, one whose line matches what was typed is
-    // measured listed
-    expect(fallbackRows.some(([, listed]) => listed), 'the suite measures a fallback input whose line matches what was typed, and lists its row: the row\'s "unless it matches what was typed" (BACKLOG INFRA-39)')
-      .toBe(true);
-    for (const input of hidden) {
-      const { numberPrefix, searchQuery } = parseSearchQuery(input);
-      expect(searchQuery, `${input}: its title`).toBe(title);
-      // The id as the catalogue holds it, "841" — `listedAs` pads it to "0841"
-      expect('841'.startsWith(numberPrefix ?? ''), `${input}: 841 starts with its number, so the search needs no fallback`).toBe(false);
-      expect(listedAs(input), `${input}: what the search lists`).toEqual(['0841']);
-    }
-
-    // What the row says to type instead: the title alone, which lists the row's problem — and is measured too: a row of the suite's
-    // table, listed
-    const alone = /type the title alone \(`([^`]+)`\)/.exec(row)?.[1];
-    expect(alone, 'the title the row says to type alone').toBe(title);
-    expect(listedAs(alone ?? '')).toEqual(['0841']);
-    expect(measuredRows, "the title typed alone: a row of the suite's table, measured listed (BACKLOG INFRA-39)").toContainEqual([alone, true]);
-  });
-
-  // The reading on text of its own (BACKLOG INFRA-39): a table named in a comment alone is none, and so is one declared with anything but
-  // an array literal; one is read under `as const` and without it; a row written in another way — no array literal either — is `undefined` in
-  // its place; and two declarations are two tables — the spec above asks for one
-  it('reads the suite\'s table of the fallback\'s inputs as TypeScript, on text of its own (BACKLOG INFRA-39)', () => {
-    const text = (table: string): string => `suite('x', () => {\n    ${table}\n});\n`;
-    expect(fallbackInputsIn('probe.ts', text('// const fallbackInputs = [[\'4. Keys\', false]] as const;'))).toEqual([]);
-    expect(fallbackInputsIn('probe.ts', text('const fallbackInputs = rows;'))).toEqual([]);
-    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [['4. Keys', false], ['Keys', true]] as const;"))).toEqual([[['4. Keys', false], ['Keys', true]]]);
-    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [['4. Keys', false]];"))).toEqual([[['4. Keys', false]]]);
-    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [[typed, true], ['Keys'], ['Keys', 'true']];"))).toEqual([[undefined, undefined, undefined]]);
-    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [...rows, ['Keys', true]] as const;"))).toEqual([[undefined, ['Keys', true]]]);
-    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [['4. Keys', false]] as const; const fallbackInputs = [] as const;"))).toEqual([[['4. Keys', false]], []]);
-  });
-
   // BACKLOG P2-399 (a human's decision of 2026-12-03). The search finds a title by its words whatever whitespace separates them, and VS Code's own
   // list then shows only the lines that match what was typed, spaces among them, so that — of a search without a difficulty prefix, whose rows
   // stay whatever is typed — two spaces between the words, or a space where the title has none, leave the list empty [executed 2026-12-03, macOS
   // arm64, VS Code 1.149.0 and 1.74.0: three specs of src/test/suite/pickProblem.test.ts, on `two  sum`, `n queens` and `str str`; README names
   // the first two]. Which lines VS Code hides cannot be asked here: the paragraph is held to saying so, to the prefix's exempting a search, its
-  // examples to being ones measured — pinned by hand, as "841. Keys"'s were until INFRA-39 read them from the suite's table: another is
-  // measured before it is written —, and to the search's
+  // examples to being ones measured — pinned by hand, as "841. Keys"'s were until INFRA-39 read them from the suite's table, and are no
+  // more since INFRA-34b sent that row's sentence with the fallback: another is measured before it is written —, and to the search's
   // finding what it says of each
   it('says that two spaces, or a space where the title has none, show nothing, naming the inputs measured on VS Code\'s own list (BACKLOG P2-399)', () => {
     // Read as a reader sees it: a line break inside a paragraph is a space
@@ -1866,6 +1779,18 @@ describe('README.md', () => {
       expect(text, `${which}: not a docstring alone`).not.toMatch(/[Tt]he docstring/);
       for (const claim of said) expect(text, `${which}: "${claim}"`).toContain(claim);
     }
+  });
+
+  // BACKLOG P2-408, from the build of P2-308: step 5 of "How It Works" said "Places the docstring and the starter code", of what every
+  // language's comments carry. It says "the comments" now, as the rows above do — what the comments hold is held to the code there
+  it('says in step 5 of "How It Works" that the comments of every language are inserted (BACKLOG P2-408)', () => {
+    const start = readme.indexOf('5. **Insert**:');
+    expect(start, 'step 5 of "How It Works"').toBeGreaterThan(-1);
+    // The step up to the blank line that ends the list, read as one line wherever it is wrapped
+    const step = readme.slice(start, readme.indexOf('\n\n', start)).replace(/\n\s*/g, ' ');
+    expect(step).toContain('Places the comments — a Python docstring, or the comments of another language — and the starter code');
+    expect(step).not.toMatch(/docstring\b(?!, or the comments of another language)/i);
+    expect(step).toContain('the description is replaced and the starter code is not written again');
   });
 
   it('shows the uncommented TreeNode definition as the extension writes it', () => {

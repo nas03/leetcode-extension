@@ -24,6 +24,15 @@ import twoSum from '../responses/live-two-sum.json';
 // for Merge k Sorted Lists, Minimum Window Substring, Number of 1 Bits and Find Median from Data Stream the description alone (`live-*.json`), their test
 // cases and `metaData` as remembered (P2-87). LeetCode sends `exampleTestcases` as one text, which the crawler hands over line by line (P2-95;
 // `examples.test.ts` feeds its result to `exampleCases`): it stands here as the one text of `testcases`.
+// Each capture by its source, as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): every one a human's, made with a script of
+// .claude/loop/live-capture/, unauthenticated, and copied byte for byte; what it holds is in the record of the item named with it —
+//   live-two-sum.json, live-merge-k-sorted-lists.json, live-minimum-window-substring.json, live-number-of-1-bits.json,
+//     live-find-median-from-data-stream.json (2026-11-30, capture.mjs; BACKLOG P2-62)
+//   live-examples-two-sum.json, live-examples-add-two-numbers.json, live-examples-binary-tree-maximum-path-sum.json, live-examples-lru-cache.json
+//     (2026-11-30, capture2.mjs; BACKLOG P2-87)
+//   live-examples-rotate-array.json, live-examples-merge-sorted-array.json (2026-12-01, capture3.mjs; BACKLOG P2-182)
+//   live-examples-reorder-list.json, live-examples-flatten-binary-tree-to-linked-list.json (2026-12-01, capture4.mjs; BACKLOG P2-193)
+//   live-examples-remove-duplicates-from-sorted-array.json, live-examples-remove-element.json (2026-12-02, capture5.mjs; BACKLOG P2-194)
 
 /** A captured answer to `fetchExamples`' query, as the source `exampleCases` reads: the description as text, the test cases as their one text. */
 function captured(capture: { data: { question: { content: string; exampleTestcases: string; metaData: string } } }): ExamplesSource {

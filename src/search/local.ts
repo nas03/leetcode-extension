@@ -56,8 +56,8 @@ function holdsWordsInOrder(title: string, words: readonly string[]): boolean {
  * matches every id that starts with it. A title matches every problem whose title holds every word of the text, in the order
  * typed and whatever the case — each somewhere after the one before it, whatever lies between them and however much whitespace
  * separates the words typed (BACKLOG P2-56).
- * "number. title" matches the title matches whose id starts with the number and, when there are none, all the title
- * matches: a number that matches nothing then does not hide the problems the title names (README, "Search Examples").
+ * "number. title" matches the title matches whose id starts with the number, and nothing when none does: no fallback to the title
+ * matches (BACKLOG INFRA-34b, a human's decision; README, "Search Examples").
  * A leading `e:`, `m:` or `h:` narrows every one of these forms to the problems LeetCode gives that difficulty, whatever
  * the case it sends it in, and names every one of them when nothing follows it (BACKLOG P1-3).
  * The matches whose slug is among `first` — the favourites (BACKLOG P2-120) — come before the others, each part lowest number
@@ -92,8 +92,8 @@ export function searchProblemList(problems: readonly ListedProblem[], query: str
     // A number alone
     matches = candidates.filter(problem => problem.questionId.startsWith(numberPrefix));
   } else {
-    const numbered = titles.filter(problem => problem.questionId.startsWith(numberPrefix));
-    matches = numbered.length > 0 ? numbered : titles;
+    // "number. title": no fallback to the title matches when none of them has the number (BACKLOG INFRA-34b)
+    matches = titles.filter(problem => problem.questionId.startsWith(numberPrefix));
   }
 
   // `filter` gives an array of its own, so the list given is not sorted. A negative limit would make `slice` count

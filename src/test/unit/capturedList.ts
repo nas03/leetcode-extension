@@ -6,7 +6,10 @@
  * Whether LeetCode makes a problem Premium-only is read the same way since BACKLOG P2-379 (`capturedPaidOnly`, under the difficulties).
  *
  * Five pages of 100 entries each, as LeetCode answered the list query: the problems 1 to 100, 101 to 200, 601 to 700, 701 to 800 and 801
- * to 900. The page of 101 to 200 was captured on 2026-11-30, the other four on 2026-12-02.
+ * to 900. The page of 101 to 200 was captured on 2026-11-30, the other four on 2026-12-02. Each by its source, as CLAUDE.md's "Network"
+ * convention asks (BACKLOG P2-299, P2-398): all five a human's, made with a script of .claude/loop/live-capture/ and copied byte for byte —
+ * `live-list-page-skip100.json` with capture.mjs (BACKLOG P2-47's record), `live-list-page-skip0.json`, `-skip600`, `-skip700` and
+ * `-skip800.json` with capture6.mjs (BACKLOG P2-298's).
  *
  * Imported, as the unit specs import their captures (`src/test/unit/search/local.test.ts`). The extension suite imports this module too,
  * from `out/`, where its files run: the compiler carries each page there with it — a JSON file is written to `out/` when a file of the program

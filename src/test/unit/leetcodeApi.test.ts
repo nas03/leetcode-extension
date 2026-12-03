@@ -4,6 +4,7 @@ import { axiosTransport, cancelledError, LeetCodeError, LeetCodeErrorKind, respo
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 // handoff/repro/api-probe/responses/r10-daily.json — the body that came with HTTP 400 for an invalid query.
 import graphqlErrorsResponse from './responses/r10-daily.json';
+import { httpError } from './fixtures';
 
 // axios is a CommonJS package consumed via a default import; the factory must expose the same `default` shape.
 vi.mock('axios', () => ({
@@ -11,11 +12,6 @@ vi.mock('axios', () => ({
 }));
 
 const post = vi.mocked(axios.post);
-
-/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
-function httpError(status: number, data?: unknown): Error {
-  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
-}
 
 /**
  * Opening of the 83 KB HTML page LeetCode sent for a malformed query, as HTTP 499 — an excerpt, not a copy

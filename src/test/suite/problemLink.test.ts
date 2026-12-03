@@ -237,11 +237,11 @@ for (const command of commands) {
             await expectLink(twoSumUrl);
         });
 
-        // BACKLOG P2-23, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — what VS Code reads in a label as an icon.
-        // KNOWN QUIRK (pinned, not endorsed): the address goes into a message as it came, and what VS Code makes of it there was not measured:
-        // P2-23 measures it, and flips this spec to the harmless form it decides. The link is the line's own, as handed to the browser and to
-        // the clipboard
-        test("with `$(…)` in the address of the active file's URL line, the address is shown as it came: KNOWN QUIRK, not made harmless", async () => {
+        // BACKLOG P2-23b, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — what VS Code reads in the label of a row as an
+        // icon. The address goes into a message as it came, and that is what is shown: a notification's message is shown as it came, VS Code
+        // reading no icon in it (P2-23a's reading, CLAUDE.md, Gotchas), so nothing is made harmless there. P2-70a pinned it as a known quirk,
+        // unmeasured. The link is the line's own, as handed to the browser and to the clipboard
+        test("with `$(…)` in the address of the active file's URL line, the address goes as it came into the message, which VS Code shows as it came (P2-23a's reading)", async () => {
             const address = 'https://leetcode.com/problems/pascals-triangle$(error)/';
             await showDocument(pascalsTriangleFile.replace(pascalsTriangleUrl, address));
             const { deps, shown, done } = recording();

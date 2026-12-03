@@ -1,6 +1,9 @@
 // BACKLOG P0-10a. The search over a list of problems that is in memory already: what it finds for a number, for a title
 // and for "number. title", in what order, and what it leaves alone. BACKLOG P1-3, in the second block: the same with a
 // difficulty prefix.
+// The capture imported here, by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): live-list-page-skip100.json, a
+// page of the problem list a human captured on 2026-11-30 with capture.mjs of .claude/loop/live-capture/, unauthenticated, and copied byte for
+// byte (BACKLOG P2-47's record); the other pages through `capturedList.ts`, whose header names theirs.
 import { describe, expect, it } from 'vitest';
 import { ListedProblem, searchProblemList } from '../../../search/local';
 import { capturedDifficulties, capturedPaidOnly } from '../capturedList';
@@ -132,16 +135,19 @@ describe('searchProblemList', () => {
     expect(ids('15 3Sum')).toEqual(['15']);
   });
 
-  it('"number. title": all the title matches when no id starts with the number', () => {
-    expect(ids('7. Keys')).toEqual(['841']);
-    expect(ids('7. Sum')).toEqual(['1', '15', '16', '18', '303', '304', 'LCP 07', 'LCP 42']);
+  // BACKLOG INFRA-34b (a human's decision of 2026-11-30). Until it, "number. title" listed all the title matches when no id starts with
+  // the number — the fallback: "7. Keys" listed 841, "7. Sum" every "Sum" —; it lists nothing now, as a number that no id starts with does
+  it('"number. title": nothing when no title match has an id that starts with the number', () => {
+    expect(ids('7. Keys')).toEqual([]);
+    expect(ids('7. Sum')).toEqual([]);
   });
 
   // BACKLOG P2-56: the title's words apart, in this form too
-  it('"number. title" with the title\'s words apart: the title matches whose id starts with the number, and all of them when none does', () => {
+  it('"number. title" with the title\'s words apart: the title matches whose id starts with the number, and nothing when none does', () => {
     expect(ids('3 range immutable')).toEqual(['303', '304']);
-    expect(ids('7. range immutable')).toEqual(['303', '304']);
-    // The words out of the titles' order: nothing, by the number or by the fallback
+    // No id starts with 7: the fallback would list the two (BACKLOG INFRA-34b)
+    expect(ids('7. range immutable')).toEqual([]);
+    // The words out of the titles' order: nothing, by the number or by the title alone
     expect(ids('3 immutable range')).toEqual([]);
     expect(ids('7. immutable range')).toEqual([]);
   });
@@ -160,8 +166,8 @@ describe('searchProblemList', () => {
     // A run of zeros is one "0", which no id starts with: not every id
     expect(ids('0')).toEqual([]);
     expect(ids('0000')).toEqual([]);
-    // ... and "0. title" falls back to the title matches, as any number that matches nothing does
-    expect(ids('0000. Keys')).toEqual(['841']);
+    // ... and "0. title" lists nothing too: there is no fallback to the title matches (BACKLOG INFRA-34b)
+    expect(ids('0000. Keys')).toEqual([]);
   });
 
   it('a query that is empty or whitespace matches nothing', () => {
@@ -306,12 +312,13 @@ describe('searchProblemList, with a difficulty prefix', () => {
     expect(of('e: 65')).toEqual(['653']);
   });
 
-  it('before "number. title", with its fallback: all the difficulty\'s title matches when no id of its own starts with the number', () => {
+  it('before "number. title": the difficulty\'s title matches whose id starts with the number, and nothing when none does', () => {
     expect(of('m: 16. two sum')).toEqual(['167']);
-    // No Medium id starts with 7, and no Easy id starting with 7 has "two sum" in its title: the difficulty's title matches, whatever their number
-    expect(of('m: 7. keys')).toEqual(['841']);
-    expect(of('e: 7. two sum')).toEqual(['1', '170', '653']);
-    // The fallback stays within the difficulty: the Hard problem 4 is no match for "4"
+    // No Medium id starts with 7, and no Easy id starting with 7 has "two sum" in its title: nothing — the fallback that listed the
+    // difficulty's title matches, whatever their number, is gone (BACKLOG INFRA-34b)
+    expect(of('m: 7. keys')).toEqual([]);
+    expect(of('e: 7. two sum')).toEqual([]);
+    // The Hard problem 4 is "Median of Two Sorted Arrays", and no Medium problem's title holds "median": nothing
     expect(of('m: 4. median')).toEqual([]);
   });
 
