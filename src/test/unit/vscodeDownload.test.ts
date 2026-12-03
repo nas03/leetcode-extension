@@ -1,11 +1,12 @@
 import { spawn, spawnSync } from 'child_process';
 import { EventEmitter } from 'events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { basename, dirname, join, resolve, sep } from 'path';
 import type { ProgressReport } from '@vscode/test-electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { downloadDeadlineMs, downloadVSCode, endAsSignalled, underDeadline } from '../vscodeDownload';
+import { downloadDeadlineMs, downloadVSCode, endAsSignalled, endingSignals, underDeadline } from '../vscodeDownload';
 import type { DownloadWhere } from '../vscodeDownload';
 
 /**
@@ -86,11 +87,22 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
       expect(readdirSync(tmp).sort()).toEqual(['notes-1.zip', 'vscode-test-0.zip', 'vscode-test-abc']);
     }));
 
-  it('states the same time as the keybinding probe', () => {
-    // CLAUDE.md and the README say "ten minutes" of both; nothing else holds the two constants together.
+  // INFRA-20c. CLAUDE.md and the README say "ten minutes" of the probe too. Until INFRA-20c the probe had a copy of this helper with
+  // a constant of its own, held to `downloadDeadlineMs` here; it now requires this module compiled and names no time: where none is
+  // given, the deadline is this constant's, and the message of it names this file. What the probe hands the module, and that its run
+  // fails at this time, is `src/test/unit/keybindingProbe.test.ts`'s to hold.
+  it('is the keybinding probe\'s download: the probe takes this module compiled, from out/test/vscodeDownload.js, and states no time of its own', () => {
     const probe = readFileSync(resolve(root, 'scripts', 'test', 'keybinding.test.js'), 'utf8');
-    const stated = /const DOWNLOAD_DEADLINE = ([\d_]+);/.exec(probe)?.[1];
-    expect(Number(stated?.replace(/_/g, ''))).toBe(downloadDeadlineMs);
+    expect(probe).not.toMatch(/DOWNLOAD_DEADLINE/);
+    expect(probe).toMatch(/^ {2}const compiled = path\.join\(repo, 'out', 'test', 'vscodeDownload\.js'\);$/m);
+    expect(probe).toMatch(/^ {2}return downloadHelper\(repo\)\.downloadVSCode\(download, \{ cache: path\.join\(repo, '\.vscode-test'\), tmp, deadline, signals, end: \(\) => \{\} \}\);$/m);
+    // And it is compiled — `npm run check` compiles before it tests —: this module's deadline and signals are the compiled module's,
+    // which the probe loads by default.
+    const file = resolve(root, 'out', 'test', 'vscodeDownload.js');
+    expect(existsSync(file), `${file} is missing: run npm run compile first`).toBe(true);
+    const compiled = createRequire(join(__dirname, 'vscodeDownload.test.ts'))(file) as { downloadDeadlineMs: number; endingSignals: readonly string[] };
+    expect(compiled.downloadDeadlineMs).toBe(downloadDeadlineMs);
+    expect([...compiled.endingSignals]).toEqual([...endingSignals]);
   });
 
   it('removes the archive of a download that fails by itself too, and is that failure which is thrown', async () =>
@@ -137,8 +149,9 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
 
   // INFRA-38. Read in @vscode/test-electron itself: the transpiled text of 3.1.0's out/download.js, the only place where it is written
   // what the library stages. Red after a bump of the library means read its unzipVSCode again — a library that stages elsewhere leaves the
-  // launcher's archive in the folder the runs share, where nothing of it looks (INFRA-20b), and one that stages under another name changes
-  // the message of both modules and what the probe's pattern looks for (`STAGED_ARCHIVE`).
+  // archive in the folder the runs share, where nothing of it looks (INFRA-20b), and one that stages under another name changes the
+  // message of the deadline — the launcher's, and the probe's since its download is this module's (INFRA-20c). The library gets no rule in
+  // `.github/dependabot.yml`: this red is the signal to read the library again, not to pin it (INFRA-116).
   it('reads in the library where an archive is staged: a zip off Windows, under the name that is removed; a .tar.gz is piped into tar', () => {
     const library = librarySource();
     // Two ways with an archive, told by its name: a zip, and everything else — the .tar.gz of a Linux build.

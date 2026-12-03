@@ -126,13 +126,20 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   import had just written bytecode for, and holds that the folder is left there too. The test profile has no Python extension, so no real
   debugpy session runs in the suite: what one leaves beside the solution is still not measured (BACKLOG INFRA-74). No change to the
   extension's behaviour.
+- The keybinding probe downloads VS Code through the launcher's helper, as `npm run test:ext` does, instead of a copy of its own that
+  was written before the two bullets below: its download now goes into a folder of the run's own under `.vscode-test` and is moved
+  into place by one rename, its archive is staged in a temporary folder of the run's own, and the folders of the runs that are gone
+  are removed first. The probe requires `src/test/vscodeDownload.ts` compiled, as it requires the compiled `vscodeVersion` it reads, and
+  names no deadline of its own any more: the ten minutes are the helper's, and the message of the deadline the helper's. Measured on
+  macOS with the library's own download of 1.74.0 through the probe's call, and with the probe itself on VS Code 1.149.0 and 1.74.0
+  (BACKLOG INFRA-20c). No change to the extension's behaviour.
 - The launcher of `npm run test:ext` has `@vscode/test-electron` stage the archive it downloads in a temporary folder of the run's
   own, removed whole once the call is over. The archive used to go into the temporary folder every run shares, and the launcher
   removed from it every archive of the library's naming that appeared while its own download ran — another run's in progress, since
   two runs may download together, whose unzip then failed. The folders a run leaves behind — under `.vscode-test` and in the
   temporary folder, named with the run's process id — are removed by the next run where no process has that number: a run killed
   with `SIGKILL`, or one whose last removal failed, used to leave them for ever. Measured on macOS with the library's own download
-  of 1.74.0 (BACKLOG INFRA-20b). The keybinding probe's copy of the helper still stages in the shared folder (INFRA-20c). No change
+  of 1.74.0 (BACKLOG INFRA-20b). The keybinding probe's copy of the helper did the same until INFRA-20c, the bullet above. No change
   to the extension's behaviour.
 - The launcher's download of VS Code goes into a folder of the run's own under `.vscode-test` and is moved into place by one rename
   once it is complete. The lanes share that folder, and `@vscode/test-electron` removes the folder of an install at the start of every

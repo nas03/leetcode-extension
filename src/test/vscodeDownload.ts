@@ -1,6 +1,10 @@
 /**
  * The download of VS Code behind `npm run test:ext`, under a deadline. Pure (no `vscode`), and in a module of its own so
  * that a unit test can call it: `src/test/runTest.ts` starts VS Code as soon as it is loaded.
+ *
+ * The keybinding probe's download too, since INFRA-20c: `scripts/test/keybinding.test.js` — plain Node, no TypeScript — requires
+ * this module compiled, `out/test/vscodeDownload.js`, by the same `npm run compile` that makes the vscodeVersion it reads, and hands
+ * the probe's own cache, `.vscode-test`, to it. A change here is the probe's with no port.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'fs';
 import { constants, tmpdir } from 'os';
@@ -12,8 +16,7 @@ import type { ProgressReportStage, ProgressReporter } from '@vscode/test-electro
  * a request, and a pause between two bytes of a download, after 15 s, and a download that failed is tried twice more from
  * its start: a download that keeps coming slowly, or an extraction that hangs, has no end of its own. [executed
  * 2026-11-30, macOS] The newest release, 372 MB, came at about 10 MB/s on the line this was measured on: a line sixteen
- * times slower makes it still. The keybinding probe states the same time (`DOWNLOAD_DEADLINE` in
- * `scripts/test/keybinding.test.js`).
+ * times slower makes it still. The keybinding probe's download is this module's since INFRA-20c, so it states the same time.
  */
 export const downloadDeadlineMs = 600_000;
 

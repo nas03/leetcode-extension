@@ -6,7 +6,7 @@ import { createServer } from 'http';
 import { createRequire } from 'module';
 import { AddressInfo } from 'net';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { basename, dirname, join } from 'path';
 import { Duplex } from 'stream';
 import axios from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import { noEditorMessage } from '../../fetchAndInsert';
 import { transportError } from '../../leetcodeApi';
 import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
 import { showHintsCommand } from '../../showHints';
+import { downloadDeadlineMs, endingSignals } from '../vscodeDownload';
 import { floorOf, vscodeVersion } from '../vscodeVersion';
 
 // `fetchAndInsert`, the two link commands and Show Hints take `vscode` for what they show. Nothing is shown here: only the text of
@@ -150,13 +151,20 @@ interface Probe {
   unboundKey(platform: string): string[];
   /** Whether what VS Code did with a key is nothing — no command run, no chord started —: what the control requires of its key. */
   unboundSeen(key: { chord: boolean; command: string | null }): boolean;
-  /** `download()` — @vscode/test-electron's download of VS Code — under a deadline. When the call did not finish, the archive
-   * it staged in `tmp` since it began is removed where the library stages one (INFRA-38), and so it is when SIGINT, SIGTERM
-   * or SIGHUP comes on `signals` meanwhile (INFRA-21). */
-  downloadVSCode(
-    download: () => Promise<string>,
-    folders?: { tmp?: string; deadline?: number; signals?: EventEmitter },
+  /** The launcher's download of VS Code, through `downloadHelper(repo)`, for `<repo>/.vscode-test` — the cache the probe shares with
+   * `npm run test:ext` (INFRA-20c): what that module does since INFRA-20a and INFRA-20b is the probe's by it. `tmp`, `deadline` and
+   * `signals` are the helper's; none given, its defaults stand. A signal while the call runs removes what the call staged and ends
+   * nothing: the probe's own handler ends the run (INFRA-21). */
+  downloadVSCode<T extends { cachePath: string; reporter?: { report(event: object): void } }>(
+    download: (where: T) => Promise<string>,
+    given?: { repo?: string; tmp?: string; deadline?: number; signals?: EventEmitter },
   ): Promise<string>;
+  /** src/test/vscodeDownload.ts compiled into `repo`'s out/: the launcher's download of VS Code. Throws, naming the file, where it is
+   * not compiled. */
+  downloadHelper(repo?: string): { downloadVSCode: unknown; downloadDeadlineMs: number; endingSignals: readonly string[] };
+  /** What the probe asks @vscode/test-electron for, given what the helper hands it and the version asked for: the extension's path, the
+   * version, the cache path and — where the helper gives one — its reporter; a quiet one of the probe's own where it gives none. */
+  libraryOptions(where: { cachePath: string; reporter?: object }, asked: string | undefined): Record<string, unknown>;
   /** The states of an editor the first keys are pressed in without the extension: how each is reached, where the key is
    * pressed, and how the probe sees that it was there. */
   CONTEXTS: ProbeState[];
@@ -2113,142 +2121,369 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     }
   });
 
-  // An archive as @vscode/test-electron stages one in the temporary folder while it downloads: by this name.
-  const archive = (tmp: string, name = 'vscode-test-1.zip') => join(tmp, name);
+  /** `src/test/vscodeDownload.ts` as `npm run compile` emits it, put where the probe of `repo` requires it (INFRA-20c): the compiled module, as
+   * the probe loads it — `npm run check` compiles before it tests. */
+  function compiledHelperIn(repo: string): void {
+    const compiled = join(root, 'out', 'test', 'vscodeDownload.js');
+    expect(existsSync(compiled), `${compiled} is missing: run npm run compile first`).toBe(true);
+    mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+    copyFileSync(compiled, join(repo, 'out', 'test', 'vscodeDownload.js'));
+  }
 
-  // INFRA-38. The name the library gives that archive, as its own module spells it, with its milliseconds fixed; and the message the
-  // probe's `downloadVSCode` fails with when `download` has not finished 100 ms after it began.
-  const stagedArchiveName = (): string => {
-    const template = /`(vscode-test-\$\{Date\.now\(\)\}\.zip)`/.exec(readFileSync(join(root, 'node_modules', '@vscode', 'test-electron', 'out', 'download.js'), 'utf8'))?.[1]; // inside the library's backticks
-    expect(template, 'the name @vscode/test-electron gives the archive it stages, as its out/download.js spells it').toBeDefined();
-    return template?.replace('${Date.now()}', '1') ?? '';
-  };
-  const failureMessage = (download: () => Promise<string>, tmp: string): Promise<string> =>
-    probe.downloadVSCode(download, { tmp, deadline: 100 }).then(() => '', (error: Error) => error.message);
-
+  // INFRA-20c. The probe's download is the launcher's: `downloadVSCode` requires src/test/vscodeDownload.ts compiled into out/ and hands it
+  // the cache the two share, so what that module does since INFRA-20a and INFRA-20b is the probe's by one module — until INFRA-20c the probe
+  // had a copy of the helper, written before INFRA-20a. What the module does is `src/test/unit/vscodeDownload.test.ts`'s; here it is that the
+  // probe hands it what it is given and nothing of its own, and that the launcher's rules come out through the probe's call, on the helper as
+  // the probe loads it — compiled, `npm run check` compiles before it tests — and a stand-in for the library, that spec's.
   describe('the download of VS Code', () => {
-    // Each download stands in for @vscode/test-electron's and does to the folder what that does. The deadline is the
-    // spec's: the probe's is ten minutes.
+    // A repository of the probe's own: the helper compiled in its out/, and beside it a temporary folder of its own. The cache is the
+    // repository's .vscode-test, so nothing here touches this repository's, which the lanes share.
+    function repository(dir: string): { repo: string; cache: string; tmp: string } {
+      const tmp = join(dir, 'tmp');
+      mkdirSync(tmp);
+      const repo = join(dir, 'repo');
+      compiledHelperIn(repo);
+      return { repo, cache: join(repo, '.vscode-test'), tmp };
+    }
 
-    it('gives the executable path of a download that finishes in time', async () =>
-      withTempDir(async (tmp) => {
-        const executable = await probe.downloadVSCode(async () => {
-          writeFileSync(archive(tmp), 'the archive, staged while it comes');
-          return '/cache/vscode-darwin-arm64-1.148.0/Visual Studio Code.app';
-        }, { tmp });
-        expect(executable).toBe('/cache/vscode-darwin-arm64-1.148.0/Visual Studio Code.app');
-        // After a download that finished the folder is the library's: it removes its archive itself.
-        expect(readdirSync(tmp)).toEqual(['vscode-test-1.zip']);
+    /** A stand-in for the helper where the probe of `repo` requires it, which records what it is handed; read back through the same `require`. */
+    function recordingHelperIn(repo: string): { calls: Record<string, unknown>[] } {
+      mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+      writeFileSync(join(repo, 'out', 'test', 'vscodeDownload.js'), [
+        'const calls = [];',
+        'exports.downloadVSCode = async (download, options) => { calls.push(options); return download(options); };',
+        'exports.calls = calls;',
+      ].join('\n'));
+      return createRequire(join(__dirname, 'keybindingProbe.test.ts'))(join(repo, 'out', 'test', 'vscodeDownload.js'));
+    }
+
+    const install = 'vscode-testplatform-1.148.0'; // as the library names the folder of an install: vscode-<platform>-<version>
+    const mark = join(install, 'is-complete'); // the library's mark that an install is whole
+    const executableIn = (folder: string): string => join(folder, install, 'Code');
+
+    /** An install complete in `folder`, as the library leaves one; `code` is what its executable holds. */
+    function held(folder: string, code = 'the executable'): void {
+      const file = executableIn(folder);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, code);
+      writeFileSync(join(folder, mark), '');
+    }
+
+    /** A folder of a run's own with half an install in it, as a run that is gone left it. */
+    const left = (...path: string[]): string => {
+      mkdirSync(join(...path, 'half'), { recursive: true });
+      writeFileSync(join(...path, 'half', 'install'), '');
+      return join(...path);
+    };
+
+    interface Where { cachePath: string; reporter?: { report(event: object): void } }
+    interface Library {
+      /** What the library does from asking for the archive's location to having the install; asked for nothing, it has it at once. */
+      downloading?(where: Where): void | Promise<void>;
+      /** A library that names no version first: it reports nothing, and downloads into the cache path it is given. */
+      silent?: boolean;
+    }
+
+    /**
+     * @vscode/test-electron's `download`, as the helper hands it a cache path — the stand-in of vscodeDownload.test.ts: the version it
+     * resolved is reported first; an install complete there is its answer; else the archive's location is asked for — where a reporter can
+     * stop it —, then `downloading`, and an install complete is left there, its mark written last.
+     */
+    function library({ downloading, silent }: Library = {}): (where: Where) => Promise<string> {
+      return async (where) => {
+        const say = silent ? () => {} : (event: object) => where.reporter?.report(event);
+        say({ stage: 'resolvedVersion', version: '1.148.0' });
+        if (!existsSync(join(where.cachePath, mark))) {
+          say({ stage: 'resolvingCDNLocation', url: 'https://update.code.visualstudio.com/1.148.0/darwin/stable' });
+          await downloading?.(where);
+          held(where.cachePath);
+        }
+        return executableIn(where.cachePath);
+      };
+    }
+
+    it('is the launcher\'s helper, compiled into out/ beside the vscodeVersion the probe reads: refused, naming the file, where it is not', () =>
+      withTempDir((repo) => {
+        expect(() => probe.downloadHelper(repo)).toThrow(`${join('out', 'test', 'vscodeDownload.js')} is missing: the probe downloads VS Code through the launcher's helper (src/test/vscodeDownload.ts), as npm run compile emits it. Compile first (npm run compile)`);
+        compiledHelperIn(repo);
+        expect(probe.downloadHelper(repo).downloadVSCode).toBeInstanceOf(Function);
+        // And in this repository it is src/test/vscodeDownload.ts as npm run compile emits it: the deadline and the signals of the source,
+        // which a stale out/ would not have.
+        expect(probe.downloadHelper().downloadDeadlineMs).toBe(downloadDeadlineMs);
+        expect([...probe.downloadHelper().endingSignals]).toEqual([...endingSignals]);
       }));
 
-    it('fails after the stated time when the download has not finished, saying so, and removes the archive it staged and nothing else', async () =>
-      withTempDir(async (tmp) => {
-        writeFileSync(archive(tmp, 'vscode-test-0.zip'), 'an archive a run that was killed left');
-        writeFileSync(join(tmp, 'vscode-test-abc'), 'a profile of the extension tests, no archive');
-        const started = Date.now();
-        const run = probe.downloadVSCode(async () => {
-          writeFileSync(archive(tmp), 'half the archive');
-          writeFileSync(join(tmp, 'notes-1.zip'), "another program's zip, made while the download ran");
+    it('hands the helper what it is given — the temporary folder, the deadline, the signals —, the cache the probe shares with the launcher, and an end that ends nothing', async () =>
+      withTempDir(async (dir) => {
+        const repo = join(dir, 'repo');
+        const helper = recordingHelperIn(repo);
+        const signals = new EventEmitter();
+        expect(await probe.downloadVSCode(async () => 'the executable', { repo, tmp: dir, deadline: 1000, signals })).toBe('the executable');
+        expect(helper.calls).toHaveLength(1);
+        expect(helper.calls[0]).toEqual({ cache: join(repo, '.vscode-test'), tmp: dir, deadline: 1000, signals, end: expect.any(Function) });
+        // By `end` the helper would end the process its own way, the signal sent again. The probe's own handler ends the run, as it did
+        // while the probe had a copy of the helper: this one ends nothing.
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
+        const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+        try {
+          (helper.calls[0]?.end as (signal: string) => void)('SIGINT');
+          expect(kill).not.toHaveBeenCalled();
+          expect(exit).not.toHaveBeenCalled();
+        } finally {
+          kill.mockRestore();
+          exit.mockRestore();
+        }
+      }));
+
+    it('names nothing of its own where nothing is given: the temporary folder, the deadline and the signals are the helper\'s defaults', async () =>
+      withTempDir(async (dir) => {
+        const repo = join(dir, 'repo');
+        const helper = recordingHelperIn(repo);
+        expect(await probe.downloadVSCode(async () => 'the executable', { repo })).toBe('the executable');
+        expect(Object.keys(helper.calls[0] ?? {}).sort()).toEqual(['cache', 'deadline', 'end', 'signals', 'tmp']);
+        expect(helper.calls[0]?.cache).toBe(join(repo, '.vscode-test'));
+        expect([helper.calls[0]?.tmp, helper.calls[0]?.deadline, helper.calls[0]?.signals]).toEqual([undefined, undefined, undefined]);
+      }));
+
+    it('asks the library for what the helper hands it — the cache path, and the reporter that stops it at the version — and for a quiet reporter of its own only where the helper gives none', () => {
+      const stopping = { report() {}, error() {} }; // as the helper's reporter of the first call
+      expect(probe.libraryOptions({ cachePath: join(root, '.vscode-test'), reporter: stopping }, '1.74.0')).toEqual({
+        extensionDevelopmentPath: root, version: '1.74.0', cachePath: join(root, '.vscode-test'), reporter: stopping,
+      });
+      const quiet = probe.libraryOptions({ cachePath: join(root, '.vscode-test', 'download-1-AbC123') }, '1.74.0');
+      expect(quiet).toEqual({ extensionDevelopmentPath: root, version: '1.74.0', cachePath: join(root, '.vscode-test', 'download-1-AbC123'), reporter: expect.any(Object) });
+      // Quiet: nothing is reported, and an error of the library's goes to stderr — the library's own would spin on the script's output.
+      const reporter = quiet.reporter as { report(event: object): void; error(error: Error): void };
+      const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        reporter.report({ stage: 'downloading', bytesSoFar: 1, totalBytes: 2 });
+        expect(said).not.toHaveBeenCalled();
+        reporter.error(new Error('Failed to download'));
+        expect(said).toHaveBeenCalledTimes(1);
+        expect(said.mock.calls[0]?.[0]).toMatchObject({ message: 'Failed to download' });
+      } finally {
+        said.mockRestore();
+      }
+    });
+
+    it('fails at the helper\'s own deadline where none is given — the ten minutes of npm run test:ext —, with its message: no time is the probe\'s', async () =>
+      withTempDir(async (dir) => {
+        const { repo, tmp } = repository(dir);
+        // The clock and the timers: the deadline is a timer.
+        vi.useFakeTimers();
+        try {
+          const run = probe.downloadVSCode(() => new Promise<never>(() => {}), { repo, tmp });
+          const state = { settled: 'pending' as 'pending' | 'rejected' };
+          run.then(() => {}, () => { state.settled = 'rejected'; });
+          await vi.advanceTimersByTimeAsync(downloadDeadlineMs - 1);
+          expect(state.settled, 'one millisecond short of the deadline').toBe('pending');
+          await vi.advanceTimersByTimeAsync(1);
+          expect(state.settled, 'at the deadline').toBe('rejected');
+          await expect(run).rejects.toThrow(`the download of VS Code did not finish within ${downloadDeadlineMs} ms`);
+        } finally {
+          vi.useRealTimers();
+        }
+      }));
+
+    // INFRA-20a, through the probe's call. The lanes share .vscode-test, and the library removes the folder of an install at the start
+    // of every attempt and marks it complete when its own ends: two runs that download one build into the one folder each remove what
+    // the other wrote. What the rule stands on in the library is read in vscodeDownload.test.ts.
+    it('hands the library the cache itself only where the cache holds the install complete; else a folder of the run\'s own under it — .vscode-test, where the launcher keeps its build —, from which the install is moved into place', async () =>
+      withTempDir(async (dir) => {
+        const { repo, cache, tmp } = repository(dir);
+        const download = vi.fn(library());
+        expect(await probe.downloadVSCode(download, { repo, tmp })).toBe(executableIn(cache));
+        const given = download.mock.calls.map(([where]) => where.cachePath);
+        // Asked twice: once for the version it resolved, stopped at its first report; then in a folder of the run's own under the cache
+        // — made where there was none —, gone once the install is out of it.
+        expect(given).toHaveLength(2);
+        expect(given[0]).toBe(cache);
+        expect(dirname(given[1])).toBe(cache);
+        expect(basename(given[1]).startsWith(`download-${process.pid}-`)).toBe(true);
+        expect(existsSync(given[1])).toBe(false);
+        expect(readdirSync(cache)).toEqual([install]);
+        // With the install there complete, the cache itself, twice: as `npm run test:ext` is answered after its own download.
+        const again = vi.fn(library());
+        expect(await probe.downloadVSCode(again, { repo, tmp })).toBe(executableIn(cache));
+        expect(again.mock.calls.map(([where]) => where.cachePath)).toEqual([cache, cache]);
+        expect(readdirSync(cache)).toEqual([install]);
+      }));
+
+    it('removes the folder of the run\'s own under the cache when the download does not finish — past the deadline, by the library\'s own failure —, and the deadline\'s message is the helper\'s, saying what is removed', async () =>
+      withTempDir(async (dir) => {
+        const { repo, cache, tmp } = repository(dir);
+        const message = await probe.downloadVSCode(library({ downloading: (where) => {
+          writeFileSync(join(where.cachePath, 'half the install'), '');
           return new Promise<never>(() => {}); // one that keeps coming slowly, or an extraction that hangs
-        }, { tmp, deadline: 200 });
+        } }), { repo, tmp, deadline: 100 }).then(() => '', (error: Error) => error.message);
+        expect(message).toContain('the download of VS Code did not finish within 100 ms');
+        // The helper's message, as `npm run test:ext` prints it — pinned as written there (INFRA-38, INFRA-20b); here that the probe's is it.
+        expect(message).toContain("Where the library stages the archive — a zip, on macOS —, it is in a temporary folder of this run's own, which is removed whole with it;");
+        expect(message).toContain("The folder of the run's own under .vscode-test that the library was extracting into is removed; where the library is still writing into it, that can fail — it is named —, the writing goes on until it ends, and the next run removes what is left.");
+        expect(message).toContain('raise downloadDeadlineMs in src/test/vscodeDownload.ts');
+        expect(readdirSync(cache)).toEqual([]);
+        await expect(probe.downloadVSCode(library({ downloading: () => {
+          throw new Error('Failed to download and unzip VS Code 1.148.0');
+        } }), { repo, tmp })).rejects.toThrow('Failed to download and unzip VS Code 1.148.0');
+        expect(readdirSync(cache)).toEqual([]);
+      }));
+
+    // INFRA-20b, through the probe's call. The library stages its archive where `os.tmpdir()` points and names it by the time of its
+    // making alone; the probe's copy of the helper swept, by that name, every archive that appeared in the folder the runs share since
+    // its call began — another run's in progress among them (INFRA-18).
+    //
+    // Off Windows alone, this and the three of a signal below: there `os.tmpdir()` reads `TEMP` and `TMP`, never `TMPDIR`, which alone the
+    // helper sets [read in Node's own lib/os.js, v24.18.0; not run there] — the library stages none there, and nothing into the folder of
+    // the run's own. Read as the library reads it, that folder would be the machine's on Windows, and these four red for the oracle's
+    // sake; the launcher's own spec of the premise is skipped there too (`vscodeDownload.test.ts`).
+    it.skipIf(process.platform === 'win32')('has the library stage its archive in a temporary folder of the run\'s own under `tmp`, which goes whole, and leaves another run\'s archive in the folder they share alone', async () =>
+      withTempDir(async (dir) => {
+        const { repo, tmp } = repository(dir);
+        const other = join(tmp, 'vscode-test-1700000000000.zip');
+        writeFileSync(other, "another run's archive, half of it");
+        const shared = tmpdir();
+        let own = '';
+        const started = Date.now();
+        const run = probe.downloadVSCode(library({ downloading: () => {
+          own = tmpdir(); // read as the library reads it when it stages
+          writeFileSync(join(own, 'vscode-test-1.zip'), 'half the archive');
+          return new Promise<never>(() => {}); // one that keeps coming slowly, or an extraction that hangs
+        } }), { repo, tmp, deadline: 200 });
         await expect(run).rejects.toThrow('the download of VS Code did not finish within 200 ms');
         // After the stated time, not before it: a deadline that fired at once would pass everything else here.
         expect(Date.now() - started).toBeGreaterThanOrEqual(190);
         expect(Date.now() - started).toBeLessThan(2000);
-        // What else is in the folder stays: what was there before the call began, and a zip that is not the library's archive.
-        expect(readdirSync(tmp).sort()).toEqual(['notes-1.zip', 'vscode-test-0.zip', 'vscode-test-abc']);
+        // A folder of the run's own under the folder the runs share, named with the run's pid, gone with the archive in it; TMPDIR what
+        // it was.
+        expect(dirname(own)).toBe(tmp);
+        expect(basename(own).startsWith(`download-${process.pid}-`)).toBe(true);
+        expect(existsSync(own)).toBe(false);
+        expect(readFileSync(other, 'utf8')).toBe("another run's archive, half of it");
+        expect(readdirSync(tmp)).toEqual(['vscode-test-1700000000000.zip']);
+        expect(tmpdir()).toBe(shared);
       }));
 
-    it('removes the archive of a download that fails by itself too, and is that failure which is thrown', async () =>
-      withTempDir(async (tmp) => {
-        const run = probe.downloadVSCode(async () => {
-          writeFileSync(archive(tmp), 'half the archive');
-          throw new Error('Failed to download and unzip VS Code 1.148.0');
-        }, { tmp });
-        await expect(run).rejects.toThrow('Failed to download and unzip VS Code 1.148.0');
-        expect(readdirSync(tmp)).toEqual([]);
-      }));
-
-    // INFRA-38. The message says of both the library's ways what became of the archive, as `src/test/unit/vscodeDownload.test.ts` reads
-    // them in its out/download.js: removed where it stages one (a zip off Windows); staged nowhere, so removed nowhere, where it
-    // streams (a .tar.gz into tar). Each download here does to the folder what the library does. The message's two sentences are
-    // pinned as written, platforms named: a message reworded turns its spec red, and the sentence here is changed with it.
-    it('says that the archive is removed where the library stages one — a zip off Windows, under the name the library gives it — and removes it', async () =>
-      withTempDir(async (tmp) => {
-        // Read before the download begins: a library that stages under another name fails here, by its own message.
-        const staged = join(tmp, stagedArchiveName());
-        const message = await failureMessage(async () => {
-          writeFileSync(staged, 'half the archive');
-          return new Promise<never>(() => {});
-        }, tmp);
-        expect(message).toContain('Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed;');
-        expect(readdirSync(tmp)).toEqual([]);
-      }));
-
-    it('says that none is staged where the library streams a .tar.gz into tar, or reads a zip into memory', async () =>
-      withTempDir(async (tmp) => {
-        // As the library streams a .tar.gz, this writes nothing to the temporary folder: tar fills a folder of the cache.
-        const message = await failureMessage(async () => new Promise<never>(() => {}), tmp);
-        expect(message).toContain('where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none.');
-        expect(readdirSync(tmp)).toEqual([]); // the stand-in staged nothing, as the library stages nothing
+    // A run killed with SIGKILL, or one whose last removal failed, leaves its folders under the cache and under the temporary folder;
+    // each is named with the run's pid, by which the next run removes them. The cache is the probe's: <repo>/.vscode-test.
+    it('removes the folders a run that is gone left under the cache and under the temporary folder, and keeps those of a run that lives and what is not so named', async () =>
+      withTempDir(async (dir) => {
+        const { repo, cache, tmp } = repository(dir);
+        mkdirSync(cache);
+        // A run that lives: this one — a call removes nothing of its own while it runs.
+        const ofLiving = [left(cache, `download-${process.pid}-AbC123`), left(tmp, `download-${process.pid}-Zy9876`)];
+        // The pid of a child that has ended: that of a run that is gone.
+        const ended = spawnSync(process.execPath, ['-e', '']);
+        expect(ended.status).toBe(0);
+        expect(ended.pid).toBeDefined();
+        const ofGone = [left(cache, `download-${ended.pid}-AbC123`), left(tmp, `download-${ended.pid}-Zy9876`)];
+        // Not the name of the folder of a run, whatever number is in it: another's folders stay.
+        const ofOthers = [left(tmp, `download-${ended.pid}-AbC12`), left(tmp, `downloads-${ended.pid}-AbC123`)];
+        const kept = join(tmp, 'vscode-test-1700000000000.zip');
+        writeFileSync(kept, "an archive in the folder the runs share, no folder of a run's");
+        expect(await probe.downloadVSCode(library(), { repo, tmp })).toBe(executableIn(cache));
+        for (const folder of ofGone) {
+          expect(existsSync(folder), folder).toBe(false);
+        }
+        for (const folder of [...ofLiving, ...ofOthers]) {
+          expect(existsSync(join(folder, 'half', 'install')), folder).toBe(true);
+        }
+        expect(existsSync(kept)).toBe(true);
+        expect(readdirSync(cache).sort()).toEqual([`download-${process.pid}-AbC123`, install]);
       }));
 
     // INFRA-21. The probe's handler ends the run on a signal; the library's cleanup does not run then. The signals are an
-    // emitter of the spec's own.
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-      it(`removes the archive it staged when ${signal} comes during the download, and nothing else`, async () =>
-        withTempDir(async (tmp) => {
-          writeFileSync(archive(tmp, 'vscode-test-0.zip'), 'an archive a run that was killed left');
+    // emitter of the spec's own, and the process is watched: by `end` the helper would signal it again, and the probe's handler
+    // ends the run instead.
+    for (const signal of endingSignals) {
+      it.skipIf(process.platform === 'win32')(`removes what the download staged — the archive, in the temporary folder of the run's own, and the folder of the run's own under the cache — when ${signal} comes during it, and nothing else`, async () =>
+        withTempDir(async (dir) => {
+          const { repo, cache, tmp } = repository(dir);
+          mkdirSync(cache);
+          const kept = join(tmp, 'vscode-test-1700000000000.zip');
+          writeFileSync(kept, 'an archive a run that was killed left');
+          const shared = tmpdir();
           const signals = new EventEmitter();
+          const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
+          const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+          let own = '';
+          let underCache = '';
           let staged!: () => void;
           const arrived = new Promise<void>((resolve) => (staged = resolve));
-          void probe.downloadVSCode(async () => {
-            writeFileSync(archive(tmp), 'half the archive');
-            staged();
-            return new Promise<never>(() => {});
-          }, { tmp, signals });
-          await arrived;
-          expect(signals.listenerCount(signal), 'a listener while it downloads').toBe(1);
-          signals.emit(signal);
-          expect(readdirSync(tmp)).toEqual(['vscode-test-0.zip']);
-          for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-            expect(signals.listenerCount(each), each).toBe(0);
+          try {
+            void probe.downloadVSCode(library({ downloading: (where) => {
+              underCache = where.cachePath;
+              writeFileSync(join(underCache, 'half the install'), '');
+              own = tmpdir();
+              writeFileSync(join(own, 'vscode-test-1.zip'), 'half the archive');
+              staged();
+              return new Promise<never>(() => {});
+            } }), { repo, tmp, signals });
+            await arrived;
+            expect(signals.listenerCount(signal), 'a listener while it downloads').toBe(1);
+            signals.emit(signal);
+            // Removed before anything ends, and nothing else is; the process is neither signalled again nor exited.
+            expect(existsSync(own)).toBe(false);
+            expect(existsSync(underCache)).toBe(false);
+            expect(readdirSync(cache)).toEqual([]);
+            expect(readdirSync(tmp)).toEqual(['vscode-test-1700000000000.zip']);
+            expect(tmpdir()).toBe(shared);
+            expect(kill).not.toHaveBeenCalled();
+            expect(exit).not.toHaveBeenCalled();
+            for (const each of endingSignals) {
+              expect(signals.listenerCount(each), each).toBe(0);
+            }
+          } finally {
+            kill.mockRestore();
+            exit.mockRestore();
           }
         }));
     }
 
-    it('leaves no listener behind once the download is over, finished or failed', async () =>
-      withTempDir(async (tmp) => {
+    it('leaves no listener behind once the download is over, finished or failed: a signal after it is the handler\'s alone', async () =>
+      withTempDir(async (dir) => {
+        const { repo, tmp } = repository(dir);
         const signals = new EventEmitter();
-        await probe.downloadVSCode(async () => 'the executable', { tmp, signals });
+        await probe.downloadVSCode(library(), { repo, tmp, signals });
         await expect(probe.downloadVSCode(async () => {
           throw new Error('Failed to download');
-        }, { tmp, signals })).rejects.toThrow('Failed to download');
-        for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+        }, { repo, tmp, signals })).rejects.toThrow('Failed to download');
+        for (const each of endingSignals) {
           expect(signals.listenerCount(each), each).toBe(0);
         }
       }));
 
-    it('is ended on those signals by the probe\'s own handler, which takes the same list', () => {
-      // The download removes its archive and leaves the end to the handler at the end of the script: were the two lists
-      // apart, a signal the download hears would end nothing, or one the handler takes would leave the archive.
+    it('is ended on those signals by the probe\'s own handler, which takes the list the helper listens on', () => {
+      // The download removes what it staged and leaves the end to the handler at the end of the script: were the two lists
+      // apart, a signal the download hears would end nothing, or one the handler takes would leave what the download staged.
+      // The handler's is the script's own, bound as the script loads; the script listens for no signal itself, the download's
+      // listeners being the helper's.
       const source = readFileSync(join(root, 'scripts', 'test', 'keybinding.test.js'), 'utf8');
       expect(source).toMatch(/^const ENDING_SIGNALS = \['SIGINT', 'SIGTERM', 'SIGHUP'\];$/m);
       expect(source).toMatch(/^ {2}for \(const signal of ENDING_SIGNALS\) \{\n {4}process\.once\(signal, \(\) => \{$/m);
-      expect(source).toMatch(/^ {2}ENDING_SIGNALS\.forEach\(\(signal\) => signals\.on\(signal, onSignal\)\);$/m);
+      expect(source).not.toMatch(/signals\.on\(/);
+      expect([...endingSignals]).toEqual(['SIGINT', 'SIGTERM', 'SIGHUP']);
     });
 
-    // Permissions hold nobody back as root, and on Windows they do not stop a file from being removed.
-    it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names an archive it cannot remove, and fails with the download all the same', async () =>
-      withTempDir(async (tmp) => {
+    // Permissions hold nobody back as root, and on Windows they do not stop a folder from being removed.
+    it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names the temporary folder of the run\'s own it cannot remove, and fails with the download all the same', async () =>
+      withTempDir(async (dir) => {
+        const { repo, tmp } = repository(dir);
+        const shared = tmpdir();
         const named = vi.spyOn(console, 'error').mockImplementation(() => {});
+        let own = '';
         try {
-          await expect(probe.downloadVSCode(async () => {
-            writeFileSync(archive(tmp), 'half the archive');
-            chmodSync(tmp, 0o500); // as if the archive were held: nothing inside the folder can be removed any more
+          await expect(probe.downloadVSCode(library({ downloading: () => {
+            own = tmpdir();
+            writeFileSync(join(own, 'vscode-test-1.zip'), 'half the archive');
+            chmodSync(tmp, 0o500); // as if the folder were held: nothing inside `tmp` can be removed from it any more
             return new Promise<never>(() => {});
-          }, { tmp, deadline: 100 })).rejects.toThrow('the download of VS Code did not finish within 100 ms');
-          expect(named).toHaveBeenCalledWith(`left ${archive(tmp)}: remove it by hand`);
+          } }), { repo, tmp, deadline: 100 })).rejects.toThrow('the download of VS Code did not finish within 100 ms');
+          // The archive in it went; the folder itself could not leave the folder the runs share. Named once — it is the folder that
+          // is removed, not the archive apart —, and TMPDIR is what it was.
+          expect(named).toHaveBeenCalledTimes(1);
+          expect(named).toHaveBeenCalledWith(`left ${own}: remove it by hand`);
+          expect(readdirSync(own)).toEqual([]);
+          expect(tmpdir()).toBe(shared);
         } finally {
           named.mockRestore();
           chmodSync(tmp, 0o700);
@@ -2312,6 +2547,114 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       }));
   });
 
+  // INFRA-21 and INFRA-150 on the script itself, in a Node of its own: a copy of it in a repository of its own.
+  /** A copy of the script in a repository of its own, where @vscode/test-electron is a stand-in: it writes one line to the stream
+   * `KB_PROBE_STREAM` names and hands back a download that never answers; where `KB_PROBE_STAGES` is set it says first, in lines on its
+   * stdout, what it was asked for and reports the version as the library does first — through the reporter it was given, which ends the
+   * call where that is the helper's —, then stages an archive where the library stages it, saying where. No VS Code is asked for. */
+  const repoOfStandIn = (repo: string) => {
+    mkdirSync(join(repo, 'scripts', 'test'), { recursive: true });
+    copyFileSync(script, join(repo, 'scripts', 'test', 'keybinding.test.js'));
+    const keybindings = [{ command: 'probe.nothing', key: 'ctrl+k ctrl+l', mac: 'cmd+k cmd+l' }];
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ main: './out/extension.js', engines: { vscode: '^1.74.0' }, contributes: { keybindings } }));
+    mkdirSync(join(repo, 'out', 'test'), { recursive: true });
+    writeFileSync(join(repo, 'out', 'extension.js'), '');
+    // Which VS Code to run on, as the compiled vscodeVersion answers it: a version, so no rule of the floor is read.
+    writeFileSync(join(repo, 'out', 'test', 'vscodeVersion.js'), "exports.vscodeVersion = () => '1.74.0';");
+    // The launcher's download, compiled, as the probe requires it (INFRA-20c).
+    compiledHelperIn(repo);
+    const library = join(repo, 'node_modules', '@vscode', 'test-electron');
+    mkdirSync(library, { recursive: true });
+    writeFileSync(join(library, 'package.json'), JSON.stringify({ name: '@vscode/test-electron', version: '0.0.0', main: 'index.js' }));
+    writeFileSync(join(library, 'index.js'), [
+      "const fs = require('fs');",
+      "const os = require('os');",
+      "const path = require('path');",
+      "const stream = process.env.KB_PROBE_STREAM === 'stderr' ? process.stderr : process.stdout;",
+      'exports.downloadAndUnzipVSCode = async (options) => {',
+      '  if (process.env.KB_PROBE_STAGES) {',
+      // What it was asked for — the keys, the version and where the cache is, from the extension's folder —, then the report the library
+      // makes first, through the reporter it was given: where that is the helper's the call ends there, and the next is asked into a
+      // folder of the run's own under the cache, where it stages.
+      "    process.stdout.write(`asked ${JSON.stringify([Object.keys(options).sort(), options.version, path.relative(options.extensionDevelopmentPath, options.cachePath)])}\\n`);",
+      "    options.reporter.report({ stage: 'resolvedVersion', version: options.version });",
+      "    const own = os.tmpdir(); // read as the library reads it when it stages: the temporary folder of the run's own",
+      "    fs.writeFileSync(path.join(own, 'vscode-test-1.zip'), 'half the archive');",
+      "    process.stdout.write(`staged in ${own}\\n`);",
+      '  }',
+      "  stream.write('a line for a reader that has left\\n');",
+      '  return new Promise(() => {});',
+      '};',
+    ].join('\n'));
+  };
+
+  // INFRA-21 through INFRA-20c. A signal that ends the probe while it downloads: the library's cleanup does not run then, and what the
+  // download staged would stay. The probe's handler ends the run, and the launcher's download — which the probe requires compiled — removes
+  // first: its listener is the script's second, and the handler's exit is owed to a promise. And INFRA-20a through the script's own wiring,
+  // which no spec above reaches — each hands the helper a stand-in of its own, and `main` alone asks the library through `libraryOptions`:
+  // the version is asked for first, with the helper's reporter, and the download goes into a folder of the run's own under the cache.
+  describe('ended by a signal during its download', () => {
+    // On Windows a signal sent to a child ends it forcefully and abruptly, as Node's documentation has it [read, not run]: its handlers
+    // do not run, and nothing is removed.
+    it.skipIf(process.platform === 'win32')('asks the library as the launcher does — the version first, with the helper\'s reporter; then in a folder of the run\'s own under the cache — and removes what its download staged, there and in the temporary folder of the run\'s own, before it ends with 128 and the signal\'s number; starts no VS Code', async () =>
+      withTempDir(async (repo) => {
+        repoOfStandIn(repo);
+        const child = spawn(process.execPath, [join(repo, 'scripts', 'test', 'keybinding.test.js')], {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          // The temporary folder of the run's own is made under the folder TMPDIR names — this repository, gone after.
+          env: { ...process.env, KB_PROBE_STAGES: '1', TMPDIR: repo },
+        });
+        let out = '';
+        let err = '';
+        child.stderr.on('data', (chunk) => { err += String(chunk); });
+        /** The folder the script's download said it staged in, once it says so. */
+        const staged = new Promise<string>((resolve, reject) => {
+          child.once('error', reject);
+          child.stdout.on('data', (chunk) => {
+            out += String(chunk);
+            const own = /^staged in (.+)\n/m.exec(out)?.[1];
+            if (own !== undefined) {
+              resolve(own);
+            }
+          });
+        });
+        /** How the Node ended: its status and the signal. One still running 10 s on is ended, and that is the error. */
+        const ended = new Promise<[number | null, NodeJS.Signals | null]>((resolve, reject) => {
+          const giveUp = setTimeout(() => {
+            child.kill('SIGKILL');
+            reject(new Error(`the script was still running 10 s after it began: ${out}${err}`));
+          }, 10_000);
+          child.once('error', (error) => { clearTimeout(giveUp); reject(error); });
+          child.once('close', (status, signal) => { clearTimeout(giveUp); resolve([status, signal]); });
+        });
+        // Ended before it staged — refused, or failed —: that is said, rather than waited for.
+        const own = await Promise.race([
+          staged,
+          ended.then(([status, signal]) => { throw new Error(`the script ended — status ${status}, signal ${signal} — before its download staged anything: ${out}${err}`); }),
+        ]);
+        // Asked as `npm run test:ext` asks: the cache itself, with the helper's reporter — which ended that call at the version the
+        // library reported, as it ends the library's —, then in a folder of the run's own under the cache, where it stages. With the
+        // probe's quiet reporter instead the first call would go on: asked once, and no folder under the cache.
+        const asked = [...out.matchAll(/^asked (.+)\n/gm)].map(([, said]) => JSON.parse(said) as [string[], string, string]);
+        expect(asked, `what the script's stdout said:\n${out}\n${err}`).toEqual([
+          [['cachePath', 'extensionDevelopmentPath', 'reporter', 'version'], '1.74.0', '.vscode-test'],
+          [['cachePath', 'extensionDevelopmentPath', 'reporter', 'version'], '1.74.0', expect.stringMatching(/^\.vscode-test[/\\]download-\d+-[A-Za-z0-9]{6}$/)],
+        ]);
+        const underCache = join(repo, asked[1]?.[2] ?? '');
+        // Where the helper sent the library: the temporary folder of the run's own, named with the script's pid, holding the archive.
+        expect(dirname(own)).toBe(repo);
+        expect(basename(own).startsWith(`download-${child.pid}-`)).toBe(true);
+        expect(readFileSync(join(own, 'vscode-test-1.zip'), 'utf8')).toBe('half the archive');
+        child.kill('SIGINT');
+        expect(await ended, 'how the Node ended: status, signal').toEqual([130, null]);
+        // Gone, each with what it holds, before the script ended; the cache, made for the folder, holds nothing of the run; no check was read.
+        expect(existsSync(own)).toBe(false);
+        expect(existsSync(underCache)).toBe(false);
+        expect(readdirSync(join(repo, '.vscode-test'))).toEqual([]);
+        expect(out).not.toContain('what VS Code does with a key');
+      }), 15_000); // past the 10 s after which a script still running is ended
+  });
+
   // INFRA-150. A run piped into `head`: the reader leaves after its lines, and the script's next write to the pipe fails with EPIPE.
   describe('ended by a failed write of its output', () => {
     // Last in this file: from this spec on the module is as the script leaves it after an interrupt — `launch` refuses —, so a spec
@@ -2340,33 +2683,13 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       expect(end).toHaveBeenCalledTimes(1);
     });
 
-    /** A copy of the script in a repository of its own, where @vscode/test-electron is a stand-in: it writes one line to the stream
-     * `KB_PROBE_STREAM` names and hands back a download that never answers. No VS Code is asked for. */
-    const repoOfStandIn = (repo: string) => {
-      mkdirSync(join(repo, 'scripts', 'test'), { recursive: true });
-      copyFileSync(script, join(repo, 'scripts', 'test', 'keybinding.test.js'));
-      const keybindings = [{ command: 'probe.nothing', key: 'ctrl+k ctrl+l', mac: 'cmd+k cmd+l' }];
-      writeFileSync(join(repo, 'package.json'), JSON.stringify({ main: './out/extension.js', engines: { vscode: '^1.74.0' }, contributes: { keybindings } }));
-      mkdirSync(join(repo, 'out', 'test'), { recursive: true });
-      writeFileSync(join(repo, 'out', 'extension.js'), '');
-      // Which VS Code to run on, as the compiled vscodeVersion answers it: a version, so no rule of the floor is read.
-      writeFileSync(join(repo, 'out', 'test', 'vscodeVersion.js'), "exports.vscodeVersion = () => '1.74.0';");
-      const library = join(repo, 'node_modules', '@vscode', 'test-electron');
-      mkdirSync(library, { recursive: true });
-      writeFileSync(join(library, 'package.json'), JSON.stringify({ name: '@vscode/test-electron', version: '0.0.0', main: 'index.js' }));
-      writeFileSync(join(library, 'index.js'), [
-        "const stream = process.env.KB_PROBE_STREAM === 'stderr' ? process.stderr : process.stdout;",
-        'exports.downloadAndUnzipVSCode = async () => {',
-        "  stream.write('a line for a reader that has left\\n');",
-        '  return new Promise(() => {});',
-        '};',
-      ].join('\n'));
-    };
-
     /** Runs the copy in a Node of its own, both of its pipes closed as it starts — as `head` leaves a run —, and gives how that Node ended:
      * its status and the signal. One still running 10 s on is ended, and that is the error. */
     const startedWithItsOutputClosed = (repo: string, stream: 'stdout' | 'stderr') => new Promise<[number | null, NodeJS.Signals | null]>((resolve, reject) => {
-      const child = spawn(process.execPath, [join(repo, 'scripts', 'test', 'keybinding.test.js')], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, KB_PROBE_STREAM: stream } });
+      // The download's temporary folder of the run's own is made where os.tmpdir() points — TMPDIR off Windows, TEMP on it [read, not
+      // run] —: the repository here, gone after, not the machine's temporary folder. On this road no signal comes, so the helper removes
+      // nothing (INFRA-157), and the folder goes with the repository.
+      const child = spawn(process.execPath, [join(repo, 'scripts', 'test', 'keybinding.test.js')], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, KB_PROBE_STREAM: stream, TMPDIR: repo, TEMP: repo } });
       child.stdout?.destroy();
       child.stderr?.destroy();
       const giveUp = setTimeout(() => {

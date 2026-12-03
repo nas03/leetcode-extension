@@ -11491,6 +11491,11 @@ INFRA-150, when the script died of the error. Read, not run.
 listener ends the run by emitting on the process the signal the download hears, as the launcher's `interruptRun` does
 (`src/test/brokenOutput.ts`) — which no spec can call in its own process; or `downloadVSCode` listens for the errors of the streams
 as it does for `signals`.
+Since INFRA-20c (2026-12-03) the probe downloads through the launcher's helper, `underDeadline` of `src/test/vscodeDownload.ts`: on that
+road what stays is the folder of the run's own — the temporary one, with the archive where the library had staged one, and, once the
+first call has answered, the one under the cache —, each named with the probe's pid and removed by the next run of the launcher or of
+the probe (`removeGone`), where the archive used to stay in the folder the runs share for ever. The removal at once is still to build:
+the helper listens on `signals` alone, and `endRun` is no signal.
 
 ### [ ] INFRA-160 · A terminal closed while a launch runs: SIGHUP and a failed output come together, and the graceful close turns forceful `S`
 **Why:** Review of INFRA-152. That was measured with each signal sent to the launcher by itself, its output intact. A terminal's closing sends
@@ -12197,12 +12202,94 @@ machine's temporary folder; `TMPDIR` read after a call that did not finish by th
 own line, and the mutant of that road run; the heading's `S` for an `M`. Three follow-ups: INFRA-190 filed (two calls of one process);
 the Windows reading of `uv_kill`, in Not run; `TMPDIR` on the road of the deadline, a human's call in Left open.
 
-### [ ] INFRA-20c · The probe's copy of the download gets INFRA-20a's rule and INFRA-20b's `M`
+### [x] INFRA-20c · The probe's copy of the download gets INFRA-20a's rule and INFRA-20b's `M`
 **Why:** `downloadVSCode` in `scripts/test/keybinding.test.js` is a second copy of the launcher's helper, written before INFRA-20a: the probe
 extracts into the cache the lanes share, beside the launcher, and its sweep of INFRA-18 is the one INFRA-20b names.
 **Done when:** the probe's `downloadVSCode` does what the launcher's does since INFRA-20a and INFRA-20b, its specs in
 `src/test/unit/keybindingProbe.test.ts` with them; the message of its deadline says what is removed; CLAUDE.md's row of the probe says so.
 Needs INFRA-20a and INFRA-20b.
+**Done:** this commit — the probe's download is the launcher's. `downloadVSCode` (`scripts/test/keybinding.test.js`) requires
+`src/test/vscodeDownload.ts` compiled — `downloadHelper(repo)`: `out/test/vscodeDownload.js`, beside the vscodeVersion the probe reads,
+refused where it is not, naming the file, as `askedVersion` refuses — and hands it `<repo>/.vscode-test`, `tmp`, the deadline and the
+signals where given, and an `end` that ends nothing. It names no time of its own: `DOWNLOAD_DEADLINE` is gone, the deadline is
+`downloadDeadlineMs` and the message of it the helper's, saying what is removed. `libraryOptions(where, asked)` is what the probe asks
+the library: the cache path and, on the first call, the reporter of the helper's, which must reach the library as it is — else the
+library downloads into the cache itself, as before INFRA-20a —; where the helper gives none, a quiet reporter of the probe's own, as the
+probe always gave the library. The probe's copy of the helper and INFRA-18's sweep by name are gone. On a signal the helper's own
+listener removes both folders of the run's own before the handler's exit — owed to a promise — ends the script.
+**Decision (the loop's, 2026-12-03; to ratify):** one module, taken compiled, not the rules ported by hand into the script. The probe
+is plain Node and needs `out/` compiled already — `vscodeVersion.js`, `extension.js` —; a port would be a third copy of what INFRA-20a
+and INFRA-20b built, and of INFRA-179 and INFRA-190 to come, with a spec of its own for each. The cost: a unit spec of the probe's
+download needs `out/` compiled — `npm run check` compiles before it tests, as `brokenOutput.test.ts` and `stableReleases.test.ts` need
+already —, and the probe states no time of its own.
+[executed 2026-12-03, macOS arm64, @vscode/test-electron 3.1.0, a throwaway spec since removed, its cache a folder of its own under the
+temporary folder] The library itself through the probe's `downloadVSCode`, 1.74.0 asked for, in two runs. In the second the library was
+asked twice — `<cache>` with a reporter of the helper's, then `<cache>/download-<pid>-3x9mBT` —; the archive was seen 2069 ms in at
+`<tmp>/download-<pid>-E0H3dK/vscode-test-<ms>.zip`, 100,459 bytes, grown to 123,893,025; the cache listed a folder of the run's own in
+218 of 219 readings, one every 50 ms; the call answered in 15.4 s with
+`<cache>/vscode-darwin-arm64-1.74.0/Visual Studio Code.app/Contents/MacOS/Electron`, the cache holding the folder of the install alone,
+`is-complete` in it, and `tmp` empty. The first, read for less: 17.2 s, the same answer. [executed, the same day, the probe itself, on
+the shared cache as it was — the builds of 1.148.0, 1.149.0 and 1.74.0, no folder of a run —] `node scripts/test/keybinding.test.js` on
+1.149.0: `all checks passed; 2 chord(s) not pressed to the end`, 1 min 29 s; with `--floor` on 1.74.0: 145 check lines and the same last
+line, 1 min 34 s; neither downloaded. Gate on the tree before the review: check 3658 in 56; ext 349 passing, 5 pending, then 1 passing,
+exit 0; `npx vsce ls` the six. [executed, the same day, by the session that finished the item, on the tree as the cut-off one left it]
+The same numbers, on the tree as the cut-off one left it and again, after the review's changes, on the tree as committed; the probe
+itself, run before them: the same two last lines, 1 min 29 s and 1 min 39 s with `--floor`; the row's 1 min 34 s is the cut-off
+session's run.
+**Specs** (`src/test/unit/keybindingProbe.test.ts`: the download's describe, 15 where 11 stood, and one more, in a Node of its own;
+`vscodeDownload.test.ts`, one changed): the helper refused where it is not compiled and this repository's when it is — the deadline and
+the signals of the source's —; what the probe hands it, as given and by default, to a stand-in that records it, and that its `end`
+neither signals nor exits the process; what the probe asks the library; the deadline the helper's, under the fake clock — pending one
+millisecond short of the ten minutes, rejected at them —; INFRA-20a's rule through the probe's call: the cache itself where the
+install is held complete, twice, else a folder of the run's own under the cache, the install moved into place and the folder gone;
+that folder removed past the deadline and by the library's own failure, the deadline's message the helper's, three of its sentences
+pinned; INFRA-20b's: the archive staged in the temporary folder of the run's own under `tmp`, gone whole, another run's archive in the
+folder they share left alone; the folders of a run that is gone removed from the cache and from `tmp`, those of a living run and of
+another's naming kept; each of the three signals removing both folders before anything ends and ending nothing; no listener left; the
+handler's list the helper's; a folder it cannot remove, named; four of them — the staging and the three of a signal — skip themselves on
+Windows (Not run). The copy of the script in a Node of its own runs `main`'s wiring, which the others do not: they hand the helper a
+stand-in of their own. Its stand-in for the library reports the version first and says what it was asked for: the cache itself, with the
+helper's reporter, which ends that call; then the folder of the run's own under the cache, where it stages an archive in the temporary
+folder of the run's own — and SIGINT comes: 130, both folders gone before the script ends, the cache holding nothing of the run, no VS
+Code started. The script was written before its specs, so there is no red before the build: the red is the mutants' — fourteen, each
+restored. [executed
+2026-12-03, macOS arm64, on the tree as committed, by the session that finished what a cut-off one had built] The cache handed the
+repository, 5 red; `tmp` not handed, 5; the deadline not handed, 8, the first two the wiring; a deadline of the probe's own — 300 s
+where none is given —, 2; `end` not handed, 6 — the three that give a signal by `kill`, called once: the helper's own `end` —, the
+script in the Node of its own among them, `[null, 'SIGINT']` where 130 is held; the signals not handed, 13, in two runs alike: the two
+of the wiring, the first spec that gives a signal — its emitter has no listener —, and every spec after it that makes a folder under the
+temporary folder, for the call that heard no signal stayed pending with the worker's `TMPDIR` on a folder its spec had removed (`ENOENT`
+at `mkdtemp`); another module taken for the helper — `vscodeVersion.js` —, 16: all of the download's describe but the two that read the
+options and the source alone, the script in the Node of its own, and the two of a failed write, which end with 1 — `downloadVSCode is not
+a function` — where 130 is held; no refusal where it is not compiled, 1; the helper's reporter kept from the library, 2 — the spec of
+`libraryOptions` and the script in the Node of its own, asked once, staging in the first call —; its cache path kept from it, 2, there;
+`main` handing the library the probe's quiet reporter over the helper's, 1, and `main` asking for no version, 1, both the script in the
+Node of its own. Before the Node of its own's stand-in reported a version, the two of `libraryOptions` were 1 red each — by a run of the
+whole file, unfiltered: the specs after `libraryOptions`'s hand the helper a stand-in of their own and never pass through it — and no
+spec held `main`'s wiring [read]. `DOWNLOAD_DEADLINE` back, 1, in `vscodeDownload.test.ts`; the wrapper's text changed, 1, there.
+**Not run:** the probe itself on Linux and Windows since INFRA-20c — CI's next runs are the first to read it there —; anything on
+Windows: the spec that sends the signal skips itself there, where a signal sent to a child ends it without its handlers, as Node's
+documentation has it [read, not run], and four of the download's describe skip themselves there because `os.tmpdir()` reads `TEMP` and
+`TMP` and never the `TMPDIR` the helper sets [read in Node's own `lib/os.js`, v24.18.0 — one source on every platform], so the library
+stages nothing into the folder of the run's own — the launcher's three of that kind are INFRA-195; the floor suite (no suite source
+changed); the tree as `autonomy` will have it — 18 commits ahead when this was committed, among them `3b92a7f`, whose `removed()` empties
+a folder first: that the archive is gone from a folder the helper cannot remove rests on it on Node 22 [read from INFRA-172's record of
+CI run 47046266281; not run]. **Left open:** INFRA-157, as its note now says — on a failed write of the output the helper hears
+nothing, and the folder of the run's own stays until a next run removes it by the pid.
+**Review** (loop-reviewer, foreground: 9.3 min / 164.8k tokens / 51 tool uses; it ran the download's describe under `-t download` —
+16 passed — and read the library and the launcher; no gate, no extension run, no mutant): APPROVE WITH FIXES, no must-fix.
+Should-fix, taken: the record counted no lines of its own (below); the floor's time in CLAUDE.md's row and in a later run differed —
+two runs, each now named; Not run named Windows for the probe and the signal spec alone. Should-fix, not confirmed as stated: that
+the reporter and the cache path of `libraryOptions`, kept from the library, turn three specs red — inferred by trace; by a run of the
+whole file each was 1, for the specs after `libraryOptions`'s hand the helper a stand-in of their own. The gap under it was real —
+`main`'s wiring was held by no spec — and is closed: the Node of its own's stand-in reports a version, those two mutants are 2 red,
+and `main`'s own two 1 each. Follow-ups: INFRA-195 filed; INFRA-116's pointer, which lived in the comment of the spec this change
+deletes, carried into the comment of `vscodeDownload.test.ts`'s spec of the library; INFRA-196 filed for the integrator and a human.
+**Size:** 899 raw lines in 10 files for an `M` — over the loop's ~400 twice: the probe's spec 583, the script 134, BACKLOG.md 112.
+Built whole by the cut-off session and finished as one item: a split along the describe's shared helpers would have rewritten more than
+it separated, so the gate and the review ran on the whole, and the excess is named here for a human to weigh before the merge.
+**For the integrator:** `autonomy` is 18 commits ahead; one conflict is expected, in `src/test/unit/keybindingProbe.test.ts` —
+INFRA-116's rewording of a comment inside a spec this change deletes: the lane's side is the resolution.
 
 ### [ ] INFRA-179 · On the road of the cache the library resolves the version anew: the version the first call resolved is not handed on `S`
 **Why:** INFRA-20a asks the library first for the version it resolved and, where the cache holds that install complete, asks it again with the
@@ -12225,6 +12312,30 @@ holds a file of it open, as an antivirus does [as remembered, not run] —; noth
 rename by `EPERM` or `EBUSY` — a bounded retry of the rename and of the removal is built, a spec for each, and the launcher's message names
 what is left.
 **Blocked:** a human's push and reading of that run — unblocked when its log is in this record. **Attempts:** 0 — nothing was built.
+
+### [ ] INFRA-195 · The launcher's three staging specs read `os.tmpdir()` as the library does: on Windows that is the machine's temporary folder, not the run's own `S`
+**Why:** INFRA-20b's specs in `src/test/unit/vscodeDownload.test.ts` — `the library stages its archive in a temporary folder of the run's
+own while the call runs`, `leaves another run's archive in the folder the runs share alone`, `leaves TMPDIR as it found it` — read
+`tmpdir()` inside their stand-in and hold it to be the folder of the run's own under `tmp`. The helper sets `TMPDIR` alone, and on
+Windows `os.tmpdir()` reads `TEMP`, then `TMP`, then `%SystemRoot%\temp`, never `TMPDIR` [read 2026-12-03 in Node's own `lib/os.js`,
+v24.18.0 — one source on every platform; not run there]: there the library stages none, the folder of the run's own is made for nothing,
+and those three are red for the oracle's sake. INFRA-185's list was read before INFRA-20b, so it does not name them. The launcher's spec
+of the premise (`stands on os.tmpdir() reading TMPDIR at each call`) skips itself on Windows already, and so do INFRA-20c's four of the
+probe's download, for this reason (`keybindingProbe.test.ts`).
+**Done when:** each of the three holds on Windows what can hold — the folder of the run's own made under `tmp` and removed — and skips
+itself there for what cannot, its reason written at it; GOTCHAS.md has the bullet — `os.tmpdir()` on Windows and `TMPDIR` — and
+`src/test/unit/claudeMd.test.ts`'s floor with it; a run on macOS and Linux is as green as before. Evidence on Windows is CI's `windows`
+job once INFRA-185 lets it past the gate (INFRA-12d's record): the lane works from the titles, and the integrator reads the next run.
+
+### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read — needs human `S`
+**Why:** INFRA-116's comment on `autonomy` names the test files whose code reads the library's transpiled folder, and its spec
+(`namesTheLibrary`, `src/test/unit/dependabot.test.ts`) holds the list to the tree: a file counts whose strings name `@vscode` and
+`test-electron`, or a path under `@vscode/test-electron/`. `keybindingProbe.test.ts` read `out/download.js` for the name of the staged
+archive until INFRA-20c deleted that spec; what names the library in it now is its stand-in's folder, `node_modules/@vscode/test-electron`,
+so the list stays green with a name in it that is no reading. [read 2026-12-03 on `autonomy`'s spec and the lane's file, not run together:
+the lane's branch has neither INFRA-116 nor, after the merge, the spec it reworded]
+**Done when:** a human decides — the reader counts a file under the library's folder alone, or the stand-in's path is built so as not to
+be counted —, and the comment and the spec say the same.
 
 ### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.

@@ -71,7 +71,9 @@
 // a new VS Code changes them, this fails (its controls, with an error message) — it never passes.
 //
 // A window that stops answering fails the probe after 30 s instead of hanging it, and a download of VS Code that has not
-// finished after ten minutes (DOWNLOAD_DEADLINE). An interrupt (Ctrl+C, a kill) ends the instances and removes their
+// finished after ten minutes. The download is the launcher's (`src/test/vscodeDownload.ts`, compiled into out/ and required
+// by `downloadVSCode` below; INFRA-20c): into a folder of the run's own under .vscode-test, its archive in a temporary
+// folder of the run's own. An interrupt (Ctrl+C, a kill) ends the instances and removes their
 // profiles, as a failed check does, and so does a failed write of this script's own output: a run piped into `head`, whose
 // reader leaves first (INFRA-150). src/test/unit/keybindingProbe.test.ts requires this file to try all of these without a
 // VS Code.
@@ -195,15 +197,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DEADLINE = 30_000;
 // ms a read in `waitFor` gets at the least: one begun just before its wait runs out must still have the time a read takes.
 const READ_AT_LEAST = 2000;
-// ms the download of VS Code may take, extracting included. @vscode/test-electron's own timeouts end a request, and a pause
-// between two bytes of a download, after 15 s, and a download that failed is tried twice more from its start: a download
-// that keeps coming slowly, or an extraction that hangs, has no end of its own. [executed 2026-11-30, macOS] The newest
-// release, 372 MB, came at about 10 MB/s on the line this was measured on: a line sixteen times slower makes it still.
-const DOWNLOAD_DEADLINE = 600_000;
-// What @vscode/test-electron names the archive it stages in the temporary folder while it downloads a zip off Windows. A .tar.gz it
-// pipes into `tar` as it comes, and a zip on Windows it reads into memory: neither stages a file (its out/download.js; INFRA-38).
-const STAGED_ARCHIVE = /^vscode-test-\d+\.zip$/;
-// The signals that end a run from outside — Ctrl+C, a kill, a closed terminal —: the probe's handler and its download's take these.
+// The download of VS Code has a deadline of its own in the launcher's helper, ten minutes (`downloadDeadlineMs`,
+// src/test/vscodeDownload.ts), and the probe names none: `downloadVSCode` below.
+// The signals that end a run from outside — Ctrl+C, a kill, a closed terminal —: the probe's handler takes these, and its download
+// the launcher's list, held to this one by a spec (`endingSignals`, src/test/vscodeDownload.ts). The handler's exit is owed to a
+// promise (`endRun`): a signal removes what the download staged before the script ends, whichever of the two the signal reaches
+// first (`downloadVSCode`).
 const ENDING_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 /** `promise` as it settled, or a rejection with `message` when it has not settled after `ms`. */
@@ -1323,57 +1322,67 @@ async function removeProfile(dir, delays = [0, 500, 2000]) {
 }
 
 /**
- * `download()` — @vscode/test-electron's `downloadAndUnzipVSCode` — under a deadline, which the library gives the call none
- * of as a whole. When the call did not finish — past the deadline, or by its own failure — the archive it staged in `tmp`
- * since it began is removed where the library stages one: a zip off Windows. Where it stages none — a .tar.gz streamed into
- * `tar`, a zip read into memory on Windows — there is nothing to remove, and the message says so (INFRA-38). A removal
- * that fails is named, and the download's error is thrown all the same.
+ * The launcher's download of VS Code, for the cache the two share — `<repo>/.vscode-test`, where `npm run test:ext` keeps its
+ * build (INFRA-20c). `downloadHelper(repo)` is `src/test/vscodeDownload.ts` as `npm run compile` emits it into out/, beside the
+ * vscodeVersion the probe reads (INFRA-23): what it does is the probe's by that one module. Until INFRA-20c the probe had a copy of
+ * the helper, written before INFRA-20a, which extracted into the cache the lanes share and swept the temporary folder by name.
  *
- * A signal of `ENDING_SIGNALS` while the call runs removes that archive too (INFRA-21): the probe's own handler, at the end
- * of the script, ends the run then and removes its instances' profiles, and the library's cleanup does not run when the
- * process exits so. The listeners are on `signals` — the process, or an emitter of a spec's own — and are gone once the
- * call is over, finished or failed.
+ * So the helper's rules hold here, and its doc comments say them in full: the library is asked first for the version it resolved
+ * and stopped there, and is handed the cache itself only where the cache holds that install complete — else a folder of the run's
+ * own under the cache, from which the install is moved into place by one rename (INFRA-20a); it stages its archive in a temporary
+ * folder of the run's own under `tmp`, which goes whole when the call is over; the folders a run that is gone left are removed
+ * first, by the pid in their names (INFRA-20b); and all under the deadline — the helper's (`downloadDeadlineMs`) where none is
+ * given —, whose message says what is removed (INFRA-18, INFRA-38).
  *
- * Past the deadline the call goes on in this process until it exits, which the probe does once it has reported. Left to it is
- * a folder it was extracting into under the cache folder. Another run may be extracting the same version into that folder at
- * the time — the lanes share `.vscode-test` — and what would be removed under that run it would go on marking complete,
- * with files missing. Without that mark, `is-complete`, the library never uses a folder, and it removes one before it
- * downloads into it again.
+ * `download` — @vscode/test-electron's `downloadAndUnzipVSCode` — is handed a cache path and, on the first call, a reporter of the
+ * helper's; the rest of what it is asked for is the caller's (`main`). `signals` — the process, or an emitter of a spec's own — is
+ * what the helper listens on, for the signals of its own list, which is this script's (`ENDING_SIGNALS`).
+ *
+ * A signal while the call runs removes the same as the deadline does (INFRA-21), and `end` — by which the helper would end the
+ * process its own way, the signal sent again — ends nothing here: the probe's handler at the end of the script ends the run then
+ * and removes its instances' profiles, and the library's cleanup does not run when the process exits so. The handler's exit is owed
+ * to a promise (`endRun`), so a signal removes what the download staged before the script ends, whichever of the two it reaches first.
+ * [executed 2026-12-03, macOS, a spec of src/test/unit/keybindingProbe.test.ts] SIGINT sent to the script as its download had staged
+ * an archive: it ended with 130, the folder of the run's own gone; with the helper's own `end` instead it ended by the signal alone.
+ * A failed write of the output ends the run with no signal (INFRA-150): the helper hears nothing of it, and the temporary folder of
+ * the run's own stays until a next run removes it by the pid in its name (INFRA-157).
+ *
+ * @returns the executable's path, in the cache.
  */
-async function downloadVSCode(download, { tmp = os.tmpdir(), deadline = DOWNLOAD_DEADLINE, signals = process } = {}) {
-  const names = () => {
-    try {
-      return fs.readdirSync(tmp);
-    } catch {
-      return [];
-    }
-  };
-  const before = names();
-  const removeStaged = () => {
-    for (const name of names()) {
-      if (!before.includes(name) && STAGED_ARCHIVE.test(name)) {
-        try {
-          fs.rmSync(path.join(tmp, name), { force: true });
-        } catch {
-          console.error(`left ${path.join(tmp, name)}: remove it by hand`);
-        }
-      }
-    }
-  };
-  const stopListening = () => ENDING_SIGNALS.forEach((signal) => signals.removeListener(signal, onSignal));
-  const onSignal = () => {
-    stopListening();
-    removeStaged();
-  };
-  ENDING_SIGNALS.forEach((signal) => signals.on(signal, onSignal));
-  try {
-    return await within(deadline, `the download of VS Code did not finish within ${deadline} ms: it kept coming slowly, or its extraction hung — neither ends by itself in @vscode/test-electron. Where the library stages the archive in the temporary folder — a zip, on macOS — it is removed; where it streams a .tar.gz into tar, on Linux, or reads a zip into memory, on Windows, it staged none. A folder it was extracting into under .vscode-test stays until the next download removes it. Run npm run test:ext in a terminal, which shows how far the download comes, or raise DOWNLOAD_DEADLINE in this script`, download());
-  } catch (error) {
-    removeStaged();
-    throw error;
-  } finally {
-    stopListening();
+async function downloadVSCode(download, { repo = REPO, tmp, deadline, signals } = {}) {
+  return downloadHelper(repo).downloadVSCode(download, { cache: path.join(repo, '.vscode-test'), tmp, deadline, signals, end: () => {} });
+}
+
+/**
+ * `src/test/vscodeDownload.ts` compiled into `repo`'s out/: the launcher's download of VS Code. Where it is not compiled the run
+ * is refused, naming the file, as `askedVersion` refuses: were the probe to download without it, it would do so as before INFRA-20a.
+ */
+function downloadHelper(repo = REPO) {
+  const compiled = path.join(repo, 'out', 'test', 'vscodeDownload.js');
+  if (!fs.existsSync(compiled)) {
+    throw new Error(`${path.relative(repo, compiled)} is missing: the probe downloads VS Code through the launcher's helper (src/test/vscodeDownload.ts), as npm run compile emits it. Compile first (npm run compile)`);
   }
+  return require(compiled);
+}
+
+// What the probe reports of the library's progress: nothing — its lines are check lines, one per check —, and an error of the library's
+// on stderr.
+const QUIET_REPORTER = { report() {}, error: (error) => console.error(error) };
+
+/**
+ * What the probe asks @vscode/test-electron's `downloadAndUnzipVSCode` for, given what the helper hands it (`where`): the repository's
+ * extension and the version asked for, the cache path, and — on the first call — the reporter of the helper's, which stops the library
+ * at the version it resolved: it must reach the library as it is, or the library downloads into the cache itself, as before INFRA-20a.
+ * Where the helper gives none the probe's own quiet reporter stands in, as the probe always gave the library: the library's default
+ * would spin on this script's output.
+ */
+function libraryOptions(where, asked) {
+  return {
+    extensionDevelopmentPath: REPO,
+    version: asked, // undefined: the newest stable release, as the launcher's
+    ...where,
+    reporter: where.reporter ?? QUIET_REPORTER,
+  };
 }
 
 /**
@@ -1774,12 +1783,9 @@ async function main() {
     throw new Error(`${path.relative(REPO, missing)} is missing: the run with the extension would measure its keybindings without it. Compile first (npm run compile)`);
   }
   const asked = askedVersion(process.argv.slice(2));
-  const executable = await downloadVSCode(() => downloadAndUnzipVSCode({
-    extensionDevelopmentPath: REPO,
-    cachePath: path.join(REPO, '.vscode-test'), // where `npm run test:ext` keeps it; the default depends on the cwd
-    version: asked, // undefined: the newest stable release, as the launcher's
-    reporter: { report() {}, error: (error) => console.error(error) },
-  }));
+  // Into the cache `.vscode-test`, where `npm run test:ext` keeps its build — the cache path is the helper's; the library's default
+  // depends on the cwd —, through the launcher's helper (`downloadVSCode`).
+  const executable = await downloadVSCode((where) => downloadAndUnzipVSCode(libraryOptions(where, asked)));
   const version = versionOf(executable, asked);
   console.log(`VS Code ${version} on ${process.platform}: what VS Code does with a key in an editor, in the Explorer, in a panel and in a terminal`);
   let failures = 0;
@@ -2044,5 +2050,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, downloadHelper, libraryOptions, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
 }

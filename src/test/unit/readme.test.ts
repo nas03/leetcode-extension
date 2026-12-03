@@ -872,8 +872,8 @@ const READERS: Record<string, Reader> = {
     },
   },
   // Since INFRA-40. "A download of VS Code that has not finished after ten minutes fails the run" under "Automated Tests and CI": in words, so
-  // the list of the catch-all reads no number there. The keybinding probe's `DOWNLOAD_DEADLINE` is held to the same constant by
-  // vscodeDownload.test.ts
+  // the list of the catch-all reads no number there. The keybinding probe downloads through this module since INFRA-20c, so its
+  // run states the same time (keybindingProbe.test.ts holds the probe to it)
   downloadDeadline: {
     pattern: /has not finished after\s+(\w+)\s+minutes/g,
     unlisted: true,
