@@ -415,7 +415,7 @@ written before that day — is this list.
   its first page), the width of a row of a hint ("at most 50 characters", in two places; `ROW_WIDTH` through `hintRows`) and how long
   the download of VS Code is given ("ten minutes"; `downloadDeadlineMs` through `downloadVSCode` under the fake clock, with a folder
   and an emitter of the spec's own — the default folder is the system's temporary folder, where the deadline would remove the archive
-  a run beside it has staged; the probe's `DOWNLOAD_DEADLINE` is held to the same constant by `vscodeDownload.test.ts`). A reader is
+  a run beside it has staged; the probe's download is this module's since INFRA-20c, so it states the same time). A reader is
   one thing since INFRA-71 (`READERS` in the spec: its
   pattern and the spec that
   holds the code to what it reads, the specs run from the table), and a number is read only from what a reader's spec
