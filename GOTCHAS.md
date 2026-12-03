@@ -465,6 +465,17 @@ written before that day — is this list.
   not run on Linux or Windows, and whether the window's desktop focus matters was not read. The terminal is a pseudoterminal of the suite's
   own (`focusTerminalBuffer`): the text is fired from its `open` with CRLF line endings and a line break after — a last line printed with
   none did not stand in the buffer.
+- VS Code makes a document of each spelling of a file's path [executed 2026-12-03, macOS arm64, VS Code 1.149.0; BACKLOG P2-331]: an empty file
+  opened through its folder with unsaved edits, then shown again through a link to the folder, was two documents in `textDocuments` — the one
+  with the edits, and a second, clean —, and `visibleTextEditors` listed the second alone, the active editor. So `LeetCode: New Problem File`,
+  which compared the path with the documents' URIs as spelled and filled the file under the edits, finds the document by the file's real path
+  and shows that document by its own URI (`dirtyDocumentAt`, `openWithEdits`, `src/newFile.ts`). The real path is Node's `fs.promises.realpath`
+  (`realPath`, `src/problemFileDisk.ts`; a path Node cannot read comes back as spelled) [executed, Node v24.18.0, APFS]: a link on the way is
+  followed and the name comes back as the disk keeps it — `…/link/leetcode/mixed.py` gave `…/Real/LeetCode/Mixed.py` —, where
+  `fs.realpathSync` followed the link and kept the case as typed, `…/mixed.py`. The system's temporary folder is reached through a link itself
+  on macOS, `/var` to `/private/var`: a suite spec's `root` is one spelling of it and the path the disk keeps another, so a document opened by
+  a path spelled through `root` and the same path as the disk keeps it do not match by string. The suite's two specs of it use a link of their
+  own, a junction on Windows; green on the floor's host too (v16.14.2), not run on Windows or Linux.
 - The page of the workbench can be read from the suite, for what no API tells — the scroll of a QuickPick among it [executed 2026-12-03, macOS
   arm64, VS Code 1.149.0, BACKLOG P2-366; a throwaway since removed]: with `--remote-debugging-port=<port>` among the launcher's `launchArgs` for
   that run (`src/test/runTest.ts`), the suite — on the ext host's Node, 22 or later: a global `fetch` and a global `WebSocket`, neither on the

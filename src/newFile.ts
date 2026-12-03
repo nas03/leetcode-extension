@@ -14,7 +14,7 @@ import type { ProblemSelection } from './fetchAndInsert';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { languageSetting } from './languageSetting';
 import { createProblemFile, ProblemFileDeps, solutionFolderOfSetting } from './problemFile';
-import { fillEmptyFile, whatIsAt, writeNewFile } from './problemFileDisk';
+import { fillEmptyFile, realPath, whatIsAt, writeNewFile } from './problemFileDisk';
 import { favouritesStore, pickProblem, PickCrawler, PickListDeps } from './pickProblem';
 import { fileEnding, LanguageChoice, problemLanguage, unsupportedLanguageMessage } from './text/languages';
 
@@ -38,10 +38,20 @@ function chosenLanguage(reader: NewFileCommandDeps['languageSetting']): Language
     return problemLanguage((reader ?? languageSetting)(), undefined);
 }
 
-/** True when the file at `path` is open in VS Code with unsaved edits. */
-function hasUnsavedEdits(path: string): boolean {
-    const uri = vscode.Uri.file(path).toString();
-    return vscode.workspace.textDocuments.some(document => document.isDirty && document.uri.toString() === uri);
+/**
+ * The document of the file at `path` that is open in VS Code with unsaved edits, or undefined when there is none. Both paths are
+ * compared as the file's real path (`realPath`, src/problemFileDisk.ts): a folder named through a link to it, or in another
+ * case on a disk that ignores case, is the document's, whatever the spelling VS Code opened it by (BACKLOG P2-331).
+ */
+async function dirtyDocumentAt(path: string): Promise<vscode.TextDocument | undefined> {
+    const real = await realPath(path);
+    for (const document of vscode.workspace.textDocuments) {
+        // A document of no file on disk — an untitled one, a terminal's buffer — has no path to compare, whatever its URI says of one
+        if (document.isDirty && document.uri.scheme === 'file' && await realPath(document.uri.fsPath) === real) {
+            return document;
+        }
+    }
+    return undefined;
 }
 
 /**
@@ -63,6 +73,11 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
     }
     const language = choice.language;
 
+    // The document `whatIsAt` finds open with unsaved edits, when it finds one: `openFile` shows that one then, by its own URI. VS Code makes a
+    // document of each spelling of a file's path, so shown by the command's spelling the file would open a second time — clean, in front of
+    // the one with the edits (BACKLOG P2-331)
+    let openWithEdits: vscode.Uri | undefined;
+
     await createProblemFile(problem, {
         // The pick as the crawler takes it: the number, the title and LeetCode's own slug — and the language chosen
         fetchProblem: picked => crawler.fetchProblem(picked.problemNumber, picked.problemName, picked.titleSlug, language.slug),
@@ -72,16 +87,20 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
             vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'),
             (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath))),
         // An empty file open with unsaved edits counts as one with content: filled on disk, it would change under the edits, and a save
-        // would meet VS Code's "file is newer" conflict. So it is shown as it is and reported as existing (BACKLOG P2-271, a human's decision)
+        // would meet VS Code's "file is newer" conflict. So it is shown as it is and reported as existing (BACKLOG P2-271, a human's
+        // decision) — the open document found by the file's real path, whatever the spelling of the folder (P2-331)
         whatIsAt: async path => {
             const found = await whatIsAt(path);
-            return found === 'empty' && hasUnsavedEdits(path) ? 'file' : found;
+            if (found === 'empty') {
+                openWithEdits = (await dirtyDocumentAt(path))?.uri;
+            }
+            return openWithEdits === undefined ? found : 'file';
         },
         // Not the extension alone where another language shares it: such a language's file says so in its name (BACKLOG P2-80)
         fileEnding: fileEnding(language),
         writeFile: writeNewFile,
         fillEmptyFile,
-        openFile: async path => { await vscode.window.showTextDocument(vscode.Uri.file(path)); },
+        openFile: async path => { await vscode.window.showTextDocument(openWithEdits ?? vscode.Uri.file(path)); },
         withProgress: deps.withProgress ?? (task => vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Creating the problem file...', cancellable: false }, task)),
         showErrorMessage,
         showInformationMessage: deps.showInformationMessage ?? (message => vscode.window.showInformationMessage(message)),

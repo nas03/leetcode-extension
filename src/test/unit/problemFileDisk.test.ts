@@ -1,11 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'fs/promises';
+import { existsSync } from 'fs';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fillEmptyFile, whatIsAt, writeNewFile } from '../../problemFileDisk';
+import { fillEmptyFile, realPath, whatIsAt, writeNewFile } from '../../problemFileDisk';
 
-// BACKLOG P1-9c: the disk behind three of the seam's deps (`whatIsAt`, `writeFile` and, since P2-33, `fillEmptyFile`, src/problemFile.ts). The seam's
-// own specs prove how it answers what its deps report, on fakes; these run Node's file system in a folder of their own
+// BACKLOG P1-9c: the disk behind three of the seam's deps (`whatIsAt`, `writeFile` and, since P2-33, `fillEmptyFile`, src/problemFile.ts) — and, since BACKLOG
+// P2-331, a file's real path (`realPath`), by which the command tells the document open with unsaved edits from the file it looks for (src/newFile.ts).
+// The seam's own specs prove how it answers what its deps report, on fakes; these run Node's file system in a folder of their own
 // under the system's temporary directory, removed after each spec. POSIX paths: the specs run on macOS and Linux.
 
 describe('the disk behind a problem file', () => {
@@ -18,6 +20,49 @@ describe('the disk behind a problem file', () => {
   });
   afterEach(async () => {
     await rm(root, { recursive: true, force: true });
+  });
+
+  // BACKLOG P2-331: the command found the open document by the path's exact spelling, and an empty file named through a link to its folder — or in another
+  // case on a disk that ignores case — was taken for closed and filled under its edits. Two spellings of one file give one answer here; what the
+  // command makes of it is the suite's (src/test/suite/newFile.test.ts)
+  describe('realPath', () => {
+    it('follows a link on the way: a file spelled through a link to its folder and through the folder give one answer, the path the disk keeps', async () => {
+      // One folder, and a link to it beside. A junction on Windows: a link to a folder needs no privilege there (ignored on the other systems)
+      const real = join(root, 'real');
+      const linked = join(root, 'linked');
+      await mkdir(join(real, 'leetcode'), { recursive: true });
+      await symlink(real, linked, 'junction');
+      await writeFile(join(real, 'leetcode', '1-two-sum.py'), '');
+      // Node's own, of the file as the disk names it. This folder is under the system's temporary folder, reached by a link itself on macOS
+      const onDisk = await realpath(join(real, 'leetcode', '1-two-sum.py'));
+      expect(onDisk.endsWith(join('real', 'leetcode', '1-two-sum.py'))).toBe(true);
+
+      expect(await realPath(join(linked, 'leetcode', '1-two-sum.py'))).toBe(onDisk);
+      expect(await realPath(join(real, 'leetcode', '1-two-sum.py'))).toBe(onDisk);
+    });
+
+    it("gives the disk's own case on a disk that ignores case, and the spelling back where the other case is no file", async () => {
+      // The file is `Mixed.py`. Whether `mixed.py` is the same file is the disk's to say: APFS and NTFS say yes, ext4 says no
+      await writeFile(join(root, 'Mixed.py'), '');
+      const lower = join(root, 'mixed.py');
+      const ignoresCase = existsSync(lower);
+
+      // [executed 2026-12-03, macOS arm64, APFS, Node v24.18.0] `…/mixed.py` came back `…/Mixed.py`. On a disk that keeps case there is no such file,
+      // and the path comes back as spelled — what nothing at a path gives is the next spec's
+      expect(await realPath(lower)).toBe(ignoresCase ? await realpath(join(root, 'Mixed.py')) : lower);
+    });
+
+    it('gives the path back as spelled where no file is at it', async () => {
+      expect(await realPath(file())).toBe(file());
+    });
+
+    // Any failure of Node's, not the missing file alone
+    it('gives the path back as spelled where a folder on the way is a regular file', async () => {
+      await writeFile(join(root, 'leetcode'), 'not a folder');
+      await expect(realpath(file())).rejects.toMatchObject({ code: 'ENOTDIR' });
+
+      expect(await realPath(file())).toBe(file());
+    });
   });
 
   describe('whatIsAt', () => {

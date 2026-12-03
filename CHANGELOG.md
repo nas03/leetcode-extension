@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: New Problem File` no longer fills an empty problem file under unsaved edits when its folder is spelled another way**: the file
+  open in VS Code with unsaved edits was found by the exact spelling of its path, and was filled as a closed one when its folder was named
+  through a symbolic link to it — in the setting `leetcode.workspaceFolder` or by the workspace — or in another letter case on a disk that
+  ignores case. The open file is found by its real path and is shown with its edits (BACKLOG P2-331).
 - **A file open in a diff editor alone takes the problem when another file was shown over the diff meanwhile**: a changed file opened
   from Source Control has no editor of its own, only the diff's tab. It was reported as one that "did not take it", although it was
   open. The diff is shown again — in front of its group, the focus taken as for a file shown again: when the file in front there had

@@ -93,7 +93,9 @@ src/problemFile.ts      solutionFileName(number, slug, fileEnding) / solutionFol
                         the seam for `EEXIST` and by `src/problemFileDisk.ts` since P2-34, one helper for both modules (pure)
 src/problemFileDisk.ts  whatIsAt / writeNewFile / fillEmptyFile: the disk behind three of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there, an empty one is filled by an append that
-                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33); beside the type `PathKind` it takes `hasCode` from the
+                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33); `realPath`: a file's real path — links followed, the disk's own
+                        case —, or the path as spelled where Node cannot read it, by which `newProblemFile` finds the empty file's document open with
+                        unsaved edits whatever the spelling of the folder (P2-331; CLAUDE.md, Gotchas); beside the type `PathKind` it takes `hasCode` from the
                         seam's module, which reads the code of Node's errors (P2-34)
 src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem File" command — the language of the setting `leetcode.language`
                         reported when it names none, before the list opens; then pickProblem, then newProblemFile —;
