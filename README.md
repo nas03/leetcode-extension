@@ -370,9 +370,10 @@ of the traceback, and the next example runs. A file with unsaved changes is save
   when the interpreter has the package and not when it does not: the line of the `NameError` for one of them then ends with
   `pip install sortedcontainers`.
 - **The interpreter** is the one the setting `python.defaultInterpreterPath` names (of the Python extension; `${workspaceFolder}`
-  and a leading `~` are read), else `python3`. The run is stopped after 10 seconds. A script of the extension is written to a
-  folder of its own in the system's temporary folder and removed after: nothing is written into your project — the runner has Python
-  write no bytecode, so no `__pycache__` folder is left beside your solution.
+  and a leading `~` are read), else `python3` — `python` on Windows, where an install of Python puts that name on the PATH and
+  `python3` is at most the Microsoft Store's alias, which opens the Store. The run is stopped after 10 seconds. A script of the
+  extension is written to a folder of its own in the system's temporary folder and removed after: nothing is written into your
+  project — the runner has Python write no bytecode, so no `__pycache__` folder is left beside your solution.
 
 ### Debug Examples
 

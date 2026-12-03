@@ -13811,7 +13811,7 @@ editor's spec (`fetchAndInsert.test.ts`, vacuous on Windows by `fsPath === file`
 Not read: whether Windows passes now — the next CI run after a human's push, the integrator's to read; whether 5.5 s is enough for
 `EBUSY`, and whether VS Code keeps `RUNNER~1` in a workspace folder's path.
 
-### [ ] INFRA-210 · Run Examples and Debug Examples start `python3` by default, a name a Windows install of Python may not have `S`
+### [x] INFRA-210 · Run Examples and Debug Examples start `python3` by default, a name a Windows install of Python may not have `S`
 **Why:** Found while doing INFRA-185. `interpreterOf` (`src/runExamples.ts`) falls back on `python3` on every system when
 `python.defaultInterpreterPath` is unset; its comment says `python` is refused as Python 2 or nothing on many machines. On Windows the
 installer of python.org puts `python.exe` and the launcher `py.exe` on the path, and `python3` is at most the Store's alias, which opens
@@ -13821,6 +13821,27 @@ so no spec turned red for it. The message names the setting when Python cannot b
 hold it by `process.platform`, README says so, and CHANGELOG has the line.
 **Notes:** needs a human's decision; nothing to build before it.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** yes — on Windows, with no `python.defaultInterpreterPath` set, `interpreterOf` falls back on `python`, the name both python.org's installer and the Microsoft Store install put on the PATH (`py -3` is the launcher, not on every install, and is two words where the code takes one); macOS and Linux keep `python3`. Specs of `interpreterOf` per platform, README's Run Examples and Debug Examples lines, a CHANGELOG `[Unreleased]` bullet. The Python extension's own setting still wins wherever it is set. Ready, for the features lane.
+**Done:** this commit — `interpreterOf` (`src/runExamples.ts`) takes a platform, this system's unless a test gives one, and where the setting names
+no interpreter it answers `python` on Windows (`win32` alone) and `python3` on every other system; `pythonInterpreter` gives it none, so it reads
+this system's. A unit spec of its own, `src/test/unit/interpreter.test.ts`, holds every platform Node names — its table is typed
+`Record<NodeJS.Platform, string>`, so a platform the types come to name is refused by the compiler until it has one there —, for six ways
+`inspect` has of naming none, this system's where no platform is given, the value the user set on every platform, and README's bullet. The suite's
+two specs (`src/test/suite/runExamples.test.ts`) hold `pythonInterpreter` to this system's fallback and `interpreterOf` to three platforms given.
+README's bullet of Run Examples and CLAUDE.md's row of the module say so; CHANGELOG has the line. Not changed, and why: Debug Examples names no
+interpreter — its debugger starts the one the Python extension selected (`src/text/debugConfiguration.ts`) —, so the heading's "and Debug
+Examples" is a name alone and README's bullet of it stands as it was; the specs on `sortedcontainers` name `python3` of their own and none
+through `interpreterOf`, so INFRA-201 stands as it was. [executed 2026-12-03, macOS arm64, VS Code 1.149.0] Mutants, each red and restored: the
+fallback always `python3` — in the unit spec 1 red (the row of `win32`) and in the suite 370 passing, 1 failing, its second spec on `win32:
+nothing inspected`; the parameter ignored for `process.platform` — 1 red in the unit spec (the row of `win32`); README's "`python` on Windows"
+reworded, and after the review negated — 1 red in the unit spec, each. Gate on the committed tree: `npm run check` exit 0 (3834 in 61 files);
+`npm run test:ext` exit 0 (on 1.149.0 368 passing, 3 pending, then 1 passing); `npm run test:ext:floor` exit 0 (on 1.74.0 369 passing,
+2 pending, then 1 passing); `npx vsce ls` the six. The two runs of the suite were made before the review's three fixes, which touch the unit
+spec and this record alone; `npm run check` ran again after them. Not run: Windows — of it this item's reading is, the user having no machine
+(INFRA-185): the suite's first spec reads `python` there in CI's `windows` job after a human's push —; the probe; Linux. **Review:**
+loop-reviewer, foreground: APPROVE, no must-fix; three should-fix, all taken — the README check pins the clause `else `python3` — `python` on
+Windows`, which a negation or another place in the bullet left green; a red row's message names the shape `inspect` gave; one line of this
+record past 150 characters —; one follow-up, filed as P2-448; 6.0 min / 143k tokens / 45 tool uses, `npm run check` and the unit spec among
+them, no mutant. 154 raw lines in seven files for the heading's `S`: 72 the spec, 37 this record and P2-448.
 
 ### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read `S`
 **Why:** INFRA-116's comment on `autonomy` names the test files whose code reads the library's transpiled folder, and its spec
@@ -14361,6 +14382,20 @@ whether that or this item's refusal is the road for the three commands is for th
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
+**Why:** Found by the review of INFRA-210 [remembered of Windows, not run: the user has no machine, INFRA-185]. Where the setting names no
+interpreter, `interpreterOf` starts `python` on Windows since INFRA-210, as it started `python3` before. With the Microsoft Store's execution alias
+on and no Python installed, each name is answered by the alias, as a shell is remembered to show: it prints `Python was not found; run without
+arguments to install from the Microsoft Store, or disable this shortcut from Settings > Manage App Execution Aliases.` and ends with the exit
+code 9009. The process starts, so the command takes none of its `Python could not be started (…). Set "python.defaultInterpreterPath" …`
+branch, the one that names the setting: it says `Python ended with exit code 9009 before it reported on the examples.` with the alias's text
+under it. Not read: what the alias prints and ends with when a process spawns it with a script for its argument.
+**Done when:** a human with Windows reads what the alias prints and ends with when Run Examples starts `python` on the runner's script, the
+alias on and no Python installed; the channel's line for that exit ends with the advice of its `not-started` line — set
+`python.defaultInterpreterPath`, or turn the alias off —, README's Troubleshooting has its row, and a spec gives the command that exit as a
+stand-in does.
+**Notes:** needs a human's reading on a Windows machine before any lane takes it; nothing to build before it. The features lane's, by its files.
 
 ### [ ] P2-442 · An untitled document made by the API reads `isDirty` true whatever it holds: reported so by fiat as it is made `S`
 **Why:** Found by P2-199. The Gotcha on a document opened empty reading `isDirty === true` while it is empty has its cause [read 2026-12-03, in each

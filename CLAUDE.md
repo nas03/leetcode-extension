@@ -246,7 +246,7 @@ src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the r
                         of a method that returns nothing and changes an argument: the method called, that argument compared after the call (P2-182)
 src/runExamples.ts      runExamples(crawler, deps): the "Run Examples" command — the active saved Python file, the problem of its `URL:` line
                         alone (P2-110), `fetchExamples` → `exampleCases` → `runnerScript` in a `mkdtemp` folder of `os.tmpdir()` (removed after),
-                        Python (`interpreterOf` python.defaultInterpreterPath, else python3) on it with a report file, killed at 10 s; the report
+                        Python (`interpreterOf` python.defaultInterpreterPath, else python3 — `python` on Windows, INFRA-210) on it with a report file, killed at 10 s; the report
                         in the Output channel "LeetCode: Run Examples"; every effect injectable (P1-11e); runExamplesCommand + registration (P1-11f)
 src/debugExamples.ts    debugExamples(crawler, deps): the "Debug Examples" command — the same file checks, the Python extension or a message with an
                         install button, the slug of the file's `URL:` line alone (P2-110), the runner in `<tmp>/leetcode-debug-*` (kept for a restart

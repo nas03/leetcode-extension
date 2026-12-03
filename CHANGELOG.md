@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: Run Examples` starts `python` on Windows where no interpreter is set**: the command started `python3` on every system when
+  `python.defaultInterpreterPath` named none — a name a Windows install of Python may not have, where it is at most the alias that opens
+  the Microsoft Store. On Windows it now starts `python`, the name an install of Python puts on the PATH; macOS and Linux keep `python3`.
+  The setting's value still wins wherever it is set (BACKLOG INFRA-210).
 - **A row of the list shows text from LeetCode or from the network as it came, where it holds `$(`**: VS Code draws `$(name)` in the rows of a list —
   the label, the description, the detail — as an icon, and drops the name from the text. So a cause under the row of a failed search such as
   `Could not reach LeetCode ($(error) x)` showed without its `$(error)`, and so did a problem whose title, difficulty or slug held `$(`. An

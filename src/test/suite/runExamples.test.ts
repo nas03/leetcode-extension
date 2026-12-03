@@ -327,21 +327,27 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(fs.readdirSync(parent), []);
   });
 
-  test('the interpreter: python3, as `python.defaultInterpreterPath` is not set in the test profile (no Python extension in it)', () => {
+  test('the interpreter: the fallback of this system — `python` on Windows, `python3` elsewhere (INFRA-210) —, as `python.defaultInterpreterPath` is not set in the test profile (no Python extension in it)', () => {
     assert.strictEqual(vscode.extensions.getExtension('ms-python.python'), undefined);
-    assert.strictEqual(pythonInterpreter(), 'python3');
-    assert.strictEqual(pythonInterpreter(vscode.Uri.file(solution())), 'python3');
+    const fallback = process.platform === 'win32' ? 'python' : 'python3';
+    assert.strictEqual(pythonInterpreter(), fallback);
+    assert.strictEqual(pythonInterpreter(vscode.Uri.file(solution())), fallback);
   });
 
-  test('the interpreter: the value the user set, the folder\'s before the workspace\'s before the user\'s; never the default', () => {
+  test('the interpreter: the value the user set, the folder\'s before the workspace\'s before the user\'s; never the default; where none is set, by the system (INFRA-210)', () => {
     const home = '/home/someone';
-    assert.strictEqual(interpreterOf(undefined, undefined, home), 'python3');
-    assert.strictEqual(interpreterOf({ defaultValue: 'python' }, undefined, home), 'python3');
+    // Each system on whatever system the run is on: `src/test/unit/interpreter.test.ts` has every platform Node names
+    for (const [platform, fallback] of [['win32', 'python'], ['darwin', 'python3'], ['linux', 'python3']] as const) {
+      assert.strictEqual(interpreterOf(undefined, undefined, home, platform), fallback, `${platform}: nothing inspected`);
+      assert.strictEqual(interpreterOf({ defaultValue: 'python' }, undefined, home, platform), fallback, `${platform}: the default alone`);
+      assert.strictEqual(interpreterOf({ globalValue: '   ' }, undefined, home, platform), fallback, `${platform}: a blank value`);
+      assert.strictEqual(interpreterOf({ globalValue: 3 }, undefined, home, platform), fallback, `${platform}: not a string`);
+    }
+    // With no platform given, this system's
+    assert.strictEqual(interpreterOf(undefined, undefined, home), process.platform === 'win32' ? 'python' : 'python3');
     assert.strictEqual(interpreterOf({ defaultValue: 'python', globalValue: ' /usr/bin/python3.12 ' }, undefined, home), '/usr/bin/python3.12');
     assert.strictEqual(interpreterOf({ globalValue: '/g', workspaceValue: '/w' }, undefined, home), '/w');
     assert.strictEqual(interpreterOf({ globalValue: '/g', workspaceValue: '/w', workspaceFolderValue: '/f' }, undefined, home), '/f');
-    assert.strictEqual(interpreterOf({ globalValue: '   ' }, undefined, home), 'python3');
-    assert.strictEqual(interpreterOf({ globalValue: 3 }, undefined, home), 'python3');
     assert.strictEqual(interpreterOf({ workspaceValue: '${workspaceFolder}/.venv/bin/python' }, '/work/lc', home), '/work/lc/.venv/bin/python');
     assert.strictEqual(interpreterOf({ workspaceValue: '${workspaceFolder}/.venv/bin/python' }, undefined, home), '${workspaceFolder}/.venv/bin/python');
     assert.strictEqual(interpreterOf({ globalValue: '~/.pyenv/shims/python' }, undefined, home), '/home/someone/.pyenv/shims/python');
