@@ -66,6 +66,15 @@ written before that day — is this list.
   `keybindings.json` took the old chord from `key`; the same entry with the chord only in `mac` did not take effect.
   Keybindings are invisible to the extension API and to unit tests — only `scripts/test/keybinding.test.js` checks them.
 - `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space). npm writes `resolved` and `integrity` for a package it resolves itself and for none it keeps: the first commit's file described a `node_modules` that bun had installed, and those entries stayed bare through five installs (`npm install --package-lock-only` completes none — inferred, never run). They were completed by hand from `d826494:bun.lock`'s hashes, which `npm ci` verifies (INFRA-6); `src/test/unit/manifest.test.ts` turns `npm run check` red on an entry without both.
+  Since INFRA-33 it is red there too on an entry whose `resolved` is not the registry's URL derived from the entry,
+  `https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<name>` is the entry's `name` where it has one, as an alias's is its real
+  package's (`node16-types` is `@types/node`), and else the last of its path; `<basename>` is that without its scope —, and on a link, a bundled
+  dependency and a dependency from git, of which it allows none until the tree says what one should vouch for. The address names the npm registry
+  alone; what a lockfile npm writes under another registry, a mirror in a user's `.npmrc`, holds in `resolved` was not read (BACKLOG INFRA-219).
+  [executed 2026-12-03, macOS arm64, on the tracked lockfile] axios's URL with one character changed and the alias's with `@types/` cut out were
+  each named, with the address wanted; a derivation by the path's last segment alone named `node_modules/node16-types`. No lockfile at hand holds
+  one of the three kinds, and their rows in the spec are written from arborist's `shrinkwrap.js` as read through a throwaway spec — the Read of a
+  file outside the worktree is refused in the loop —, and copied from nowhere (BACKLOG INFRA-217).
 - The extension suite cannot load on the floor with mocha 12 [executed 2026-11-29]. mocha 12.0.3 is an ES module
   (`"type": "module"`, `engines.node` `^20.19.0 || >=22.12.0`), and the extension host of VS Code 1.74.0 (Node
   v16.14.2) cannot `require()` one: `npm run test:ext:floor` failed in `out/test/suite/index.js` before a test ran

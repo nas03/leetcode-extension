@@ -8965,6 +8965,42 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-219 · What INFRA-33's rule leaves unread: a path outside `node_modules/`, an alias's `name`, a build in a version, another registry `S`
+**Why:** INFRA-33's review. (a) `lockName` of `src/test/unit/manifest.test.ts` takes the text after the last `node_modules/` of a path: one filed
+elsewhere, with no `name`, is named by whatever follows the twelfth character of its path — nothing, for most —: red all the same, said crooked.
+(b) An alias is trusted by its `name` wherever `resolved` agrees with it: `node16-types` is `@types/node` by the third spec alone, and one to come
+is not read against the root's `npm:` spec, which `npm ci` should hold itself [not run]. (c) No version of the lockfile holds a build or a prerelease
+[read 2026-12-03]: whether the registry's address spells a build's `+` so was not read. (d) The address names `registry.npmjs.org` alone: what npm
+writes under another registry — a mirror in a user's `.npmrc`, with arborist's `replace-registry-host` — was not read; a mirror named in `resolved`
+would turn the spec red on every entry.
+**Done when:** (a) such a path is named by the path itself; (b), (c) and (d) are each read — the registry's answer for a version with a build, and a
+lockfile npm writes under another registry — and the spec follows what was read, or the record says nothing changes and why; one row per change.
+**Notes:** None is red in the tree today. (d) is a human's: it takes a lockfile written under another registry, and which registry the loop's own
+`npm ci` may name is a human's decision too.
+
+### [ ] INFRA-217 · INFRA-33's five rows for a link, a bundled dependency and a git dependency are written, not copied: a human's to compare `S`
+**Why:** INFRA-33's Notes asked for entries copied from a lockfile that has the three kinds. None was at hand in the loop — not this one, none among
+the installed packages, none under the global `node_modules` four folders down —; none is made there: `npm install` and `git` are past its
+allowlist, and a Read outside the worktree is refused. The five rows of the kinds in `allows no link … each is named, with what it holds` of
+`src/test/unit/manifest.test.ts` follow the lines of npm 11.16.0's `@npmcli/arborist/lib/shrinkwrap.js` that write such an entry and read it back.
+That npm writes one so was not run.
+**Done when:** a `package-lock.json` with a workspace or a `file:` dependency, a bundled dependency and a git dependency — a person's, made by
+`npm install` — is read beside the rows; each row is changed where it differs from the entry npm wrote, or this record says they match.
+**Notes:** needs human, and not in `scripts/lanes.conf`'s infra line until the integrator lists it. What the spec holds of each kind — none is
+allowed — is the tree's decision and is held by the table; only the shape of the rows is unchecked. Until a row is compared, a kind that comes may be
+named by the line of another: the entry would be red all the same.
+
+### [ ] INFRA-220 · P2-410's specs of the suite rest on a fixed pause after the word is typed on: red once in four runs, on "list" with five `S`
+**Why:** [executed 2026-12-03, macOS arm64, VS Code 1.149.0; lane infra's gate of INFRA-33, a unit spec on the lockfile: nothing the suite loads]
+The second of four runs of `npm run test:ext` in the session, the first on the clean tree before the change, was red: `under "list" typed while the
+search waits, with 5 favourites kept: …` of `src/test/suite/pickProblem.test.ts`, at `typed on: the focus is on the first row VS Code lists, a
+favourite` — the line after `await pause(250)`, which reads the focus a fixed time after `pick.value = word`. The other three passed (369 passing,
+2 pending; 368 passing, 3 pending; 369 passing, 2 pending).
+**Done when:** the failure is read whole — a run of its own, or the suite's next red run —; then the spec waits for the first listed row
+to hold the focus as `until` waits, in place of the pause, or its record says why a fixed pause is the reading P2-410 pins.
+**Notes:** Inferred and not run: VS Code re-orders the rows past 250 ms under a load; what else the machine ran was not read. Nor which row
+had the focus — the failure's own line was cut to 200 columns by the pipe that read the run, and the next run was green. The files are lane search's.
+
 ### [ ] INFRA-213 · What INFRA-36's spec does not hold: which command shows a message, shapes of a call, a module's count `S`
 **Why:** Found while doing INFRA-36 and in its review. (a) A message is held to a row of any command's, and one module is one command
 save `src/fetchAndInsert.ts`, `src/pickProblem.ts` (two each) and `src/text/languages.ts`: a new command's
@@ -11912,7 +11948,7 @@ Size: 101 raw lines — 62 this record and INFRA-37's text, 31 the two specs, 6 
 ~100 of rule 8, for an item sized `S`.
 Follow-ups: INFRA-37.
 
-### [ ] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
+### [x] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
 **Why:** Found in the review of INFRA-6. `src/test/unit/manifest.test.ts` holds each entry of `package-lock.json` to a non-empty `resolved` and a
 non-empty `integrity`, no more: a `resolved` of `"x"` passes. INFRA-6's 42 URLs were checked by a throwaway spec against the form npm writes,
 `https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<basename>` is the name without its scope —, and that check is gone with it.
@@ -11922,6 +11958,26 @@ character and on a scoped name spelled without its folder. Kinds npm writes with
 and a fixture of its own states it.
 **Notes:** None of those kinds is in the tree (read 2026-11-30: no `link`, no `inBundle`, 407 `resolved` on `registry.npmjs.org`), so a rule for
 one would have no real entry to try it on: copy entries from a lockfile that has them, and say so.
+**Done:** this commit — `lockfileFaults` in `src/test/unit/manifest.test.ts` derives, for every entry but the root's,
+`https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<name>` is the entry's `name` where it has one, an alias's real name
+(`@types/node` for `node16-types`), else the last of its path; `<basename>` is that without its scope. Of the three kinds none is allowed: a link,
+a bundled dependency and a dependency from git are each named by a line of their own, and a table of nine rows states it: five of the kinds — a link;
+a bundled one with and without an address and a hash of its own; a git one with and without an integrity —, two of the older refusals,
+a bare entry and a `resolved` of `"x"`, and two of an integrity that is blank or not a string, which the review found unpinned (2026-12-03).
+[executed 2026-12-03, macOS arm64, a unit spec alone: VS Code is run nowhere in this] In the lockfile itself, axios's URL with one character changed
+and the alias's with `@types/` cut out, both at once: red, `node_modules/axios` and `node_modules/node16-types` each named with the address it holds
+and the one derived; the file restored from the index. Under a mutant deriving every name from the path's last segment alone, two specs
+were red, naming `node_modules/node16-types`; the table green. `npm run check`: 3826 passing, 3824 before.
+`npm run test:ext`, three runs with the change: red at the first, on a spec of P2-410's in the suite, which loads nothing of this (INFRA-220); green
+at the other two, 369 passing and 2 pending at the last. The baseline run before the change was green.
+Review: no must-fix; the should-fix taken — two rows for an integrity that is blank and one that is not a string, the title INFRA-217 cites, the
+CHANGELOG's `every entry but the root's`, this record's count of rows — and the rest filed as INFRA-219.
+Raw lines: 204 by `git diff --numstat`, 132 the spec: past the ~100 of an `S`.
+Not by the Notes' road: the rows are written, not copied. No lockfile at hand holds one of the three kinds — not this one, none among the installed
+packages, none under the global `node_modules` four folders down —; making one takes an `npm install` or a `git`, which the loop does not run, and
+a Read outside the worktree is refused it. They follow the lines of npm 11.16.0's `@npmcli/arborist/lib/shrinkwrap.js` that write such an entry and
+read it back, as a throwaway spec read them before that refusal came; nothing more was read so after it. Whether the rows are right, a lockfile that
+has the kinds says (INFRA-217, a human's). One that comes of the three kinds is red by name, and what it should vouch for is decided then.
 
 ### [x] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
 **Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is

@@ -173,6 +173,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec holds every entry of `package-lock.json` but the root's to the address of its tarball on the npm registry, derived from the
+  entry's name and version, and not merely to a non-empty `resolved`: an alias's address is its real package's, as `node16-types` is
+  `@types/node`.
+  A link, a bundled dependency and a dependency from git are refused by name until the tree decides what one should vouch for. No
+  change to the extension's behaviour (BACKLOG INFRA-33).
 - A unit spec holds README's Troubleshooting table to every message the extension's sources raise or show, not to LeetCode's errors alone: each `new Error(`, and
   each message handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage`, must carry a piece of a row's first column, as each `new LeetCodeError(`
   has since INFRA-8. Until now a command's own message — no active editor, a link that is not found —, a plain `Error` and a success message without a row kept

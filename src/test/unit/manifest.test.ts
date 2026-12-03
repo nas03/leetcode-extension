@@ -232,20 +232,134 @@ describe('bun.lock', () => {
     });
 });
 
+/** An entry of a lockfile's `packages`, by the fields these specs read. */
+type LockEntry = { inBundle?: unknown; integrity?: unknown; link?: unknown; name?: unknown; resolved?: unknown; version?: unknown };
+
+/**
+ * The package an entry of a lockfile's `packages` is: its `name` where it has one — an alias writes the real package's there, and
+ * `node16-types` is `@types/node` —, else the last of its path (INFRA-33).
+ */
+function lockName(path: string, entry: LockEntry): string {
+    return typeof entry.name === 'string' ? entry.name : path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+}
+
+/**
+ * For every entry of a lockfile's `packages` but the root's, what keeps it from vouching for a package from the npm registry: one line
+ * per fault, naming the entry (INFRA-33).
+ *
+ * A package from the registry is vouched for by the address of its tarball and by its hash, and the address is derived and not read:
+ * `https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz`, `<basename>` being `<name>` without its scope. So a `resolved` of
+ * `"x"`, or the right address with the scope's folder left out, is red. A link, a bundled dependency and a dependency from git are
+ * vouched for by something else — a folder, another package's tarball, a git address —, and the tree allows none: one that comes is
+ * named here, and what it should vouch for is decided that day.
+ */
+function lockfileFaults(packages: Record<string, LockEntry>): string[] {
+    const faults: string[] = [];
+    const shown = (value: unknown): string => typeof value === 'string' ? `"${value}"` : 'absent';
+    for (const [path, entry] of Object.entries(packages)) {
+        if (path === '') {
+            continue; // the project itself: fetched from nowhere
+        }
+        if (entry.link === true) {
+            faults.push(`${path}: a link to ${shown(entry.resolved)} — a folder on the disk, no package from the registry; none is allowed`);
+        } else if (entry.inBundle === true) {
+            faults.push(`${path}: bundled in the package above it — kept under another's tarball and hash, none of its own; none is allowed`);
+        } else {
+            const name = lockName(path, entry);
+            const version = typeof entry.version === 'string' ? entry.version : '';
+            const url = `https://registry.npmjs.org/${name}/-/${name.slice(name.lastIndexOf('/') + 1)}-${version}.tgz`;
+            if (entry.resolved !== url) {
+                faults.push(`${path}: resolved ${shown(entry.resolved)} is not the registry's URL of ${name}@${version}: ${url}`);
+            }
+            if (typeof entry.integrity !== 'string' || entry.integrity.trim() === '') {
+                faults.push(`${path}: no integrity`);
+            }
+        }
+    }
+    return faults;
+}
+
 describe('package-lock.json', () => {
     it('names for every package where its tarball came from, and its hash', () => {
         // Without `resolved` and `integrity` an entry vouches for nothing: `npm ci` takes whatever the registry serves
         // under that name and version. npm writes both for a package it resolves itself and keeps a package it did not
         // as its entry was, so an entry that lost them once stays that way through every install after (INFRA-6).
-        // No entry here is a link, bundled or from git — kinds npm writes without both. One that comes fails this,
-        // and that is the moment to say what the spec holds of it (INFRA-33).
-        type Entry = { resolved?: unknown; integrity?: unknown };
-        const filled = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
-        const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, Entry> };
-        const bare = Object.entries(packages)
-            .filter(([path, entry]) => path !== '' && !(filled(entry.resolved) && filled(entry.integrity)))
-            .map(([path]) => path);
-        expect(bare, 'entries without resolved and integrity').toEqual([]);
+        // Since INFRA-33 an entry vouches for a package from the registry alone: the address is the one derived from its name and
+        // version (`lockfileFaults`), and a link, a bundled dependency and a dependency from git are allowed none.
+        const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, LockEntry> };
+        expect(lockfileFaults(packages), 'entries not vouched for by the registry').toEqual([]);
+    });
+
+    it('allows no link, no bundled dependency and no dependency from git: each is named, with what it holds', () => {
+        // No lockfile at hand holds one of the three [read 2026-12-03: not this one, and none of those under the global node_modules
+        // four folders down], and one is not made here, which takes an `npm install` or a `git` that the loop does not run. So each row
+        // is written from the code of npm 11.16.0 that writes such an entry and reads it back (`@npmcli/arborist/lib/shrinkwrap.js`)
+        // and copied from nowhere: a link is `resolved` — the path of its target, from the root — and `link: true`, with no integrity; a
+        // bundled dependency is marked `inBundle`, with the address and the hash or without; a dependency from git keeps its address as
+        // `resolved`, with an integrity or without. Whether the rows are right, a lockfile that has them says.
+        const git = 'git+ssh://git@github.com/x/foo.git#0123456789abcdef0123456789abcdef01234567';
+        const registry = 'https://registry.npmjs.org/foo/-/foo-1.0.0.tgz';
+        const rows: [string, Record<string, LockEntry>, string[]][] = [
+            ['a link', { 'node_modules/leaf': { resolved: 'packages/leaf', link: true } }, [
+                'node_modules/leaf: a link to "packages/leaf" — a folder on the disk, no package from the registry; none is allowed'
+            ]],
+            ['a bundled dependency', {
+                'node_modules/foo': { version: '1.0.0', resolved: registry, integrity: 'sha512-abc' },
+                'node_modules/foo/node_modules/bar': { version: '2.0.0', inBundle: true }
+            }, [
+                'node_modules/foo/node_modules/bar: bundled in the package above it — kept under another\'s tarball and hash, none of its own; none is allowed'
+            ]],
+            ['a bundled dependency with an address and a hash of its own', {
+                'node_modules/foo/node_modules/bar': { version: '2.0.0', resolved: 'https://registry.npmjs.org/bar/-/bar-2.0.0.tgz', integrity: 'sha512-abc', inBundle: true }
+            }, [
+                'node_modules/foo/node_modules/bar: bundled in the package above it — kept under another\'s tarball and hash, none of its own; none is allowed'
+            ]],
+            ['a dependency from git, without an integrity', { 'node_modules/foo': { version: '1.0.0', resolved: git } }, [
+                `node_modules/foo: resolved "${git}" is not the registry's URL of foo@1.0.0: ${registry}`,
+                'node_modules/foo: no integrity'
+            ]],
+            ['a dependency from git, with an integrity', { 'node_modules/foo': { version: '1.0.0', resolved: git, integrity: 'sha512-abc' } }, [
+                `node_modules/foo: resolved "${git}" is not the registry's URL of foo@1.0.0: ${registry}`
+            ]],
+            ['a package from the registry that lost both (INFRA-6)', { 'node_modules/foo': { version: '1.0.0' } }, [
+                `node_modules/foo: resolved absent is not the registry's URL of foo@1.0.0: ${registry}`,
+                'node_modules/foo: no integrity'
+            ]],
+            ['a resolved of "x"', { 'node_modules/foo': { version: '1.0.0', resolved: 'x', integrity: 'sha512-abc' } }, [
+                `node_modules/foo: resolved "x" is not the registry's URL of foo@1.0.0: ${registry}`
+            ]],
+            ['the right address with an integrity that is blank', { 'node_modules/foo': { version: '1.0.0', resolved: registry, integrity: '  ' } }, [
+                'node_modules/foo: no integrity'
+            ]],
+            ['the right address with an integrity that is not a string', { 'node_modules/foo': { version: '1.0.0', resolved: registry, integrity: 42 } }, [
+                'node_modules/foo: no integrity'
+            ]]
+        ];
+        for (const [kind, packages, wanted] of rows) {
+            expect(lockfileFaults(packages), kind).toEqual(wanted);
+        }
+    });
+
+    it('names an entry whose URL differs by one character, and a scoped name spelled without its folder', () => {
+        // The lockfile's own entries, changed in memory: each fault names its entry alone and no other.
+        const { packages } = JSON.parse(read('package-lock.json')) as { packages: Record<string, LockEntry> };
+        const copy = (): Record<string, LockEntry> => JSON.parse(JSON.stringify(packages)) as Record<string, LockEntry>;
+        const axios = 'node_modules/axios';
+        expect(packages[axios].resolved, 'axios is in the lockfile with a resolved URL of its name').toBe(`https://registry.npmjs.org/axios/-/axios-${packages[axios].version}.tgz`);
+        const typo = copy();
+        typo[axios].resolved = (packages[axios].resolved as string).replace('/-/axios-', '/-/bxios-');
+        expect(lockfileFaults(typo)).toEqual([
+            `node_modules/axios: resolved "${typo[axios].resolved}" is not the registry's URL of axios@${typo[axios].version}: ${packages[axios].resolved}`
+        ]);
+        // The alias: its address is derived from `@types/node`, its `name`, and not from `node16-types`, its path.
+        const alias = 'node_modules/node16-types';
+        expect(packages[alias].name).toBe('@types/node');
+        const folderless = copy();
+        folderless[alias].resolved = (packages[alias].resolved as string).replace('registry.npmjs.org/@types/node/', 'registry.npmjs.org/node/');
+        expect(folderless[alias].resolved).not.toBe(packages[alias].resolved);
+        expect(lockfileFaults(folderless)).toEqual([
+            `node_modules/node16-types: resolved "${folderless[alias].resolved}" is not the registry's URL of @types/node@${folderless[alias].version}: ${packages[alias].resolved}`
+        ]);
     });
 
     it('holds cross-spawn above the range of its advisory, as INFRA-13 moved it (eslint\'s, dev-only)', () => {
