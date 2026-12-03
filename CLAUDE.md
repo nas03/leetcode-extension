@@ -250,7 +250,8 @@ src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints
                         twice (P2-44) —: `fakeList.ts`, `untitled.ts` and `captured.ts`, the one reader of LeetCode's captured answers
                         (`captured(file)`, and `capturedCrawler(slug)` on `live-examples-<slug>.json`; P2-195), and `terminalBuffer.ts`
                         (`focusTerminalBuffer(text)`: a terminal of the suite's own, its accessible buffer focused; the specs that call it
-                        are in `terminalBuffer.test.js`, which `index.ts` lists last; P2-70b, Gotchas)
+                        are in `terminalBuffer.test.js`, which `index.ts` lists last; P2-70b, Gotchas), and the entry lists every spec
+                        file of the folder and no other file, held each way by `src/test/unit/suiteListing.test.ts` (INFRA-118)
 src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
                         then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
 src/test/ciVersions.ts   CI's step before it restores the VS Code build (INFRA-12a, INFRA-12b; `ci.yml` runs it in each of its three jobs since INFRA-12c, after the job's compile):
@@ -439,8 +440,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   listed in `src/test/suite/index.ts`). A run in which the runner counted no test is red with
   `No extension test ran: the runner counted no test.` (P2-79): the count is the runner's `stats.tests`, read in `runMocha`, which
   `src/test/suite/suiteRun.test.ts` hands a runner of its own. A spec file that is not listed, or one listed that holds no spec, runs
-  none while the others ran and fails nothing — the first [executed 2026-12-02, VS Code 1.148.0], the second read —; a file of the list
-  that is missing fails the run before a test ran (`Cannot find module …`) [executed, the same day and version]. A spec that starts a
+  none while the others ran and fails nothing in that run — the first [executed 2026-12-02, VS Code 1.148.0], the second read —. The
+  first is red at `npm run check` since INFRA-118: `src/test/unit/suiteListing.test.ts` reads the entry as TypeScript — a call of
+  `addFile` it cannot read is refused — and holds it to the folder each way: every `*.test.ts` of `src/test/suite/`, at any depth, named
+  under its own name, and every file named a spec file of the folder; that a file named holds a spec at all is a human's call (INFRA-198),
+  and three listings it cannot tell from a loaded file are not refused (INFRA-199). A file of the list that is missing fails the run
+  before a test ran (`Cannot find module …`) [executed, the same day and version] — red at `npm run check` since INFRA-118 too. A spec
+  that starts a
   run of mocha of its own unbinds what the run left: mocha binds a listener to the process for each of `uncaughtException` and
   `unhandledRejection` per run, and a listener of a run that is over throws back what it is given, from inside the process's handler,
   which ends the process where nothing swallows it (a status of 7 in a plain Node). `dispose` removes both in the host of 1.74.0 and only

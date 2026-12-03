@@ -125,6 +125,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A spec file of the extension suite that `src/test/suite/index.ts` does not list was never loaded, and the run stayed green with nothing
+  saying so. A unit spec now reads the entry as TypeScript and holds it to the folder each way — every spec file of `src/test/suite/` is
+  listed under its own name, and every file listed is a spec file of the folder —, so `npm run check` is red on a line lost in a merge, on
+  a file the folder does not hold, and on a call of `addFile` it cannot read. No change to the extension's behaviour (BACKLOG INFRA-118).
 - The README's "Keyboard Shortcut" section and the row of the keybinding probe in `CLAUDE.md` said of Linux that a terminal, the six states
   of an editor with the extension installed, and six of the nine chords were not measured there. CI has measured them since, on Linux with
   VS Code 1.149.0: every check of the probe passed there too — the first key starts a chord in the six states and in the four places

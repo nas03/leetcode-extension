@@ -8328,6 +8328,35 @@ notebook's edit mode among them, and each `PASS` — and has written a line unde
 holds, are in INFRA-121's record.
 **Attempts:** 0 — nothing to build.
 
+### [ ] INFRA-198 · A spec file the suite's entry lists is held to no count of its own: at least one spec ran from it — a human's call `S`
+**Why:** INFRA-118's Done when left it to a human, and none stood when that item was built (2026-12-03): a spec file that
+`src/test/suite/index.ts` names whose `suite` blocks were lost runs no spec while the others ran, and nothing is red — that item's second
+case, read and not executed. INFRA-118 holds the entry to the folder each way; that a file named holds a spec at all is not held, and
+`src/test/unit/suiteListing.test.ts` says so in its header.
+**Done when:** a human writes the decision under INFRA-118, whose Done when asks for it. Yes — a spec holds each file the entry names to at
+least one spec of its own that ran, seen red on a file whose specs were removed; the loop's recommendation, for the case is a merge away and
+green today. No — this item is closed with that word, and INFRA-118's record names it.
+**Notes:** Two roads to measure before a "yes" is built, neither run: the count from the runner, per file — whether mocha 10.8.2 names the
+file of each test that ends (`Runnable.file`), on the floor's host (v16.14.2) too —, `src/test/suite/suiteRun.test.ts` handing it a runner
+of its own as it does for P2-79's count; or a reading of each file as TypeScript, which says a spec is declared, not that one ran.
+A trap for a "yes" [read, not run]: `workspaceFolder.test.js` is added in the second launch's branch alone, so in the first launch it runs
+no spec by design — the count is per launch, or over the two.
+
+### [ ] INFRA-199 · The entry's reading cannot tell three listings from a loaded file, and names a spec file in a subfolder only as not named `S`
+**Why:** The review of INFRA-118, read and not run. `src/test/unit/suiteListing.test.ts` reads every call of `addFile` as a file named, whatever
+reaches the call: the same file named twice — mocha loads it twice, and its suites are registered twice (P2-44's case, by `addFile`) —; a call
+in a branch never taken, or after a `return`; a call on a second `Mocha` instance that is never run. The last two are one shape with the second
+launch's own listing — `workspaceFolder.test.js`, named in the `if` and run in the other launch —, which is why the reading does not refuse
+them. And the folder is read at any depth while the entry's one shape names the top of the folder alone: a spec file moved into a subfolder is
+red as not named, and the three-part `path.resolve` a maintainer then writes is refused by a message that cannot name a folder. The folder is
+flat today.
+**Done when:** a reading of the entry tells the three from a loaded file — which instance is run, which branch is taken — and refuses each, seen
+red on each in a text of a spec's own; the same file named twice is refused by a count; and a spec file in a subfolder is either named under
+the entry's shape, widened, or its red says that spec files belong at the top of the folder. Or a human says the three stay unheld, and the
+spec's header names them so, finally.
+**Notes:** Filed by the infra lane beside INFRA-198. One count per file is three lines of the spec; the branch and the instance ask for a reading
+of control, which INFRA-118's has none of.
+
 ### [ ] INFRA-194 · Two readings of the library's module say not what a red after a bump means: `stableReleases.test.ts`, `ciWorkflow.test.ts` `S`
 **Why:** INFRA-116 wrote `@vscode/test-electron`'s exception into `.github/dependabot.yml`'s comment: a bump that recompiles the library's
 `out/` folder turns `npm run check` red for the reading's sake alone, and that red is the signal to read the library again. Of the five
@@ -10779,7 +10808,7 @@ two printed `281 passing`. `npx vsce ls`: the six files.
 Size: 199 raw lines — BACKLOG.md 88 (87 added, 1 removed), CHANGELOG.md 4, CLAUDE.md 12 (11 added, 1 removed),
 `src/test/suite/index.ts` 19 (15 added, 4 removed), `src/test/suite/suiteRun.test.ts` 76 — an `M` by rule 8's count, filed as an `S`.
 
-### [ ] INFRA-118 · Nothing holds `src/test/suite/index.ts` to the folder's spec files: one not listed, or listed with no spec, is green `S`
+### [x] INFRA-118 · Nothing holds `src/test/suite/index.ts` to the folder's spec files: one not listed, or listed with no spec, is green `S`
 **Why:** Found while doing P2-79. That item makes a run red when the runner counted no test at all: the count is asked of the run,
 not of each file. A spec file of `src/test/suite/` that `index.ts` does not name is never loaded — a new file whose line was lost
 in a merge [executed 2026-12-02, VS Code 1.148.0: with the line that names `suiteRun.test.js` dropped from `index.ts` for one
@@ -10792,6 +10821,39 @@ specs need no list: vitest is given `src/test/unit/**/*.test.ts` (CLAUDE.md, Tes
 own name, and every file `index.ts` names is in the folder — each seen red on a name taken out of the other list, in a reading of
 the two that cannot pass on a folder or a file it could not read. Whether each listed file is held to a count of its own too — at
 least one spec ran from it — is a human's call: write the decision here.
+**Done (2026-12-03, this commit — lane infra):** `src/test/unit/suiteListing.test.ts`, 17 specs, no product source. The entry is read as TypeScript:
+every call of `addFile` — whatever object it is called on, `mocha['addFile'](…)` and a bare `addFile(…)` too — is to be
+`addFile(path.resolve(__dirname, '<file>.js'))`; a call of another shape is refused by its line, with what it would have to be, and a
+text that does not parse by its first diagnostic (P2-372's rule). The folder is read at any depth, `foo.test.ts` as `foo.test.js`: a spec
+file kept in a folder of the folder is named as not named, for the entry's one shape cannot reach it. Each way is held on the tree —
+every `*.test.ts` of `src/test/suite/` named, every file named a spec file of the folder; 17 and 17 today by `git ls-files
+src/test/suite`, `workspaceFolder.test.js`, the second launch's one, among them —, and on a folder of the spec's own, where each way is
+red once, a file that is no spec file is named, and a folder or an entry that cannot be read throws. The human's call of the Done when —
+a count per file — stood under no decision and nothing is built for it: INFRA-198, in the lane's inbox, with the loop's recommendation.
+[executed 2026-12-03, macOS arm64, the spec alone under vitest, 17 passing on the tree] Red as the Done when asks, each mutant
+restored and the tree clean after (`git status --short`, `git diff --stat`): the line that names `suiteRun.test.js` dropped from
+`index.ts` — 1 red, `names every spec file of the folder under its own name`, `[ 'suiteRun.test.js' ]` for `[]` —;
+`git mv suiteRun.test.ts suiteRun.moved.ts`, the name out of the folder — 1 red, `names no file that is not a spec file of the folder`,
+the same list —; the line's name made a conditional (`process.env[workspaceFolderEnv] === undefined ? … : …`) — 2 red, both throw
+`index.ts, line 54, adds a file this reading cannot read — …`. Mutants of the spec, restored from the index after each: both ways
+answering `[]` — 4 red, the folder's rows, the tree's two green, which is what the rows are for —; the reading answering `[]` where it
+cannot read and a call it cannot read skipped — 7 red —; `__dirname` not looked at, a text that does not parse not refused and the
+folder read at its top alone — 3 red, at the first run in a batch with a fourth that covered their rows, and re-run without it —; every
+call read as an adding — 8 red, the tree's first refusal `console.log(…)` on line 23.
+**Review (loop-reviewer, foreground: 9.8 min, 99k tokens, 30 tool uses; it ran the spec alone and `npm run check`):** APPROVE WITH FIXES, no
+must-fix; four should-fix, all taken. (1) The entry was read before the folder, so the row of a folder it cannot read proved the entry's own
+refusal — the error came from `index.ts` under a folder that is not there —, and a `specFilesIn` answering `[]` on an error passed all 17
+[inferred by the reviewer; not run on the old order]: the folder is read first, and the two rows hold the error's `code` and `path` to the
+folder's own and to the entry's. (2) A string handed to `toThrow` is looked for as a part of the message: the five rows of a refusal compare the
+whole message now. (3) INFRA-198's Notes name the second launch's trap. (4) `absent` named a file that is there and no spec file as well: the key
+is `noSpecFile`. Follow-ups: three listings the reading cannot tell from a loaded file, and a spec file in a subfolder a dead end — INFRA-199
+—; the separator of a recursive `readdirSync` on Windows (Not run); "at any depth" in CLAUDE.md (taken). Two mutants more after the fixes,
+restored: a folder that cannot be read answered as `[]` — 1 red, `does not pass on a folder it cannot read`; a word appended to the refusal's
+message — 5 red, the five `refuses …` rows.
+**Gate:** `npm run check` 3699 in 57, exit 0; `npm run test:ext` on VS Code 1.149.0: 357 passing, 5 pending, then 1 passing, exit 0. Not run:
+the floor, the probe, Windows and Linux (CI's `windows` job runs the spec; its reading is INFRA-185's), CI.
+Size: 307 raw lines for an `S` — `suiteListing.test.ts` 227, BACKLOG.md 64 (63 added, 1 removed: the record, INFRA-198, INFRA-199),
+CHANGELOG.md 4, CLAUDE.md 12 (9 added, 3 removed).
 
 ### [ ] INFRA-120 · Nothing holds the two download rows of CLAUDE.md's Commands to the messages they restate — the rows of `npm run test:ext` and of the keybinding probe `S`
 **Why:** The review of INFRA-38b. The two rows say, since INFRA-38a and INFRA-38b, what the deadline messages of `src/test/vscodeDownload.ts`
