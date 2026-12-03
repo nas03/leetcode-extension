@@ -258,6 +258,19 @@ written before that day — is this list.
   it; with the focus the window's that key is red —; `this.skip()` after an `await` is a pending spec to mocha 10). Which focus the seam asks
   for is stated without keys by the unit spec with `vscode` mocked (P2-192, Testing). Not measured: the terminal
   and a QuickPick, where the seam's `preserveFocus` (P2-180) is the API's promise alone.
+  [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, the same on both by the API; BACKLOG P2-191's record; a throwaway
+  spec of the suite since removed] The view that is no text editor was read in four kinds, each opened in the fetch's meanwhile by a
+  command of the workbench's and then the active tab of the file's group: the Settings UI (`workbench.action.openSettings`; its tab's
+  `input` is `undefined`), a Markdown preview (`markdown.showPreview`; a `TabInputWebview`) and an image preview (`vscode.open` on a
+  `.png`; a `TabInputCustom`), with which `activeTextEditor` is `undefined`; and a notebook (`vscode.open` on an `.ipynb`; a
+  `TabInputNotebook`), with which `activeTextEditor` is a cell's editor — a document of the scheme `vscode-notebook-cell`, among
+  `visibleTextEditors`, of no `viewColumn`. In each, the file shown again went in front of its group over the view, the view's tab
+  kept behind it. Keys in a window without the desktop's focus (`vscode.window.state.focused` `false`): on 1.74.0 they reach a text
+  editor that has the focus, and on 1.149.0 none. By keys on 1.74.0 there: a key typed after the problem went into no file over each
+  view as the seam stands, and into the file over the Settings UI and a Markdown preview with `editorShowing` changed by hand to read
+  `tabGroups.activeTabGroup` beside `activeTextEditor` where that is `undefined`. A QuickPick of the suite's own and the terminal
+  (`workbench.action.terminal.focus`) took the keys from no file in front in that window, so the corner of P2-190 is by keys
+  unmeasured on every version: it needs a window with the desktop's focus.
 - A diff editor's sides are editors too [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: with a diff open, both are among `visibleTextEditors`,
   the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
   `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a
