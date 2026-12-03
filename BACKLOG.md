@@ -5227,7 +5227,7 @@ CHANGELOG entry: nothing a user sees changed. CLAUDE.md (Layout, Testing, Gotcha
 two calls waits for its iterator and is not seen (P2-205, filed). Sized `S` when filed; the spec's 16 rows are most of its lines. 291 raw
 lines over 4 files.
 
-### [!] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
+### [x] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
 **Why:** Found building P2-185, measured after it. Its decision has the file shown again take the focus when it is shown over the file of its
 own group that had it, and "everywhere else P2-180 stands: no focus taken". The seam tells the cases apart by `activeTextEditor`, a file of
 the document's own group or not — and no answer of the API says whether that file has the focus: with the focus in the terminal or in a
@@ -5308,8 +5308,9 @@ record's (2) and what "as now" settles first. No second pass.
 **Blocked:** a human's decision — the loop recommends "as now"; unblocked when a human decides. P2-191 asks of the same line for a view that
 is no text editor: one decision may answer both.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation: no answer of the API tells this corner from the case P2-185 decided, and the other way gives that case up. Closed with this record.
 
-### [!] P2-191 · Shown over the Settings UI, focused, in front of its own group, the file shown again takes no focus: no editor has it afterwards `S`
+### [ ] P2-191 · Shown over the Settings UI, focused, in front of its own group, the file shown again takes no focus: no editor has it afterwards `S`
 **Why:** Found building P2-185, measured after it. With a view that is no text editor in front of the document's own group — the Settings UI
 — and the focus on it, `activeTextEditor` is `undefined` [executed 2026-12-01, VS Code 1.74.0 and 1.148.0], so the seam takes no focus, as
 P2-185's decision reads ("everywhere else P2-180 stands"). Shown over it without the focus, no editor has the focus afterwards: a key typed
@@ -5388,6 +5389,7 @@ P2-190, above, asks the same of the terminal and a QuickPick: decided both as th
 "never take the focus on a re-show" there, no focus is taken here either (P2-190's record) and this item's spec and sentence go with that
 build — so P2-190 is decided first.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the file shown again takes the focus there too, the loop's recommendation — one rule with P2-185 and P2-190: a file shown again in front of its own group takes the focus whatever had it. Built with its suite spec; README and CHANGELOG `[Unreleased]` if a user sees it. Ready.
 
 ### [x] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
 **Why:** From the review of P2-185. Its spec and the P2-180 spec of another group read where a key typed goes through VS Code's `type` command,
@@ -8501,7 +8503,7 @@ branch, not yet on `autonomy`.
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [!] INFRA-197 · INFRA-121's reading says "in the five states" where the count of its checks says six: a human's to read the run `S`
+### [x] INFRA-197 · INFRA-121's reading says "in the five states" where the count of its checks says six: a human's to read the run `S`
 **Why:** INFRA-121's record of CI run 47051737807 (2026-12-03) says, without the extension, `ctrl+alt+j` "bound to nothing in an
 editor, in the five states, in the Explorer, the Output panel, the Command Palette and the Problems view, and in a terminal"; with the
 extension the same record names six states, a notebook's edit mode among them, as that item's Done when asks. At `6f56aed` `CONTEXTS`
@@ -8516,6 +8518,7 @@ notebook's edit mode among them, and each `PASS` — and has written a line unde
 **Blocked:** the reading is a human's — the loop cannot read a run —; unblocked when the states' lines of run 47051737807, or what it
 holds, are in INFRA-121's record.
 **Attempts:** 0 — nothing to build.
+**Read (integrator, 2026-12-03; the reading the Done when asked of a human, at the user's request):** read by the integrator from run 47051737807's Node 22 job: without the extension the states are six — the suggest widget, the find widget, snippet mode, a Python file, a notebook in command mode, a notebook in edit mode —, each with nine `PASS`, one per chord's first key, 54 in all; none missing, none failed. INFRA-121's record said "the five states": six is right, and a line under that record says so. README's "Keyboard Shortcut" and CLAUDE.md's probe row are written from that record by INFRA-121's build, six with it. Closed.
 
 ### [ ] INFRA-198 · A spec file the suite's entry lists is held to no count of its own: at least one spec ran from it — a human's call `S`
 **Why:** INFRA-118's Done when left it to a human, and none stood when that item was built (2026-12-03): a spec file that
@@ -9156,6 +9159,7 @@ from README and the row, and that GOTCHAS.md's two "not run on Linux or Windows"
 (exit 0) and the README's spec (59 of 59).
 Follow-ups: INFRA-197 (a human reads the state lines of run 47051737807's pass without the extension); a human ratifies the three readings
 above. Size: 108 raw lines — BACKLOG.md 68, CHANGELOG.md 5, CLAUDE.md one row, README.md 33: `S` was the estimate.
+**Correction (integrator, 2026-12-03):** the states are six, not five (INFRA-197): the suggest widget, the find widget, snippet mode, a Python file, a notebook in command mode and one in edit mode, each with nine `PASS` without the extension; README and CLAUDE.md say six.
 
 ### [x] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
@@ -11967,7 +11971,7 @@ lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers 
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
 **Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No Windows run of the launcher's interrupt is made; closed unmeasured. CI's `windows` job still runs the suite on every push, and a failure there reopens it.
 
-### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [x] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -12011,6 +12015,7 @@ before it — `**Done:**` above is the build's, and `endWhenOutputFails` is in t
 lane. What is left is the `ps` reading, the integrator's, and `ps` is in no allowlist of the loop; the lane's rule of file order took the
 item as Ready before INFRA-159 and found nothing to build, and left it so for the next lane's session. **Blocked:** as above — unblocked
 when the integrator's `ps` is recorded here and the item is marked `[x]`. **Attempts:** 0.
+**Read (integrator, the `ps` reading the Decision named):** [executed, macOS arm64, VS Code 1.149.0, `autonomy` @ `2bfd610`] `node scripts/test/keybinding.test.js 2>&1 | head -3`: three lines, `head` done after 8 s; 25 s later `ps -ax` listed no process with a `vsc-kb` profile, and no new `vsc-kb-*` folder was left in the temporary folder (the one there dates from 2026-12-02, an older run's). The build holds. Closed.
 
 ### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
@@ -13087,7 +13092,7 @@ itself there for what cannot, its reason written at it; GOTCHAS.md has the bulle
 `src/test/unit/claudeMd.test.ts`'s floor with it; a run on macOS and Linux is as green as before. Evidence on Windows is CI's `windows`
 job once INFRA-185 lets it past the gate (INFRA-12d's record): the lane works from the titles, and the integrator reads the next run.
 
-### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read — needs human `S`
+### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read `S`
 **Why:** INFRA-116's comment on `autonomy` names the test files whose code reads the library's transpiled folder, and its spec
 (`namesTheLibrary`, `src/test/unit/dependabot.test.ts`) holds the list to the tree: a file counts whose strings name `@vscode` and
 `test-electron`, or a path under `@vscode/test-electron/`. `keybindingProbe.test.ts` read `out/download.js` for the name of the staged
@@ -13096,6 +13101,7 @@ so the list stays green with a name in it that is no reading. [read 2026-12-03 o
 the lane's branch has neither INFRA-116 nor, after the merge, the spec it reworded]
 **Done when:** a human decides — the reader counts a file under the library's folder alone, or the stand-in's path is built so as not to
 be counted —, and the comment and the spec say the same.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the reader counts a file whose strings name a path under the library's own folder (`node_modules/@vscode/test-electron/out/…`) alone, not the stand-in's folder name — the comment of `.github/dependabot.yml` and `namesTheLibrary` in `src/test/unit/dependabot.test.ts` say the same, and `keybindingProbe.test.ts` drops out of the list. Ready.
 
 ### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
