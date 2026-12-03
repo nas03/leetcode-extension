@@ -1868,6 +1868,18 @@ describe('README.md', () => {
     }
   });
 
+  // BACKLOG P2-408, from the build of P2-308: step 5 of "How It Works" said "Places the docstring and the starter code", of what every
+  // language's comments carry. It says "the comments" now, as the rows above do — what the comments hold is held to the code there
+  it('says in step 5 of "How It Works" that the comments of every language are inserted (BACKLOG P2-408)', () => {
+    const start = readme.indexOf('5. **Insert**:');
+    expect(start, 'step 5 of "How It Works"').toBeGreaterThan(-1);
+    // The step up to the blank line that ends the list, read as one line wherever it is wrapped
+    const step = readme.slice(start, readme.indexOf('\n\n', start)).replace(/\n\s*/g, ' ');
+    expect(step).toContain('Places the comments — a Python docstring, or the comments of another language — and the starter code');
+    expect(step).not.toMatch(/docstring\b(?!, or the comments of another language)/i);
+    expect(step).toContain('the description is replaced and the starter code is not written again');
+  });
+
   it('shows the uncommented TreeNode definition as the extension writes it', () => {
     // The definition comment and the class, up to where LeetCode's starter code goes on with `class Solution:`.
     const definition = uncommentClassDefinitions(treeSnippet).split('\nclass Solution:')[0] + '\n';
