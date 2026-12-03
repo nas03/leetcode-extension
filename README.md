@@ -727,7 +727,8 @@ lanes share the folder — end with one whole install: the library is asked for 
 install complete. The folders of a run are named with its process id, and the next run removes those of a run that is gone.
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
 reads this README: it checks it against `package.json`, its error messages against the code (each way: every piece of a
-message the Troubleshooting table names occurs in the code, and every error of LeetCode's the code can raise has its row),
+message the Troubleshooting table names occurs in the code, and every message the code raises or shows that a user can read has its row, a
+success message excepted),
 the project structure above against the files under `src/`, the demo against the text the extension builds, its search
 examples against what the search finds, the diagram of "How It Works" against sentences of its text that the spec repeats — of a
 search, of the problem picked and of the starter code —, and the numbers it states for the search — the pause after a keystroke, how many
@@ -780,6 +781,7 @@ error notification, which stays in the notification centre. Before, a failed sea
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|
+| `Search error — press Enter to show the whole cause` | A search failed: the list shows this label with the cause under it, in place of its results — a request that failed, a message another row of this table names | Pressing Enter on the row shows the whole cause as an error notification; nothing pops up while the list is open. See the row of that cause |
 | `LeetCode has no problem "…"` | LeetCode no longer knows that problem | Search again by title. From `LeetCode: Show Hints`, see its own row below |
 | `"…" (…) is a LeetCode Premium problem` | LeetCode gives this description to subscribers only | Nothing to fix; pick another problem |
 | `"…" (…) has no ` … ` starter code on LeetCode`, then `Set "leetcode.language" to one of those this extension supports` or `LeetCode offers it in no language this extension supports` | LeetCode has no code for it in the language the problem was to be written in. That is the one `leetcode.language` names. At `auto` it is the language of the active file for `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` — Python3 for a file in none of them —, and Python3 for `LeetCode: New Problem File`, which reads no file. A problem LeetCode offers in Pandas alone goes into a `.py` file in Pandas, and one it offers in a single other SQL dialect into a `.sql` file in that dialect, so this error is not raised for either: the command's message then says which language it came in (see `leetcode.language`). The message names the language, those LeetCode offers, and those of them this extension supports | With any of the three commands, set `leetcode.language` to one of the slugs the message names after `this extension supports`. When it names none, there is none to ask for: pick another problem |

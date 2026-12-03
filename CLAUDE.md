@@ -423,17 +423,19 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   localized: `contributes` has no place for them, and the modules that raise LeetCode's errors stay free of `vscode`.
   A spec states each `LeetCodeError` message and README Troubleshooting lists them, so a changed message updates its
   spec and the README in the same commit. `src/test/unit/readme.test.ts` checks both ways: every piece of a message its
-  Troubleshooting table names occurs in the code, and every `new LeetCodeError(` the sources raise — read as TypeScript: a
-  string, a template, either branch of a conditional, a constant of the module's top level — carries a piece of the table's
-  first column (INFRA-8), so a new message is red until the README has its row. One the spec cannot read (a call, a
-  concatenation, one branch of a conditional) is named with its row in the spec's `NAMED_BY_HAND`.
+  Troubleshooting table names occurs in the code, and every message the sources raise or show — each `new LeetCodeError(`,
+  each `new Error(`, and what is handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage` (INFRA-8,
+  INFRA-36) —, read as TypeScript: a string, a template, either branch of a conditional, a constant of the module's top level,
+  carries a piece of the table's first column, so a new message is red until the README has its row. One the spec cannot read
+  (a call, a concatenation, one branch of a conditional) is named with its row in the spec's `NAMED_BY_HAND`; a plain `Error` no
+  user sees, or a success message, in `WITHOUT_ROW` with why (CLAUDE.md, Gotchas).
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 
 ## Testing
 
 - Unit: vitest 5, `vitest.config.mts` with `include: ['src/test/unit/**/*.test.ts']` (mandatory —
   the default glob also picks up compiled `out/**/*.test.js`).
-- A spec that reads a source parses it as TypeScript: `readme.test.ts` the sources, for the messages they raise (INFRA-8);
+- A spec that reads a source parses it as TypeScript: `readme.test.ts` the sources, for the messages they raise or show (INFRA-8, INFRA-36);
   `fetchAndInsert.source.test.ts` `src/fetchAndInsert.ts`, for what the seam awaits between its step and its edit, which a run of the
   suite does not show (P2-189). Such a reading refuses a source it cannot read — a call it looks for, found no times or twice, or the two
   calls no longer in one function; for the seam's, a source that does not parse too (P2-372) — instead of answering "nothing found", which

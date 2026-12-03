@@ -8627,6 +8627,21 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-213 · What INFRA-36's spec does not hold: which command shows a message, shapes of a call, a module's count `S`
+**Why:** Found while doing INFRA-36 and in its review. (a) A message is held to a row of any command's, and one module is one command
+save `src/fetchAndInsert.ts`, `src/pickProblem.ts` (two each) and `src/text/languages.ts`: a new command's
+`showErrorMessage(\`Error: ${causeOf(error)}\`)` passes by the row of `LeetCode: Run Examples`, and nothing is red. (b) `messagesIn` of
+`src/test/unit/readme.test.ts` reads the calls by their name, a property, a default's dependency or a name given as `const <name> =
+deps.showErrorMessage ?? …`, and `new Error(` — not [read 2026-12-03; none was run] `deps['showErrorMessage'](…)`,
+`(deps.show ?? deps.showErrorMessage)(…)`, a destructured name, an alias of an alias, `Error('x')` without `new`, `new TypeError('x')`; a callee
+chosen by a conditional (`(cond ? deps.showErrorMessage : other)(…)`), `.call` / `.bind`, an alias that is a class's property (`this.report`), a
+default written with `||`; nor how many messages a module shows; and a `NAMED_BY_HAND` piece is held to the table, not to naming a failure.
+Two read the other way (INFRA-36's second review; read, not run): a `report(…)` in an inner block that shadows the outer alias is read as the
+alias's call, and a top-level constant is followed under a name a function shadows (INFRA-8's reader).
+**Done when:** decided, for each of (a) and (b), whether the spec is to hold it. For what it is: the spec holds it, the reading's spec has its
+rows, and it was seen red on a source of the tree's changed to use it — for (a), a message whose row does not name its command; for the
+count, a message added to a module and one taken out. For what it is not: INFRA-36's record says so, under Not held.
+
 ### [x] INFRA-197 · INFRA-121's reading says "in the five states" where the count of its checks says six: a human's to read the run `S`
 **Why:** INFRA-121's record of CI run 47051737807 (2026-12-03) says, without the extension, `ctrl+alt+j` "bound to nothing in an
 editor, in the five states, in the Explorer, the Output panel, the Command Palette and the Problems view, and in a terminal"; with the
@@ -11370,7 +11385,7 @@ Follow-ups: INFRA-40, INFRA-41, INFRA-42.
 **Not verified:** nothing ran on the floor: no file of the suite changed. "a day" is read by a pattern, so "half a day" — a right wording for
 12 hours — would be red. A wording of the minutes in words was not looked for.
 
-### [ ] INFRA-36 · The messages the commands show themselves are checked one way alone: a new one without its README row fails nothing `S`
+### [x] INFRA-36 · The messages the commands show themselves are checked one way alone: a new one without its README row fails nothing `S`
 **Why:** Found while doing INFRA-8, whose Done when names `new LeetCodeError(` alone. The Troubleshooting table has rows for messages no
 `LeetCodeError` carries [read 2026-11-30]: `No active editor found` and `Could not insert the problem` (`noEditorMessage`,
 `editRejectedMessage` of `src/fetchAndInsert.ts`), `No folder to put the problem file in` and `This problem has no slug`
@@ -11384,6 +11399,65 @@ Follow-ups: INFRA-40, INFRA-41, INFRA-42.
 none) — or it is, each one that has a row being held to it: decide and say which. Seen red on a new error message of `src/fetchAndInsert.ts`
 that has no row, and on a row of its own taken from the README. Decide there too whether a piece of another row may stand for a message: a
 `LeetCodeError` message that contains `Error:` or `the extension may need an update` passes by those rows today (INFRA-8).
+**Done:** this commit — INFRA-8's reader, `raisedIn`, is `messagesIn`: every `new LeetCodeError(` and `new Error(` under `src/`
+outside `src/test/`, and the first argument of every call that shows a message, are read for their message (the shapes it reads: CLAUDE.md,
+Gotchas); a call in the default of a dep — the right side of a `??` whose left side names one of the three — hands the dep's message on and
+is no site, and under any other `??` a call is one (2026-12-03). INFRA-8's spec is five: the row of each
+`LeetCodeError`; of each message shown as an error or a warning; `hasRow`'s rule; `WITHOUT_ROW`; `NAMED_BY_HAND` over all it cannot read.
+The item named the reader `messagesOf`: it was `raisedIn`, and is `messagesIn`.
+Decisions, both the Done when's to make — the loop's. (1) An information message is asked for a row as an error is, each one with a row held to it; a
+success message is named in `WITHOUT_ROW` with why — four on this tree —, so a new one is red until it has a row or is named. The same
+table names a plain `Error` no user sees, with the row of the message shown in its place: the two of `src/leetcodeApi.ts` and the two
+`EEXIST` of `src/problemFileDisk.ts`. (2) A piece of another row stands for a message no longer where it names no failure: `Error:` counts
+only beginning a message a command shows as an error, the prefix it puts before a message that is not its own; a tail of advice, a piece's
+remainder (`has no`), the name of a request and a command's title (read from `package.json`) count for none — `NOT_A_FAILURE` names them.
+A spec of `hasRow` states each, and holds every named piece to the table. Both are a human's to ratify.
+A row the table lacked: `selected.cause` (`src/pickProblem.ts`, the cause of a failed search, shown whole on Enter) had no piece to be
+named by — red as the tree first stood —, so the table has a first row for that label, `Search error — press Enter to show the whole
+cause`, and `src/pickProblem.ts` is among the `sources`.
+[executed 2026-12-03, macOS arm64; each mutant put in by hand and taken out after, and run again on the tree as reviewed; the two of the Done
+when and the second review's three, once more on the final tree] Seen red:
+`showErrorMessage('MUTANT: the file went away…')` added to `src/fetchAndInsert.ts` (`:221 (showErrorMessage): MUTANT: …`) and README's row
+`No folder to put the problem file in` taken out (`src/problemFile.ts:161 (showErrorMessage): No folder to put the problem file in. …`),
+each in the spec of messages shown alone; both green by HEAD's spec, read: it asked the code for the table's pieces and the README for a
+`new LeetCodeError(` alone. Decision 1: `Refreshed the problem list: …` in `src/refreshList.ts`, `Problem link copied to the clipboard:
+${url}` put into `WITHOUT_ROW` — a message that has a row —, and the old name left: one assertion, three differences. Decision 2: four
+messages, each holding one refused piece and no other, put into sources — three raised (five sites in INFRA-8's spec) and one shown —: all
+green with `hasRow` under the old rule, any piece standing, the control. `noLinkMessage` shown as `[noLinkMessage].join('')`, and the name
+of `selected.cause` taken out: `NAMED_BY_HAND`'s. The reader with `!defaulted` taken out and with its aliases taken out: the reading's
+spec, and `NAMED_BY_HAND`'s for the hand-offs' `message`. On the final tree, by the session that finished the item: the two of the Done
+when again, each in the spec of messages shown; the right side of any `??` a default — the reading's spec, its warning of line 28 not read; no
+default at all — the reading's spec and `NAMED_BY_HAND`'s; `SHOWN_AS_ERROR` without its warning — the spec of messages shown and `hasRow`'s.
+Gate, on the tree as reviewed: `npm run check` exit 0 (57 files, 3721 tests — 3717 before: four specs came); `npm run test:ext` on
+1.149.0 370 passing, then 1 passing, exit 0 — 362 passing and 8 pending before the review's fixes: the eight are the specs of the focus,
+which run where the window has the desktop's —; `npx vsce ls` the six files. On the final tree, by the session that finished the item:
+`npm run check` exit 0 (57 files, 3721 tests — no spec came, assertions did); `npm run test:ext` on 1.149.0 367 passing, 3 pending — the
+focus's —, then 1 passing, exit 0; `npx vsce ls` the six files. Not run on Linux or Windows.
+**Not held:** a message handed to a helper of the source's own that hands it on (its call is read by its argument, unreadable; the
+callers' messages are not read); a default written with `||`; a dep's call named otherwise than by `const <name> =
+deps.showErrorMessage ?? …` or outside the function that declares it; a constant of another module (`noEditorMessage`, for `src/daily.ts`
+and `src/pickProblem.ts`); which command shows a message; what `progress.report`, the Output channel and the runner print — the rest is
+INFRA-213.
+**Review (loop-reviewer, foreground; it ran the spec's file and `npm run check`, no mutant): APPROVE, no must-fix; three should-fix
+taken.** (a) A command's title is a piece of the table, and a message naming a command passed by it: it is read from `package.json` and
+stands for none; of (a), that `…` is a piece was not taken — no piece of the table is without a letter [read 2026-12-03 by a throwaway
+assertion]. (b) A dep's call was read by its name alone, which every command gives it by hand: the reader follows the name a module gives
+it now. (c) CLAUDE.md's sentence left `showInformationMessage` out. No second pass then: the fixes were read against each finding and the
+mutants run again.
+**A second pass, by the session that finished the item — on the tree the first never saw, the alias reader, `commandTitles` and the two modes
+having come after it (loop-reviewer, foreground, 10.0 min; it ran the file and `npm run check`, no mutant): APPROVE WITH FIXES, no
+must-fix; four should-fix taken.** (d) `Try again later.` and `LeetCode's answer about the hints of` were refused by no assertion, and
+"states each" was true of five: a loop states each entry of `NOT_A_FAILURE` on a message of that piece alone — and an entry taken out takes
+its row of the loop with it, so no spec is red on a piece left out: the list is the decision's own. (e) `SHOWN_AS_ERROR`'s warning was held
+by nothing — `['showErrorMessage']` alone was green: the spec of messages shown reads a warning through the same choice, and `Error:`
+beginning one counts. (f) A call under any `??` was no site, a default of a dep or not (`showErrorMessage(message, items) ?? …`): only
+the right side of a `??` whose left side names one of the three is a default now, GOTCHAS.md with it; the tree's sites are the same — 84, 10
+of them unreadable, by a throwaway's digest since removed, under both rules.
+(g) `canceled`'s why said "read by its code": `request` catches it and throws the stop's reason. Its follow-ups are in INFRA-213's (b).
+Size: 445 raw lines over six files — `readme.test.ts` 320, 263 of them added; this record 59; INFRA-213's item 15, INFRA-15's note 3 and the
+checkbox 2; GOTCHAS 24; CLAUDE.md 12; the CHANGELOG 6; README 4 — over an `S`'s ~100 by rule 8's count, and past its ~400: 402 as the first
+session left it, 22 more in the spec and the rest here and in INFRA-213's item by the second review.
+Follow-ups: INFRA-213; a note under INFRA-15.
 
 ### [x] INFRA-32 · `npm ci` reports two install scripts that nothing allows `S`
 **Decision (human, 2026-11-30):** leave both scripts off — neither is needed by `npm run package`; the `npm ci` row of CLAUDE.md says the warning is expected. No `allowScripts` entry.
@@ -13019,7 +13093,8 @@ missing entry and a stale one are each seen red; `npm run check` exits 0.
 also names what is outside `src/` (`BACKLOG.md`, `scripts/`, `.github/`, `handoff/`, which is to be deleted once BACKLOG has consumed it):
 whether a spec should hold those is for that change to decide. A comment at the top of CLAUDE.md asks to keep it under 200 lines; the file has
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
-(needs human).
+(needs human). INFRA-36 (2026-12-03): a list of the same kind is GOTCHAS.md's — the modules behind the Troubleshooting table's messages, by
+hand beside `sources` of `src/test/unit/readme.test.ts`, three behind that day and nothing red; whether it is read too is for this to decide.
 
 ### [x] INFRA-20a · The launcher's download goes into a folder of the run's own and is moved into place once it is complete `M`
 **Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.

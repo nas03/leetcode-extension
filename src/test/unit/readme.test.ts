@@ -29,7 +29,7 @@ vi.mock('vscode', () => ({ window: {}, commands: {} }));
 // up to 1.0.4 it showed the 1.0.1 shortcut, an insert "at cursor position" where the code inserts at the top
 // of the file, and a hand-written demo with `-` bullets where the code emits `•`. So the README is read here
 // like the other specs read their config file, and held to what `package.json` declares, to the messages the
-// code raises (each way: INFRA-8), to the files under `src/`, to the text it builds, to what the search
+// code raises or shows (each way: INFRA-8, INFRA-36), to the files under `src/`, to the text it builds, to what the search
 // lists (INFRA-7), to the numbers it states for the search (INFRA-35) and to every number it states with one of their units (INFRA-41).
 
 interface Manifest {
@@ -76,9 +76,9 @@ function notation(chord: string, mac: boolean): string {
 // is not inserted (`src/fetchAndInsert.ts`), of a problem file that is not made (`src/problemFile.ts`), of a link
 // that is not found, opened or copied (`src/problemLink.ts`), of hints that are not shown (`src/showHints.ts`) — and of a
 // language the table names (`src/text/languages.ts`) — and of examples that are not run (`src/runExamples.ts`), with the lines of the
-// runner's report (`src/text/runnerScript.ts`) — and of examples that are not debugged (`src/debugExamples.ts`).
+// runner's report (`src/text/runnerScript.ts`) — and of examples that are not debugged (`src/debugExamples.ts`) —, and the label of a failed search's row (`src/pickProblem.ts`).
 const sources = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/fetchAndInsert.ts', 'src/problemFile.ts', 'src/problemLink.ts', 'src/showHints.ts', 'src/text/languages.ts',
-  'src/runExamples.ts', 'src/text/runnerScript.ts', 'src/debugExamples.ts'].map(read);
+  'src/runExamples.ts', 'src/text/runnerScript.ts', 'src/debugExamples.ts', 'src/pickProblem.ts'].map(read);
 
 /** The lines of the table whose first line is `header`: from it to the first line after it that is no row of a table. */
 function table(header: string): string[] {
@@ -100,16 +100,23 @@ function troubleshootingPieces(): string[] {
     .filter((piece) => piece !== '');
 }
 
-// The other way round (BACKLOG INFRA-8). The spec above asks the code for each piece the table names; nothing asked the
+// The other way round (BACKLOG INFRA-8, INFRA-36). The spec above asks the code for each piece the table names; nothing asked the
 // README for a message, so a new LeetCodeError without a row kept the gate green. So the sources are read here as
-// TypeScript, not as text: every `new LeetCodeError(…)` under `src/` that is not a spec, with the message its source types.
+// TypeScript, not as text: every `new LeetCodeError(…)` under `src/` that is not a spec, with the message its source types — and, since
+// INFRA-36, every `new Error(…)` there and every message handed to a call of `SHOWN_BY`: the commands' own messages, which no LeetCodeError carries.
 
-/** A `LeetCodeError` a source raises: where, its kind, the argument of its message as it is typed (runs of whitespace made one
- * space), the messages the argument can be as its source types them, and whether the spec cannot read all of them. */
-interface Raised {
+/** The calls a source shows a message by, through a dep or `vscode.window`. Of them, `SHOWN_AS_ERROR` show what a user looks up as an error. */
+const SHOWN_BY = ['showErrorMessage', 'showWarningMessage', 'showInformationMessage'];
+const SHOWN_AS_ERROR = ['showErrorMessage', 'showWarningMessage'];
+
+/** A message a source raises or shows: where; whether it is raised — as a `LeetCodeError` or an `Error` — or shown by a call, and `how`: the
+ * `LeetCodeError`'s kind, `Error`, or the call's name; the argument of the message as it is typed (runs of whitespace made one space), the
+ * messages the argument can be as its source types them, and whether the spec cannot read all of them. */
+interface MessageSite {
   file: string;
   line: number;
-  kind: string;
+  raised: boolean;
+  how: string;
   argument: string;
   messages: string[];
   unreadable: boolean;
@@ -139,11 +146,25 @@ function leavesOf(expression: ts.Expression, constants: Map<string, ts.Expressio
   return declared ? leavesOf(declared, constants) : [expression];
 }
 
-/** Every `LeetCodeError` a TypeScript source raises, in the order of its text. */
-function raisedIn(file: string, text: string): Raised[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+/** The name a call is made by — `showErrorMessage` itself, a property of something (`deps.showErrorMessage`), or the dependency of a
+ * default (`(deps.showErrorMessage ?? …)(…)`) —; nothing for any other callee. */
+function callName(callee: ts.Expression): string {
+  // What parentheses hold
+  while (ts.isParenthesizedExpression(callee)) {
+    callee = callee.expression;
+  }
+  if (ts.isBinaryExpression(callee) && callee.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
+    return callName(callee.left);
+  }
+  return ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : '';
+}
+
+/** Every message a TypeScript source raises or shows, in the order of its text. */
+function messagesIn(file: string, text: string): MessageSite[] {
+  // The fourth argument sets each node's parent, which a walk up from a declaration needs
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const constants = new Map<string, ts.Expression>();
-  const sites: { line: number; kind: string; node: ts.Expression }[] = [];
+  const sites: { line: number; raised: boolean; how: string; node: ts.Expression }[] = [];
   // The `const` statements of the module's top level
   for (const statement of source.statements) {
     if (ts.isVariableStatement(statement)) {
@@ -154,23 +175,58 @@ function raisedIn(file: string, text: string): Raised[] {
       }
     }
   }
-  const visit = (node: ts.Node): void => {
-    // The compiler sees to two arguments, a kind and a message
-    const [kind, message] = ts.isNewExpression(node) && node.expression.getText(source) === 'LeetCodeError' ? node.arguments ?? [] : [];
-    if (kind && message) {
-      sites.push({
-        line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-        kind: ts.isStringLiteral(kind) ? kind.text : kind.getText(source),
-        node: message,
-      });
+  // The names a dep's call is given under: `const report = deps.showErrorMessage ?? …` makes `report(…)` a call of `showErrorMessage` — called as itself, after
+  // its declaration, in the function it is declared in (the module's top level, for one declared there). Gathered in one pass and read in the next
+  const aliases: { name: string; call: string; declared: ts.Node; scope: ts.Node }[] = [];
+  const collect = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const aliased = callName(node.initializer);
+      if (SHOWN_BY.includes(aliased)) {
+        let scope: ts.Node = node;
+        while (!ts.isFunctionLike(scope) && !ts.isSourceFile(scope)) {
+          scope = scope.parent;
+        }
+        aliases.push({ name: node.name.text, call: aliased, declared: node, scope });
+      }
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, collect);
   };
-  visit(source);
+  collect(source);
+  /** The call of `SHOWN_BY` a callee makes: by its own name, or by the name it is an alias of. */
+  const shownCallOf = (callee: ts.Expression): string => {
+    const name = callName(callee);
+    if (SHOWN_BY.includes(name)) {
+      return name;
+    }
+    const alias = ts.isIdentifier(callee) ? aliases.find((alias) => alias.name === callee.text && alias.declared.end <= callee.getStart(source) && callee.end <= alias.scope.end) : undefined;
+    return alias?.call ?? '';
+  };
+  // The default of a dep's call — the right side of a `??` whose left side names one of `SHOWN_BY`, `deps.showErrorMessage ?? ((message: string) =>
+  // vscode.window.showErrorMessage(message))` — hands the message it is given on to VS Code: what is shown there is shown by the call that gave the message,
+  // which is read where it stands, and is no message of the source's own. So a call under a default is no site; under any other `??` — the answer of a call,
+  // taken as one of two — a call is a site as anywhere
+  const defaultOf = (node: ts.Node): ts.Node | undefined =>
+    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && SHOWN_BY.includes(callName(node.left)) ? node.right : undefined;
+  const visit = (node: ts.Node, underDefault: boolean): void => {
+    // The compiler sees to the arguments — a kind and a message for a LeetCodeError, its message second; a message first for the rest
+    const args = ts.isCallExpression(node) || ts.isNewExpression(node) ? node.arguments ?? [] : [];
+    const constructed = ts.isNewExpression(node) ? node.expression.getText(source) : '';
+    const called = ts.isCallExpression(node) && !underDefault ? shownCallOf(node.expression) : '';
+    const raised = constructed === 'LeetCodeError' || constructed === 'Error';
+    const how = constructed === 'LeetCodeError' ? (ts.isStringLiteral(args[0]) ? args[0].text : args[0]?.getText(source)) ?? ''
+      : constructed === 'Error' ? 'Error' : called;
+    const message = constructed === 'LeetCodeError' ? args[1] : args[0];
+    if ((raised || SHOWN_BY.includes(called)) && message) {
+      sites.push({ line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, raised, how, node: message });
+    }
+    const fallback = defaultOf(node);
+    ts.forEachChild(node, (child) => visit(child, underDefault || child === fallback));
+  };
+  visit(source, false);
   return sites.map((site) => {
     const leaves = leavesOf(site.node, constants);
     return {
-      file, line: site.line, kind: site.kind, argument: site.node.getText(source).replace(/\s+/g, ' ').trim(),
+      file, line: site.line, raised: site.raised, how: site.how, argument: site.node.getText(source).replace(/\s+/g, ' ').trim(),
       messages: leaves.flatMap((leaf) => literal(leaf, source) ?? []),
       unreadable: leaves.some((leaf) => literal(leaf, source) === undefined),
     };
@@ -183,14 +239,81 @@ const modules: string[] = readdirSync(resolve(root, 'src'), { recursive: true, e
   .filter((entry) => entry.endsWith('.ts') && !entry.startsWith('test/'))
   .map((entry) => `src/${entry}`);
 
-/**
- * The messages a source builds in a way the spec cannot read — a call, a concatenation —, each by the argument as it is typed, runs
- * of whitespace made one space, and with a piece of its row of the Troubleshooting table. A name here that no source raises any more fails the spec, so the list
- * cannot outlive its message.
- */
-const NAMED_BY_HAND: Record<string, string> = {};
+/** The messages a source builds in a way the spec cannot read — a call, a concatenation —, each by the argument as it is typed, runs of whitespace made one
+ * space, and with a piece of its row of the Troubleshooting table: the row a user reads for it, not a failure of its own. A name here that no source raises or
+ * shows any more fails the spec, so the list cannot outlive its message. */
+const NAMED_BY_HAND: Record<string, string> = {
+  // `noEditorMessage`: the constant of `src/fetchAndInsert.ts`, imported by `src/daily.ts` and `src/pickProblem.ts` — a constant of another module is not followed
+  'noEditorMessage': 'No active editor found',
+  'unsupportedLanguageMessage(choice.unsupported)': '"leetcode.language" is set to',
+  'folderInTheWayMessage(file)': "A folder is where the problem's file should go",
+  // `src/showHints.ts`: the address of the file's URL line is put into its message by a call
+  'address === undefined ? noProblemMessage : noProblemInLineMessage(address)': 'No LeetCode problem is named by the URL line of the active file',
+  // `selected.cause` (`src/pickProblem.ts`): the cause of a failed search, shown whole on Enter — a message of LeetCode's, under the label of its row
+  'selected.cause': 'Search error — press Enter to show the whole cause',
+  // `src/problemFileDisk.ts`: the message of a failed folder creation, thrown on and shown by the seam behind `Error: `
+  'error instanceof Error ? error.message : String(error)': 'Error:',
+};
 
-describe('what a source raises', () => {
+/** The messages a source types whole that no row names, each as its source types it, and why (INFRA-36): an error raised for another part of the extension to read —
+ * by its code, or by what `transportError` makes of it —, which no user sees, named with the row of the message shown in its place; or a success message, which has
+ * nothing to look up — an information message is asked for a row as an error is. A name here that no source types any more fails the spec, and so does one that has a row. */
+const WITHOUT_ROW: Record<string, string> = {
+  'canceled': "what a request, or the wait before a retry, its caller gives up rejects with (`cancelledError`): `request` catches it and throws the stop's reason in its place — the list's download reports its own, and no user reads this",
+  'timeout of ${timeoutMs}ms exceeded': "the deadline's rejection, which `transportError` reports as LeetCode did not answer in time",
+  "EEXIST: the file is no longer empty, '${path}'": 'read by its code by the seam, which opens the file instead: `already exists: it was opened, not changed.`',
+  "EEXIST: a link is at the path, '${path}'": 'read by its code by the seam, which opens the file instead: `already exists: it was opened, not changed.`',
+  'Successfully fetched problem: ${fetched.title} (${fetched.difficulty})${said}': 'a success message: nothing to look up',
+  "Replaced the description of ${fetched.title} (${fetched.difficulty}). The code below it is unchanged, and the starter code was not written again${said === '' ? '.' : said}":
+    'a success message: nothing to look up',
+  "${empty ? `Filled the empty ${name}` : `Created ${name}`} with ${fetched.title} (${fetched.difficulty})${otherLanguage === '' ? '.' : `. ${otherLanguage}.`}":
+    'a success message: nothing to look up',
+  'Problem list refreshed: ${problems.length} problems.': 'a success message: nothing to look up',
+};
+
+/** The titles of the commands `package.json` contributes, as a row of the table names a command to say which one shows its message: `LeetCode: Run Examples`. */
+const commandTitles = manifest.contributes.commands.map((command) => `${command.category}: ${command.title}`);
+
+/**
+ * The pieces of the table that name no failure of their own, and so stand for no message by themselves (INFRA-36's second decision). `Error:` — the table's piece, its
+ * space cut — begins a message a command shows as an error, the prefix it puts before a message that is not its own (VS Code's, the operating system's, LeetCode's), and
+ * nowhere else is it a failure's name. The rest never stand: tails of advice, a row's piece as its placeholders leave it, and the name of a request, which says not what
+ * went wrong with it. Each must be a piece of the table's.
+ */
+const NOT_A_FAILURE: Record<string, 'begins a message shown as an error' | 'never'> = {
+  'Error:': 'begins a message shown as an error',
+  'the extension may need an update': 'never',
+  'Try again later.': 'never',
+  'has no': 'never',
+  'The examples of': 'never',
+  "LeetCode's answer about the hints of": 'never',
+  "LeetCode's answer about the examples of": 'never',
+};
+
+/** Whether a piece of the table names no failure, and so stands for no message by itself: one of `NOT_A_FAILURE`'s, or a command's title. */
+function namesNoFailure(piece: string): boolean {
+  return NOT_A_FAILURE[piece] !== undefined || commandTitles.includes(piece);
+}
+
+/** Whether a row of the table names a piece of `message` — one that stands for a message by itself or, of those that name no failure, `Error:` beginning a message shown as an error. `how` is the message's. */
+function hasRow(message: string, how: string, pieces: string[]): boolean {
+  return pieces.some((piece) => message.includes(piece) && (!namesNoFailure(piece)
+    || (NOT_A_FAILURE[piece] === 'begins a message shown as an error' && SHOWN_AS_ERROR.includes(how) && message.startsWith(piece))));
+}
+
+/** The readable messages of `sites` that no row names: where each is, how it is raised or shown, and the message. */
+function withoutRow(sites: MessageSite[], pieces: string[]): string[] {
+  return sites.flatMap(({ file, line, how, messages }) =>
+    messages.filter((message) => !hasRow(message, how, pieces)).map((message) => `${file}:${line} (${how}): ${message}`));
+}
+
+/** Every message the extension's sources raise or show. */
+const messageSites = (): MessageSite[] => modules.flatMap((file) => messagesIn(file, read(file)));
+
+/** Of `sites`, those shown as an error or a warning: what a user looks up as an error. */
+const shownAsErrors = (sites: MessageSite[]): MessageSite[] => sites.filter((site) => !site.raised && SHOWN_AS_ERROR.includes(site.how));
+
+describe('what a source raises or shows', () => {
   it('is read as TypeScript: a string, a template, either branch of a conditional and a top-level constant — nothing else', () => {
     const source = [
       "// new LeetCodeError('blocked', 'in a comment: not code')",
@@ -205,30 +328,56 @@ describe('what a source raises', () => {
       "throw new LeetCodeError('blocked', said.join(' '));",
       "function inFunction() { const SHADOWED = 'declared in a function'; return new LeetCodeError('blocked', SHADOWED); }",
       "function inFunctionToo() { const MESSAGE = 'declared in a function'; return new LeetCodeError('blocked', MESSAGE); }",
-      "throw new Error('no LeetCodeError');",
+      "throw new Error('a plain Error, read since INFRA-36');",
       'throw new LeetCodeError(',
       "  'blocked',",
       '  messageOf(',
       '    outage),',
       ');',
+      'throw new Error(SHADOWED);',
+      'new Error();',
+      'deps.showErrorMessage(noEditorMessage, INSTALL_PYTHON);',
+      "vscode.window.showWarningMessage('A warning of the workbench');",
+      'showInformationMessage(`No hints to show: ${slug}.`);',
+      "progress.report({ increment: 100, message: 'Done!' });",
+      'function aliased() { const report = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));',
+      '  report("LeetCode\'s answer has no examples"); report(`Error: ${causeOf(error)}`); }',
+      '(deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message)))(`Error: ${causeOf(error)}`);',
+      "(deps.showErrorMessage('shown: a call under any other ??') ?? deps.showWarningMessage('shown: the ?? takes the answer of a call, and is no default'));",
+      'report("called outside the function that declares the alias");',
+      'showInformationMessage: deps.showInformationMessage ?? (message => vscode.window.showInformationMessage(message)),',
     ].join('\n');
-    const raised = raisedIn('x.ts', source);
+    const read = messagesIn('x.ts', source);
 
-    // Line, kind, messages and whether all of them were read — the lines of `source`, one-based; the file is left out
-    expect(raised.map(({ line, kind, messages, unreadable }) => [line, kind, messages, unreadable])).toEqual([
-      [4, 'network', ['Could not reach LeetCode (unknown error).'], false],
-      [5, 'network', ['Could not reach LeetCode.'], false],
-      [6, 'timeout', ['LeetCode did not answer in time.'], false],
-      [7, 'graphql', ['LeetCode said: ${said}'], false],
-      [8, 'blocked', ['LeetCode had a server error${http}.', 'LeetCode refused the request${http}.'], false],
-      [9, 'blocked', ['LeetCode had a server error${http}.'], true],
-      [10, 'blocked', [], true],
-      [11, 'blocked', ['declared at the top level'], false],
-      [12, 'blocked', [], true],
-      [14, 'blocked', [], true],
+    // Line, whether raised, how, the messages and whether all of them were read — the lines of `source`, one-based; the file is left out. A call
+    // under a default of a dep — the right side of a `??` whose left side names one of `SHOWN_BY` — hands a message on and is no site; under any other `??` it is
+    // one; `new Error()`, a `message` that is no argument of these calls and a call of another name are none either. A dep's call is known under the name it
+    // is given (`report`: called as itself, in the function that declares it) and by a default's dependency
+    expect(read.map(({ line, raised, how, messages, unreadable }) => [line, raised, how, messages, unreadable])).toEqual([
+      [4, true, 'network', ['Could not reach LeetCode (unknown error).'], false],
+      [5, true, 'network', ['Could not reach LeetCode.'], false],
+      [6, true, 'timeout', ['LeetCode did not answer in time.'], false],
+      [7, true, 'graphql', ['LeetCode said: ${said}'], false],
+      [8, true, 'blocked', ['LeetCode had a server error${http}.', 'LeetCode refused the request${http}.'], false],
+      [9, true, 'blocked', ['LeetCode had a server error${http}.'], true],
+      [10, true, 'blocked', [], true],
+      [11, true, 'blocked', ['declared at the top level'], false],
+      [12, true, 'blocked', [], true],
+      [13, true, 'Error', ['a plain Error, read since INFRA-36'], false],
+      [14, true, 'blocked', [], true],
+      [19, true, 'Error', ['declared at the top level'], false],
+      [21, false, 'showErrorMessage', [], true],
+      [22, false, 'showWarningMessage', ['A warning of the workbench'], false],
+      [23, false, 'showInformationMessage', ['No hints to show: ${slug}.'], false],
+      [26, false, 'showErrorMessage', ["LeetCode's answer has no examples"], false],
+      [26, false, 'showErrorMessage', ['Error: ${causeOf(error)}'], false],
+      [27, false, 'showErrorMessage', ['Error: ${causeOf(error)}'], false],
+      [28, false, 'showErrorMessage', ['shown: a call under any other ??'], false],
+      [28, false, 'showWarningMessage', ['shown: the ?? takes the answer of a call, and is no default'], false],
     ]);
-    // The argument as typed is a name of `NAMED_BY_HAND`: its line breaks and indentation make it no other name
-    expect(raised[raised.length - 1].argument).toBe('messageOf( outage)');
+    // The argument as typed is a name of `NAMED_BY_HAND`: its line breaks and indentation make it no other name, and a template keeps its backticks
+    expect(read.find((site) => site.line === 14)?.argument).toBe('messageOf( outage)');
+    expect(read.find((site) => site.line === 27)?.argument).toBe('`Error: ${causeOf(error)}`');
   });
 });
 
@@ -1170,23 +1319,80 @@ describe('README.md', () => {
     }
   });
 
+  // A message as its source types it, a row when one of the table's pieces occurs in it — one that stands for a message, as `NOT_A_FAILURE` says (INFRA-36)
   it('gives a row of its Troubleshooting table to every LeetCodeError the sources raise (BACKLOG INFRA-8)', () => {
-    const pieces = troubleshootingPieces();
-    const raised = modules.flatMap((file) => raisedIn(file, read(file)));
+    const raised = messageSites().filter((site) => site.raised && site.how !== 'Error');
     // A reader that read nothing would read nothing
     expect(raised.length).toBeGreaterThan(0);
+    expect(withoutRow(raised, troubleshootingPieces()), 'no row of the Troubleshooting table names a piece of these messages').toEqual([]);
+  });
 
-    // A message as its source types it, a row when one of the table's pieces occurs in it
-    const withoutRow = raised.flatMap(({ file, line, kind, messages }) =>
-      messages.filter((message) => !pieces.some((piece) => message.includes(piece)))
-        .map((message) => `${file}:${line} (${kind}): ${message}`));
-    expect(withoutRow, 'no row of the Troubleshooting table names a piece of these messages').toEqual([]);
+  // BACKLOG INFRA-36. The spec above read `new LeetCodeError(` alone, so a message a command showed of its own — no active editor, a link that is not
+  // found —, a plain Error and an information message without a row kept the gate green. The same reader reads them
+  it('gives a row of its Troubleshooting table to every message the sources show as an error or a warning (BACKLOG INFRA-36)', () => {
+    const pieces = troubleshootingPieces();
+    const shown = shownAsErrors(messageSites());
+    // An error shown was read. A warning is asked for a row as an error is, and the tree shows none today: that way is held on a source of three calls,
+    // through the same reader and the same choice — the information message is left out
+    expect(shown.filter((site) => site.how === 'showErrorMessage').length).toBeGreaterThan(0);
+    const ways = shownAsErrors(messagesIn('x.ts', ["showErrorMessage('an error')", "deps.showWarningMessage('a warning')", "showInformationMessage('an information')"].join('\n')));
+    expect(ways.map(({ line, how }) => [line, how])).toEqual([[1, 'showErrorMessage'], [2, 'showWarningMessage']]);
+    expect(withoutRow(shown, pieces), 'no row of the Troubleshooting table names a piece of these messages').toEqual([]);
+    // The pieces that name no failure are pieces of the table: a row reworded is red here until the list is
+    for (const piece of Object.keys(NOT_A_FAILURE)) {
+      expect(pieces, `NOT_A_FAILURE: ${piece}`).toContain(piece);
+    }
+  });
 
-    // What the spec cannot read is named by hand, with a piece of the table; the same argument at two sites is one name
-    const unreadable = [...new Set(raised.filter((raised) => raised.unreadable).map(({ argument }) => argument))].sort();
+  // INFRA-36's second decision: a piece of another row stands for a message no longer where it names no failure of its own
+  it('counts a piece that names no failure as it may: `Error:` beginning a message shown as an error, the others never (BACKLOG INFRA-36)', () => {
+    const pieces = troubleshootingPieces();
+    // The pieces of the table a message holds, read before `hasRow` judges them: a message refused below holds the piece refused, and no other
+    const piecesOf = (message: string): string[] => [...new Set(pieces.filter((piece) => message.includes(piece)))];
+    // `Error: ` begins what a command shows as an error: a message of VS Code's, of the operating system's, of LeetCode's
+    expect(hasRow('Error: no document', 'showErrorMessage', pieces)).toBe(true);
+    // A warning as much: it is shown as an error is
+    expect(hasRow('Error: no document', 'showWarningMessage', pieces)).toBe(true);
+    // Anywhere else in a message shown it names no failure, and an error raised with it has no command that put it there
+    expect(piecesOf('Could not open the file. Error: no document')).toEqual(['Error:']);
+    expect(hasRow('Could not open the file. Error: no document', 'showErrorMessage', pieces)).toBe(false);
+    expect(hasRow('Error: in the answer', 'blocked', pieces)).toBe(false);
+    // A tail of advice, and what is left of a piece by its placeholders, stand for no message alone
+    expect(hasRow('LeetCode kept its answer — the extension may need an update.', 'blocked', pieces)).toBe(false);
+    expect(hasRow('The answer has no list in it', 'blocked', pieces)).toBe(false);
+    // The name of a request, and a command's title, which a row names to say which command shows its message
+    expect(piecesOf('The examples of "two-sum" could not be read')).toEqual(['The examples of']);
+    expect(piecesOf("LeetCode's answer about the examples of \"two-sum\" came without metaData.")).toEqual(["LeetCode's answer about the examples of"]);
+    expect(piecesOf('LeetCode: Run Examples could not start Python')).toEqual(['LeetCode: Run Examples']);
+    expect(hasRow('The examples of "two-sum" could not be read', 'showErrorMessage', pieces)).toBe(false);
+    expect(hasRow("LeetCode's answer about the examples of \"two-sum\" came without metaData.", 'blocked', pieces)).toBe(false);
+    expect(hasRow('LeetCode: Run Examples could not start Python', 'showErrorMessage', pieces)).toBe(false);
+    // Each piece of `NOT_A_FAILURE` on a message of itself alone, text before and after it, shown as an error: refused, and the one piece the message holds.
+    // An entry taken out takes its row of this loop with it: the list is the decision's, in INFRA-36's record
+    for (const piece of Object.keys(NOT_A_FAILURE)) {
+      expect(piecesOf(`Before: ${piece} after.`), piece).toEqual([piece]);
+      expect(hasRow(`Before: ${piece} after.`, 'showErrorMessage', pieces), piece).toBe(false);
+    }
+    // Beside a piece that names a failure each is nothing: the message has its row
+    expect(hasRow("LeetCode's answer has an unexpected shape — the extension may need an update.", 'blocked', pieces)).toBe(true);
+    expect(hasRow('The examples of "two-sum" cannot be run: the method is not read.', 'showErrorMessage', pieces)).toBe(true);
+  });
+
+  // BACKLOG INFRA-36. A plain Error is asked for a row as a LeetCodeError is, and an information message as an error shown; those with none are named in
+  // WITHOUT_ROW with why — an error raised for another part of the extension to read, or a success message —, so that a new one is red until it is given a row or named
+  it('names in WITHOUT_ROW each plain Error and each information message a source types whole that no row names, and no other (BACKLOG INFRA-36)', () => {
+    const typed = messageSites().filter((site) => !site.unreadable && (site.how === 'Error' || site.how === 'showInformationMessage'));
+    const without = [...new Set(typed.flatMap((site) => site.messages.filter((message) => !hasRow(message, site.how, troubleshootingPieces()))))].sort();
+    // The messages no row names, as their sources type them; a name here that has a row now, or that no source types any more, is red by the same reading
+    expect(without, 'messages no row names: give each its row, or name it in WITHOUT_ROW with why').toEqual(Object.keys(WITHOUT_ROW).sort());
+  });
+
+  // What the spec cannot read is named by hand, with a piece of the table; the same argument at two sites is one name
+  it('names by hand what it cannot read, each with a piece of the table, and no name outlives its argument (BACKLOG INFRA-8, INFRA-36)', () => {
+    const unreadable = [...new Set(messageSites().filter((site) => site.unreadable).map(({ argument }) => argument))].sort();
     expect(unreadable, 'messages the spec cannot read: name the row of each in NAMED_BY_HAND').toEqual(Object.keys(NAMED_BY_HAND).sort());
     for (const piece of Object.values(NAMED_BY_HAND)) {
-      expect(pieces, `NAMED_BY_HAND: ${piece}`).toContain(piece);
+      expect(troubleshootingPieces(), `NAMED_BY_HAND: ${piece}`).toContain(piece);
     }
   });
 

@@ -149,6 +149,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec holds README's Troubleshooting table to every message the extension's sources raise or show, not to LeetCode's errors alone: each `new Error(`, and
+  each message handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage`, must carry a piece of a row's first column, as each `new LeetCodeError(`
+  has since INFRA-8. Until now a command's own message — no active editor, a link that is not found —, a plain `Error` and a success message without a row kept
+  `npm run check` green. README's table gains the row it lacked for the label of a failed search's row, `Search error — press Enter to show the whole cause`. A piece
+  of the table that names no failure — a command's title, a tail of advice, the name of a request — stands for no message by itself. No change to the extension's
+  behaviour (BACKLOG INFRA-36).
 - CI's workflow runs on the actions' current majors: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache/restore@v6` and
   `actions/cache/save@v6`, in each of its three jobs, where it ran on v4 of each — the majors Dependabot's three pull requests asked for,
   setup-node past its 6. Their release notes name nothing the workflow passes; the first run on them is read after a human's push. No

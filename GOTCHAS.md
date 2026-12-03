@@ -406,18 +406,30 @@ written before that day — is this list.
   `SHOWN` and the rest of the manifest's chords (INFRA-63) —, its VS Code floor must be `engines.vscode`'s, its
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
   two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
-  Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
-  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts`, `src/showHints.ts`, `src/text/languages.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  Troubleshooting table names must occur in the module that raises or shows it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
+  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts`, `src/showHints.ts`, `src/text/languages.ts`, `src/runExamples.ts`,
+  `src/text/runnerScript.ts`, `src/debugExamples.ts`, `src/pickProblem.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
   file the tree lists, or to what `searchProblemList` lists first for an input of "Search Examples" or for the "8" of the
   features row and Quick Start (INFRA-7), turns `npm run check` red until README shows the new text — budget a few README
   lines for it — and so does a change to the third `python` block, the runnable Two Sum file of P1-5c, which the "two" two
   lines above does not count. The spec reads the README with CRLF and trailing whitespace normalized, since a reader sees
-  neither. The other way round (INFRA-8): every `LeetCodeError` a source under `src/` raises — the sources parsed with the
-  TypeScript compiler, the specs left out — must carry a piece of the table's first column, as its source types it, so a new
-  `LeetCodeError` message, in any module, is red until the README has its row. A message that contains a piece of another row
-  passes by that row. The messages `fetchAndInsert`, `problemFile` and the commands show themselves are checked one way alone.
+  neither. The other way round (INFRA-8, INFRA-36): every message a source under `src/` raises or shows — the sources parsed with the
+  TypeScript compiler, the specs left out: each `new LeetCodeError(` and `new Error(`, and the first argument of each call of
+  `showErrorMessage`, `showWarningMessage` or `showInformationMessage` — by that name, by the name a module gives it (`const report =
+  deps.showErrorMessage ?? …`) or as a default's dependency, and not in the default of a dep — the right side of a `??` whose left side names one of
+  the three, where the dep's message is handed on; a call under any other `??` is read — must carry a piece of the table's first column, as its source
+  types it, so a new message, in any module, is red until the README has its row; until INFRA-36 a
+  command's own message, a plain `Error` and a success message were green. A piece of another row stands for a message no longer where it
+  names no failure (`NOT_A_FAILURE`, `namesNoFailure`): `Error:` — the table's piece, its space cut — counts only beginning a message a command
+  shows as an error, so a `LeetCodeError` raised with it is red; a tail of advice (`the extension may need an update`, `Try again later.`), a
+  piece's remainder (`has no`), the name of a request (`The examples of`, `LeetCode's answer about the hints of`) and a command's title (read
+  from `package.json`) count for none [executed 2026-12-03, macOS: four messages, each holding one such piece and no other, were green under
+  the old rule and red under the new]. What no user sees — a plain `Error` raised for another part of the extension to read — and a success
+  message are named in `WITHOUT_ROW` with why: an information message is asked for a row as an error is. Not held: a message handed to a
+  helper of the source's own; a dep's call named otherwise than by `const <name> = deps.showErrorMessage …`, or outside its function
+  (BACKLOG INFRA-213).
   The numbers of the search are held to the code each way (INFRA-35): the digits of the pause after a keystroke, of the most
   problems listed, of how long a fetched problem is kept and of how long the problem list is are read from every place the
   README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`
