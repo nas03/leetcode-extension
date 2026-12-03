@@ -77,6 +77,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Changed
 
+- **The cursor stands on the line after a problem that went in**: `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` left it
+  where it was — with `leetcode.insertPosition` set to `cursor`, on the line above the problem when the problem went below that line, and
+  a selection was stretched across the problem. Once the problem is in, the cursor is on the line after it, at its start: one cursor,
+  wherever it was before. The editor does not scroll to it. When the description of the same problem is replaced instead, the extension
+  moves no cursor (BACKLOG P2-90).
 - **Enter on the row of a failed search shows the whole cause**: the row's second line is cut off with `…` past about 90 characters,
   and a long cause — LeetCode's own message among them — could not be read to its end. The row is now labelled
   `Search error — press Enter to show the whole cause`, in place of `Search error`, and Enter on it shows the cause in an error

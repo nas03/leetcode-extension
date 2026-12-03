@@ -1,7 +1,8 @@
 // Where a fetched problem goes into the document of the editor a command read (BACKLOG P1-4a): where the setting
 // `leetcode.insertPosition` says — above the first line, or by the cursor. Pure: no I/O, no `vscode` import. A document is its lines
 // and a cursor a line and a character, so vitest can test the rule; the seam (`fetchAndInsert`, src/fetchAndInsert.ts) reads the
-// setting, the document and the cursor from the editor and puts the text where the rule says.
+// setting, the document and the cursor from the editor and puts the text where the rule says. Where the cursor is left afterwards is
+// `lineAfter`'s (BACKLOG P2-90): the line after what went in.
 
 /** What the setting `leetcode.insertPosition` names: `top`, above the first line of the document (the default); `cursor`, by the cursor. */
 export type InsertPosition = 'top' | 'cursor';
@@ -76,4 +77,16 @@ export function insertion(
   return after < lines.length
     ? { line: after, character: 0, lineBreakBefore: false }
     : { line: cursor.line, character: lines[cursor.line].length, lineBreakBefore: true };
+}
+
+/**
+ * The line the cursor stands on once the problem's text is in the document at `place`: the line after it, wherever the cursor was
+ * (BACKLOG P2-90, a human's decision: the cursor follows the problem, ready to write the solution). `text` is the problem's as the edit
+ * held it, ending with a line break as `formatProblemContent` writes it (src/text/python.ts): that line break ends the problem's last
+ * line, and the empty line it leaves behind when the text is split is none the document gains. Below the last line of a document that
+ * ends with no line break (`lineBreakBefore`), the line break before the text makes the line the text starts on: the line after
+ * `place.line`.
+ */
+export function lineAfter(place: Insertion, text: string): number {
+  return place.line + (place.lineBreakBefore ? 1 : 0) + documentLines(text).length - 1;
 }

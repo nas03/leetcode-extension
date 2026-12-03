@@ -399,7 +399,7 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 | `leetcode.requestTimeoutSeconds` | `15` | After how many seconds a request LeetCode has not answered is given up, by every command that asks LeetCode — and reported as `LeetCode did not answer in time` (see "Troubleshooting"). From `1` to `600`. A value the setting does not take — `0`, a negative number, more than `600`, a string — counts as `15` |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 | `leetcode.language` | `auto` | The language `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write a problem in: one of the values the setting offers, as LeetCode names them (`java`, `golang`, `cpp`, `python3`, …), or `auto` for the language of the file — Python3 for the file `LeetCode: New Problem File` makes |
-| `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
+| `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. Once the problem is in, the cursor stands on the line after it, at its start. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
 
 `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` are read each time a problem is fetched, so a
 change to one of them applies to the next problem you fetch.
@@ -447,6 +447,8 @@ line when the cursor is at that line's start, and below that line otherwise — 
 a file that does not end with one. Nothing selected is removed, and of several cursors the first decides. The place is the cursor's
 when LeetCode has answered, wherever it was moved to meanwhile. A value the setting does not offer — a typo, another case — is read
 as `top`, and nothing is reported. `LeetCode: New Problem File` writes a file of its own and does not read the setting.
+Once the problem is in, the cursor stands on the line after it, at its start — one cursor, wherever it was before —, ready to write
+under the problem. When the description of the same problem is replaced instead, the extension moves no cursor: VS Code puts it.
 
 ## 📸 Demo
 
@@ -640,8 +642,8 @@ leetcode-extension/
 │   ├── pickedProblem.ts        # What a pick in the list hands over: the number, the title and LeetCode's slug
 │   ├── favourites.ts           # The problems starred in the list, as they are kept in globalState: read back, starred or unstarred, listed first, shown as LeetCode lists them
 │   ├── languageSetting.ts      # The setting leetcode.language, as a command reads it: the language a problem is written in
-│   ├── insertPosition.ts       # Where a fetched problem goes in a document: above the first line, or by the cursor, as the setting leetcode.insertPosition says; in the place of the description of the same problem, where there is one
-│   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it: at the top of the file, or where the cursor is; where the file holds the description of that problem, replaces it
+│   ├── insertPosition.ts       # Where a fetched problem goes in a document: above the first line, or by the cursor, as the setting leetcode.insertPosition says; in the place of the description of the same problem, where there is one; and where the cursor is left afterwards
+│   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it: at the top of the file, or where the cursor is; where the file holds the description of that problem, replaces it; the cursor ends on the line after a problem that went in
 │   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says

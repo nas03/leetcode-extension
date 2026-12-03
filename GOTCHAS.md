@@ -597,3 +597,15 @@ written before that day — is this list.
   line break takes the platform's CRLF, so a spec's expected text goes through `inLineEndingsOf(document, …)`. Python's text mode writes
   `\r\n`; Run Examples counts a line break as one character since INFRA-211. The runner names the solution as a Python string, with
   its backslashes doubled on Windows: a spec looks for `pythonLiteral` of the path, not the path.
+- Where VS Code leaves the cursor after an edit of `TextEditor.edit` [executed 2026-12-03, macOS arm64, VS Code 1.149.0; a throwaway spec of
+  the suite since removed; BACKLOG P2-90]: on the line it was on, moved by the lines put in above it — in `a\nb\nc\n`, the cursor at 1:1 and
+  twelve lines put in above the first: 13:1 —; where the text goes in exactly at the cursor, after the text — the cursor at the document's
+  start with the text above the first line: 12:0, the line after the text; at the start of a line with the text above that line: on that line,
+  the first after the text; at the end of a last line with no line break, the text on a new line: 14:0, the new empty last line. A selection
+  is not collapsed: selected from 2:0 back to 1:1 with the text below line 1, its anchor 14:0, after the text, and its active end 1:1,
+  before it. Of several cursors each stays on its line, moved down. Of a replace above the cursor — comments of eight lines by twelve, the
+  cursor at 10:8 —: 14:8. Setting `editor.selection` from the extension host does not scroll the view: a document of 400 lines scrolled to its
+  end by `revealRange` (367 to 400) kept it with the cursor set to line 200, and kept it — 367 to 404 — after a fetch put the problem
+  above the first line and the seam set the cursor to line 12 (BACKLOG P2-430). The setter on a closed editor throws nothing, and the getter
+  reads what was set; on 1.148.0 a closed editor's selection reads as the document's start (the bullet on `TextEditor.edit` above). Not
+  measured: the floor (1.74.0), a window with the desktop's focus, Linux, Windows.
