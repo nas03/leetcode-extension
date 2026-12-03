@@ -6924,7 +6924,7 @@ it is, and the doc comment of `downloadingRow` (`src/pickProblem.ts`), which tel
 **Attempts:** 0
 About 159 raw lines over four files for an `S` — the spec's 92, BACKLOG's 54, `src/pickProblem.ts`'s comment 8, CLAUDE.md's 5 (2026-12-03).
 
-### [ ] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
+### [!] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
 **Why:** Found in the review of P2-49. The detail of the row (`downloadingRow`, `src/pickProblem.ts`) is `The first search of the day
 downloads it, before the search can answer`. A search waits for a download too while `LeetCode: Refresh Problem List` downloads into a crawler
 that kept nothing, and after a list went stale while the list was open; in the first of those it is the refresh that downloads, not the
@@ -6932,6 +6932,36 @@ search. The label is true in each case.
 **Done when:** a human decides the wording — `LeetCode's problem list is being downloaded, before the search can answer` says each case —,
 or that the row stands as it is; with a new one, the row's constants in `src/test/unit/pickProblem.test.ts` and
 `src/test/suite/pickProblem.test.ts` follow.
+**Notes:** needs human. The three cases are told apart by the crawler alone — `keepsProblemList()` (`src/leetcodeCrawler.ts`) is false in
+each, as its own spec holds — and the command makes the same row of that answer (`downloadingRow`), so nothing in this is VS Code's: the
+suite's specs of a crawler that keeps no list hold the row on VS Code's own QuickPick (P2-49's), and no spec was added there. Pinned before
+the decision [executed 2026-12-03, macOS arm64, vitest 5.1.2] in `src/test/unit/pickProblem.test.ts`, each with the real crawler and
+a list of the spec's own: (1) the first search of a day — a spec that stood —; (2) a search typed while "LeetCode: Refresh Problem List"
+waits for its page with nothing kept: the row is on the list alone, the search asks for no request of its own, and its answer comes with
+the refresh's; (3) the list opened with a favourite kept and a day passing meanwhile: nothing is asked until a search is, then the row stands
+under the favourite with the search's own download on its way, and the answer replaces both rows. [executed, under mutants since restored] A
+`keepsProblemList()` that says true while a download is on its way: the three specs red, with two of the crawler's; an `isFresh` that says
+true of any list: (3) red, with twelve of the crawler's, (1) and (2) green.
+(4) The wording, read and not run: the label is true in each case. The detail describes (1) alone; the Done when's — `LeetCode's problem
+list is being downloaded, before the search can answer` — is true in each: a search awaits `fetchProblemList()`, which serves a kept list or
+joins the one download that every call shares (`currentProblemList`, `downloadedProblemList`).
+The loop's recommendation: the Done when's wording; to decide with P2-368, which asks for the label's and whose record tells what a label of
+other words changes.
+Under "it stands as it is" no line of what a user reads changes: README (lines 195 and 808), CHANGELOG `[Unreleased]`'s P2-49 bullet and
+CLAUDE.md name the first search of a day and the label, quote no detail and say nothing false of the other two cases — of the refresh they say
+nothing, and whether README 808's "exception is the first search of a day" should name it is for the same decision. The comments of
+`src/pickProblem.ts` now say whose download it is, `downloadingRow`'s the three cases. What goes stale then: the three lines that say a decision
+is pending — that doc comment's, CLAUDE.md's clause, and the comment over the two specs.
+Under the new wording: the detail (`downloadingRow`, `src/pickProblem.ts`) and the row's constants in `src/test/unit/pickProblem.test.ts`
+and `src/test/suite/pickProblem.test.ts`, one line each — the specs read the constant, so none other changes —; a bullet under CHANGELOG
+`[Unreleased]`, for the detail is a message a user reads; the three lines that say a decision is pending; and nothing in README, which quotes
+the label alone. With P2-368's label, both at once.
+**Blocked:** a human's decision — the loop recommends the Done when's wording, for the detail; unblocked when a human decides.
+**Attempts:** 0
+About 156 raw lines over four files for an `S` — the spec's 97, BACKLOG's 32, `src/pickProblem.ts`'s comments 23, CLAUDE.md's 4 (2026-12-03).
+Review (loop-reviewer, foreground: 8.1 min): APPROVE, no must-fix; three should-fix taken — a comment of the spec fused with its helper's, the
+lines that go stale under "it stands as it is", and a CHANGELOG bullet that follows from the new wording —, one optional not (the suite's
+comment over its constant names the first case alone); the mutants it read, not having one to run with: their counts are the runs' above.
 
 ### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
 **Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,

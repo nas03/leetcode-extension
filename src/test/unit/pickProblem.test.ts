@@ -15,9 +15,10 @@ import { capturedDifficulties, capturedPaidOnly } from './capturedList';
  * it one —, a crawler whose search waits for the test and says whether it keeps the list, and the clock of the fake timers, so that the
  * pause after a keystroke is the command's own default and nothing rests on a real delay. What only VS Code's own list can show — that the
  * row stays listed whatever is typed — is in src/test/suite/pickProblem.test.ts; what the real crawler answers is its own spec's
- * (src/test/unit/leetcodeCrawler.network.test.ts), and the last spec here joins the two. The row among the rows the list shows — under
- * the favourites, in place of a failed search's row, through a newer search, a click on a star and a search asked once the crawler
- * keeps the list — has a spec each. The focus and the scroll where that row comes and goes (BACKLOG P2-366) have their specs after them. The
+ * (src/test/unit/leetcodeCrawler.network.test.ts), and three specs join the two: the row in each case that shows it (BACKLOG P2-369). The
+ * row among the rows the list shows — under the favourites, in place of a failed search's row, through a newer search, a click on a
+ * star and a search asked once the crawler keeps the list — has a spec each. The focus and the scroll where that row comes and goes
+ * (BACKLOG P2-366) have their specs after them. The
  * command's pause after a keystroke, and that each keystroke starts it again (BACKLOG P2-54), has its spec after those.
  */
 
@@ -373,6 +374,96 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         await settled();
         expect(labels(list)).toEqual(["0118. Pascal's Triangle"]);
         expect(list.busy).toBe(false);
+
+        list.escape();
+        await run;
+    });
+
+    // BACKLOG P2-369. The row's detail says "the first search of the day", and the list shows the row in two other cases too. They are told apart
+    // by the crawler alone, `keepsProblemList()` being false in each (src/test/unit/leetcodeCrawler.network.test.ts); nothing in it is VS Code's,
+    // for the command makes the same row of that answer. Whether the detail is worded for each is a human's to decide; the row as it is, in each
+    // case, is held here.
+    /** LeetCode's page of the problem list as `fetchProblemList` reads it: Two Sum alone, the id as `frontendQuestionId`. */
+    const pageOfTwoSum = () => ({
+        data: {
+            problemsetQuestionList: {
+                total: 1,
+                questions: [{ frontendQuestionId: twoSum.questionId, title: twoSum.title, titleSlug: twoSum.titleSlug, difficulty: twoSum.difficulty, paidOnly: twoSum.paidOnly }],
+            },
+        },
+    });
+    // A day: a fetched list is kept for one (`PROBLEM_LIST_TTL` of the crawler), and is not served past it
+    const DAY = 24 * 60 * 60 * 1000;
+
+    it('is what the list shows while a refresh with nothing kept downloads the list: the search shares that download and asks for no request of its own', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolveGate) => { release = resolveGate; });
+        const transport = vi.fn<Transport>(async () => {
+            await gate;
+            return pageOfTwoSum();
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+        const list = ownList();
+        const run = opened(list, crawler);
+
+        // The refresh of "LeetCode: Refresh Problem List", into a crawler that kept nothing: its one page waits for the spec
+        const refresh = crawler.refreshProblemList();
+        await settled();
+        expect(transport).toHaveBeenCalledTimes(1);
+        expect(crawler.keepsProblemList()).toBe(false);
+
+        await typed(list, 'two');
+        expect(transport).toHaveBeenCalledTimes(1);
+        expect(list.items).toEqual([downloadingRow]);
+        expect(list.busy).toBe(true);
+
+        release();
+        await refresh;
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+        expect(transport).toHaveBeenCalledTimes(1);
+
+        list.escape();
+        await run;
+    });
+
+    it('is what the list shows once the kept list is a day old, the list open meanwhile: the search downloads the list again, and the answer replaces the row', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolveGate) => { release = resolveGate; });
+        let requests = 0;
+        const transport = vi.fn<Transport>(async () => {
+            // The download of the day before answers at once; the search's waits for the spec
+            requests += 1;
+            if (requests > 1) {
+                await gate;
+            }
+            return pageOfTwoSum();
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+        await crawler.fetchProblemList();
+        const list = ownList();
+        const run = opened(list, crawler, storeOf([pascalsTriangle]));
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle"]);
+        expect(crawler.keepsProblemList()).toBe(true);
+
+        // A day passes with the list open, and nothing is asked until a search is
+        vi.setSystemTime(Date.now() + DAY);
+        expect(crawler.keepsProblemList()).toBe(false);
+        expect(transport).toHaveBeenCalledTimes(1);
+
+        await typed(list, 'two');
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", downloadingRow.label]);
+        expect(list.items.at(-1)).toEqual(downloadingRow);
+        expect(list.busy).toBe(true);
+
+        release();
+        await settled();
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+        expect(transport).toHaveBeenCalledTimes(2);
 
         list.escape();
         await run;

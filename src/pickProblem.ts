@@ -117,10 +117,14 @@ function failureRow(cause: string): vscode.QuickPickItem {
 }
 
 /**
- * The row that says a search waits for LeetCode's problem list (BACKLOG P2-49): the crawler keeps none, so the search downloads
- * it — the first search of a day does — before it can answer. On the list from the moment such a search is asked until it answers,
- * under the rows the list shows: the favourites listed before anything was typed stay above it — as the command sets the rows; under typed
- * text that this row's label holds VS Code lists the rows that match in an order of its own, this row among them (BACKLOG P2-368) — and
+ * The row that says a search waits for LeetCode's problem list (BACKLOG P2-49): the crawler keeps none, so the list is downloaded
+ * before the search can answer. The same row in each case that is so (BACKLOG P2-369): the first search of a day, which downloads the
+ * list itself; a search asked once the kept list is a day old, which downloads it again; and a search asked while "LeetCode: Refresh
+ * Problem List" downloads the list into a crawler that kept nothing — the refresh's download, which the search shares. The detail
+ * describes the first alone; whether it is worded for each is a human's to decide. On the list from the moment such a search is
+ * asked until it answers, under the rows the list shows: the favourites listed before anything was typed stay above it — as the
+ * command sets the rows; under typed text that this row's label holds VS Code lists the rows that match in an order of its own,
+ * this row among them (BACKLOG P2-368) — and
  * stay pickable, for they are no answer of the search; a row of a failed search gives way to it, as the rows are made again from the
  * problems alone. Like that row it stays listed whatever is typed (`alwaysShow`) and is no `ProblemRow`: Enter on it closes the list and
  * fetches nothing.
@@ -218,9 +222,9 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * slug, as the search returned them (`pickedProblem`) — or with undefined when the list is closed without a pick: with
  * Escape, on an empty list or on the row of a failed search, which is no problem. A search that fails leaves that one
  * row, which says the cause (`failureRow`); nothing pops up. A search that waits for LeetCode's problem list — the crawler keeps
- * none (`keepsProblemList`), so the search downloads it, as the first search of a day does — is said by one row under the rows
- * the list shows, from the moment it is asked until it answers (`downloadingRow`). Resolves once the list is closed, and an answer
- * still on its way then reaches nothing.
+ * none (`keepsProblemList`), so the list is downloaded first, by the search as the first search of a day does or by a refresh the
+ * search shares — is said by one row under the rows the list shows, from the moment it is asked until it answers (`downloadingRow`).
+ * Resolves once the list is closed, and an answer still on its way then reaches nothing.
  *
  * Typed with a difficulty prefix ("e:", "m:", "h:"), a search runs over the problems of that difficulty alone — read by the
  * search (`searchProblemList`), as the rest of the query is —, and its rows stay listed whatever is typed (`toRow`) until the next
@@ -309,8 +313,9 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
         // so that the search and the order of its rows go by the same favourites
         const starred = favourites() ?? [];
         const answer = crawler.searchProblems(value, 10, new Set(starred.map((favourite) => favourite.titleSlug)));
-        // A search waits for LeetCode's problem list when the crawler keeps none: it downloads the list before it can answer, as the first
-        // search of a day does. The list says so meanwhile (`downloadingRow`), from here — read as the search is asked — until the answer
+        // A search waits for LeetCode's problem list when the crawler keeps none: the list is downloaded before it can answer, by the
+        // search as the first search of a day does or by a refresh the search shares. The list says so meanwhile (`downloadingRow`), from
+        // here — read as the search is asked — until the answer
         // (BACKLOG P2-49); a crawler that says nothing of the list gets no such row. The rows stay under it, as they do while any search
         // waits (BACKLOG P2-86). Read anew at each search asked, and the rows made again when the answer changed: a row left by a search
         // whose answer was dropped for a newer one goes with that newer search. The rows made again are the same problems: the focus and the
