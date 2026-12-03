@@ -11172,7 +11172,7 @@ the floor, the probe, Windows and Linux (CI's `windows` job runs the spec; its r
 Size: 307 raw lines for an `S` — `suiteListing.test.ts` 227, BACKLOG.md 64 (63 added, 1 removed: the record, INFRA-198, INFRA-199),
 CHANGELOG.md 4, CLAUDE.md 12 (9 added, 3 removed).
 
-### [ ] INFRA-120 · Nothing holds the two download rows of CLAUDE.md's Commands to the messages they restate — the rows of `npm run test:ext` and of the keybinding probe `S`
+### [x] INFRA-120 · Nothing holds the two download rows of CLAUDE.md's Commands to the messages they restate — the rows of `npm run test:ext` and of the keybinding probe `S`
 **Why:** The review of INFRA-38b. The two rows say, since INFRA-38a and INFRA-38b, what the deadline messages of `src/test/vscodeDownload.ts`
 and of `scripts/test/keybinding.test.js` say of a staged archive — where one is staged and removed, where none is —, and nothing under `src/test`
 reads either row: INFRA-15's gap for the Layout, here for two sentences. A message reworded leaves the rows stale with nothing red. The same
@@ -11183,6 +11183,67 @@ is one spec with INFRA-15's and INFRA-119's, or its own, is for that change to d
 **Notes:** Filed beside INFRA-118 by the tooling lane, which has no inbox: the integrator lists it, or folds it into INFRA-15 (the review's
 suggestion). Filed as 119 first; the infra lane took that id for the version's half while this record was written (`4d037dc`), so this is 120.
 `readme.test.ts` is the pattern: README's floor and scripts are held to the manifest and the code.
+**Done:** this commit — a describe of its own in `src/test/unit/claudeMd.test.ts`, the spec that reads CLAUDE.md since P2-38; not one with
+INFRA-15's, which is the infra lane's and still `[ ]`, nor with INFRA-119's, which closed by naming no version and asks for no spec. The message
+is the module's, run: `underDeadline` against a download that never finishes, in a temporary folder of the spec's own — by default the call
+first removes from the folder the runs share what runs that are gone left — and on an emitter of the spec's own for the signals, so that no
+listener is bound to the process. What it says is read as facts (`messageSays`): the kind of archive and the platform it names where the
+library stages one, whether it says there that the archive is removed, the platform of each of the two ways where it stages none, and that it
+says "it stages none". The row of `npm run test:ext` is read for the same six (`rowSays`) and must equal them. The
+probe's row is read for saying that the helper's message is its one message, "saying what is removed", and the message must say it of a staged
+archive and of none.
+**Decision (the loop's, 2026-12-03; for a human to ratify):** the item was filed while the probe had a message of its own, and its Done when
+says "its message alone changed in the module". Since INFRA-20c the probe states none: it requires `src/test/vscodeDownload.ts` compiled and
+its deadline prints the helper's message — `keybindingProbe.test.ts` holds both —, and its row says that instead of restating a platform or a
+way of the library's. So that row is held to what it says, the pointer to the helper's message and "saying what is removed", and to the
+message's saying it; a platform moved in the message turns red the launcher's row alone, the one that names it. Each fact of the message is
+asked first — `expect.any(String)`, or `true` —, for two texts that say nothing agree on nothing. The readings have a describe of their own on
+text of the spec's own: the two sentences as `vscodeDownload.test.ts` pins them and the row's clause as CLAUDE.md holds it; a text without the
+words; "removed" read to the end of that clause and no further — a semicolon, or a period that ends a sentence, for a name has one —; a row
+of a table read whole, and one missing or there twice refused by name. Red here where a fact the rows restate changes: a message reworded so
+that every fact reads the same is not red here, and is in the two specs that pin its sentences, where the row and the readings change with it.
+**Mutants** [executed 2026-12-03, macOS arm64, vitest 5.1.2, `npm test -- src/test/unit/claudeMd.test.ts`, 13 specs; on the tree as
+committed]: ten, one at a time, each undone by an inverse edit before the next, the file's diff as it was after. The message alone, in
+`src/test/vscodeDownload.ts`: "a zip, on macOS" made "a zip, on Linux" — `1 failed | 12 passed`, the launcher's row, by `stagedOn`; the kind
+made "a .tar.gz" — 1, the launcher's row, by `stagedKind`; "which is removed whole with it" made "which is left as it is" — 2, both rows, the
+launcher's by its first check; the platforms of none swapped — 1, the launcher's row, by `tarOn` and `memoryOn`, the probe's green as it
+restates none; "that folder is removed empty" made "left empty" — 1, the probe's row. The rows alone, in CLAUDE.md: the launcher's staged
+platform made "on Linux" — 1, by `stagedOn`; its kind made "a tarball off Windows" — 1, by `stagedKind`; "is removed where it stages one" made
+"is left where it stages one" — 1, by `stagedRemoved`; the probe's "saying what is removed" made "saying what is left" — 1; "the helper's
+message the one message, " dropped — 1. Every red the row's own spec alone; the four of the readings green throughout. [executed, before the
+review's sixth fact] The kind made "a .tar.gz" turned both rows red, by `stagedRemoved`: `saysRemoved` then ended a clause at any period, and
+the name has one. It ends one at a semicolon or at a period that ends a sentence since, and the readings say so.
+**Not held, filed as INFRA-204 under this record:** the ten minutes both rows state and `downloadDeadlineMs`, which the probe's names — a
+number, and INFRA-40's reader reads the README's alone. Nor the rest of the two rows — INFRA-20a's and INFRA-20b's rules, the signals
+(INFRA-21, INFRA-152, INFRA-159), the broken pipe (INFRA-10) —, which their specs hold to the code and nothing to the rows: INFRA-15's gap,
+for the Layout as for Commands. "a zip off Windows, on macOS", which INFRA-38b's review read as "a zip from Windows", stands as that record's
+Decision (2) left it: the kind and the platform are what is read of it, and "off Windows" is left out of the kind.
+**Gate** (on the tree as committed): `npm run check` 3724 in 57 (the baseline: 3718); `npm run test:ext` on VS Code 1.149.0: 363 passing,
+8 pending, then 1 passing, exit 0. Not run: the floor, the probe, Windows and Linux, CI — no source of the extension's and no file of the
+suite changed.
+**Review** (loop-reviewer, foreground: 9.1 min / 114.3k tokens / 27 tool uses; it ran the spec's file and `npm run check` — 3724 in 57 —
+and traced the eight mutants then in this record on the text; no mutant of its own, no extension run): APPROVE, no must-fix. Its two
+should-fix, both taken: the bullet of CLAUDE.md and this record said a message reworded is red here — so only where a fact read changes; a
+rewording that keeps them is green here and red in the specs that pin the sentences. And the kind of archive staged on macOS was unread: the
+sixth fact, `stagedKind`, with its two mutants. Its follow-ups: `deadlineMessage` left the signals to the process — an emitter of the spec's
+own since (above). The launcher's row says of none staged "neither stages a file" and not that the folder is removed empty: the same row says
+further on that the temporary folder of the run's own "goes whole when the call is over", an archive in it or none, so nothing is filed.
+Size: 232 raw lines — BACKLOG.md 63 (62 added, 1 removed), `src/test/unit/claudeMd.test.ts` 158 (156 added, 2 removed), CLAUDE.md 6,
+CHANGELOG.md 5 — an `M` by rule 8's count, filed as an `S`.
+
+### [ ] INFRA-204 · CLAUDE.md's two download rows state the deadline — "ten minutes" in each, `downloadDeadlineMs` in the probe's — and nothing holds either to the module `S`
+**Why:** The record of INFRA-120, which holds the two rows to the deadline's message and to nothing else in them. The row of `npm run test:ext`
+opens "The download has a deadline of ten minutes, the floor run's too (`src/test/vscodeDownload.ts`)"; the probe's says it fails "after ten
+minutes when VS Code's download has not finished" and names "`downloadDeadlineMs` is the one deadline". INFRA-40's reader holds the README's
+"ten minutes" to `downloadDeadlineMs` through `underDeadline` under the fake clock and reads CLAUDE.md not at all, and no other spec reads the
+words there: the module alone made `300_000` turns that reader red and leaves both rows green [read, not run].
+**Done when:** the "ten minutes" of each row is held to `downloadDeadlineMs` — a reader more in `READERS` (`src/test/unit/readme.test.ts`),
+which already runs that reading, or a spec beside INFRA-120's in `src/test/unit/claudeMd.test.ts` —, seen red on the module alone and on each
+row alone; `npm run check` exits 0. The other numbers the two rows state — the 30 s of a window that stops answering, the 5 s of the second
+signal, the 15 s of the library's timeouts — are for that change to count, and to file what it does not take.
+**Notes:** Filed beside INFRA-120 by the text lane, which has no inbox: the integrator lists it. The comment above the probe's spec of the
+deadline (`src/test/unit/keybindingProbe.test.ts`, "the ten minutes of npm run test:ext") and `vscodeDownload.test.ts`'s above its spec of the
+probe say CLAUDE.md states the time: by reading, not by a spec.
 
 ### [x] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off `S`
 **Decision (human, 2026-11-30):** let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence.

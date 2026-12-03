@@ -442,6 +442,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `ts.createSourceFile(file, text, ts.ScriptTarget.Latest)` sets no parent pointer in TypeScript 5.9.3 unless its fourth argument is
   `true` [executed 2026-12-01: an `await` and its operand without one when the argument is left out or `false`, with one when `true`],
   which a walk up from a node needs.
+- The two download rows of Commands — `npm run test:ext` and the keybinding probe — restate what the deadline's message of
+  `src/test/vscodeDownload.ts` says of a staged archive and of none, and `src/test/unit/claudeMd.test.ts` holds each row to the message,
+  run (INFRA-120): the launcher's row is read for the kind of archive and the platform of each of the library's ways and for "removed" and
+  "stages none"; the probe's row, for saying that the helper's message is its one message, saying what is removed — so it is since INFRA-20c.
+  Red here where a fact the rows restate changes in the message without its row, or in a row without the message; a message reworded is red
+  in the two specs that pin its sentences (`vscodeDownload.test.ts`, `keybindingProbe.test.ts`), and the row is changed with it.
 - Extension: mocha 10 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
   listed in `src/test/suite/index.ts`). A run in which the runner counted no test is red with
   `No extension test ran: the runner counted no test.` (P2-79): the count is the runner's `stats.tests`, read in `runMocha`, which

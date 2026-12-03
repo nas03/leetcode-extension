@@ -144,6 +144,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The two rows of the Commands table in `CLAUDE.md` that restate what the download's deadline message says of a staged archive and of
+  none — `npm run test:ext` and the keybinding probe — are held to that message by a unit spec: where the library stages an archive, which
+  kind, and that it is removed there, and where it stages none; for the probe, that the helper's message is its one message. A fact changed
+  in the message without its row, or in a row without the message, is red at `npm run check`. No change to the extension's behaviour (BACKLOG
+  INFRA-120).
 - CI's workflow runs on the actions' current majors: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache/restore@v6` and
   `actions/cache/save@v6`, in each of its three jobs, where it ran on v4 of each — the majors Dependabot's three pull requests asked for,
   setup-node past its 6. Their release notes name nothing the workflow passes; the first run on them is read after a human's push. No
