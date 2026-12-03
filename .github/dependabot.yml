@@ -5,8 +5,11 @@
 # gets no rule. The test files whose code names a file of the library by a path read its transpiled out/ folder, to hold this
 # repository's tooling to what the library does, and a bump that recompiles that folder turns `npm run check` red
 # for the reading's sake alone. That red is the signal to read the library again and remake the reading; it is not
-# a reason to add a rule for the library here. The readings, under src/test: unit/brokenOutput.test.ts,
-# unit/ciWorkflow.test.ts, unit/keybindingProbe.test.ts, unit/stableReleases.test.ts, unit/vscodeDownload.test.ts.
+# a reason to add a rule for the library here. What counts is a string with a path under the library's own folder in it —
+# node_modules/@vscode/test-electron/out/… is one —, or one list that joins it from its parts, a spread standing for the rest.
+# The folder's name alone names no file: the stand-in a spec makes for the library is no reading, and a path built in two
+# steps — the folder in one list, the file in another — is not seen (BACKLOG.md, INFRA-196). The readings, under src/test:
+# unit/brokenOutput.test.ts, unit/ciWorkflow.test.ts, unit/stableReleases.test.ts, unit/vscodeDownload.test.ts.
 # Dependabot itself runs on GitHub only; a human reviews and merges what it opens.
 version: 2
 updates:

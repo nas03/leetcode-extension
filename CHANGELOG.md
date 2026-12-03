@@ -213,6 +213,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   and the fetch is asked for that row's number, title and slug, the problem then in the document that was active.
   On the real list that was read for a search typed with a prefix alone; without one, Enter had been pressed with the
   fetch read and the document not. No change to the extension's behaviour (BACKLOG P2-25).
+- `.github/dependabot.yml`'s comment named the keybinding probe's spec among the test files that read the transpiled folder of
+  `@vscode/test-electron`, although it reads nothing of the library: the unit spec that holds that list to the tree counted any file
+  whose strings held `@vscode` and `test-electron`, and so the folder of a stand-in that the probe's spec writes. A file counts now
+  when its code names a path under the library's own folder — in a string, or in one list joined from its parts —, and the folder's
+  name alone does not; the comment names the four readings and says so (BACKLOG INFRA-196). No change to the extension's behaviour.
 - The keybinding probe's notebook state is reached through Quick Open. Where Quick Open has not opened within its wait, the reach now presses
   an Escape after the key and waits for the page to read it closed before it gives the state up, so that no quick input is left up for the
   next attempt. Measured on
