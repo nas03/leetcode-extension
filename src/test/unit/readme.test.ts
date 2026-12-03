@@ -16,7 +16,7 @@ import { showHints } from '../../showHints';
 import { hintRows } from '../../text/hints';
 import { LANGUAGES, ProblemLanguage, problemLanguage } from '../../text/languages';
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
-import { downloadVSCode } from '../vscodeDownload';
+import { underDeadline } from '../vscodeDownload';
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 // Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte (BACKLOG P2-59)
@@ -895,7 +895,7 @@ const READERS: Record<string, Reader> = {
       };
       try {
         // Ends one millisecond short of the deadline: still going two milliseconds short, over one short
-        const inTime = downloadVSCode(() => new Promise<string>((resolve) => { setTimeout(() => resolve('the executable'), given - 1); }), { tmp, signals });
+        const inTime = underDeadline(() => new Promise<string>((resolve) => { setTimeout(() => resolve('the executable'), given - 1); }), { tmp, signals });
         const inTimeState = tracked(inTime);
         await vi.advanceTimersByTimeAsync(given - 2);
         expect(inTimeState.settled, 'two milliseconds before the README\'s minutes').toBe('pending');
@@ -904,7 +904,7 @@ const READERS: Record<string, Reader> = {
         await expect(inTime).resolves.toBe('the executable');
 
         // Never ends: still going one millisecond short of the deadline; failed at it, with the message that names it
-        const late = downloadVSCode(() => new Promise<string>(() => undefined), { tmp, signals });
+        const late = underDeadline(() => new Promise<string>(() => undefined), { tmp, signals });
         const lateState = tracked(late);
         await vi.advanceTimersByTimeAsync(given - 1);
         expect(lateState.settled, 'the download failed before the README\'s minutes').toBe('pending');
